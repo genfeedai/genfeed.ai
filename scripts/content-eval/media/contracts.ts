@@ -171,6 +171,9 @@ export const mediaAnswerRecordSchema = z.object({
 });
 
 export const mediaVoteRecordSchema = z.object({
+  assessmentState: z
+    .enum(['evaluated', 'unassessed', 'unavailable'])
+    .optional(),
   vote: voteSchema,
   callId: z.string().nullable(),
   judgeFamily: z.string(),

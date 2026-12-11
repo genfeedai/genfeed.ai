@@ -76,7 +76,7 @@
   },
   "version": "scoring-surface-v1",
   "vision": {
-    "digest": "sha256:3016ebc1e0380b29fb1521df5d7da0859c928c304db0cb145ad46787363d6ddb",
+    "digest": "sha256:fd1bcda67342c19ecbfda70bf8ac31a27b5be14fd8a97ef2fd1b51fe4008fc87",
     "files": [
       {
         "digest": "sha256:5acaeed7f1d5a4a9a27671bca9735217838d1a35ea5ac08aa182c826a9395b54",
@@ -99,7 +99,7 @@
         "path": "packages/contracts/src/api-types/contracts/content-quality-scoring.contract.ts"
       },
       {
-        "digest": "sha256:6ca85d9a23758744c3f63fe558abaa86dc6f598d05af191bc66ead3ab1d734b4",
+        "digest": "sha256:b6d9377bc706961afa433bdb18045889357901f7760d3f589cff305bdcc9b144",
         "path": "scripts/content-eval/media/contracts.ts"
       },
       {

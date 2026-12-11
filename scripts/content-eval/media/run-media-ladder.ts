@@ -490,11 +490,12 @@ async function judgePair(
         callId: response.callId,
         costUsd: response.costUsd,
         dimensions: { a: verdict.a, b: verdict.b },
-        error:
+        assessmentState:
           meanAdherence(verdict, 'a') === null ||
           meanAdherence(verdict, 'b') === null
-            ? 'Required rubric evidence was not assessed'
-            : null,
+            ? 'unassessed'
+            : 'evaluated',
+        error: null,
         modelVersion: response.modelVersion ?? null,
         judgeFamily: judge.family,
         latencyMs: response.latencyMs,
@@ -521,6 +522,7 @@ async function judgePair(
         callId: null,
         costUsd: null,
         dimensions: null,
+        assessmentState: 'unavailable',
         error: message,
         judgeFamily: judge.family,
         latencyMs: 0,

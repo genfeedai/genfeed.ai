@@ -157,6 +157,33 @@ describe('media-ladder suite (stub dispatcher)', () => {
     ).rejects.toThrow(/Fewer than 3 eligible cross-family judges/);
   });
 
+  it('distinguishes unassessed video evidence from a provider failure without approving an answer', async () => {
+    const { report } = await runContentEval(
+      options(['--medium=video', '--include-drafts=true'], {
+        models: ['prunaai/p-video'],
+      }),
+    );
+    const media = mediaReportSchema.parse(report.media);
+    expect(
+      media.ladder.matches
+        .flatMap((record) => record.votes)
+        .every(
+          (vote) =>
+            vote.assessmentState === 'unassessed' &&
+            vote.error === null &&
+            vote.rawChoice === null,
+        ),
+    ).toBe(true);
+    expect(report.outcome.rows.every((row) => row.isAccepted !== true)).toBe(
+      true,
+    );
+    expect(
+      report.outcome.thresholdChecks.find(
+        (check) => check.id === 'media-judge-failure-rate',
+      )?.actual,
+    ).toBe(0);
+  });
+
   it('does not mark decision-grade a passing calibration report that never assessed model quality', async () => {
     const { report: judgeReport } = await runContentEval(
       options(['--task-set=bench'], {
