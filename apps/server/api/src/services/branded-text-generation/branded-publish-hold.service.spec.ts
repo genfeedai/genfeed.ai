@@ -484,6 +484,51 @@ describe('BrandedPublishHoldService', () => {
       );
     });
 
+    it('asks the Policy to judge a confirmed video, so the checks are not skipped', async () => {
+      const policy = makePolicy({ format: 'video' });
+      const { service } = makeService({ policy });
+
+      await service.assertPostPublishable({
+        ...scope,
+        isConfirmedInConversation: true,
+        isHumanApproval: false,
+        isPolicyBound: true,
+      });
+
+      expect(policy.buildEvaluation).toHaveBeenCalledWith(
+        FACTS,
+        { isConversationConfirmed: true, isJudgeEnabled: true },
+        undefined,
+      );
+    });
+
+    it('keeps the guardrail note on a confirmed video once the review hold clears', async () => {
+      const guardrail = {
+        detail: 'Do not sound like: generic AI SaaS landing page copy.',
+        rule: 'guardrail' as const,
+      };
+      const policy = makePolicy({
+        format: 'video',
+        judgeViolations: [guardrail],
+      });
+      const { service } = makeService({ policy });
+
+      await expect(
+        service.assertPostPublishable({
+          ...scope,
+          isConfirmedInConversation: true,
+          isHumanApproval: false,
+          isPolicyBound: true,
+        }),
+      ).resolves.toBeUndefined();
+      expect(policy.recordViolations).toHaveBeenCalledWith(
+        'org-1',
+        'post-1',
+        [expect.objectContaining(guardrail)],
+        undefined,
+      );
+    });
+
     it('records a tone guardrail finding on the post without holding it (#12523)', async () => {
       const guardrail = {
         detail: 'Do not sound like: generic AI SaaS landing page copy.',

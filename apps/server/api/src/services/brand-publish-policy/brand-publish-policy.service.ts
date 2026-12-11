@@ -17,6 +17,7 @@ import {
   needsBrandPolicyJudge,
   parseBrandPublishPolicy,
   resolveBrandPolicyWindows,
+  withoutConversationClearedViolations,
 } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
 import type {
   BrandPublishDraftFormat,
@@ -107,6 +108,12 @@ export interface BrandPolicyDraftFacts {
 export interface BrandPolicyEvaluationOptions {
   /** The judge runs only when nothing else already holds the draft. */
   isJudgeEnabled: boolean;
+  /**
+   * The person confirmed this publish in the conversation, which clears the
+   * rules that only ask for a review. Those no longer count as "something
+   * else already holds the draft", so the judge still checks the text.
+   */
+  isConversationConfirmed?: boolean;
 }
 
 interface EffectiveBrandPolicy {
@@ -208,10 +215,14 @@ export class BrandPublishPolicyService {
       policy,
       usage: await this.countUsage(db, facts, policy, isInTransaction),
     };
+    const ruleViolations = evaluateBrandPublishPolicyRules(input);
     if (
       !options.isJudgeEnabled ||
       (!needsBrandPolicyJudge(policy) && guardrails.length === 0) ||
-      evaluateBrandPublishPolicyRules(input).length > 0
+      (options.isConversationConfirmed
+        ? withoutConversationClearedViolations(ruleViolations)
+        : ruleViolations
+      ).length > 0
     )
       return input;
     const request = {

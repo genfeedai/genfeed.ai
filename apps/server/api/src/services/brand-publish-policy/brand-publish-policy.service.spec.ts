@@ -217,6 +217,37 @@ describe('BrandPublishPolicyService', () => {
     expect(judge.judge).not.toHaveBeenCalled();
   });
 
+  it('judges a video the person confirmed, since only a review rule holds it', async () => {
+    const judge = makeJudge();
+    const service = makeService(db, judge);
+
+    await service.buildEvaluation(
+      { ...FACTS, format: 'video' },
+      { isConversationConfirmed: true, isJudgeEnabled: true },
+    );
+
+    expect(judge.judge).toHaveBeenCalledTimes(1);
+  });
+
+  it('still skips the judge for a confirmed draft a hard rule already holds', async () => {
+    const judge = makeJudge();
+    db.brandOsRevision.findFirst.mockResolvedValue({
+      content: {
+        policy: {
+          ...createDefaultBrandPublishPolicy(),
+          bannedPhrases: [FACTS.text.split(' ')[0] ?? 'x'],
+        },
+      },
+    });
+
+    await makeService(db, judge).buildEvaluation(
+      { ...FACTS, format: 'video' },
+      { isConversationConfirmed: true, isJudgeEnabled: true },
+    );
+
+    expect(judge.judge).not.toHaveBeenCalled();
+  });
+
   it('records the judge findings, and fails closed without a judge', async () => {
     const finding: IBrandPolicyViolation = {
       detail: 'Breaks the brand guardrail.',

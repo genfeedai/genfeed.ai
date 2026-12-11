@@ -118,10 +118,14 @@ async function judgePolicy(
   policy: HoldPolicy,
   facts: BrandPolicyDraftFacts,
   transaction?: Prisma.TransactionClient,
+  isConversationConfirmed = false,
 ): Promise<IBrandPolicyViolation[] | null> {
   const brandPolicy = await policy.buildEvaluation(
     facts,
-    { isJudgeEnabled: true },
+    {
+      isJudgeEnabled: true,
+      ...(isConversationConfirmed ? { isConversationConfirmed: true } : {}),
+    },
     transaction,
   );
   const result = evaluateAgentPublishPolicy({
@@ -154,7 +158,12 @@ async function evaluatePolicyHold(
   transaction?: Prisma.TransactionClient,
   isConfirmedInConversation = false,
 ): Promise<PolicyEvaluation> {
-  const violations = await judgePolicy(policy, facts, transaction);
+  const violations = await judgePolicy(
+    policy,
+    facts,
+    transaction,
+    isConfirmedInConversation,
+  );
   if (!violations) return { hold: null, recorded: [] };
   // A tone guardrail ("do not sound like") is the judge's opinion of style, and
   // it answers differently on near-identical copy (#12523). It is recorded on
@@ -164,12 +173,19 @@ async function evaluatePolicyHold(
     return { hold: null, recorded: violations };
   // The person confirmed this publish in the conversation: that is the review
   // the soft rules ask for. Any hard rule among the violations still holds it.
+  // The guardrail notes are the judge's opinion for the reviewer and outlive
+  // the review hold, so they stay recorded on the post.
   if (
     isConfirmedInConversation &&
     blocking.length > 0 &&
     withoutConversationClearedViolations(blocking).length === 0
   )
-    return { hold: null, recorded: [] };
+    return {
+      hold: null,
+      recorded: violations.filter(
+        (violation) => violation.rule === 'guardrail',
+      ),
+    };
   return {
     hold: { brandId: facts.brandId, reason: 'policy_violation', violations },
     recorded: violations,
