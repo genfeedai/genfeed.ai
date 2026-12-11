@@ -118,7 +118,7 @@ export class WorkflowExecutorService {
     @Optional()
     private readonly reviewGateFeedback?: WorkflowReviewGateFeedbackService,
     @Optional()
-    private readonly presignedRefresh?: FilesPresignedRefreshService,
+    presignedRefresh?: FilesPresignedRefreshService,
   ) {
     this.documentService = new WorkflowExecutorDocumentService(this.prisma);
     this.graphService = new WorkflowExecutionGraphService();
@@ -157,9 +157,7 @@ export class WorkflowExecutorService {
             workflowLabel: input.workflowLabel,
           },
         ),
-      this.presignedRefresh
-        ? (urls) => this.presignedRefresh.refresh(urls)
-        : undefined,
+      presignedRefresh ? (urls) => presignedRefresh.refresh(urls) : undefined,
     );
     this.nodeProgressTracker = new WorkflowNodeProgressTrackerService(
       this.progressService,
