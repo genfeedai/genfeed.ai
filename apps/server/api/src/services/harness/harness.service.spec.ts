@@ -84,6 +84,7 @@ describe('ContentHarnessService', () => {
       'brand-fidelity',
       'viral-psychology',
       'b2b-media-craft',
+      'ugc-realism',
     ]);
   });
 
@@ -107,6 +108,7 @@ describe('ContentHarnessService', () => {
       'brand-fidelity',
       'viral-psychology',
       'b2b-media-craft',
+      'ugc-realism',
       'acme-tone',
     ]);
     expect(runtimeRequire).toHaveBeenCalledTimes(1);
@@ -123,6 +125,7 @@ describe('ContentHarnessService', () => {
         'brand-fidelity',
         'viral-psychology',
         'b2b-media-craft',
+        'ugc-realism',
       ],
       external: [
         {
@@ -142,6 +145,7 @@ describe('ContentHarnessService', () => {
         'brand-fidelity',
         'viral-psychology',
         'b2b-media-craft',
+        'ugc-realism',
         'acme-tone',
       ],
     });

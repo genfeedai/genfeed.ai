@@ -20,6 +20,7 @@ import {
   isContentHarnessPack,
   LINKEDIN_PLATFORM_HARNESS_PACK,
   TIKTOK_PLATFORM_HARNESS_PACK,
+  UGC_REALISM_HARNESS_PACK,
   VIRAL_PSYCHOLOGY_HARNESS_PACK,
   X_PLATFORM_HARNESS_PACK,
   YOUTUBE_PLATFORM_HARNESS_PACK,
@@ -219,6 +220,8 @@ export class ContentHarnessService implements OnModuleInit {
     });
     // Media-only (`surfaces: ['media']`): business-software image/video craft.
     registry.registerPack(B2B_MEDIA_CRAFT_HARNESS_PACK);
+    // Media-only: phone-clip realism and a ban list of polished defaults for UGC video.
+    registry.registerPack(UGC_REALISM_HARNESS_PACK);
     const builtInPackIds = registry.list().map((pack) => pack.id);
 
     const external: ContentHarnessPackActivation[] = [];

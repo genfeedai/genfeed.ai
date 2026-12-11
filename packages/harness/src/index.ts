@@ -17,3 +17,4 @@ export * from './registry';
 export * from './rules';
 export * from './structured-prompt';
 export * from './types';
+export * from './ugc-realism';
