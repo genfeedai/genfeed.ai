@@ -837,8 +837,17 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     if (source.storageExpiredAt) {
       return this.unavailable(source.id, 'preview', 'FAILED');
     }
-    if (!source.s3Key && source.status === IngredientStatus.PROCESSING) {
-      return this.unavailable(source.id, 'preview', 'PENDING');
+    // A generation still rendering has no settled file yet, whatever its key
+    // holds, so an unusable key reads as pending and not as a failed delivery.
+    if (source.status === IngredientStatus.PROCESSING) {
+      if (!source.s3Key) {
+        return this.unavailable(source.id, 'preview', 'PENDING');
+      }
+      try {
+        requireStoredMediaKey(source);
+      } catch {
+        return this.unavailable(source.id, 'preview', 'PENDING');
+      }
     }
     return this.withThumbnailGrant(
       source,
