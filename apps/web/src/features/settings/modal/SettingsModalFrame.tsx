@@ -20,6 +20,33 @@ import { useTranslations } from 'next-intl';
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
 
+/**
+ * The test ids of the two modals, spelled out so a spec's id and the source it
+ * asserts against can be found by search.
+ */
+const MODAL_TEST_IDS = {
+  'connectors-modal': {
+    header: 'connectors-modal-header',
+    iconActions: 'connectors-modal-icon-actions',
+    menu: 'connectors-modal-menu',
+    page: 'connectors-modal-page',
+    root: 'connectors-modal',
+    title: 'connectors-modal-title',
+    titleRow: 'connectors-modal-title-row',
+  },
+  'settings-modal': {
+    header: 'settings-modal-header',
+    iconActions: 'settings-modal-icon-actions',
+    menu: 'settings-modal-menu',
+    page: 'settings-modal-page',
+    root: 'settings-modal',
+    title: 'settings-modal-title',
+    titleRow: 'settings-modal-title-row',
+  },
+} as const;
+
+type ModalTestId = keyof typeof MODAL_TEST_IDS;
+
 const EMPTY_SLOT: PageHeaderSlotValue = {
   controlsElement: null,
   iconActionsElement: null,
@@ -77,8 +104,8 @@ interface SettingsModalFrameProps {
   slot: PageHeaderSlotValue;
   /** The window title: "Settings" or "Connectors". */
   title: string;
-  /** Prefix of the test ids: `settings-modal` or `connectors-modal`. */
-  testId: string;
+  /** Which modal this is; names its test ids. */
+  testId: ModalTestId;
 }
 
 interface ModalContextProps {
@@ -161,6 +188,7 @@ export default function SettingsModalFrame({
   title,
 }: SettingsModalFrameProps): ReactElement {
   const translate = useTranslations('common.appRail');
+  const ids = MODAL_TEST_IDS[testId];
 
   return (
     <Dialog
@@ -174,12 +202,12 @@ export default function SettingsModalFrame({
       <DialogContent
         aria-describedby={undefined}
         className="gap-0 overflow-hidden border border-border bg-background p-0 shadow-ambient-lg"
-        data-testid={testId}
+        data-testid={ids.root}
         size="full"
       >
         <DialogHeader
           className="flex h-12 shrink-0 flex-row items-center border-b border-border px-5"
-          data-testid={`${testId}-header`}
+          data-testid={ids.header}
         >
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="sr-only">{title}</DialogDescription>
@@ -187,7 +215,7 @@ export default function SettingsModalFrame({
         <DialogBody className="flex overflow-hidden" scrollable={false}>
           <aside
             className="flex w-64 shrink-0 flex-col border-r border-border bg-menu"
-            data-testid={`${testId}-menu`}
+            data-testid={ids.menu}
           >
             <div className="flex flex-col gap-2 p-2">
               <ModalContext {...context} />
@@ -209,7 +237,7 @@ export default function SettingsModalFrame({
           <PageHeaderSlotContext.Provider value={slot}>
             <div
               className="flex min-w-0 flex-1 flex-col overflow-hidden"
-              data-testid={`${testId}-page`}
+              data-testid={ids.page}
             >
               {children}
             </div>
@@ -230,7 +258,7 @@ interface ModalPageHeaderProps {
   >;
   /** The Connectors trail replaces the title while a page inside a section is open. */
   trail?: ReactNode;
-  testId: string;
+  testId: ModalTestId;
 }
 
 /**
@@ -244,6 +272,8 @@ export function ModalPageHeader({
   testId,
   trail,
 }: ModalPageHeaderProps): ReactElement {
+  const ids = MODAL_TEST_IDS[testId];
+
   return (
     <div
       className={cn(
@@ -253,21 +283,21 @@ export function ModalPageHeader({
         // button step aside.
         '[&:has([data-modal-trail]>*)_[data-modal-title]]:hidden [&:has([data-modal-trail]>*)_[data-modal-controls]]:hidden',
       )}
-      data-testid={`${testId}-title-row`}
+      data-testid={ids.titleRow}
     >
       <div className="flex items-center gap-3">
         <div className="sr-only" ref={refs.titleElement} />
         <h1
           className="min-w-0 flex-1 truncate text-xl font-semibold text-foreground"
           data-modal-title=""
-          data-testid={`${testId}-title`}
+          data-testid={ids.title}
         >
           {label}
         </h1>
         {trail}
         <div
           className="flex items-center gap-1 empty:hidden"
-          data-testid={`${testId}-icon-actions`}
+          data-testid={ids.iconActions}
           ref={refs.iconActionsElement}
         />
         <div

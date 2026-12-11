@@ -111,7 +111,12 @@ test.describe('Settings modal', () => {
     await expect(
       authenticatedPage
         .getByTestId('settings-modal')
-        .getByTestId('modal-scope-switchers'),
+        .getByTestId('organization-switcher-trigger'),
+    ).toHaveCount(0);
+    await expect(
+      authenticatedPage
+        .getByTestId('settings-modal')
+        .getByTestId('brand-switcher-trigger'),
     ).toHaveCount(0);
   });
 });
