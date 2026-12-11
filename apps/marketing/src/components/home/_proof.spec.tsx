@@ -56,6 +56,7 @@ describe('HomeProofView', () => {
       <CreatorWallTile
         brand={BRAND}
         handle="koropompom"
+        isCropped
         isMetricsHidden
         post={post('post-one')}
       />,

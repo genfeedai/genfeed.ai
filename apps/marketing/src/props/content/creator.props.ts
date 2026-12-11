@@ -154,6 +154,8 @@ export interface CreatorPostMediaProps {
 export interface CreatorWallTileProps {
   brand: Brand;
   handle: string;
+  /** Crops the picture to a fixed height, for a wall that lines tiles up in rows. Off: the picture keeps its media's own frame. */
+  isCropped?: boolean;
   /** Leaves out likes, replies and reposts, e.g. where the wall is a showcase. */
   isMetricsHidden?: boolean;
   post: Post;

@@ -248,23 +248,21 @@ for (const viewport of [
 }
 
 /**
- * No empty space in a creator's card grids: every row of cards, the last one
+ * No empty space in a creator's article grid: every row of cards, the last one
  * included, ends at the right edge of the grid, so a lone card fills its row
- * and two share it. Needs the public API with posts and articles on the Genfeed
- * brand's page, so each case stands down where there are none.
+ * and two share it. Posts are not in this grid: they sit on the masonry, each
+ * at its media's own height (see the video test below). Needs the public API
+ * with articles on the Genfeed brand's page, so each case stands down where
+ * there are none.
  */
 for (const viewport of [
   { height: 844, name: 'phone', width: 390 },
   { height: 900, name: 'desktop', width: 1440 },
 ]) {
-  test.describe(`Creator profile: grids fill their rows on a ${viewport.name}`, () => {
+  test.describe(`Creator profile: article grid fills its rows on a ${viewport.name}`, () => {
     test.use({ viewport: { height: viewport.height, width: viewport.width } });
 
-    for (const path of [
-      '/@genfeedai',
-      '/@genfeedai/posts',
-      '/@genfeedai/articles',
-    ]) {
+    for (const path of ['/@genfeedai', '/@genfeedai/articles']) {
       test(`${path} has no gap at the end of a row`, async ({ page }) => {
         const response = await page.goto(path, { waitUntil: 'networkidle' });
         test.skip(
@@ -275,7 +273,7 @@ for (const viewport of [
         const gaps = await page.evaluate(() => {
           const grids = new Set<Element>();
           for (const link of document.querySelectorAll(
-            'main a[href*="/@genfeedai/posts/"], main a[href*="/@genfeedai/articles/"]',
+            'main a[href*="/@genfeedai/articles/"]',
           )) {
             // The tile sits directly in its grid, inside a link or a div.
             const grid = link.closest('div.flex-wrap');
@@ -299,7 +297,7 @@ for (const viewport of [
           return found;
         });
 
-        test.skip(gaps.length === 0, 'the Genfeed brand has no cards here');
+        test.skip(gaps.length === 0, 'the Genfeed brand has no articles here');
         for (const gap of gaps) {
           expect(Math.abs(gap.grid - gap.right)).toBeLessThanOrEqual(1);
         }
@@ -307,6 +305,126 @@ for (const viewport of [
     }
   });
 }
+
+/**
+ * A video in a creator's posts is drawn at its own frame: a vertical clip is
+ * taller than it is wide, never cropped to a landscape strip, and plays on
+ * hover with a round sound button. The tiles sit on the masonry, so none
+ * overlaps another. Needs a public video post on the profile, so each case
+ * stands down where there is none.
+ */
+for (const handle of ['genfeedai', 'vitaedotai', 'easyrenderai']) {
+  for (const viewport of [
+    { height: 844, name: 'phone', width: 390 },
+    { height: 900, name: 'desktop', width: 1440 },
+  ]) {
+    test.describe(`Creator profile: @${handle} videos on a ${viewport.name}`, () => {
+      test.use({
+        viewport: { height: viewport.height, width: viewport.width },
+      });
+
+      test('draws each video at its own frame, with no tile on top of another', async ({
+        page,
+      }) => {
+        const response = await page.goto(`/@${handle}`, {
+          waitUntil: 'networkidle',
+        });
+        test.skip(response?.status() !== 200, `@${handle} is not served here`);
+
+        const videos = page.locator(
+          `main a[href*="/@${handle}/posts/"] ~ span video`,
+        );
+        test.skip(
+          (await videos.count()) === 0,
+          `@${handle} has no video post here`,
+        );
+
+        for (let index = 0; index < (await videos.count()); index += 1) {
+          const video = videos.nth(index);
+          await video.scrollIntoViewIfNeeded();
+          await expect
+            .poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState))
+            .toBeGreaterThanOrEqual(1);
+
+          const { box, natural } = await video.evaluate(
+            (el: HTMLVideoElement) => {
+              const rect = el.getBoundingClientRect();
+              return {
+                box: rect.width / rect.height,
+                natural: el.videoWidth / el.videoHeight,
+              };
+            },
+          );
+          // The frame on screen is the file's own frame, not a crop of it.
+          expect(Math.abs(box - natural) / natural).toBeLessThan(0.02);
+        }
+
+        const rects = await page
+          .locator('main .masonry-item')
+          .evaluateAll((items) =>
+            items.map((item) => {
+              const rect = item.getBoundingClientRect();
+              return {
+                bottom: rect.bottom,
+                left: rect.left,
+                right: rect.right,
+                top: rect.top,
+              };
+            }),
+          );
+        for (const [i, a] of rects.entries()) {
+          for (const b of rects.slice(i + 1)) {
+            const overlaps =
+              a.left < b.right - 1 &&
+              b.left < a.right - 1 &&
+              a.top < b.bottom - 1 &&
+              b.top < a.bottom - 1;
+            expect(overlaps).toBe(false);
+          }
+        }
+      });
+    });
+  }
+}
+
+test.describe('Creator profile: video hover', () => {
+  test.use({ viewport: { height: 900, width: 1440 } });
+
+  for (const handle of ['genfeedai', 'vitaedotai', 'easyrenderai']) {
+    test(`@${handle} plays a video on hover and offers sound`, async ({
+      page,
+    }) => {
+      const response = await page.goto(`/@${handle}`, {
+        waitUntil: 'networkidle',
+      });
+      test.skip(response?.status() !== 200, `@${handle} is not served here`);
+
+      const video = page.locator('main video').first();
+      test.skip(
+        (await video.count()) === 0,
+        `@${handle} has no video post here`,
+      );
+
+      // The tile's link covers the clip, so the mouse goes to the tile.
+      await video.scrollIntoViewIfNeeded();
+      await page.locator('main div.group:has(video)').first().hover();
+      await expect(
+        page.getByRole('button', { name: 'Turn sound on' }).first(),
+      ).toBeVisible();
+      await expect
+        .poll(() => video.evaluate((el: HTMLVideoElement) => el.paused))
+        .toBe(false);
+
+      await page.mouse.move(0, 0);
+      await expect(
+        page.getByRole('button', { name: 'Turn sound on' }),
+      ).toHaveCount(0);
+      await expect
+        .poll(() => video.evaluate((el: HTMLVideoElement) => el.paused))
+        .toBe(true);
+    });
+  }
+});
 
 /**
  * A public post page sits on the blog article's grid: a breadcrumb back to the
