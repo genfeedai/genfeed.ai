@@ -142,6 +142,10 @@ test.describe('Post detail auto-save caret', () => {
     await page.keyboard.type('34');
     await answerSave();
     await page.keyboard.type('56');
+    // TEMP diagnostics
+    console.log(`DIAG patches ${JSON.stringify(received)}`);
+    console.log(`DIAG html ${await editor.innerHTML()}`);
+    console.log(`DIAG gates ${gates.length} answered ${answered} url ${page.url()}`);
 
     await expect(editor.locator('p').first()).toHaveText(
       'First123456 line of the draft',
