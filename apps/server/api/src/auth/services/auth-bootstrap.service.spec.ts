@@ -248,6 +248,7 @@ describe('AuthBootstrapService', () => {
         hasGeneratedFirstAsset: false,
         creditsBalance: 42,
         hasEverHadCredits: true,
+        isNeverPaid: false,
         isOnboardingCompleted: true,
         isSuperAdmin: false,
         organizationId: 'org_1',
@@ -314,6 +315,41 @@ describe('AuthBootstrapService', () => {
     expect(cached.access.isSuperAdmin).toBe(true);
   });
 
+  it('rebuilds a cached bootstrap that predates the never-paid flag', async () => {
+    accessBootstrapCacheService.get.mockResolvedValue({
+      access: {
+        brandId: 'brand_1',
+        memberRole: null,
+        hasDismissedAssetGate: false,
+        hasGeneratedFirstAsset: false,
+        creditsBalance: 42,
+        hasEverHadCredits: true,
+        isOnboardingCompleted: true,
+        isSuperAdmin: false,
+        organizationId: 'org_1',
+        subscriptionStatus: SubscriptionStatus.ACTIVE,
+        subscriptionTier: SubscriptionTier.SCALE,
+        userId: 'user_1',
+      },
+      brands: [],
+      currentUser: null,
+      fleetCapabilities: null,
+      settings: null,
+      streak: null,
+    });
+    lowCreditThresholdService.resolve.mockResolvedValue({
+      isNeverPaid: true,
+      threshold: null,
+    });
+
+    const result = await service.getBootstrap({
+      context: { organizationId: 'org_1', userId: 'user_1' },
+      user: { id: 'user_1', organizationId: 'org_1', userId: 'user_1' },
+    } as never);
+
+    expect(result.access.isNeverPaid).toBe(true);
+  });
+
   it('normalizes stale cached bootstrap fleet capabilities', async () => {
     const cached: AccessBootstrapCachePayload = {
       access: {
@@ -323,6 +359,7 @@ describe('AuthBootstrapService', () => {
         hasGeneratedFirstAsset: false,
         creditsBalance: 42,
         hasEverHadCredits: true,
+        isNeverPaid: false,
         isOnboardingCompleted: true,
         isSuperAdmin: false,
         organizationId: 'org_1',
@@ -736,6 +773,7 @@ describe('AuthBootstrapService', () => {
         hasDismissedAssetGate: false,
         creditsBalance: 0,
         hasEverHadCredits: false,
+        isNeverPaid: false,
         isOnboardingCompleted: true,
         isSuperAdmin: false,
         memberRole: null,
@@ -815,6 +853,7 @@ describe('AuthBootstrapService', () => {
         hasDismissedAssetGate: false,
         creditsBalance: 0,
         hasEverHadCredits: false,
+        isNeverPaid: false,
         isOnboardingCompleted: true,
         isSuperAdmin: false,
         memberRole: null,
@@ -867,6 +906,7 @@ describe('AuthBootstrapService', () => {
         hasDismissedAssetGate: false,
         creditsBalance: 0,
         hasEverHadCredits: false,
+        isNeverPaid: false,
         isOnboardingCompleted: true,
         isSuperAdmin: false,
         memberRole: null,

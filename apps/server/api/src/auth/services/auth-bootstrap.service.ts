@@ -251,7 +251,9 @@ export class AuthBootstrapService {
         userId,
         organizationId,
       );
-      if (cached) {
+      // A payload cached before `isNeverPaid` existed lacks it: rebuild it, or
+      // onboarding would read a never-paid organization as paid.
+      if (cached && typeof cached.access.isNeverPaid === 'boolean') {
         // The cache is keyed by user, but super-admin depends on the client IP.
         const cachedForRequest: AccessBootstrapCachePayload = {
           ...cached,
