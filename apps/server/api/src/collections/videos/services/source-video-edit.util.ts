@@ -116,23 +116,13 @@ export const resolveSourceVideoEdit = traced(
         throw new BadRequestException(
           'Source and reference videos must be MP4 or MOV.',
         );
-      if (metadata.size > 300_000_000)
-        throw new BadRequestException(
-          'Source and reference videos must be at most 300 MB.',
-        );
       const violation = describeReferenceVideoViolation(limits, {
+        bytes: metadata.size,
         seconds: metadata.duration,
         width: metadata.width,
         height: metadata.height,
       });
       if (violation) throw new BadRequestException(violation);
-      if (
-        metadata.width / metadata.height < 2 / 5 ||
-        metadata.width / metadata.height > 5 / 2
-      )
-        throw new BadRequestException(
-          'Source and reference videos must have an aspect ratio between 2:5 and 5:2.',
-        );
       videos.push({
         assetId: id,
         durationSeconds: metadata.duration,

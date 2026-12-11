@@ -155,6 +155,9 @@ export class VideoGenerationPreparationService {
         brandId: brand.id,
         ingredientIds: [
           ...referenceIds,
+          ...(createVideoDto.sourceVideoId
+            ? [String(createVideoDto.sourceVideoId)]
+            : []),
           ...(createVideoDto.endFrame ? [String(createVideoDto.endFrame)] : []),
           ...(createVideoDto.videoReferences ?? []).map(String),
         ],

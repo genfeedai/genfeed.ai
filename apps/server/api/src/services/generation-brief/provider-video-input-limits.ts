@@ -19,6 +19,10 @@ export interface ProviderVideoInputLimits {
   frameImage: { aspect: { max: number; min: number }; minSidePx: number };
   /** Side length range of a reference video, in pixels. */
   referenceVideoSidePx: { max: number; min: number };
+  /** Width-to-height range of a source or reference video. */
+  referenceVideoAspect: { max: number; min: number };
+  /** Largest source or reference video file, in bytes. */
+  referenceVideoMaxBytes: number;
   /** Length of each reference video, in seconds. */
   referenceVideoSeconds: { max: number; min: number };
   /** Combined length of all reference videos, when the provider caps it. */
@@ -41,6 +45,10 @@ const KLING_FRAME_IMAGE = {
   minSidePx: 300,
 } as const;
 
+/** Kling 4 README: input videos are 2:5 to 5:2 and at most 300 MB. */
+const KLING_REFERENCE_VIDEO_ASPECT = { max: 5 / 2, min: 2 / 5 } as const;
+const KLING_REFERENCE_VIDEO_MAX_BYTES = 300_000_000;
+
 const PROVIDER_VIDEO_INPUT_LIMITS: ReadonlyMap<
   string,
   ProviderVideoInputLimits
@@ -54,6 +62,8 @@ const PROVIDER_VIDEO_INPUT_LIMITS: ReadonlyMap<
       referenceVideoCount: 5,
       referenceVideoSeconds: { max: 30, min: 3 },
       referenceVideosTotalSeconds: 30,
+      referenceVideoAspect: KLING_REFERENCE_VIDEO_ASPECT,
+      referenceVideoMaxBytes: KLING_REFERENCE_VIDEO_MAX_BYTES,
       referenceVideoSidePx: { max: 4553, min: 700 },
       source: KLING_V4_SOURCE,
     },
@@ -66,6 +76,8 @@ const PROVIDER_VIDEO_INPUT_LIMITS: ReadonlyMap<
       imagesInTotal: 10,
       referenceVideoCount: 5,
       referenceVideoSeconds: { max: 20, min: 3 },
+      referenceVideoAspect: KLING_REFERENCE_VIDEO_ASPECT,
+      referenceVideoMaxBytes: KLING_REFERENCE_VIDEO_MAX_BYTES,
       referenceVideoSidePx: { max: 4553, min: 700 },
       referenceVideosTotalSeconds: 20,
       source: KLING_V4_FLASH_SOURCE,
@@ -92,9 +104,14 @@ export function requireProviderVideoInputLimits(
 /** Rejects a reference video the provider would refuse; `undefined` sizes are unknown and pass. */
 export function describeReferenceVideoViolation(
   limits: ProviderVideoInputLimits,
-  video: { height?: number; seconds: number; width?: number },
+  video: { bytes?: number; height?: number; seconds: number; width?: number },
 ): string | undefined {
-  const { referenceVideoSeconds: seconds, referenceVideoSidePx: side } = limits;
+  const {
+    referenceVideoAspect: aspect,
+    referenceVideoMaxBytes: maxBytes,
+    referenceVideoSeconds: seconds,
+    referenceVideoSidePx: side,
+  } = limits;
   if (video.seconds < seconds.min || video.seconds > seconds.max) {
     return `Each reference video must be ${seconds.min} to ${seconds.max} seconds long; this one is ${video.seconds.toFixed(1)} s. Trim it or pick another clip.`;
   }
@@ -108,6 +125,15 @@ export function describeReferenceVideoViolation(
     if (value !== undefined && value > side.max) {
       return `Reference videos must be at most ${side.max} px on each side; this one is ${label} ${value} px. Scale it down.`;
     }
+  }
+  if (video.width && video.height && video.width > 0 && video.height > 0) {
+    const ratio = video.width / video.height;
+    if (ratio < aspect.min || ratio > aspect.max) {
+      return `Source and reference videos must have an aspect ratio between 2:5 and 5:2; this one is ${video.width}x${video.height}. Crop it closer to the video's format.`;
+    }
+  }
+  if (video.bytes !== undefined && video.bytes > maxBytes) {
+    return `Source and reference videos must be at most ${Math.round(maxBytes / 1_000_000)} MB; this one is ${(video.bytes / 1_000_000).toFixed(0)} MB. Compress or trim it.`;
   }
   return undefined;
 }

@@ -216,6 +216,37 @@ describe('describeReferenceVideoViolation', () => {
     ).toBeUndefined();
   });
 
+  it('rejects a video wider than 5:2 or taller than 2:5', () => {
+    for (const [width, height] of [
+      [2900, 1000],
+      [1000, 2600],
+    ]) {
+      expect(
+        describeReferenceVideoViolation(limits, { height, seconds: 5, width }),
+      ).toMatch(/aspect ratio between 2:5 and 5:2/);
+    }
+  });
+
+  it('accepts a video at exactly 5:2', () => {
+    expect(
+      describeReferenceVideoViolation(limits, {
+        height: 1000,
+        seconds: 5,
+        width: 2500,
+      }),
+    ).toBeUndefined();
+  });
+
+  it('rejects a file over 300 MB and accepts one at 300 MB', () => {
+    const video = { height: 1280, seconds: 5, width: 720 };
+    expect(
+      describeReferenceVideoViolation(limits, { ...video, bytes: 300_000_001 }),
+    ).toMatch(/at most 300 MB/);
+    expect(
+      describeReferenceVideoViolation(limits, { ...video, bytes: 300_000_000 }),
+    ).toBeUndefined();
+  });
+
   it('passes a video whose size is unknown', () => {
     expect(
       describeReferenceVideoViolation(limits, { seconds: 5 }),

@@ -187,6 +187,39 @@ describe('prepareGenerationBrief reference videos', () => {
     });
   });
 
+  it('counts the source in the combined seconds and reports them', async () => {
+    await expect(
+      prepare(MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH, 12, {
+        isSourceEdit: true,
+        videoIds: ['video-2'],
+      }),
+    ).rejects.toMatchObject({
+      response: {
+        detail: expect.stringContaining('these add up to 24.0 s'),
+      },
+    });
+  });
+
+  it('sends up to five reference videos to Kling 4.0 Flash within its 20 second total', async () => {
+    const { result } = await prepare(
+      MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+      4,
+      { videoIds: ['v1', 'v2', 'v3', 'v4', 'v5'] },
+    );
+
+    expect(result.compiledDispatch?.reference_videos).toHaveLength(5);
+  });
+
+  it('rejects Kling 4.0 reference videos that add up to more than 30 seconds', async () => {
+    await expect(
+      prepare(MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4, 8, {
+        videoIds: ['v1', 'v2', 'v3', 'v4'],
+      }),
+    ).rejects.toMatchObject({
+      response: { detail: expect.stringContaining('add up to 30 seconds') },
+    });
+  });
+
   it('sends a block-out and a turnaround to Kling 4.0 together', async () => {
     const { result } = await prepare(
       MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,

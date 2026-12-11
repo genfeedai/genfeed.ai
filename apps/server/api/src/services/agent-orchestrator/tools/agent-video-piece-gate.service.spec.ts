@@ -46,15 +46,44 @@ function build(options?: {
 }
 
 describe('AgentVideoPieceGateService', () => {
-  it('lets an edit of an existing source through as a version of that clip', async () => {
-    const { gate } = build({ clips: 1 });
-    expect(
-      await gate.refusal(
-        { sourceVideoId: 'original', prompt: 'Change the outfit' },
-        ctx,
-      ),
-    ).toBeNull();
+  it('lets the first edit of a source through and counts it under that source', async () => {
+    const { cache, gate } = build();
+    const edit = { sourceVideoId: 'original', prompt: 'Change the outfit' };
+
+    expect(await gate.refusal(edit, ctx)).toBeNull();
+    await gate.record(edit, ctx);
+
+    expect(cache.get).toHaveBeenCalledWith(
+      'agent-video-piece:org-1:brand-1:thread-1:edit:original',
+    );
+    expect(cache.incrWithExpire).toHaveBeenCalledWith(
+      'agent-video-piece:org-1:brand-1:thread-1:edit:original',
+      VIDEO_PIECE_WINDOW_SECONDS,
+    );
   });
+
+  it('refuses a further edit of the same source with no approved plan', async () => {
+    const { gate } = build({ clips: 1 });
+
+    expect(
+      await gate.refusal({ sourceVideoId: 'original', prompt: 'again' }, ctx),
+    ).toEqual({ creditsUsed: 0, error: VIDEO_PIECE_REFUSAL, success: false });
+  });
+
+  it('counts a clip and an edit of a different source in separate pieces', async () => {
+    const { cache, gate } = build();
+
+    await gate.refusal({ prompt: 'a clip' }, ctx);
+    await gate.refusal({ sourceVideoId: 'one', prompt: 'edit' }, ctx);
+    await gate.refusal({ sourceVideoId: 'two', prompt: 'edit' }, ctx);
+
+    expect(cache.get.mock.calls.map(([key]) => key)).toEqual([
+      'agent-video-piece:org-1:brand-1:thread-1',
+      'agent-video-piece:org-1:brand-1:thread-1:edit:one',
+      'agent-video-piece:org-1:brand-1:thread-1:edit:two',
+    ]);
+  });
+
   it('lets the first clip through and counts it', async () => {
     const { cache, gate } = build();
 

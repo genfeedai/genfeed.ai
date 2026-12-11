@@ -292,7 +292,7 @@ async function resolveCompiledDispatchReferenceUrls(
       ) {
         throw new HttpException(
           {
-            detail: `Reference videos may add up to ${totalSecondsLimit} seconds; these add up to ${totalSeconds.toFixed(1)} s. Drop a clip or trim them.`,
+            detail: `Reference videos may add up to ${totalSecondsLimit} seconds; these add up to ${(totalSeconds + referenceVideoSeconds).toFixed(1)} s. Drop a clip or trim them.`,
             title: 'Invalid video reference',
           },
           HttpStatus.BAD_REQUEST,

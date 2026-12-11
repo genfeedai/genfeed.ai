@@ -470,6 +470,26 @@ describe('generation quote settings (#8010)', () => {
         },
       });
     });
+    it('checks the source against the brand the edit will run in, not only the thread brand', async () => {
+      const model = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
+      row = capturedRow(model, ModelCategory.VIDEO);
+      storedVideo.findOne.mockClear();
+      await pricing.prepare(
+        'generate',
+        {
+          type: 'video',
+          model,
+          brandId: 'brand-2',
+          sourceVideoId: 'source',
+          prompt: 'Edit the source',
+        },
+        ctx,
+      );
+      expect(storedVideo.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({ brandId: 'brand-2', id: 'source' }),
+        expect.anything(),
+      );
+    });
     it('rejects source edits while the registry still has the old output-only tariff', async () => {
       const model = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
       row = {
