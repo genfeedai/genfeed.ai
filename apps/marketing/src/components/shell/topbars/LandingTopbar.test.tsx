@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import type { AnchorHTMLAttributes } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import LandingTopbar from './LandingTopbar';
@@ -148,6 +148,38 @@ describe('LandingTopbar', () => {
       const group = screen.getByRole('link', { name: 'Start free' })
         .parentElement?.parentElement as HTMLElement;
       expect(group).not.toHaveClass('invisible', 'opacity-0');
+    });
+  });
+
+  describe('isTransparentAtTop', () => {
+    const scrollTo = (value: number) =>
+      act(() => {
+        Object.defineProperty(window, 'scrollY', {
+          configurable: true,
+          value,
+        });
+        window.dispatchEvent(new Event('scroll'));
+      });
+
+    afterEach(() => {
+      cleanup();
+      scrollTo(0);
+    });
+
+    it('has no fill or border at the top of the page and takes them once it scrolls', () => {
+      render(<LandingTopbar isTransparentAtTop />);
+      const header = screen.getByRole('banner');
+      expect(header).toHaveClass('bg-transparent', 'border-transparent');
+      expect(header).not.toHaveClass('bg-background/90');
+
+      scrollTo(120);
+      expect(header).toHaveClass('bg-background/90', 'border-border');
+      expect(header).not.toHaveClass('bg-transparent');
+    });
+
+    it('stays filled without the option', () => {
+      render(<LandingTopbar />);
+      expect(screen.getByRole('banner')).toHaveClass('bg-background/90');
     });
   });
 });

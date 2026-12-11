@@ -1,10 +1,16 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import TopbarLogo from '@ui/topbars/logo/TopbarLogo';
 import Link from 'next/link';
-import { type ReactNode, useEffect, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 export interface LandingTopbarProps {
   /** Classes for the bar's inner row, to line it up with a narrower page column. */
@@ -19,6 +25,12 @@ export interface LandingTopbarProps {
    */
   hideActionWhileVisible?: string;
   logoHref?: string;
+  /**
+   * For a page whose hero is the first thing on screen (an event page): the
+   * bar has no fill and no border while the page is at the top, so the logo
+   * sits over the hero, and takes the solid fill once the page scrolls.
+   */
+  isTransparentAtTop?: boolean;
   primaryAction?: ReactNode;
   /**
    * Optional second action, opened in the same tab and rendered before the
@@ -31,11 +43,20 @@ export interface LandingTopbarProps {
   secondaryCtaLabel?: string;
 }
 
+const subscribeToNothing = () => () => {};
+const subscribeToScroll = (onChange: () => void) => {
+  window.addEventListener('scroll', onChange, { passive: true });
+  return () => window.removeEventListener('scroll', onChange);
+};
+const getIsScrolled = () => window.scrollY > 8;
+const getIsNotScrolled = () => false;
+
 export default function LandingTopbar({
   contentClassName = 'container mx-auto',
   ctaHref,
   ctaLabel,
   hideActionWhileVisible,
+  isTransparentAtTop = false,
   logoHref = '/',
   primaryAction,
   secondaryCtaHref,
@@ -66,8 +87,23 @@ export default function LandingTopbar({
     return () => observer.disconnect();
   }, [hideActionWhileVisible]);
 
+  const isScrolled = useSyncExternalStore(
+    isTransparentAtTop ? subscribeToScroll : subscribeToNothing,
+    getIsScrolled,
+    getIsNotScrolled,
+  );
+
+  const isClear = isTransparentAtTop && !isScrolled;
+
   return (
-    <header className="fixed inset-x-0 top-0 z-50 w-full border-b border-border bg-background/90 backdrop-blur-2xl">
+    <header
+      className={cn(
+        'fixed inset-x-0 top-0 z-50 w-full border-b transition-colors duration-200',
+        isClear
+          ? 'border-transparent bg-transparent'
+          : 'border-border bg-background/90 backdrop-blur-2xl',
+      )}
+    >
       <div
         className={`${contentClassName} flex h-20 items-center justify-between px-6`}
       >
