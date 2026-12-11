@@ -39,18 +39,18 @@ vi.mock('next/link', () => ({
 }));
 
 describe('WebsiteTopbar', () => {
-  it('pairs the creation action with the agent action, never a demo', () => {
+  it('has one creation action, sign up, never a demo', () => {
     render(<WebsiteTopbar />);
 
-    expect(
-      screen.getByRole('link', { name: /start creating/i }),
-    ).toHaveAttribute('href', 'https://app.genfeed.ai/sign-up');
     // A plain link beside the menu button below lg, the button from lg.
-    const connect = screen.getAllByRole('button', { name: /connect agent/i });
-    expect(connect).toHaveLength(2);
-    for (const button of connect) {
-      expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+    const start = screen.getAllByRole('link', { name: 'Start for $5' });
+    expect(start).toHaveLength(2);
+    for (const link of start) {
+      expect(link).toHaveAttribute('href', 'https://app.genfeed.ai/sign-up');
     }
+    expect(
+      screen.queryByRole('button', { name: /connect agent/i }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText(/book a demo/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Pricing' })).toHaveAttribute(
       'href',

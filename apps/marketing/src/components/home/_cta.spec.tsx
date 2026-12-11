@@ -11,7 +11,7 @@ vi.mock('@services/core/environment.service', () => ({
 }));
 
 describe('HomeCTA', () => {
-  it('closes on the agent action first, then the sign-up', () => {
+  it('closes on the one sign-up action', () => {
     render(<HomeCTA />);
 
     expect(
@@ -24,15 +24,13 @@ describe('HomeCTA', () => {
       [...document.querySelectorAll('button, a')].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual(['Connect Agent', 'Start creating', 'See pricing']);
-    expect(
-      screen.getByRole('button', { name: /connect agent/i }),
-    ).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(
-      screen.getByRole('link', { name: /start creating/i }),
-    ).toHaveAttribute('href', 'https://app.genfeed.ai/sign-up');
+    ).toEqual(['Start for $5', 'See pricing']);
+    expect(screen.getByRole('link', { name: 'Start for $5' })).toHaveAttribute(
+      'href',
+      'https://app.genfeed.ai/sign-up',
+    );
     expect(screen.getByTestId('home-price-line')).toHaveTextContent(
-      'Plans from $19 a month, or pay as you go from $10.',
+      'Pay $5, get $10 worth of credits.',
     );
     expect(screen.queryByText(/demo/i)).not.toBeInTheDocument();
   });

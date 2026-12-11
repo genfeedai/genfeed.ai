@@ -1,6 +1,6 @@
+import { FIRST_PAYMENT_PRICE } from '@data/first-payment';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
-import AgentFirstActions from '@web-components/buttons/agent-first-actions/AgentFirstActions';
 import {
   HOME_HERO_VIDEO,
   localizeOutputAssets,
@@ -8,6 +8,7 @@ import {
 import HomeHeroVideo from '@web-components/home/_hero-video';
 import HomeOutputCard from '@web-components/home/_output-card';
 import HomePriceLine from '@web-components/home/_price-line';
+import HomeStartAction from '@web-components/home/_start-action';
 import MarqueeRail from '@web-components/layout/marquee-rail/MarqueeRail';
 import { getHomeCopy } from '@website-src/i18n/copy/home';
 import {
@@ -41,14 +42,6 @@ export default function HomeHero({
       />
 
       <div className="container relative mx-auto px-6 text-center">
-        <Text
-          as="p"
-          className="animate-gen-stagger-in mb-6 text-xs text-foreground/80"
-          data-testid="home-hero-eyebrow"
-          variant="eyebrow"
-        >
-          {copy.hero.eyebrow}
-        </Text>
         <Heading
           as="h1"
           className="animate-gen-stagger-rise mx-auto max-w-5xl [--gen-stagger-delay:90ms]"
@@ -70,9 +63,8 @@ export default function HomeHero({
           data-testid="home-hero-actions"
         >
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <AgentFirstActions
-              connectAgentLabel={copy.hero.connectAgent}
-              signUpLabel={copy.hero.signUp}
+            <HomeStartAction
+              label={copy.hero.start(FIRST_PAYMENT_PRICE)}
               trackingName="home_hero_click"
             />
           </div>

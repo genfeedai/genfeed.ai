@@ -72,18 +72,18 @@ function announcedCards(): HTMLElement[] {
 }
 
 describe('HomeHero', () => {
-  it('leads with generated output and the agent action first', () => {
+  it('leads with generated output and one sign-up action', () => {
     render(<HomeHero />);
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const heading = screen.getByRole('heading', {
       level: 1,
-      name: /from brief to feed/i,
+      name: /your content studio, run by agents/i,
     });
     expect(heading).toBeInTheDocument();
     expect(
       screen.getByText(
-        /video, images, posts, articles, newsletters and voice\. briefed from your own agent, made on your brand, then published and tracked in one dashboard\./i,
+        /agents research trends, create video, images, posts and articles on your brand, publish everywhere and track what works\./i,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/— on brand —/)).not.toBeInTheDocument();
@@ -91,7 +91,7 @@ describe('HomeHero', () => {
       [...document.querySelectorAll('button, a')].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual(['Connect Agent', 'Start creating', 'See pricing']);
+    ).toEqual(['Start for $5', 'See pricing']);
 
     const actions = screen.getByTestId('home-hero-actions');
     const carousel = screen.getByTestId('home-hero-output-carousel');
@@ -151,43 +151,37 @@ describe('HomeHero', () => {
     expect(screen.queryByText(/31% hook rate/i)).not.toBeInTheDocument();
   });
 
-  it('opens the connect dialog first and keeps sign-up as the second action', () => {
+  it('offers one action: sign up, with the first payment in the label', () => {
     render(<HomeHero />);
     expect(
-      screen.getByRole('button', { name: /connect agent/i }),
-    ).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(
-      screen.getByRole('link', { name: /start creating/i }),
-    ).toHaveAttribute('href', 'https://app.genfeed.ai/sign-up');
+      screen.queryByRole('button', { name: /connect agent/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Start for $5' })).toHaveAttribute(
+      'href',
+      'https://app.genfeed.ai/sign-up',
+    );
   });
 
-  it('puts the price under the buttons and links to pricing', () => {
+  it('says what the first payment buys under the button and links to pricing', () => {
     render(<HomeHero />);
 
     const actions = screen.getByTestId('home-hero-actions');
     const price = within(actions).getByTestId('home-price-line');
 
-    expect(price).toHaveTextContent(
-      'Plans from $19 a month, or pay as you go from $10.',
-    );
+    expect(price).toHaveTextContent('Pay $5, get $10 worth of credits.');
+    expect(price).not.toHaveTextContent(/plans/i);
     expect(
       within(price).getByRole('link', { name: 'See pricing' }),
     ).toHaveAttribute('href', '/pricing');
   });
 
-  it('names the category and covers every content type, not just video', () => {
+  it('names the category in the headline, with no eyebrow above it', () => {
     render(<HomeHero />);
 
-    expect(screen.getByTestId('home-hero-eyebrow')).toHaveTextContent(
-      'The content studio for everything you publish',
+    expect(screen.queryByTestId('home-hero-eyebrow')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Your content studio, run by agents',
     );
-    for (const type of ['articles', 'newsletters', 'voice']) {
-      expect(
-        screen.getByText(new RegExp(`\\b${type}\\b`, 'i'), {
-          selector: 'p',
-        }),
-      ).toBeInTheDocument();
-    }
   });
 
   it('sells: no open-source pitch and no card claims', () => {
@@ -207,7 +201,7 @@ describe('HomeHero', () => {
     const listener = vi.fn();
     window.addEventListener('genfeed:marketing:button-click', listener);
     render(<HomeHero />);
-    fireEvent.click(screen.getByRole('link', { name: /start creating/i }));
+    fireEvent.click(screen.getByRole('link', { name: 'Start for $5' }));
     expect(listener).toHaveBeenCalledOnce();
     expect(listener).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -54,7 +54,6 @@ export const CHROME_COPY_ES: ChromeCopy = {
   topbar: {
     app: 'App',
     closeMenu: 'Cerrar el menú',
-    connectAgent: 'Conectar un agente',
     footers: {
       agents: {
         description: 'Añade Genfeed mediante MCP y trabaja donde ya trabajas.',
@@ -237,6 +236,6 @@ export const CHROME_COPY_ES: ChromeCopy = {
     openGenfeed: 'Abrir Genfeed',
     openMenu: 'Abrir el menú',
     seeAll: 'Ver todo',
-    startCreating: 'Empezar',
+    start: 'Empieza por {price}',
   },
 };

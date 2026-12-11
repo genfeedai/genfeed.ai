@@ -1,10 +1,10 @@
 'use client';
 
 import { getAppLoginUrl, getAppSignUpUrl } from '@data/app-links';
+import { FIRST_PAYMENT_PRICE } from '@data/first-payment';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
-import ConnectAgentButton from '@web-components/buttons/connect-agent/ConnectAgentButton';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
 import PageLanguageSwitcher from '@web-components/language/PageLanguageSwitcher';
 import TopbarPublic from '@web-components/topbars/public/TopbarPublic';
@@ -240,6 +240,7 @@ export default function WebsiteTopbar({
   hasPresets?: boolean;
 }) {
   const copy = useChromeCopy().topbar;
+  const startLabel = copy.start.replace('{price}', FIRST_PAYMENT_PRICE);
   const locale = useMarketingLocale();
   const isSignedIn = useDeferredIsSignedIn();
   const isHeroCtaRevealed = useHeroCtaRevealed();
@@ -322,29 +323,27 @@ export default function WebsiteTopbar({
               >
                 {copy.logIn}
               </a>
-              {/* Agents first: Connect Agent is the bar's primary action.
-                  Creating in the app is the quieter path, on wide screens. */}
-              <a
-                href={getAppSignUpUrl()}
-                className="hidden whitespace-nowrap text-xs font-semibold uppercase tracking-label text-foreground/60 transition-colors hover:text-foreground 2xl:block"
-              >
-                {copy.startCreating}
-              </a>
-              {/* A plain link beside the menu button until the full nav
-                  shows; a button from there. */}
-              <ConnectAgentButton
-                label={copy.connectAgent}
+              {/* One action: sign up, with the first payment's price in the
+                  label. A plain link beside the menu button until the full
+                  nav shows; a button from there. */}
+              <ButtonTracked
+                asChild
                 variant={ButtonVariant.LINK}
                 className="whitespace-nowrap px-0 text-sm uppercase lg:hidden"
-                trackingAction="connect_agent_topbar"
+                trackingData={{ action: 'start_signup' }}
                 trackingName="topbar_cta_click"
-              />
-              <ConnectAgentButton
-                label={copy.connectAgent}
+              >
+                <a href={getAppSignUpUrl()}>{startLabel}</a>
+              </ButtonTracked>
+              <ButtonTracked
+                asChild
+                size={ButtonSize.PUBLIC}
                 className="hidden h-9 whitespace-nowrap px-5 text-sm uppercase lg:inline-flex"
-                trackingAction="connect_agent_topbar"
+                trackingData={{ action: 'start_signup' }}
                 trackingName="topbar_cta_click"
-              />
+              >
+                <a href={getAppSignUpUrl()}>{startLabel}</a>
+              </ButtonTracked>
             </div>
           ) : (
             <a

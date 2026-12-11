@@ -48,12 +48,14 @@ describe('the home page in French', () => {
     render(<HomeHero locale="fr" />);
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Du brief au feed' }),
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Votre studio de contenu, piloté par des agents',
+      }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Connecter un agent' }),
+      screen.getByRole('link', { name: 'Commencer pour $5' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Commencer' })).toBeInTheDocument();
   });
 
   it('shows the rail cards with French captions', () => {
@@ -64,11 +66,11 @@ describe('the home page in French', () => {
     ).toHaveTextContent('Images Visuels produit et campagne');
   });
 
-  it('puts the price under the buttons and sends it to the French pricing page', () => {
+  it('says what the first payment buys under the button and sends it to the French pricing page', () => {
     render(<HomePriceLine locale="fr" />);
 
     const line = screen.getByTestId('home-price-line');
-    expect(line).toHaveTextContent('Des offres dès $19 par mois');
+    expect(line).toHaveTextContent('Payez $5, recevez $10 de crédits.');
     expect(
       within(line).getByRole('link', { name: 'Voir les tarifs' }),
     ).toHaveAttribute('href', '/fr/pricing');
