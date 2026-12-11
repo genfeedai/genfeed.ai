@@ -285,9 +285,9 @@ export function getActivityMediaPreviewUrl(
   ) {
     return `${EnvironmentService.ingredientsEndpoint}/images/${assetId}`;
   }
-  if (resultType === IngredientCategory.VIDEO) {
-    return `${EnvironmentService.cdnUrl}/ingredients/thumbnails/${assetId}`;
-  }
+  // A video frame is stored under a random key and served through a signed
+  // URL the API returns on the ingredient. An id-derived CDN path is refused
+  // (403), so a video with no populated ingredient shows no preview.
   return undefined;
 }
 
@@ -299,11 +299,13 @@ export function getActivityIngredientPreviewUrl(
     category === IngredientCategory.VIDEO &&
     typeof ingredient.id === 'string'
   ) {
+    // Only the signed URL the API returned is usable; never derive one from
+    // the id, because thumbnails are stored under random keys.
     const thumbnail = ingredient.thumbnailUrl;
     return typeof thumbnail === 'string' &&
       !thumbnail.includes('/placeholders/')
       ? thumbnail
-      : `${EnvironmentService.ingredientsEndpoint}/thumbnails/${ingredient.id}`;
+      : undefined;
   }
   if (category === IngredientCategory.IMAGE) {
     return typeof ingredient.ingredientUrl === 'string'

@@ -201,7 +201,7 @@ describe('getActivityDescription', () => {
     expect(getActivityCreditAmount(activity)).toBe(1);
   });
 
-  it('derives a CDN preview from the ingredient id when the row is not populated', () => {
+  it('derives an image preview from the ingredient id but never a video thumbnail', () => {
     const activity = {
       entityId: 'ing-42',
       entityModel: 'Ingredient',
@@ -218,7 +218,7 @@ describe('getActivityDescription', () => {
         resultType: IngredientCategory.VIDEO,
         status: 'completed',
       }),
-    ).toBe(`${EnvironmentService.cdnUrl}/ingredients/thumbnails/ing-42`);
+    ).toBeUndefined();
     expect(
       getActivityMediaPreviewUrl(activity, { status: 'failed' }),
     ).toBeUndefined();
@@ -278,7 +278,13 @@ describe('activity output and timing', () => {
         { id: 'video-1', thumbnailUrl: '/placeholders/portrait.jpg' },
         IngredientCategory.VIDEO,
       ),
-    ).toBe(`${EnvironmentService.ingredientsEndpoint}/thumbnails/video-1`);
+    ).toBeUndefined();
+    expect(
+      getActivityIngredientPreviewUrl(
+        { id: 'video-1', thumbnailUrl: 'https://cdn.example/signed?sig=1' },
+        IngredientCategory.VIDEO,
+      ),
+    ).toBe('https://cdn.example/signed?sig=1');
   });
   it('shows start and finish together and does not invent a finish for running work', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
