@@ -25,6 +25,9 @@ import { Traced } from '@libs/tracing/traced';
 import { ConflictException, Injectable, Optional } from '@nestjs/common';
 
 const INGREDIENT_PATH_PATTERN = /^ingredients\/([^/]+)\/(.+)$/;
+/** A storage uuid is long; a short id is never matched against a key suffix. */
+const STORAGE_KEY_ID_MIN_LENGTH = 20;
+
 const INGREDIENT_URL_ID_PATTERN =
   /\/(?:images|videos|musics|audios|avatars|voices)\/([^/?#]+)(?:[/?#]|$)/i;
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
@@ -555,7 +558,12 @@ export class WorkflowEngineExecutorHelperService {
     return IngredientCategory.IMAGE;
   }
 
-  /** True when the id is a live Library asset of this organization. */
+  /**
+   * True when the id is a live Library asset of this organization. A Library
+   * media URL names the stored file (`ingredients/images/<uuid>`), and for an
+   * upload that uuid is not the asset id, so a long id also matches the
+   * asset whose storage key ends with it.
+   */
   async hasOrganizationAsset(
     id: string,
     organizationId: string,
@@ -565,7 +573,14 @@ export class WorkflowEngineExecutorHelperService {
     }
     return Boolean(
       await this.ingredientsService.findOne(
-        scopedWhere(organizationId, { id }),
+        scopedWhere(organizationId, {
+          OR: [
+            { id },
+            ...(id.length >= STORAGE_KEY_ID_MIN_LENGTH
+              ? [{ s3Key: { endsWith: `/${id}` } }]
+              : []),
+          ],
+        }),
       ),
     );
   }
