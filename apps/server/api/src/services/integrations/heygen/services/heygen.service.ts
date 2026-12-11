@@ -30,11 +30,8 @@ import {
   buildHeyGenVideoCreateBody,
   HEYGEN_API_ORIGIN,
   HEYGEN_VIDEO_CREATE_PATH,
-  HEYGEN_VIDEO_POLL_INTERVAL_MS,
-  HEYGEN_VIDEO_POLL_TIMEOUT_MS,
   type HeyGenVideoCreateBody,
   heyGenVideoStatusUrl,
-  isHeyGenVideoTerminal,
   readHeyGenVideoId,
   readHeyGenVideoStatus,
 } from '@api/services/integrations/heygen/helpers/heygen-video';
@@ -53,8 +50,6 @@ import type {
   HeyGenSpeechInput as HeyGenSpeechRequest,
   HeyGenSpeechResult,
 } from '@api/services/integrations/heygen/heygen-speech.types';
-import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
-import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { ApiKeyCategory, ByokProvider } from '@genfeedai/contracts';
 import {
   type AvatarVideoAspectRatio,
@@ -69,6 +64,7 @@ import type {
   HeyGenCatalogVoice,
   HeyGenConnectionRef,
 } from '@genfeedai/contracts/interfaces';
+import type { VideoProviderRequestState } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -96,7 +92,6 @@ export class HeyGenService {
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
     private readonly apiKeyHelperService: ApiKeyHelperService,
-    private readonly pollUntilService: PollUntilService,
     private readonly byokService: ByokService,
   ) {}
 
@@ -847,10 +842,10 @@ export class HeyGenService {
 
   /**
    * HeyGen Video (`heygen-video-1`) on `POST /v3/models/videos`.
-   * Polls until the signed `video_url` is ready. Prompt enhancement stays
+   * Returns the accepted request for durable polling. Prompt enhancement stays
    * off so the compiled brief is not rewritten.
    */
-  public async generateModelVideo(params: {
+  public async submitModelVideo(params: {
     apiKeyOverride?: string;
     aspectRatio?: string;
     duration?: number;
@@ -860,15 +855,14 @@ export class HeyGenService {
     resolution?: string;
     seed?: number;
     videoUrls?: readonly string[];
-  }): Promise<{ videoUrl: string }> {
+  }): Promise<string> {
     const apiKey = await this.resolveApiKey(params.apiKeyOverride);
     const body = this.buildModelVideoBody(params);
-    const videoId = await this.submitModelVideo(
+    return this.createModelVideo(
       apiKey,
       body,
       params.onProviderSubmissionStarted,
     );
-    return this.waitForModelVideo(videoId, apiKey);
   }
 
   private buildModelVideoBody(params: {
@@ -899,7 +893,7 @@ export class HeyGenService {
     }
   }
 
-  private async submitModelVideo(
+  private async createModelVideo(
     apiKey: string,
     body: HeyGenVideoCreateBody,
     onProviderSubmissionStarted?: () => unknown,
@@ -939,34 +933,29 @@ export class HeyGenService {
     }
   }
 
-  private async waitForModelVideo(
+  async readVideoRequest(
     videoId: string,
-    apiKey: string,
-  ): Promise<{ videoUrl: string }> {
-    try {
-      const { value } = await this.pollUntilService.poll(
-        () => this.readModelVideo(videoId, apiKey),
-        (status) => isHeyGenVideoTerminal(status.status),
-        {
-          intervalMs: HEYGEN_VIDEO_POLL_INTERVAL_MS,
-          timeoutMs: HEYGEN_VIDEO_POLL_TIMEOUT_MS,
-        },
-      );
-      if (value.status === 'completed' && value.videoUrl) {
-        return { videoUrl: value.videoUrl };
-      }
-      throw new Error(
-        value.failureMessage ||
-          `HeyGen Video ${videoId} ended as ${value.status}.`,
-      );
-    } catch (error: unknown) {
-      if (error instanceof PollTimeoutException) {
-        throw new Error(
-          `HeyGen Video ${videoId} timed out after ${error.timeoutMs}ms.`,
-        );
-      }
-      throw error;
-    }
+    apiKeyOverride?: string,
+  ): Promise<VideoProviderRequestState> {
+    const result = await this.readModelVideo(
+      videoId,
+      await this.resolveApiKey(apiKeyOverride),
+    );
+    if (
+      result.status === 'completed' &&
+      'videoUrl' in result &&
+      result.videoUrl
+    )
+      return { state: 'completed', videoUrl: result.videoUrl };
+    if (result.status === 'failed' || result.status === 'cancelled')
+      return {
+        state: 'failed',
+        reason:
+          'failureMessage' in result && result.failureMessage
+            ? result.failureMessage
+            : 'HeyGen video generation failed',
+      };
+    return { state: 'pending' };
   }
 
   private async readModelVideo(videoId: string, apiKey: string) {

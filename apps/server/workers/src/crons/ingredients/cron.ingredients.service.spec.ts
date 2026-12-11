@@ -6,6 +6,8 @@ import { MetadataService } from '@api/collections/metadata/services/metadata.ser
 import type { AggregatePaginateResult } from '@api/helpers/types/aggregate-paginate-result';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
+import { VideoProviderPollQueueService } from '@api/queues/video-provider-poll/video-provider-poll-queue.service';
+import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-queue.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -36,7 +38,7 @@ describe('CronIngredientsService', () => {
   let configService: Mocked<ConfigService>;
   let cacheService: Mocked<CacheService>;
   let loggerService: Mocked<LoggerService>;
-  let replicatePollQueue: { schedule: ReturnType<typeof vi.fn> };
+  let replicatePollQueue: { recover: ReturnType<typeof vi.fn> };
 
   const mockStuckIngredients = {
     docs: [
@@ -74,6 +76,11 @@ describe('CronIngredientsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CronIngredientsService,
+        {
+          provide: VideoProviderPollQueueService,
+          useValue: { recover: vi.fn() },
+        },
+        { provide: VoyagerPollQueueService, useValue: { schedule: vi.fn() } },
         {
           provide: HiggsFieldPollQueueService,
           useValue: { schedule: vi.fn() },
@@ -130,7 +137,7 @@ describe('CronIngredientsService', () => {
         },
         {
           provide: ReplicatePollQueueService,
-          useValue: { schedule: vi.fn().mockResolvedValue('job-1') },
+          useValue: { recover: vi.fn().mockResolvedValue('job-1') },
         },
       ],
     }).compile();
@@ -228,9 +235,9 @@ describe('CronIngredientsService', () => {
       });
       const respond = (recovery: unknown[]) =>
         ingredientsService.findAll.mockImplementation((async (query: {
-          where: { status: IngredientStatus };
+          where: { metadata?: { is?: { externalProvider?: string } } };
         }) =>
-          query.where.status === IngredientStatus.FAILED
+          query.where.metadata?.is?.externalProvider === 'replicate'
             ? { docs: recovery }
             : { docs: [] }) as never);
 
@@ -245,7 +252,13 @@ describe('CronIngredientsService', () => {
         expect(ingredientsService.findAll).toHaveBeenCalledWith(
           expect.objectContaining({
             where: expect.objectContaining({
-              generationError: 'Processing timed out',
+              OR: [
+                { status: IngredientStatus.PROCESSING },
+                {
+                  status: IngredientStatus.FAILED,
+                  generationError: 'Processing timed out',
+                },
+              ],
               isDeleted: false,
               metadata: {
                 is: {
@@ -253,20 +266,19 @@ describe('CronIngredientsService', () => {
                   externalProvider: 'replicate',
                 },
               },
-              status: IngredientStatus.FAILED,
             }),
           }),
           expect.any(Object),
         );
         // The ceiling attempt keeps the processor to one read per sweep.
-        expect(replicatePollQueue.schedule).toHaveBeenCalledWith({
+        expect(replicatePollQueue.recover).toHaveBeenCalledWith({
           attempt: REPLICATE_POLL_MAX_ATTEMPTS,
           category: IngredientCategory.IMAGE,
           externalId: 'pred-1',
           ingredientId: 'ingredient-old',
           organizationId: 'org-1',
         });
-        expect(replicatePollQueue.schedule).toHaveBeenCalledWith({
+        expect(replicatePollQueue.recover).toHaveBeenCalledWith({
           attempt: REPLICATE_POLL_MAX_ATTEMPTS,
           category: IngredientCategory.IMAGE,
           externalId: 'pred-2',
@@ -284,7 +296,7 @@ describe('CronIngredientsService', () => {
 
         await service.checkStuckProcessingIngredients();
 
-        expect(replicatePollQueue.schedule).not.toHaveBeenCalled();
+        expect(replicatePollQueue.recover).not.toHaveBeenCalled();
       });
 
       it('releases the lock and logs when recovery fails', async () => {

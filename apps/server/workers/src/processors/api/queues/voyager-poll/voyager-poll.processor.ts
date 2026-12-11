@@ -1,3 +1,4 @@
+import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-queue.service';
@@ -49,9 +50,16 @@ export class VoyagerPollProcessor extends WorkerHost {
         isDeleted: false,
         organizationId: data.organizationId,
       },
-      { status: true },
+      { status: true, generationError: true },
     );
-    if (ingredient?.status !== IngredientStatus.PROCESSING) {
+    if (
+      !ingredient ||
+      (ingredient.status !== IngredientStatus.PROCESSING &&
+        !(
+          ingredient.status === IngredientStatus.FAILED &&
+          ingredient.generationError === INGREDIENT_PROCESSING_TIMEOUT_ERROR
+        ))
+    ) {
       return;
     }
 
@@ -71,10 +79,7 @@ export class VoyagerPollProcessor extends WorkerHost {
       return;
     }
     if (!apiKey) {
-      await this.webhooks.handleFailedGenerationForIngredient(
-        data.ingredientId,
-        'The Voyager key that started this generation is no longer available',
-      );
+      await this.pollAgainOrTimeOut(data);
       return;
     }
 
@@ -118,13 +123,7 @@ export class VoyagerPollProcessor extends WorkerHost {
   }
 
   private async pollAgainOrTimeOut(data: VoyagerPollJobData): Promise<void> {
-    if (data.attempt >= VOYAGER_POLL_MAX_ATTEMPTS) {
-      await this.webhooks.handleFailedGenerationForIngredient(
-        data.ingredientId,
-        'Voyager polling timed out',
-      );
-      return;
-    }
+    if (data.attempt >= VOYAGER_POLL_MAX_ATTEMPTS) return;
     await this.pollQueue.schedule({ ...data, attempt: data.attempt + 1 });
   }
 }

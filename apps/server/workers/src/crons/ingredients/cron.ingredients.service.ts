@@ -8,6 +8,8 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
+import { VideoProviderPollQueueService } from '@api/queues/video-provider-poll/video-provider-poll-queue.service';
+import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-queue.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -18,7 +20,12 @@ import {
   IngredientStatus,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import { REPLICATE_POLL_MAX_ATTEMPTS } from '@genfeedai/contracts/queue';
+import {
+  HIGGSFIELD_POLL_MAX_ATTEMPTS,
+  REPLICATE_POLL_MAX_ATTEMPTS,
+  VIDEO_PROVIDER_POLL_MAX_ATTEMPTS,
+  VOYAGER_POLL_MAX_ATTEMPTS,
+} from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Injectable } from '@nestjs/common';
@@ -33,6 +40,27 @@ const CINEMA_STUDIO_REQUEST_FILTER = {
     is: {
       externalProvider: 'higgsfield',
       model: MODEL_KEYS.HIGGSFIELD_CINEMA_STUDIO,
+    },
+  },
+};
+
+const ACCEPTED_VIDEO_REQUEST_FILTER = {
+  category: IngredientCategory.VIDEO,
+  metadata: {
+    is: {
+      externalId: { not: null },
+      externalProvider: {
+        in: [
+          'replicate',
+          'higgsfield',
+          'fal',
+          'heygen',
+          'fliq',
+          'beatapi',
+          'klingai',
+          'voyager',
+        ],
+      },
     },
   },
 };
@@ -84,6 +112,8 @@ const MAX_REPORTED_IDS = 10;
  */
 @Injectable()
 export class CronIngredientsService {
+  private replicateRecoveryCursor: string | undefined;
+  private videoRecoveryCursor: string | undefined;
   private higgsfieldRecoveryCursor: string | undefined;
   private readonly constructorName: string = String(this.constructor.name);
 
@@ -132,6 +162,8 @@ export class CronIngredientsService {
     private readonly logger: LoggerService,
     private readonly replicatePollQueue: ReplicatePollQueueService,
     private readonly higgsfieldPollQueue: HiggsFieldPollQueueService,
+    private readonly videoProviderPollQueue: VideoProviderPollQueueService,
+    private readonly voyagerPollQueue: VoyagerPollQueueService,
   ) {}
 
   /**
@@ -276,6 +308,7 @@ export class CronIngredientsService {
       );
     } finally {
       await this.recoverTimedOutPredictions(context);
+      await this.recoverOtherVideoRequests(context);
       await this.recoverHiggsfieldRequests(context);
       await this.cacheService.releaseLock(
         CronIngredientsService.LOCK_KEY_STUCK_INGREDIENTS,
@@ -288,7 +321,7 @@ export class CronIngredientsService {
       {
         include: { metadata: true },
         where: {
-          NOT: CINEMA_STUDIO_REQUEST_FILTER,
+          NOT: [CINEMA_STUDIO_REQUEST_FILTER, ACCEPTED_VIDEO_REQUEST_FILTER],
           OR: [
             // An image comes back in seconds to a couple of minutes, so one
             // that has not by now is not coming: fail it fast so a caller
@@ -317,10 +350,25 @@ export class CronIngredientsService {
             ...(this.higgsfieldRecoveryCursor
               ? { id: { gt: this.higgsfieldRecoveryCursor } }
               : {}),
-            ...CINEMA_STUDIO_REQUEST_FILTER,
+            category: IngredientCategory.VIDEO,
+            metadata: {
+              is: { externalProvider: 'higgsfield', externalId: { not: null } },
+            },
+            createdAt: {
+              gte: new Date(
+                Date.now() - CronIngredientsService.TIMEOUT_RECOVERY_WINDOW_MS,
+              ),
+              lt: new Date(Date.now() - PROCESSING_TIMEOUT_MS),
+            },
             isDeleted: false,
             organizationId: { not: null },
-            status: IngredientStatus.PROCESSING,
+            OR: [
+              { status: IngredientStatus.PROCESSING },
+              {
+                status: IngredientStatus.FAILED,
+                generationError: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+              },
+            ],
           },
         },
         { limit: 100, pagination: false, sort: { id: 1 } },
@@ -330,6 +378,7 @@ export class CronIngredientsService {
         const externalId = ingredient.metadata?.externalId;
         if (!externalId || !ingredient.organizationId) continue;
         await this.higgsfieldPollQueue.schedule({
+          attempt: HIGGSFIELD_POLL_MAX_ATTEMPTS,
           externalId,
           ingredientId: String(ingredient.id),
           organizationId: ingredient.organizationId,
@@ -343,6 +392,87 @@ export class CronIngredientsService {
         error,
         context,
       );
+    }
+  }
+
+  private async recoverOtherVideoRequests(context: string): Promise<void> {
+    try {
+      const candidates = await this.ingredientsService.findAll(
+        {
+          include: { metadata: true },
+          where: {
+            category: IngredientCategory.VIDEO,
+            isDeleted: false,
+            organizationId: { not: null },
+            ...(this.videoRecoveryCursor
+              ? { id: { gt: this.videoRecoveryCursor } }
+              : {}),
+            createdAt: {
+              lt: new Date(Date.now() - PROCESSING_TIMEOUT_MS),
+              gte: new Date(
+                Date.now() - CronIngredientsService.TIMEOUT_RECOVERY_WINDOW_MS,
+              ),
+            },
+            metadata: {
+              is: {
+                externalProvider: {
+                  in: [
+                    'fal',
+                    'heygen',
+                    'fliq',
+                    'beatapi',
+                    'klingai',
+                    'voyager',
+                  ],
+                },
+                externalId: { not: null },
+              },
+            },
+            OR: [
+              { status: IngredientStatus.PROCESSING },
+              {
+                status: IngredientStatus.FAILED,
+                generationError: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+              },
+            ],
+          },
+        },
+        { limit: 100, pagination: false, sort: { id: 1 } },
+      );
+      this.videoRecoveryCursor =
+        candidates.docs.length === 100
+          ? String(candidates.docs[candidates.docs.length - 1].id)
+          : undefined;
+      for (const ingredient of candidates.docs) {
+        const provider = ingredient.metadata?.externalProvider;
+        const externalId = ingredient.metadata?.externalId;
+        if (!externalId || !ingredient.organizationId) continue;
+        const common = {
+          externalId,
+          ingredientId: String(ingredient.id),
+          organizationId: ingredient.organizationId,
+        };
+        if (provider === 'voyager') {
+          await this.voyagerPollQueue.schedule({
+            ...common,
+            attempt: VOYAGER_POLL_MAX_ATTEMPTS,
+          });
+        } else if (
+          provider === 'fal' ||
+          provider === 'heygen' ||
+          provider === 'fliq' ||
+          provider === 'beatapi' ||
+          provider === 'klingai'
+        ) {
+          await this.videoProviderPollQueue.recover({
+            ...common,
+            provider,
+            attempt: VIDEO_PROVIDER_POLL_MAX_ATTEMPTS,
+          });
+        }
+      }
+    } catch (error: unknown) {
+      this.logger.error('Video provider recovery failed', error, context);
     }
   }
 
@@ -360,14 +490,23 @@ export class CronIngredientsService {
         {
           include: { metadata: true },
           where: {
-            generationError: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+            ...(this.replicateRecoveryCursor
+              ? { id: { gt: this.replicateRecoveryCursor } }
+              : {}),
+            OR: [
+              { status: IngredientStatus.PROCESSING },
+              {
+                status: IngredientStatus.FAILED,
+                generationError: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+              },
+            ],
             isDeleted: false,
             metadata: {
               is: { externalId: { not: null }, externalProvider: 'replicate' },
             },
             organizationId: { not: null },
-            status: IngredientStatus.FAILED,
             updatedAt: {
+              lt: new Date(Date.now() - PROCESSING_TIMEOUT_MS),
               gte: new Date(
                 Date.now() - CronIngredientsService.TIMEOUT_RECOVERY_WINDOW_MS,
               ),
@@ -377,16 +516,20 @@ export class CronIngredientsService {
         {
           limit: CronIngredientsService.TIMEOUT_RECOVERY_BATCH,
           pagination: false,
-          sort: { updatedAt: -1 },
+          sort: { id: 1 },
         },
       );
+      this.replicateRecoveryCursor =
+        timedOut.docs.length === CronIngredientsService.TIMEOUT_RECOVERY_BATCH
+          ? String(timedOut.docs[timedOut.docs.length - 1].id)
+          : undefined;
       let scheduled = 0;
       for (const ingredient of timedOut.docs as unknown as TimedOutPredictionDoc[]) {
         const stored = ingredient.metadata?.externalId;
         if (!stored || !ingredient.organizationId) continue;
         // A batch output is stored as `<prediction>_<index>`.
         const batch = PREDICTION_ID_WITH_INDEX_PATTERN.exec(stored);
-        const jobId = await this.replicatePollQueue.schedule({
+        const jobId = await this.replicatePollQueue.recover({
           attempt: REPLICATE_POLL_MAX_ATTEMPTS,
           category: ingredient.category,
           externalId: batch ? batch[1] : stored,

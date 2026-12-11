@@ -57,7 +57,7 @@ export class HeyGenVideoGenerationProviderAdapter
     const duration =
       params.duration ?? optionalInteger(params.promptParams.duration);
     const seed = optionalInteger(params.promptParams.seed);
-    const { videoUrl } = await this.heyGenService.generateModelVideo({
+    const externalId = await this.heyGenService.submitModelVideo({
       apiKeyOverride: params.apiKeyOverride,
       aspectRatio: optionalString(params.promptParams.aspect_ratio),
       ...(duration === undefined ? {} : { duration }),
@@ -70,8 +70,8 @@ export class HeyGenVideoGenerationProviderAdapter
     });
 
     return {
-      completion: 'remote-output',
-      externalId: videoUrl,
+      completion: 'polling',
+      externalId,
       provider: this.provider,
     };
   }

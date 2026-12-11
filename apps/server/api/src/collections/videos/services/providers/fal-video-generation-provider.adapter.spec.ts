@@ -117,66 +117,9 @@ describe('FalVideoGenerationProviderAdapter reviewed contracts', () => {
       task: 'editing',
     });
   });
-  it.each([
-    { width: 1280, height: 720, duration: 4.75 },
-    { width: 720, height: 1280, duration: 6 },
-  ])('forwards complete actual output quantities %o', async (quantities) => {
-    const falService = {
-      generateVideo: vi.fn().mockResolvedValue({
-        url: 'https://cdn.test/actual.mp4',
-        ...quantities,
-      }),
-    };
-    const adapter = new FalVideoGenerationProviderAdapter(
-      falService as unknown as FalService,
-    );
-    await expect(
-      adapter.generate({
-        model: 'fal/fal-ai/kling-video',
-        prompt: 'a landscape',
-        promptParams: {},
-        width: 4096,
-        height: 4096,
-        duration: 30,
-      }),
-    ).resolves.toMatchObject({ completionQuantities: quantities });
-  });
-
-  it.each([
-    {},
-    { width: 1280, height: 720 },
-    { width: 0, height: 720, duration: 5 },
-    { width: 1280, height: 720.5, duration: 5 },
-    { width: 1280, height: 720, duration: Number.NaN },
-  ])(
-    'withholds incomplete or invalid actual evidence %o',
-    async (quantities) => {
-      const falService = {
-        generateVideo: vi.fn().mockResolvedValue({
-          url: 'https://cdn.test/partial.mp4',
-          ...quantities,
-        }),
-      };
-      const adapter = new FalVideoGenerationProviderAdapter(
-        falService as unknown as FalService,
-      );
-      const result = await adapter.generate({
-        model: 'fal/fal-ai/kling-video',
-        prompt: 'a landscape',
-        promptParams: {},
-        width: 1280,
-        height: 720,
-        duration: 5,
-      });
-      expect(result).not.toHaveProperty('completionQuantities');
-    },
-  );
-
   it('executes a reviewed image-to-video family through the contract adapter', async () => {
     const falService = {
-      generateVideo: vi
-        .fn()
-        .mockResolvedValue({ url: 'https://cdn.test/out.mp4' }),
+      submitVideo: vi.fn().mockResolvedValue('fal-request:model:request-1'),
     };
     const adapter = new FalVideoGenerationProviderAdapter(
       falService as unknown as FalService,
@@ -204,7 +147,7 @@ describe('FalVideoGenerationProviderAdapter reviewed contracts', () => {
       width: 1920,
     });
 
-    expect(falService.generateVideo).toHaveBeenCalledWith(
+    expect(falService.submitVideo).toHaveBeenCalledWith(
       'fal-ai/modern-video/image-to-video',
       {
         duration: '5',
@@ -219,9 +162,7 @@ describe('FalVideoGenerationProviderAdapter reviewed contracts', () => {
 
   it('forwards a resolved BYOK apiKeyOverride to the Fal dispatch call (#5294)', async () => {
     const falService = {
-      generateVideo: vi
-        .fn()
-        .mockResolvedValue({ url: 'https://cdn.test/out.mp4' }),
+      submitVideo: vi.fn().mockResolvedValue('fal-request:model:request-1'),
     };
     const adapter = new FalVideoGenerationProviderAdapter(
       falService as unknown as FalService,
@@ -239,7 +180,7 @@ describe('FalVideoGenerationProviderAdapter reviewed contracts', () => {
       width: 1920,
     });
 
-    expect(falService.generateVideo).toHaveBeenCalledWith(
+    expect(falService.submitVideo).toHaveBeenCalledWith(
       'fal-ai/modern-video/image-to-video',
       expect.anything(),
       'org-fal-key',
@@ -315,9 +256,7 @@ describe('FalVideoGenerationProviderAdapter reviewed contracts', () => {
     'routes Gemini Omni Flash to $endpoint without inventing schema fields',
     async ({ endpoint, expectedInput, promptParams }) => {
       const falService = {
-        generateVideo: vi
-          .fn()
-          .mockResolvedValue({ url: 'https://cdn.test/out.mp4' }),
+        submitVideo: vi.fn().mockResolvedValue('fal-request:model:request-1'),
       };
       const adapter = new FalVideoGenerationProviderAdapter(
         falService as unknown as FalService,
@@ -333,7 +272,7 @@ describe('FalVideoGenerationProviderAdapter reviewed contracts', () => {
         width: 1080,
       });
 
-      expect(falService.generateVideo).toHaveBeenCalledWith(
+      expect(falService.submitVideo).toHaveBeenCalledWith(
         endpoint,
         expectedInput,
         undefined,
@@ -401,9 +340,7 @@ describe('FalVideoGenerationProviderAdapter reviewed contracts', () => {
     'routes MiniMax H3 Max to $endpoint at $expectedInput.resolution',
     async ({ endpoint, expectedInput, promptParams }) => {
       const falService = {
-        generateVideo: vi
-          .fn()
-          .mockResolvedValue({ url: 'https://cdn.test/out.mp4' }),
+        submitVideo: vi.fn().mockResolvedValue('fal-request:model:request-1'),
       };
       const adapter = new FalVideoGenerationProviderAdapter(
         falService as unknown as FalService,
@@ -419,7 +356,7 @@ describe('FalVideoGenerationProviderAdapter reviewed contracts', () => {
         width: 1920,
       });
 
-      expect(falService.generateVideo).toHaveBeenCalledWith(
+      expect(falService.submitVideo).toHaveBeenCalledWith(
         endpoint,
         expectedInput,
         undefined,
@@ -432,9 +369,7 @@ describe('FalVideoGenerationProviderAdapter reviewed contracts', () => {
     'falls back MiniMax H3 Max unsupported resolution %s to the published 768P default',
     async (resolution) => {
       const falService = {
-        generateVideo: vi
-          .fn()
-          .mockResolvedValue({ url: 'https://cdn.test/out.mp4' }),
+        submitVideo: vi.fn().mockResolvedValue('fal-request:model:request-1'),
       };
       const adapter = new FalVideoGenerationProviderAdapter(
         falService as unknown as FalService,
@@ -450,7 +385,7 @@ describe('FalVideoGenerationProviderAdapter reviewed contracts', () => {
         width: 1920,
       });
 
-      expect(falService.generateVideo).toHaveBeenCalledWith(
+      expect(falService.submitVideo).toHaveBeenCalledWith(
         'minimax/h3-max/text-to-video',
         expect.objectContaining({
           resolution: '768P',
@@ -481,9 +416,9 @@ describe('FalVideoGenerationProviderAdapter reviewed contracts', () => {
         },
       });
       const falService = {
-        generateVideo: vi
+        submitVideo: vi
           .fn()
-          .mockResolvedValue({ url: 'https://cdn.test/video.mp4' }),
+          .mockResolvedValue('fal-request:fal-ai/video:request-1'),
       };
       const adapter = new FalVideoGenerationProviderAdapter(
         falService as never,
@@ -491,7 +426,7 @@ describe('FalVideoGenerationProviderAdapter reviewed contracts', () => {
       params.promptParams.resolution = '1080P';
       params.promptParams.duration = 10;
       await adapter.generate({ ...params, preparedFalDispatch });
-      expect(falService.generateVideo).toHaveBeenCalledExactlyOnceWith(
+      expect(falService.submitVideo).toHaveBeenCalledExactlyOnceWith(
         preparedFalDispatch.endpoint,
         preparedFalDispatch.input,
         undefined,

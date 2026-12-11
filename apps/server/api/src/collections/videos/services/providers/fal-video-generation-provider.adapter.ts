@@ -14,7 +14,6 @@ import {
   type FalJsonSchema,
   FalSchemaFamily,
 } from '@api/services/integrations/fal/services/fal-contract';
-import { falEnqueueArgs } from '@api/services/integrations/fal/services/fal-request-ref';
 import type { ModelProvider } from '@genfeedai/contracts';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -302,31 +301,12 @@ export class FalVideoGenerationProviderAdapter
   ): Promise<VideoGenerationProviderResult> {
     const dispatch =
       params.preparedFalDispatch ?? prepareFalVideoDispatch(params);
-    const result = await this.falService.generateVideo(
+    const externalId = await this.falService.submitVideo(
       dispatch.endpoint,
       dispatch.input,
       params.apiKeyOverride,
       params.onProviderSubmissionStarted,
-      ...falEnqueueArgs(params.onProviderJobQueued),
     );
-    return {
-      completion: 'remote-output',
-      externalId: result.url,
-      provider: this.provider,
-      ...(Number.isSafeInteger(result.width) &&
-      (result.width ?? 0) > 0 &&
-      Number.isSafeInteger(result.height) &&
-      (result.height ?? 0) > 0 &&
-      Number.isFinite(result.duration) &&
-      (result.duration ?? 0) > 0
-        ? {
-            completionQuantities: {
-              width: result.width,
-              height: result.height,
-              duration: result.duration,
-            },
-          }
-        : {}),
-    };
+    return { completion: 'polling', externalId, provider: this.provider };
   }
 }

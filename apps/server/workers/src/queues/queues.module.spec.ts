@@ -1,3 +1,5 @@
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+
 vi.hoisted(() => {
   vi.stubEnv('NODE_ENV', 'test');
   vi.stubEnv('PORT', '3013');
@@ -28,8 +30,11 @@ const TEST_CONFIG = {
 
 @Global()
 @Module({
-  exports: [ApiConfigService],
-  providers: [{ provide: ApiConfigService, useValue: TEST_CONFIG }],
+  exports: [ApiConfigService, PrismaService],
+  providers: [
+    { provide: ApiConfigService, useValue: TEST_CONFIG },
+    { provide: PrismaService, useValue: {} },
+  ],
 })
 class TestApiConfigModule {}
 

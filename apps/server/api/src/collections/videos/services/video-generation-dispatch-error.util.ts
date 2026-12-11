@@ -1,13 +1,17 @@
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { BeatApiConfirmedFailureError } from '@api/services/integrations/beatapi/beatapi.service';
 import { FalRequestFailedError } from '@api/services/integrations/fal/errors/fal-request-failed.error';
+import { FliqSubmissionRejectedError } from '@api/services/integrations/fliq/fliq.service';
+import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import { HiggsFieldProviderError } from '@api/services/integrations/higgsfield/errors/higgsfield-provider.error';
+import { KlingSubmissionRejectedError } from '@api/services/integrations/klingai/services/klingai.service';
 import {
   isReplicateSubmissionRejected,
   ReplicatePredictionFailedError,
   ReplicateProviderError,
 } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { isAxiosError } from 'axios';
 
 /**
  * True when the provider's own answer shows the output can never arrive, so
@@ -17,6 +21,11 @@ import { HttpException, HttpStatus } from '@nestjs/common';
  */
 export function isKnownVideoDispatchFailure(error: unknown): boolean {
   return (
+    error instanceof KlingSubmissionRejectedError ||
+    error instanceof FliqSubmissionRejectedError ||
+    error instanceof HeyGenSubmissionRejectedError ||
+    (isAxiosError(error) &&
+      [400, 401, 403, 404, 422, 429].includes(error.response?.status ?? 0)) ||
     error instanceof BeatApiConfirmedFailureError ||
     error instanceof FalRequestFailedError ||
     (error instanceof HiggsFieldProviderError &&

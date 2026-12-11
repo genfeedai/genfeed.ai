@@ -35,6 +35,8 @@ import type { RequestWithContext } from '@api/common/middleware/request-context.
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
+import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
+import { VideoProviderPollQueueService } from '@api/queues/video-provider-poll/video-provider-poll-queue.service';
 import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-queue.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -244,6 +246,7 @@ async function fixture(preparedText: string) {
       VideoGenerationService,
       VideoGenerationPreparationService,
       VideoGenerationExecutionService,
+      VideoGenerationPollSchedulerService,
       {
         provide: VideoGenerationDispatchClaimService,
         useValue: videoDispatchClaimsFixture(),
@@ -304,6 +307,10 @@ async function fixture(preparedText: string) {
       },
       {
         provide: HiggsFieldPollQueueService,
+        useValue: { schedule: vi.fn() },
+      },
+      {
+        provide: VideoProviderPollQueueService,
         useValue: { schedule: vi.fn() },
       },
       {

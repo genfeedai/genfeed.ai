@@ -15,6 +15,8 @@ import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
+import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
+import { VideoProviderPollQueueService } from '@api/queues/video-provider-poll/video-provider-poll-queue.service';
 import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-queue.service';
 import {
   type MediaPromptEnhancementInput,
@@ -468,6 +470,10 @@ describe('VideosController', () => {
           useValue: { schedule: vi.fn() },
         },
         {
+          provide: VideoProviderPollQueueService,
+          useValue: { schedule: vi.fn() },
+        },
+        {
           provide: VoyagerPollQueueService,
           useValue: { schedule: vi.fn() },
         },
@@ -524,9 +530,9 @@ describe('VideosController', () => {
         {
           provide: FalService,
           useValue: {
-            generateVideo: vi
+            submitVideo: vi
               .fn()
-              .mockResolvedValue({ url: 'fal-generation-id-123' }),
+              .mockResolvedValue('fal-request:fal-ai/video:request-1'),
           },
         },
         {
@@ -554,7 +560,7 @@ describe('VideosController', () => {
         FalVideoGenerationProviderAdapter,
         {
           provide: HeyGenService,
-          useValue: { generateModelVideo: vi.fn() },
+          useValue: { submitModelVideo: vi.fn() },
         },
         HeyGenVideoGenerationProviderAdapter,
         {
@@ -563,8 +569,8 @@ describe('VideosController', () => {
           useFactory: (higgsFieldService: HiggsFieldService) =>
             new HiggsFieldVideoGenerationProviderAdapter(higgsFieldService),
         },
-        { provide: BeatApiService, useValue: { generateVideo: vi.fn() } },
-        { provide: FliqService, useValue: { generateVideo: vi.fn() } },
+        { provide: BeatApiService, useValue: { submitVideo: vi.fn() } },
+        { provide: FliqService, useValue: { submitVideo: vi.fn() } },
         { provide: VoyagerService, useValue: { submitJob: vi.fn() } },
         BeatApiVideoGenerationProviderAdapter,
         FliqVideoGenerationProviderAdapter,
@@ -574,6 +580,7 @@ describe('VideosController', () => {
         VideoGenerationCompletionService,
         VideoGenerationCreditsService,
         VideoGenerationExecutionService,
+        VideoGenerationPollSchedulerService,
         {
           provide: VideoGenerationDispatchClaimService,
           useValue: videoDispatchClaimsFixture(),
@@ -1737,9 +1744,9 @@ describe('VideosController', () => {
         await controller.create(mockRequest, dto, mockUser);
 
         // Primary output + 2 additional outputs all dispatch to FAL.
-        expect(
-          testingModule.get(FalService).generateVideo,
-        ).toHaveBeenCalledTimes(3);
+        expect(testingModule.get(FalService).submitVideo).toHaveBeenCalledTimes(
+          3,
+        );
         expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
       },
     );
@@ -2083,6 +2090,10 @@ beforeAll(async () => {
       { provide: PollUntilService, useValue: { poll: vi.fn() } },
       {
         provide: HiggsFieldPollQueueService,
+        useValue: { schedule: vi.fn() },
+      },
+      {
+        provide: VideoProviderPollQueueService,
         useValue: { schedule: vi.fn() },
       },
       {

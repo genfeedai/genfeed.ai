@@ -3,15 +3,30 @@ import {
   type FakeJobState,
 } from '@api/queues/fake-bullmq-queue';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { REPLICATE_POLL_QUEUE } from '@genfeedai/contracts/queue';
+import { LoggerService } from '@libs/logger/logger.service';
+import { getQueueToken } from '@nestjs/bullmq';
+import { Test } from '@nestjs/testing';
 
 const logger = { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService;
 
-function setup() {
+async function setup() {
   const queue = new FakeBullQueue();
-  const service = new ReplicatePollQueueService(queue.asQueue(), logger);
-  return { queue, service };
+
+  const module = await Test.createTestingModule({
+    providers: [
+      ReplicatePollQueueService,
+      {
+        provide: getQueueToken(REPLICATE_POLL_QUEUE),
+        useValue: queue.asQueue(),
+      },
+      { provide: LoggerService, useValue: logger },
+      { provide: PrismaService, useValue: {} },
+    ],
+  }).compile();
+  return { queue, service: module.get(ReplicatePollQueueService) };
 }
 
 const data = {
@@ -24,7 +39,7 @@ const jobId = 'replicate-poll-ing-1-1';
 
 describe('ReplicatePollQueueService recovery', () => {
   it('enqueues a poll when none exists', async () => {
-    const { queue, service } = setup();
+    const { queue, service } = await setup();
 
     await service.schedule(data);
 
@@ -33,7 +48,7 @@ describe('ReplicatePollQueueService recovery', () => {
 
   for (const state of ['waiting', 'delayed', 'active'] as FakeJobState[]) {
     it(`leaves a live ${state} job alone`, async () => {
-      const { queue, service } = setup();
+      const { queue, service } = await setup();
       queue.seed(jobId, state);
 
       const id = await service.schedule(data);
@@ -45,7 +60,7 @@ describe('ReplicatePollQueueService recovery', () => {
 
   for (const state of ['completed', 'failed'] as FakeJobState[]) {
     it(`re-enqueues when a ${state} job is still retained under the id`, async () => {
-      const { queue, service } = setup();
+      const { queue, service } = await setup();
       queue.seed(jobId, state);
 
       await service.schedule(data);
@@ -55,7 +70,7 @@ describe('ReplicatePollQueueService recovery', () => {
   }
 
   it('applies the progressive delay curve by attempt and honors explicit delay overrides', async () => {
-    const { queue, service } = setup();
+    const { queue, service } = await setup();
     const recordedDelays = new Map<string, number | undefined>();
     const originalAdd = queue.add.bind(queue);
     queue.add = async (name, payload, options) => {

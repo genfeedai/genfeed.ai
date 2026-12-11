@@ -111,15 +111,15 @@ describe('VoyagerPollProcessor', () => {
     });
   });
 
-  it('gives up at the attempt ceiling', async () => {
+  it('does not declare provider failure at the local polling ceiling', async () => {
     const { ingredient, run, scheduled } = harness({ state: 'pending' });
 
     await run(VOYAGER_POLL_MAX_ATTEMPTS);
 
     expect(scheduled).toEqual([]);
     expect(ingredient).toMatchObject({
-      error: 'Voyager polling timed out',
-      status: IngredientStatus.FAILED,
+      error: '',
+      status: IngredientStatus.PROCESSING,
     });
   });
 
@@ -147,7 +147,7 @@ describe('VoyagerPollProcessor', () => {
     expect(ingredient.status).toBe(IngredientStatus.PROCESSING);
   });
 
-  it('fails the generation when the org key is confirmed gone', async () => {
+  it('retains the generation when its org key is unavailable', async () => {
     const { ingredient, readJob, run } = harness(
       { state: 'pending' },
       { key: undefined },
@@ -156,7 +156,7 @@ describe('VoyagerPollProcessor', () => {
     await run(1);
 
     expect(readJob).not.toHaveBeenCalled();
-    expect(ingredient.status).toBe(IngredientStatus.FAILED);
+    expect(ingredient.status).toBe(IngredientStatus.PROCESSING);
   });
 
   it('polls again when the read throws, so a refused read never loses a paid job', async () => {

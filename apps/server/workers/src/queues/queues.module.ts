@@ -1,3 +1,4 @@
+import { VideoProviderPollQueueService } from '@api/queues/video-provider-poll/video-provider-poll-queue.service';
 import { CONTEXT_EMBEDDING_QUEUE } from '@genfeedai/contracts/queue';
 /**
  * Workers Queues Module
@@ -32,6 +33,7 @@ import {
   SCHEDULED_PUBLISH_QUEUE,
   TURBO_REWRITE_QUEUE,
   VIDEO_COMPLETION_QUEUE,
+  VIDEO_PROVIDER_POLL_QUEUE,
   VOYAGER_POLL_QUEUE,
   WEBHOOK_CLIENT_QUEUE,
   WORKFLOW_BACKGROUND_QUEUE,
@@ -65,6 +67,7 @@ interface ManagedBullMQSharedConnection
     HeygenPollQueueService,
     HiggsFieldPollQueueService,
     VoyagerPollQueueService,
+    VideoProviderPollQueueService,
     ReplicatePollQueueService,
   ],
   imports: [
@@ -264,6 +267,7 @@ interface ManagedBullMQSharedConnection
         },
         name: VOYAGER_POLL_QUEUE,
       },
+      { name: VIDEO_PROVIDER_POLL_QUEUE },
       {
         defaultJobOptions: {
           attempts: 1,
@@ -324,6 +328,7 @@ interface ManagedBullMQSharedConnection
     HeygenPollQueueService,
     HiggsFieldPollQueueService,
     VoyagerPollQueueService,
+    VideoProviderPollQueueService,
     ReplicatePollQueueService,
     // Schedule 24h reply post-watch series after successful X publish.
     {

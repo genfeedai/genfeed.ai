@@ -13,8 +13,6 @@ import {
 import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfield.service';
 import { BadRequestException } from '@nestjs/common';
 
-const GENJUTSU_POLL_TIMEOUT_MS = 600_000;
-
 function httpsUrls(value: unknown): string[] {
   const entries = Array.isArray(value) ? value : [value];
   return entries.filter(
@@ -94,14 +92,9 @@ export class HiggsFieldVideoGenerationProviderAdapter
       prompt: params.prompt,
     });
 
-    const { videoUrl } = await this.higgsFieldService.waitForVideoCompletion(
-      requestId,
-      { organizationId: params.organizationId },
-    );
-
     return {
-      completion: 'remote-output',
-      externalId: videoUrl,
+      completion: 'polling',
+      externalId: requestId,
       provider: this.provider,
     };
   }
@@ -139,17 +132,9 @@ export class HiggsFieldVideoGenerationProviderAdapter
       ...(typeof resolution === 'string' ? { resolution } : {}),
       videoUrl,
     });
-    const completed = await this.higgsFieldService.waitForVideoCompletion(
-      requestId,
-      {
-        organizationId: params.organizationId,
-        timeoutMs: GENJUTSU_POLL_TIMEOUT_MS,
-      },
-    );
-
     return {
-      completion: 'remote-output',
-      externalId: completed.videoUrl,
+      completion: 'polling',
+      externalId: requestId,
       provider: this.provider,
     };
   }
@@ -183,17 +168,9 @@ export class HiggsFieldVideoGenerationProviderAdapter
       ...(typeof resolution === 'string' ? { resolution } : {}),
       videoUrl,
     });
-    const completed = await this.higgsFieldService.waitForVideoCompletion(
-      requestId,
-      {
-        organizationId: params.organizationId,
-        timeoutMs: GENJUTSU_POLL_TIMEOUT_MS,
-      },
-    );
-
     return {
-      completion: 'remote-output',
-      externalId: completed.videoUrl,
+      completion: 'polling',
+      externalId: requestId,
       provider: this.provider,
     };
   }

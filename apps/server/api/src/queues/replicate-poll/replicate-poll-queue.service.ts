@@ -1,4 +1,6 @@
+import { readAcceptedGenerationCredentialMode } from '@api/queues/accepted-generation-credential-mode';
 import { reserveIdempotentJob } from '@api/queues/idempotent-job';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   getProgressivePollDelayMs,
   REPLICATE_POLL_QUEUE,
@@ -20,7 +22,36 @@ export class ReplicatePollQueueService {
     @Optional()
     private readonly queue: Queue<ReplicatePollJobData>,
     private readonly logger: LoggerService,
+    private readonly prisma: PrismaService,
   ) {}
+
+  async recover(
+    data: Omit<ReplicatePollJobData, 'isByok'>,
+  ): Promise<string | undefined> {
+    const candidate = await this.queue?.getJob(
+      `replicate-poll-${data.ingredientId}-1`,
+    );
+    const first =
+      candidate?.data?.organizationId === data.organizationId &&
+      candidate?.data?.externalId === data.externalId
+        ? candidate
+        : undefined;
+    const durableMode = await readAcceptedGenerationCredentialMode(
+      this.prisma,
+      {
+        ...data,
+        provider: 'replicate',
+        externalId:
+          data.outputIndex === undefined
+            ? data.externalId
+            : `${data.externalId}_${data.outputIndex}`,
+      },
+    );
+    const isByok =
+      durableMode ?? (first ? Boolean(first.data.isByok) : undefined);
+    if (isByok === undefined) return undefined;
+    return this.schedule({ ...data, isByok });
+  }
 
   async schedule(
     data: Omit<ReplicatePollJobData, 'attempt'> & { attempt?: number },
@@ -53,7 +84,7 @@ export class ReplicatePollQueueService {
         backoff: { delay: 5_000, type: 'exponential' },
         delay: resolvedDelayMs,
         jobId,
-        removeOnComplete: 100,
+        removeOnComplete: attempt === 1 ? { age: 14 * 24 * 60 * 60 } : 100,
         removeOnFail: 50,
       },
     );

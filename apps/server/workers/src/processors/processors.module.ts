@@ -2,12 +2,14 @@ import { BrandRelocationJobsModule } from '@api/collections/brands/brand-relocat
 import { ContextEmbeddingCoreModule } from '@api/collections/contexts/context-embedding-core.module';
 import { PostGenerationModule } from '@api/collections/posts/post-generation.module';
 import { VisualProjectsCoreModule } from '@api/collections/visual-projects/visual-projects-core.module';
+import { VideoProviderPollModule } from '@api/queues/video-provider-poll/video-provider-poll.module';
 import { LlmDispatcherModule } from '@api/services/integrations/llm/llm-dispatcher.module';
 import { AccountGenerationProcessor } from '@workers/processors/api/queues/account-generation/account-generation.processor';
 import { BrandRelocationProcessor } from '@workers/processors/api/queues/brand-relocation/brand-relocation.processor';
 import { ContextEmbeddingProcessor } from '@workers/processors/api/queues/context-embedding/context-embedding.processor';
 import { CredentialRefreshProcessor } from '@workers/processors/api/queues/credential-refresh/credential-refresh.processor';
 import { LlmCostSettlementProcessor } from '@workers/processors/api/queues/llm-cost-settlement/llm-cost-settlement.processor';
+import { VideoProviderPollProcessor } from '@workers/processors/api/queues/video-provider-poll/video-provider-poll.processor';
 /**
  * Processors Module (Workers)
  *
@@ -180,6 +182,7 @@ import { SocialIntegrationsModule } from '@workers/services/social-integrations.
     forwardRef(() => HeygenPollModule),
     HiggsFieldPollModule,
     VoyagerPollModule,
+    VideoProviderPollModule,
     ReplicatePollModule,
     VideoCompletionCoreModule,
     // The GLB build step of a 3D render chains off the replicate poll worker.
@@ -200,6 +203,7 @@ import { SocialIntegrationsModule } from '@workers/services/social-integrations.
     HeygenPollProcessor,
     HiggsFieldPollProcessor,
     VoyagerPollProcessor,
+    VideoProviderPollProcessor,
     ImageGenerationProcessor,
     ReplicatePollProcessor,
     ReplicateWebhookProcessor,

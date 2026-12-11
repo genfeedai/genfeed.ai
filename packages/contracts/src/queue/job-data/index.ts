@@ -15,5 +15,6 @@ export * from './provider-model-fetch-job.interface';
 export * from './replicate-poll-job.interface';
 export * from './replicate-webhook-job.interface';
 export * from './turbo-rewrite-job.interface';
+export * from './video-provider-poll-job.interface';
 export * from './voyager-poll-job.interface';
 export * from './webhook-client-job.interface';

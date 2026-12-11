@@ -3,7 +3,10 @@ import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
-import { KlingAIService } from './klingai.service';
+import {
+  KlingAIService,
+  KlingSubmissionRejectedError,
+} from './klingai.service';
 
 const CONFIG: Record<string, string> = {
   GENFEEDAI_WEBHOOKS_URL: 'https://hooks.test',
@@ -26,13 +29,18 @@ function createHarness(
     log: vi.fn(),
     warn: vi.fn(),
   } as unknown as LoggerService;
-  const post = vi
-    .fn()
-    .mockReturnValue(of({ data: { request_id: 'req-1' }, status: 200 }));
-  const httpService = { post } as unknown as HttpService;
+  const post = vi.fn().mockReturnValue(
+    of({
+      data: { request_id: 'req-1', data: { task_id: 'task-1' } },
+      status: 200,
+    }),
+  );
+  const get = vi.fn();
+  const httpService = { post, get } as unknown as HttpService;
 
   return {
     configService,
+    get,
     httpService,
     loggerService,
     post,
@@ -227,7 +235,7 @@ describe('KlingAIService', () => {
       const { post, service } = createHarness();
 
       await expect(service.generateTextToVideo('a sunset')).resolves.toBe(
-        'req-1',
+        'task-1',
       );
       expect(post).toHaveBeenCalledWith(
         'https://api.klingai.com/v1/videos/text2video',
@@ -297,7 +305,7 @@ describe('KlingAIService', () => {
       const { post, service } = createHarness();
 
       await expect(service.queueGenerateTextToVideo('a sunset')).resolves.toBe(
-        'req-1',
+        'task-1',
       );
       expect(post).toHaveBeenCalledWith(
         'https://api.klingai.com/v1/videos/text2video',
@@ -318,5 +326,54 @@ describe('KlingAIService', () => {
 
       expect(post).toHaveBeenCalledTimes(4);
     });
+  });
+});
+
+describe('Kling durable task lookup', () => {
+  it.each(['submitted', 'processing', 'failed'])(
+    'handles nullable %s responses',
+    async (status) => {
+      const { service, get } = createHarness();
+      get.mockReturnValue(
+        of({
+          data: {
+            data: {
+              task_id: 'task-1',
+              task_status: status,
+              task_status_msg: null,
+              task_result: null,
+            },
+          },
+        }),
+      );
+      await expect(service.readVideoRequest('task-1')).resolves.toMatchObject({
+        state: status === 'failed' ? 'failed' : 'pending',
+      });
+    },
+  );
+  it('returns a completed task output', async () => {
+    const { service, get } = createHarness();
+    get.mockReturnValue(
+      of({
+        data: {
+          data: {
+            task_id: 'task-1',
+            task_status: 'succeed',
+            task_result: { videos: [{ url: 'https://cdn.test/video.mp4' }] },
+          },
+        },
+      }),
+    );
+    await expect(service.readVideoRequest('task-1')).resolves.toEqual({
+      state: 'completed',
+      videoUrl: 'https://cdn.test/video.mp4',
+    });
+  });
+  it('preserves definite auth rejection evidence', async () => {
+    const { service, post } = createHarness();
+    post.mockReturnValue(throwError(() => axiosError(403)));
+    await expect(service.generateTextToVideo('test')).rejects.toBeInstanceOf(
+      KlingSubmissionRejectedError,
+    );
   });
 });

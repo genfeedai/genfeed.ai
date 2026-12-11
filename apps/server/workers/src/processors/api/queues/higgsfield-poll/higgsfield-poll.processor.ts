@@ -1,3 +1,4 @@
+import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
@@ -43,16 +44,34 @@ export class HiggsFieldPollProcessor extends WorkerHost {
         isDeleted: false,
         organizationId: data.organizationId,
       },
-      { status: true },
+      { status: true, generationError: true },
     );
-    if (ingredient?.status !== IngredientStatus.PROCESSING) {
+    if (
+      !ingredient ||
+      (ingredient.status !== IngredientStatus.PROCESSING &&
+        !(
+          ingredient.status === IngredientStatus.FAILED &&
+          ingredient.generationError === INGREDIENT_PROCESSING_TIMEOUT_ERROR
+        ))
+    ) {
       return;
     }
 
-    const request = await this.higgsField.readVideoRequest(
-      data.externalId,
-      data.organizationId,
-    );
+    let request: Awaited<ReturnType<HiggsFieldService['readVideoRequest']>>;
+    try {
+      request = await this.higgsField.readVideoRequest(
+        data.externalId,
+        data.organizationId,
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `${this.logContext}: request read failed; retain funding`,
+        { error, ingredientId: data.ingredientId },
+      );
+      if (data.attempt < HIGGSFIELD_POLL_MAX_ATTEMPTS)
+        await this.pollQueue.schedule({ ...data, attempt: data.attempt + 1 });
+      return;
+    }
 
     if (request.state === 'completed') {
       await this.webhooks.processMediaForIngredient(
@@ -77,13 +96,7 @@ export class HiggsFieldPollProcessor extends WorkerHost {
       return;
     }
 
-    if (data.attempt >= HIGGSFIELD_POLL_MAX_ATTEMPTS) {
-      await this.webhooks.handleFailedGenerationForIngredient(
-        data.ingredientId,
-        'Higgsfield polling timed out',
-      );
-      return;
-    }
+    if (data.attempt >= HIGGSFIELD_POLL_MAX_ATTEMPTS) return;
     await this.pollQueue.schedule({ ...data, attempt: data.attempt + 1 });
   }
 }

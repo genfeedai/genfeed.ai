@@ -97,8 +97,8 @@ export class KlingWebhookController {
             { payload },
           );
         }
-      } else {
-        // Handle failed generation
+      } else if (status === 'failed') {
+        // Handle confirmed failed generation
         const errorMessage =
           typeof payload.task_error === 'string' &&
           payload.task_error.length > 0
