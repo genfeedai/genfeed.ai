@@ -115,6 +115,30 @@ export type McpCardAction =
   | McpResolveApprovalAction
   | McpFollowUpAction;
 
+/** One option of a dropdown on the brief card. */
+export interface McpCardComposerChoice {
+  label: string;
+  value: string;
+}
+
+/**
+ * A brief shown as the web app's prompt bar: the prepared prompt, chips for
+ * what can change, and an arrow that sends the request.
+ */
+export interface McpCardComposer {
+  briefId: string;
+  /** The brief's scenes, one per line; the bar shows it as the prompt. */
+  prompt: string;
+  /** Hook, scene count and brand kit revision, one line above the prompt. */
+  context: string;
+  format: 'video' | 'image';
+  aspect?: string;
+  lengthSeconds?: number;
+  versionCount: number;
+  /** Callable models for the format; none hides the model chip. */
+  models: McpCardComposerChoice[];
+}
+
 export interface McpCard {
   id: string;
   title: string;
@@ -138,6 +162,8 @@ export interface McpCard {
   /** Brand logo or account avatar shown at the head of a summary card. */
   avatarUrl?: string;
   actions?: McpCardAction[];
+  /** A brief card shown as a prompt bar; its arrow sends the request. */
+  composer?: McpCardComposer;
   /** Shows the avatar frame (initials when there is no picture) without an action. */
   hasAvatar?: boolean;
   /** Labelled values of a summary card, in display order. */

@@ -12,6 +12,7 @@ import {
   buildResultFollowUps,
   buildVersionsMorePrompt,
   buildWhatWorkedReferencePrompt,
+  isBriefId,
   VERSIONS_MORE_LABEL,
   WHAT_WORKED_CONTINUE_WITHOUT_LABEL,
   WHAT_WORKED_CONTINUE_WITHOUT_PROMPT,
@@ -341,10 +342,46 @@ function whatWorkedCards(action: AgentWhatWorkedCardAction): McpCard[] {
   });
 }
 
+/** The brief as the bar shows it: scenes as the prompt, the rest as one line. */
+function briefComposer(action: AgentBriefCardAction): McpCard['composer'] {
+  if (!isBriefId(action.briefId)) return undefined;
+  const scenes = action.scenes.map((scene) =>
+    [
+      scene.title,
+      scene.durationSeconds === undefined ? '' : `(${scene.durationSeconds}s)`,
+      scene.description ?? '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .trim(),
+  );
+  return {
+    ...(action.aspect ? { aspect: action.aspect } : {}),
+    briefId: action.briefId,
+    context: [
+      `Hook: ${action.hook}`,
+      `${action.scenes.length} ${action.scenes.length === 1 ? 'scene' : 'scenes'}`,
+      action.kitRevision === undefined
+        ? 'No approved brand kit yet'
+        : `Brand kit revision ${action.kitRevision}`,
+    ].join(' · '),
+    format: action.format,
+    ...(action.lengthSeconds === undefined
+      ? {}
+      : { lengthSeconds: action.lengthSeconds }),
+    models: [],
+    prompt: scenes.filter(Boolean).join('\n') || action.hook,
+    versionCount: action.versionCount,
+  };
+}
+
 /**
- * The brief before generation; actions send the app's fixed prompts.
+ * The brief before generation. The bar sends the generate request itself, so
+ * only the quiet buttons stay; a brief with an unusable id keeps the old
+ * summary and its buttons.
  */
 function briefCards(action: AgentBriefCardAction): McpCard[] {
+  const composer = briefComposer(action);
   const generate = buildBriefGenerateVersionsPrompt(
     action.briefId,
     action.versionCount,
@@ -357,7 +394,7 @@ function briefCards(action: AgentBriefCardAction): McpCard[] {
       ? buildBriefPlanPrompt(action.briefId)
       : '';
   const actions = [
-    ...(generate && action.versionCount > 1
+    ...(!composer && generate && action.versionCount > 1
       ? [
           {
             kind: 'follow_up' as const,
@@ -366,7 +403,7 @@ function briefCards(action: AgentBriefCardAction): McpCard[] {
           },
         ]
       : []),
-    ...(one
+    ...(!composer && one
       ? [
           {
             kind: 'follow_up' as const,
@@ -394,51 +431,62 @@ function briefCards(action: AgentBriefCardAction): McpCard[] {
         ]
       : []),
   ];
+  const reference = fact(
+    'Reference',
+    action.reference
+      ? `${action.reference.title ?? action.reference.id} (${action.reference.source === 'own' ? 'your post' : 'outlier'})`
+      : '',
+  );
+  const rules = fact('Brand rules', action.brandRules.join('; '));
   return [
-    summaryCard(
-      action.title,
-      [
-        ...fact('Hook', action.hook),
-        ...fact('Format', action.format),
-        ...fact(
-          'Length',
-          action.lengthSeconds === undefined ? '' : `${action.lengthSeconds}s`,
-        ),
-        ...fact('Aspect ratio', action.aspect),
-        ...action.scenes.flatMap((scene, index) =>
-          fact(
-            `Scene ${index + 1}`,
-            [
-              scene.title,
-              scene.durationSeconds === undefined
-                ? ''
-                : `${scene.durationSeconds}s`,
-              scene.description ?? '',
-            ]
-              .filter(Boolean)
-              .join(' · '),
-          ),
-        ),
-        ...fact(
-          'Reference',
-          action.reference
-            ? `${action.reference.title ?? action.reference.id} (${action.reference.source === 'own' ? 'your post' : 'outlier'})`
-            : '',
-        ),
-        ...fact(
-          'Brand kit',
-          action.kitRevision === undefined
-            ? 'No approved kit yet'
-            : `Revision ${action.kitRevision}`,
-        ),
-        ...fact('Brand rules', action.brandRules.join('; ')),
-      ],
-      {
-        actions,
-        description: 'Nothing is generated until you pick a button.',
-        id: action.id,
-      },
-    ),
+    {
+      ...summaryCard(
+        action.title,
+        composer
+          ? [...reference, ...rules]
+          : [
+              ...fact('Hook', action.hook),
+              ...fact('Format', action.format),
+              ...fact(
+                'Length',
+                action.lengthSeconds === undefined
+                  ? ''
+                  : `${action.lengthSeconds}s`,
+              ),
+              ...fact('Aspect ratio', action.aspect),
+              ...action.scenes.flatMap((scene, index) =>
+                fact(
+                  `Scene ${index + 1}`,
+                  [
+                    scene.title,
+                    scene.durationSeconds === undefined
+                      ? ''
+                      : `${scene.durationSeconds}s`,
+                    scene.description ?? '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · '),
+                ),
+              ),
+              ...reference,
+              ...fact(
+                'Brand kit',
+                action.kitRevision === undefined
+                  ? 'No approved kit yet'
+                  : `Revision ${action.kitRevision}`,
+              ),
+              ...rules,
+            ],
+        {
+          actions,
+          description: composer
+            ? ''
+            : 'Nothing is generated until you pick a button.',
+          id: action.id,
+        },
+      ),
+      ...(composer ? { composer } : {}),
+    },
   ];
 }
 

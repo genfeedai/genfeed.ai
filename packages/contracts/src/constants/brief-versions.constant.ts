@@ -41,6 +41,42 @@ export function clampBriefVersionCount(value: unknown): number {
   return Math.min(BRIEF_MAX_VERSION_COUNT, Math.max(1, Math.trunc(value)));
 }
 
+/**
+ * What the person changed on the brief card before pressing the arrow. Each
+ * value is optional: an absent one means the brief's own value stands, and no
+ * model means the router picks one.
+ */
+export interface BriefGenerationOverrides {
+  /** A model key from `get_generation_options`. */
+  model?: string;
+  /** An aspect ratio such as 9:16. */
+  aspect?: string;
+  lengthSeconds?: number;
+}
+
+/** A model key or aspect ratio that is safe to put in a prompt. */
+const BRIEF_OVERRIDE_TOKEN_PATTERN = /^[A-Za-z0-9._:/-]{1,80}$/;
+
+/** The sentence that carries the person's changes; empty when there are none. */
+function overridesInstruction(overrides: BriefGenerationOverrides): string {
+  const parts = [
+    overrides.model && BRIEF_OVERRIDE_TOKEN_PATTERN.test(overrides.model)
+      ? `model ${overrides.model}`
+      : '',
+    overrides.aspect && BRIEF_OVERRIDE_TOKEN_PATTERN.test(overrides.aspect)
+      ? `aspect ratio ${overrides.aspect}`
+      : '',
+    typeof overrides.lengthSeconds === 'number' &&
+    Number.isFinite(overrides.lengthSeconds) &&
+    overrides.lengthSeconds > 0
+      ? `length ${Math.trunc(overrides.lengthSeconds)} seconds`
+      : '',
+  ].filter(Boolean);
+  return parts.length
+    ? ` The only changes to the brief's settings: use ${parts.join(', ')} for every version.`
+    : '';
+}
+
 export const BRIEF_GENERATE_VERSIONS_LABEL = 'Generate versions';
 export const BRIEF_GENERATE_ONE_LABEL = 'Generate one';
 export const BRIEF_EDIT_LABEL = 'Edit brief';
@@ -53,13 +89,19 @@ export const VERSIONS_MORE_LABEL = 'Generate more';
  * check a single generation has applies to each version; the versions card
  * then only shows the assets those calls made.
  */
-function versionsInstruction(briefId: string, subject: string, round: number) {
-  return `${subject} Make each one with its own generate_media(action=media) call that passes briefId ${briefId} and uses the brief's hook, scenes, length and format and the brand kit, and vary only the camera and the pacing between versions. Then call generate_media(action=versions) with briefId ${briefId}, round ${round} and the asset ids, and show the versions card.`;
+function versionsInstruction(
+  briefId: string,
+  subject: string,
+  round: number,
+  overrides: BriefGenerationOverrides = {},
+) {
+  return `${subject}${overridesInstruction(overrides)} Make each one with its own generate_media(action=media) call that passes briefId ${briefId} and uses the brief's hook, scenes, length and format and the brand kit, and vary only the camera and the pacing between versions. Then call generate_media(action=versions) with briefId ${briefId}, round ${round} and the asset ids, and show the versions card.`;
 }
 
 export function buildBriefGenerateVersionsPrompt(
   briefId: string,
   count: number = BRIEF_DEFAULT_VERSION_COUNT,
+  overrides: BriefGenerationOverrides = {},
 ): string {
   if (!isBriefId(briefId)) return '';
   const total = clampBriefVersionCount(count);
@@ -67,15 +109,20 @@ export function buildBriefGenerateVersionsPrompt(
     briefId,
     `Generate ${total} versions of brief ${briefId} exactly as shown.`,
     1,
+    overrides,
   );
 }
 
-export function buildBriefGenerateOnePrompt(briefId: string): string {
+export function buildBriefGenerateOnePrompt(
+  briefId: string,
+  overrides: BriefGenerationOverrides = {},
+): string {
   if (!isBriefId(briefId)) return '';
   return versionsInstruction(
     briefId,
     `Generate one version of brief ${briefId} exactly as shown.`,
     1,
+    overrides,
   );
 }
 
