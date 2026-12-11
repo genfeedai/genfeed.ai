@@ -3,6 +3,7 @@ import {
   toReplicateProviderError,
 } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { traced } from '@libs/tracing/traced';
 import type Replicate from 'replicate';
 
 /** Waits before each retry of a throttled prediction request. */
@@ -29,31 +30,34 @@ function readRetryAfterMs(error: unknown): number | undefined {
  * requests used to fail all but one outright; each now backs off (honouring
  * Replicate's Retry-After, capped) and tries again a few times.
  */
-export async function createPredictionRetryingThrottle(
-  client: Replicate,
-  logger: Pick<LoggerService, 'warn'>,
-  params: Parameters<Replicate['predictions']['create']>[0],
-): ReturnType<Replicate['predictions']['create']> {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await client.predictions.create(params);
-    } catch (error: unknown) {
-      const providerError = toReplicateProviderError(error);
-      const isThrottled =
-        providerError instanceof ReplicateProviderError &&
-        providerError.statusCode === 429;
-      if (!isThrottled || attempt >= THROTTLE_RETRY_DELAYS_MS.length) {
-        throw error;
+export const createPredictionRetryingThrottle = traced(
+  'createPredictionRetryingThrottle',
+  async (
+    client: Replicate,
+    logger: Pick<LoggerService, 'warn'>,
+    params: Parameters<Replicate['predictions']['create']>[0],
+  ): ReturnType<Replicate['predictions']['create']> => {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await client.predictions.create(params);
+      } catch (error: unknown) {
+        const providerError = toReplicateProviderError(error);
+        const isThrottled =
+          providerError instanceof ReplicateProviderError &&
+          providerError.statusCode === 429;
+        if (!isThrottled || attempt >= THROTTLE_RETRY_DELAYS_MS.length) {
+          throw error;
+        }
+        const delayMs = Math.min(
+          readRetryAfterMs(error) ?? THROTTLE_RETRY_DELAYS_MS[attempt],
+          THROTTLE_RETRY_MAX_DELAY_MS,
+        );
+        logger.warn('Replicate throttled the request, retrying', {
+          attempt: attempt + 1,
+          delayMs,
+        });
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
-      const delayMs = Math.min(
-        readRetryAfterMs(error) ?? THROTTLE_RETRY_DELAYS_MS[attempt],
-        THROTTLE_RETRY_MAX_DELAY_MS,
-      );
-      logger.warn('Replicate throttled the request, retrying', {
-        attempt: attempt + 1,
-        delayMs,
-      });
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
-  }
-}
+  },
+);
