@@ -4,7 +4,11 @@ import {
   ContextSidebarProvider,
 } from '@contexts/ui/context-sidebar-context';
 import { ActivityKey, PageScope } from '@genfeedai/contracts';
-import type { IActivity } from '@genfeedai/contracts/interfaces';
+import type {
+  IActivity,
+  IActivityPopulated,
+  IIngredient,
+} from '@genfeedai/contracts/interfaces';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AnchorHTMLAttributes, ImgHTMLAttributes } from 'react';
@@ -118,7 +122,12 @@ function getActivityRows(): HTMLElement[] {
     );
 }
 
-function buildActivity(overrides: Partial<IActivity> = {}): IActivity {
+/** The ingredient the API populates on an activity, with its signed URL. */
+function signedIngredient(id: string, ingredientUrl: string): IIngredient {
+  return { id, ingredientUrl } as unknown as IIngredient;
+}
+
+function buildActivity(overrides: Partial<IActivityPopulated> = {}): IActivity {
   return {
     createdAt: '2026-01-01T00:00:00.000Z',
     id: 'activity-1',
@@ -409,10 +418,10 @@ describe('ActivitiesList', () => {
         entityId: 'ing-42',
         entityModel: 'Ingredient',
         id: 'generating-image',
-        ingredient: {
-          id: 'ing-42',
-          ingredientUrl: 'https://cdn.example/signed-image?sig=1',
-        },
+        ingredient: signedIngredient(
+          'ing-42',
+          'https://cdn.example/signed-image?sig=1',
+        ),
         key: ActivityKey.IMAGE_PROCESSING,
         value: JSON.stringify({ ingredientId: 'ing-42', type: 'generation' }),
       }),
@@ -664,10 +673,10 @@ describe('ActivitiesList', () => {
           entityId: 'vid-1',
           entityModel: 'Ingredient',
           id: 'video-done',
-          ingredient: {
-            id: 'vid-1',
-            ingredientUrl: 'https://cdn.example/signed-video?sig=1',
-          },
+          ingredient: signedIngredient(
+            'vid-1',
+            'https://cdn.example/signed-video?sig=1',
+          ),
           key: ActivityKey.VIDEO_GENERATED,
           value: JSON.stringify({ ingredientId: 'vid-1', type: 'generation' }),
         }),
@@ -691,10 +700,10 @@ describe('ActivitiesList', () => {
           entityId: 'img-1',
           entityModel: 'Ingredient',
           id: 'image-done',
-          ingredient: {
-            id: 'img-1',
-            ingredientUrl: 'https://cdn.example/signed-still?sig=1',
-          },
+          ingredient: signedIngredient(
+            'img-1',
+            'https://cdn.example/signed-still?sig=1',
+          ),
           key: ActivityKey.IMAGE_GENERATED,
           value: JSON.stringify({ ingredientId: 'img-1', type: 'generation' }),
         }),
