@@ -10719,11 +10719,12 @@ model VideoGenerationDispatch {
   ingredientIds  String[] @default([])
   expectedOutputs Int     @default(1)
   state          String   @default("active")
+  /// untracked: written before provider submission was recorded; pending: claimed, no provider POST began; started: a POST began.
+  submission     String   @default("untracked")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   @@unique([organizationId, sourceActionId], map: "video_generation_dispatches_source_key")
-  @@index([organizationId, ingredientId])
   @@map("video_generation_dispatches")
 }
 

@@ -162,7 +162,7 @@ export class RunwayDirectClient implements DirectMediaClient {
         'PROVIDER_REQUEST_ABORTED',
         'Provider submission was aborted before it started.',
       );
-    context.onProviderSubmissionStarted?.();
+    await context.onProviderSubmissionStarted?.();
     const response = await requestDirectMediaJson(
       this.transport,
       `${ORIGIN}${request.endpoint}`,

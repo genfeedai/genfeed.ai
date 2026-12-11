@@ -38,13 +38,20 @@ describe('durable video dispatch ownership', () => {
     if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
       throw new Error('Only loopback PostgreSQL fixtures allowed');
     pool = new Pool({ connectionString, options: '-c timezone=UTC' });
-    const migration = readFileSync(
-      new URL(
-        '../../../../../../../packages/prisma/prisma/migrations/20261210190000_video_generation_dispatch_claim/migration.sql',
-        import.meta.url,
-      ),
-      'utf8',
-    );
+    const migration = [
+      '20261210190000_video_generation_dispatch_claim',
+      '20261211060000_video_dispatch_submission_marker',
+    ]
+      .map((name) =>
+        readFileSync(
+          new URL(
+            `../../../../../../../packages/prisma/prisma/migrations/${name}/migration.sql`,
+            import.meta.url,
+          ),
+          'utf8',
+        ),
+      )
+      .join('\n');
     await pool.query(
       `CREATE SCHEMA "${schema}"; SET search_path TO "${schema}"; ${migration}`,
     );
@@ -212,9 +219,9 @@ describe('durable video dispatch ownership', () => {
           prepareFalDispatch: () => undefined,
           dispatch: async (params: {
             idempotencyKey: string;
-            onProviderSubmissionStarted: () => void;
+            onProviderSubmissionStarted: () => Promise<void>;
           }) => {
-            params.onProviderSubmissionStarted();
+            await params.onProviderSubmissionStarted();
             jobs.push(params.idempotencyKey);
             throw new Error('injected loss of accepted POST response');
           },
@@ -377,11 +384,111 @@ describe('durable video dispatch ownership', () => {
     expect(await claims.claim(context('crashed-retry', 'crashed'))).toBe(true);
   });
 
+  it('releases a bound claim that crashed before its provider POST once its placeholder timed out', async () => {
+    const owner = context('bound-crash', 'bound-crash');
+    await output('bound-crash');
+    expect(await claims.claim(owner)).toBe(true);
+    await claims.bindOutputs(owner, ['bound-crash']);
+    await pool.query(
+      `UPDATE "${schema}"."video_generation_dispatches" SET "createdAt" = NOW() - INTERVAL '31 minutes' WHERE "sourceActionId" = 'bound-crash'`,
+    );
+    // The timeout cron has not failed the placeholder yet.
+    expect(await claims.findReplay('org-1', 'bound-crash')).toEqual({
+      ingredientIds: ['bound-crash'],
+    });
+    await pool.query(
+      `UPDATE "${schema}"."ingredients" SET "status" = 'FAILED' WHERE "id" = 'bound-crash'`,
+    );
+    expect(await claims.findReplay('org-1', 'bound-crash')).toBeNull();
+    expect(
+      await claims.claim(context('bound-crash-retry', 'bound-crash')),
+    ).toBe(true);
+  });
+
+  it('does not release a claim whose provider POST began after the replay snapshot', async () => {
+    const owner = context('started-race', 'started-race');
+    await output('started-race', IngredientStatus.FAILED);
+    expect(await claims.claim(owner)).toBe(true);
+    await claims.bindOutputs(owner, ['started-race']);
+    await pool.query(
+      `UPDATE "${schema}"."video_generation_dispatches" SET "createdAt" = NOW() - INTERVAL '31 minutes' WHERE "sourceActionId" = 'started-race'`,
+    );
+    const stale = await prisma.videoGenerationDispatch.findUniqueOrThrow({
+      where: {
+        organizationId_sourceActionId: {
+          organizationId: 'org-1',
+          sourceActionId: 'started-race',
+        },
+      },
+    });
+    await claims.markSubmissionStarted(owner);
+    const snapshotRead = vi
+      .spyOn(prisma.videoGenerationDispatch, 'findUnique')
+      .mockResolvedValueOnce(stale);
+    try {
+      expect(await claims.findReplay('org-1', 'started-race')).not.toBeNull();
+      expect(
+        await claims.claim(context('started-duplicate', 'started-race')),
+      ).toBe(false);
+    } finally {
+      snapshotRead.mockRestore();
+    }
+  });
+
+  it('refuses to mark a submission started for a claim it no longer owns', async () => {
+    const owner = context('mark-owner', 'mark-owned');
+    await output('mark-owner');
+    expect(await claims.claim(owner)).toBe(true);
+    await expect(
+      claims.markSubmissionStarted(context('mark-intruder', 'mark-owned')),
+    ).rejects.toMatchObject({
+      response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' },
+    });
+    await expect(
+      claims.markSubmissionStarted(
+        context('mark-owner', 'mark-owned', 'org-2'),
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' },
+    });
+    await claims.releaseFailed(owner);
+    await expect(claims.markSubmissionStarted(owner)).rejects.toMatchObject({
+      response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' },
+    });
+    await expect(
+      claims.markSubmissionStarted({
+        user: { organizationId: 'org-1' },
+        createVideoDto: {},
+        ingredientData: { id: 'no-source-action' },
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('keeps a bound claim written before the submission marker existed', async () => {
+    const owner = context('legacy-bound', 'legacy-bound');
+    await output('legacy-bound');
+    expect(await claims.claim(owner)).toBe(true);
+    await claims.bindOutputs(owner, ['legacy-bound']);
+    await pool.query(
+      `UPDATE "${schema}"."video_generation_dispatches" SET "submission" = 'untracked', "createdAt" = NOW() - INTERVAL '31 minutes' WHERE "sourceActionId" = 'legacy-bound'`,
+    );
+    await pool.query(
+      `UPDATE "${schema}"."ingredients" SET "status" = 'FAILED' WHERE "id" = 'legacy-bound'`,
+    );
+    expect(await claims.findReplay('org-1', 'legacy-bound')).toEqual({
+      ingredientIds: ['legacy-bound'],
+    });
+    expect(
+      await claims.claim(context('legacy-duplicate', 'legacy-bound')),
+    ).toBe(false);
+  });
+
   it('keeps a timed-out claim once an output was bound for a provider POST', async () => {
     const owner = context('bound-timeout', 'bound-timeout');
     await output('bound-timeout');
     expect(await claims.claim(owner)).toBe(true);
     await claims.bindOutputs(owner, ['bound-timeout']);
+    await claims.markSubmissionStarted(owner);
     await pool.query(
       `UPDATE "${schema}"."video_generation_dispatches" SET "createdAt" = NOW() - INTERVAL '31 minutes' WHERE "sourceActionId" = 'bound-timeout'`,
     );

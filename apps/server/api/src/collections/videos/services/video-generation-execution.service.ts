@@ -28,6 +28,7 @@ import {
   videoGenerationStartDetail,
 } from '@api/collections/videos/services/video-generation-output.util';
 import { VideoGenerationProviderDispatchService } from '@api/collections/videos/services/video-generation-provider-dispatch.service';
+import { assertRoutedOfferCurrent } from '@api/collections/videos/services/video-generation-routed-offer.util';
 import {
   type SubmissionAttemptOutcome,
   VideoGenerationSubmissionTracker,
@@ -168,7 +169,7 @@ export class VideoGenerationExecutionService {
               ),
           )
         )
-          await this.dispatchClaims.releaseFailed(context);
+          await this.releaseClaim(context);
       }
       throw toVideoDispatchException(error);
     }
@@ -182,7 +183,7 @@ export class VideoGenerationExecutionService {
       await this.failPendingOutputs(context, error);
     } finally {
       try {
-        await this.dispatchClaims.releaseFailed(context);
+        await this.releaseClaim(context);
       } finally {
         // This producer calls here before execute/output binding. Close unused
         // admission through the existing durable group fence; already bound or
@@ -498,27 +499,33 @@ export class VideoGenerationExecutionService {
     return `video-generation-${[...ingredientIds].sort().join('-')}`;
   }
 
-  /** A quote prices one reviewed contract; a changed contract needs a fresh quote. */
-  private assertRoutedOfferCurrent(
-    registration: {
-      endpoint?: string | null;
-      reviewedProviderContractVersion?: string | null;
-    },
-    target: { endpoint: string },
-    quoteRateVersion: string | null | undefined,
-  ): void {
-    const version =
-      'rateVersion' in target
-        ? (target as { rateVersion?: string }).rateVersion
-        : quoteRateVersion;
-    if (
-      registration.reviewedProviderContractVersion !== version ||
-      registration.endpoint !== target.endpoint
-    )
-      throw new HttpException(
-        'Provider contract changed. Request a fresh quote.',
-        HttpStatus.CONFLICT,
-      );
+  /**
+   * A failed release must not replace the dispatch error the caller needs. The
+   * claim stays `pending` and reopens once its placeholder times out.
+   */
+  private async releaseClaim(context: VideoGenerationContext): Promise<void> {
+    try {
+      await this.dispatchClaims.releaseFailed(context);
+    } catch (error: unknown) {
+      this.loggerService.error('Video dispatch claim release failed', error, {
+        ingredientId: context.ingredientData.id.toString(),
+      });
+    }
+  }
+
+  /**
+   * Runs immediately before every provider POST. The durable claim marker is
+   * written first and the POST is never sent when it fails, so a claim that is
+   * still `pending` after a crash provably did not reach a provider.
+   */
+  private async beginProviderSubmission(
+    context: VideoGenerationContext,
+    ingredientIds: readonly string[],
+    attempt: SubmissionAttemptOutcome,
+  ): Promise<void> {
+    await this.dispatchClaims.markSubmissionStarted(context);
+    attempt.started = true;
+    this.submissions.beginSubmission(context, ingredientIds);
   }
 
   private async dispatch(
@@ -548,7 +555,7 @@ export class VideoGenerationExecutionService {
           target.provider,
           context.user.organizationId,
         );
-        this.assertRoutedOfferCurrent(registration, target, quote.rateVersion);
+        assertRoutedOfferCurrent(registration, target, quote.rateVersion);
         const input =
           target.executionModelKey === context.model
             ? nativeInput
@@ -590,10 +597,8 @@ export class VideoGenerationExecutionService {
               target.provider === 'fal'
                 ? { endpoint: target.endpoint, input }
                 : undefined,
-            onProviderSubmissionStarted: () => {
-              attempt.started = true;
-              this.submissions.beginSubmission(context, ingredientIds);
-            },
+            onProviderSubmissionStarted: () =>
+              this.beginProviderSubmission(context, ingredientIds, attempt),
             onProviderJobQueued: (externalRef) =>
               this.storeQueuedJobRef(metadataId, externalRef),
           });
@@ -645,10 +650,8 @@ export class VideoGenerationExecutionService {
       const dispatchPromise = this.providerDispatchService.dispatch({
         ...this.dispatchParams(context),
         idempotencyKey: this.idempotencyKey(ingredientIds),
-        onProviderSubmissionStarted: () => {
-          attempt.started = true;
-          this.submissions.beginSubmission(context, ingredientIds);
-        },
+        onProviderSubmissionStarted: () =>
+          this.beginProviderSubmission(context, ingredientIds, attempt),
         onProviderJobQueued: (externalRef) =>
           this.storeQueuedJobRef(metadataId, externalRef),
       });

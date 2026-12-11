@@ -43,7 +43,7 @@ export class BeatApiService {
   async generateVideo(
     model: string,
     input: Record<string, unknown>,
-    onStarted?: () => void,
+    onStarted?: () => unknown,
     signal?: AbortSignal,
     idempotencyKey?: string,
     onQueued?: (taskId: string) => Promise<void> | void,
@@ -60,7 +60,7 @@ export class BeatApiService {
       AbortSignal.any([deadline, AbortSignal.timeout(30_000)]);
     const headers = { Authorization: `Bearer ${key}` };
     const body = JSON.stringify({ ...input, model });
-    onStarted?.();
+    await onStarted?.();
     const response = await fetch(`${API}/videos/tasks`, {
       body,
       method: 'POST',
