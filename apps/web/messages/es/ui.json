@@ -1341,6 +1341,11 @@
     "saved": "Guardado en tus reglas de contenido: {rule}",
     "failed": "No se pudo guardar la regla. Inténtalo de nuevo."
   },
+  "reviewGate": {
+    "openFrame": "Abrir el fotograma {number} a tamaño completo",
+    "fullSize": "Ver a tamaño completo",
+    "description": "Pausar el flujo de trabajo para su revisión y aprobación."
+  },
   "selectionGroups": {
     "avatarProvider": "Proveedor de avatares",
     "chooseAction": "Elige una acción",

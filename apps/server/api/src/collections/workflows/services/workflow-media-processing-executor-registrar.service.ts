@@ -13,6 +13,7 @@ import {
   renderAnnotatedImage,
 } from '@api/collections/workflows/utils/annotation-image-render.util';
 import { buildCaptionBurnStyleFromConfig } from '@api/collections/workflows/utils/caption-burn-style.util';
+import { renderGridCells } from '@api/collections/workflows/utils/grid-image-render.util';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
@@ -36,11 +37,6 @@ import {
   MusicSourceType,
   TransformationCategory,
 } from '@genfeedai/contracts';
-import {
-  gridCellCrops,
-  IMAGE_PROCESS_MAX_OUTPUTS,
-  type ImageProcessEncode,
-} from '@genfeedai/contracts/api-types/contracts/image-process.contract';
 import type { CoverTitlePlacement } from '@genfeedai/contracts/interfaces';
 import {
   createVideoQaExecutor,
@@ -202,67 +198,21 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         await files.getFileFromS3(source.storageKey, source.storageType),
         ANNOTATION_SOURCE_MAX_BYTES,
       );
-      const limitInputPixels = 50_000_000;
-      const { metadata } = await files.processImage(bytes, {
-        limitInputPixels,
-        outputs: [],
-      });
-      const {
-        gridRows = 3,
-        gridCols = 3,
-        borderInset = 0,
-        outputFormat = 'png',
-        quality = 95,
-      } = node.config;
-      const crops = gridCellCrops(
-        metadata,
-        Number(gridRows),
-        Number(gridCols),
-        Number(borderInset),
-      );
-      const encode: ImageProcessEncode =
-        outputFormat === 'jpg'
-          ? { format: 'jpeg', quality: Number(quality) }
-          : outputFormat === 'webp'
-            ? { format: 'webp', quality: Number(quality) }
-            : { format: 'png' };
-      const extension =
-        encode.format === 'jpeg'
-          ? MetadataExtension.JPG
-          : encode.format === 'webp'
-            ? MetadataExtension.WEBP
-            : MetadataExtension.PNG;
       const images: string[] = [];
-      for (
-        let offset = 0;
-        offset < crops.length;
-        offset += IMAGE_PROCESS_MAX_OUTPUTS
-      ) {
-        const batch = crops.slice(offset, offset + IMAGE_PROCESS_MAX_OUTPUTS);
-        const { outputs } = await files.processImage(bytes, {
-          limitInputPixels,
-          outputs: batch.map((crop) => ({
-            encode,
-            steps: [{ op: 'rotate' }, crop],
-          })),
-        });
-        if (outputs.length !== batch.length)
-          throw new Error('Incomplete grid split');
-        for (const output of outputs) {
-          const saved = await this.saveWorkflowImage(
-            files,
-            context,
-            source,
-            output,
-            extension,
-            'image/' + encode.format,
-          );
-          images.push(saved.image);
-        }
+      for await (const cell of renderGridCells(files, bytes, node.config)) {
+        const saved = await this.saveWorkflowImage(
+          files,
+          context,
+          source,
+          cell.output,
+          cell.extension,
+          cell.contentType,
+        );
+        images.push(saved.image);
       }
       return {
         images,
-        ...Object.fromEntries(images.map((url, i) => ['frame' + (i + 1), url])),
+        ...Object.fromEntries(images.map((url, i) => [`frame${i + 1}`, url])),
       };
     });
   }

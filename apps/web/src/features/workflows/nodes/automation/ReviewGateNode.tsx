@@ -106,6 +106,7 @@ const CHANNEL_CONFIG: Record<
 
 const REVIEW_IMAGE_URL = /^https?:\/\//iu;
 function ReviewGateNodeComponent(props: NodeProps): React.JSX.Element {
+  const review = useTranslations('ui.reviewGate');
   const selectionLabels = useTranslations('ui.selectionGroups');
   const { id } = props;
   const data = coerceNodeData<ReviewGateNodeData>(
@@ -252,7 +253,7 @@ function ReviewGateNodeComponent(props: NodeProps): React.JSX.Element {
       <NodeDescription>
         {data.label && data.label !== 'Review Gate'
           ? data.label
-          : 'Pause workflow for human review and approval before proceeding.'}
+          : review('description')}
       </NodeDescription>
 
       {images.length > 0 ? (
@@ -269,11 +270,11 @@ function ReviewGateNodeComponent(props: NodeProps): React.JSX.Element {
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`Open frame ${index + 1} at full size`}
+              aria-label={review('openFrame', { number: index + 1 })}
               className="block text-center text-xs underline"
             >
               <MediaPreview src={url} type="image" />
-              {images.length > 1 ? index + 1 : 'View full size'}
+              {images.length > 1 ? index + 1 : review('fullSize')}
             </a>
           ))}
         </div>
