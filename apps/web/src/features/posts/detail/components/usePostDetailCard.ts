@@ -73,13 +73,22 @@ export function usePostDetailCard({
     }
   });
 
-  // The parent's edit-tracking maps are refs outside React state.
-  // use-effect-audit: ignore records the latest post text in the parent's refs
+  // The parent's edit-tracking maps are refs outside React state. A post the
+  // maps have not seen is recorded here; one they already track keeps its
+  // draft, because the saved copy that comes back after an auto-save must not
+  // overwrite what was typed while the save ran.
+  // use-effect-audit: ignore records the first post text in the parent's refs
   useEffect(() => {
-    if (post.description !== undefined) {
+    if (
+      post.description !== undefined &&
+      currentDescriptionsRef.current.get(post.id) === undefined
+    ) {
       currentDescriptionsRef.current.set(post.id, post.description || '');
     }
-    if (post.label !== undefined) {
+    if (
+      post.label !== undefined &&
+      currentLabelsRef.current.get(post.id) === undefined
+    ) {
       currentLabelsRef.current.set(post.id, post.label || '');
     }
   }, [

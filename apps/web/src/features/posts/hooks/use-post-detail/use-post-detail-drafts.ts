@@ -100,6 +100,11 @@ export function usePostDetailDrafts({
   const currentDescriptionsRef = useRef<Map<string, string>>(new Map());
   const lastSavedLabelsRef = useRef<Map<string, string>>(new Map());
   const currentLabelsRef = useRef<Map<string, string>>(new Map());
+  // What the server last told us each text was. A post that comes back with
+  // exactly this value is an echo of a save, or of a read we already applied;
+  // it must never rewrite a draft the person is still typing in.
+  const seenDescriptionsRef = useRef<Map<string, string>>(new Map());
+  const seenLabelsRef = useRef<Map<string, string>>(new Map());
   const lastPostIdRef = useRef<string | null>(null);
 
   // Dirty flags
@@ -135,6 +140,8 @@ export function usePostDetailDrafts({
       lastSavedDescriptionsRef.current.set(p.id, p.description ?? '');
       currentLabelsRef.current.set(p.id, p.label ?? '');
       lastSavedLabelsRef.current.set(p.id, p.label ?? '');
+      seenDescriptionsRef.current.set(p.id, p.description ?? '');
+      seenLabelsRef.current.set(p.id, p.label ?? '');
       updateDescriptionRefs(p.id, p.description ?? '');
       updateLabelRefs(p.id, p.label ?? '');
     });
@@ -151,70 +158,57 @@ export function usePostDetailDrafts({
     setChildDescriptions(childDescriptionsMap);
   }, [post?.id, updateDescriptionRefs, updateLabelRefs, post]);
 
-  // use-effect-audit: ignore refreshes the saved-value refs when the loaded post changes
+  // A value the server reports that we have not seen yet (another tab, the
+  // agent, a refetch) replaces a draft only when the draft has no unsaved
+  // typing. The echo of our own save is skipped: rewriting a controlled input
+  // or the editor with it moves the caret to the end and drops what was typed
+  // while the save was in flight.
+  // use-effect-audit: ignore applies new saved values to the drafts that have no unsaved typing
   useEffect(() => {
     if (!post || lastPostIdRef.current !== post.id) {
       return;
     }
 
     const children = post.children || [];
-    const allPostsToUpdate = [post, ...children];
+    const adoptedDescriptions = new Map<string, string>();
 
-    allPostsToUpdate.forEach((p) => {
-      const currentDesc = currentDescriptionsRef.current.get(p.id);
-      const lastSavedDesc = lastSavedDescriptionsRef.current.get(p.id);
-      if (currentDesc === lastSavedDesc) {
-        const desc = p.description ?? '';
-        lastSavedDescriptionsRef.current.set(p.id, desc);
-        currentDescriptionsRef.current.set(p.id, desc);
+    [post, ...children].forEach((p) => {
+      const desc = p.description ?? '';
+      if (desc !== seenDescriptionsRef.current.get(p.id)) {
+        seenDescriptionsRef.current.set(p.id, desc);
+        if (
+          currentDescriptionsRef.current.get(p.id) ===
+          lastSavedDescriptionsRef.current.get(p.id)
+        ) {
+          lastSavedDescriptionsRef.current.set(p.id, desc);
+          currentDescriptionsRef.current.set(p.id, desc);
+          adoptedDescriptions.set(p.id, desc);
+        }
       }
-      const currentLbl = currentLabelsRef.current.get(p.id);
-      const lastSavedLbl = lastSavedLabelsRef.current.get(p.id);
-      if (currentLbl === lastSavedLbl) {
-        const lbl = p.label ?? '';
-        lastSavedLabelsRef.current.set(p.id, lbl);
-        currentLabelsRef.current.set(p.id, lbl);
+
+      const lbl = p.label ?? '';
+      if (lbl !== seenLabelsRef.current.get(p.id)) {
+        seenLabelsRef.current.set(p.id, lbl);
+        if (
+          currentLabelsRef.current.get(p.id) ===
+          lastSavedLabelsRef.current.get(p.id)
+        ) {
+          lastSavedLabelsRef.current.set(p.id, lbl);
+          currentLabelsRef.current.set(p.id, lbl);
+          if (p.id === post.id) {
+            setLabelDraft(lbl);
+          }
+        }
       }
     });
-  }, [post?.id, post?.description, post?.label, post?.children, post]);
 
-  // use-effect-audit: ignore resyncs the parent drafts from the saved post only when they are not dirty
-  useEffect(() => {
-    if (!post) {
-      return;
+    const adoptedParent = adoptedDescriptions.get(post.id);
+    if (adoptedParent !== undefined) {
+      setDescriptionDraft(adoptedParent);
     }
 
-    const parentCurrentDesc = currentDescriptionsRef.current.get(post.id);
-    const parentLastSavedDesc = lastSavedDescriptionsRef.current.get(post.id);
-
-    if (parentCurrentDesc === parentLastSavedDesc) {
-      const description = post.description ?? '';
-      if (descriptionDraftRef.current !== description) {
-        setDescriptionDraft(description);
-      }
-    }
-
-    const parentCurrentLbl = currentLabelsRef.current.get(post.id);
-    const parentLastSavedLbl = lastSavedLabelsRef.current.get(post.id);
-    if (parentCurrentLbl === parentLastSavedLbl) {
-      const label = post.label ?? '';
-      if (labelDraftRef.current !== label) {
-        setLabelDraft(label);
-      }
-    }
-  }, [post?.id, post?.description, post?.label, post]);
-
-  // use-effect-audit: ignore resyncs the child drafts from the saved children only when they are not dirty
-  useEffect(() => {
-    if (!post) {
-      return;
-    }
-
-    const children = post.children || [];
     if (children.length === 0) {
-      if (childDescriptions.size > 0) {
-        setChildDescriptions(new Map());
-      }
+      setChildDescriptions((prev) => (prev.size > 0 ? new Map() : prev));
       return;
     }
 
@@ -223,12 +217,10 @@ export function usePostDetailDrafts({
       let hasChanges = false;
 
       children.forEach((child) => {
-        const currentDesc = currentDescriptionsRef.current.get(child.id);
-        const lastSavedDesc = lastSavedDescriptionsRef.current.get(child.id);
-        if (currentDesc === lastSavedDesc) {
-          const desc = child.description ?? '';
-          if (!updated.has(child.id) || updated.get(child.id) !== desc) {
-            updated.set(child.id, desc);
+        const adopted = adoptedDescriptions.get(child.id);
+        if (adopted !== undefined) {
+          if (updated.get(child.id) !== adopted) {
+            updated.set(child.id, adopted);
             hasChanges = true;
           }
         } else if (!updated.has(child.id)) {
@@ -247,7 +239,7 @@ export function usePostDetailDrafts({
 
       return hasChanges ? updated : prev;
     });
-  }, [post?.id, post?.children, childDescriptions.size, post]);
+  }, [post]);
 
   const performAutoSaveForPost = useCallback(
     async (postIdToSave: string) => {
@@ -286,21 +278,23 @@ export function usePostDetailDrafts({
 
         const updatedPost = await service.patch(postIdToSave, updates);
 
+        // The draft keeps whatever was typed while the request was in flight.
+        // What was sent is now the saved value; the server's own copy (it may
+        // trim or normalise) is only recorded as seen, so its echo is not
+        // written back over the draft.
         if (updates.description !== undefined) {
-          updateDescriptionRefs(postIdToSave, updatedPost.description ?? '');
           lastSavedDescriptionsRef.current.set(
             postIdToSave,
-            updatedPost.description ?? '',
+            updates.description,
           );
-          currentDescriptionsRef.current.set(
+          seenDescriptionsRef.current.set(
             postIdToSave,
             updatedPost.description ?? '',
           );
         }
         if (updates.label !== undefined) {
-          updateLabelRefs(postIdToSave, updatedPost.label ?? '');
-          lastSavedLabelsRef.current.set(postIdToSave, updatedPost.label ?? '');
-          currentLabelsRef.current.set(postIdToSave, updatedPost.label ?? '');
+          lastSavedLabelsRef.current.set(postIdToSave, updates.label);
+          seenLabelsRef.current.set(postIdToSave, updatedPost.label ?? '');
         }
 
         if (postIdToSave === post?.id) {
@@ -314,13 +308,6 @@ export function usePostDetailDrafts({
             description: updatedPost.description,
             label: updatedPost.label,
           });
-          if (updates.description !== undefined) {
-            setChildDescriptions((prev) => {
-              const updated = new Map(prev);
-              updated.set(postIdToSave, updatedPost.description ?? '');
-              return updated;
-            });
-          }
         }
       } catch (err) {
         // The post was deleted (here, in another tab, or by the agent) after
@@ -343,14 +330,7 @@ export function usePostDetailDrafts({
         logger.error('Auto-save failed', err);
       }
     },
-    [
-      post,
-      getPostsService,
-      handleUpdateChild,
-      updateDescriptionRefs,
-      updateLabelRefs,
-      setPost,
-    ],
+    [post, getPostsService, handleUpdateChild, setPost],
   );
 
   // Auto-save effect for parent post (only in Publishing scope)
