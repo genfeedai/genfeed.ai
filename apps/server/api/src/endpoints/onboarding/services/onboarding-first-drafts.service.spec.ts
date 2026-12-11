@@ -99,7 +99,7 @@ describe('OnboardingFirstDraftsService', () => {
       textCredits as never,
     );
     textCredits.assertAvailable.mockResolvedValue(undefined);
-    textCredits.charge.mockResolvedValue(undefined);
+    textCredits.charge.mockResolvedValue(3);
     voiceCorpus.buildCorpus.mockResolvedValue({ samples: [] });
     runs.execute.mockImplementation(
       async (_user, _brand, _previous, generate) => generate(vi.fn()),

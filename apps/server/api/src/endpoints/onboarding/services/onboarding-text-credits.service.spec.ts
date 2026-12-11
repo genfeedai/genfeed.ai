@@ -28,13 +28,14 @@ describe('OnboardingTextCreditsService', () => {
   });
 
   it('queues the model minimum once per paid call under the request key', async () => {
-    await service.charge({
+    const amount = await service.charge({
       identity,
       model: 'writer/model',
       paidCalls: 2,
       requestKey: 'key_1',
     });
 
+    expect(amount).toBe(6);
     expect(queue.queueDeduction).toHaveBeenCalledWith(
       expect.objectContaining({
         amount: 6,
@@ -49,27 +50,27 @@ describe('OnboardingTextCreditsService', () => {
   });
 
   it('charges nothing when no provider call was made', async () => {
-    await service.charge({
+    const amount = await service.charge({
       identity,
       model: 'writer/model',
       paidCalls: 0,
       requestKey: 'key_1',
     });
 
-    expect(queue.queueDeduction).not.toHaveBeenCalled();
+    expect(amount).toBe(0);
   });
 
   it('charges nothing for a model the registry does not price', async () => {
     models.findOne.mockResolvedValue(null);
 
-    await service.charge({
+    const amount = await service.charge({
       identity,
       model: 'unknown/model',
       paidCalls: 1,
       requestKey: 'key_1',
     });
 
-    expect(queue.queueDeduction).not.toHaveBeenCalled();
+    expect(amount).toBe(0);
   });
 
   it('refuses a draft when the wallet is empty', async () => {

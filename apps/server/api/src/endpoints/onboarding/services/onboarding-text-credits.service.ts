@@ -8,6 +8,7 @@ import {
 import { CreditDeductionQueueService } from '@api/queues/credit-deduction/credit-deduction-queue.service';
 import { ActivitySource } from '@genfeedai/contracts';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 interface TextCreditIdentity {
@@ -22,6 +23,7 @@ interface TextCreditIdentity {
  * call after it. Images are charged by the generation gateway; the first-run
  * posts and each "Write another" are the only text work onboarding runs.
  */
+@Traced()
 @Injectable()
 export class OnboardingTextCreditsService {
   constructor(
@@ -43,20 +45,21 @@ export class OnboardingTextCreditsService {
   }
 
   /**
-   * Queues the charge for `paidCalls` provider calls of `model`. The request
-   * key names the charge, so a retried settlement never charges twice.
+   * Queues the charge for `paidCalls` provider calls of `model` and returns
+   * the credits queued. The request key names the charge, so a retried
+   * settlement never charges twice.
    */
   async charge(input: {
     identity: TextCreditIdentity;
     model: string | undefined;
     paidCalls: number;
     requestKey: string;
-  }): Promise<void> {
-    if (input.paidCalls < 1) return;
+  }): Promise<number> {
+    if (input.paidCalls < 1) return 0;
     const amount =
       (await resolveTextModelMinimumCredits(this.modelsService, input.model)) *
       input.paidCalls;
-    if (amount <= 0) return;
+    if (amount <= 0) return 0;
     await this.creditDeductionQueueService.queueDeduction({
       amount,
       brandId: input.identity.brandId,
@@ -68,5 +71,6 @@ export class OnboardingTextCreditsService {
       type: 'deduct-credits',
       userId: input.identity.userId,
     });
+    return amount;
   }
 }
