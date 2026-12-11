@@ -375,6 +375,68 @@ describe('checked-in Replicate variant selectors', () => {
       ]),
     );
   });
+  describe('Kling 4.0 Flash page that names a target resolution on every tier', () => {
+    const endpoint = 'kwaivgi/kling-v4-flash';
+    const tier = (variant: string, resolution: string, price: string) => ({
+      criteria: [
+        {
+          description: variant,
+          subtype: 'string',
+          title: 'model variant',
+          type: 'equals',
+          value: variant,
+        },
+        {
+          description: resolution,
+          subtype: 'string',
+          title: 'target resolution',
+          type: 'equals',
+          value: resolution,
+        },
+      ],
+      prices: [
+        {
+          metric: 'video_output_duration_seconds',
+          price,
+          type: 'per-unit',
+        },
+      ],
+    });
+    const fixture = REPLICATE_VARIANT_FIXTURES[endpoint];
+    if (!fixture) throw new Error(`Missing evidence ${endpoint}`);
+
+    it('maps the live page to the reviewed rates; Flash has no resolution input', () => {
+      const result = mapReplicateBillingTiers(
+        [
+          tier('no-video-input', '720p', '$0.094'),
+          tier('video-input', '720p', '$0.063'),
+        ],
+        fixture.inputProperties,
+        endpoint,
+      );
+      expect(result).toMatchObject({
+        status: 'ok',
+        rates: [
+          { unitPriceUsd: 0.094, when: { model_variant: 'no-video-input' } },
+          { unitPriceUsd: 0.063, when: { model_variant: 'video-input' } },
+        ],
+      });
+    });
+
+    it('still fails when the page prices a second resolution Flash cannot select', () => {
+      expect(
+        mapReplicateBillingTiers(
+          [
+            tier('no-video-input', '720p', '$0.094'),
+            tier('no-video-input', '1080p', '$0.14'),
+          ],
+          fixture.inputProperties,
+          endpoint,
+        ),
+      ).toMatchObject({ status: 'failed' });
+    });
+  });
+
   it('maps one-sided range criteria only through a resolver entry', () => {
     const endpoint = 'bytedance/video-upscaler';
     const fixture = REPLICATE_VARIANT_FIXTURES[endpoint];

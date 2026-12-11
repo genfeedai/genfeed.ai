@@ -420,6 +420,21 @@ function nullCriterionTitles(tiers: unknown[]): Set<string> {
 }
 
 /**
+ * A `target resolution` every tier names the same way, on a model whose input
+ * has no resolution field (Kling 4.0 Flash: 720p only), picks no price and
+ * maps to nothing; no input value could ever select another tier.
+ */
+function isInertTargetResolution(
+  title: string,
+  properties: Record<string, unknown>,
+): boolean {
+  return (
+    title === 'target resolution' &&
+    'reason' in matchInputProperty(title, properties)
+  );
+}
+
+/**
  * A model variant every remaining tier names the same way is the model's only
  * variant (sora-2 once its own-key tier is dropped), so it picks no price and
  * needs no resolver entry. A second variant makes the values differ and fails
@@ -427,6 +442,7 @@ function nullCriterionTitles(tiers: unknown[]): Set<string> {
  */
 function uniformModelVariantTitles(
   tiers: unknown[],
+  properties: Record<string, unknown>,
   endpoint?: string,
 ): Set<string> {
   const resolved =
@@ -457,7 +473,8 @@ function uniformModelVariantTitles(
     if (
       values.size === 1 &&
       tiersByTitle.get(title) === tiers.length &&
-      title === 'model variant' &&
+      (title === 'model variant' ||
+        isInertTargetResolution(title, properties)) &&
       !resolved.some((entry) => words(entry.criterionTitle) === title)
     )
       uniform.add(title);
@@ -474,7 +491,7 @@ export function mapReplicateBillingTiers(
     return { reason: 'no_billing_tiers', status: 'failed' };
   const ignoredTitles = new Set([
     ...nullCriterionTitles(tiers),
-    ...uniformModelVariantTitles(tiers, endpoint),
+    ...uniformModelVariantTitles(tiers, inputProperties, endpoint),
   ]);
   const rates: ReviewedProviderRate[] = [];
   const selectorKeys = new Set<string>();
