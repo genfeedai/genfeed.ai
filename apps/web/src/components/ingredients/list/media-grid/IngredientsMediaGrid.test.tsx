@@ -6,9 +6,8 @@ import {
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import IngredientsMediaGrid, {
-  resolveIngredientAspectRatio,
-} from '@/components/ingredients/list/media-grid/IngredientsMediaGrid';
+import IngredientsMediaGrid from '@/components/ingredients/list/media-grid/IngredientsMediaGrid';
+import { resolveIngredientAspectRatio } from '@/components/ingredients/list/media-grid/ingredient-aspect-ratio.util';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');

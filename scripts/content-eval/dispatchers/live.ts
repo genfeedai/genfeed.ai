@@ -19,6 +19,7 @@ import { PrismaModule } from '@api/shared/modules/prisma/prisma.module';
 import { ConfigModule } from '@libs/config/config.module';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerModule } from '@libs/logger/logger.module';
+import { RedisModule } from '@libs/redis/redis.module';
 import {
   buildBullMQConnection,
   parseRedisConnectionForWorkload,
@@ -78,6 +79,10 @@ function servedProvider(
     ConfigModule,
     LoggerModule,
     PrismaModule,
+    RedisModule.forRoot({
+      configModule: ConfigModule,
+      configService: ConfigService,
+    }),
     BullModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

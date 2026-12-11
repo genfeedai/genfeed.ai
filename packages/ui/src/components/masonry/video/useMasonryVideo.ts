@@ -183,7 +183,13 @@ export function useMasonryVideo({
 
       if (isHover) {
         playTimeoutRef.current = setTimeout(() => {
-          if (videoRef.current && isHoveringRef.current) {
+          // A clip already playing keeps its sound and position when the
+          // pointer re-enters the same tile, for example onto its quick actions.
+          if (
+            videoRef.current &&
+            isHoveringRef.current &&
+            videoRef.current.paused
+          ) {
             videoRef.current.muted = true;
             videoRef.current.currentTime = 0;
             const playPromise = videoRef.current.play();
