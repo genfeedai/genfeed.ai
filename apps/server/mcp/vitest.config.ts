@@ -14,8 +14,14 @@ export default defineConfig({
     {
       name: 'mcp-preview',
       enforce: 'pre',
+      // A virtual module: Vitest's module cache keys a file-backed module by
+      // that file's own text, so a change to any card the bundle imports would
+      // keep serving the stale bundle. A virtual module is keyed by its code.
+      resolveId(source) {
+        if (source.endsWith('?mcp-preview')) return '\0mcp-preview';
+      },
       async load(id) {
-        if (id.endsWith('?mcp-preview'))
+        if (id === '\0mcp-preview')
           return `export default ${JSON.stringify(await buildMcpPreview())};`;
       },
     },

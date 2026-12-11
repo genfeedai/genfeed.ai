@@ -137,7 +137,7 @@ export interface VersionSplitProps
   /** The finished file, once there is one to show. */
   media: ReactNode;
   /** Reads the asset again for a fresh link; absent when there is no id. */
-  onReload?: () => void;
+  onReload?: VoidFunction;
 }
 export interface VersionReviewItemProps extends CardPreviewProps {
   currentItem: McpCard;
