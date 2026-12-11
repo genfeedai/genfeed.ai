@@ -68,6 +68,22 @@ beforeEach(() => {
   fixture.getService.mockResolvedValue(fixture);
 });
 describe('operator media hold panel', () => {
+  it('scrolls into view when it opens, so a link to it lands on the holds', async () => {
+    const scrollIntoView = vi.fn();
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    try {
+      show();
+      await screen.findByRole('button', { name: 'Release hold' });
+      expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
+  });
+
   it('refreshes the subscriptions list after a recovery action', async () => {
     const client = new QueryClient({
       defaultOptions: {
