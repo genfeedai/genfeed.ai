@@ -55,26 +55,57 @@ test.describe('Workspace frame — boot record', () => {
       frameRail.locator('[data-app-rail-app]').first(),
     ).toBeVisible();
     await expect(page.getByTestId('app-content-shell')).toHaveCount(0);
-    const drawn = await frameRail
-      .locator('[data-app-rail-app]')
-      .first()
-      .boundingBox();
+    const drawn = await page.evaluate(() => {
+      const element = document.querySelector(
+        '[data-testid="workspace-frame-skeleton-rail"] [data-app-rail-app]',
+      );
+      const rect = element?.getBoundingClientRect();
+      if (!element || !rect || rect.width === 0 || rect.height === 0) {
+        throw new Error('Stored rail first app has no layout box');
+      }
+      return {
+        appId: element.getAttribute('data-app-rail-app'),
+        x: rect.x,
+        y: rect.y,
+      };
+    });
+    if (!drawn.appId) {
+      throw new Error('Stored rail first app has no identity');
+    }
 
     held.release();
     await expect(page.getByTestId('app-content-shell')).toBeVisible();
-    const live = await page
-      .getByTestId('app-rail')
+    const liveFirstApp = page
+      .getByTestId('desktop-app-rail')
       .locator('[data-app-rail-app]')
-      .first()
-      .boundingBox();
+      .first();
+    await expect(liveFirstApp).toHaveAttribute(
+      'data-app-rail-app',
+      drawn.appId,
+    );
+    // Resolve the item and measure it in one browser task: settings can add
+    // an app above an ElementHandle between lookup and boundingBox().
+    const live = await page.evaluate(() => {
+      const element = document.querySelector(
+        '[data-testid="desktop-app-rail"] [data-app-rail-app]',
+      );
+      const rect = element?.getBoundingClientRect();
+      if (!element || !rect || rect.width === 0 || rect.height === 0) {
+        throw new Error('Live rail first app has no layout box');
+      }
+      return {
+        appId: element.getAttribute('data-app-rail-app'),
+        x: rect.x,
+        y: rect.y,
+      };
+    });
 
     // The live rail takes the stored one's place: the first app does not move.
-    expect(drawn).not.toBeNull();
-    expect(live).not.toBeNull();
-    expect(Math.abs((live?.x ?? 0) - (drawn?.x ?? 0))).toBeLessThanOrEqual(
+    expect(live.appId).toBe(drawn.appId);
+    expect(Math.abs(live.x - drawn.x)).toBeLessThanOrEqual(
       BLOCK_SHIFT_BUDGET_PX,
     );
-    expect(Math.abs((live?.y ?? 0) - (drawn?.y ?? 0))).toBeLessThanOrEqual(
+    expect(Math.abs(live.y - drawn.y)).toBeLessThanOrEqual(
       BLOCK_SHIFT_BUDGET_PX,
     );
   });
