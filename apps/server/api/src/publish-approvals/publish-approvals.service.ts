@@ -6,6 +6,8 @@ import {
   isInteractiveApprovalOrigin,
   isPolicyBoundApprovalOrigin,
   readApprovalOrigin,
+  readCurrentConfirmationRank,
+  readProvenanceConfirmationRank,
   readProvenanceConfirmed,
   readProvenanceOrigin,
 } from '@api/publish-approvals/publish-approval-action-origin';
@@ -246,6 +248,12 @@ export class PublishApprovalsService {
       (await findApprovalForScope()) as PublishApprovalRow | null;
     if (existing) {
       await this.activatePostApproval(post, existing, client);
+      const reused = await this.refreshReusedApprovalProvenance(
+        existing,
+        params,
+        mediaWarnings,
+        client,
+      );
       this.recordApprovalTelemetry(
         'approve',
         'success',
@@ -256,7 +264,7 @@ export class PublishApprovalsService {
       // approved. This attempt re-evaluated the same assets, so return the
       // current diagnostics rather than a stale snapshot of them.
       return withMediaWarnings(
-        this.contractCodec.toInterface(existing),
+        this.contractCodec.toInterface(reused),
         mediaWarnings,
       );
     }
@@ -367,13 +375,19 @@ export class PublishApprovalsService {
         throw error;
       }
       await this.activatePostApproval(post, concurrentWinner, client);
+      const reusedWinner = await this.refreshReusedApprovalProvenance(
+        concurrentWinner,
+        params,
+        mediaWarnings,
+        client,
+      );
       this.recordApprovalTelemetry(
         'approve',
         'success',
         'matched',
         post.organizationId,
       );
-      return this.contractCodec.toInterface(concurrentWinner);
+      return this.contractCodec.toInterface(reusedWinner);
     }
 
     this.recordApprovalTelemetry(
@@ -968,6 +982,47 @@ export class PublishApprovalsService {
         'The matching approval is no longer eligible for activation.',
       );
     }
+  }
+
+  /**
+   * A reused approval keeps the provenance it was minted with, and the claim
+   * check reads that. When this attempt passed the hold with a stronger
+   * confirmation than the stored one (a member in the app, or an MCP publish
+   * the person confirmed), record it, or the post stays held at the claim.
+   * Never lowers a confirmation the approval already carries.
+   */
+  @Traced()
+  private async refreshReusedApprovalProvenance(
+    approval: PublishApprovalRow,
+    params: CreatePostPublishApprovalParams<Prisma.TransactionClient>,
+    mediaWarnings: Parameters<typeof withMediaWarningProvenance>[1],
+    client: PublishApprovalTransaction,
+  ): Promise<PublishApprovalRow> {
+    if (
+      readCurrentConfirmationRank() <=
+      readProvenanceConfirmationRank(approval.provenance)
+    ) {
+      return approval;
+    }
+    const {
+      mediaAssessmentReasons: _staleReasons,
+      mediaReadinessWarnings: _staleWarnings,
+      ...stored
+    } = this.contractCodec.toInterface(approval).provenance;
+    const provenance = this.contractCodec.toJson(
+      buildApprovalProvenance(
+        withMediaWarningProvenance(
+          { ...stored, ...(params.provenance ?? {}) },
+          mediaWarnings,
+        ),
+        params.actorUserId,
+      ),
+    );
+    await client.publishApproval.update({
+      data: { provenance },
+      where: { id: approval.id },
+    });
+    return { ...approval, provenance } as PublishApprovalRow;
   }
 
   @Traced()
