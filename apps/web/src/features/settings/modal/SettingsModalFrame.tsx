@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import SearchField from '@ui/content/search-field/SearchField';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import {
   Dialog,
@@ -14,7 +15,6 @@ import {
   PageHeaderSlotContext,
   type PageHeaderSlotValue,
 } from '@ui/primitives/page-header-slot.context';
-import Searchbar from '@ui/primitives/searchbar';
 import { Switch } from '@ui/primitives/switch';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
@@ -26,21 +26,21 @@ import { useOptionalModalOrganizationScope } from '@/components/shell/modal-orga
  */
 const MODAL_TEST_IDS = {
   'connectors-modal': {
-    header: 'connectors-modal-header',
+    headerId: 'connectors-modal-header',
     iconActions: 'connectors-modal-icon-actions',
     menu: 'connectors-modal-menu',
     page: 'connectors-modal-page',
     root: 'connectors-modal',
-    title: 'connectors-modal-title',
+    titleId: 'connectors-modal-title',
     titleRow: 'connectors-modal-title-row',
   },
   'settings-modal': {
-    header: 'settings-modal-header',
+    headerId: 'settings-modal-header',
     iconActions: 'settings-modal-icon-actions',
     menu: 'settings-modal-menu',
     page: 'settings-modal-page',
     root: 'settings-modal',
-    title: 'settings-modal-title',
+    titleId: 'settings-modal-title',
     titleRow: 'settings-modal-title-row',
   },
 } as const;
@@ -207,7 +207,7 @@ export default function SettingsModalFrame({
       >
         <DialogHeader
           className="flex h-12 shrink-0 flex-row items-center border-b border-border px-5"
-          data-testid={ids.header}
+          data-testid={ids.headerId}
         >
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="sr-only">{title}</DialogDescription>
@@ -219,7 +219,7 @@ export default function SettingsModalFrame({
           >
             <div className="flex flex-col gap-2 p-2">
               <ModalContext {...context} />
-              <Searchbar
+              <SearchField
                 ariaLabel={translate('searchSettings')}
                 className="w-full"
                 onChange={(event) => onQueryChange(event.target.value)}
@@ -290,7 +290,7 @@ export function ModalPageHeader({
         <h1
           className="min-w-0 flex-1 truncate text-xl font-semibold text-foreground"
           data-modal-title=""
-          data-testid={ids.title}
+          data-testid={ids.titleId}
         >
           {label}
         </h1>
