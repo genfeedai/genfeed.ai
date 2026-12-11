@@ -27,7 +27,7 @@
     "apps/server/api/src/services/media-localization/media-localization.service.ts": 1,
     "apps/server/api/src/services/media-perception/media-perception.service.ts": 1,
     "apps/server/api/src/services/router/router.controller.ts": 1,
-    "apps/server/api/src/services/skill-executor/handlers/image-generation.handler.ts": 7,
+    "apps/server/api/src/services/skill-executor/handlers/image-generation.handler.ts": 5,
     "apps/server/mcp/src/services/client/media.client.ts": 1,
     "apps/server/workers/src/services/fal-seedance-pricing.util.ts": 6,
     "packages/contracts/src/api-types/contracts/generation-brief-compiler.contract.ts": 1,

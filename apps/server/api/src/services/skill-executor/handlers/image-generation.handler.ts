@@ -26,6 +26,20 @@ import { Injectable } from '@nestjs/common';
 const REPLICATE_FALLBACK_IMAGE_MODEL =
   MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
 
+/** FLUX.2 klein input at the requested size; an unsupported ratio falls back to 1:1. */
+function buildFallbackImageInput(
+  prompt: string,
+  width: number,
+  height: number,
+): Record<string, unknown> {
+  const aspectRatio = calculateAspectRatio(width, height);
+  return buildFlux2KleinInput(
+    prompt,
+    [],
+    isFlux2KleinAspectRatio(aspectRatio) ? aspectRatio : undefined,
+  );
+}
+
 const PROVIDER_CAPACITY_ERROR_PATTERN =
   /unavailable|high demand|capacity|rate limit|too many requests/i;
 
@@ -210,12 +224,7 @@ export class ImageGenerationHandler implements SkillHandler {
             ByokProvider.REPLICATE,
           );
 
-        const aspectRatio = calculateAspectRatio(width, height);
-        const input = buildFlux2KleinInput(
-          compiledPrompt,
-          [],
-          isFlux2KleinAspectRatio(aspectRatio) ? aspectRatio : undefined,
-        );
+        const input = buildFallbackImageInput(compiledPrompt, width, height);
 
         imageUrl =
           repProvider.source === 'managed'
