@@ -1,5 +1,6 @@
 import { filesServiceAuthHeaders } from '@libs/auth/files-service-key';
 import { ConfigService } from '@libs/config/config.service';
+import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
@@ -11,6 +12,7 @@ const REFRESH_TIMEOUT_MS = 10_000;
  * the files app that issued them. Values that are not presigned URLs of its
  * bucket come back unchanged, in the order given.
  */
+@Traced()
 @Injectable()
 export class FilesPresignedRefreshService {
   constructor(

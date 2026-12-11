@@ -1,3 +1,5 @@
+import { traced } from '@libs/tracing/traced';
+
 const PRESIGNED_MARKER = 'X-Amz-Signature=';
 const MAX_DEPTH = 6;
 
@@ -35,15 +37,20 @@ function replace(
  * approved media is handed on, every presigned URL in it is signed again;
  * anything else in the value is left as it was.
  */
-export async function refreshReviewMediaUrls(
-  media: unknown,
-  refresh: (urls: string[]) => Promise<string[]>,
-): Promise<unknown> {
-  const found = new Set<string>();
-  collect(media, found, 0);
-  if (found.size === 0) return media;
-  const urls = [...found];
-  const signed = await refresh(urls);
-  const fresh = new Map(urls.map((url, index) => [url, signed[index] ?? url]));
-  return replace(media, fresh, 0);
-}
+export const refreshReviewMediaUrls = traced(
+  'refreshReviewMediaUrls',
+  async (
+    media: unknown,
+    refresh: (urls: string[]) => Promise<string[]>,
+  ): Promise<unknown> => {
+    const found = new Set<string>();
+    collect(media, found, 0);
+    if (found.size === 0) return media;
+    const urls = [...found];
+    const signed = await refresh(urls);
+    const fresh = new Map(
+      urls.map((url, index) => [url, signed[index] ?? url]),
+    );
+    return replace(media, fresh, 0);
+  },
+);

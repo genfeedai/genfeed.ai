@@ -76,6 +76,7 @@ type ApproveReviewGateInput = {
   execution: ReviewGateExecution;
 };
 
+@Traced()
 export class WorkflowReviewGateService {
   constructor(
     private readonly engineAdapter: WorkflowEngineAdapterService,
