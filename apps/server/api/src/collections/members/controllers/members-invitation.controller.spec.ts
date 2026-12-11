@@ -27,6 +27,7 @@ const now = new Date('2026-06-23T12:00:00.000Z');
 
 const invitation = {
   acceptedAt: null,
+  brandIds: [] as string[],
   createdAt: now,
   email: 'new@example.com',
   expiresAt: new Date('2026-06-30T12:00:00.000Z'),

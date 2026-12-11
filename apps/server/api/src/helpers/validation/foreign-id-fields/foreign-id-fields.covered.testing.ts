@@ -178,6 +178,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       fields: ['ConnectDevtoDto.brandId', 'UpdateDevtoArticleDto.credentialId'],
       spec: 'services/integrations/devto/controllers/devto.controller.spec.ts',
     },
+    {
+      // The controller checks every invited brand against the caller's
+      // organization: a brand of another organization is refused with 400 and
+      // no invitation is stored.
+      fields: ['InviteMemberDto.brandIds'],
+      spec: 'collections/organizations/controllers/organizations-members.controller.spec.ts',
+    },
   ];
 
 export const COVERED_FOREIGN_ID_FIELDS: readonly string[] =

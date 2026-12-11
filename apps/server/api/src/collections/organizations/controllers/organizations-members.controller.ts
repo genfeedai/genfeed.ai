@@ -156,8 +156,14 @@ export class OrganizationsMembersController {
       });
     }
 
+    const brandIds = await this.resolveOrganizationBrandIds(
+      organizationId,
+      inviteDto.brandIds,
+    );
+
     const invitedByUserId = this.getInvitedByUserId(user, organization);
     const invitation = await this.invitationService.createInvitation({
+      brandIds,
       defaultRoleKey: 'user',
       email: inviteDto.email,
       firstName: inviteDto.firstName,
@@ -236,34 +242,13 @@ export class OrganizationsMembersController {
     let memberUpdate = updateMemberDto;
 
     if (updateMemberDto.brandIds !== undefined) {
-      const brandIds = [...new Set(updateMemberDto.brandIds)];
-      const options = {
-        customLabels,
-        pagination: false,
+      memberUpdate = {
+        ...updateMemberDto,
+        brandIds: await this.resolveOrganizationBrandIds(
+          organizationId,
+          updateMemberDto.brandIds,
+        ),
       };
-
-      const validBrands = await this.brandsService.findAll(
-        {
-          where: {
-            id: { in: brandIds },
-            isDeleted: false,
-            organizationId,
-          },
-        },
-        options,
-      );
-
-      if (validBrands.docs.length !== brandIds.length) {
-        throw new HttpException(
-          {
-            detail: 'One or more brands do not belong to this organization',
-            title: 'Invalid brands',
-          },
-          HttpStatus.BAD_REQUEST,
-        );
-      }
-
-      memberUpdate = { ...updateMemberDto, brandIds };
     }
 
     const updatedMember = await this.membersService.patch(
@@ -280,6 +265,44 @@ export class OrganizationsMembersController {
     );
 
     return serializeSingle(request, MemberSerializer, updatedMember);
+  }
+
+  /**
+   * De-duplicates the brand ids and proves each is a live brand of the
+   * organization, so an invitation or member edit can never grant access to
+   * another organization's brand.
+   */
+  private async resolveOrganizationBrandIds(
+    organizationId: string,
+    requestedBrandIds: string[] | undefined,
+  ): Promise<string[]> {
+    const brandIds = [...new Set(requestedBrandIds ?? [])];
+    if (brandIds.length === 0) {
+      return brandIds;
+    }
+
+    const validBrands = await this.brandsService.findAll(
+      {
+        where: {
+          id: { in: brandIds },
+          isDeleted: false,
+          organizationId,
+        },
+      },
+      { customLabels, pagination: false },
+    );
+
+    if (validBrands.docs.length !== brandIds.length) {
+      throw new HttpException(
+        {
+          detail: 'One or more brands do not belong to this organization',
+          title: 'Invalid brands',
+        },
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    return brandIds;
   }
 
   private getInvitedByUserId(
