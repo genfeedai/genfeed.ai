@@ -4,6 +4,7 @@ import {
   IngredientStatus,
 } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
+import { EnvironmentService } from '@genfeedai/services/core/environment.service';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import IngredientInspectorRail from './IngredientInspectorRail';
@@ -305,7 +306,10 @@ describe('IngredientInspectorRail', () => {
       />,
     );
     const player = screen.getByLabelText('Video player');
-    expect(player).toHaveAttribute('src', 'https://cdn.genfeed.ai/apple.mp4');
+    expect(player).toHaveAttribute(
+      'src',
+      'https://cdn.genfeed.ai/apple.mp4#t=0.001',
+    );
     expect(
       screen.getByRole('slider', { name: 'Seek video' }),
     ).toBeInTheDocument();
@@ -316,6 +320,46 @@ describe('IngredientInspectorRail', () => {
     expect(play).toHaveBeenCalledOnce();
     play.mockRestore();
     expect(player).not.toHaveAttribute('autoplay');
+  });
+  it('shows the video itself, not the generic placeholder poster, once its metadata loads', () => {
+    render(
+      <IngredientInspectorRail
+        ingredient={{
+          ...ingredient,
+          category: IngredientCategory.VIDEO,
+          ingredientUrl: 'https://cdn.genfeed.ai/apple.mp4',
+          thumbnailUrl: `${EnvironmentService.assetsEndpoint}/placeholders/portrait.jpg`,
+        }}
+      />,
+    );
+    const player = screen.getByLabelText('Video player');
+    fireEvent.loadedMetadata(player);
+    expect(screen.queryByAltText('Video thumbnail')).not.toBeInTheDocument();
+    expect(player).toHaveClass('opacity-100');
+  });
+  it("covers a video with its grant's signed poster until it loads", () => {
+    render(
+      <IngredientInspectorRail
+        ingredient={{
+          ...ingredient,
+          category: IngredientCategory.VIDEO,
+          ingredientUrl: 'https://cdn.genfeed.ai/apple.mp4',
+          mediaDelivery: {
+            id: 'asset-1',
+            state: 'READY',
+            purpose: 'preview',
+            expiresAt: '2999-01-01T00:00:00.000Z',
+            thumbnailUrl: 'https://cdn.genfeed.ai/signed/poster.jpg?sig=1',
+            url: 'https://cdn.genfeed.ai/signed/apple?sig=1',
+          },
+          thumbnailUrl: `${EnvironmentService.assetsEndpoint}/placeholders/portrait.jpg`,
+        }}
+      />,
+    );
+    expect(screen.getByAltText('Video thumbnail')).toHaveAttribute(
+      'src',
+      'https://cdn.genfeed.ai/signed/poster.jpg?sig=1',
+    );
   });
   it('previews a 3D model in the viewer through its authorized grant, without a full-size button', () => {
     render(

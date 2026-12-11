@@ -7,6 +7,7 @@ import type {
 } from '@genfeedai/props/studio/video-player.props';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
 import Spinner from '@genfeedai/ui/primitives/spinner';
+import { isPlaceholderPreviewUrl } from '@genfeedai/utils/media/ingredient-preview.util';
 import VideoPlayerControls from '@ui/display/video-player/VideoPlayerControls';
 import Image from 'next/image';
 import {
@@ -139,11 +140,15 @@ export default function VideoPlayer({
   onPlaybackError,
   videoRef,
   src = '',
-  thumbnail = '',
+  thumbnail: thumbnailProp = '',
   isActive = true,
   className = '',
   config = DEFAULT_CONFIG,
 }: VideoPlayerProps) {
+  // The ingredient model returns a generic Genfeed image as the poster of any
+  // video without a stored thumbnail. Held as the overlay it would cover the
+  // video until `loadeddata`, which a metadata-only preload never fires.
+  const thumbnail = isPlaceholderPreviewUrl(thumbnailProp) ? '' : thumbnailProp;
   const containerRef = useRef<HTMLDivElement>(null);
   const internalVideoRef = useRef<HTMLVideoElement>(null);
   const resolvedVideoRef = videoRef ?? internalVideoRef;
@@ -165,6 +170,13 @@ export default function VideoPlayer({
     !mediaProps.poster &&
     !thumbnail &&
     resolvedPreload !== 'none';
+
+  // With no poster, ask for the first frame so a metadata-only preload still
+  // paints a picture instead of a black box.
+  const videoSrc =
+    src && !thumbnail && !mediaProps.poster && !src.includes('#')
+      ? `${src}#t=0.001`
+      : src;
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(resolvedMuted);
@@ -345,7 +357,7 @@ export default function VideoPlayer({
           (resolvedControls && !hasError && src ? -1 : undefined)
         }
         ref={resolvedVideoRef}
-        src={src || undefined}
+        src={videoSrc || undefined}
         onClick={(event) => {
           if (mediaProps.onClick) {
             mediaProps.onClick(event);
