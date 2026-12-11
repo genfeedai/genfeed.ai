@@ -322,6 +322,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       changeFrequency: 'monthly',
+      priority: 0.7,
+      url: 'https://genfeed.ai/vs/postiz-alternative',
+    },
+    {
+      changeFrequency: 'monthly',
+      priority: 0.7,
+      url: 'https://genfeed.ai/mcp/schedule-social-posts',
+    },
+    {
+      changeFrequency: 'monthly',
       priority: 0.8,
       url: 'https://genfeed.ai/best',
     },

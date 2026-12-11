@@ -279,6 +279,11 @@ export default function McpChannelContent({
               </li>
             ))}
             <li>
+              <Link className={LINK} href="/mcp/schedule-social-posts">
+                Schedule across channels
+              </Link>
+            </li>
+            <li>
               <Link className={LINK} href="/mcp">
                 Every channel
               </Link>

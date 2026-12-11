@@ -49,6 +49,7 @@ export const SITE_DIRECTORY: readonly DirectorySection[] = [
       { href: '/agent', label: 'Genfeed Agent' },
       { href: '/developers', label: 'Developers' },
       { href: '/mcp', label: 'MCP server' },
+      { href: '/mcp/schedule-social-posts', label: 'Schedule posts with MCP' },
       { href: '/skills', label: 'Agent skills' },
       { href: '/claude', label: 'Claude' },
       { href: '/claude-code', label: 'Claude Code' },

@@ -1,6 +1,8 @@
 import { BEST_LISTS } from '@data/best-lists.data';
 import { competitors } from '@data/competitors.data';
 import { integrations } from '@data/integrations.data';
+import { MCP_SCHEDULE_PATH } from '@data/mcp-schedule.data';
+import { POSTIZ_ALTERNATIVE_PATH } from '@data/postiz-alternative.data';
 
 import { appProducts, getRelatedAppProducts } from './app-products.data';
 
@@ -70,6 +72,24 @@ const ALL_BEST_LISTS_LINK: RelatedLink = {
   label: 'Best AI content tools',
 };
 
+/** Pages that answer the "alternative" search for one competitor. */
+const COMPARISON_EXTRA_LINKS: Readonly<Record<string, readonly RelatedLink[]>> =
+  {
+    postiz: [
+      {
+        description:
+          'Switching from Postiz: what carries over, and when to stay.',
+        href: POSTIZ_ALTERNATIVE_PATH,
+        label: 'Postiz alternative',
+      },
+      {
+        description: 'Let an agent draft, generate and schedule over MCP.',
+        href: MCP_SCHEDULE_PATH,
+        label: 'Schedule social posts with MCP',
+      },
+    ],
+  };
+
 export function getComparisonRelatedLinks(slug: string): RelatedLink[] {
   const index = competitors.findIndex((item) => item.slug === slug);
   const lists = BEST_LISTS.filter((list) =>
@@ -88,7 +108,15 @@ export function getComparisonRelatedLinks(slug: string): RelatedLink[] {
       label: `Genfeed vs ${item.name}`,
     }),
   );
-  return dedupe([...lists, ...siblings, ALL_COMPARISONS_LINK], `/vs/${slug}`);
+  return dedupe(
+    [
+      ...(COMPARISON_EXTRA_LINKS[slug] ?? []),
+      ...lists,
+      ...siblings,
+      ALL_COMPARISONS_LINK,
+    ],
+    `/vs/${slug}`,
+  );
 }
 
 export function getBestListRelatedLinks(slug: string): RelatedLink[] {
