@@ -175,6 +175,16 @@ describe('core schemas', () => {
       ).toBe(true);
     });
 
+    it('rejects brands that are not a list of ids', () => {
+      expect(
+        inviteMemberSchema.safeParse({
+          brandIds: 'brand-a',
+          email: 'a@b.com',
+          roleId: 'admin',
+        }).success,
+      ).toBe(false);
+    });
+
     it('rejects invalid email', () => {
       expect(
         inviteMemberSchema.safeParse({ email: 'bad', roleId: 'admin' }).success,
