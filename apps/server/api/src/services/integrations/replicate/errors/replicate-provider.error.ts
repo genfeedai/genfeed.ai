@@ -1,4 +1,5 @@
 import { AgentFailureReason } from '@genfeedai/contracts';
+import type { ProviderBalanceFailure } from '@libs/logger/sentry-error-reporter';
 
 /**
  * Typed, non-generic failure raised when Replicate's API rejects a request
@@ -7,6 +8,11 @@ import { AgentFailureReason } from '@genfeedai/contracts';
  * on the raw error message.
  */
 export class ReplicateProviderError extends Error {
+  /**
+   * Set when our Replicate balance caused the refusal (402, or the 429 a low
+   * balance brings), so the error log reports one alertable Sentry issue.
+   */
+  readonly providerBalance?: ProviderBalanceFailure;
   readonly reason: AgentFailureReason;
   readonly isRetryable: boolean;
   readonly statusCode?: number;
@@ -21,6 +27,13 @@ export class ReplicateProviderError extends Error {
     this.reason = reason;
     this.isRetryable = options.isRetryable;
     this.statusCode = options.statusCode;
+    if (reason === AgentFailureReason.INSUFFICIENT_CREDITS)
+      this.providerBalance = {
+        failure: 'insufficient-credit',
+        provider: 'replicate',
+      };
+    else if (reason === AgentFailureReason.RATE_LIMITED)
+      this.providerBalance = { failure: 'throttled', provider: 'replicate' };
   }
 }
 

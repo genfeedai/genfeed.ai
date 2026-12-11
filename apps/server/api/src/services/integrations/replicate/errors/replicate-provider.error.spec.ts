@@ -29,6 +29,30 @@ describe('toReplicateProviderError', () => {
     expect(isReplicateSubmissionRejected(typed)).toBe(true);
   });
 
+  it.each([
+    [402, 'insufficient-credit'],
+    [429, 'throttled'],
+  ])(
+    'marks a %i as a Replicate balance failure for Sentry',
+    (status, failure) => {
+      const typed = toReplicateProviderError(apiError(status));
+
+      expect((typed as ReplicateProviderError).providerBalance).toEqual({
+        failure,
+        provider: 'replicate',
+      });
+    },
+  );
+
+  it.each([401, 403, 404, 422])(
+    'does not mark a %i as a balance failure',
+    (status) => {
+      const typed = toReplicateProviderError(apiError(status));
+
+      expect((typed as ReplicateProviderError).providerBalance).toBeUndefined();
+    },
+  );
+
   it.each([500, 502, 503, 408, 409])(
     'leaves a %i unclassified because the prediction may exist',
     (status) => {
