@@ -1,6 +1,6 @@
 import { cn } from '@genfeedai/helpers';
 import type { AgentClientLogoProps } from '@props/agent-client.props';
-import Image from 'next/image';
+import AgentLogoMark from '@web-components/content/AgentLogoMark';
 
 export default function AgentClientLogo({
   client,
@@ -14,14 +14,7 @@ export default function AgentClientLogo({
         className,
       )}
     >
-      <Image
-        alt=""
-        className="size-full object-contain"
-        height={32}
-        src={client.logo}
-        unoptimized
-        width={32}
-      />
+      <AgentLogoMark className="size-full" logo={client.logo} />
     </span>
   );
 }

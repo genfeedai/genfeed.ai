@@ -87,19 +87,51 @@ describe('HomeHero', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/— on brand —/)).not.toBeInTheDocument();
+    const actions = screen.getByTestId('home-hero-actions');
     expect(
-      [...document.querySelectorAll('button, a')].map((link) =>
+      [...actions.querySelectorAll('button, a')].map((link) =>
         link.textContent?.trim(),
       ),
     ).toEqual(['Start for $5', 'See pricing']);
 
-    const actions = screen.getByTestId('home-hero-actions');
     const carousel = screen.getByTestId('home-hero-output-carousel');
 
     expect(
       actions.compareDocumentPosition(carousel) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('names the agents once each and links every one to its page', () => {
+    render(<HomeHero />);
+
+    const row = screen.getByTestId('home-hero-agents');
+    const links = within(row).getAllByRole('link');
+
+    expect(links.map((link) => link.textContent?.trim())).toEqual([
+      'Claude',
+      'ChatGPT',
+      'Cursor',
+      'Gemini CLI',
+      'Hermes',
+      'OpenClaw',
+      'Grok',
+      'Meta Muse',
+    ]);
+    expect(links[0]).toHaveAttribute('href', '/claude');
+    expect(links[1]).toHaveAttribute('href', '/chatgpt');
+    expect(within(row).queryByText('Codex')).not.toBeInTheDocument();
+  });
+
+  it('keeps the headline whole for assistive technology while the agent rotates', () => {
+    render(<HomeHero />);
+
+    const heading = screen.getByRole('heading', { level: 1 });
+
+    expect(heading).toHaveAccessibleName('Your content studio, run by agents');
+    expect(heading.querySelector('[aria-hidden="true"]')).toHaveTextContent(
+      /^Your content studio, run by/,
+    );
   });
 
   it('drops the eyebrow that told visitors whose site they were on', () => {

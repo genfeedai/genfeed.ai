@@ -61,11 +61,13 @@ export const HOME_COPY_FR: HomeCopy = {
   cta: { title: 'Commencez par un seul brief' },
   faq: { readAll: 'Lire toutes les réponses', title: 'Questions' },
   hero: {
+    agentsLabel: 'Fonctionne avec votre agent',
     body: 'Les agents repèrent les tendances, créent vidéo, images, posts et articles aux couleurs de votre marque, publient partout et suivent ce qui marche.',
     connectAgent: 'Connecter un agent',
     start: (price) => `Commencer pour ${price}`,
     signUp: 'Commencer',
     title: 'Votre studio de contenu, piloté par des agents',
+    titleLead: 'Votre studio de contenu, piloté par',
     videoAlt:
       'Images de créateur générées qui défilent derrière le titre de Genfeed',
   },

@@ -47,6 +47,9 @@ describe('getHomeCopy', () => {
 
     expect(translated.hero.title).not.toBe(english.hero.title);
     expect(translated.hero.body).not.toBe(english.hero.body);
+    expect(translated.hero.title.startsWith(translated.hero.titleLead)).toBe(
+      true,
+    );
     expect(translated.meta.title).not.toBe(english.meta.title);
     expect(translated.meta.description).not.toBe(english.meta.description);
     expect(translated.how.steps.map((step) => step.title)).not.toEqual(
