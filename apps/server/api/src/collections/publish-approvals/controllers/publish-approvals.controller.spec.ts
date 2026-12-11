@@ -11,6 +11,7 @@ import { API_KEY_SCOPES_KEY } from '@api/helpers/guards/api-key/api-key.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
+import { ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 
@@ -73,8 +74,31 @@ describe('PublishApprovalsController', () => {
     },
   );
 
+  it('stops an author approving their own post before any approval is made', async () => {
+    const service = {
+      assertApproverIsNotAuthor: vi
+        .fn()
+        .mockRejectedValue(new ForbiddenException('not the author')),
+      createForPost: vi.fn(),
+    };
+    const controller = new PublishApprovalsController(
+      service as unknown as PublishApprovalsService,
+    );
+    const user = {
+      id: APPROVER_USER_ID,
+      organizationId: APPROVER_ORGANIZATION_ID,
+      userId: APPROVER_USER_ID,
+    } as User;
+
+    await expect(
+      controller.create({} as Request, user, { postId: 'post-1' }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(service.createForPost).not.toHaveBeenCalled();
+  });
+
   it('preserves organization-scoped approval creation', async () => {
     const service = {
+      assertApproverIsNotAuthor: vi.fn().mockResolvedValue(undefined),
       createForPost: vi.fn().mockResolvedValue({ id: 'approval-1' }),
     };
     const controller = new PublishApprovalsController(

@@ -9,6 +9,7 @@ import {
   readProvenanceConfirmed,
   readProvenanceOrigin,
 } from '@api/publish-approvals/publish-approval-action-origin';
+import { assertApproverIsNotAuthor } from '@api/publish-approvals/publish-approval-author-check';
 import {
   type ApprovalPost,
   PublishApprovalContractCodec,
@@ -102,6 +103,15 @@ export class PublishApprovalsService {
     /** Holds back posts whose brand receipt is not cleared (#5786). */
     private readonly publishHold?: IPublishApprovalHold,
   ) {}
+
+  /** Refuses the post's author approving it when someone else could (#8602). */
+  assertApproverIsNotAuthor(params: {
+    actorUserId: string;
+    body: unknown;
+    organizationId: string;
+  }): Promise<void> {
+    return assertApproverIsNotAuthor(this.prisma, this.contractCodec, params);
+  }
 
   toPublicInterface(row: unknown): IPublishApproval {
     return this.contractCodec.toInterface(row as PublishApprovalRow);

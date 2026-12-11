@@ -8,18 +8,12 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
-import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
+import { PUBLISH_APPROVER_ROLES } from '@api/publish-approvals/publish-approver-roles';
+import { ApiKeyScope } from '@genfeedai/contracts';
 import { PublishApprovalSerializer } from '@genfeedai/serializers';
 import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
-
-/** Who may approve a post for publishing, as the workflow review gates allow. */
-const PUBLISH_APPROVER_ROLES = [
-  MemberRole.OWNER,
-  MemberRole.ADMIN,
-  MemberRole.CREATOR,
-] as const;
 
 @AutoSwagger()
 @ApiTags('PublishApprovals')
@@ -40,6 +34,11 @@ export class PublishApprovalsController {
   ) {
     const organization = user.organizationId;
     const actorUserId = user.userId ?? user.id;
+    await this.approvalsService.assertApproverIsNotAuthor({
+      actorUserId,
+      body,
+      organizationId: organization,
+    });
     const approval = await this.approvalsService.createForPost({
       actorUserId,
       body,

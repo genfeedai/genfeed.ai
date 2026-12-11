@@ -898,6 +898,35 @@ describe('InvitationService', () => {
       });
     });
 
+    it('moves a reactivated member to the first invited brand that still exists', async () => {
+      const { prisma, service } = buildService();
+      prisma.invitation.findUnique.mockResolvedValue(
+        makeInvitation({ brandIds: ['brand_b', 'brand_gone'] }),
+      );
+      prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
+      prisma.user.findFirst.mockResolvedValue(makeUser());
+      prisma.user.update.mockResolvedValue(makeUser({ isInvited: false }));
+      prisma.member.findFirst.mockResolvedValue(
+        makeMember({ isActive: false }),
+      );
+      prisma.brand.findMany.mockResolvedValue([{ id: 'brand_b' }]);
+      prisma.member.update.mockResolvedValue(makeMember({ isActive: true }));
+      prisma.invitation.update.mockResolvedValue(
+        makeInvitation({ acceptedAt: now, acceptedByUserId: userId }),
+      );
+
+      await service.acceptInvitation('token-123');
+
+      expect(prisma.member.update).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          brands: { connect: [{ id: 'brand_b' }] },
+          currentBrandId: 'brand_b',
+          isActive: true,
+        }),
+        where: { id: memberId, isDeleted: false, organizationId: orgId },
+      });
+    });
+
     it('creates a user, settings, and active member when no user exists', async () => {
       const { accessBootstrapCacheService, prisma, service } = buildService();
       prisma.invitation.findUnique.mockResolvedValue(makeInvitation());
