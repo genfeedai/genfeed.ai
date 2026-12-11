@@ -3,11 +3,13 @@ import {
   ModelLifecycle,
   ModelProvider,
 } from '@genfeedai/contracts';
+import { MODEL_STRENGTHS } from '@genfeedai/contracts/constants';
 import { ApiProperty } from '@nestjs/swagger';
 import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsNumber,
   IsObject,
   IsOptional,
@@ -187,6 +189,19 @@ export class CreateModelDto {
     type: String,
   })
   readonly supportsFeatures?: string[];
+
+  @IsArray()
+  @IsOptional()
+  @IsIn(MODEL_STRENGTHS, { each: true })
+  @ApiProperty({
+    description:
+      'What the model is strong at. The router matches prompts against it; once set, only this list is used for the model',
+    enum: MODEL_STRENGTHS,
+    isArray: true,
+    required: false,
+    type: String,
+  })
+  readonly recommendedFor?: string[];
 
   @IsOptional()
   @IsString()

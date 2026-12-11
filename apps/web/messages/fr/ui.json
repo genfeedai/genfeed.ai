@@ -420,6 +420,19 @@
     "provider": {
       "label": "Fournisseur",
       "placeholder": "Sélectionner un fournisseur"
+    },
+    "strengths": {
+      "help": "Ce que ce modèle fait le mieux. Le routage automatique compare les prompts à cette liste. Enregistrer une modification ici remplace la liste lue chez le fournisseur.",
+      "label": "Points forts",
+      "options": {
+        "artistic": "Artistique",
+        "cinematic": "Cinématographique",
+        "landscape": "Paysage",
+        "photorealistic": "Photoréaliste",
+        "portrait": "Portrait",
+        "product": "Produit",
+        "text-rendering": "Rendu du texte"
+      }
     }
   },
   "quickActions": {

@@ -130,3 +130,30 @@ describe('projectRegistryModelDocument capability columns', () => {
     expect(projected.resolutions).toEqual(['1k', '2k']);
   });
 });
+
+describe('projectRegistryModelDocument strengths', () => {
+  const discovered = {
+    ...model(undefined),
+    category: 'image',
+    description: 'Renders legible text and logos on posters',
+    key: 'replicate-acme-image-9',
+    operatorOverriddenFields: [],
+    recommendedFor: [],
+  } as unknown as ModelWithPricingContracts;
+
+  it('shows a discovered model the strengths its provider text implies', () => {
+    expect(projectRegistryModelDocument(discovered).recommendedFor).toEqual([
+      'text-rendering',
+    ]);
+  });
+
+  it('shows only the operator list once an operator owns it', () => {
+    const projected = projectRegistryModelDocument({
+      ...discovered,
+      operatorOverriddenFields: ['recommendedFor'],
+      recommendedFor: ['portrait'],
+    } as unknown as ModelWithPricingContracts);
+
+    expect(projected.recommendedFor).toEqual(['portrait']);
+  });
+});

@@ -4,11 +4,17 @@ Intelligent model selection service that automatically chooses the best AI model
 
 ## Overview
 
-The Router Service uses **rule-based routing** (no LLM calls) to analyze prompts and select optimal models for image, video, and article generation. It considers factors like prompt complexity, quality indicators, dimensions, duration, and user priorities (quality/speed/cost).
+The Router Service scores the registry's Recommended models for image, video, and article generation. It considers prompt complexity, quality indicators, dimensions, duration, and user priorities (quality/speed/cost), plus three signals that decide which model fits the prompt:
+
+- **Strengths.** Every visual model has strengths (`photorealistic`, `portrait`, `landscape`, `cinematic`, `artistic`, `product`, `text-rendering`) read from its provider metadata (name, description, schema text), so a discovered model needs no catalog entry. An operator can edit the list in the admin model modal; once edited it is the only list used (`recommendedFor` in `operatorOverriddenFields`).
+- **Prompt fit.** For images and video, one cheap typed decision (`model_router.prompt_fit`, `TypedDecisionService`) says which strength the prompt mostly asks for. With no provider bound, a timeout or a low confidence, the keyword table decides, so a classification never fails a generation. Quote and run share the answer through a short Redis cache.
+- **Outcomes.** Failures, rejected outputs and favorites over the last 30 full UTC days nudge a model's score by at most -20 / +8, and only once it has 20 settled runs. It never bans a model.
+
+Image Fastest and Lowest Cost ignore all three.
 
 ## Features
 
-✅ **No External API Calls** - Fast, free routing using pattern matching
+✅ **Fails open** - No provider, timeout or low confidence falls back to pattern matching
 ✅ **Multi-Category Support** - Images, Videos, Articles
 ✅ **Flexible Priorities** - Optimize for quality, speed, cost, or balanced
 ✅ **Transparent** - Provides reasoning and alternatives

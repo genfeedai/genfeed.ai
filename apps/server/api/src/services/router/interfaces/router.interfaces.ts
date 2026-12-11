@@ -1,6 +1,23 @@
 import { ModelCategory } from '@genfeedai/contracts';
 
+/** What a generation prompt mostly asks for, as decided by the prompt-fit classifier. */
+export interface PromptFit {
+  confidence: number;
+  /** A model strength, or `general` when none stands out. */
+  label: string;
+}
+
+export interface PromptFitRequest {
+  category: ModelCategory;
+  /** What the keyword table made of the prompt; recorded for agreement checks. */
+  deterministicLabel?: string;
+  organizationId?: string;
+  prompt: string;
+}
+
 export interface PromptAnalysis {
+  /** Set when the classifier answered with enough confidence; it then owns `detectedFeatures`. */
+  fit?: PromptFit;
   complexity: 'simple' | 'medium' | 'complex';
   keywords: string[];
   hasSpecificStyle: boolean;

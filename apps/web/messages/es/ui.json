@@ -420,6 +420,19 @@
     "provider": {
       "label": "Proveedor",
       "placeholder": "Selecciona un proveedor"
+    },
+    "strengths": {
+      "help": "En qué destaca este modelo. El enrutamiento automático compara los prompts con esta lista. Guardar un cambio aquí sustituye la lista leída del proveedor.",
+      "label": "Fortalezas",
+      "options": {
+        "artistic": "Artístico",
+        "cinematic": "Cinematográfico",
+        "landscape": "Paisaje",
+        "photorealistic": "Fotorrealista",
+        "portrait": "Retrato",
+        "product": "Producto",
+        "text-rendering": "Texto en imagen"
+      }
     }
   },
   "quickActions": {

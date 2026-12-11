@@ -7,6 +7,7 @@ import {
   deriveUnsetCapabilityColumns,
   pricedResolutionValues,
 } from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
+import { resolveModelStrengths } from '@api/services/router/model-strengths.util';
 import {
   deriveDurationsByResolution,
   getRuntimeMarginMultiplier,
@@ -126,6 +127,9 @@ export function projectRegistryModelDocument(
             ).reviewedPricing?.rates,
           ),
     ),
+    // What the model is strong at, derived from its provider metadata unless an
+    // operator owns the list. The router scores prompts against it.
+    recommendedFor: resolveModelStrengths(document),
     aliases:
       document.providerOffers
         ?.map((offer) => offer.executionModel.key)

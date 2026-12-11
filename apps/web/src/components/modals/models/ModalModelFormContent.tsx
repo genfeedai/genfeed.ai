@@ -3,8 +3,10 @@ import {
   ButtonSize,
   ButtonVariant,
   type ModelCategory,
+  ModelCategory as ModelCategoryValue,
   type ModelProvider,
 } from '@genfeedai/contracts';
+import type { ModelStrength } from '@genfeedai/contracts/constants';
 import type {
   IModel,
   IModelProviderContracts,
@@ -36,6 +38,15 @@ import { useTranslations } from 'next-intl';
 import type { ChangeEvent, FormEvent, RefObject } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import ModelProviderContractDetails from './ModelProviderContractDetails';
+import ModelStrengthsField from './ModelStrengthsField';
+
+/** Only models that make pictures or footage have strengths to route on. */
+const STRENGTH_CATEGORIES: readonly string[] = [
+  ModelCategoryValue.IMAGE,
+  ModelCategoryValue.IMAGE_EDIT,
+  ModelCategoryValue.VIDEO,
+  ModelCategoryValue.VIDEO_EDIT,
+];
 
 type ModalModelFormContentProps = {
   form: UseFormReturn<ModelSchema>;
@@ -46,6 +57,7 @@ type ModalModelFormContentProps = {
     event: ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ) => void;
   cancelModalModel: () => void;
+  onStrengthToggle: (strength: ModelStrength, isSelected: boolean) => void;
   model: IModel | undefined | null;
   modelProviders: ModelProvider[];
   modelCategories: ModelCategory[];
@@ -61,6 +73,7 @@ export default function ModalModelFormContent({
   isSubmitting,
   updateModalModel,
   cancelModalModel,
+  onStrengthToggle,
   model,
   modelProviders,
   modelCategories,
@@ -70,6 +83,7 @@ export default function ModalModelFormContent({
 }: ModalModelFormContentProps) {
   const selectedProvider = form.watch('provider');
   const selectedCategory = form.watch('category');
+  const selectedStrengths = form.watch('recommendedFor') ?? [];
   const translate = useTranslations('ui.modelForm');
 
   return (
@@ -213,6 +227,13 @@ export default function ModalModelFormContent({
           isDisabled={isSubmitting}
         />
       </FormControl>
+      {selectedCategory && STRENGTH_CATEGORIES.includes(selectedCategory) ? (
+        <ModelStrengthsField
+          isDisabled={isSubmitting}
+          onToggle={onStrengthToggle}
+          selected={selectedStrengths}
+        />
+      ) : null}
       {model && (
         <ModelProviderContractDetails
           contracts={providerContracts}
