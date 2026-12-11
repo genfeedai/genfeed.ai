@@ -45,6 +45,7 @@ import {
   runWithActionOrigin,
   scopedWhere,
 } from '@api/index';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util';
@@ -116,6 +117,8 @@ export class WorkflowExecutorService {
     private readonly admissionPlan?: WorkflowGenerationAdmissionPlanService,
     @Optional()
     private readonly reviewGateFeedback?: WorkflowReviewGateFeedbackService,
+    @Optional()
+    private readonly filesClientService?: FilesClientService,
   ) {
     this.documentService = new WorkflowExecutorDocumentService(this.prisma);
     this.graphService = new WorkflowExecutionGraphService();
@@ -154,6 +157,9 @@ export class WorkflowExecutorService {
             workflowLabel: input.workflowLabel,
           },
         ),
+      this.filesClientService
+        ? (urls) => this.filesClientService.refreshPresignedDownloadUrls(urls)
+        : undefined,
     );
     this.nodeProgressTracker = new WorkflowNodeProgressTrackerService(
       this.progressService,

@@ -879,6 +879,29 @@ export class FilesClientService {
   }
 
   /**
+   * Re-sign presigned storage URLs a run kept past their first life. Values
+   * that are not presigned URLs of this storage come back unchanged, in order.
+   */
+  async refreshPresignedDownloadUrls(
+    urls: string[],
+    expiresInSeconds?: number,
+  ): Promise<string[]> {
+    const response = await this.send(
+      'refreshPresignedDownloadUrls',
+      () =>
+        this.httpService.post<{ urls: string[] }>(
+          `${this.filesServiceUrl}/v1/files/presigned-download/refresh`,
+          expiresInSeconds === undefined
+            ? { urls }
+            : { expiresInSeconds, urls },
+          this.requestConfig(FILES_REQUEST_TIMEOUT_MS.QUICK),
+        ),
+      { retryPolicy: FilesRetryPolicy.IDEMPOTENT },
+    );
+    return response.data.urls;
+  }
+
+  /**
    * Copy file within S3 via files app
    */
   async copyInS3(

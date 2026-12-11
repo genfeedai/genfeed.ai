@@ -443,6 +443,34 @@ export class FilesStorageController {
     };
   }
 
+  /** Re-sign presigned URLs this bucket issued; any other value is returned as is. */
+  @Post('presigned-download/refresh')
+  async refreshPresignedDownloadUrls(
+    @Body() body: { expiresInSeconds?: number; urls?: unknown },
+  ) {
+    const urls = Array.isArray(body.urls)
+      ? body.urls.filter((url): url is string => typeof url === 'string')
+      : [];
+    if (urls.length === 0 || urls.length > 50) {
+      throw new HttpException(
+        'urls must hold 1 to 50 strings',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const requested = Number(body.expiresInSeconds);
+    const expiresIn = Number.isFinite(requested)
+      ? Math.min(Math.max(Math.floor(requested), 60), 3600)
+      : 300;
+    return {
+      expiresIn,
+      urls: await Promise.all(
+        urls.map((url) =>
+          this.s3Service.refreshPresignedDownloadUrl(url, expiresIn),
+        ),
+      ),
+    };
+  }
+
   @Get('presigned-download/:type/*key')
   async getPresignedDownloadUrl(
     @Param('type') type: string,

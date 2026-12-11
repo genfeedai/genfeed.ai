@@ -5,6 +5,7 @@ import {
   extractReviewMediaPreview,
   extractReviewMediaUrls,
 } from '@api/collections/workflows/services/review-gate-media.util';
+import { refreshReviewMediaUrls } from '@api/collections/workflows/services/review-gate-media-refresh.util';
 import type { ReviewGateNotificationService } from '@api/collections/workflows/services/review-gate-notification.service';
 import { WorkflowEngineAdapterService } from '@api/collections/workflows/services/workflow-engine-adapter.service';
 import { prepareWorkflowRunGraph } from '@api/collections/workflows/services/workflow-engine-converter.service';
@@ -86,6 +87,7 @@ export class WorkflowReviewGateService {
     private readonly actorMembership: WorkflowActorMembershipVerifier,
     private readonly notifier?: ReviewGateNotificationService,
     private readonly continueWorkflowGraph?: ContinueWorkflowGraph,
+    private readonly refreshMediaUrls?: (urls: string[]) => Promise<string[]>,
   ) {}
 
   @Traced()
@@ -526,16 +528,17 @@ export class WorkflowReviewGateService {
   ): Promise<ReviewGateApprovalResult> {
     const keepsWorkflowActive =
       input.execution.metadata?.isSystemAction === true;
-    const approvedOutput = this.buildReviewGateApprovedOutput(
-      input.pendingApproval,
-    );
+    // The review may have waited past the life of the presigned URLs the
+    // media arrived with, so sign them again before they are handed on.
+    const pendingApproval = await this.withFreshMedia(input.pendingApproval);
+    const approvedOutput = this.buildReviewGateApprovedOutput(pendingApproval);
 
     await this.executionsService.updateNodeResult(input.executionId, {
       completedAt: input.approvedAt,
       nodeId: input.nodeId,
       nodeType: 'reviewGate',
       output: this.buildReviewGateNodeOutput(
-        input.pendingApproval,
+        pendingApproval,
         input.executionId,
         'approved',
         input.userId,
@@ -907,6 +910,26 @@ export class WorkflowReviewGateService {
           }
         : {}),
     };
+  }
+
+  private async withFreshMedia(
+    pendingApproval: PendingReviewGateState,
+  ): Promise<PendingReviewGateState> {
+    if (!this.refreshMediaUrls) return pendingApproval;
+    try {
+      const rawMedia = await refreshReviewMediaUrls(
+        pendingApproval.rawMedia,
+        this.refreshMediaUrls,
+      );
+      return {
+        ...pendingApproval,
+        inputMedia: extractReviewMediaPreview(rawMedia),
+        rawMedia,
+      };
+    } catch {
+      // A failed refresh must not block an approval; the stored URLs stand.
+      return pendingApproval;
+    }
   }
 
   private buildReviewGateApprovedOutput(

@@ -14,6 +14,7 @@ import { Upload } from '@aws-sdk/lib-storage';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { ConfigService } from '@files/config/config.service';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
+import { readRefreshableKeyFromPresignedUrl } from '@files/services/s3/presigned-url-key.util';
 import {
   assertSafeObjectKey,
   resolveContainedObjectKey,
@@ -422,6 +423,19 @@ export class S3Service {
       new GetObjectCommand({ Bucket: this.bucket, Key: key }),
       { expiresIn },
     );
+  }
+
+  /**
+   * Signs a fresh URL for a presigned URL this bucket issued earlier, so a
+   * result held past the first URL's life stays readable. A URL that is not
+   * one of ours is returned unchanged.
+   */
+  async refreshPresignedDownloadUrl(
+    url: string,
+    expiresIn = 300,
+  ): Promise<string> {
+    const key = readRefreshableKeyFromPresignedUrl(url, this.bucket);
+    return key ? this.getPresignedDownloadUrlForStoredKey(key, expiresIn) : url;
   }
 
   async getPresignedDownloadUrl(
