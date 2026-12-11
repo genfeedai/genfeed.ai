@@ -1,4 +1,5 @@
 import { LINKEDIN_REST_VERSION } from '@api/services/integrations/linkedin/services/linkedin-image-upload.util';
+import { LINKEDIN_MEMBER_POST_ANALYTICS_SCOPE } from '@api/services/integrations/linkedin/utils/linkedin-auth-scopes.util';
 import {
   captureLearningMetrics,
   type LearningMetrics,
@@ -50,9 +51,6 @@ type ResolveLinkedInCredential = (
   brandId: string,
   credentialId?: string,
 ) => Promise<{ accessToken?: string | null; grantedScopes?: string[] | null }>;
-
-/** The permission that unlocks `memberCreatorPostAnalytics`. */
-export const LINKEDIN_MEMBER_POST_ANALYTICS_SCOPE = 'r_member_postAnalytics';
 
 const LINKEDIN_MEMBER_ANALYTICS_URL =
   'https://api.linkedin.com/rest/memberCreatorPostAnalytics';
@@ -116,6 +114,7 @@ function describeMemberStatisticsFailure(error: unknown): string {
   return 'LinkedIn member statistics could not be read for this post.';
 }
 
+@Traced()
 export class LinkedInAnalyticsService {
   constructor(
     private readonly httpService: HttpService,
@@ -123,7 +122,6 @@ export class LinkedInAnalyticsService {
     private readonly resolveCredential: ResolveLinkedInCredential,
   ) {}
 
-  @Traced()
   async getMediaAnalytics(
     organizationId: string,
     brandId: string,
