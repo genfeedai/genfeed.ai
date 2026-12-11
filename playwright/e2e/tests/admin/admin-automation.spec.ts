@@ -75,6 +75,55 @@ test.describe('Admin Automation', () => {
     });
   });
 
+  test('Model editor flags provider inputs the prompt bar cannot set', async ({
+    adminPage,
+  }) => {
+    await mockAdminModelsList(adminPage);
+    await adminPage.route(
+      '**/models/model-e2e-unpinned/provider-contracts**',
+      async (route) => {
+        await route.fulfill({
+          body: JSON.stringify({
+            endpoint: 'e2e/unpinned',
+            pending: {
+              conditionalDimensions: {},
+              discoveredAt: '2026-12-11T09:00:00.000Z',
+              inputSchema: {
+                properties: {
+                  aspect_ratio: { default: '1:1', type: 'string' },
+                  grounding: { default: true, type: 'boolean' },
+                  style_preset: { type: 'string' },
+                },
+                required: ['style_preset'],
+              },
+              lastSeenAt: '2026-12-11T09:00:00.000Z',
+              mappingStatus: 'supported',
+              outputSchema: { type: 'object' },
+              reviewStatus: 'pending',
+              version: 'sha256:e2e-pending',
+            },
+            provider: 'replicate',
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.AUTOMATION.MODELS);
+    const table = adminPage.getByRole('main').getByRole('table');
+
+    await table
+      .getByRole('row', { name: /Unpinned One/ })
+      .getByLabel('Edit model')
+      .click();
+
+    await expect(
+      adminPage.getByTestId('provider-contract-unmapped-inputs'),
+    ).toHaveText(/cannot set 2 of these inputs \(1 required\)/);
+    await expect(adminPage.getByText('In prompt bar')).toHaveCount(1);
+    await expect(adminPage.getByText('Not in prompt bar')).toHaveCount(2);
+  });
+
   test('Models list shows system use, hides legacy by default and filters by system use', async ({
     adminPage,
   }) => {
