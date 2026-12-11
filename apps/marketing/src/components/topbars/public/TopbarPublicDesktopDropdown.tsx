@@ -2,13 +2,25 @@
 
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Text } from '@ui/typography/text';
+import AgentLogoMark from '@web-components/content/AgentLogoMark';
+import Image from 'next/image';
 import Link from 'next/link';
 import type { ComponentType, SVGProps } from 'react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { isLinkActive } from './topbar-link.helper';
 
+/**
+ * The picture at the start of a row: a generated still from the CDN, or an
+ * agent's own mark where the row is that agent.
+ */
+export type DropdownItemArt =
+  | { kind: 'photo'; src: string }
+  | { kind: 'logo'; src: string };
+
 interface DropdownItem {
+  /** Replaces `icon` when present. */
+  art?: DropdownItemArt;
   href: string;
   label: string;
   description?: string;
@@ -69,6 +81,28 @@ function groupItems(items: DropdownItem[]): [string, DropdownItem[]][] {
   return order.map((key) => [key, byGroup.get(key) ?? []]);
 }
 
+/** Sized to sit inside a two-line row, so a menu with pictures is as tall as one with icons. */
+function DropdownArt({ art }: { art: DropdownItemArt }): React.ReactElement {
+  if (art.kind === 'logo') {
+    return (
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-hover">
+        <AgentLogoMark className="size-6" logo={art.src} />
+      </span>
+    );
+  }
+
+  return (
+    <Image
+      alt=""
+      className="size-10 shrink-0 rounded-md border border-border object-cover"
+      height={40}
+      src={art.src}
+      unoptimized
+      width={40}
+    />
+  );
+}
+
 export default function TopbarPublicDesktopDropdown({
   mounted,
   openDropdown,
@@ -124,7 +158,8 @@ export default function TopbarPublicDesktopDropdown({
       <li key={item.href}>
         <Link
           className={cn(
-            'group flex items-start gap-3 rounded-md px-3 py-3 transition-colors',
+            'group flex gap-3 rounded-md px-3 py-3 transition-colors',
+            item.art ? 'items-center' : 'items-start',
             isActive
               ? 'bg-gray-300 text-foreground'
               : 'text-foreground hover:bg-hover',
@@ -132,8 +167,12 @@ export default function TopbarPublicDesktopDropdown({
           href={item.href}
           onClick={onItemClick}
         >
-          {Icon && (
-            <Icon className="mt-0.5 size-4 shrink-0 text-gray-800 transition-colors group-hover:text-foreground" />
+          {item.art ? (
+            <DropdownArt art={item.art} />
+          ) : (
+            Icon && (
+              <Icon className="mt-0.5 size-4 shrink-0 text-gray-800 transition-colors group-hover:text-foreground" />
+            )
           )}
           <span className="flex flex-col">
             <span className="text-sm font-semibold leading-5">

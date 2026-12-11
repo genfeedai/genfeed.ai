@@ -12,6 +12,7 @@ import { usePathname } from 'next/navigation';
 import type { ComponentType, ReactNode, SVGProps } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import TopbarPublicDesktopDropdown, {
+  type DropdownItemArt,
   type TopbarPublicMegaMenuFooter,
 } from './TopbarPublicDesktopDropdown';
 import TopbarPublicMobileMenu from './TopbarPublicMobileMenu';
@@ -25,6 +26,7 @@ interface NavLink {
 }
 
 interface DropdownItem {
+  art?: DropdownItemArt;
   href: string;
   label: string;
   description?: string;
