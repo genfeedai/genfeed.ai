@@ -124,7 +124,22 @@ test.describe('Admin Overview Activities', () => {
                 }),
               },
               id: 'activity-video',
+              relationships: {
+                ingredient: { data: { id: 'video-1', type: 'ingredient' } },
+              },
               type: 'activities',
+            },
+          ],
+          // The API puts the signed URL on the populated ingredient; the page
+          // never builds one from the id.
+          included: [
+            {
+              attributes: {
+                category: 'VIDEO',
+                ingredientUrl: 'https://cdn.example/video-1.mp4?sig=1',
+              },
+              id: 'video-1',
+              type: 'ingredient',
             },
           ],
           meta: { page: 1, pageSize: 20, totalCount: 1 },

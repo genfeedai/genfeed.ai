@@ -112,16 +112,22 @@ test.describe('Admin Automation', () => {
     await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.AUTOMATION.MODELS);
     const table = adminPage.getByRole('main').getByRole('table');
 
+    // In the admin the model's name opens the editor modal that carries the
+    // provider contract; the pencil opens the model's own page.
     await table
       .getByRole('row', { name: /Unpinned One/ })
-      .getByLabel('Edit model')
+      .getByRole('button', { name: 'View details for Unpinned One' })
       .click();
 
     await expect(
       adminPage.getByTestId('provider-contract-unmapped-inputs'),
     ).toHaveText(/cannot set 2 of these inputs \(1 required\)/);
-    await expect(adminPage.getByText('In prompt bar')).toHaveCount(1);
-    await expect(adminPage.getByText('Not in prompt bar')).toHaveCount(2);
+    await expect(
+      adminPage.getByText('In prompt bar', { exact: true }),
+    ).toHaveCount(1);
+    await expect(
+      adminPage.getByText('Not in prompt bar', { exact: true }),
+    ).toHaveCount(2);
   });
 
   test('Models list shows system use, hides legacy by default and filters by system use', async ({

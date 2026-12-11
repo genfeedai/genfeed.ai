@@ -33,9 +33,23 @@ function activity(key: ActivityKey, updatedAt: string) {
       value: '',
     },
     id: 'activity-e2e-1',
+    relationships: {
+      ingredient: { data: { id: 'image-e2e-1', type: 'ingredient' } },
+    },
     type: 'activities',
   };
 }
+
+/** The signed URL the API puts on the populated ingredient. */
+const INGREDIENT = {
+  attributes: {
+    category: 'IMAGE',
+    ingredientUrl:
+      'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+  },
+  id: 'image-e2e-1',
+  type: 'ingredient',
+};
 
 test.describe('Shell — generation ready toast', () => {
   test.setTimeout(120_000);
@@ -55,7 +69,11 @@ test.describe('Shell — generation ready toast', () => {
         : activity(ActivityKey.IMAGE_PROCESSING, '2026-09-09T10:00:00.000Z');
       await route.fulfill({
         contentType: 'application/json',
-        json: { data: [row], meta: { page: 1, pageSize: 50, totalCount: 1 } },
+        json: {
+          data: [row],
+          included: [INGREDIENT],
+          meta: { page: 1, pageSize: 50, totalCount: 1 },
+        },
       });
     });
 
