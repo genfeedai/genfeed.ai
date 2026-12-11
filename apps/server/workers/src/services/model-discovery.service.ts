@@ -253,7 +253,9 @@ export class ModelDiscoveryService {
         key: modelKey as string,
         label,
         margin: 0.7,
-        provider: modelInfo.provider,
+        // BeatAPI variants carry a plain-string provider: it is not a
+        // `ModelProvider` member, and the column is a string.
+        provider: modelInfo.provider as ModelProvider,
         providerConfig: {
           discoverySource: 'provider-sync',
           name: modelInfo.name,

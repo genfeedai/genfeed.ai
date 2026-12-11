@@ -30,6 +30,8 @@ describe('PlatformSchedulesProcessor', () => {
   const engagement = { processArmedRules: handler() };
   const falModels = { refreshRegistryModels: handler() };
   const higgsfieldModels = { discoverModels: handler() };
+  const beatApiModels = { discoverModels: handler() };
+  const openRouterModels = { discoverModels: handler() };
   const ingredients = {
     checkStuckProcessingIngredients: handler(),
     refreshMissingMetadataDimensions: handler(),
@@ -158,6 +160,14 @@ describe('PlatformSchedulesProcessor', () => {
       [
         PLATFORM_SCHEDULED_TASKS.HIGGSFIELD_MODEL_DISCOVERY,
         higgsfieldModels.discoverModels,
+      ],
+      [
+        PLATFORM_SCHEDULED_TASKS.BEATAPI_MODEL_DISCOVERY,
+        beatApiModels.discoverModels,
+      ],
+      [
+        PLATFORM_SCHEDULED_TASKS.OPENROUTER_MODEL_DISCOVERY,
+        openRouterModels.discoverModels,
       ],
       [
         PLATFORM_SCHEDULED_TASKS.LIFETIME_DEAL_CREDIT_GRANT,
@@ -342,6 +352,8 @@ describe('PlatformSchedulesProcessor', () => {
         turboRun as never,
         falModels as never,
         higgsfieldModels as never,
+        beatApiModels as never,
+        openRouterModels as never,
         ingredients as never,
         mediaPerception as never,
         modelDeprecation as never,
