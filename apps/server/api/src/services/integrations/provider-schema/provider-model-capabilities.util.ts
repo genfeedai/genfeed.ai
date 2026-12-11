@@ -136,7 +136,7 @@ export function providerModelCapabilities(
  * Resolution values that name no output size: the provider picks one from the
  * prompt or an input, so no price can be quoted for them (FLUX 3.1's `auto`).
  */
-export const NON_CONCRETE_RESOLUTION_PATTERN = /^(auto|match[_ -].*)$/i;
+const NON_CONCRETE_RESOLUTION_PATTERN = /^(auto|match[_ -].*)$/i;
 
 /**
  * The resolutions a schema offers that name a real size, and the default a
