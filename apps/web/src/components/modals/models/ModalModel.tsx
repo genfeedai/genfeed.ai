@@ -2,7 +2,11 @@ import { Model } from '@genfeedai/client/models';
 import { type ModelSchema, modelSchema } from '@genfeedai/client/schemas';
 import { useCurrentUser } from '@genfeedai/contexts/user/user-context/user-context';
 import { ModalEnum, ModelCategory, ModelProvider } from '@genfeedai/contracts';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  MODEL_KEYS,
+  MODEL_STRENGTHS,
+  type ModelStrength,
+} from '@genfeedai/contracts/constants';
 import type {
   IModel,
   IModelProviderContracts,
@@ -12,7 +16,7 @@ import type { ModalModelProps } from '@genfeedai/props/modals/modal.props';
 import { ModelsService } from '@genfeedai/services/ai/models.service';
 import { useQuery } from '@tanstack/react-query';
 import Modal from '@ui/modals/modal/Modal';
-import { type ChangeEvent, useEffect, useMemo } from 'react';
+import { type ChangeEvent, useEffect, useMemo, useRef } from 'react';
 import { useCrudModal } from '@/hooks/ui/use-crud-modal/use-crud-modal';
 import ModalModelFormContent from './ModalModelFormContent';
 
@@ -63,6 +67,10 @@ export default function ModalModel({
     [modelCategories, modelKeys, modelProviders],
   );
 
+  // The list shown is the one read from the provider; sending it back would
+  // freeze it as an operator edit, so it goes only once someone changes it.
+  const hasEditedStrengths = useRef(false);
+
   const { form, formRef, isSubmitting, onSubmit, closeModal } = useCrudModal<
     IModel,
     ModelSchema
@@ -74,11 +82,12 @@ export default function ModalModel({
     onConfirm,
     schema: modelSchema,
     serviceFactory: (token: string) => ModelsService.getInstance(token),
-    transformSubmitData: (formData) =>
+    transformSubmitData: ({ recommendedFor, ...formData }) =>
       new Model({
         ...formData,
         category: formData.category as ModelCategory,
         key: formData.key as IModel['key'],
+        ...(hasEditedStrengths.current ? { recommendedFor } : {}),
       }),
   });
 
@@ -92,7 +101,9 @@ export default function ModalModel({
         key: (model.key || defaultModelValues.key) as IModel['key'],
         label: model.label,
         provider: model.provider || defaultModelValues.provider,
+        recommendedFor: model.recommendedFor ?? [],
       });
+      hasEditedStrengths.current = false;
     }
   }, [defaultModelValues, form, model]);
 
@@ -142,6 +153,17 @@ export default function ModalModel({
     }
   };
 
+  const toggleStrength = (strength: ModelStrength, isSelected: boolean) => {
+    const current = form.getValues('recommendedFor') ?? [];
+    hasEditedStrengths.current = true;
+    setFieldValue(
+      'recommendedFor',
+      MODEL_STRENGTHS.filter((candidate) =>
+        candidate === strength ? isSelected : current.includes(candidate),
+      ),
+    );
+  };
+
   const cancelModalModel = () => closeModal(false);
 
   return (
@@ -153,6 +175,7 @@ export default function ModalModel({
         isSubmitting={isSubmitting}
         updateModalModel={updateModalModel}
         cancelModalModel={cancelModalModel}
+        onStrengthToggle={toggleStrength}
         model={model}
         modelProviders={modelProviders}
         modelCategories={modelCategories}

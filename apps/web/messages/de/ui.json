@@ -420,6 +420,19 @@
     "provider": {
       "label": "Anbieter",
       "placeholder": "Anbieter auswählen"
+    },
+    "strengths": {
+      "help": "Wofür dieses Modell am besten geeignet ist. Das automatische Routing gleicht Prompts damit ab. Eine Änderung hier ersetzt die vom Anbieter gelesene Liste.",
+      "label": "Stärken",
+      "options": {
+        "artistic": "Künstlerisch",
+        "cinematic": "Filmisch",
+        "landscape": "Landschaft",
+        "photorealistic": "Fotorealistisch",
+        "portrait": "Porträt",
+        "product": "Produkt",
+        "text-rendering": "Textdarstellung"
+      }
     }
   },
   "quickActions": {

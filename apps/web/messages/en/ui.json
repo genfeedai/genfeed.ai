@@ -420,6 +420,19 @@
     "provider": {
       "label": "Provider",
       "placeholder": "Select provider"
+    },
+    "strengths": {
+      "help": "What this model is best at. Auto routing matches prompts against it. Saving a change here replaces the list read from the provider.",
+      "label": "Strengths",
+      "options": {
+        "artistic": "Artistic",
+        "cinematic": "Cinematic",
+        "landscape": "Landscape",
+        "photorealistic": "Photorealistic",
+        "portrait": "Portrait",
+        "product": "Product",
+        "text-rendering": "Text rendering"
+      }
     }
   },
   "quickActions": {
