@@ -1,3 +1,4 @@
+import { EnvironmentService } from '@genfeedai/services/core/environment.service';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { createRef } from 'react';
@@ -66,6 +67,19 @@ describe('VideoPlayer', () => {
     expect(
       video.parentElement?.querySelector('.pointer-events-none'),
     ).toBeNull();
+  });
+
+  it('treats the generic placeholder poster as no poster and shows the video', () => {
+    render(
+      <VideoPlayer
+        src="https://cdn.test/video"
+        thumbnail={`${EnvironmentService.assetsEndpoint}/placeholders/portrait.jpg`}
+      />,
+    );
+    const video = screen.getByLabelText('Video player');
+    expect(screen.queryByAltText('Video thumbnail')).not.toBeInTheDocument();
+    fireEvent.loadedMetadata(video);
+    expect(video).toHaveClass('opacity-100');
   });
 
   it('keeps the thumbnail visible without a spinner flash on preload=none and pauses inactive slides', () => {

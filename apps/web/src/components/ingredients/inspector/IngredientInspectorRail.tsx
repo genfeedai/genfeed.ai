@@ -32,6 +32,7 @@ import {
 } from '@genfeedai/utils/media/ingredient-ledger.util';
 import {
   getIngredientPreviewUrl,
+  isPlaceholderPreviewUrl,
   isRasterPreviewUrl,
 } from '@genfeedai/utils/media/ingredient-preview.util';
 import {
@@ -226,6 +227,15 @@ export default function IngredientInspectorRail({
       ? (grant.url ?? undefined)
       : ingredient.ingredientUrl
     : undefined;
+  // A video's poster is the signed thumbnail of its grant, never the raw
+  // ingredient URL, and never the generic placeholder the model stands in.
+  const videoPoster = grant
+    ? (grant.thumbnailUrl ?? undefined)
+    : ingredient.thumbnailUrl;
+  const realVideoPoster =
+    isRasterPreviewUrl(videoPoster) && !isPlaceholderPreviewUrl(videoPoster)
+      ? videoPoster
+      : undefined;
   const modelUrl = isModel3dIngredient(ingredient)
     ? grant
       ? (grant.url ?? undefined)
@@ -315,8 +325,14 @@ export default function IngredientInspectorRail({
           ) : videoUrl ? (
             <VideoPlayer
               key={ingredient.id}
-              src={videoUrl}
-              thumbnail={ingredient.thumbnailUrl}
+              // With no poster, ask for the first frame so a metadata-only
+              // preload paints a picture instead of a black box.
+              src={
+                realVideoPoster || videoUrl.includes('#')
+                  ? videoUrl
+                  : `${videoUrl}#t=0.001`
+              }
+              thumbnail={realVideoPoster}
             />
           ) : previewUrl ? (
             <Image
