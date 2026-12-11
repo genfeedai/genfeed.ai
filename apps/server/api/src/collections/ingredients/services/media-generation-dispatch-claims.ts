@@ -50,28 +50,15 @@ export class MediaGenerationDispatchClaims {
     private readonly settings: MediaClaimSettings,
   ) {}
 
-  private key(organizationId: string, sourceActionId: string) {
-    return {
-      organizationId_category_sourceActionId: {
-        organizationId,
-        category: this.settings.category,
-        sourceActionId,
-      },
-    };
-  }
-
-  private where(owner: MediaClaimOwner) {
-    return {
-      organizationId: owner.organizationId,
-      category: this.settings.category,
-      sourceActionId: owner.sourceActionId,
-      ingredientId: owner.ingredientId,
-    };
-  }
-
   async findReplay(organizationId: string, sourceActionId: string) {
     const claim = await this.prisma.mediaGenerationDispatch.findUnique({
-      where: this.key(organizationId, sourceActionId),
+      where: {
+        organizationId_category_sourceActionId: {
+          organizationId,
+          category: this.settings.category,
+          sourceActionId,
+        },
+      },
     });
     if (claim?.state === 'failed') return null;
     // Tombstones remain evidence: deleting an asset cannot authorize another POST.
@@ -156,7 +143,10 @@ export class MediaGenerationDispatchClaims {
   ): Promise<boolean> {
     const released = await this.prisma.mediaGenerationDispatch.updateMany({
       where: {
-        ...this.where(claim),
+        organizationId: claim.organizationId,
+        category: this.settings.category,
+        sourceActionId: claim.sourceActionId,
+        ingredientId: claim.ingredientId,
         state: 'active',
         ingredientIds: expected
           ? { equals: [...expected.ingredientIds] }
@@ -275,7 +265,13 @@ export class MediaGenerationDispatchClaims {
     ingredientIds: readonly string[],
   ): Promise<boolean> {
     const claimed = await this.prisma.mediaGenerationDispatch.updateMany({
-      where: { ...this.where(owner), state: 'active' },
+      where: {
+        organizationId: owner.organizationId,
+        category: this.settings.category,
+        sourceActionId: owner.sourceActionId,
+        ingredientId: owner.ingredientId,
+        state: 'active',
+      },
       data: { ingredientIds: { push: [...ingredientIds] } },
     });
     return claimed.count === 1;
@@ -284,7 +280,13 @@ export class MediaGenerationDispatchClaims {
   /** Written before each provider POST. False when the claim is not owned. */
   async markSubmissionStarted(owner: MediaClaimOwner): Promise<boolean> {
     const marked = await this.prisma.mediaGenerationDispatch.updateMany({
-      where: { ...this.where(owner), state: 'active' },
+      where: {
+        organizationId: owner.organizationId,
+        category: this.settings.category,
+        sourceActionId: owner.sourceActionId,
+        ingredientId: owner.ingredientId,
+        state: 'active',
+      },
       data: { submission: 'started' },
     });
     return marked.count === 1;
@@ -296,7 +298,13 @@ export class MediaGenerationDispatchClaims {
     sourceActionId: string,
   ): Promise<boolean> {
     const claim = await this.prisma.mediaGenerationDispatch.findUnique({
-      where: this.key(organizationId, sourceActionId),
+      where: {
+        organizationId_category_sourceActionId: {
+          organizationId,
+          category: this.settings.category,
+          sourceActionId,
+        },
+      },
       select: { state: true, submission: true },
     });
     return claim?.state === 'active' && claim.submission === 'started';
@@ -304,7 +312,13 @@ export class MediaGenerationDispatchClaims {
 
   async releaseFailed(owner: MediaClaimOwner): Promise<void> {
     await this.prisma.mediaGenerationDispatch.updateMany({
-      where: { ...this.where(owner), state: 'active' },
+      where: {
+        organizationId: owner.organizationId,
+        category: this.settings.category,
+        sourceActionId: owner.sourceActionId,
+        ingredientId: owner.ingredientId,
+        state: 'active',
+      },
       data: { state: 'failed' },
     });
   }
