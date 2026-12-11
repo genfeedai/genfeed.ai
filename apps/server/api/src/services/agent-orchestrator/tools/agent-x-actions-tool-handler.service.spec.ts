@@ -1,3 +1,4 @@
+import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentXActionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-x-actions-tool-handler.service';
 import { Platform } from '@genfeedai/contracts';
@@ -12,7 +13,7 @@ describe('AgentXActionsToolHandler', () => {
     userId: 'user-1',
   };
 
-  const createHandler = () => {
+  const createHandler = (creditsUtilsService?: unknown) => {
     const loggerService = {
       error: vi.fn(),
       log: vi.fn(),
@@ -45,6 +46,8 @@ describe('AgentXActionsToolHandler', () => {
       twitterService as never,
       credentialsService as never,
       turboRunService as never,
+      undefined,
+      creditsUtilsService as never,
     );
 
     return {
@@ -321,6 +324,56 @@ describe('AgentXActionsToolHandler', () => {
     );
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/does not look like an X post/i);
+  });
+
+  it('refuses a read before calling X when the organization cannot pay for it', async () => {
+    const creditsUtilsService = {
+      checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(false),
+      deductCreditsFromOrganization: vi.fn(),
+    };
+    const { handler, twitterService } = createHandler(creditsUtilsService);
+
+    const results = await Promise.all([
+      handler.execute('fetch_x_account_activity', { username: 'genfeed' }, ctx),
+      handler.execute('fetch_x_posts', { query: 'ai' }, ctx),
+      handler.execute('fetch_x_posts', { postIdOrUrl: '1234567890' }, ctx),
+    ]);
+
+    for (const result of results) {
+      expect(result).toMatchObject({ creditsUsed: 0, success: false });
+      expect(result.error).toMatch(/not enough credits/i);
+    }
+    expect(twitterService.getUserTimelineByUsername).not.toHaveBeenCalled();
+    expect(twitterService.searchRecentTweets).not.toHaveBeenCalled();
+    expect(twitterService.getTweetById).not.toHaveBeenCalled();
+    expect(
+      creditsUtilsService.deductCreditsFromOrganization,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('logs a billing refusal after the read as a warning', async () => {
+    const refusal = new BusinessLogicException(
+      'Your free trial has ended. Buy credits or choose a plan to keep creating.',
+      {},
+      'INSUFFICIENT_CREDITS',
+    );
+    const creditsUtilsService = {
+      checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true),
+      deductCreditsFromOrganization: vi.fn().mockRejectedValue(refusal),
+    };
+    const { handler, loggerService, twitterService } =
+      createHandler(creditsUtilsService);
+    twitterService.getUserTimelineByUsername.mockResolvedValue([]);
+
+    const result = await handler.execute(
+      'fetch_x_account_activity',
+      { username: 'genfeed' },
+      ctx,
+    );
+
+    expect(result).toMatchObject({ creditsUsed: 0, success: false });
+    expect(loggerService.warn).toHaveBeenCalledTimes(1);
+    expect(loggerService.error).not.toHaveBeenCalled();
   });
 
   it('logs expected X refusals as warnings and unexpected failures as errors', async () => {

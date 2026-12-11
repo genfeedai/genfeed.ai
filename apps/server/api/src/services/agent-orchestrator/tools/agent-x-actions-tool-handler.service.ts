@@ -1,5 +1,6 @@
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
@@ -84,6 +85,31 @@ export class AgentXActionsToolHandler {
       };
     }
     return { creditsUsed: X_READ_CREDIT_COST };
+  }
+
+  /**
+   * Refuses a read before X is called when the organization cannot pay for it
+   * (an ended free trial included). Charging happens after the read, so
+   * without this the read ran and the agent got a billing error for a result
+   * it never saw.
+   */
+  private async creditsBlocker(
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult | null> {
+    if (!this.creditsUtilsService) return null;
+    const canPay =
+      await this.creditsUtilsService.checkOrganizationCreditsAvailable(
+        ctx.organizationId,
+        X_READ_CREDIT_COST,
+      );
+    return canPay
+      ? null
+      : {
+          creditsUsed: 0,
+          error:
+            'Not enough credits to read X. Buy credits or choose a plan to keep creating.',
+          success: false,
+        };
   }
 
   handles(toolName: CuratedActionName): boolean {
@@ -177,6 +203,9 @@ export class AgentXActionsToolHandler {
       return this.unavailableResult();
     }
 
+    const blocked = await this.creditsBlocker(ctx);
+    if (blocked) return blocked;
+
     const accessToken = await twitterService.resolveBrandUserAccessToken(
       ctx.organizationId,
       brandId,
@@ -253,6 +282,8 @@ export class AgentXActionsToolHandler {
     if (!twitterService) {
       return this.unavailableResult();
     }
+    const blocked = await this.creditsBlocker(ctx);
+    if (blocked) return blocked;
 
     try {
       const brandId = readOptionalString(params.brandId) ?? ctx.brandId;
@@ -308,6 +339,8 @@ export class AgentXActionsToolHandler {
     if (!twitterService) {
       return this.unavailableResult();
     }
+    const blocked = await this.creditsBlocker(ctx);
+    if (blocked) return blocked;
 
     try {
       if (!username) {
@@ -423,10 +456,11 @@ export class AgentXActionsToolHandler {
     context: Record<string, string>,
   ): void {
     const isExpected =
-      !isTwitterCreditsDepletedError(error) &&
-      (isTwitterScopeOrTierError(error) ||
-        isTwitterRateLimitError(error) ||
-        isTwitterAuthorizationError(error));
+      error instanceof BusinessLogicException ||
+      (!isTwitterCreditsDepletedError(error) &&
+        (isTwitterScopeOrTierError(error) ||
+          isTwitterRateLimitError(error) ||
+          isTwitterAuthorizationError(error)));
     const log = isExpected
       ? this.loggerService.warn.bind(this.loggerService)
       : this.loggerService.error.bind(this.loggerService);
