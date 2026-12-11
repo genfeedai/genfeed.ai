@@ -5,7 +5,12 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import TopbarLogo from '@ui/topbars/logo/TopbarLogo';
 import Link from 'next/link';
-import { type ReactNode, useEffect, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 export interface LandingTopbarProps {
   /** Classes for the bar's inner row, to line it up with a narrower page column. */
@@ -37,6 +42,14 @@ export interface LandingTopbarProps {
   secondaryCtaHref?: string;
   secondaryCtaLabel?: string;
 }
+
+const subscribeToNothing = () => () => {};
+const subscribeToScroll = (onChange: () => void) => {
+  window.addEventListener('scroll', onChange, { passive: true });
+  return () => window.removeEventListener('scroll', onChange);
+};
+const getIsScrolled = () => window.scrollY > 8;
+const getIsNotScrolled = () => false;
 
 export default function LandingTopbar({
   contentClassName = 'container mx-auto',
@@ -74,16 +87,11 @@ export default function LandingTopbar({
     return () => observer.disconnect();
   }, [hideActionWhileVisible]);
 
-  const [isScrolled, setIsScrolled] = useState(false);
-
-  // use-effect-audit: ignore scroll position decides when the bar takes its fill
-  useEffect(() => {
-    if (!isTransparentAtTop) return;
-    const update = () => setIsScrolled(window.scrollY > 8);
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    return () => window.removeEventListener('scroll', update);
-  }, [isTransparentAtTop]);
+  const isScrolled = useSyncExternalStore(
+    isTransparentAtTop ? subscribeToScroll : subscribeToNothing,
+    getIsScrolled,
+    getIsNotScrolled,
+  );
 
   const isClear = isTransparentAtTop && !isScrolled;
 
