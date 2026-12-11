@@ -518,6 +518,29 @@ describe('IngredientsListContent', () => {
       );
     });
 
+    it('turns sound on from the button on the hovered video, then off again', async () => {
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+      const user = userEvent.setup();
+      renderContent({
+        filteredIngredients: [videoIngredient],
+        singularType: IngredientCategory.INGREDIENT,
+        type: 'ingredients',
+      });
+
+      await user.hover(
+        screen.getByRole('img', { name: 'A red apple on a table' }),
+      );
+      const card = await screen.findByTestId('ingredient-video-hover-preview');
+      const video = card.querySelector('video');
+      expect(video?.muted).toBe(true);
+
+      await user.click(screen.getByRole('button', { name: 'Turn sound on' }));
+      expect(video?.muted).toBe(false);
+
+      await user.click(screen.getByRole('button', { name: 'Turn sound off' }));
+      expect(video?.muted).toBe(true);
+    });
+
     it('offers no preview for a video that is still generating or an image', () => {
       renderContent({
         filteredIngredients: [

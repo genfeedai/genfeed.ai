@@ -1,12 +1,13 @@
 'use client';
 
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
+import VideoSoundToggle from '@ui/masonry/shared/VideoSoundToggle';
 import {
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
 } from '@ui/primitives/hover-card';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 
 interface IngredientVideoHoverPreviewProps {
   /** CSS `aspect-ratio` of the video, such as `1080 / 1920`. Landscape when unknown. */
@@ -30,7 +31,8 @@ function isPortraitRatio(aspectRatio: string | undefined): boolean {
 /**
  * Hovering a video row's thumbnail plays the video in a larger card, so a row
  * can be judged without opening the asset. The player mounts only while the
- * card is open: it starts when the pointer arrives and is gone when it leaves.
+ * card is open: it starts muted when the pointer arrives and is gone when it
+ * leaves. The sound button on the video turns sound on with a click.
  */
 export default function IngredientVideoHoverPreview({
   aspectRatio,
@@ -38,6 +40,7 @@ export default function IngredientVideoHoverPreview({
   label,
   videoUrl,
 }: IngredientVideoHoverPreviewProps) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const width = isPortraitRatio(aspectRatio)
     ? PORTRAIT_WIDTH_PX
     : LANDSCAPE_WIDTH_PX;
@@ -56,7 +59,7 @@ export default function IngredientVideoHoverPreview({
         side="right"
       >
         <div
-          className="overflow-hidden rounded-lg"
+          className="relative overflow-hidden rounded-lg"
           style={{ aspectRatio: aspectRatio ?? '16 / 9', width }}
         >
           <VideoPlayer
@@ -71,7 +74,9 @@ export default function IngredientVideoHoverPreview({
             }}
             mediaClassName="object-cover"
             src={videoUrl}
+            videoRef={videoRef}
           />
+          <VideoSoundToggle videoRef={videoRef} />
         </div>
       </HoverCardContent>
     </HoverCard>
