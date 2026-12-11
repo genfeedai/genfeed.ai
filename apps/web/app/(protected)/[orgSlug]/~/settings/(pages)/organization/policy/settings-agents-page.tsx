@@ -254,6 +254,10 @@ export default function SettingsAgentsPage() {
   // settings. Saving before that would build a payload from
   // initialPolicyFormState's empty defaults — see persistPolicy's guard.
   const hasInitializedRef = useRef(false);
+  // The form loads the stored policy once per scope (one organization, or all
+  // of them). A save refreshes the settings, and that refresh must never
+  // rewrite what is still being typed, such as a credit cap.
+  const seededScopeRef = useRef<string | null>(null);
   // Serializes saves so a slower earlier PATCH can never land after (and
   // overwrite) a faster later one — see enqueuePersist.
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -344,6 +348,12 @@ export default function SettingsAgentsPage() {
     if (isSettingsLoading) {
       return;
     }
+    const scopeKey =
+      isAllOrganizations && multiOrgPolicy ? 'all' : (organizationId ?? '');
+    if (seededScopeRef.current === scopeKey) {
+      return;
+    }
+    seededScopeRef.current = scopeKey;
     if (isAllOrganizations && multiOrgPolicy) {
       dispatch({
         payload: {
@@ -410,6 +420,7 @@ export default function SettingsAgentsPage() {
     isAllOrganizations,
     isSettingsLoading,
     multiOrgPolicy,
+    organizationId,
     settings?.agentPolicy,
   ]);
 

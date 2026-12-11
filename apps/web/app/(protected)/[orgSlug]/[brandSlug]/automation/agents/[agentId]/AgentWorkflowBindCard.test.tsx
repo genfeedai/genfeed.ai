@@ -4,7 +4,7 @@ import {
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
 import type { AgentStrategy } from '@services/automation/agent-strategies.service';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AgentWorkflowBindCard from './AgentWorkflowBindCard';
@@ -108,5 +108,32 @@ describe('AgentWorkflowBindCard', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('Loading workflows…')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save binding' })).toBeEnabled();
+  });
+
+  it('keeps the override being typed when the agent is read again', () => {
+    const client = createTestQueryClient();
+    const wrapper = queryClientWrapper(client);
+    const onBound = vi.fn();
+    const { rerender } = render(
+      <AgentWorkflowBindCard
+        agentId="agent-1"
+        onBound={onBound}
+        strategy={strategy}
+      />,
+      { wrapper },
+    );
+
+    fireEvent.change(screen.getByLabelText('Override key 1'), {
+      target: { value: 'topic typed' },
+    });
+    rerender(
+      <AgentWorkflowBindCard
+        agentId="agent-1"
+        onBound={onBound}
+        strategy={{ ...strategy, preferredWorkflowId: 'workflow-2' }}
+      />,
+    );
+
+    expect(screen.getByLabelText('Override key 1')).toHaveValue('topic typed');
   });
 });
