@@ -302,9 +302,9 @@ export class ExternalVoiceCatalogService {
       created += batch.count;
     }
 
-    for (let i = 0; i < toUpdate.length; i += CATALOG_WRITE_BATCH_SIZE) {
+    for (let i = 0; i < toUpdate.length; i += CATALOG_UPDATE_BATCH_SIZE) {
       await this.prisma.$transaction(
-        toUpdate.slice(i, i + CATALOG_WRITE_BATCH_SIZE).map(({ entry, id }) =>
+        toUpdate.slice(i, i + CATALOG_UPDATE_BATCH_SIZE).map(({ entry, id }) =>
           this.prisma.externalVoice.update({
             data: {
               name: entry.name,
@@ -324,6 +324,14 @@ export class ExternalVoiceCatalogService {
 }
 
 const CATALOG_WRITE_BATCH_SIZE = 500;
+
+/**
+ * Updates are one statement per row, so a batch is as slow as its row count.
+ * Five hundred in one transaction outlived Prisma's 5 s transaction timeout and
+ * the sync failed on rollback (API-GENFEED-AI-KG). Rows are independent, so a
+ * smaller batch loses nothing.
+ */
+const CATALOG_UPDATE_BATCH_SIZE = 50;
 
 interface CatalogEntry {
   externalId: string;
