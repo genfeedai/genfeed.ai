@@ -5,7 +5,12 @@ import type {
   VersionSplitProps,
   VersionsReviewProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
-import { FactValue, FollowUpButtons, StatusText } from '@mcp/ui/card-parts';
+import {
+  FactValue,
+  FollowUpButtons,
+  ReloadPreviewButton,
+  StatusText,
+} from '@mcp/ui/card-parts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import {
@@ -31,13 +36,19 @@ export function VersionSplit({
   current,
   followUpState,
   isActionPending,
+  hasFile,
   hasMediaError,
+  isReloading,
   isUntrackable,
   media,
   onAction,
+  onReload,
 }: VersionSplitProps) {
-  const isFailed =
-    hasMediaError || FAILED_STATUSES.includes(current.status.toLowerCase());
+  const isJobFailed = FAILED_STATUSES.includes(current.status.toLowerCase());
+  // A finished job whose file will not show is not a failed job: the asset is
+  // there, its link has expired or is missing, and a reload may fix it.
+  const isPreviewMissing =
+    !current.isPending && !isJobFailed && (hasMediaError || !hasFile);
   const facts = (current.facts ?? []).filter((fact) => fact.label !== 'Status');
   return (
     <Card
@@ -76,10 +87,22 @@ export function VersionSplit({
                   : 'This preview updates when the version is ready.'}
               </Text>
             </div>
-          ) : isFailed ? (
+          ) : isJobFailed ? (
             <Text as="p" size="sm" color="muted" className="notice p-3">
               No file was produced. Ask your assistant to check the job status.
             </Text>
+          ) : isPreviewMissing ? (
+            <div className="notice flex flex-col items-start gap-3 p-3">
+              <Text as="p" size="sm" color="muted">
+                {hasMediaError
+                  ? 'The preview could not load. Its link may have expired.'
+                  : 'No preview is available for this version yet.'}
+              </Text>
+              <ReloadPreviewButton
+                isReloading={isReloading}
+                onReload={onReload}
+              />
+            </div>
           ) : (
             media
           )}
@@ -91,7 +114,14 @@ export function VersionSplit({
             </Heading>
             {current.status ? (
               <StatusText
-                status={current.isPending ? 'processing' : current.status}
+                status={
+                  current.isPending
+                    ? 'processing'
+                    : isPreviewMissing
+                      ? 'warning'
+                      : current.status
+                }
+                label={isPreviewMissing ? 'Preview unavailable' : undefined}
               />
             ) : null}
           </div>

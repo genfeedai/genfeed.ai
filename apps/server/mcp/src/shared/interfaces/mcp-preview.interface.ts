@@ -128,11 +128,21 @@ export interface VersionSplitProps
   extends Pick<CardPreviewProps, 'followUpState' | 'onAction'> {
   current: McpCard;
   isActionPending: boolean;
+  /** The version has a file address the card may show. */
+  hasFile: boolean;
   /** The file itself would not load. */
   hasMediaError: boolean;
+  isReloading: boolean;
   isUntrackable: boolean;
   /** The finished file, once there is one to show. */
   media: ReactNode;
+  /** Reads the asset again for a fresh link; absent when there is no id. */
+  onReload?: VoidFunction;
+}
+export interface ReloadPreviewButtonProps {
+  isReloading: boolean;
+  /** Absent when there is no asset id to read again. */
+  onReload?: VoidFunction;
 }
 export interface VersionReviewItemProps extends CardPreviewProps {
   currentItem: McpCard;

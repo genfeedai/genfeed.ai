@@ -442,6 +442,16 @@ function briefCards(action: AgentBriefCardAction): McpCard[] {
   ];
 }
 
+const ON_BRAND_PREFIX_PATTERN = /^On brand:\s*/;
+
+/** The on-brand sentence without its lead-in: the row's label already says it. */
+function onBrandDetail(
+  onBrand: AgentVersionsCardAction['versions'][number]['onBrand'],
+): string {
+  const line = buildOnBrandLine(onBrand).replace(ON_BRAND_PREFIX_PATTERN, '');
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
 /**
  * One media card per version. Pending tiles reconcile their asset through
  * the same status reader as a generation result; only ready media has actions.
@@ -465,7 +475,7 @@ function versionsCards(action: AgentVersionsCardAction): McpCard[] {
               : 'Generating',
         ),
         ...fact('Round', String(version.round)),
-        ...fact('On brand', buildOnBrandLine(version.onBrand)),
+        ...fact('On brand', onBrandDetail(version.onBrand)),
       ],
       {
         kind: version.assetKind,
@@ -473,13 +483,9 @@ function versionsCards(action: AgentVersionsCardAction): McpCard[] {
         isPending,
         stage:
           version.status === 'ready' && !url ? 'Loading preview' : undefined,
-        description: [
-          `Round ${version.round}`,
-          buildOnBrandLine(version.onBrand),
-          version.reason,
-        ]
-          .filter(Boolean)
-          .join('\n'),
+        // Round and on-brand are the key-value rows above; only a failure's
+        // reason is left to say in words.
+        description: version.reason ?? '',
         actions: shown.map((followUp) => ({
           kind: 'follow_up' as const,
           label: followUp.label,
