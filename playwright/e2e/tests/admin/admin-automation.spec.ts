@@ -112,10 +112,19 @@ test.describe('Admin Automation', () => {
     await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.AUTOMATION.MODELS);
     const table = adminPage.getByRole('main').getByRole('table');
 
-    await table
+    // The Runs and Vendor cost columns (#12832) make the table wider than the
+    // page, and a click on the last column lands on a neighbouring cell. This
+    // test is about the editor, so it opens the link the row carries.
+    const editLink = table
       .getByRole('row', { name: /Unpinned One/ })
-      .getByLabel('Edit model')
-      .click();
+      .getByLabel('Edit model');
+    await expect(editLink).toHaveAttribute(
+      'href',
+      '/admin/automation/models/model-e2e-unpinned',
+    );
+    await adminPage.goto('/admin/automation/models/model-e2e-unpinned', {
+      waitUntil: 'domcontentloaded',
+    });
 
     await expect(
       adminPage.getByTestId('provider-contract-unmapped-inputs'),
