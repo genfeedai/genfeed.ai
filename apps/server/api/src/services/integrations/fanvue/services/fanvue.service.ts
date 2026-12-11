@@ -309,21 +309,12 @@ export class FanvueService {
     }
 
     if (!credential.accessToken || !credential.refreshToken) {
-      await disconnectUnlessRefreshedByPeer({
-        isRefreshedByPeer: (stored) =>
-          Boolean(stored.accessToken && stored.refreshToken),
-        loaded: credential,
+      const recovered = await this.recoverMissingTokens(
         organizationId,
-        readStored: () =>
-          this.credentialsService.resolveBrandAccount({
-            brandId,
-            credentialId: credential.id,
-            isDisconnectedIncluded: true,
-            organizationId,
-            platform: CredentialPlatform.FANVUE,
-          }),
-        writer: this.credentialsService,
-      });
+        brandId,
+        credential,
+      );
+      if (recovered) return recovered;
       throw new PublishError(
         PublishErrorKind.CHANNEL_DISCONNECTED,
         'Fanvue tokens not found. Please reconnect your account.',
@@ -432,6 +423,37 @@ export class FanvueService {
       }
       throwAsPublishError(error, mapRefreshFailure);
     }
+  }
+
+  /** Disconnects a credential missing a token unless a reconnect stored both first. */
+  private async recoverMissingTokens(
+    organizationId: string,
+    brandId: string,
+    credential: NonNullable<
+      Awaited<ReturnType<CredentialsService['resolveBrandAccount']>>
+    >,
+  ) {
+    const { refreshed } = await disconnectUnlessRefreshedByPeer({
+      isRefreshedByPeer: (stored) =>
+        Boolean(stored.accessToken && stored.refreshToken),
+      loaded: credential,
+      organizationId,
+      readStored: () =>
+        this.credentialsService.resolveBrandAccount({
+          brandId,
+          credentialId: credential.id,
+          isDisconnectedIncluded: true,
+          organizationId,
+          platform: CredentialPlatform.FANVUE,
+        }),
+      writer: this.credentialsService,
+    });
+    return refreshed?.accessToken && refreshed.refreshToken
+      ? {
+          accessToken: EncryptionUtil.decrypt(refreshed.accessToken),
+          credential: refreshed,
+        }
+      : null;
   }
 
   /**
