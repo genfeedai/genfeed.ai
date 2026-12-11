@@ -16,7 +16,7 @@ function PostSignupPageContent() {
 
   if (skippedHandle) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-primary px-6 py-10">
+      <main className="flex min-h-full items-center justify-center bg-primary px-6 py-10">
         <div className="w-full max-w-md">
           <SkippedHandleNotice
             handle={skippedHandle.handle}
@@ -28,7 +28,7 @@ function PostSignupPageContent() {
   }
 
   return showFallback ? (
-    <main className="flex min-h-dvh items-center justify-center bg-primary px-6 py-10">
+    <main className="flex min-h-full items-center justify-center bg-primary px-6 py-10">
       <div className="w-full max-w-md">
         <PostSignupFallback
           resolveOnboardingHref={resolveOnboardingHref}

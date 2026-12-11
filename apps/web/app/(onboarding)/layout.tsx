@@ -8,7 +8,13 @@ import OnboardingShellFallback from './onboarding/components/onboarding-shell-fa
 export default function PageIntlLayout({ children }: LayoutProps) {
   return (
     <AppPageIntlProvider pages={messages}>
-      <Suspense fallback={<OnboardingShellFallback />}>
+      <Suspense
+        fallback={
+          <div className="h-dvh overflow-y-auto">
+            <OnboardingShellFallback />
+          </div>
+        }
+      >
         <LayoutContent>{children}</LayoutContent>
       </Suspense>
     </AppPageIntlProvider>

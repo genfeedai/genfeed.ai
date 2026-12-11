@@ -110,6 +110,18 @@ test.describe('Output-first onboarding', () => {
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
   });
 
+  test('keeps the impersonation banner and its Exit on the onboarding pages', async ({
+    impersonatedOnboardingPage: page,
+  }) => {
+    const banner = page.getByTestId('impersonation-banner');
+    await expect(banner).toContainText('Viewing as');
+    const stopRequest = page.waitForRequest((request) =>
+      request.url().includes('/admin/stop-impersonating'),
+    );
+    await banner.getByRole('button', { name: 'Exit' }).click();
+    expect((await stopRequest).method()).toBe('POST');
+  });
+
   test('asks before skipping and can stay in onboarding', async ({
     personalEmailOnboardingPage: page,
   }) => {

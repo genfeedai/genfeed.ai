@@ -258,7 +258,7 @@ export default function FirstDraftsOnboarding() {
   const stepLabel = labels[state.stepIndex];
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-gray-100">
+    <div className="flex h-full overflow-hidden bg-gray-100">
       <OnboardingRail />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 md:px-2">
