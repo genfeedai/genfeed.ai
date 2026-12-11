@@ -6,11 +6,12 @@ import {
   LIBRARY_ASSETS_REFRESH_EVENT,
   LIBRARY_QUERY_KEYS,
 } from '@genfeedai/contracts/constants';
-import type { IFolder } from '@genfeedai/contracts/interfaces';
+import type { IFolder, IIngredient } from '@genfeedai/contracts/interfaces';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
 import { matchesMenuSearchParams } from '@helpers/navigation/menu-route-match.helper';
 import { openModal } from '@helpers/ui/modal/modal.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { NotificationsService } from '@services/core/notifications.service';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo } from 'react';
 import FoldersSidebar from '@/components/folders/sidebar/FoldersSidebar';
@@ -79,6 +80,22 @@ export default function LibrarySidebarNav() {
     refetch: refetchFolders,
   } = useLibraryFolders();
   const { moveToFolder } = useLibraryFolderMove();
+
+  const handleFolderDrop = async (
+    ingredient: IIngredient,
+    folder: IFolder | null,
+  ) => {
+    const { failed } = await moveToFolder([ingredient.id], folder);
+    const notifications = NotificationsService.getInstance();
+
+    if (failed > 0) {
+      notifications.error('Failed to move asset');
+    } else {
+      notifications.success(
+        folder ? `Moved to ${folder.label}` : 'Moved to All assets',
+      );
+    }
+  };
 
   const handleSelectFolder = (folder: IFolder | null) => {
     const nextSearchParams = new URLSearchParams(searchParamsString);
@@ -171,7 +188,7 @@ export default function LibrarySidebarNav() {
             isLoading={isLoadingFolders}
             onCreateFolder={() => openModal(ModalEnum.FOLDER)}
             onDropIngredient={(ingredient, folder) => {
-              void moveToFolder([ingredient.id], folder);
+              void handleFolderDrop(ingredient, folder);
             }}
             onSelectFolder={handleSelectFolder}
             selectedFolderId={selectedFolderId}

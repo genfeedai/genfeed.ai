@@ -7,16 +7,9 @@ import {
 } from './use-library-folder-move';
 
 const mocks = vi.hoisted(() => ({
-  error: vi.fn(),
   failIds: new Set<string>(),
   moveToFolder: vi.fn(),
-  success: vi.fn(),
 }));
-
-vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
-});
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => ({ moveToFolder: mocks.moveToFolder }),
@@ -28,12 +21,6 @@ vi.mock('@services/content/ingredients.service', () => ({
 
 vi.mock('@services/core/logger.service', () => ({
   logger: { error: vi.fn() },
-}));
-
-vi.mock('@services/core/notifications.service', () => ({
-  NotificationsService: {
-    getInstance: () => ({ error: mocks.error, success: mocks.success }),
-  },
 }));
 
 const pfp = { id: 'folder-pfp', label: 'PFP' } as IFolder;
@@ -69,7 +56,6 @@ describe('useLibraryFolderMove', () => {
         ([, folderId]) => folderId === 'folder-pfp',
       ),
     ).toBe(true);
-    expect(mocks.success).toHaveBeenCalledTimes(1);
     expect(refresh).toHaveBeenCalledTimes(1);
     window.removeEventListener('library:assets-refresh', refresh);
   });
@@ -84,7 +70,7 @@ describe('useLibraryFolderMove', () => {
     expect(mocks.moveToFolder).toHaveBeenCalledWith('asset-1', null);
   });
 
-  it('reports a partial move and still refreshes what did move', async () => {
+  it('counts a partial move and still refreshes what did move', async () => {
     mocks.failIds.add('asset-2');
     const refresh = vi.fn();
     window.addEventListener('library:assets-refresh', refresh);
@@ -99,8 +85,6 @@ describe('useLibraryFolderMove', () => {
     });
 
     expect(outcome).toEqual({ failed: 1, moved: 2 });
-    expect(mocks.error).toHaveBeenCalledTimes(1);
-    expect(mocks.success).not.toHaveBeenCalled();
     expect(refresh).toHaveBeenCalledTimes(1);
     window.removeEventListener('library:assets-refresh', refresh);
   });

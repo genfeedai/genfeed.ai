@@ -5,8 +5,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SelectionMoveAction from './SelectionMoveAction';
 
 const mocks = vi.hoisted(() => ({
+  error: vi.fn(),
   folders: [] as IFolder[],
   moveToFolder: vi.fn(),
+  success: vi.fn(),
+}));
+
+vi.mock('@services/core/notifications.service', () => ({
+  NotificationsService: {
+    getInstance: () => ({ error: mocks.error, success: mocks.success }),
+  },
 }));
 
 vi.mock('next-intl', async () => {
@@ -62,6 +70,7 @@ describe('SelectionMoveAction', () => {
     fireEvent.click(await screen.findByText('PFP'));
 
     await waitFor(() => expect(onMoved).toHaveBeenCalledTimes(1));
+    expect(mocks.success).toHaveBeenCalledWith('Moved 13 assets to PFP');
     expect(mocks.moveToFolder).toHaveBeenCalledWith(
       assets(13).map((asset) => asset.id),
       pfp,
@@ -96,7 +105,8 @@ describe('SelectionMoveAction', () => {
     fireEvent.click(screen.getByRole('button', { name: /move/i }));
     fireEvent.click(await screen.findByText('Brand'));
 
-    await waitFor(() => expect(mocks.moveToFolder).toHaveBeenCalled());
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledTimes(1));
+    expect(mocks.success).not.toHaveBeenCalled();
     expect(onMoved).not.toHaveBeenCalled();
   });
 

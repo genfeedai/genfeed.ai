@@ -5,8 +5,6 @@ import type { IFolder } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { IngredientsService } from '@services/content/ingredients.service';
 import { logger } from '@services/core/logger.service';
-import { NotificationsService } from '@services/core/notifications.service';
-import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 
 /** Requests in flight at once, so a big selection does not flood the API. */
@@ -20,11 +18,12 @@ export interface LibraryFolderMoveOutcome {
 /**
  * Move assets into a folder, or out of any folder with `null` (All assets).
  * One asset (a drop on the sidebar) and a whole selection take the same path.
+ * The caller tells the member what happened, because this hook runs in the
+ * app shell, where the Library message catalog is not loaded.
  * Each asset is its own request, so tenant and brand checks stay per asset and
  * one failure never undoes the rest.
  */
 export function useLibraryFolderMove() {
-  const translate = useTranslations('pages.library.folders');
   const [isMoving, setIsMoving] = useState(false);
   const getIngredientsService = useAuthedService((token: string) =>
     IngredientsService.getInstance(token),
@@ -35,10 +34,7 @@ export function useLibraryFolderMove() {
       ingredientIds: readonly string[],
       folder: IFolder | null,
     ): Promise<LibraryFolderMoveOutcome> => {
-      const notifications = NotificationsService.getInstance();
       const outcome: LibraryFolderMoveOutcome = { failed: 0, moved: 0 };
-      const destination = folder?.label ?? translate('allAssets');
-
       setIsMoving(true);
       try {
         const service = await getIngredientsService();
@@ -67,26 +63,13 @@ export function useLibraryFolderMove() {
         setIsMoving(false);
       }
 
-      if (outcome.failed > 0) {
-        notifications.error(
-          translate('moveFailed', {
-            destination,
-            failed: outcome.failed,
-            moved: outcome.moved,
-          }),
-        );
-      } else {
-        notifications.success(
-          translate('moved', { count: outcome.moved, destination }),
-        );
-      }
       if (outcome.moved > 0) {
         window.dispatchEvent(new Event(LIBRARY_ASSETS_REFRESH_EVENT));
       }
 
       return outcome;
     },
-    [getIngredientsService, translate],
+    [getIngredientsService],
   );
 
   return { isMoving, moveToFolder };

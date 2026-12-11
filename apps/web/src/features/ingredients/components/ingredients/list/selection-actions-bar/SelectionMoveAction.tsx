@@ -7,6 +7,7 @@ import type {
   IFolder,
   IIngredient,
 } from '@genfeedai/contracts/interfaces';
+import { NotificationsService } from '@services/core/notifications.service';
 import { Button } from '@ui/primitives/button';
 import {
   Command,
@@ -82,6 +83,16 @@ export default function SelectionMoveAction({
       selectedIngredients.map((ingredient) => ingredient.id),
       folder,
     );
+    const destination = folder?.label ?? translate('allAssets');
+    if (outcome.failed > 0) {
+      NotificationsService.getInstance().error(
+        translate('moveFailed', { destination, ...outcome }),
+      );
+    } else {
+      NotificationsService.getInstance().success(
+        translate('moved', { count: outcome.moved, destination }),
+      );
+    }
     if (outcome.moved > 0) {
       onMoved?.();
     }
