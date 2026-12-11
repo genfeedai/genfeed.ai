@@ -64,12 +64,17 @@ import {
 } from './shared';
 
 export const GENERATION_SCHEMA_NAME = 'content_eval_generation';
-export const GENERATION_MAX_TOKENS = 1024;
+/**
+ * Long-form kinds (articles, LinkedIn articles, newsletters) asked for
+ * 1,200 to 1,500 characters plus a JSON wrapper, and the first live baseline
+ * cut 5 of 36 outputs off at 1,024 tokens, so every text arm gets 4,096.
+ */
+export const GENERATION_MAX_TOKENS = 4096;
 /**
  * A skill arm writes whole artifacts (a composition, a storyboard), not a post,
- * so it gets room for them. Every arm of a skill run shares this limit.
+ * so it gets more room. Every arm of a skill run shares this limit.
  */
-export const SKILL_GENERATION_MAX_TOKENS = 4096;
+export const SKILL_GENERATION_MAX_TOKENS = 8192;
 const GENERATION_TEMPERATURE = 0.7;
 
 const generationSchema = z.object({ text: z.string().min(1) });
