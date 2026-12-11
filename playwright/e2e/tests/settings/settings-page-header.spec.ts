@@ -31,7 +31,7 @@ test.describe('Settings page header', () => {
 
   test('Socials puts Connect account in its page, never in the modal header', async ({
     authenticatedPage,
-  }) => {
+  }, testInfo) => {
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.open(brandPath(getConnectorsLandingPath('socials')));
 
@@ -51,6 +51,14 @@ test.describe('Settings page header', () => {
     await expect(button).toBeVisible();
     expect(await top(button)).toBeGreaterThan(await top(header));
     expect(await right(button)).toBeGreaterThan((await right(controls)) - 64);
+    await authenticatedPage.setViewportSize({ width: 1024, height: 800 });
+    await expect(button).toBeVisible();
+    await expect
+      .poll(async () => (await right(controls)) - (await right(button)))
+      .toBeLessThan(64);
+    await authenticatedPage.screenshot({
+      path: testInfo.outputPath('socials-controls.png'),
+    });
   });
 
   test('Knowledge keeps its buttons right of the title and a full-width search under it', async ({
