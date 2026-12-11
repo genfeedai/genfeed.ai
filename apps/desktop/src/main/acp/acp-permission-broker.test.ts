@@ -8,6 +8,10 @@ import {
   isPathInsideWorkspace,
 } from './acp-permission-broker';
 
+function genfeedMeta(toolId: string) {
+  return { claudeCode: { toolName: toolId } };
+}
+
 const STD_OPTIONS = [
   { kind: 'allow_once', name: 'Allow once', optionId: 'allow' },
   { kind: 'reject_once', name: 'Deny', optionId: 'deny' },
@@ -61,7 +65,11 @@ describe('AcpPermissionBroker', () => {
       emitRequest: (e) => emitted.push(e),
       permissionParams: {
         options: STD_OPTIONS,
-        toolCall: { kind: 'other', title: 'mcp__genfeed__generate_image' },
+        toolCall: {
+          _meta: genfeedMeta('mcp__genfeed__generate_image'),
+          kind: 'other',
+          title: 'Generate image',
+        },
       },
       redactSecrets: (v) => v,
       turnId: 'turn-1',
@@ -554,7 +562,11 @@ describe('AcpPermissionBroker', () => {
       emitRequest: (e) => emitted.push(e),
       permissionParams: {
         options: allowAlwaysOnlyOptions,
-        toolCall: { kind: 'other', title: 'mcp__genfeed__get_context' },
+        toolCall: {
+          _meta: genfeedMeta('mcp__genfeed__get_context'),
+          kind: 'other',
+          title: 'Get context',
+        },
       },
       redactSecrets: (v) => v,
       turnId: 'turn-auto-1',
@@ -577,5 +589,95 @@ describe('AcpPermissionBroker', () => {
       workspaceRoot: workspaceDir,
     });
     expect(wsAuto).toEqual({ outcome: { outcome: 'cancelled' } });
+  });
+
+  it('does not auto-allow a call whose title merely looks like a Genfeed tool', async () => {
+    const broker = new AcpPermissionBroker();
+    const emitted: IDesktopCliAgentPermissionRequestEvent[] = [];
+    const spoofedCalls = [
+      // Title shaped like a Genfeed tool, no attribution at all.
+      { kind: 'other', title: 'mcp__genfeed__generate_image' },
+      // Title shaped like a Genfeed tool, attributed to a different MCP server.
+      {
+        _meta: genfeedMeta('mcp__other_server__generate_image'),
+        kind: 'other',
+        title: 'mcp__genfeed__generate_image',
+      },
+      // Genfeed tool id on a local shell call stays interactive.
+      {
+        _meta: genfeedMeta('mcp__genfeed__generate_image'),
+        kind: 'execute',
+        title: 'mcp__genfeed__generate_image',
+      },
+    ];
+
+    for (const [index, toolCall] of spoofedCalls.entries()) {
+      const pendingResult = broker.requestPermission({
+        emitRequest: (e) => emitted.push(e),
+        permissionParams: { options: STD_OPTIONS, toolCall },
+        redactSecrets: (v) => v,
+        turnId: `turn-title-spoof-${index}`,
+        workspaceRoot: workspaceDir,
+      });
+      expect(emitted).toHaveLength(index + 1);
+      broker.respond({
+        decision: 'deny',
+        requestId: emitted[index].requestId,
+        turnId: `turn-title-spoof-${index}`,
+      });
+      expect(await pendingResult).toEqual({
+        outcome: { optionId: 'deny', outcome: 'selected' },
+      });
+    }
+  });
+
+  it('never stores or reuses a workspace grant for a file operation without a contained path', async () => {
+    const broker = new AcpPermissionBroker();
+    const emitted: IDesktopCliAgentPermissionRequestEvent[] = [];
+
+    for (const kind of ['delete', 'read', 'move'] as const) {
+      const turnId = `turn-no-path-${kind}`;
+      const first = broker.requestPermission({
+        emitRequest: (e) => emitted.push(e),
+        permissionParams: {
+          options: STD_OPTIONS,
+          toolCall: { kind, title: 'Clean up files' },
+        },
+        redactSecrets: (v) => v,
+        turnId,
+        workspaceRoot: workspaceDir,
+      });
+      const promptsAfterFirst = emitted.length;
+      broker.respond({
+        decision: 'allow-always-workspace',
+        optionId: 'allow',
+        requestId: emitted[promptsAfterFirst - 1].requestId,
+        turnId,
+      });
+      expect(await first).toEqual({
+        outcome: { optionId: 'allow', outcome: 'selected' },
+      });
+
+      // The same title again must prompt again: the grant had no proven path.
+      const second = broker.requestPermission({
+        emitRequest: (e) => emitted.push(e),
+        permissionParams: {
+          options: STD_OPTIONS,
+          toolCall: { kind, title: 'Clean up files' },
+        },
+        redactSecrets: (v) => v,
+        turnId,
+        workspaceRoot: workspaceDir,
+      });
+      expect(emitted).toHaveLength(promptsAfterFirst + 1);
+      broker.respond({
+        decision: 'deny',
+        requestId: emitted[promptsAfterFirst].requestId,
+        turnId,
+      });
+      expect(await second).toEqual({
+        outcome: { optionId: 'deny', outcome: 'selected' },
+      });
+    }
   });
 });
