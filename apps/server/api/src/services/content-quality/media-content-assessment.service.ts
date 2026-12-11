@@ -6,6 +6,7 @@ import type { OpenRouterNativeMediaInput } from '@api/services/integrations/open
 import { mediaContentAssessmentSchema } from '@genfeedai/contracts/api-types/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { readIngredientMediaUrl } from '@libs/media/media-url.util';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import { BrandVideoContextService } from './brand-video-context.service';
 import { readAssessmentMedia } from './media-assessment-bytes.util';
@@ -34,6 +35,7 @@ Give localized evidence and timestamps for defects when observable; use null tim
 Severe defects must be critical failures even when other aspects look good. Score only the assessed aspects; return null when no meaningful judgment is possible.
 This is an advisory perceptual judgment, not a calibrated approval or a deterministic signal measurement.`;
 
+@Traced()
 @Injectable()
 export class MediaContentAssessmentService {
   constructor(
