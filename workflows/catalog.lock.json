@@ -13,6 +13,10 @@
       "sha256": "4cd983f8ace5ce35fba6d7e8aaa194c54deaa6bf0c3d0fba1180e2fdc84c0b23"
     },
     {
+      "path": "camera-motion-test/workflow.json",
+      "sha256": "fc041c91ce645c51699a24ccbe508e88f0707c5351582d9fe32445cf6386bb1d"
+    },
+    {
       "path": "carousel-brand-titles/workflow.json",
       "sha256": "669a4dae2a14918a14b021b8844a95be710696cef3f6ac2258ed76b6d8c6b8a5"
     },
@@ -31,6 +35,10 @@
     {
       "path": "daily-trend-loop/workflow.json",
       "sha256": "58cda326f4cb7959ad69260624a64569e6395ccaf84eff45ae7ddde3e1a96e19"
+    },
+    {
+      "path": "fashion-camera-loop/workflow.json",
+      "sha256": "e3f3748c7e170d701dd74d5aaaf0ca612e86a4a01d78d2171042bb09b2f9286b"
     },
     {
       "path": "floor-plan-interior-preview/workflow.json",
@@ -74,7 +82,7 @@
     },
     {
       "path": "keyframe-contact-sheet/workflow.json",
-      "sha256": "dd455ec5b57de58e049c13c56e66055fd37f0516507513ffc28b1f0f4858ad23"
+      "sha256": "0af5a4109c3d7e95397922674d2b72889a3bf2faac9c328a60599d8b180a4a64"
     },
     {
       "path": "launch-kit/workflow.json",
@@ -174,7 +182,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "015b3e822e8e22e4a265f5f98d229a2b164ba5cc",
-  "sourceCommittedAt": "2026-12-11T17:25:14.000Z",
+  "sourceCommit": "8d2cd5d20e71b3e96ceba049a4f3aca6404a4060",
+  "sourceCommittedAt": "2026-12-11T23:05:05.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

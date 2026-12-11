@@ -1341,6 +1341,11 @@
     "saved": "In Ihren Inhaltsregeln gespeichert: {rule}",
     "failed": "Die Regel konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
   },
+  "reviewGate": {
+    "openFrame": "Bild {number} in voller Größe öffnen",
+    "fullSize": "In voller Größe anzeigen",
+    "description": "Workflow zur Prüfung und Freigabe anhalten."
+  },
   "selectionGroups": {
     "avatarProvider": "Avatar-Anbieter",
     "chooseAction": "Aktion wählen",

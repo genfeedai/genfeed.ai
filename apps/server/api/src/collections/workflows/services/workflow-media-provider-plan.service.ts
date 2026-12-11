@@ -540,6 +540,8 @@ export class WorkflowMediaProviderPlanService {
       objective: prompt,
       referenceIds: [],
       references: briefReferences,
+      resolution:
+        typeof params.resolution === 'string' ? params.resolution : undefined,
       seed: typeof params.seed === 'number' ? params.seed : undefined,
       surface: 'workflow',
       videoReferenceIds: videoReferenceAssetIds,

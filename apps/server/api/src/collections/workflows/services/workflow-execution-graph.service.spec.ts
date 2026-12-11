@@ -17,6 +17,37 @@ describe('WorkflowExecutionGraphService', () => {
     type: 'genfeedAction',
   };
 
+  it('delivers scalar workflow inputs stamped with the value handle to generation and review', () => {
+    const inputs = service.gatherInputs(
+      target,
+      [
+        {
+          id: 'subject',
+          source: 'photo',
+          sourceHandle: 'value',
+          target: target.id,
+          targetHandle: 'image',
+        },
+        {
+          id: 'text',
+          source: 'motion',
+          sourceHandle: 'value',
+          target: target.id,
+          targetHandle: 'caption',
+        },
+      ],
+      new Map([
+        ['photo', 'asset-1'],
+        ['motion', 'Hold the pose'],
+      ]),
+      new Map(),
+    );
+    expect(Object.fromEntries(inputs)).toEqual({
+      image: 'asset-1',
+      caption: 'Hold the pose',
+    });
+  });
+
   it('routes a source handle into a differently named target handle', () => {
     const edges: ExecutableEdge[] = [
       {

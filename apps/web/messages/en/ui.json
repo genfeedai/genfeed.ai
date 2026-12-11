@@ -1341,6 +1341,11 @@
     "saved": "Saved to your content rules: {rule}",
     "failed": "Could not save the rule. Please try again."
   },
+  "reviewGate": {
+    "openFrame": "Open frame {number} at full size",
+    "fullSize": "View full size",
+    "description": "Pause workflow for human review and approval before proceeding."
+  },
   "selectionGroups": {
     "avatarProvider": "Avatar provider",
     "chooseAction": "Choose action",

@@ -13,6 +13,7 @@ import {
   renderAnnotatedImage,
 } from '@api/collections/workflows/utils/annotation-image-render.util';
 import { buildCaptionBurnStyleFromConfig } from '@api/collections/workflows/utils/caption-burn-style.util';
+import { renderGridCells } from '@api/collections/workflows/utils/grid-image-render.util';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
@@ -68,6 +69,9 @@ export function toWorkflowStitchRequest(
     ...(params.providerData ? { providerData: params.providerData } : {}),
     ...(params.executionId ? { workflowExecutionId: params.executionId } : {}),
     settings: {
+      ...(params.easeToHold
+        ? { easeToHold: true, isMuteVideoAudio: true }
+        : {}),
       ...(params.isEndCardEnabled === false ? { isEndCardEnabled: false } : {}),
       transition: params.transition,
       ...(params.transitionDuration !== undefined
@@ -125,6 +129,7 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
 
   register(engine: WorkflowEngine): void {
     this.registerAnnotationExecutor(engine);
+    this.registerGridSplitExecutor(engine);
     this.registerAvatarVideoExecutor(engine);
     this.registerBrandCoverExecutor(engine);
     this.registerCaptionsExecutor(engine);
@@ -167,55 +172,104 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         files,
       );
 
-      const pending = await this.helper.createWorkflowOutputIngredient({
-        brandId,
-        category: IngredientCategory.IMAGE,
-        extension: MetadataExtension.PNG,
-        organizationId: context.organizationId,
-        parentIngredientId: source.id,
-        references: [source.id],
-        userId: context.userId,
-      });
-      try {
-        const uploaded = await files.uploadToS3(
-          pending.ingredientId,
-          'images',
-          {
-            contentType: 'image/png',
-            data: rendered.data,
-            type: FileInputType.BUFFER,
-          },
-        );
-        if (typeof uploaded.s3Key !== 'string' || !uploaded.s3Key) {
-          throw new Error('Annotated image upload returned no object key');
-        }
-        await this.helper.patchMetadata(
-          pending.metadataId,
-          new MetadataEntity({
-            height: rendered.height,
-            publicUrl: uploaded.publicUrl,
-            s3Key: uploaded.s3Key,
-            width: rendered.width,
-          }),
-        );
-        await this.helper.completeOutput(
-          pending.ingredientId,
-          context.organizationId,
-          { s3Key: uploaded.s3Key },
-        );
-        return {
-          id: pending.ingredientId,
-          image: this.helper.buildImageIngredientUrl(pending.ingredientId),
-          status: IngredientStatus.GENERATED,
-        };
-      } catch (error) {
-        await this.helper.failOutput(
-          pending.ingredientId,
-          context.organizationId,
-        );
-        throw error;
-      }
+      return this.saveWorkflowImage(
+        files,
+        context,
+        source,
+        rendered,
+        MetadataExtension.PNG,
+        'image/png',
+      );
     });
+  }
+
+  private registerGridSplitExecutor(engine: WorkflowEngine): void {
+    const files = this.filesClientService;
+    if (!files) return;
+    engine.registerExecutor('imageGridSplit', async (node, inputs, context) => {
+      const source = await this.helper.requireMediaAsset(
+        inputs.get('image') ?? node.config.image,
+        context.organizationId,
+        [IngredientCategory.IMAGE, IngredientCategory.AVATAR],
+      );
+      if (node.config.brandId && node.config.brandId !== source.brandId)
+        throw new Error('Grid brand must match the source image');
+      const bytes = await readStreamCapped(
+        await files.getFileFromS3(source.storageKey, source.storageType),
+        ANNOTATION_SOURCE_MAX_BYTES,
+      );
+      const images: string[] = [];
+      for await (const cell of renderGridCells(files, bytes, node.config)) {
+        const saved = await this.saveWorkflowImage(
+          files,
+          context,
+          source,
+          cell.output,
+          cell.extension,
+          cell.contentType,
+        );
+        images.push(saved.image);
+      }
+      return {
+        images,
+        ...Object.fromEntries(images.map((url, i) => [`frame${i + 1}`, url])),
+      };
+    });
+  }
+
+  private async saveWorkflowImage(
+    files: FilesClientService,
+    context: { organizationId: string; userId: string },
+    source: { id: string; brandId: string },
+    rendered: { data: Buffer; height: number; width: number },
+    extension: MetadataExtension,
+    contentType: string,
+  ) {
+    const brandId = source.brandId;
+    const pending = await this.helper.createWorkflowOutputIngredient({
+      brandId,
+      category: IngredientCategory.IMAGE,
+      extension,
+      organizationId: context.organizationId,
+      parentIngredientId: source.id,
+      references: [source.id],
+      userId: context.userId,
+    });
+    try {
+      const uploaded = await files.uploadToS3(pending.ingredientId, 'images', {
+        contentType,
+        data: rendered.data,
+        type: FileInputType.BUFFER,
+      });
+      if (typeof uploaded.s3Key !== 'string' || !uploaded.s3Key) {
+        throw new Error('Workflow image upload returned no object key');
+      }
+      await this.helper.patchMetadata(
+        pending.metadataId,
+        new MetadataEntity({
+          height: rendered.height,
+          publicUrl: uploaded.publicUrl,
+          s3Key: uploaded.s3Key,
+          width: rendered.width,
+        }),
+      );
+      await this.helper.completeOutput(
+        pending.ingredientId,
+        context.organizationId,
+        { s3Key: uploaded.s3Key },
+      );
+      return {
+        id: pending.ingredientId,
+        image: this.helper.buildImageIngredientUrl(pending.ingredientId),
+        status: IngredientStatus.GENERATED,
+      };
+    } catch (error) {
+      await this.helper.failOutput(
+        pending.ingredientId,
+        context.organizationId,
+      );
+      throw error;
+    }
   }
 
   private registerDirectMediaInputExecutors(engine: WorkflowEngine): void {

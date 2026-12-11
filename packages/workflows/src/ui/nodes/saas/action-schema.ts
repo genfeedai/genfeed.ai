@@ -336,13 +336,18 @@ export function actionSchemaHandles(
 
 export function createActionVisualDefinition(
   action: GenfeedActionDefinition,
+  parameters: Record<string, unknown> = {},
 ): VisualNodeDefinition {
+  const outputs = schemaToHandles(action.outputSchema, 'output');
+  const gridSize =
+    Number(parameters.gridRows ?? 3) * Number(parameters.gridCols ?? 3);
   return {
     category: action.workflowCategory ?? 'processing',
     icon: action.workflowIcon ?? 'Workflow',
     inputs: schemaToHandles(action.inputSchema, 'input'),
     label: action.label,
-    outputs: schemaToHandles(action.outputSchema, 'output'),
+    outputs:
+      action.id === 'imageGridSplit' ? outputs.slice(0, 1 + gridSize) : outputs,
   };
 }
 

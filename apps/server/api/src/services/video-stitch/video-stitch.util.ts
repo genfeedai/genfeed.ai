@@ -121,6 +121,7 @@ export function validateVideoStitchRequest(request: VideoStitchRequest): void {
     );
   }
   for (const field of [
+    'easeToHold',
     'isBeatSyncEnabled',
     'isCaptionsEnabled',
     'isEndCardEnabled',
@@ -254,6 +255,7 @@ export function buildVideoStitchJobParams(
 
   return {
     isPersistedOutputOnly: true,
+    ...(settings.easeToHold ? { easeToHold: true } : {}),
     sourceIds: plan.clipIds,
     sourceStorageKeys: plan.sourceStorageKeys,
     transition,

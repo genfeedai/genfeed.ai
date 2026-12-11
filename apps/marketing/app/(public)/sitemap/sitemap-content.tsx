@@ -35,6 +35,7 @@ export const SITE_DIRECTORY: readonly DirectorySection[] = [
     links: [
       { href: '/products', label: 'All products' },
       { href: '/models', label: 'Models' },
+      { href: '/workflows/fashion-camera-loop', label: 'Fashion Camera Loop' },
       ...(hasPresetPages() ? [{ href: '/presets', label: 'Presets' }] : []),
       { href: '/calendar', label: 'Calendar' },
       { href: '/research', label: 'Research' },

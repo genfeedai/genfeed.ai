@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream';
 import type { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-processing-executor-registrar.service';
+import type { ImageProcessOutputRequest } from '@genfeedai/contracts/api-types/contracts/image-process.contract';
 import {
   createExecutableActionNode,
   WorkflowEngine,
@@ -87,12 +88,29 @@ async function harness(options: { isUploadFailing?: boolean } = {}) {
     processImage: async (
       input: Buffer,
       request: {
-        outputs: Array<{ steps: Array<{ inputBase64?: string; op: string }> }>;
+        outputs: ImageProcessOutputRequest[];
       },
     ) => {
       const { format, height, orientation, width } =
         await sharp(input).metadata();
       const metadata = { format, height, orientation, width };
+      if (request.outputs[0]?.steps.some((step) => step.op === 'extract')) {
+        return {
+          metadata,
+          decoder: 'test',
+          outputs: await Promise.all(
+            request.outputs.map(async (output) => {
+              const crop = output.steps.find((step) => step.op === 'extract');
+              if (!crop) throw new Error('Missing crop');
+              const { data, info } = await sharp(input)
+                .extract(crop)
+                .png()
+                .toBuffer({ resolveWithObject: true });
+              return { ...info, data };
+            }),
+          ),
+        };
+      }
       const overlay = request.outputs[0]?.steps.find(
         (step) => step.op === 'compositeSvg',
       );
@@ -150,9 +168,44 @@ async function harness(options: { isUploadFailing?: boolean } = {}) {
       inputs,
       runContext,
     );
-  return { outputs, run, uploads };
+  const split = (brandId = 'brand-1', organizationId = 'org-1') =>
+    executor?.(
+      createExecutableActionNode({
+        actionId: 'imageGridSplit',
+        id: 'split',
+        label: 'Split',
+        parameters: { brandId, gridRows: 3, gridCols: 3, borderInset: 2 },
+      }),
+      new Map([['image', 'image-1']]),
+      { ...context, organizationId },
+    );
+  return { outputs, run, uploads, split };
 }
 
+describe('grid split executor', () => {
+  it('saves generated Library images and exposes the same ids by number and list', async () => {
+    const { outputs, uploads, split } = await harness();
+    const images = Array.from(
+      { length: 9 },
+      (_, i) => `https://cdn/images/out-${i + 1}`,
+    );
+    expect(await split()).toEqual({
+      images,
+      ...Object.fromEntries(images.map((image, i) => [`frame${i + 1}`, image])),
+    });
+    expect(outputs.filter((o) => o.status === 'generated')).toHaveLength(9);
+    expect(await sharp(uploads[0]).metadata()).toMatchObject({
+      width: 63,
+      height: 29,
+    });
+  });
+  it('rejects a foreign sheet without saving frames', async () => {
+    const { outputs, split } = await harness();
+    await expect(split('brand-2')).rejects.toThrow('brand must match');
+    await expect(split('brand-1', 'org-2')).rejects.toThrow('not found');
+    expect(outputs).toEqual([]);
+  });
+});
 describe('annotation executor', () => {
   it('stores the annotated image as a new generated image of the same size', async () => {
     const { outputs, run, uploads } = await harness();

@@ -171,7 +171,7 @@
     "apps/web/src/features/workflows/components/ExecutionPanel.tsx": 13,
     "apps/web/src/features/workflows/components/ui/media/MediaPreview.tsx": 3,
     "apps/web/src/features/workflows/components/WorkflowRunPanel.tsx": 5,
-    "apps/web/src/features/workflows/nodes/automation/ReviewGateNode.tsx": 23,
+    "apps/web/src/features/workflows/nodes/automation/ReviewGateNode.tsx": 22,
     "apps/web/src/features/workflows/nodes/input/CloudImageInputNode.tsx": 15,
     "apps/web/src/features/workflows/nodes/input/CloudVideoInputNode.tsx": 14,
     "apps/web/src/features/workflows/nodes/input/UrlInputSection.tsx": 5,

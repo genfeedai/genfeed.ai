@@ -24,7 +24,10 @@ export function resolveWorkflowNodeDefinition(
   if (actionId && !action) return undefined;
 
   const definition = action
-    ? createActionVisualDefinition(action)
+    ? createActionVisualDefinition(
+        action,
+        isRecord(data.parameters) ? data.parameters : {},
+      )
     : (override ??
       (Object.hasOwn(NODE_DEFINITIONS, nodeType)
         ? NODE_DEFINITIONS[nodeType as NodeType]

@@ -1,0 +1,292 @@
+{
+  "key": "camera-motion-test",
+  "label": "Camera Motion Test",
+  "category": "generation",
+  "icon": "video",
+  "description": "Try just two connected camera moves with three Library stills. Review the stills and cost before generating two silent 3-second clips. Both clips share the middle still. Inspect the join before budgeting for a longer edit.",
+  "inputVariables": [
+    {
+      "key": "still1",
+      "label": "Opening still",
+      "type": "image",
+      "required": true
+    },
+    {
+      "key": "still2",
+      "label": "Shared still",
+      "type": "image",
+      "required": true
+    },
+    {
+      "key": "still3",
+      "label": "Closing still",
+      "type": "image",
+      "required": true
+    },
+    {
+      "key": "motionPrompt",
+      "label": "Camera direction",
+      "type": "text",
+      "required": false,
+      "defaultValue": "Move the camera smoothly between these exact views. Keep the subject nearly motionless in the same pose. Preserve the face, clothing and light. Start at rest, ease to a stop on the exact end still and hold. No cuts, zoom jumps or morphing."
+    }
+  ],
+  "nodes": [
+    {
+      "id": "motion",
+      "type": "workflowInput",
+      "position": {
+        "x": 1050,
+        "y": 560
+      },
+      "data": {
+        "label": "Camera direction",
+        "config": {
+          "inputName": "motionPrompt",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "Move the camera smoothly between these exact views. Keep the subject nearly motionless in the same pose. Preserve the face, clothing and light. Start at rest, ease to a stop on the exact end still and hold. No cuts, zoom jumps or morphing."
+        }
+      }
+    },
+    {
+      "id": "review-frames",
+      "type": "reviewGate",
+      "position": {
+        "x": 1400,
+        "y": 75
+      },
+      "data": {
+        "label": "Review three stills and approve two paid clips and the edit",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "move-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1750,
+        "y": 0
+      },
+      "data": {
+        "label": "Camera move 1",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4.0",
+            "duration": 3,
+            "resolution": "720p",
+            "aspectRatio": "16:9"
+          }
+        }
+      }
+    },
+    {
+      "id": "move-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1750,
+        "y": 220
+      },
+      "data": {
+        "label": "Camera move 2",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4.0",
+            "duration": 3,
+            "resolution": "720p",
+            "aspectRatio": "16:9"
+          }
+        }
+      }
+    },
+    {
+      "id": "preview",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2100,
+        "y": 75
+      },
+      "data": {
+        "label": "First two moves",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "isEndCardEnabled": false,
+            "easeToHold": true
+          }
+        }
+      }
+    },
+    {
+      "id": "output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2800,
+        "y": 75
+      },
+      "data": {
+        "label": "Inspect the shared frame",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        }
+      }
+    },
+    {
+      "id": "still1",
+      "type": "workflowInput",
+      "position": {
+        "x": 1050,
+        "y": 0
+      },
+      "data": {
+        "label": "Opening still",
+        "config": {
+          "inputName": "still1",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "still2",
+      "type": "workflowInput",
+      "position": {
+        "x": 1050,
+        "y": 165
+      },
+      "data": {
+        "label": "Shared still",
+        "config": {
+          "inputName": "still2",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "still3",
+      "type": "workflowInput",
+      "position": {
+        "x": 1050,
+        "y": 330
+      },
+      "data": {
+        "label": "Closing still",
+        "config": {
+          "inputName": "still3",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-motion-review-frames-caption",
+      "source": "motion",
+      "target": "review-frames",
+      "targetHandle": "caption",
+      "sourceHandle": "value"
+    },
+    {
+      "id": "e-move-1-preview-video-1",
+      "source": "move-1",
+      "target": "preview",
+      "targetHandle": "videos",
+      "sourceHandle": "videoUrl"
+    },
+    {
+      "id": "e-move-2-preview-video-2",
+      "source": "move-2",
+      "target": "preview",
+      "targetHandle": "videos",
+      "sourceHandle": "videoUrl"
+    },
+    {
+      "id": "e-still1-review-frames-media",
+      "source": "still1",
+      "sourceHandle": "value",
+      "target": "review-frames",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-still1-move-1-image",
+      "source": "still1",
+      "sourceHandle": "value",
+      "target": "move-1",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-still2-review-frames-media",
+      "source": "still2",
+      "sourceHandle": "value",
+      "target": "review-frames",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-still2-move-2-image",
+      "source": "still2",
+      "sourceHandle": "value",
+      "target": "move-2",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-still2-move-1-lastFrame",
+      "source": "still2",
+      "sourceHandle": "value",
+      "target": "move-1",
+      "targetHandle": "lastFrame"
+    },
+    {
+      "id": "e-still3-review-frames-media",
+      "source": "still3",
+      "sourceHandle": "value",
+      "target": "review-frames",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-still3-move-2-lastFrame",
+      "source": "still3",
+      "sourceHandle": "value",
+      "target": "move-2",
+      "targetHandle": "lastFrame"
+    },
+    {
+      "id": "e-review-frames-move-1-prompt",
+      "source": "review-frames",
+      "sourceHandle": "caption",
+      "target": "move-1",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-review-frames-move-2-prompt",
+      "source": "review-frames",
+      "sourceHandle": "caption",
+      "target": "move-2",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-preview-output-video",
+      "source": "preview",
+      "sourceHandle": "videoUrl",
+      "target": "output",
+      "targetHandle": "video"
+    }
+  ],
+  "isScheduleEnabled": false
+}

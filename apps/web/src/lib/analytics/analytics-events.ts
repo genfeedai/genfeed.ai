@@ -59,6 +59,7 @@ export const ANALYTICS_EVENTS = {
   SIGNUP_STARTED: 'signup_started',
   STUDIO_EDITOR_OPENED: 'studio_editor_opened',
   UI_ACTION_CLICKED: 'ui_action_clicked',
+  WORKFLOW_TEMPLATE_OPENED: 'workflow_template_opened',
   WORKFLOW_RUN_COMPLETED: 'workflow_run_completed',
   WORKFLOW_RUN_STARTED: 'workflow_run_started',
 } as const;
@@ -302,6 +303,11 @@ export interface AnalyticsEventProperties {
     readonly action: string;
     /** Product app slug the click happened in. */
     readonly app: string;
+  };
+  [ANALYTICS_EVENTS.WORKFLOW_TEMPLATE_OPENED]: {
+    campaign: 'fashion-camera-loop';
+    template: import('@genfeedai/contracts/constants/camera-workflow.constant').CameraWorkflow;
+    source: import('@genfeedai/contracts/constants/camera-workflow.constant').CameraSource;
   };
   [ANALYTICS_EVENTS.WORKFLOW_RUN_STARTED]: {
     readonly workflowType: WorkflowRunType;

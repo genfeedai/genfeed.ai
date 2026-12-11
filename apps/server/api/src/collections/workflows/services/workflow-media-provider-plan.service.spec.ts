@@ -312,6 +312,30 @@ describe('WorkflowMediaProviderPlanService internal media URLs (#6037)', () => {
     expect(ingredientIds).toEqual(['avatar-1', 'avatar-2']);
   });
 
+  it('prepares the camera test with the exact two stills, three seconds and the selected resolution', async () => {
+    const { service } = fixture();
+    const prepared = await service.prepareNode(
+      node('videoGen', {
+        brandId: 'brand-1',
+        model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+        duration: 3,
+        resolution: '720p',
+      }),
+      new Map([
+        ['prompt', 'Arc smoothly and hold'],
+        ['image', 'https://api.test/images/one'],
+        ['lastFrame', 'https://api.test/images/two'],
+      ]),
+      context,
+    );
+    expect(prepared.input).toMatchObject({
+      start_image: 'https://api.test/images/one',
+      end_image: 'https://api.test/images/two',
+      duration: 3,
+      resolution: '720p',
+    });
+  });
+
   it('rejects a lastFrame edge into a model with no end-frame input before any side effect', async () => {
     const { f } = withHelper(true);
 

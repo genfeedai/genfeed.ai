@@ -325,6 +325,22 @@ describe('PostSignupPage behavior', () => {
     });
   });
 
+  it('opens the camera workflow for returning members without reporting a new signup or taking a redirect from the link', async () => {
+    searchParamsState.value = new URLSearchParams(
+      'template=fashion-camera-loop&utm_source=shop&redirect_url=https://outside.invalid&brandId=other',
+    );
+    currentUserState.currentUser = {
+      ...currentUserState.currentUser,
+      isOnboardingCompleted: true,
+    } as typeof currentUserState.currentUser;
+    render(<PostSignupPage />);
+    await waitFor(() =>
+      expect(locationState.href).toBe(
+        '/automation/workflows/templates?template=fashion-camera-loop&utm_campaign=fashion-camera-loop&utm_source=shop&utm_medium=referral&utm_content=fashion-camera-loop',
+      ),
+    );
+    expect(createCheckoutSessionMock).not.toHaveBeenCalled();
+  });
   it('routes Community signups directly to the onboarding page and clears stale plan handoff', async () => {
     localStorage.setItem(ONBOARDING_STORAGE_KEYS.selectedPlan, 'price_123');
     localStorage.setItem(ONBOARDING_STORAGE_KEYS.brandDomain, 'acme.co');

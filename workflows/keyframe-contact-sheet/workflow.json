@@ -3,7 +3,7 @@
   "label": "Keyframe Contact Sheet",
   "category": "generation",
   "icon": "image",
-  "description": "Turns one subject photo and a shoot brief into a 3x3 contact sheet of nine keyframes: one action seen from nine camera placements, same set, light and outfit. Check hands, prop scale and screen direction, then cut the sheet into nine frames (inset crop, no borders). Each frame can start or end a clip on a video model that accepts an end frame.",
+  "description": "Make a 3×3 sheet from a subject photo. Review the composition and approve to save nine individual frames in reading order, with a small inset to trim the edges.",
   "inputVariables": [
     {
       "key": "subjectImage",
@@ -78,7 +78,7 @@
       "type": "genfeedAction",
       "position": {
         "x": 700,
-        "y": 75
+        "y": -160
       },
       "data": {
         "label": "Contact sheet",
@@ -86,6 +86,63 @@
           "actionId": "workflow.collect-output",
           "parameters": {
             "outputName": "image"
+          }
+        }
+      }
+    },
+    {
+      "id": "review-sheet",
+      "type": "reviewGate",
+      "position": {
+        "x": 700,
+        "y": 75
+      },
+      "data": {
+        "label": "Check the nine views, pose, face and grid before splitting",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "frames",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1050,
+        "y": 75
+      },
+      "data": {
+        "label": "Split into nine Library stills",
+        "config": {
+          "actionId": "imageGridSplit",
+          "parameters": {
+            "gridRows": 3,
+            "gridCols": 3,
+            "borderInset": 2,
+            "outputFormat": "png"
+          }
+        }
+      }
+    },
+    {
+      "id": "output-frames",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1400,
+        "y": 75
+      },
+      "data": {
+        "label": "Nine stills",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "frames"
           }
         }
       }
@@ -112,6 +169,27 @@
       "target": "output-sheet",
       "sourceHandle": "imageUrl",
       "targetHandle": "image"
+    },
+    {
+      "id": "e-sheet-review-sheet-media",
+      "source": "sheet",
+      "target": "review-sheet",
+      "targetHandle": "media",
+      "sourceHandle": "imageUrl"
+    },
+    {
+      "id": "e-review-sheet-frames-image",
+      "source": "review-sheet",
+      "target": "frames",
+      "targetHandle": "image",
+      "sourceHandle": "media"
+    },
+    {
+      "id": "e-frames-output-frames-images",
+      "source": "frames",
+      "target": "output-frames",
+      "targetHandle": "images",
+      "sourceHandle": "images"
     }
   ]
 }

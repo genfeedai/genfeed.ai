@@ -124,6 +124,13 @@ export default function PresetsContent({
         title="Presets"
       >
         <div className="container mx-auto px-6 pb-16 md:pb-32">
+          <Link
+            className="mb-12 inline-flex items-center gap-2 underline underline-offset-4"
+            href="/workflows/fashion-camera-loop"
+          >
+            Explore the Fashion Camera Loop workflow{' '}
+            <ArrowRight className="size-4" />
+          </Link>
           <div className="space-y-24">
             {PRESET_GROUPS.map((group) => {
               const groupPages = getPresetPagesInGroup(group.id, pages);

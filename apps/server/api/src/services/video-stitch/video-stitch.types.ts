@@ -113,6 +113,8 @@ export interface VideoStitchJobParams {
   sourceStorageKeys: string[];
   transition: string;
   transitionDuration?: number;
+  /** Silent cuts with a deceleration and short endpoint hold. */
+  easeToHold?: boolean;
   width?: number;
   [key: string]: unknown;
 }
