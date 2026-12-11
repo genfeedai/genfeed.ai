@@ -6,15 +6,25 @@ import { runImageGenerationBrief } from '@api/services/generation-brief';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { LeonardoAIService } from '@api/services/integrations/leonardoai/services/leonardoai.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/replicate/flux-2-klein.builder';
 import type {
   GeneratedContent,
   SkillExecutionContext,
   SkillHandler,
 } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
 import { ByokProvider, ImageTaskModel } from '@genfeedai/contracts';
+import {
+  isFlux2KleinAspectRatio,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import type { ByokResolutionResult } from '@genfeedai/contracts/interfaces';
+import { calculateAspectRatio } from '@genfeedai/helpers';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
+
+/** Replicate model a fal.ai capacity failure falls back to: the cheapest current FLUX. */
+const REPLICATE_FALLBACK_IMAGE_MODEL =
+  MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
 
 const PROVIDER_CAPACITY_ERROR_PATTERN =
   /unavailable|high demand|capacity|rate limit|too many requests/i;
@@ -200,20 +210,22 @@ export class ImageGenerationHandler implements SkillHandler {
             ByokProvider.REPLICATE,
           );
 
-        const input = {
-          prompt: compiledPrompt,
-          resolution: `${width}:${height}`,
-        };
+        const aspectRatio = calculateAspectRatio(width, height);
+        const input = buildFlux2KleinInput(
+          compiledPrompt,
+          [],
+          isFlux2KleinAspectRatio(aspectRatio) ? aspectRatio : undefined,
+        );
 
         imageUrl =
           repProvider.source === 'managed'
             ? await this.generateManagedImage(repProvider, {
                 input,
-                model: 'black-forest-labs/flux-schnell',
+                model: REPLICATE_FALLBACK_IMAGE_MODEL,
                 provider: ManagedInferenceProvider.REPLICATE,
               })
             : await this.replicateService.runModel(
-                'black-forest-labs/flux-schnell',
+                REPLICATE_FALLBACK_IMAGE_MODEL,
                 input,
                 repProvider.apiKey,
               );
