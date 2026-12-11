@@ -13,6 +13,7 @@ export const modelSchema: z.ZodType<Partial<IModel>> = z.object({
   key: z.enum(Object.values(MODEL_KEYS) as [string, ...string[]]),
   label: z.string().min(1, 'Label is required'),
   provider: z.nativeEnum(ModelProvider),
+  recommendedFor: z.array(z.string()).optional(),
 });
 
 export type ModelSchema = z.infer<typeof modelSchema>;

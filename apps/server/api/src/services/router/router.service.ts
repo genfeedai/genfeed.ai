@@ -10,6 +10,9 @@ import type {
   ModelSelectionOptions,
   PromptAnalysis,
 } from '@api/services/router/interfaces/router.interfaces';
+import { resolveModelStrengths } from '@api/services/router/model-strengths.util';
+import { analyzePrompt } from '@api/services/router/prompt-analysis.util';
+import { GENERAL_PROMPT_FIT } from '@api/services/router/prompt-fit.service';
 import {
   PRICING_PROFILE_CACHE_MAX_ENTRIES,
   type RouterCache,
@@ -17,6 +20,11 @@ import {
   USABLE_MODELS_CACHE_MAX_ENTRIES,
   writeRouterCache,
 } from '@api/services/router/router-cache.util';
+import {
+  NO_OUTCOMES,
+  type OutcomeAdjustments,
+  RoutingSignalsService,
+} from '@api/services/router/routing-signals.service';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
   DEFAULT_CONTEXT_EMBEDDING_MODEL,
@@ -31,20 +39,9 @@ import { Traced } from '@libs/tracing/traced';
 import {
   ForbiddenException,
   Injectable,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
-
-const HIGH_QUALITY_PROMPT_PATTERN =
-  /professional|high quality|detailed|intricate|complex|photorealistic|ultra|4k|hd/;
-const SPEED_PROMPT_PATTERN = /quick|fast|simple|draft|rapid|immediate/;
-const ARTISTIC_STYLE_PROMPT_PATTERN =
-  /anime|cartoon|oil painting|watercolor|sketch|artistic|stylized|illustration/;
-const CINEMATIC_PROMPT_PATTERN = /cinematic|movie|film/;
-const PHOTO_PROMPT_PATTERN = /photo|photograph|realistic/;
-const LANDSCAPE_PROMPT_PATTERN = /landscape|nature|outdoor/;
-const PORTRAIT_PROMPT_PATTERN = /portrait|person|face/;
-const CREATIVE_PROMPT_PATTERN = /artistic|creative|abstract/;
-const WHITESPACE_RUN_PATTERN = /\s+/;
 
 type BillablePricingProfileResult = Awaited<
   ReturnType<ModelsService['findBillablePricingProfile']>
@@ -101,6 +98,12 @@ export class RouterService {
       ModelCategory.AVATAR,
     ]);
 
+  /** Bonus when a prompt-fit classifier names a strength the model has. */
+  private static readonly FIT_STRENGTH_SCORE = 20;
+
+  /** Bonus when a keyword guess names a strength the model has. */
+  private static readonly KEYWORD_STRENGTH_SCORE = 10;
+
   /** Cheaper wins the tiebreak between two models of equal quality. */
   private static readonly COST_TIER_RANKS: Record<string, number> = {
     high: 1,
@@ -116,6 +119,7 @@ export class RouterService {
     private readonly logger: LoggerService,
     private readonly modelsService: ModelsService,
     private readonly orgSettingsService: OrganizationSettingsService,
+    @Optional() private readonly routingSignals?: RoutingSignalsService,
   ) {}
 
   /** Clears cached active model lists and billable pricing profiles. */
@@ -434,6 +438,7 @@ export class RouterService {
     model: ModelDocument,
     analysis: PromptAnalysis,
     options: ModelSelectionOptions,
+    outcomes: OutcomeAdjustments = NO_OUTCOMES,
   ): number {
     let score = 0;
     const { prioritize = 'balanced' } = options;
@@ -454,6 +459,7 @@ export class RouterService {
     score += this.scoreDimensions(model, options);
     score += this.scoreFeatures(model, options);
     score += this.scoreComplexity(model, analysis);
+    score += outcomes.get(String(model.key)) ?? 0;
     // Default/highlighted badges must not override Lowest Cost — those flags
     // currently mark quality-biased platform defaults (e.g. nano-banana), not
     // the cheapest row.
@@ -569,23 +575,30 @@ export class RouterService {
     return score;
   }
 
+  /**
+   * What the prompt asks for against what the model is strong at. A strength
+   * the classifier named counts double a keyword guess: it read the whole
+   * prompt rather than matching words in it.
+   */
   private scoreKeywordMatch(
     model: ModelDocument,
     analysis: PromptAnalysis,
   ): number {
-    const recommendedFor = model.recommendedFor || [];
+    const strengths = resolveModelStrengths(model);
+    const featureScore = analysis.fit
+      ? RouterService.FIT_STRENGTH_SCORE
+      : RouterService.KEYWORD_STRENGTH_SCORE;
     let score = 0;
 
-    // Features match (10 points each)
     for (const feature of analysis.detectedFeatures) {
-      if (recommendedFor.includes(feature)) {
-        score += 10;
+      if (strengths.includes(feature)) {
+        score += featureScore;
       }
     }
 
     // Keywords match (5 points each)
     for (const keyword of analysis.keywords) {
-      if (recommendedFor.includes(keyword)) {
+      if (strengths.includes(keyword)) {
         score += 5;
       }
     }
@@ -673,62 +686,11 @@ export class RouterService {
     return score;
   }
 
-  private analyzePrompt(prompt: string): PromptAnalysis {
-    const lowerPrompt = prompt.toLowerCase();
-
-    const hasQualityIndicators = HIGH_QUALITY_PROMPT_PATTERN.test(lowerPrompt);
-
-    const hasSpeedIndicators = SPEED_PROMPT_PATTERN.test(lowerPrompt);
-
-    // Style indicators
-    const hasSpecificStyle = ARTISTIC_STYLE_PROMPT_PATTERN.test(lowerPrompt);
-
-    const detectedFeatures: string[] = [];
-    if (CINEMATIC_PROMPT_PATTERN.test(lowerPrompt)) {
-      detectedFeatures.push('cinematic');
-    }
-    if (PHOTO_PROMPT_PATTERN.test(lowerPrompt)) {
-      detectedFeatures.push('photorealistic');
-    }
-    if (LANDSCAPE_PROMPT_PATTERN.test(lowerPrompt)) {
-      detectedFeatures.push('landscape');
-    }
-    if (PORTRAIT_PROMPT_PATTERN.test(lowerPrompt)) {
-      detectedFeatures.push('portrait');
-    }
-    if (CREATIVE_PROMPT_PATTERN.test(lowerPrompt)) {
-      detectedFeatures.push('artistic');
-    }
-
-    // Complexity assessment
-    let complexity: 'simple' | 'medium' | 'complex' = 'medium';
-    if (prompt.length < 50 && !hasQualityIndicators) {
-      complexity = 'simple';
-    } else if (
-      prompt.length > 200 ||
-      hasQualityIndicators ||
-      detectedFeatures.length > 3
-    ) {
-      complexity = 'complex';
-    }
-
-    return {
-      complexity,
-      detectedFeatures,
-      estimatedLength: prompt.length,
-      hasQualityIndicators,
-      hasSpecificStyle,
-      hasSpeedIndicators,
-      keywords: lowerPrompt
-        .split(WHITESPACE_RUN_PATTERN)
-        .filter((w) => w.length > 3),
-    };
-  }
-
   private selectBestModel(
     models: ModelDocument[],
     options: ModelSelectionOptions,
     analysis: PromptAnalysis,
+    outcomes: OutcomeAdjustments,
   ): ModelDocument | null {
     if (models.length === 0) {
       return null;
@@ -736,7 +698,7 @@ export class RouterService {
 
     const scoredModels = models.map((model) => ({
       model,
-      score: this.scoreModel(model, analysis, options),
+      score: this.scoreModel(model, analysis, options, outcomes),
     }));
 
     scoredModels.sort((a, b) => b.score - a.score);
@@ -761,6 +723,7 @@ export class RouterService {
     models: ModelDocument[],
     options: ModelSelectionOptions,
     analysis: PromptAnalysis,
+    outcomes: OutcomeAdjustments,
   ): Array<{ model: string; reason: string; score: number }> {
     const otherModels = models.filter((m) => m.key !== selectedModelKey);
 
@@ -771,8 +734,16 @@ export class RouterService {
         return [];
       }
 
-      const score = this.scoreModel(model, analysis, options);
+      const score = this.scoreModel(model, analysis, options, outcomes);
       const reasons: string[] = [];
+
+      if (
+        analysis.fit &&
+        analysis.fit.label !== GENERAL_PROMPT_FIT &&
+        resolveModelStrengths(model).includes(analysis.fit.label)
+      ) {
+        reasons.push(`strong at ${analysis.fit.label}`);
+      }
 
       if (model.speedTier === 'fast') {
         reasons.push('faster generation');
@@ -811,7 +782,9 @@ export class RouterService {
         promptLength: options.prompt.length,
       });
 
-      const analysis = this.analyzePrompt(options.prompt);
+      const { analysis, outcomes } = this.routingSignals
+        ? await this.routingSignals.read(options)
+        : { analysis: analyzePrompt(options.prompt), outcomes: NO_OUTCOMES };
 
       const enabledModels = await this.restrictToEnabledModels(
         await this.getUsableModels(options.category, options.organizationId),
@@ -847,7 +820,12 @@ export class RouterService {
         );
       }
 
-      const selectedModel = this.selectBestModel(models, options, analysis);
+      const selectedModel = this.selectBestModel(
+        models,
+        options,
+        analysis,
+        outcomes,
+      );
 
       if (!selectedModel) {
         throw new NotFoundException(
@@ -865,6 +843,7 @@ export class RouterService {
         models,
         options,
         analysis,
+        outcomes,
       );
 
       const recommendation: ModelRecommendation = {
@@ -921,6 +900,13 @@ export class RouterService {
     }
 
     // Analysis-based reasons
+    if (analysis.fit && analysis.fit.label !== GENERAL_PROMPT_FIT) {
+      reasons.push(`prompt reads as ${analysis.fit.label}`);
+      if (resolveModelStrengths(model).includes(analysis.fit.label)) {
+        reasons.push(`strong at ${analysis.fit.label}`);
+      }
+    }
+
     if (analysis.hasQualityIndicators) {
       reasons.push('high-quality prompt detected');
     }
@@ -929,7 +915,7 @@ export class RouterService {
       reasons.push('complex scene description');
     }
 
-    if (analysis.detectedFeatures.length > 0) {
+    if (!analysis.fit && analysis.detectedFeatures.length > 0) {
       reasons.push(
         `supports ${analysis.detectedFeatures.slice(0, 2).join(', ')}`,
       );
