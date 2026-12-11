@@ -28,6 +28,7 @@ import {
 } from '@ui/primitives/table';
 import { Heading } from '@ui/typography/heading';
 import { useMemo, useState } from 'react';
+import { groupRowsByProvider } from './model-provider-groups';
 
 const TRAILING_ZERO_PATTERN = /0$/;
 const WORD_SEPARATOR_PATTERN = /[-_]/;
@@ -139,10 +140,10 @@ export default function ModelPricingExplorer({
     () => variantOptions[variantOptions.length - 1]?.value ?? 'all',
   );
   const [rangeDays, setRangeDays] = useState<number>(30);
-  const [selectedProviderId, setSelectedProviderId] = useState<string>(
+  const [selectedProvider, setSelectedProvider] = useState<string>(
     () =>
-      model.providers.find((offer) => offer.isCheapest)?.id ??
-      model.providers[0]?.id ??
+      model.providers.find((offer) => offer.isCheapest)?.provider ??
+      model.providers[0]?.provider ??
       '',
   );
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
@@ -165,6 +166,36 @@ export default function ModelPricingExplorer({
       };
     });
   }, [model.providers, selectedVariant]);
+
+  const providerGroups = useMemo(
+    () =>
+      groupRowsByProvider(providerRows).map((group) => {
+        const liveRows = group.rows.filter((row) => row.offer.isActive);
+        const pricedRows = (liveRows.length > 0 ? liveRows : group.rows).filter(
+          (row) => row.effectiveUsd !== null,
+        );
+        const unit = (liveRows[0] ?? group.rows[0])?.unit;
+        const comparable = pricedRows.filter((row) => row.unit === unit);
+        const bestRow =
+          comparable.reduce<(typeof comparable)[number] | null>(
+            (best, row) =>
+              !best ||
+              (row.effectiveUsd ?? Infinity) < (best.effectiveUsd ?? Infinity)
+                ? row
+                : best,
+            null,
+          ) ?? group.rows[0];
+        const prices = new Set(comparable.map((row) => row.effectiveUsd));
+        return {
+          ...group,
+          bestRow,
+          hasPriceSpread: prices.size > 1,
+          isActive: liveRows.length > 0,
+          isCheapest: group.rows.some((row) => row.offer.isCheapest),
+        };
+      }),
+    [providerRows],
+  );
 
   const activeRows = providerRows.filter((row) => row.offer.isActive);
   // Prices in different billing units (per output, per second) never compare.
@@ -245,9 +276,9 @@ export default function ModelPricingExplorer({
     return { dates, providerKeys };
   }, [model.priceHistory, rangeDays, selectedVariant]);
 
-  const selectedRow =
-    providerRows.find((row) => row.offer.id === selectedProviderId) ??
-    providerRows[0] ??
+  const selectedGroup =
+    providerGroups.find((group) => group.provider === selectedProvider) ??
+    providerGroups[0] ??
     null;
 
   const allValues = chartData.dates.flatMap((day) =>
@@ -631,15 +662,15 @@ export default function ModelPricingExplorer({
           </span>
         </div>
 
-        {providerRows.length > 1 ? (
+        {providerGroups.length > 1 ? (
           <SegmentedControl
             ariaLabel="Provider"
-            onValueChange={setSelectedProviderId}
-            options={providerRows.map(({ offer }) => ({
-              label: providerLabel(offer.provider),
-              value: offer.id,
+            onValueChange={setSelectedProvider}
+            options={providerGroups.map((group) => ({
+              label: providerLabel(group.provider),
+              value: group.provider,
             }))}
-            value={selectedRow?.offer.id}
+            value={selectedGroup?.provider}
           />
         ) : null}
 
@@ -655,62 +686,79 @@ export default function ModelPricingExplorer({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {providerRows.map(
-                ({ effectiveUsd, listUsd, offer, unitShort }) => {
-                  const isSelected = selectedRow?.offer.id === offer.id;
-                  return (
-                    <TableRow
-                      data-state={isSelected ? 'selected' : undefined}
-                      key={offer.id}
-                    >
-                      <TableCell>
-                        <span className="font-medium">
-                          {providerLabel(offer.provider)}
-                        </span>
-                      </TableCell>
-                      <TableCell tone="muted">
-                        <span className="font-mono">{offer.endpoint}</span>
-                      </TableCell>
-                      <TableCell className="tabular-nums" tone="muted">
-                        {listUsd !== null
-                          ? `${formatUsd(listUsd)}/${unitShort}`
-                          : '-'}
-                      </TableCell>
-                      <TableCell className="tabular-nums">
-                        {effectiveUsd !== null
-                          ? `${formatUsd(effectiveUsd)}/${unitShort}`
-                          : '-'}
-                        {offer.isPromotionActive && offer.promoDiscountPct ? (
-                          <Badge className="ml-2" variant="secondary">
-                            -{Math.round(offer.promoDiscountPct)}% promo
-                          </Badge>
-                        ) : null}
-                      </TableCell>
-                      <TableCell>
-                        {offer.isActive ? (
-                          <Badge
-                            variant={offer.isCheapest ? 'default' : 'secondary'}
-                          >
-                            {offer.isCheapest
-                              ? 'Active · Cheapest'
-                              : 'Fallback'}
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline">Inactive</Badge>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                },
-              )}
+              {providerGroups.map((group) => {
+                const { bestRow } = group;
+                const isSelected = selectedGroup?.provider === group.provider;
+                const effectiveUsd = bestRow?.effectiveUsd ?? null;
+                const listUsd = bestRow?.listUsd ?? null;
+                const unitShort = bestRow?.unitShort ?? primaryUnitShort;
+                const promoRow = group.rows.find(
+                  (row) =>
+                    row.offer.isPromotionActive && row.offer.promoDiscountPct,
+                );
+                const pricePrefix = group.hasPriceSpread ? 'from ' : '';
+                return (
+                  <TableRow
+                    data-state={isSelected ? 'selected' : undefined}
+                    key={group.provider}
+                  >
+                    <TableCell>
+                      <span className="font-medium">
+                        {providerLabel(group.provider)}
+                      </span>
+                    </TableCell>
+                    <TableCell tone="muted">
+                      <ul className="space-y-1">
+                        {group.rows.map((row) => (
+                          <li className="font-mono" key={row.offer.id}>
+                            {row.offer.endpoint}
+                            {group.hasPriceSpread &&
+                            row.effectiveUsd !== null ? (
+                              <span className="ml-2 tabular-nums text-muted-foreground">
+                                {formatUsd(row.effectiveUsd)}/{row.unitShort}
+                              </span>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </TableCell>
+                    <TableCell className="tabular-nums" tone="muted">
+                      {listUsd !== null
+                        ? `${pricePrefix}${formatUsd(listUsd)}/${unitShort}`
+                        : '-'}
+                    </TableCell>
+                    <TableCell className="tabular-nums">
+                      {effectiveUsd !== null
+                        ? `${pricePrefix}${formatUsd(effectiveUsd)}/${unitShort}`
+                        : '-'}
+                      {promoRow?.offer.promoDiscountPct ? (
+                        <Badge className="ml-2" variant="secondary">
+                          -{Math.round(promoRow.offer.promoDiscountPct)}% promo
+                        </Badge>
+                      ) : null}
+                    </TableCell>
+                    <TableCell>
+                      {group.isActive ? (
+                        <Badge
+                          variant={group.isCheapest ? 'default' : 'secondary'}
+                        >
+                          {group.isCheapest ? 'Active · Cheapest' : 'Fallback'}
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline">Inactive</Badge>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
 
-        {selectedRow ? (
+        {selectedGroup ? (
           <ProviderInspectorCard
-            offer={selectedRow.offer}
-            unitShort={selectedRow.unitShort}
+            offers={selectedGroup.rows.map((row) => row.offer)}
+            unitShort={selectedGroup.bestRow?.unitShort ?? primaryUnitShort}
           />
         ) : null}
       </section>
@@ -808,12 +856,34 @@ export function ModelPriceHistorySection({ model }: ModelPricingExplorerProps) {
 }
 
 function ProviderInspectorCard({
-  offer,
+  offers,
   unitShort,
 }: {
-  offer: PublicModelProviderOffer;
+  offers: PublicModelProviderOffer[];
   unitShort: string;
 }) {
+  const provider = offers[0]?.provider ?? '';
+  // One entry per pricing tier; across endpoints keep the lowest rate.
+  const tiers = new Map<string, { label: string; unitPriceUsd: number }>();
+  for (const offer of offers) {
+    for (const rate of offer.rates) {
+      const key = variantKey(rate.when);
+      const current = tiers.get(key);
+      if (!current || rate.unitPriceUsd < current.unitPriceUsd) {
+        tiers.set(key, {
+          label: variantLabel(rate.when),
+          unitPriceUsd: rate.unitPriceUsd,
+        });
+      }
+    }
+  }
+  const verifiedAt = offers
+    .map((offer) => offer.verifiedAt)
+    .filter((value): value is string => Boolean(value))
+    .sort()
+    .at(-1);
+  const sources = offers.filter((offer) => offer.sourceUrl);
+
   return (
     <div className="grid gap-4 rounded-lg border border-border bg-gray-100 p-4 sm:grid-cols-3">
       <div>
@@ -821,11 +891,16 @@ function ProviderInspectorCard({
           Selected provider
         </div>
         <div className="mt-1 text-sm font-medium text-foreground">
-          {providerLabel(offer.provider)}
+          {providerLabel(provider)}
         </div>
-        <div className="mt-0.5 font-mono text-xs text-muted-foreground">
-          {offer.endpoint}
-        </div>
+        {offers.map((offer) => (
+          <div
+            className="mt-0.5 font-mono text-xs text-muted-foreground"
+            key={offer.id}
+          >
+            {offer.endpoint}
+          </div>
+        ))}
       </div>
 
       <div>
@@ -833,12 +908,12 @@ function ProviderInspectorCard({
           Verified tiers
         </div>
         <div className="mt-1 text-xs text-foreground">
-          {offer.rates.length > 0
-            ? offer.rates
+          {tiers.size > 0
+            ? [...tiers.values()]
                 .slice(0, 4)
                 .map(
-                  (rate) =>
-                    `${variantLabel(rate.when)}: ${formatUsd(rate.unitPriceUsd)}/${unitShort}`,
+                  (tier) =>
+                    `${tier.label}: ${formatUsd(tier.unitPriceUsd)}/${unitShort}`,
                 )
                 .join(' · ')
             : '-'}
@@ -850,22 +925,22 @@ function ProviderInspectorCard({
           Verification &amp; source
         </div>
         <div className="mt-1 text-xs text-foreground">
-          {offer.verifiedAt
-            ? `Verified ${formatDateShort(offer.verifiedAt)}`
-            : '-'}
-          {offer.sourceUrl ? (
-            <>
+          {verifiedAt ? `Verified ${formatDateShort(verifiedAt)}` : '-'}
+          {sources.map((offer) => (
+            <span key={offer.id}>
               {' · '}
               <a
                 className="underline underline-offset-4 hover:text-foreground"
-                href={offer.sourceUrl}
+                href={offer.sourceUrl ?? undefined}
                 rel="noreferrer"
                 target="_blank"
               >
-                Provider page
+                {sources.length > 1
+                  ? `Provider page (${offer.endpoint.split('/').at(-1)})`
+                  : 'Provider page'}
               </a>
-            </>
-          ) : null}
+            </span>
+          ))}
         </div>
       </div>
     </div>
