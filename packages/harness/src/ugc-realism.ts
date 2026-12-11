@@ -13,7 +13,7 @@ const MOTION_FORMATS = new Set<ContentKind>(['ugc', 'video']);
  * brief is trusted without a match.
  */
 const UGC_SIGNAL =
-  /\b(?:ugc|user[- ]generated|selfie|vlog|testimonials?|influencer|creator (?:video|clip|ad)|phone (?:video|clip|footage)|(?:talk(?:s|ing)?|speak(?:s|ing)?|look(?:s|ing)?) (?:straight |directly )?(?:to|into|at) (?:the |her |his |their |a |an |your |my )?(?:phone|camera))\b/iu;
+  /\b(?:ugc|user[- ]generated|selfie|vlog|testimonials?|influencer|creator (?:video|clip|ad)|phone (?:video|clip|footage)|talk[- ]to[- ](?:the[- ])?camera|(?:talk(?:s|ing)?|speak(?:s|ing)?) (?:straight |directly )?(?:to|into) (?:the |her |his |their |a |an |your |my )?(?:phone|camera))\b/iu;
 
 function isUgcRealismFormat(input: ContentHarnessInput): boolean {
   const { contentType, topic } = input.intent;
