@@ -122,8 +122,12 @@ test.describe('Admin Automation', () => {
     await expect(
       adminPage.getByTestId('provider-contract-unmapped-inputs'),
     ).toHaveText(/cannot set 2 of these inputs \(1 required\)/);
-    await expect(adminPage.getByText('In prompt bar')).toHaveCount(1);
-    await expect(adminPage.getByText('Not in prompt bar')).toHaveCount(2);
+    await expect(
+      adminPage.getByText('In prompt bar', { exact: true }),
+    ).toHaveCount(1);
+    await expect(
+      adminPage.getByText('Not in prompt bar', { exact: true }),
+    ).toHaveCount(2);
   });
 
   test('Models list shows system use, hides legacy by default and filters by system use', async ({
