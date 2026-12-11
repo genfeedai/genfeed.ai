@@ -78,7 +78,7 @@ export function readProvenanceConfirmed(provenance: unknown): boolean {
  * in the app, 1 when the person confirmed an MCP publish in the conversation,
  * 0 otherwise. A reused approval only ever moves up this scale.
  */
-export function approvalConfirmationRank(
+function approvalConfirmationRank(
   origin: ReturnType<typeof normalizeActionOrigin>,
   isConfirmed: boolean,
 ): 0 | 1 | 2 {
