@@ -1,3 +1,4 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { assertRouteRenders } from '../../utils/route-assertions';
@@ -39,7 +40,7 @@ test.describe('Admin Flags', () => {
       },
     );
 
-    await assertRouteRenders(adminPage, '/admin/platform/flags');
+    await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.PLATFORM.FLAGS);
 
     const christmas = adminPage.getByRole('radiogroup', {
       name: 'Christmas presets',
