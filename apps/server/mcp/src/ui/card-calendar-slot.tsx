@@ -1,4 +1,4 @@
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { McpCard } from '@mcp/shared/interfaces/mcp-app.interface';
 import { trustedAvatarUrl } from '@mcp/ui/card-urls';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
@@ -60,8 +60,9 @@ export function CalendarSlot({
       <HoverCardTrigger asChild>
         <Button
           ariaLabel={`${time ? `${time}. ` : ''}${body}`}
-          className="h-auto w-full justify-between rounded-md bg-muted px-2 py-1.5"
-          variant={ButtonVariant.GHOST}
+          className="w-full justify-between"
+          size={ButtonSize.SM}
+          variant={ButtonVariant.SECONDARY}
           withWrapper={false}
         >
           {avatar ?? <span />}
