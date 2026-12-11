@@ -18,6 +18,10 @@ import {
   LINKEDIN_DM_NOT_IMPLEMENTED_REASON,
   LINKEDIN_DM_UNAVAILABLE_REASON,
 } from '@api/services/integrations/linkedin/services/linkedin-inbox.constants';
+import type {
+  LinkedInDirectMessageListing,
+  LinkedInInboxComment,
+} from '@api/services/integrations/linkedin/services/linkedin-inbox.types';
 import {
   downloadLinkedInMedia,
   type LinkedInMediaSource,
@@ -66,35 +70,6 @@ interface LinkedInCredential {
   refreshToken?: string | null;
   grantedScopes?: string[] | null;
 }
-
-export type LinkedInInboxComment = {
-  commentId: string;
-  threadId: string;
-  text: string;
-  createdAt: Date;
-  authorExternalId?: string;
-  authorName?: string;
-};
-
-type LinkedInInboxDmThread = {
-  conversationId: string;
-  participantExternalId?: string;
-  participantName?: string;
-  messages: Array<{
-    messageId: string;
-    text: string;
-    createdAt: Date;
-    senderExternalId?: string;
-    senderName?: string;
-  }>;
-};
-
-export type LinkedInDirectMessageListing = {
-  isImplemented?: boolean;
-  isPermitted: boolean;
-  reason?: string;
-  threads: LinkedInInboxDmThread[];
-};
 
 const LINKEDIN_MESSAGING_SCOPES = new Set([
   'r_member_mailbox',
@@ -481,44 +456,33 @@ export class LinkedInService {
 
   /**
    * Publish one PDF as a document post (swipeable pages) through the
-   * versioned Documents and Posts APIs.
+   * versioned Documents and Posts APIs. Errors reach the publisher, which logs.
    *
-   * @param credentialId - which connected LinkedIn account this runs as. A brand
-   *   may hold several; without an id this falls back to its oldest one.
+   * @param credentialId - which connected LinkedIn account this runs as.
    */
   public async uploadDocument(
     organizationId: string,
     brandId: string,
-    documentUrl: string,
-    caption: string,
-    title: string | undefined,
+    document: { caption: string; title?: string; url: string },
     settings: ChannelTargetSettings = {},
     credentialId?: string,
     mediaSource: LinkedInMediaSource = 'external',
   ): Promise<{ id: string | null }> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      const { accessToken, authorUrn } = await this.resolveMemberAuth(
-        organizationId,
-        brandId,
-        credentialId,
-      );
-      const id = await createLinkedInDocumentPost(this.uploadContext(), {
-        accessToken,
-        authorUrn,
-        caption,
-        documentUrl,
-        mediaSource,
-        title,
-        visibility: resolveLinkedInVisibility(settings),
-      });
-      this.loggerService.log(`${url} success`, { id });
-      return { id };
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
-    }
+    const { accessToken, authorUrn } = await this.resolveMemberAuth(
+      organizationId,
+      brandId,
+      credentialId,
+    );
+    const id = await createLinkedInDocumentPost(this.uploadContext(), {
+      accessToken,
+      authorUrn,
+      caption: document.caption,
+      documentUrl: document.url,
+      mediaSource,
+      title: document.title,
+      visibility: resolveLinkedInVisibility(settings),
+    });
+    return { id };
   }
 
   /** The decrypted access token and member URN of the account a call runs as. */

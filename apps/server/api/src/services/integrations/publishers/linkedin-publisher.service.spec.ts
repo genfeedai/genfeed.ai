@@ -537,9 +537,11 @@ describe('LinkedInPublisherService', () => {
         expect(linkedInService.uploadDocument).toHaveBeenCalledWith(
           mockOrganizationId.toString(),
           mockBrandId.toString(),
-          'https://authorized.test/ingredients/documents/random-storage-key?signature=fixture',
-          'The deck, as pages',
-          'Launch playbook',
+          {
+            caption: 'The deck, as pages',
+            title: 'Launch playbook',
+            url: 'https://authorized.test/ingredients/documents/random-storage-key?signature=fixture',
+          },
           {},
           mockCredential.id,
           'publisher',

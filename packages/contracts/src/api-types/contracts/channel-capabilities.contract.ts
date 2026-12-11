@@ -17,6 +17,10 @@ import {
   collectCaptionWarnings,
   validateCaption,
 } from './channel-caption.contract';
+import {
+  channelDocumentCapabilitySchema,
+  LINKEDIN_DOCUMENT_CAPABILITY,
+} from './channel-document-capability.contract';
 import { validateProviderConstraints } from './channel-provider-constraints.contract';
 import {
   type ChannelSettingDefinition,
@@ -187,16 +191,6 @@ export const channelAnimatedMediaCapabilitySchema = z
 export const channelImageSetCapabilitySchema = z.object({
   maxItems: z.number().int().positive(),
   minItems: z.number().int().positive(),
-});
-
-/**
- * Limits for a document post (a PDF shown as swipeable pages). Declared only
- * by channels that publish one; `kinds` must also list `document`.
- */
-export const channelDocumentCapabilitySchema = z.object({
-  formats: z.array(z.string().min(1)).min(1),
-  maxFileSizeBytes: z.number().int().positive(),
-  maxPages: z.number().int().positive(),
 });
 
 export const channelMediaCapabilitySchema = z.object({
@@ -590,11 +584,7 @@ const channelCapabilities = [
     label: 'LinkedIn',
     media: {
       animated: { supported: true },
-      document: {
-        formats: ['pdf'],
-        maxFileSizeBytes: 100 * 1024 * 1024,
-        maxPages: 300,
-      },
+      document: LINKEDIN_DOCUMENT_CAPABILITY,
       images: { maxItems: 20, minItems: 1 },
       kinds: ['image', 'video', 'link', 'carousel', 'document'],
       maxItems: 1,

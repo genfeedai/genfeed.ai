@@ -182,9 +182,7 @@ export class LinkedInPublisherService extends BasePublisherService {
         const result = await this.linkedInService.uploadDocument(
           organizationId,
           brandId,
-          mediaInfo.mediaUrls[0],
-          caption,
-          post.label,
+          { caption, title: post.label, url: mediaInfo.mediaUrls[0] },
           context.settings,
           credential.id,
           'publisher',

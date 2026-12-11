@@ -528,9 +528,11 @@ describe('LinkedInService', () => {
       const result = await service.uploadDocument(
         'org',
         'brand',
-        documentUrl,
-        'The playbook (v2)',
-        'Launch playbook',
+        {
+          caption: 'The playbook (v2)',
+          title: 'Launch playbook',
+          url: documentUrl,
+        },
         { visibility: 'CONNECTIONS' },
         'credential',
       );
@@ -569,9 +571,7 @@ describe('LinkedInService', () => {
       await service.uploadDocument(
         'org',
         'brand',
-        documentUrl,
-        'caption',
-        '   ',
+        { caption: 'caption', title: '   ', url: documentUrl },
         {},
         'credential',
       );
@@ -589,9 +589,7 @@ describe('LinkedInService', () => {
         service.uploadDocument(
           'org',
           'brand',
-          documentUrl,
-          'caption',
-          'Title',
+          { caption: 'caption', title: 'Title', url: documentUrl },
           {},
           'credential',
         ),
@@ -609,9 +607,7 @@ describe('LinkedInService', () => {
         service.uploadDocument(
           'org',
           'brand',
-          documentUrl,
-          'caption',
-          'Title',
+          { caption: 'caption', title: 'Title', url: documentUrl },
           {},
           'credential',
         ),
