@@ -178,20 +178,21 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6593: pricing projection extraction moves the existing three hatches;
     // authorization and cross-tenant behavior are unchanged. #12645 moves them
     // again (operator-override recording and schema inlining above them). #12845
-    // adds a capability-column import and fill above them.
+    // adds a capability-column import and fill above them; the priced-size filter
+    // adds a profile import and a call argument.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 606,
+      line: 612,
     },
     // #6120: superadmin registry approve.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 732,
+      line: 738,
     },
     // #6120: superadmin registry reject.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 853,
+      line: 862,
     },
     // #6120: skill rows addressed by an already-authorized id or owner;
     // personal and system skills have no organization and grants cross

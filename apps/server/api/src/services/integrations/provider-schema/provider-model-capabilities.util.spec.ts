@@ -1,5 +1,6 @@
 import {
   deriveUnsetCapabilityColumns,
+  pricedResolutionValues,
   providerModelCapabilities,
   providerModelResolutions,
   providerModelVideoInputs,
@@ -79,6 +80,43 @@ describe('providerModelResolutions with sizes the provider picks', () => {
         },
       }),
     ).toEqual({ defaultResolution: '2MP', resolutions: ['1MP', '2MP'] });
+  });
+});
+
+describe('providerModelResolutions with priced sizes', () => {
+  const schema = {
+    properties: {
+      resolution: {
+        default: 'auto',
+        enum: ['auto', '1MP', '2MP', '4MP', '1k', 'hd'],
+        type: 'string',
+      },
+    },
+    type: 'object',
+  };
+
+  it('offers only the sizes the contract prices, matching case-insensitively', () => {
+    expect(providerModelResolutions(schema, {}, ['1mp', '2MP', '4MP'])).toEqual(
+      { defaultResolution: '1MP', resolutions: ['1MP', '2MP', '4MP'] },
+    );
+  });
+
+  it('falls back to the schema sizes when no rate names one of them', () => {
+    expect(providerModelResolutions(schema, {}, ['8K'])).toEqual({
+      defaultResolution: '1MP',
+      resolutions: ['1MP', '2MP', '4MP', '1k', 'hd'],
+    });
+  });
+
+  it('reads the priced sizes off the rates and ignores rates with no size', () => {
+    expect(
+      pricedResolutionValues([
+        { when: { model_variant: 'fast', resolution: '1MP' } },
+        { when: { model_variant: 'fast', resolution: '2MP' } },
+        { when: { model_variant: 'fast' } },
+      ]),
+    ).toEqual(['1MP', '2MP']);
+    expect(pricedResolutionValues([{ when: { duration: 5 } }])).toBeUndefined();
   });
 });
 
