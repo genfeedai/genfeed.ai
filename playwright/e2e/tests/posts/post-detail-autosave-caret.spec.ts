@@ -113,13 +113,14 @@ test.describe('Post detail auto-save caret', () => {
     await expect(title).toHaveValue('LaunchABCDEF day title');
     expect(await caretOf(title)).toBe('LaunchABCDEF'.length);
 
-    // A trailing space is trimmed by the API; the typed space stays.
+    // The API trims the title it saves; the space typed after it stays.
     await title.evaluate((el: HTMLInputElement) =>
       el.setSelectionRange(el.value.length, el.value.length),
     );
-    await page.keyboard.type(' ');
+    await page.keyboard.type('Z ');
     await answerSave();
-    await expect(title).toHaveValue('LaunchABCDEF day title ');
+    expect(saved.label).toBe('LaunchABCDEF day titleZ');
+    await expect(title).toHaveValue('LaunchABCDEF day titleZ ');
 
     // Body: the same in the editor.
     await editor.locator('p').first().click();
