@@ -1,8 +1,10 @@
 import {
+  isKnownVideoDispatchFailure,
   toVideoDispatchException,
   videoFailureReason,
 } from '@api/collections/videos/services/video-generation-dispatch-error.util';
 import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import { ApiError, ValidationError } from '@fal-ai/client';
 import { AgentFailureReason } from '@genfeedai/contracts';
 import { HttpException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
@@ -59,5 +61,29 @@ describe('videoFailureReason', () => {
       'Generation failed before provider submission',
     );
     expect(videoFailureReason(new Error('x'.repeat(500)))).toHaveLength(300);
+  });
+});
+
+describe('isKnownVideoDispatchFailure', () => {
+  it("treats fal's own validation rejection (HTTP 422) as a known failure, so the hold is released", () => {
+    const error = new ValidationError({
+      body: { detail: [] },
+      message: '',
+      requestId: 'req-1',
+      status: 422,
+    });
+
+    expect(isKnownVideoDispatchFailure(error)).toBe(true);
+  });
+
+  it('keeps the hold for any other fal API error, whose outcome is unknown', () => {
+    const error = new ApiError({
+      body: {},
+      message: 'upstream error',
+      requestId: 'req-2',
+      status: 500,
+    });
+
+    expect(isKnownVideoDispatchFailure(error)).toBe(false);
   });
 });
