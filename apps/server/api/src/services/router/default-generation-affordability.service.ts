@@ -3,6 +3,7 @@ import type { DefaultGenerationAffordabilityInput } from '@api/services/router/i
 import { RouterService } from '@api/services/router/router.service';
 import { hasOrganizationBilling } from '@genfeedai/config';
 import { ModelCategory } from '@genfeedai/contracts';
+import { NANO_BANANA_DEFAULT_RESOLUTION } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -47,9 +48,15 @@ export class DefaultGenerationAffordabilityService {
       });
       modelKey = resolution.key;
 
+      // A model priced per resolution tier has no price without one; a default
+      // image runs at the tier the provider uses when none is sent.
+      const resolutionTier = NANO_BANANA_DEFAULT_RESOLUTION[modelKey];
       const credits = await this.modelCreditQuote.quoteByKey(modelKey, {
         organizationId,
         outputs: 1,
+        ...(resolutionTier
+          ? { providerInput: { resolution: resolutionTier } }
+          : {}),
       });
       return Number.isFinite(credits) && credits > 0 ? credits : null;
     } catch (error: unknown) {

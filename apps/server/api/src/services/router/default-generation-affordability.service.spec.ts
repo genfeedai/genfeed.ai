@@ -1,7 +1,13 @@
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
+import type { ModelsService } from '@api/collections/models/services/models.service';
 import { DefaultGenerationAffordabilityService } from '@api/services/router/default-generation-affordability.service';
 import { RouterService } from '@api/services/router/router.service';
 import { ModelCategory } from '@genfeedai/contracts';
+import { CLOUD_QUALITY_IMAGE_MODEL_KEY } from '@genfeedai/contracts/constants';
+import {
+  findReviewedRateSheetEntry,
+  hashReviewedProviderRates,
+} from '@genfeedai/pricing';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -47,6 +53,59 @@ describe('DefaultGenerationAffordabilityService', () => {
       organizationId: 'org-1',
       outputs: 1,
     });
+  });
+
+  it('prices a resolution-tiered default image at the tier the provider runs', async () => {
+    const entry = findReviewedRateSheetEntry(
+      'replicate',
+      CLOUD_QUALITY_IMAGE_MODEL_KEY,
+    );
+    if (!entry) throw new Error('The default image model has no reviewed rate');
+    const profile = {
+      cost: 0,
+      costPerUnit: null,
+      hasPendingRate: false,
+      isActive: true,
+      isDeleted: false,
+      isFree: false,
+      key: CLOUD_QUALITY_IMAGE_MODEL_KEY,
+      minCost: null,
+      pricingType: 'flat',
+      provider: entry.provider,
+      providerCostUsd: null,
+      rateVersion: hashReviewedProviderRates(entry.rates),
+      requiredSelectorKeys: [],
+      requiresReviewedRates: true,
+      reviewedPricing: {
+        currency: 'USD',
+        invariantSelectors: entry.invariantSelectors,
+        rates: [...entry.rates],
+        reviewStatus: 'approved',
+        sourceUrl: entry.sourceUrl,
+        verifiedAt: entry.verifiedAt,
+        version: hashReviewedProviderRates(entry.rates),
+      },
+    };
+    const priced = new DefaultGenerationAffordabilityService(
+      {
+        resolveModelKey: async () => ({
+          key: CLOUD_QUALITY_IMAGE_MODEL_KEY,
+          source: 'registry-default',
+        }),
+      } as unknown as RouterService,
+      new ModelCreditQuoteService({
+        findBillablePricingProfile: async () => profile,
+      } as unknown as ModelsService),
+      { warn } as unknown as LoggerService,
+    );
+
+    await expect(priced.getDefaultImageCredits('org-1')).resolves.toBe(6);
+    await expect(
+      priced.canAffordDefaultGeneration({
+        balance: 5,
+        organizationId: 'org-1',
+      }),
+    ).resolves.toBe(false);
   });
 
   it('can afford a generation when the balance covers one default image', async () => {
