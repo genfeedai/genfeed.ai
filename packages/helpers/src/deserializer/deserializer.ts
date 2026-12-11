@@ -88,6 +88,32 @@ function convertKey(
   return toCamelCase(key);
 }
 
+// ── Opaque dictionaries ──
+
+const NO_OPAQUE_ATTRIBUTE_KEYS: ReadonlySet<string> = new Set();
+
+/**
+ * Attributes whose inner keys are data, not field names: a model's
+ * `inputControls` (provider schema keys) and a platform setting's `flags`
+ * (keys such as `seasonal_christmas`). They are cloned as received; camelCasing
+ * them would rename `seasonal_christmas` to `seasonalChristmas`, which no
+ * flag lookup finds.
+ */
+const OPAQUE_ATTRIBUTE_KEYS_BY_TYPE: Readonly<
+  Record<string, ReadonlySet<string>>
+> = {
+  model: new Set(['inputControls']),
+  platformsetting: new Set(['flags']),
+};
+
+function opaqueAttributeKeysOf(type: unknown): ReadonlySet<string> {
+  if (typeof type !== 'string') return NO_OPAQUE_ATTRIBUTE_KEYS;
+  return (
+    OPAQUE_ATTRIBUTE_KEYS_BY_TYPE[type.replace(/[^a-z]/gi, '').toLowerCase()] ??
+    NO_OPAQUE_ATTRIBUTE_KEYS
+  );
+}
+
 // ── Native Deserializer (replaces ts-jsonapi + lodash) ──
 
 class NativeDeserializer {
@@ -157,7 +183,10 @@ class DeserializerUtils {
   }
 
   private extractAttributes(from: JsonApiResource): Record<string, unknown> {
-    const dest = this.convertKeys(from.attributes || {}, from.type === 'model');
+    const dest = this.convertKeys(
+      from.attributes || {},
+      opaqueAttributeKeysOf(from.type),
+    );
     if ('id' in from) {
       dest.id = from.id;
     }
@@ -179,12 +208,12 @@ class DeserializerUtils {
 
   private convertKeys(
     obj: Record<string, unknown>,
-    isModelAttributeBoundary = false,
+    opaqueAttributeKeys: ReadonlySet<string> = NO_OPAQUE_ATTRIBUTE_KEYS,
   ): Record<string, unknown> {
     const result: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(obj)) {
       const newKey = convertKey(key, this.opts.keyForAttribute);
-      if (isModelAttributeBoundary && newKey === 'inputControls') {
+      if (opaqueAttributeKeys.has(newKey)) {
         result[newKey] = this.cloneOpaqueValue(value);
       } else if (Array.isArray(value)) {
         result[newKey] = value.map((item) =>
