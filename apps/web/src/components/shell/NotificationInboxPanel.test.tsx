@@ -5,6 +5,10 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hook = vi.fn();
+const previews = vi.fn<() => Record<string, string | undefined>>(() => ({}));
+vi.mock('@/components/shell/use-inbox-generation-previews', () => ({
+  useInboxGenerationPreviews: () => previews(),
+}));
 vi.mock('@/components/shell/use-notification-inbox', () => ({
   useNotificationInbox: (...args: unknown[]) => hook(...args),
 }));
@@ -58,6 +62,7 @@ let current: ReturnType<typeof state>;
 beforeEach(() => {
   current = state();
   hook.mockImplementation(() => current);
+  previews.mockReturnValue({});
 });
 function open() {
   const user = userEvent.setup();
@@ -207,9 +212,12 @@ describe('NotificationInboxPanel', () => {
         },
       },
     ];
+    previews.mockReturnValue({ 'img-1': 'https://cdn.example/signed-img-1' });
     open();
     const row = screen.getByTestId('notification-inbox-row');
-    expect(row.querySelector('img')?.getAttribute('src')).toContain('img-1');
+    expect(row.querySelector('img')?.getAttribute('src')).toBe(
+      'https://cdn.example/signed-img-1',
+    );
     expect(screen.getByText('Ready in your Library.')).toBeVisible();
     expect(
       screen.getByRole('link', { name: /Ready in your Library/ }),

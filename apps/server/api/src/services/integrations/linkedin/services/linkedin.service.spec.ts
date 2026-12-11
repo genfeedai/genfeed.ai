@@ -667,6 +667,25 @@ describe('LinkedInService', () => {
       );
     });
 
+    it('adds the member post analytics scope only on request', () => {
+      service.generateAuthUrl('some-state', {
+        isMemberAnalyticsRequested: true,
+      });
+
+      expect(
+        mockAuthClientInstance.generateMemberAuthorizationUrl,
+      ).toHaveBeenCalledWith(
+        [
+          'openid',
+          'profile',
+          'email',
+          'w_member_social',
+          'r_member_postAnalytics',
+        ],
+        'some-state',
+      );
+    });
+
     it('throws 503 when LinkedIn app credentials are missing', () => {
       delete mockConfig.LINKEDIN_CLIENT_ID;
 

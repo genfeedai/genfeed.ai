@@ -642,6 +642,24 @@ describe('VideoGenerationExecutionService', () => {
     ).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the real reason on an output whose dispatch failed', async () => {
+    const { service, providerDispatchService, failedGenerationService } =
+      createHarness();
+    providerDispatchService.dispatch.mockRejectedValue(
+      new Error('image is required for WAN Video 2.2 I2V Fast model'),
+    );
+
+    await expect(
+      service.execute(buildContext({ pendingIngredientIds: ['ingredient-1'] })),
+    ).rejects.toThrow('image is required');
+
+    const [call] =
+      failedGenerationService.handleFailedVideoGeneration.mock.calls;
+    expect(call.at(-1)).toBe(
+      'image is required for WAN Video 2.2 I2V Fast model',
+    );
+  });
+
   it('does not tell the caller that no credits were charged when an earlier output was accepted', async () => {
     const { service, providerDispatchService, sharedService } = createHarness();
     providerDispatchService.dispatch

@@ -24,9 +24,11 @@ import { type PostDocument } from '@api/collections/posts/post.schema';
 import {
   CREDENTIAL_PLATFORM,
   type InstagramPostMetrics,
+  type LinkedInPostMetrics,
   mapBreakoutExposureMetrics,
   mapDailyPostMetrics,
   mapInstagramPostMetrics,
+  mapLinkedInPostMetrics,
   mapTikTokPostMetrics,
   mapTwitterPostMetrics,
   mapYouTubePostMetrics,
@@ -791,20 +793,7 @@ export class PostAnalyticsService extends BaseService<
    */
   async processLinkedInAnalytics(
     postId: string,
-    analytics: {
-      learningMetrics?: LearningMetrics;
-      isPinned?: boolean | null;
-      isPromoted?: boolean | null;
-      views: number;
-      likes: number;
-      comments: number;
-      shares?: number;
-      impressions?: number;
-      clicks?: number;
-      engagementRate?: number;
-      reach?: number;
-      mediaType?: 'text' | 'image' | 'video' | 'article' | 'document' | 'mixed';
-    },
+    analytics: LinkedInPostMetrics,
     context: AnalyticsPersistenceContext,
     authorization?: AnalyticsCollectionAuthorization,
   ): Promise<void> {
@@ -813,27 +802,16 @@ export class PostAnalyticsService extends BaseService<
       await this.updateTodayAnalytics(
         postId,
         CREDENTIAL_PLATFORM.LINKEDIN,
-        {
-          learningMetrics: analytics.learningMetrics,
-          clicks: analytics.clicks ?? null,
-          impressions: analytics.impressions ?? null,
-          metricAvailability: {
-            clicks: analytics.clicks == null ? 'unavailable' : 'observed',
-            impressions:
-              analytics.impressions == null ? 'unavailable' : 'observed',
-            reach: analytics.reach == null ? 'unavailable' : 'observed',
-            views: 'observed',
-          },
-          reach: analytics.reach ?? null,
-          totalComments: analytics.comments,
-          totalLikes: analytics.likes,
-          totalShares: analytics.shares || 0,
-          totalViews: analytics.views,
-        },
+        mapLinkedInPostMetrics(analytics),
         context,
         authorization,
       );
 
+      if (analytics.memberStatistics?.isAvailable === false) {
+        this.logger.warn(
+          `LinkedIn member statistics unavailable for post ${postId}: ${analytics.memberStatistics.reason ?? 'no reason given'}`,
+        );
+      }
       this.logger.log(`Updated LinkedIn analytics for post ${postId}`);
     } catch (error: unknown) {
       if (isAnalyticsCollectionAuthorizationFailure(error)) throw error;

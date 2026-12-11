@@ -83,6 +83,9 @@ import {
   useGenerationToasts,
 } from './use-generation-toasts';
 
+/** The signed URL the API puts on a populated ingredient. */
+const SIGNED_IMAGE_URL = 'https://cdn.example/signed-image?sig=1';
+
 function fixture(overrides: Partial<IActivity> = {}): IActivity {
   return {
     id: 'a1',
@@ -91,6 +94,7 @@ function fixture(overrides: Partial<IActivity> = {}): IActivity {
     brandId: 'brand-1',
     entityId: 'image1',
     entityModel: 'Ingredient',
+    ingredient: { id: 'image1', ingredientUrl: SIGNED_IMAGE_URL },
     key: ActivityKey.IMAGE_PROCESSING,
     value: '',
     createdAt: '2026-09-09T10:00:00Z',
@@ -212,7 +216,7 @@ describe('generation toasts', () => {
     expect(mock.showReady).toHaveBeenCalledTimes(1);
     const [shown] = mock.showReady.mock.calls[0];
     expect(shown.kind).toBe('image');
-    expect(shown.thumbnail).toContain('image1');
+    expect(shown.thumbnail).toBe(SIGNED_IMAGE_URL);
     shown.onOpen(1);
     expect(mock.push).toHaveBeenCalledWith(
       '/acme/coffee/library/assets?type=image&asset=image1',

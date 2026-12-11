@@ -24,12 +24,8 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { getLibraryAssetsHref } from '@/components/shell/generation-activity.utils';
+import { useInboxGenerationPreviews } from '@/components/shell/use-inbox-generation-previews';
 import { useNotificationInbox } from '@/components/shell/use-notification-inbox';
-import {
-  getActivityIngredientPreviewUrl,
-  getActivityMediaPreviewUrl,
-  getResultTypeFromActivityKey,
-} from '@/features/activities/activities-list.utils';
 import { useActivityMessageFormatter } from '@/hooks/i18n/useActivityMessageFormatter';
 
 function alertIcon(item: INotificationInboxItem): ReactNode {
@@ -89,6 +85,7 @@ export default function NotificationInboxPanel({
   const { orgSlug } = useOrgUrl();
   const { count, history, read } = useNotificationInbox(isActive);
   const items = history.data?.pages.flatMap((page) => page.items) ?? [];
+  const previews = useInboxGenerationPreviews(items);
   const unreadCount = count.data?.unreadCount;
   return (
     <section
@@ -200,12 +197,8 @@ export default function NotificationInboxPanel({
                 )
               : undefined;
             const thumbnail =
-              item.activity && isFinishedGeneration(item)
-                ? getActivityMediaPreviewUrl(item.activity, {
-                    getPreviewUrl: getActivityIngredientPreviewUrl,
-                    resultType: getResultTypeFromActivityKey(item.activity.key),
-                    status: 'completed',
-                  })
+              item.activity?.entityId && isFinishedGeneration(item)
+                ? previews[item.activity.entityId]
                 : undefined;
             const href =
               (thumbnail

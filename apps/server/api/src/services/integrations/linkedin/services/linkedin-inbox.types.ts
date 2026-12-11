@@ -26,3 +26,16 @@ export type LinkedInDirectMessageListing = {
   reason?: string;
   threads: LinkedInInboxDmThread[];
 };
+
+type LinkedInCommentElement = {
+  $URN?: string;
+  id?: string;
+  actor?: string;
+  created?: { time?: number };
+  message?: { text?: string };
+  parentComment?: string;
+};
+
+export type LinkedInCommentsResponse = {
+  elements?: LinkedInCommentElement[];
+};

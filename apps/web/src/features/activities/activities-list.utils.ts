@@ -30,7 +30,6 @@ import {
   classifyGenerationFailure,
   type GenerationFailureReason,
 } from '@genfeedai/utils/media/generation-failure.util';
-import { EnvironmentService } from '@services/core/environment.service';
 import { htmlToPlainLines } from '@/lib/text/html-to-plain-line';
 
 const SAFE_IDENTIFIER_PATTERN = /^[a-zA-Z0-9_-]+$/;
@@ -224,9 +223,8 @@ export function getActivityAssetId(
 }
 
 /**
- * Preview URL for an activity thumbnail. Populated ingredients and explicit
- * media URLs win; otherwise a CDN path is derived from the ingredient id so
- * completed (and already-written processing) generations show the asset.
+ * Preview URL for an activity thumbnail: the populated ingredient's signed URL
+ * or an explicit media URL. Nothing is derived from an id.
  */
 export function getActivityMediaPreviewUrl(
   activity: ActivityMediaSource,
@@ -236,6 +234,7 @@ export function getActivityMediaPreviewUrl(
       category: IngredientCategory,
     ) => string | undefined;
     parsedMediaUrl?: string;
+    /** Accepted for callers that still pass it; no URL is derived from it. */
     resultId?: string;
     resultType?: IngredientCategory;
     status?: 'processing' | 'completed' | 'failed' | 'pending';
@@ -269,25 +268,13 @@ export function getActivityMediaPreviewUrl(
     return activity.value;
   }
 
-  const status = options.status ?? getBackgroundTaskStatus(activity.key);
-  if (status === 'failed') {
+  if ((options.status ?? getBackgroundTaskStatus(activity.key)) === 'failed') {
     return undefined;
   }
 
-  const assetId = options.resultId || getActivityAssetId(activity, parsed);
-  if (!assetId || !resultType) {
-    return undefined;
-  }
-
-  if (
-    resultType === IngredientCategory.IMAGE ||
-    resultType === IngredientCategory.AVATAR
-  ) {
-    return `${EnvironmentService.ingredientsEndpoint}/images/${assetId}`;
-  }
-  // A video frame is stored under a random key and served through a signed
-  // URL the API returns on the ingredient. An id-derived CDN path is refused
-  // (403), so a video with no populated ingredient shows no preview.
+  // Stored media is served through signed URLs the API puts on the populated
+  // ingredient. A CDN path derived from the id points at no object (403), so a
+  // row with no populated ingredient shows no preview.
   return undefined;
 }
 
@@ -310,9 +297,7 @@ export function getActivityIngredientPreviewUrl(
   if (category === IngredientCategory.IMAGE) {
     return typeof ingredient.ingredientUrl === 'string'
       ? ingredient.ingredientUrl
-      : typeof ingredient.id === 'string'
-        ? `${EnvironmentService.ingredientsEndpoint}/images/${ingredient.id}`
-        : undefined;
+      : undefined;
   }
   return undefined;
 }
@@ -329,10 +314,7 @@ export function getActivityVideoUrl(activity: IActivity): string | undefined {
     !ingredient.ingredientUrl.includes('/placeholders/')
   )
     return ingredient.ingredientUrl;
-  const id = getActivityAssetId(activity);
-  return id
-    ? `${EnvironmentService.ingredientsEndpoint}/videos/${id}`
-    : undefined;
+  return undefined;
 }
 
 /** A generation is one row with both lifecycle timestamps and its output. */

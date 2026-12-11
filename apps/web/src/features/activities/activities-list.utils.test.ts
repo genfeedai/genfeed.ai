@@ -5,7 +5,6 @@ import {
   IngredientCategory,
 } from '@genfeedai/contracts';
 import type { IActivity } from '@genfeedai/contracts/interfaces';
-import { EnvironmentService } from '@services/core/environment.service';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -201,7 +200,7 @@ describe('getActivityDescription', () => {
     expect(getActivityCreditAmount(activity)).toBe(1);
   });
 
-  it('derives an image preview from the ingredient id but never a video thumbnail', () => {
+  it('never derives a preview from the ingredient id', () => {
     const activity = {
       entityId: 'ing-42',
       entityModel: 'Ingredient',
@@ -210,18 +209,21 @@ describe('getActivityDescription', () => {
     } as IActivity;
 
     expect(getActivityAssetId(activity)).toBe('ing-42');
-    expect(getActivityMediaPreviewUrl(activity)).toBe(
-      `${EnvironmentService.ingredientsEndpoint}/images/ing-42`,
-    );
+    expect(getActivityMediaPreviewUrl(activity)).toBeUndefined();
     expect(
       getActivityMediaPreviewUrl(activity, {
         resultType: IngredientCategory.VIDEO,
-        status: 'completed',
       }),
     ).toBeUndefined();
     expect(
-      getActivityMediaPreviewUrl(activity, { status: 'failed' }),
-    ).toBeUndefined();
+      getActivityMediaPreviewUrl(
+        {
+          ...activity,
+          ingredient: { id: 'ing-42', ingredientUrl: 'https://cdn.example/s' },
+        } as unknown as IActivity,
+        { getPreviewUrl: getActivityIngredientPreviewUrl },
+      ),
+    ).toBe('https://cdn.example/s');
   });
 });
 
@@ -260,13 +262,20 @@ describe('activity output and timing', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
-  it('provides a completed video source even when its thumbnail is absent', () => {
+  it('plays a completed video only from the signed URL on its ingredient', () => {
     expect(
       getActivityVideoUrl({
         key: ActivityKey.VIDEO_GENERATED,
         entityId: 'video-1',
       } as IActivity),
-    ).toBe(`${EnvironmentService.ingredientsEndpoint}/videos/video-1`);
+    ).toBeUndefined();
+    expect(
+      getActivityVideoUrl({
+        entityId: 'video-1',
+        ingredient: { ingredientUrl: 'https://cdn.example/signed-video?sig=1' },
+        key: ActivityKey.VIDEO_GENERATED,
+      } as unknown as IActivity),
+    ).toBe('https://cdn.example/signed-video?sig=1');
     expect(
       getActivityVideoUrl({
         key: ActivityKey.VIDEO_PROCESSING,
