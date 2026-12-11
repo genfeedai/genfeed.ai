@@ -849,4 +849,18 @@ describe('AgentChatMessage', () => {
     const surface = container.querySelector('[data-message-role="assistant"]');
     expect(surface?.className).toContain(SCROLL_FOCUS_SURFACE_CLASS);
   });
+  it('can show an interview answer without timeline metadata', () => {
+    render(
+      <AgentChatMessage
+        showFooter={false}
+        isReadOnly
+        message={{
+          ...buildMessage('user', 'A software product'),
+          createdAt: '',
+        }}
+      />,
+    );
+    expect(screen.getByText('A software product')).toBeTruthy();
+    expect(screen.queryByTestId('agent-message-footer')).toBeNull();
+  });
 });

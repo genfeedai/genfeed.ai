@@ -1,4 +1,6 @@
+import type { OnboardingBrandInterviewField } from '@genfeedai/contracts/constants';
 import type {
+  BrandInterviewAnswerValue,
   IOnboardingCampaignImage,
   IOnboardingDraftContext,
   IOnboardingFirstDraft,
@@ -26,6 +28,7 @@ export type FirstDraftsPhase =
   | 'working'
   | 'review'
   | 'context'
+  | 'interview'
   | 'trial'
   | 'channels'
   | 'desktop';
@@ -71,6 +74,11 @@ export interface FirstDraftsState {
   isStepOpen: (index: number) => boolean;
   /** The brand link or answers are in, so the trial step can open. */
   hasBrandInput: boolean;
+  isInterview: boolean;
+  interviewAnswers: Record<string, BrandInterviewAnswerValue>;
+  onInterviewComplete: (
+    answers: Record<string, BrandInterviewAnswerValue>,
+  ) => void;
   /** An organization that never paid starts with its first payment, not a Skip. */
   isPaid: boolean;
   /** The payment went through and the credits have not shown in the wallet yet. */
@@ -258,4 +266,31 @@ export interface FirstDraftsAgentConnectProps {
 export interface FirstDraftsAgentClientMarkProps {
   client: ConnectClientEntry;
   isLarge?: boolean;
+}
+
+export interface FirstDraftsInterviewProps {
+  initialAnswers: Record<string, BrandInterviewAnswerValue>;
+  brandId: string;
+  onComplete: (answers: Record<string, BrandInterviewAnswerValue>) => void;
+}
+
+export interface FirstDraftsInterviewTranscriptProps {
+  answers: Record<string, BrandInterviewAnswerValue>;
+  activeField?: OnboardingBrandInterviewField;
+}
+
+export interface FirstDraftsInterviewCheckoutProps
+  extends Pick<
+    FirstDraftsTrialProps,
+    | 'brandName'
+    | 'checkout'
+    | 'choice'
+    | 'onChoiceChange'
+    | 'options'
+    | 'pickedChoice'
+  > {
+  answers: Record<string, BrandInterviewAnswerValue>;
+  summary: SignupPrefillSummary;
+  isStartingCheckout: boolean;
+  onCheckout: () => void;
 }

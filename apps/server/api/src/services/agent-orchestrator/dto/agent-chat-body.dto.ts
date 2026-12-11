@@ -7,6 +7,7 @@ import type {
 import {
   AgentGenerationMode,
   AgentThreadMode,
+  AgentType,
   RouterPriority,
 } from '@genfeedai/contracts';
 import type { AgentArtifactReference } from '@genfeedai/contracts/interfaces';
@@ -186,6 +187,16 @@ export class AgentChatBodyDto {
     required: false,
   })
   agentMode?: AgentThreadMode;
+
+  @IsIn([AgentType.BRAND_INTERVIEW])
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'Optional specialist agent type; only brand_interview is accepted over HTTP and requires an active interview session',
+    enum: [AgentType.BRAND_INTERVIEW],
+    required: false,
+  })
+  agentType?: typeof AgentType.BRAND_INTERVIEW;
 
   @IsIn(['agent', 'proactive'])
   @IsOptional()

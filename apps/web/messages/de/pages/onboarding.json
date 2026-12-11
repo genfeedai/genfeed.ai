@@ -408,7 +408,62 @@
       "useHere": "Genfeed stattdessen hier nutzen"
     },
     "stepOf": "{current} von {total}",
-    "railLabel": "Apps"
+    "railLabel": "Apps",
+    "interview": {
+      "title": "Gemeinsam deine Marke aufbauen",
+      "description": "Wähle zu jeder Frage eine Antwort. Mit Eingabe kannst du eigene Worte ergänzen.",
+      "start": "Markeninterview starten",
+      "input": "Eingabe",
+      "save": "Antwort speichern",
+      "saving": "Antwort wird gespeichert…",
+      "limit": "Bis zu {count} Zeichen. Direkt in diesem Feld gespeichert.",
+      "review": "Mein Markenkit ansehen",
+      "error": "Deine Antwort konnte nicht gespeichert werden. Versuche es erneut.",
+      "kitTitle": "Dein Markenkit",
+      "kitDescription": "Aus deinen Antworten gespeichert. Starte deine Testphase für deine ersten Beiträge.",
+      "fields": {
+        "description": {
+          "question": "Was macht deine Marke?",
+          "options": {
+            "0": "Ein Softwareprodukt",
+            "1": "Ein Dienstleistungsunternehmen",
+            "2": "Eine Creator-Marke"
+          }
+        },
+        "audience": {
+          "question": "Wer ist deine Zielgruppe?",
+          "options": {
+            "0": "Solo-Gründer",
+            "1": "Kleinunternehmer",
+            "2": "Kreativschaffende"
+          }
+        },
+        "tone": {
+          "question": "Wie soll deine Marke klingen?",
+          "options": {
+            "0": "Professionell",
+            "1": "Freundlich",
+            "2": "Mutig"
+          }
+        },
+        "goals": {
+          "question": "Was sollen deine Inhalte erreichen?",
+          "options": {
+            "0": "Meine Reichweite steigern",
+            "1": "Kunden gewinnen",
+            "2": "Expertise aufbauen"
+          }
+        },
+        "frequency": {
+          "question": "Wie oft möchtest du posten?",
+          "options": {
+            "0": "Täglich",
+            "1": "Dreimal pro Woche",
+            "2": "Wöchentlich"
+          }
+        }
+      }
+    }
   },
   "plans": {
     "title": "Wählen Sie, wie Sie starten.",
