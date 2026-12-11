@@ -20,6 +20,10 @@ import {
   buildMcpChannelPage,
   MCP_CHANNEL_SLUGS,
 } from '@data/mcp-channels.data';
+import {
+  MCP_SCHEDULE_DESCRIPTION,
+  MCP_SCHEDULE_PATH,
+} from '@data/mcp-schedule.data';
 import { getPresetPages } from '@data/presets.data';
 import { products } from '@data/products.data';
 import { useCases } from '@data/use-cases.data';
@@ -273,6 +277,9 @@ export function buildLlmsIndex(): string {
   );
   lines.push(
     `- [Developer hub](${BASE_URL}/developers): Quick start for the REST API, the CLI and MCP, with the limits stated`,
+  );
+  lines.push(
+    `- [Schedule social posts with MCP](${BASE_URL}${MCP_SCHEDULE_PATH}): ${MCP_SCHEDULE_DESCRIPTION}`,
   );
   for (const slug of MCP_CHANNEL_SLUGS) {
     const page = buildMcpChannelPage(slug);

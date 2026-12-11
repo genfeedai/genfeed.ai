@@ -27,11 +27,13 @@ import {
   buildIntegrationTitle,
 } from './integrations/[slug]/page';
 import * as IntegrationsPage from './integrations/page';
+import * as McpSchedulePage from './mcp/schedule-social-posts/page';
 import * as PostsPage from './posts/page';
 import * as SelfHostedPage from './self-hosted/page';
 import * as ToolsPage from './tools/page';
 import { getUseCaseAudienceName } from './use-cases/[slug]/page';
 import { buildComparisonDescription } from './vs/[slug]/page';
+import * as PostizAlternativePage from './vs/postiz-alternative/page';
 
 const EMPTY_PARENT = Promise.resolve({}) as never;
 
@@ -128,7 +130,9 @@ describe('static pages keep their metadata inside the audit budget', () => {
     ['/features', FeaturesPage],
     ['/hire-agents', HireAgentsPage],
     ['/integrations', IntegrationsPage],
+    ['/mcp/schedule-social-posts', McpSchedulePage],
     ['/posts', PostsPage],
+    ['/vs/postiz-alternative', PostizAlternativePage],
     ['/self-hosted', SelfHostedPage],
     ['/tools', ToolsPage],
   ] as const)('%s', async (_path, page) => {

@@ -157,6 +157,16 @@ describe('website sitemap', () => {
     }
   });
 
+  it('lists the MCP scheduling page and the Postiz alternative page', async () => {
+    findAllPublicArticles.mockRejectedValue(new Error('API unavailable'));
+
+    const routes = await sitemap();
+    const urls = new Set(routes.map((route) => route.url));
+
+    expect(urls.has('https://genfeed.ai/mcp/schedule-social-posts')).toBe(true);
+    expect(urls.has('https://genfeed.ai/vs/postiz-alternative')).toBe(true);
+  });
+
   it('lists the X landing page and leaves the player card off the sitemap', async () => {
     findAllPublicArticles.mockRejectedValue(new Error('API unavailable'));
 
