@@ -1,13 +1,11 @@
-import {
-  creditPackTotalCredits,
-  formatPrice,
-  ONBOARDING_STARTER_PACK,
-} from '@genfeedai/pricing';
-
-/** What the first payment costs, as the pricing package sells it: "$5". */
-export const FIRST_PAYMENT_PRICE = ONBOARDING_STARTER_PACK.label;
-
-/** What it buys, in dollars of credits (one credit is one cent): "$10". */
-export const FIRST_PAYMENT_CREDITS = formatPrice(
-  creditPackTotalCredits(ONBOARDING_STARTER_PACK) * 0.01,
-);
+/**
+ * What the first payment costs and what it buys: "$5" for "$10" of credits.
+ *
+ * These are literals on purpose. The top bar is a client component on every
+ * page, and importing the pricing package there added about 9 kB of
+ * first-load JavaScript to every route. `first-payment.test.ts` pins them to
+ * the pricing package, so a change to the starter pack fails a test here
+ * instead of drifting.
+ */
+export const FIRST_PAYMENT_PRICE = '$5';
+export const FIRST_PAYMENT_CREDITS = '$10';
