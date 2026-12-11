@@ -180,7 +180,7 @@ export const HOME_COPY_DE: HomeCopy = {
   meta: {
     description:
       'Genfeed ist das Content-Studio, das Sie über Ihren eigenen Agenten steuern. Video, Bilder, Beiträge, Artikel, Newsletter und Stimme, im Look Ihrer Marke produziert, veröffentlicht und ausgewertet.',
-    title: 'Genfeed.ai | Vom Briefing zum Feed',
+    title: 'Genfeed.ai | Ihr Content-Studio, betrieben von Agenten',
   },
   outputs: [
     {

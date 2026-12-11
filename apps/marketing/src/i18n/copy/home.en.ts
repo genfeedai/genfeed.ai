@@ -175,7 +175,7 @@ export const HOME_COPY_EN: HomeCopy = {
   meta: {
     description:
       'Genfeed is the content studio you run from your own agent. Video, images, posts, articles, newsletters and voice, made on your brand, published and tracked.',
-    title: 'Genfeed.ai | From brief to feed',
+    title: 'Genfeed.ai | Your content studio, run by agents',
   },
   outputs: [
     {
