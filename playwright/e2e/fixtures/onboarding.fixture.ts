@@ -176,8 +176,9 @@ function buildOnboardingBootstrapPayload(
       isOnboardingCompleted: state.isOnboardingCompleted,
       isSuperAdmin: false,
       organizationId: organization.id,
+      isNeverPaid,
       ...(isNeverPaid
-        ? { trialEndsAt: '2026-11-30T10:00:00.000Z' }
+        ? {}
         : { subscriptionStatus: 'active', subscriptionTier: 'pro' }),
       userId: MOCK_SESSION.userId,
     },
