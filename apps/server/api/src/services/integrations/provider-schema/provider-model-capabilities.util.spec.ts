@@ -52,6 +52,36 @@ describe('providerModelCapabilities', () => {
   });
 });
 
+describe('providerModelResolutions with sizes the provider picks', () => {
+  const schema = {
+    properties: {
+      resolution: {
+        default: 'auto',
+        enum: ['auto', 'match_first_image', '1MP', '2MP', '1k'],
+        type: 'string',
+      },
+    },
+    type: 'object',
+  };
+
+  it('drops auto and match-input values and defaults to the first real size', () => {
+    expect(providerModelResolutions(schema)).toEqual({
+      defaultResolution: '1MP',
+      resolutions: ['1MP', '2MP', '1k'],
+    });
+  });
+
+  it('keeps a schema default that names a real size', () => {
+    expect(
+      providerModelResolutions({
+        properties: {
+          resolution: { default: '2MP', enum: ['auto', '1MP', '2MP'] },
+        },
+      }),
+    ).toEqual({ defaultResolution: '2MP', resolutions: ['1MP', '2MP'] });
+  });
+});
+
 describe('providerModelResolutions and providerModelVideoInputs', () => {
   it('keeps resolution values and lists video inputs without enabling them', () => {
     expect(
