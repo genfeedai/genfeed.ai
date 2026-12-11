@@ -124,6 +124,18 @@
     "saveFailed": "Ihre Prüfung konnte nicht gespeichert werden. Versuchen Sie es erneut."
   },
   "otherAssets": "Weitere Assets",
+  "folders": {
+    "allAssets": "Alle Assets",
+    "loading": "Ordner werden geladen…",
+    "moveAction": "Verschieben",
+    "moveFailed": "{moved} verschoben, {failed} fehlgeschlagen. Versuche es für den Rest erneut.",
+    "moveSelected": "{count, plural, one {# ausgewähltes Asset in einen Ordner verschieben} other {# ausgewählte Assets in einen Ordner verschieben}}",
+    "moved": "{count, plural, one {# Asset} other {# Assets}} nach {destination} verschoben",
+    "noMatch": "Kein passender Ordner.",
+    "overLimit": "Wähle bis zu {limit} Assets aus, um sie gemeinsam zu verschieben",
+    "searchLabel": "Ordner durchsuchen",
+    "searchPlaceholder": "Ordner durchsuchen"
+  },
   "tags": {
     "addTag": "Tag hinzufügen",
     "alreadyTagged": "Dieses Asset hat bereits „{label}“",

@@ -536,6 +536,16 @@ export class IngredientsService<
       : this.extractResource<IBulkTagResult>(response.data);
   }
 
+  /**
+   * File one asset into a folder, or take it out of its folder with `null`.
+   * `patch` drops null values, so clearing a folder needs its own request.
+   */
+  public async moveToFolder(id: string, folderId: string | null): Promise<T> {
+    return await this.instance
+      .patch<JsonApiResponseDocument>(encodeURIComponent(id), { folderId })
+      .then((res) => this.mapOne(res.data));
+  }
+
   public async bulkDelete(
     data: IBulkDeleteRequest,
   ): Promise<IBulkDeleteResult> {
