@@ -76,7 +76,6 @@ type ApproveReviewGateInput = {
   execution: ReviewGateExecution;
 };
 
-@Traced()
 export class WorkflowReviewGateService {
   constructor(
     private readonly engineAdapter: WorkflowEngineAdapterService,
@@ -913,24 +912,18 @@ export class WorkflowReviewGateService {
     };
   }
 
-  private async withFreshMedia(
+  private withFreshMedia(
     pendingApproval: PendingReviewGateState,
   ): Promise<PendingReviewGateState> {
-    if (!this.refreshMediaUrls) return pendingApproval;
-    try {
-      const rawMedia = await refreshReviewMediaUrls(
-        pendingApproval.rawMedia,
-        this.refreshMediaUrls,
-      );
-      return {
+    const refresh = this.refreshMediaUrls;
+    if (!refresh) return Promise.resolve(pendingApproval);
+    return refreshReviewMediaUrls(pendingApproval.rawMedia, refresh)
+      .then((rawMedia) => ({
         ...pendingApproval,
         inputMedia: extractReviewMediaPreview(rawMedia),
         rawMedia,
-      };
-    } catch {
-      // A failed refresh must not block an approval; the stored URLs stand.
-      return pendingApproval;
-    }
+      }))
+      .catch(() => pendingApproval); // A failed refresh must not block an approval; the stored URLs stand.
   }
 
   private buildReviewGateApprovedOutput(
