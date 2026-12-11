@@ -92,7 +92,7 @@ describe('ModelProviderContractDetails', () => {
               required: ['style_preset'],
             },
           },
-          reviewed: undefined,
+          reviewed: null,
         }}
         isError={false}
         isLoading={false}
