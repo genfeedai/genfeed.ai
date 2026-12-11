@@ -701,3 +701,56 @@ describe('model inputControls opaque boundary', () => {
     });
   });
 });
+
+describe('platform setting flags opaque boundary', () => {
+  const flags = {
+    analytics: true,
+    release_turbo: true,
+    reply_bot: false,
+    seasonal_christmas: true,
+  };
+
+  for (const type of [
+    'platformSetting',
+    'platform-setting',
+    'platform_setting',
+  ]) {
+    it(`keeps the stored flag names of a ${type} and clones them`, () => {
+      const result = getDeserializer<{
+        flags: typeof flags;
+        marginInputMode: string;
+        otherSettings: { nestedKey: string };
+      }>({
+        data: {
+          id: 'settings-1',
+          type,
+          attributes: {
+            flags,
+            margin_input_mode: 'cost',
+            other_settings: { nested_key: 'converted' },
+          },
+        },
+      });
+      if (isDeserializerRuntime(result))
+        throw new Error(
+          'Expected a deserialized settings fixture, received the runtime',
+        );
+      expect(result.flags).toEqual(flags);
+      expect(result.flags).not.toBe(flags);
+      expect(result.marginInputMode).toBe('cost');
+      expect(result.otherSettings).toEqual({ nestedKey: 'converted' });
+    });
+  }
+
+  it('still converts a flags attribute on any other resource', () => {
+    expect(
+      getDeserializer({
+        data: {
+          id: 'x',
+          type: 'ingredient',
+          attributes: { flags: { seasonal_christmas: true } },
+        },
+      }),
+    ).toEqual({ id: 'x', flags: { seasonalChristmas: true } });
+  });
+});
