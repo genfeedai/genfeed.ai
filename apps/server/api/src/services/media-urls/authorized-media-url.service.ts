@@ -18,7 +18,6 @@ import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
 import {
-  IngredientStatus,
   PersonaAvailabilityMode,
   PostVisibility,
 } from '@genfeedai/contracts';
