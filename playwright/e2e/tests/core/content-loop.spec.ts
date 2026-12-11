@@ -136,11 +136,15 @@ test.describe('Core Content Loop', () => {
     await expect(
       authenticatedPage.getByText('failed', { exact: true }).first(),
     ).toBeVisible();
+    const failedAlert = authenticatedPage.getByTestId(
+      'post-needs-you-row-failed',
+    );
     await expect(
-      authenticatedPage
-        .getByTestId('post-needs-you-row-failed')
-        .getByText('This post failed to publish.', { exact: true }),
+      failedAlert.getByText('This post failed to publish.', { exact: true }),
     ).toBeVisible();
+    // A publish failure is the shared destructive alert, never a neutral row.
+    await expect(failedAlert).toHaveAttribute('role', 'alert');
+    await expect(failedAlert).toHaveClass(/text-destructive/);
     const whenDock = authenticatedPage.getByTestId('post-when-dock');
     await expect(whenDock.getByRole('heading', { name: 'When' })).toBeVisible();
     await expect(
