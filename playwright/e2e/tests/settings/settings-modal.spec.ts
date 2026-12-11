@@ -8,9 +8,11 @@ import { SettingsPage } from '../../pages/settings.page';
 import { orgPath } from '../../utils/app-chrome';
 
 /**
- * Settings opens as a modal over the page, like Connectors: a menu of the
- * organization, billing, brand and account pages, and the open page named in
- * the breadcrumb. The rail's Settings button opens it and Help lives in it.
+ * Settings opens as a modal over the page, like Connectors: a titled bar, a
+ * menu with the scope's name, a search field and its pages, and the open page
+ * named in the page title. One gear opens one scope: the organization's gear
+ * its organization pages, the avatar menu the account pages. The modal never
+ * switches scope, so the app behind it never changes.
  *
  * CRITICAL: All tests use mocked API responses.
  */
@@ -24,7 +26,7 @@ test.describe('Settings modal', () => {
     });
   });
 
-  test('opens on a page from the URL with the menu and a breadcrumb', async ({
+  test('opens on a page from the URL with the scope menu and a page title', async ({
     authenticatedPage,
   }) => {
     const settingsPage = new SettingsPage(authenticatedPage);
@@ -36,10 +38,14 @@ test.describe('Settings modal', () => {
 
     const menu = authenticatedPage.getByTestId('settings-modal-menu');
     await expect(menu.getByRole('button', { name: 'General' })).toBeVisible();
-    await expect(menu.getByRole('button', { name: 'Help' })).toBeVisible();
+    // Account pages belong to the account scope, not to the organization's.
+    await expect(menu.getByRole('button', { name: 'Help' })).toHaveCount(0);
     await expect(
       authenticatedPage.getByTestId('settings-modal-header'),
-    ).toContainText('General');
+    ).toHaveText('Settings');
+    await expect(
+      authenticatedPage.getByTestId('settings-modal-title'),
+    ).toHaveText('General');
   });
 
   test('switches page from the menu without leaving the page underneath', async ({
@@ -50,14 +56,26 @@ test.describe('Settings modal', () => {
 
     await authenticatedPage
       .getByTestId('settings-modal-menu')
-      .getByRole('button', { name: 'Help' })
+      .getByRole('button', { name: 'Members' })
       .click();
 
-    await expect(authenticatedPage).toHaveURL(/settings=personal%2Fhelp/);
+    await expect(authenticatedPage).toHaveURL(
+      /settings=organization%2Fmembers/,
+    );
     await expect(authenticatedPage).toHaveURL(/workspace\/overview/);
     await expect(
-      authenticatedPage.getByTestId('settings-modal-header'),
-    ).toContainText('Help');
+      authenticatedPage.getByTestId('settings-modal-title'),
+    ).toHaveText('Members');
+  });
+
+  test('searches the menu of the open scope', async ({ authenticatedPage }) => {
+    const settingsPage = new SettingsPage(authenticatedPage);
+    await settingsPage.open(SETTINGS_ROUTE);
+
+    const menu = authenticatedPage.getByTestId('settings-modal-menu');
+    await menu.getByRole('textbox', { name: 'Search settings' }).fill('mem');
+    await expect(menu.getByRole('button', { name: 'Members' })).toBeVisible();
+    await expect(menu.getByRole('button', { name: 'General' })).toHaveCount(0);
   });
 
   test('the rail Settings button opens it and closing returns to the page', async ({
@@ -79,7 +97,7 @@ test.describe('Settings modal', () => {
     await expect(authenticatedPage).not.toHaveURL(/settings=/);
   });
 
-  test('the organization and brand dropdowns sit left of the controls', async ({
+  test('names its scope in the menu and has no organization or brand switchers', async ({
     authenticatedPage,
   }) => {
     const settingsPage = new SettingsPage(authenticatedPage);
@@ -87,8 +105,18 @@ test.describe('Settings modal', () => {
 
     await expect(
       authenticatedPage
-        .getByTestId('settings-modal-controls')
-        .getByTestId('modal-scope-switchers'),
+        .getByTestId('settings-modal-menu')
+        .getByTestId('modal-context'),
     ).toBeVisible();
+    await expect(
+      authenticatedPage
+        .getByTestId('settings-modal')
+        .getByTestId('organization-switcher-trigger'),
+    ).toHaveCount(0);
+    await expect(
+      authenticatedPage
+        .getByTestId('settings-modal')
+        .getByTestId('brand-switcher-trigger'),
+    ).toHaveCount(0);
   });
 });

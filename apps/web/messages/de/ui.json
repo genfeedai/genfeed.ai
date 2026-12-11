@@ -620,7 +620,6 @@
     "evaluatedPrefix": "Bewertet "
   },
   "organizationSwitcher": {
-    "allOrganizations": "Alle Organisationen",
     "switchFailed": "Die Organisation konnte nicht gewechselt werden. Sie sind weiterhin in der vorherigen."
   },
   "agentModelLockNotice": {

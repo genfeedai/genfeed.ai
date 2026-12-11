@@ -93,12 +93,12 @@ test.describe('Connect account page', () => {
     await expect(authenticatedPage.getByRole('dialog')).toHaveCount(1);
     await expect(
       authenticatedPage
-        .getByTestId('connectors-modal-header')
+        .getByTestId('connectors-modal-trail')
         .getByText('Connect account'),
     ).toBeVisible();
 
     await authenticatedPage
-      .getByTestId('connectors-modal-header')
+      .getByTestId('connectors-modal-trail')
       .getByRole('button', { name: 'Socials' })
       .click();
     await expect(connectAccountPage(authenticatedPage)).toHaveCount(0);

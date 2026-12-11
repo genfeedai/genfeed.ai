@@ -29,32 +29,35 @@ async function right(locator: Locator): Promise<number> {
 test.describe('Settings page header', () => {
   test.setTimeout(90_000);
 
-  test('Socials puts Connect account in its page, never in the modal header', async ({
+  test('Socials puts Connect account in its page, right of the title, never in the modal bar', async ({
     authenticatedPage,
   }, testInfo) => {
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.open(brandPath(getConnectorsLandingPath('socials')));
 
-    // The modal header holds where you are and icon buttons only; the
-    // section's main button sits at the right of its controls row.
+    // The modal bar holds its name only; the section's main button sits at
+    // the right of the title row inside the page.
     const modal = authenticatedPage.getByTestId('connectors-modal');
-    const header = modal.getByTestId('connectors-modal-header');
-    await expect(header.getByText('Socials', { exact: true })).toBeVisible();
+    const bar = modal.getByTestId('connectors-modal-header');
+    await expect(bar).toHaveText('Connectors');
     await expect(
-      header.getByRole('button', { name: /^Connect account/i }),
+      bar.getByRole('button', { name: /^Connect account/i }),
     ).toHaveCount(0);
 
-    const controls = modal.getByTestId('connectors-modal-controls');
-    const button = controls
+    const title = modal.getByTestId('connectors-modal-title');
+    await expect(title).toHaveText('Socials');
+    const row = modal.getByTestId('connectors-modal-title-row');
+    const button = row
       .getByTestId('page-header-primary')
       .getByRole('button', { name: /^Connect account/i });
     await expect(button).toBeVisible();
-    expect(await top(button)).toBeGreaterThan(await top(header));
-    expect(await right(button)).toBeGreaterThan((await right(controls)) - 64);
+    expect(await top(button)).toBeGreaterThan(await top(bar));
+    expect(Math.abs((await top(button)) - (await top(title)))).toBeLessThan(24);
+    expect(await right(button)).toBeGreaterThan((await right(row)) - 64);
     await authenticatedPage.setViewportSize({ width: 1024, height: 800 });
     await expect(button).toBeVisible();
     await expect
-      .poll(async () => (await right(controls)) - (await right(button)))
+      .poll(async () => (await right(row)) - (await right(button)))
       .toBeLessThan(64);
     await authenticatedPage.screenshot({
       path: testInfo.outputPath('socials-controls.png'),
