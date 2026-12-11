@@ -12,7 +12,6 @@ import {
 import { IngredientStatus } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
-import { FreeTrialEmailsService } from './free-trial-emails.service';
 import { completedEmailPeriod } from './lifecycle-email-period.util';
 import { GENERATED_CONTENT_FILTER } from './system-email-eligibility.service';
 
@@ -39,15 +38,14 @@ function readOrganizationId(metadata: unknown): string | null {
  * Every source mirrors the check its per-organization step performs, and
  * deliberately over-selects: a step still re-validates before it sends. A
  * source must never under-select, or its email silently stops for an idle
- * organization. Inactive users are not filtered out: a due win-back, trial
- * notice or credit reminder is exactly the email an idle organization needs.
+ * organization. Inactive users are not filtered out: a due win-back or
+ * credit reminder is exactly the email an idle organization needs.
  */
 @Traced()
 @Injectable()
 export class LifecycleEmailWorkService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly freeTrialEmails: FreeTrialEmailsService,
     private readonly lowCreditThreshold: LowCreditThresholdService,
   ) {}
 
@@ -58,7 +56,6 @@ export class LifecycleEmailWorkService {
       this.newPurchases(now),
       this.recentAcceptedMessages(now),
       this.recapContent(now),
-      this.freeTrialEmails.findNoticeWindowOrganizationIds(now),
       this.creditAlerts(),
     ]);
     return [...new Set(sources.flat())].sort();

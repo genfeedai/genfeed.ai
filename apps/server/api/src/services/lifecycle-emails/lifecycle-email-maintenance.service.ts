@@ -45,7 +45,6 @@ import {
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { FreeTrialEmailsService } from './free-trial-emails.service';
 import {
   LIFECYCLE_MAINTENANCE_IDS,
   type LifecycleMaintenanceRequest,
@@ -91,7 +90,6 @@ export class LifecycleEmailMaintenanceService implements OnModuleInit {
     private readonly eligibility: SystemEmailEligibilityService,
     private readonly preferences: NotificationPreferenceService,
     private readonly queue: WorkflowExecutionQueueService,
-    private readonly freeTrialEmails: FreeTrialEmailsService,
     private readonly lowCreditThreshold: LowCreditThresholdService,
     private readonly work: LifecycleEmailWorkService,
     private readonly emailMedia: EmailMediaUrlService,
@@ -772,12 +770,6 @@ export class LifecycleEmailMaintenanceService implements OnModuleInit {
 
   async credits(request: LifecycleMaintenanceRequest): Promise<void> {
     // A balance alert has a multi-day cooldown, so the hourly run is plenty.
-    // Free-trial "ends in 24 hours" / "has ended" notices for never-paid
-    // organizations. Hourly is precise enough for a 72-hour window.
-    await this.freeTrialEmails.sendDueTrialNotices(
-      request.organizationId,
-      new Date(request.referenceDate),
-    );
     const [balance, organization] = await Promise.all([
       this.prisma.creditBalance.findFirst({
         where: { organizationId: request.organizationId, isDeleted: false },

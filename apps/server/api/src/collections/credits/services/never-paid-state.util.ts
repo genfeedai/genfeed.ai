@@ -3,8 +3,6 @@ import {
   ActivitySource,
   CreditTransactionCategory,
 } from '@genfeedai/contracts';
-import { resolveFreeTrialEndsAt } from '@genfeedai/contracts/constants';
-import type { IFreeTrialState } from '@genfeedai/contracts/interfaces/billing';
 import {
   BillingAccountOrganizationStatus,
   type Prisma,
@@ -12,7 +10,7 @@ import {
 } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
 
-type FreeTrialStateClient = Pick<Prisma.TransactionClient, 'organization'>;
+type NeverPaidStateClient = Pick<Prisma.TransactionClient, 'organization'>;
 
 /** Every Stripe-backed credit grant namespaces its ledger reference with this. */
 const STRIPE_REFERENCE_PREFIX = 'stripe-';
@@ -28,17 +26,12 @@ const CREDIT_GRANT_CATEGORIES: readonly string[] = [
   CreditTransactionCategory.RESET,
 ];
 
-const FREE_TRIAL_NOT_APPLICABLE: Readonly<IFreeTrialState> = Object.freeze({
-  isTrialExpired: false,
-  trialEndsAt: null,
-});
-
 /**
- * The hosted free trial only exists where Genfeed meters credits for its own
+ * The paid start only exists where Genfeed meters credits for its own
  * customers. Self-hosted deployments (including licensed ones that meter) and
  * billing-off deployments never see it.
  */
-export function isFreeTrialEnforced(): boolean {
+export function isPaidStartEnforced(): boolean {
   return usesMeteredCredits() && !isSelfHostedDeployment();
 }
 
@@ -64,8 +57,7 @@ export const ADMIN_CREDIT_GRANT_SOURCE = 'admin-grant';
  * endpoint), proactive-onboarding seeding
  * and warm-up preparation or handoff grants
  * (`creditWarmupWallet`, reference type `warmup-account`). An operator comp
- * never expires, so it exempts the organization from the trial exactly like
- * a purchase.
+ * never expires, so it counts as a payment exactly like a purchase.
  */
 const OPERATOR_CREDIT_GRANT_SOURCES: readonly string[] = [
   ActivitySource.SUPERADMIN,
@@ -88,8 +80,8 @@ function operatorCreditGrantWhere(): Prisma.CreditTransactionWhereInput {
   };
 }
 
-/** Any grant that takes an organization out of the trial: paid or comped. */
-export function trialExemptingGrantWhere(): Prisma.CreditTransactionWhereInput {
+/** Any grant that takes an organization out of never-paid: paid or comped. */
+function paidOrCompedGrantWhere(): Prisma.CreditTransactionWhereInput {
   return { OR: [paidCreditGrantWhere(), operatorCreditGrantWhere()] };
 }
 
@@ -100,7 +92,7 @@ export function trialExemptingGrantWhere(): Prisma.CreditTransactionWhereInput {
  * waiting for its first payment, with or without a Stripe id, and is not a
  * payment yet.
  */
-export function paidSubscriptionWhere(): Prisma.SubscriptionWhereInput {
+function paidSubscriptionWhere(): Prisma.SubscriptionWhereInput {
   return {
     isDeleted: false,
     OR: [
@@ -117,17 +109,16 @@ export function paidSubscriptionWhere(): Prisma.SubscriptionWhereInput {
   };
 }
 
-function trialSubjectSelect(organizationId: string) {
+function neverPaidSubjectSelect(organizationId: string) {
   return {
     billingAccount: {
       select: {
         creditTransactions: {
           select: { id: true },
           take: 1,
-          where: trialExemptingGrantWhere(),
+          where: paidOrCompedGrantWhere(),
         },
-        // Another organization on the same billing account shares the wallet,
-        // so expiring "this" organization's credits would spend theirs.
+        // Another organization on the same billing account shares the wallet.
         organizationLinks: {
           select: { id: true },
           take: 1,
@@ -150,11 +141,10 @@ function trialSubjectSelect(organizationId: string) {
         },
       },
     },
-    createdAt: true,
     creditTransactions: {
       select: { id: true },
       take: 1,
-      where: trialExemptingGrantWhere(),
+      where: paidOrCompedGrantWhere(),
     },
     isProactiveOnboarding: true,
     subscriptions: {
@@ -177,13 +167,13 @@ function trialSubjectSelect(organizationId: string) {
   } satisfies Prisma.OrganizationSelect;
 }
 
-type TrialSubject = Prisma.OrganizationGetPayload<{
-  select: ReturnType<typeof trialSubjectSelect>;
+type NeverPaidSubject = Prisma.OrganizationGetPayload<{
+  select: ReturnType<typeof neverPaidSubjectSelect>;
 }>;
 
 /** The user's own Stripe subscription, once its first payment has gone through. */
 function hasPaidUserSubscription(
-  userSubscription: TrialSubject['user']['userSubscription'],
+  userSubscription: NeverPaidSubject['user']['userSubscription'],
 ): boolean {
   return Boolean(
     userSubscription &&
@@ -193,20 +183,7 @@ function hasPaidUserSubscription(
   );
 }
 
-/**
- * A Stripe subscription on the organization, its user or its billing account.
- * Unlike a shared wallet, a warm-up workspace or an operator comp, which an
- * operator can undo, this exemption holds, so callers may cache it.
- */
-function hasSubscriptionExemption(organization: TrialSubject): boolean {
-  return (
-    organization.subscriptions.length > 0 ||
-    hasPaidUserSubscription(organization.user.userSubscription) ||
-    (organization.billingAccount?.subscriptions.length ?? 0) > 0
-  );
-}
-
-function isExemptFromTrial(organization: TrialSubject): boolean {
+function isExemptFromNeverPaid(organization: NeverPaidSubject): boolean {
   const account = organization.billingAccount;
   return (
     organization.isProactiveOnboarding ||
@@ -224,78 +201,25 @@ function isExemptFromTrial(organization: TrialSubject): boolean {
   );
 }
 
-export type FreeTrialReading = {
-  /** The exemption rests on a subscription and is safe to cache. */
-  isExemptionDurable: boolean;
-  state: IFreeTrialState;
-};
-
 /**
- * Where an organization stands in the hosted free trial. One read; usable
- * inside a transaction. Shared by admission, the expiry sweep, the bootstrap
- * and the trial emails so they always agree on who is in the trial.
- */
-export async function readFreeTrial(
-  client: FreeTrialStateClient,
-  organizationId: string,
-  now: Date,
-  rolloutAt: Date,
-): Promise<FreeTrialReading> {
-  if (!isFreeTrialEnforced() || !organizationId) {
-    return { isExemptionDurable: false, state: FREE_TRIAL_NOT_APPLICABLE };
-  }
-  const organization = await client.organization.findFirst({
-    select: trialSubjectSelect(organizationId),
-    where: { id: organizationId, isDeleted: false },
-  });
-  if (!organization) {
-    return { isExemptionDurable: false, state: FREE_TRIAL_NOT_APPLICABLE };
-  }
-  if (isExemptFromTrial(organization)) {
-    return {
-      isExemptionDurable: hasSubscriptionExemption(organization),
-      state: FREE_TRIAL_NOT_APPLICABLE,
-    };
-  }
-  const trialEndsAt = resolveFreeTrialEndsAt(organization.createdAt, rolloutAt);
-  return {
-    isExemptionDurable: false,
-    state: {
-      isTrialExpired: now.getTime() >= trialEndsAt.getTime(),
-      trialEndsAt,
-    },
-  };
-}
-
-/**
- * Whether an organization never paid: the free-trial subject, read without a
- * trial window. Cloud has no free tier, so such an organization may run the
- * onboarding but neither publishes nor schedules. False where the trial does
- * not apply (self-hosted, billing off) and for every paid or comped
- * organization. One read; usable inside a transaction.
+ * Whether an organization never paid. Cloud has no free tier, so such an
+ * organization may run the onboarding but neither publishes nor schedules.
+ * False where the paid start does not apply (self-hosted, billing off) and for
+ * every paid or comped organization. One read; usable inside a transaction.
  */
 export const readIsNeverPaid = traced(
   'readIsNeverPaid',
   async (
-    client: FreeTrialStateClient,
+    client: NeverPaidStateClient,
     organizationId: string,
   ): Promise<boolean> => {
-    if (!isFreeTrialEnforced() || !organizationId) {
+    if (!isPaidStartEnforced() || !organizationId) {
       return false;
     }
     const organization = await client.organization.findFirst({
-      select: trialSubjectSelect(organizationId),
+      select: neverPaidSubjectSelect(organizationId),
       where: { id: organizationId, isDeleted: false },
     });
-    return organization !== null && !isExemptFromTrial(organization);
+    return organization !== null && !isExemptFromNeverPaid(organization);
   },
 );
-
-export async function readFreeTrialState(
-  client: FreeTrialStateClient,
-  organizationId: string,
-  now: Date,
-  rolloutAt: Date,
-): Promise<IFreeTrialState> {
-  return (await readFreeTrial(client, organizationId, now, rolloutAt)).state;
-}

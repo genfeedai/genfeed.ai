@@ -124,13 +124,6 @@ export const PLATFORM_SCHEDULE_HANDLER_ALLOWLIST: CronBoundaryEntry[] = [
   },
   {
     file: 'apps/server/workers/src/crons/credits/cron.credits.service.ts',
-    id: 'free-trial-expiry',
-    methodName: 'expireFreeTrials',
-    reason:
-      'Platform credit-ledger maintenance: expires the leftover free credits of never-paid organizations past the 3-day trial. Admission already refuses them; this only removes the balance.',
-  },
-  {
-    file: 'apps/server/workers/src/crons/credits/cron.credits.service.ts',
     id: 'creator-subscription-renewal',
     methodName: 'renewCreatorSubscriptions',
     reason:

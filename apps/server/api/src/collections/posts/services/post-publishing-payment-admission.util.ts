@@ -1,4 +1,4 @@
-import { readIsNeverPaid } from '@api/collections/credits/services/free-trial-state.util';
+import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-state.util';
 import { assertStrategyCadenceAdmission } from '@api/collections/posts/services/post-strategy-cadence-admission.util';
 import { PublishingPaymentRequiredException } from '@api/exceptions/business-logic.exception';
 import { TargetExecutionState } from '@genfeedai/contracts';

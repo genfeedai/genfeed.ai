@@ -34,20 +34,15 @@ interface AccessBootstrapStatePayload {
    */
   canAffordDefaultGeneration?: boolean;
   /**
-   * When a never-paid organization's 3-day free trial ends (ISO 8601). Null
-   * when the trial does not apply (`FreeTrialService.getState`); absent when
-   * no organization is in scope.
+   * The organization never paid (`readIsNeverPaid`): it may run the onboarding
+   * but holds no credits and cannot publish until its first payment. Absent
+   * when no organization is in scope.
    */
-  trialEndsAt?: string | null;
-  /**
-   * The trial is over and the organization never paid: every credit
-   * admission is refused server-side and the app shows the paywall.
-   */
-  isTrialExpired?: boolean;
+  isNeverPaid?: boolean;
   /**
    * Below this balance the organization is "running low"
    * (`LowCreditThresholdService`: one default image for a never-paid
-   * organization in its trial, 10% of the latest paid grant, never below one
+   * organization, 10% of the latest paid grant, never below one
    * image, for a paying one). Null when no low-balance warning applies.
    */
   lowCreditThreshold?: number | null;

@@ -1,12 +1,10 @@
 import type { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import type { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
 import type { RetryCreditBackService } from '@api/collections/credits/services/retry-credit-back.service';
 import { currentWorkflowAccountingScope } from '@api/collections/workflow-executions/services/workflow-accounting.context';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import type { FreeTrialEmailsService } from '@api/services/lifecycle-emails/free-trial-emails.service';
 import { LowCreditThresholdService } from '@api/services/low-credit-threshold/low-credit-threshold.service';
 import type { DefaultGenerationAffordabilityService } from '@api/services/router/default-generation-affordability.service';
 import type { PrismaService as ApiPrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -30,7 +28,13 @@ import type { RedisService } from '@libs/redis/redis.service';
 import { CreditDeductionProcessor } from '@workers/processors/api/queues/credit-deduction/credit-deduction.processor';
 import type { Job } from 'bullmq';
 import { UnrecoverableError } from 'bullmq';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// The never-paid read has its own specs; here it follows the world's flag.
+const neverPaidRead = vi.hoisted(() => ({ read: (): boolean => false }));
+vi.mock('@api/collections/credits/services/never-paid-state.util', () => ({
+  readIsNeverPaid: async () => neverPaidRead.read(),
+}));
 
 type Row = Record<string, unknown>;
 
@@ -120,8 +124,7 @@ function world() {
     releases: [] as IReleaseCreditReservationInput[],
     settlements: [] as Row[],
     transactionAttempts: [] as unknown[],
-    trial: { isTrialExpired: false, trialEndsAt: null as Date | null },
-    trialEmails: [] as string[],
+    neverPaid: false,
   };
 
   const findAsset = (where: Where) => {
@@ -357,9 +360,6 @@ function world() {
     new LowCreditThresholdService(
       prisma as unknown as ApiPrismaService,
       {
-        getState: async () => state.trial,
-      } as unknown as FreeTrialService,
-      {
         getDefaultImageCredits: async (
           _organizationId: string,
           model: string,
@@ -368,17 +368,13 @@ function world() {
       creditTransactions as unknown as CreditTransactionsService,
     ),
     {
-      sendTrialCreditsLow: async (organizationId: string) => {
-        state.trialEmails.push(organizationId);
-        return true;
-      },
-    } as unknown as FreeTrialEmailsService,
-    {
       grantBestEffort: async (input: Row) => {
         state.creditBacks.push(input);
       },
     } as unknown as RetryCreditBackService,
   );
+
+  neverPaidRead.read = () => state.neverPaid;
 
   return Object.assign(state, { processor });
 }
@@ -1007,51 +1003,30 @@ describe('CreditDeductionProcessor', () => {
     });
 
     describe('relative threshold', () => {
-      const inTrial = {
-        isTrialExpired: false,
-        trialEndsAt: new Date('2026-10-13T00:00:00.000Z'),
-      };
-
       it('does not flag a never-paid organization whose free credits still buy its default image', async () => {
         const w = world();
-        w.trial = inTrial;
+        w.neverPaid = true;
         // 25 free credits used to read as "low" against a fixed 1000.
         w.balance = 25;
 
         await w.processor.process(buildJob({}));
 
         expect(w.activities).toEqual([]);
-        expect(w.trialEmails).toEqual([]);
       });
 
-      it('alerts and emails a never-paid organization once its balance cannot buy its default image', async () => {
+      it('alerts a never-paid organization once its balance cannot buy its default image', async () => {
         const w = world();
-        w.trial = inTrial;
+        w.neverPaid = true;
         w.balance = 5;
 
         await w.processor.process(buildJob({}));
 
-        expect(w.trialEmails).toEqual(['org-1']);
         expect(w.activities).toEqual([
           expect.objectContaining({
             key: ActivityKey.CREDITS_LOW,
             value: JSON.stringify({ balance: 5, threshold: 8 }),
           }),
         ]);
-      });
-
-      it('stays quiet for an expired trial (admission already refuses it)', async () => {
-        const w = world();
-        w.trial = {
-          isTrialExpired: true,
-          trialEndsAt: new Date('2026-10-01T00:00:00.000Z'),
-        };
-        w.balance = 5;
-
-        await w.processor.process(buildJob({}));
-
-        expect(w.activities).toEqual([]);
-        expect(w.trialEmails).toEqual([]);
       });
 
       it.each([
@@ -1075,7 +1050,6 @@ describe('CreditDeductionProcessor', () => {
           await w.processor.process(buildJob({}));
 
           expect(w.activities).toEqual(activities);
-          expect(w.trialEmails).toEqual([]);
         },
       );
 

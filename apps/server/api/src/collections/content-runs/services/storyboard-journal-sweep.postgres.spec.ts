@@ -166,10 +166,6 @@ describe.skipIf(!connectionString)(
         { emit: vi.fn() } as never,
         { invalidateForOrganization: vi.fn() } as never,
         new TransactionUtil(prisma, logger as never),
-        {
-          assertTrialActive: vi.fn(),
-          isTrialExpired: vi.fn().mockResolvedValue(false),
-        } as never,
       );
       store = new StoryboardRunStoreService(prisma);
       const unused = {} as never;

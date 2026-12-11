@@ -34,8 +34,6 @@ export class PlatformAccountTaskHandlers {
         this.credits.renewCreatorSubscriptions(),
       [PLATFORM_SCHEDULED_TASKS.CREDENTIAL_TOKEN_REFRESH]: () =>
         this.credentials.refreshExpiringTokens(),
-      [PLATFORM_SCHEDULED_TASKS.FREE_TRIAL_EXPIRY]: () =>
-        this.credits.expireFreeTrials(),
       [PLATFORM_SCHEDULED_TASKS.LIFETIME_DEAL_CREDIT_GRANT]: () =>
         this.credits.grantLifetimeDealCredits(),
       [PLATFORM_SCHEDULED_TASKS.NOTIFICATION_RETENTION]: () =>

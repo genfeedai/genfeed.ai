@@ -796,8 +796,6 @@
     "outLabel": "Keine Credits mehr",
     "outMessage": "Laden Sie auf, um weiter zu generieren und Workflows auszuführen.",
     "topUp": "Aufladen",
-    "trialEndedLabel": "Kostenlose Testphase beendet",
-    "trialEndedMessage": "Die kostenlosen Credits sind abgelaufen. Alles, was Sie erstellt haben, bleibt in Ihrer Bibliothek.",
     "unaffordableLabel": "Nicht genügend Credits",
     "unaffordableMessage": "Alles, was Sie erstellt haben, bleibt in Ihrer Bibliothek. Kaufen Sie ein Credit-Paket oder wählen Sie einen Tarif, um weiter zu generieren."
   },

@@ -7,7 +7,7 @@ import PlansContent from './plans-content';
 
 const mocks = vi.hoisted(() => ({
   access: {
-    accessState: null as null | { trialEndsAt: string | null },
+    accessState: null as null | { isNeverPaid: boolean },
     isLoading: false,
     isSuperAdmin: false,
     refreshAccessState: vi.fn(),
@@ -66,7 +66,7 @@ describe('PlansContent', () => {
     vi.clearAllMocks();
     mocks.openCheckout.mockResolvedValue(undefined);
     mocks.access = {
-      accessState: { trialEndsAt: '2026-11-30T10:00:00.000Z' },
+      accessState: { isNeverPaid: true },
       isLoading: false,
       isSuperAdmin: false,
       refreshAccessState: vi.fn().mockResolvedValue(undefined),
@@ -129,7 +129,7 @@ describe('PlansContent', () => {
   });
 
   it('shows a paid organization the way into its workspace instead', () => {
-    mocks.access.accessState = { trialEndsAt: null };
+    mocks.access.accessState = { isNeverPaid: false };
     render(<PlansContent />);
 
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();

@@ -618,7 +618,7 @@ describe('membership-scoped saved guide wizard', () => {
   it('sends a Cloud organization that never paid from Skip to the plan choice', async () => {
     mocks.saas = true;
     mocks.getBootstrap.mockResolvedValue({
-      access: { isSuperAdmin: false, trialEndsAt: '2026-11-30T10:00:00.000Z' },
+      access: { isSuperAdmin: false, isNeverPaid: true },
     });
     await show();
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
@@ -631,7 +631,7 @@ describe('membership-scoped saved guide wizard', () => {
   it('sends a Cloud organization that paid from Skip into the app', async () => {
     mocks.saas = true;
     mocks.getBootstrap.mockResolvedValue({
-      access: { isSuperAdmin: false, trialEndsAt: null },
+      access: { isSuperAdmin: false, isNeverPaid: false },
     });
     await show();
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));

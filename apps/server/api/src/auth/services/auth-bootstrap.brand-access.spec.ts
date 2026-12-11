@@ -109,15 +109,10 @@ function fixture() {
       canAffordDefaultGeneration: vi.fn().mockResolvedValue(true),
     } as unknown as Dependencies[8],
     {
-      getState: vi
-        .fn()
-        .mockResolvedValue({ isTrialExpired: false, trialEndsAt: null }),
-    } as unknown as Dependencies[9],
-    {
       resolve: vi
         .fn()
-        .mockResolvedValue({ isTrialSubject: false, threshold: null }),
-    } as unknown as Dependencies[10],
+        .mockResolvedValue({ isNeverPaid: false, threshold: null }),
+    } as unknown as Dependencies[9],
   );
   return {
     member,

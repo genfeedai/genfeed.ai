@@ -293,10 +293,6 @@ export function buildExecutionHarness(
     { emit: () => undefined } as Stub,
     { invalidateForOrganization: async () => undefined } as Stub,
     new TransactionUtil(prisma, logger),
-    {
-      assertTrialActive: async () => undefined,
-      isTrialExpired: async () => false,
-    } as Stub,
   );
   const artifacts = new AgentArtifactReferenceService(db, logger);
   const publishApprovals = new PublishApprovalsService(db, artifacts, logger);

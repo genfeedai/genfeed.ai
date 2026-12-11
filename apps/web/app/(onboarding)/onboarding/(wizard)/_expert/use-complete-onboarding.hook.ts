@@ -59,7 +59,7 @@ export async function readIsNeverPaid(token: string): Promise<boolean> {
   if (!hasOrganizationBillingHint()) return false;
   try {
     const { access } = await AuthService.getInstance(token).getBootstrap();
-    return access.trialEndsAt != null && access.isSuperAdmin !== true;
+    return access.isNeverPaid === true && access.isSuperAdmin !== true;
   } catch (error) {
     logger.error('Failed to read whether the organization paid', error);
     return false;

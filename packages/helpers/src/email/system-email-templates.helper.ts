@@ -27,7 +27,6 @@ import {
   type EmailStat,
   type EmailStep,
   type EmailThumbnail,
-  type EmailTone,
 } from './system-email-blocks.helper';
 
 const UNAVAILABLE = 'Unavailable';
@@ -259,36 +258,6 @@ export function buildLifecycleVisualHtml(step: string): string {
     ? buildEmailEyebrow('Your path to the first post') +
         buildEmailSteps(LIFECYCLE_PATH)
     : '';
-}
-
-const FREE_TRIAL_VISUALS: Record<
-  string,
-  { label: string; value: string; caption: string; tone: EmailTone }
-> = {
-  'trial-credits-low': {
-    caption: 'not enough for another image',
-    label: 'Free credits',
-    tone: 'warning',
-    value: 'Almost gone',
-  },
-  'trial-ended': {
-    caption: 'your brands, drafts and content are still here',
-    label: 'Free trial',
-    tone: 'danger',
-    value: 'Ended',
-  },
-  'trial-ending': {
-    caption: 'unused free credits expire when it ends',
-    label: 'Free trial ends in',
-    tone: 'warning',
-    value: '24 hours',
-  },
-};
-
-/** One large status figure above the trial copy. */
-export function buildFreeTrialVisualHtml(templateKey: string): string {
-  const visual = FREE_TRIAL_VISUALS[templateKey];
-  return visual ? buildEmailBigNumber(visual) : '';
 }
 
 export interface WorkflowStatusEmailInput {

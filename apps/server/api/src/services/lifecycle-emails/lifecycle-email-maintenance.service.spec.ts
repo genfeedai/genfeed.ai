@@ -8,7 +8,6 @@ import type { NotificationPreferenceService } from '@api/services/notifications/
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
 import { describe, expect, it, vi } from 'vitest';
-import type { FreeTrialEmailsService } from './free-trial-emails.service';
 import { LifecycleEmailMaintenanceService } from './lifecycle-email-maintenance.service';
 import type { LifecycleEmailWorkService } from './lifecycle-email-work.service';
 import type { LifecycleEmailWorkflowService } from './lifecycle-email-workflow.service';
@@ -19,11 +18,10 @@ vi.mock('@genfeedai/config', async (importOriginal) => ({
   isSelfHostedDeployment: vi.fn(() => false),
 }));
 
-const sendDueTrialNotices = vi.fn().mockResolvedValue(null);
 // A paying organization whose latest grant makes 500 credits "low".
 const resolveLowCredit = vi
   .fn()
-  .mockResolvedValue({ isTrialSubject: false, threshold: 500 });
+  .mockResolvedValue({ isNeverPaid: false, threshold: 500 });
 
 const request = {
   organizationId: 'org-1',
@@ -80,7 +78,6 @@ function fixture(
     } as unknown as SystemEmailEligibilityService,
     { findForUser } as unknown as NotificationPreferenceService,
     {} as WorkflowExecutionQueueService,
-    { sendDueTrialNotices } as unknown as FreeTrialEmailsService,
     { resolve: resolveLowCredit } as unknown as LowCreditThresholdService,
     {} as LifecycleEmailWorkService,
     {
@@ -415,7 +412,6 @@ function creditsFixture(overrides: {
       findForUser: vi.fn().mockResolvedValue({ isEnabled: true }),
     } as unknown as NotificationPreferenceService,
     {} as WorkflowExecutionQueueService,
-    { sendDueTrialNotices } as unknown as FreeTrialEmailsService,
     { resolve: resolveLowCredit } as unknown as LowCreditThresholdService,
     {} as LifecycleEmailWorkService,
     {} as unknown as EmailMediaUrlService,
@@ -445,7 +441,7 @@ describe('credit balance alerts', () => {
   });
   it('sends no low alert when no threshold is known, but still the exhausted one', async () => {
     resolveLowCredit.mockResolvedValueOnce({
-      isTrialSubject: false,
+      isNeverPaid: false,
       threshold: null,
     });
     const low = creditsFixture({ spendable: 10 });
@@ -515,23 +511,12 @@ describe('credit balance alerts', () => {
   });
   it('evaluates balances on the hourly run whatever its minute', async () => {
     const { service, queueEmail } = creditsFixture({ spendable: 400 });
-    sendDueTrialNotices.mockClear();
     await service.credits({
       organizationId: 'org-1',
       referenceDate: '2026-09-14T08:20:00.000Z',
     });
-    expect(sendDueTrialNotices).toHaveBeenCalledOnce();
     expect(queueEmail).toHaveBeenCalledWith(
       expect.objectContaining({ templateKey: 'credit-low' }),
-    );
-  });
-  it('evaluates the free-trial notices at the reference time', async () => {
-    const { service } = creditsFixture({ spendable: 400 });
-    sendDueTrialNotices.mockClear();
-    await service.credits(request);
-    expect(sendDueTrialNotices).toHaveBeenCalledWith(
-      'org-1',
-      new Date(request.referenceDate),
     );
   });
 });
@@ -564,7 +549,6 @@ describe('hourly system email sweep', () => {
       {} as SystemEmailEligibilityService,
       {} as NotificationPreferenceService,
       { queueSystemWorkflow } as unknown as WorkflowExecutionQueueService,
-      {} as FreeTrialEmailsService,
       {} as LowCreditThresholdService,
       { findOrganizationIds } as unknown as LifecycleEmailWorkService,
       {} as unknown as EmailMediaUrlService,

@@ -4,7 +4,6 @@ import { CreditBalanceService } from '@api/collections/credits/services/credit-b
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
 import { OnboardingCreditGrantsService } from '@api/collections/credits/services/onboarding-credit-grants.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
@@ -21,7 +20,6 @@ import {
   ONBOARDING_JOURNEY_MISSIONS,
 } from '@genfeedai/contracts/types';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
@@ -141,16 +139,6 @@ describe.skipIf(!connectionString)(
         patch: (id: string, data: { hasEverHadCredits: boolean }) =>
           db.organizationSetting.update({ where: { id }, data }),
       } as unknown as OrganizationSettingsService;
-      const freeTrial = new FreeTrialService(
-        prismaService,
-        transaction,
-        balance,
-        ledger,
-        socket as unknown as NotificationsPublisherService,
-        cache as unknown as AccessBootstrapCacheService,
-        logger,
-        { get: () => undefined } as unknown as ConfigService,
-      );
       reservations = new CreditReservationService(
         prismaService,
         logger,
@@ -169,7 +157,6 @@ describe.skipIf(!connectionString)(
         socket as unknown as NotificationsPublisherService,
         cache as unknown as AccessBootstrapCacheService,
         transaction,
-        freeTrial,
       );
       service = new OnboardingCreditGrantsService(
         transaction,

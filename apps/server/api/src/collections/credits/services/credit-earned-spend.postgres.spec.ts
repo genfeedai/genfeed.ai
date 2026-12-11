@@ -3,23 +3,18 @@ import { BillingAccountsService } from '@api/collections/billing-accounts/servic
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
-import { CreditTransfersService } from '@api/collections/credits/services/credit-transfers.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
 import type { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
-import { FreeTrialExpiredException } from '@api/exceptions/business-logic.exception';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   CreditTransactionCategory,
-  CreditTransferKind,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
@@ -45,7 +40,7 @@ type Workspace = {
 };
 
 describe.skipIf(!connectionString)(
-  'earned credits after a trial and through refunds (PostgreSQL)',
+  'earned credits and refunds (PostgreSQL)',
   () => {
     const prisma = connectionString
       ? new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
@@ -63,7 +58,6 @@ describe.skipIf(!connectionString)(
     let suffix: string;
     let reader: Workspace;
     let creator: Workspace;
-    let transfers: CreditTransfersService;
     let credits: CreditsUtilsService;
 
     function workspace(role: string): Workspace {
@@ -162,16 +156,6 @@ describe.skipIf(!connectionString)(
           database().organizationSetting.update({ data, where: { id } }),
       } as unknown as OrganizationSettingsService;
       const billingAccounts = new BillingAccountsService(prismaService, logger);
-      const freeTrial = new FreeTrialService(
-        prismaService,
-        transaction,
-        balance,
-        ledger,
-        socket,
-        cache,
-        logger,
-        { get: () => undefined } as unknown as ConfigService,
-      );
       credits = new CreditsUtilsService(
         logger,
         prismaService,
@@ -189,16 +173,6 @@ describe.skipIf(!connectionString)(
         socket,
         cache,
         transaction,
-        freeTrial,
-      );
-      transfers = new CreditTransfersService(
-        billingAccounts,
-        balance,
-        ledger,
-        transaction,
-        socket,
-        cache,
-        logger,
       );
     });
 
@@ -238,111 +212,7 @@ describe.skipIf(!connectionString)(
       await prisma?.$disconnect();
     });
 
-    const tenDaysAgo = () => new Date(Date.now() - 10 * 24 * 3_600_000);
     const refundExpiry = new Date('2030-01-01T00:00:00Z');
-
-    describe('a never-paid organization whose trial has ended', () => {
-      async function seedExpiredTrialWithTip(): Promise<void> {
-        await seedWorkspace(reader, { balance: 100, paid: true });
-        await seedWorkspace(creator, {
-          balance: 20,
-          createdAt: tenDaysAgo(),
-          paid: false,
-        });
-        await transfers.transfer({
-          amount: 8,
-          idempotencyKey: 'trial-tip',
-          kind: CreditTransferKind.TIP,
-          message: 'Loved this piece',
-          payeeOrganizationId: creator.organizationId,
-          payerOrganizationId: reader.organizationId,
-          payerUserId: reader.userId,
-        });
-      }
-
-      it('spends its earned credits and is refused above them, with the unearned trial credits gone', async () => {
-        await seedExpiredTrialWithTip();
-        expect(await wallet(creator)).toMatchObject({
-          balance: 28,
-          earnedBalance: 8,
-        });
-
-        await expect(
-          credits.checkOrganizationCreditsAvailable(creator.organizationId, 8),
-        ).resolves.toBe(true);
-        await expect(
-          credits.checkOrganizationCreditsAvailable(creator.organizationId, 9),
-        ).resolves.toBe(false);
-
-        await credits.deductCreditsFromOrganization(
-          creator.organizationId,
-          creator.userId,
-          5,
-          'Image generation',
-          ActivitySource.SCRIPT,
-        );
-        expect(await wallet(creator)).toMatchObject({
-          balance: 3,
-          earnedBalance: 3,
-        });
-
-        await expect(
-          credits.deductCreditsFromOrganization(
-            creator.organizationId,
-            creator.userId,
-            4,
-            'Image generation',
-            ActivitySource.SCRIPT,
-          ),
-        ).rejects.toMatchObject({ errorCode: 'INSUFFICIENT_CREDITS' });
-        expect(await wallet(creator)).toMatchObject({
-          balance: 3,
-          earnedBalance: 3,
-        });
-
-        const expired = await database().creditTransaction.findMany({
-          where: {
-            category: CreditTransactionCategory.EXPIRE,
-            organizationId: creator.organizationId,
-          },
-        });
-        expect(expired.map((row) => row.amount)).toEqual([20]);
-      });
-
-      it('reserves up to its earned credits and no more', async () => {
-        await seedExpiredTrialWithTip();
-        const reserve = (amount: number, key: string) =>
-          credits.reserveCredits({
-            actorUserId: creator.userId,
-            amount,
-            description: 'Image generation',
-            idempotencyKey: key,
-            organizationId: creator.organizationId,
-            source: ActivitySource.SCRIPT,
-            workloadId: key,
-            workloadType: 'earned-spend-test',
-          });
-
-        await expect(reserve(9, 'too-much')).rejects.toBeInstanceOf(
-          FreeTrialExpiredException,
-        );
-        const hold = await reserve(8, 'within-earned');
-        expect(hold.amount).toBe(8);
-      });
-
-      it('still spends its trial credits while the trial is running', async () => {
-        await seedWorkspace(creator, { balance: 20, paid: false });
-
-        await credits.deductCreditsFromOrganization(
-          creator.organizationId,
-          creator.userId,
-          20,
-          'Image generation',
-          ActivitySource.SCRIPT,
-        );
-        expect(await wallet(creator)).toMatchObject({ balance: 0 });
-      });
-    });
 
     describe('a refund of a spend that used earned credits', () => {
       it('restores the earned part, which then survives a plan reset', async () => {

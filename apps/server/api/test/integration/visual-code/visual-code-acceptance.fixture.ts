@@ -19,7 +19,6 @@ import { CreditBalanceService } from '@api/collections/credits/services/credit-b
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
 import { FoldersService } from '@api/collections/folders/services/folders.service';
 import { IngredientsController } from '@api/collections/ingredients/controllers/ingredients.controller';
 import { IngredientGenerationCancellationService } from '@api/collections/ingredients/services/ingredient-generation-cancellation.service';
@@ -1199,7 +1198,6 @@ export async function createVisualCodeAcceptanceFixture(
         CreditBalanceService,
         CreditReservationService,
         CreditTransactionsService,
-        FreeTrialService,
         TransactionUtil,
         SystemWorkflowRunnerService,
         WorkflowExecutionQueueService,

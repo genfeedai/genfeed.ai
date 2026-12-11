@@ -50,7 +50,6 @@ describe('PlatformSchedulesProcessor', () => {
   const manualPostReminders = { sendDueReminders: handler() };
   const queueMetrics = { publishQueueMetrics: handler() };
   const credits = {
-    expireFreeTrials: handler(),
     grantLifetimeDealCredits: handler(),
     renewCreatorSubscriptions: handler(),
     settleReferralRewards: handler(),
@@ -160,7 +159,6 @@ describe('PlatformSchedulesProcessor', () => {
         PLATFORM_SCHEDULED_TASKS.HIGGSFIELD_MODEL_DISCOVERY,
         higgsfieldModels.discoverModels,
       ],
-      [PLATFORM_SCHEDULED_TASKS.FREE_TRIAL_EXPIRY, credits.expireFreeTrials],
       [
         PLATFORM_SCHEDULED_TASKS.LIFETIME_DEAL_CREDIT_GRANT,
         credits.grantLifetimeDealCredits,

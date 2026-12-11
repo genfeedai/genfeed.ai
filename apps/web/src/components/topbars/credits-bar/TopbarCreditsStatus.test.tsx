@@ -25,7 +25,6 @@ const mockUseSubscription = vi.fn();
 const mockGetTopbarBalances = vi.fn();
 const accessState = vi.hoisted(() => ({
   isLowBalanceWarningEnabled: true,
-  isTrialExpired: false,
   isTrialUsedUp: false,
   lowCreditThreshold: 1000 as number | null,
 }));
@@ -35,7 +34,6 @@ vi.mock(
   () => ({
     useAccessState: () => ({
       accessState: {
-        isTrialExpired: accessState.isTrialExpired,
         lowCreditThreshold: accessState.lowCreditThreshold,
       },
       isTrialUsedUp: accessState.isTrialUsedUp,
@@ -147,7 +145,6 @@ describe('TopbarCreditsStatus', () => {
     });
     accessState.isLowBalanceWarningEnabled = true;
     accessState.isTrialUsedUp = false;
-    accessState.isTrialExpired = false;
     // The server-computed threshold (10% of a 10,000-credit plan here).
     accessState.lowCreditThreshold = 1000;
     mockUseSubscription.mockReset();
@@ -229,21 +226,6 @@ describe('TopbarCreditsStatus', () => {
     expect(link).toHaveTextContent('Buy credits');
     expect(link).toHaveAttribute('href', '/test-org/~/settings/credits');
     expect(screen.getAllByRole('link')).toHaveLength(1);
-  });
-
-  it('explains an ended free trial without counting the expired credits', () => {
-    accessState.isTrialUsedUp = true;
-    accessState.isTrialExpired = true;
-    mockUseSubscription.mockReturnValue({
-      creditsBreakdown: { total: 60 },
-    });
-
-    renderPill(<TopbarCreditsStatus />);
-
-    const link = screen.getByRole('link');
-    expect(link).toHaveTextContent('Free trial ended');
-    expect(link).toHaveTextContent('Buy credits');
-    expect(link).not.toHaveTextContent('60');
   });
 
   it('shows the paywall state even when the low-balance warning flag is off', () => {

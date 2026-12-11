@@ -4,7 +4,6 @@ import { CreditBalanceService } from '@api/collections/credits/services/credit-b
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
 import { RetryCreditBackService } from '@api/collections/credits/services/retry-credit-back.service';
 import type { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
@@ -25,7 +24,6 @@ import {
   RETRY_CREDIT_BACK_WINDOW_MS,
 } from '@genfeedai/contracts/constants';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
@@ -260,16 +258,6 @@ describe.skipIf(!connectionString)('retry credit back (PostgreSQL)', () => {
       patch: (id: string, data: { hasEverHadCredits: boolean }) =>
         database().organizationSetting.update({ data, where: { id } }),
     } as unknown as OrganizationSettingsService;
-    const freeTrial = new FreeTrialService(
-      prismaService,
-      transaction,
-      balance,
-      ledger,
-      socket,
-      cache,
-      logger,
-      { get: () => undefined } as unknown as ConfigService,
-    );
     const credits = new CreditsUtilsService(
       logger,
       prismaService,
@@ -287,10 +275,9 @@ describe.skipIf(!connectionString)('retry credit back (PostgreSQL)', () => {
       socket,
       cache,
       transaction,
-      freeTrial,
     );
     createService = (prismaForService) =>
-      new RetryCreditBackService(prismaForService, credits, freeTrial, logger);
+      new RetryCreditBackService(prismaForService, credits, logger);
     service = createService(prismaService);
   });
 
@@ -400,7 +387,7 @@ describe.skipIf(!connectionString)('retry credit back (PostgreSQL)', () => {
     expect(await creditBack(retry.id)).toBe(0);
   });
 
-  it('earns nothing in a free-trial organization', async () => {
+  it('earns nothing in a never-paid organization', async () => {
     await seedOrganization(false);
     await attempt({ createdAt: new Date(Date.now() - HOUR_MS) });
     const retry = await attempt();
