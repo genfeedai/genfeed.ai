@@ -386,6 +386,11 @@ export class OpenRouterService {
     }
   }
 
+  /**
+   * OpenAI-compatible `/embeddings` call, routed and ZDR-gated the same way
+   * as `chatCompletion`. Returns the raw embedding vector for a single input;
+   * callers assert the expected dimension since OpenRouter does not.
+   */
   async embeddings(
     params: OpenRouterEmbeddingParams,
     apiKeyOverride?: string,
