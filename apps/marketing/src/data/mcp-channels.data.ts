@@ -67,6 +67,7 @@ const EXTRA_LIMITS: Partial<Record<McpChannelSlug, readonly string[]>> = {
 
 const MEDIA_KIND_LABEL: Record<ChannelMediaKind, string> = {
   carousel: 'carousels',
+  document: 'PDF documents',
   image: 'images',
   link: 'links',
   short_video: 'short video',

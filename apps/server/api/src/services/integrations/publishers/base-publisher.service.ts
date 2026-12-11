@@ -12,6 +12,7 @@ import type {
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import {
   CredentialPlatform,
+  IngredientCategory,
   PostCategory,
   type PublishErrorKind,
   TargetExecutionState,
@@ -77,6 +78,7 @@ export abstract class BasePublisherService implements IPublisher {
   abstract readonly supportsVideos: boolean;
   abstract readonly supportsCarousel: boolean;
   abstract readonly supportsThreads: boolean;
+  readonly supportsDocuments: boolean = false;
 
   constructor(
     protected readonly configService: PublisherConfig,
@@ -139,11 +141,17 @@ export abstract class BasePublisherService implements IPublisher {
 
     const isCarousel = ingredientIds.length > 1;
 
+    // A PDF from the Library is its own kind of post, never an image or video.
+    const isDocumentPost = ingredients.some((ingredient) =>
+      this.isDocumentIngredient(ingredient),
+    );
+
     // Determine if this is an image post
     // TEXT posts with ingredients are treated as IMAGE posts
     const isImagePost =
-      post.category === PostCategory.IMAGE ||
-      (post.category === PostCategory.TEXT && hasIngredients);
+      !isDocumentPost &&
+      (post.category === PostCategory.IMAGE ||
+        (post.category === PostCategory.TEXT && hasIngredients));
 
     const mediaUrls = ingredients.map((ingredient) =>
       this.requireAuthorizedMediaUrl(ingredient, !isImagePost),
@@ -158,9 +166,20 @@ export abstract class BasePublisherService implements IPublisher {
       hasIngredients,
       ingredientIds,
       isCarousel,
+      isDocumentPost,
       isImagePost,
       mediaUrls,
     };
+  }
+
+  protected isDocumentIngredient(ingredient: unknown): boolean {
+    return (
+      ingredient !== null &&
+      typeof ingredient === 'object' &&
+      'category' in ingredient &&
+      String((ingredient as { category?: unknown }).category).toUpperCase() ===
+        IngredientCategory.DOCUMENT
+    );
   }
 
   private getAltText(ingredient: unknown): string | undefined {
@@ -178,7 +197,12 @@ export abstract class BasePublisherService implements IPublisher {
     isVideo = false,
   ): string {
     if (!this.configService.isAuthorizedMediaDeliveryEnabled) {
-      return `${this.configService.ingredientsEndpoint}/${isVideo ? 'videos' : 'images'}/${this.getRecordId(ingredient)}`;
+      const folder = this.isDocumentIngredient(ingredient)
+        ? 'documents'
+        : isVideo
+          ? 'videos'
+          : 'images';
+      return `${this.configService.ingredientsEndpoint}/${folder}/${this.getRecordId(ingredient)}`;
     }
     const mediaUrl =
       ingredient !== null &&
@@ -226,6 +250,22 @@ export abstract class BasePublisherService implements IPublisher {
         error: `${this.platform} does not support image posts`,
         valid: false,
       };
+    }
+
+    if (mediaInfo.isDocumentPost) {
+      if (!this.supportsDocuments) {
+        return {
+          error: `${this.platform} does not support document posts`,
+          valid: false,
+        };
+      }
+      if (mediaInfo.ingredientIds.length > 1) {
+        return {
+          error: `${this.platform} document posts take one PDF and no other media`,
+          valid: false,
+        };
+      }
+      return this.validateCaptionLength(context);
     }
 
     // Check video support

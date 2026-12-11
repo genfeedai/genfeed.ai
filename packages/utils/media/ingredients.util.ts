@@ -9,6 +9,7 @@ export const IngredientEndpoints = {
   endpoints: {
     AUDIO: 'audios',
     AVATAR: 'avatars',
+    DOCUMENT: 'documents',
     GIF: 'gifs',
     IMAGE: 'images',
     IMAGE_EDIT: 'images',

@@ -25,7 +25,8 @@ export type PrismaIngredientCategoryValue =
   | 'INGREDIENT'
   | 'TEXT'
   | 'SOURCE'
-  | 'MODEL_3D';
+  | 'MODEL_3D'
+  | 'DOCUMENT';
 
 /**
  * Prisma UPPERCASE enum values for OrganizationCategory.
@@ -89,6 +90,7 @@ const APP_TO_PRISMA_INGREDIENT_CATEGORY: Record<
   [IngredientCategory.TEXT]: 'TEXT',
   [IngredientCategory.SOURCE]: 'SOURCE',
   [IngredientCategory.MODEL_3D]: 'MODEL_3D',
+  [IngredientCategory.DOCUMENT]: 'DOCUMENT',
 };
 
 /**

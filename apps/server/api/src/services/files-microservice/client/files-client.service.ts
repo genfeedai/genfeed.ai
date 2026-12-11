@@ -650,6 +650,7 @@ export class FilesClientService {
         'videos',
         'musics',
         'gifs',
+        'documents',
         'audio',
         'audios',
         'voices',

@@ -17,6 +17,10 @@ import {
   collectCaptionWarnings,
   validateCaption,
 } from './channel-caption.contract';
+import {
+  channelDocumentCapabilitySchema,
+  LINKEDIN_DOCUMENT_CAPABILITY,
+} from './channel-document-capability.contract';
 import { validateProviderConstraints } from './channel-provider-constraints.contract';
 import {
   type ChannelSettingDefinition,
@@ -84,6 +88,7 @@ export const channelMediaKindValues = [
   'short_video',
   'carousel',
   'link',
+  'document',
 ] as const;
 
 export const channelPublishModeValues = [
@@ -190,6 +195,7 @@ export const channelImageSetCapabilitySchema = z.object({
 
 export const channelMediaCapabilitySchema = z.object({
   animated: channelAnimatedMediaCapabilitySchema,
+  document: channelDocumentCapabilitySchema.optional(),
   images: channelImageSetCapabilitySchema.optional(),
   kinds: z.array(channelMediaKindSchema).min(1),
   maxItems: z.number().int().positive().optional(),
@@ -578,8 +584,9 @@ const channelCapabilities = [
     label: 'LinkedIn',
     media: {
       animated: { supported: true },
+      document: LINKEDIN_DOCUMENT_CAPABILITY,
       images: { maxItems: 20, minItems: 1 },
-      kinds: ['image', 'video', 'link', 'carousel'],
+      kinds: ['image', 'video', 'link', 'carousel', 'document'],
       maxItems: 1,
       minItems: 0,
     },
@@ -1256,6 +1263,7 @@ function cloneChannelCapability(
     media: {
       ...capability.media,
       animated: { ...capability.media.animated },
+      document: capability.media.document && { ...capability.media.document },
       images: capability.media.images && { ...capability.media.images },
       kinds: [...capability.media.kinds],
     },

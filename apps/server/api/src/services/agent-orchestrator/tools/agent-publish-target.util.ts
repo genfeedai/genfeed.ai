@@ -25,6 +25,7 @@ import type {
 
 const CHANNEL_MEDIA_KINDS = new Set<ChannelMediaKind>([
   'carousel',
+  'document',
   'image',
   'link',
   'short_video',

@@ -485,6 +485,141 @@ describe('LinkedInService', () => {
     });
   });
 
+  describe('uploadDocument (PDF document post)', () => {
+    const documentUrl = 'https://public.example/deck.pdf?signature=valid';
+    const pdfBytes = new TextEncoder().encode('%PDF-1.7\n%fixture');
+
+    beforeEach(() => {
+      vi.spyOn(service, 'refreshToken').mockResolvedValue({
+        id: 'credential',
+        accessToken: 'access-token',
+      });
+      vi.spyOn(service, 'getUserProfile').mockResolvedValue({
+        id: 'member',
+        firstName: 'Test',
+        lastName: 'Member',
+        email: 'test@example.com',
+      });
+      mockHttpService.post.mockImplementation((endpoint: string) => {
+        if (endpoint.includes('/documents?action=initializeUpload')) {
+          return of({
+            data: {
+              value: {
+                document: 'urn:li:document:D1',
+                uploadUrl: 'https://www.linkedin.com/dms-uploads/doc-1',
+              },
+            },
+          });
+        }
+        return of({ data: '', headers: { 'x-restli-id': 'urn:li:share:88' } });
+      });
+      mockHttpService.put.mockReturnValue(of({ data: {} }));
+      vi.mocked(safeFetch).mockImplementation(
+        async () => new Response(pdfBytes),
+      );
+    });
+
+    afterEach(() => {
+      mockHttpService.post.mockReset();
+      mockHttpService.put.mockReset();
+    });
+
+    it('registers the document, uploads it and posts it as content.media', async () => {
+      const result = await service.uploadDocument(
+        'org',
+        'brand',
+        {
+          caption: 'The playbook (v2)',
+          title: 'Launch playbook',
+          url: documentUrl,
+        },
+        { visibility: 'CONNECTIONS' },
+        'credential',
+      );
+
+      expect(result).toEqual({ id: 'urn:li:share:88' });
+      const [initEndpoint, initBody] = mockHttpService.post.mock.calls[0] ?? [];
+      expect(initEndpoint).toBe(
+        'https://api.linkedin.com/rest/documents?action=initializeUpload',
+      );
+      expect(initBody).toEqual({
+        initializeUploadRequest: { owner: 'urn:li:person:member' },
+      });
+      expect(mockHttpService.put).toHaveBeenCalledWith(
+        'https://www.linkedin.com/dms-uploads/doc-1',
+        expect.any(Buffer),
+        expect.anything(),
+      );
+      const [postEndpoint, postBody, postConfig] =
+        mockHttpService.post.mock.calls.at(-1) ?? [];
+      expect(postEndpoint).toBe('https://api.linkedin.com/rest/posts');
+      expect(postBody).toMatchObject({
+        author: 'urn:li:person:member',
+        commentary: 'The playbook \\(v2\\)',
+        content: {
+          media: { id: 'urn:li:document:D1', title: 'Launch playbook' },
+        },
+        lifecycleState: 'PUBLISHED',
+        visibility: 'CONNECTIONS',
+      });
+      expect(postConfig.headers).toMatchObject({
+        'Linkedin-Version': '202610',
+      });
+    });
+
+    it('falls back to a generic title when the post has none', async () => {
+      await service.uploadDocument(
+        'org',
+        'brand',
+        { caption: 'caption', title: '   ', url: documentUrl },
+        {},
+        'credential',
+      );
+
+      const [, postBody] = mockHttpService.post.mock.calls.at(-1) ?? [];
+      expect(postBody.content.media.title).toBe('Document');
+    });
+
+    it('refuses a file that is not a PDF before registering anything', async () => {
+      vi.mocked(safeFetch).mockImplementation(
+        async () => new Response(new Uint8Array([137, 80, 78, 71])),
+      );
+
+      await expect(
+        service.uploadDocument(
+          'org',
+          'brand',
+          { caption: 'caption', title: 'Title', url: documentUrl },
+          {},
+          'credential',
+        ),
+      ).rejects.toThrow(/PDF file/);
+      expect(mockHttpService.post).not.toHaveBeenCalled();
+      expect(mockHttpService.put).not.toHaveBeenCalled();
+    });
+
+    it('publishes nothing when the document upload fails', async () => {
+      mockHttpService.put.mockReturnValueOnce(
+        throwError(() => new Error('upload failed')),
+      );
+
+      await expect(
+        service.uploadDocument(
+          'org',
+          'brand',
+          { caption: 'caption', title: 'Title', url: documentUrl },
+          {},
+          'credential',
+        ),
+      ).rejects.toThrow('upload failed');
+      expect(mockHttpService.post).not.toHaveBeenCalledWith(
+        'https://api.linkedin.com/rest/posts',
+        expect.anything(),
+        expect.anything(),
+      );
+    });
+  });
+
   it('should be defined', () => {
     expect(service).toBeDefined();
   });

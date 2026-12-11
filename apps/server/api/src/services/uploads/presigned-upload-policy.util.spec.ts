@@ -20,6 +20,7 @@ describe('presigned upload policy', () => {
     [IngredientCategory.VIDEO, 'video/quicktime'],
     [IngredientCategory.VOICE, 'audio/mpeg'],
     [IngredientCategory.MUSIC, 'audio/wav'],
+    [IngredientCategory.DOCUMENT, 'application/pdf'],
   ])('allows %s uploads of %s', (category, contentType) => {
     expect(
       assertPresignedUploadAllowed({ category, contentType, sizeBytes: 1024 }),
@@ -33,6 +34,8 @@ describe('presigned upload policy', () => {
     [IngredientCategory.IMAGE, 'video/mp4'],
     [IngredientCategory.VIDEO, 'application/octet-stream'],
     [IngredientCategory.AUDIO, 'image/png'],
+    [IngredientCategory.DOCUMENT, 'image/png'],
+    [IngredientCategory.DOCUMENT, 'application/msword'],
   ])('rejects %s uploads of %s with 415', (category, contentType) => {
     expect(() =>
       assertPresignedUploadAllowed({ category, contentType }),
@@ -55,6 +58,7 @@ describe('presigned upload policy', () => {
     ['image/heic', IngredientCategory.IMAGE],
     ['video/mp4', IngredientCategory.VIDEO],
     ['audio/mpeg', IngredientCategory.MUSIC],
+    ['application/pdf', IngredientCategory.DOCUMENT],
     ['text/plain', undefined],
   ])('infers %s as %s', (contentType, category) => {
     expect(inferDirectUploadCategory(contentType)).toBe(category);
@@ -114,6 +118,19 @@ describe('presigned upload policy', () => {
         sizeBytes: over,
       }),
     ).toBe('video/mp4');
+  });
+
+  it('caps a document at the 100 MB LinkedIn takes', () => {
+    expect(resolveUploadMaxBytes(IngredientCategory.DOCUMENT)).toBe(
+      100 * 1024 * 1024,
+    );
+    expect(() =>
+      assertPresignedUploadAllowed({
+        category: IngredientCategory.DOCUMENT,
+        contentType: 'application/pdf',
+        sizeBytes: 100 * 1024 * 1024 + 1,
+      }),
+    ).toThrow(expect.objectContaining({ status: 413 }));
   });
 
   it('exposes caps and the media-dimension rule', () => {

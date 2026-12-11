@@ -4,6 +4,7 @@
  * source than the client-supplied filename. Labels match `MetadataExtension`.
  */
 const EXTENSION_BY_CONTENT_TYPE: Readonly<Record<string, string>> = {
+  'application/pdf': 'PDF',
   'audio/mp3': 'MP3',
   'audio/mpeg': 'MP3',
   'audio/wav': 'WAV',

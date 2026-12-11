@@ -160,6 +160,8 @@ export interface MediaInfo {
   altTexts?: Array<string | undefined>;
   isImagePost: boolean;
   isCarousel: boolean;
+  /** The post carries a PDF from the Library rather than an image or video. */
+  isDocumentPost?: boolean;
   hasIngredients: boolean;
 }
 
@@ -200,6 +202,11 @@ export interface IPublisher {
    * Whether this platform supports carousel/multi-image posts
    */
   readonly supportsCarousel: boolean;
+
+  /**
+   * Whether this platform publishes a PDF document post. Absent means no.
+   */
+  readonly supportsDocuments?: boolean;
 
   /**
    * Whether this platform supports threads (linked posts)

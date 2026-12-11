@@ -14,8 +14,8 @@ import {
 
 describe('ingredient.enum', () => {
   describe('IngredientCategory', () => {
-    it('should have 12 members', () => {
-      expect(Object.values(IngredientCategory)).toHaveLength(13);
+    it('should have 14 members', () => {
+      expect(Object.values(IngredientCategory)).toHaveLength(14);
     });
 
     it('should have correct values', () => {
@@ -32,6 +32,7 @@ describe('ingredient.enum', () => {
       expect(IngredientCategory.TEXT).toBe('TEXT');
       expect(IngredientCategory.SOURCE).toBe('SOURCE');
       expect(IngredientCategory.MODEL_3D).toBe('MODEL_3D');
+      expect(IngredientCategory.DOCUMENT).toBe('DOCUMENT');
     });
   });
 

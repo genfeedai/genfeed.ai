@@ -177,6 +177,7 @@ describe('LinkedInPublisherService', () => {
             createTextPost: vi.fn(),
             postComment: vi.fn(),
             uploadImage: vi.fn(),
+            uploadDocument: vi.fn(),
             uploadImages: vi.fn(),
             uploadVideo: vi.fn(),
           },
@@ -504,6 +505,69 @@ describe('LinkedInPublisherService', () => {
 
         expect(result.success).toBe(false);
         expect(result.error).toContain('single video');
+      });
+    });
+
+    describe('document posts', () => {
+      const mockDocumentPost = {
+        ...mockTextPost,
+        category: PostCategory.POST,
+        description: '<p>The deck, as pages</p>',
+        ingredients: [
+          {
+            category: 'DOCUMENT',
+            id: mockIngredientId,
+            mediaUrl:
+              'https://authorized.test/ingredients/documents/random-storage-key?signature=fixture',
+          },
+        ],
+        label: 'Launch playbook',
+      } as unknown as PostEntity;
+
+      it('publishes one PDF as a document post with the post label as title', async () => {
+        const context = createPublishContext(mockDocumentPost);
+        linkedInService.uploadDocument.mockResolvedValue({
+          id: 'urn:li:share:document1',
+        });
+
+        const result = await service.publish(context);
+
+        expect(result.success).toBe(true);
+        expect(result.externalId).toBe('urn:li:share:document1');
+        expect(linkedInService.uploadDocument).toHaveBeenCalledWith(
+          mockOrganizationId.toString(),
+          mockBrandId.toString(),
+          {
+            caption: 'The deck, as pages',
+            title: 'Launch playbook',
+            url: 'https://authorized.test/ingredients/documents/random-storage-key?signature=fixture',
+          },
+          {},
+          mockCredential.id,
+          'publisher',
+        );
+        expect(linkedInService.uploadImage).not.toHaveBeenCalled();
+        expect(linkedInService.uploadVideo).not.toHaveBeenCalled();
+      });
+
+      it('rejects a PDF mixed with other media', async () => {
+        const context = createPublishContext({
+          ...mockDocumentPost,
+          ingredients: [
+            ...mockDocumentPost.ingredients,
+            {
+              id: testId('ingredient', 99),
+              mediaUrl:
+                'https://authorized.test/ingredients/images/key-99?signature=fixture',
+            },
+          ],
+        } as unknown as PostEntity);
+
+        const result = await service.publish(context);
+
+        expect(result.success).toBe(false);
+        expect(result.error).toContain('one PDF');
+        expect(linkedInService.uploadDocument).not.toHaveBeenCalled();
       });
     });
 

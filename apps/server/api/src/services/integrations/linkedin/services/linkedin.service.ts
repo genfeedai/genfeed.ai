@@ -7,6 +7,7 @@ import type {
   ServerLinkedInTrend,
   ServerLinkedInTrendResolver,
 } from '@api/services/integrations/linkedin/linkedin-trends.port';
+import { createLinkedInDocumentPost } from '@api/services/integrations/linkedin/services/linkedin-document-upload.util';
 import {
   createLinkedInLinkCardPost,
   createLinkedInMultiImagePost,
@@ -17,6 +18,11 @@ import {
   LINKEDIN_DM_NOT_IMPLEMENTED_REASON,
   LINKEDIN_DM_UNAVAILABLE_REASON,
 } from '@api/services/integrations/linkedin/services/linkedin-inbox.constants';
+import type {
+  LinkedInCommentsResponse,
+  LinkedInDirectMessageListing,
+  LinkedInInboxComment,
+} from '@api/services/integrations/linkedin/services/linkedin-inbox.types';
 import {
   downloadLinkedInMedia,
   type LinkedInMediaSource,
@@ -67,53 +73,11 @@ interface LinkedInCredential {
   grantedScopes?: string[] | null;
 }
 
-export type LinkedInInboxComment = {
-  commentId: string;
-  threadId: string;
-  text: string;
-  createdAt: Date;
-  authorExternalId?: string;
-  authorName?: string;
-};
-
-type LinkedInInboxDmThread = {
-  conversationId: string;
-  participantExternalId?: string;
-  participantName?: string;
-  messages: Array<{
-    messageId: string;
-    text: string;
-    createdAt: Date;
-    senderExternalId?: string;
-    senderName?: string;
-  }>;
-};
-
-export type LinkedInDirectMessageListing = {
-  isImplemented?: boolean;
-  isPermitted: boolean;
-  reason?: string;
-  threads: LinkedInInboxDmThread[];
-};
-
 const LINKEDIN_MESSAGING_SCOPES = new Set([
   'r_member_mailbox',
   'r_messages',
   'w_member_mailbox',
 ]);
-
-type LinkedInCommentElement = {
-  $URN?: string;
-  id?: string;
-  actor?: string;
-  created?: { time?: number };
-  message?: { text?: string };
-  parentComment?: string;
-};
-
-type LinkedInCommentsResponse = {
-  elements?: LinkedInCommentElement[];
-};
 
 const LINKEDIN_PROVIDER = getIntegrationProviderDefinition('linkedin');
 
@@ -483,6 +447,37 @@ export class LinkedInService {
       this.loggerService.error(`${url} failed`, error);
       throw error;
     }
+  }
+
+  /**
+   * Publish one PDF as a document post (swipeable pages) through the
+   * versioned Documents and Posts APIs. Errors reach the publisher, which logs.
+   *
+   * @param credentialId - which connected LinkedIn account this runs as.
+   */
+  public async uploadDocument(
+    organizationId: string,
+    brandId: string,
+    document: { caption: string; title?: string; url: string },
+    settings: ChannelTargetSettings = {},
+    credentialId?: string,
+    mediaSource: LinkedInMediaSource = 'external',
+  ): Promise<{ id: string | null }> {
+    const { accessToken, authorUrn } = await this.resolveMemberAuth(
+      organizationId,
+      brandId,
+      credentialId,
+    );
+    const id = await createLinkedInDocumentPost(this.uploadContext(), {
+      accessToken,
+      authorUrn,
+      caption: document.caption,
+      documentUrl: document.url,
+      mediaSource,
+      title: document.title,
+      visibility: resolveLinkedInVisibility(settings),
+    });
+    return { id };
   }
 
   /** The decrypted access token and member URN of the account a call runs as. */

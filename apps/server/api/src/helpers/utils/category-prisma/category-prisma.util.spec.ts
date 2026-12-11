@@ -54,6 +54,7 @@ const PRISMA_INGREDIENT_CATEGORY_MEMBERS = [
   'TEXT',
   'SOURCE',
   'MODEL_3D',
+  'DOCUMENT',
 ] as const;
 
 /**

@@ -522,6 +522,50 @@ describe('validateChannelTargetSettings', () => {
     },
   );
 
+  test('takes one PDF document on LinkedIn and states its limits', () => {
+    const linkedIn = getChannelCapability(CredentialPlatform.LINKEDIN);
+    expect(linkedIn?.media.kinds).toContain('document');
+    expect(linkedIn?.media.document).toEqual({
+      formats: ['pdf'],
+      maxFileSizeBytes: 100 * 1024 * 1024,
+      maxPages: 300,
+    });
+
+    const one = validateChannelTargetSettings({
+      caption: 'The deck',
+      media: [{ id: 'doc_1', kind: 'document' }],
+      platform: CredentialPlatform.LINKEDIN,
+      publishMode: 'scheduled',
+    });
+    expect(one.errors).toEqual([]);
+
+    const two = validateChannelTargetSettings({
+      caption: 'The deck',
+      media: [
+        { id: 'doc_1', kind: 'document' },
+        { id: 'doc_2', kind: 'document' },
+      ],
+      platform: CredentialPlatform.LINKEDIN,
+      publishMode: 'scheduled',
+    });
+    expect(two.errors.map((issue) => issue.code)).toContain(
+      'channel_target.too_many_media_items',
+    );
+  });
+
+  test('refuses a document on a channel that does not publish one', () => {
+    const result = validateChannelTargetSettings({
+      caption: 'The deck',
+      media: [{ id: 'doc_1', kind: 'document' }],
+      platform: CredentialPlatform.TWITTER,
+      publishMode: 'scheduled',
+    });
+
+    expect(result.errors.map((issue) => issue.code)).toContain(
+      'channel_target.unsupported_media_kind',
+    );
+  });
+
   test('keeps a TikTok video on its own', () => {
     const result = validateChannelTargetSettings({
       caption: 'Clip',

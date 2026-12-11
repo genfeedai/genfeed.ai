@@ -284,6 +284,80 @@ describe('BasePublisherService', () => {
 
   // validatePost()
 
+  describe('document posts', () => {
+    const documentPost = () =>
+      makePost({
+        category: PostCategory.POST,
+        ingredients: [
+          {
+            category: 'DOCUMENT',
+            id: mockIngredientId1,
+            mediaUrl:
+              'https://authorized.test/ingredients/documents/random-storage-key?signature=fixture',
+          },
+        ] as never,
+      });
+
+    it('marks a PDF ingredient as a document post, not an image or video', () => {
+      const media = publisher.testExtractMediaInfo(documentPost());
+      expect(media.isDocumentPost).toBe(true);
+      expect(media.isImagePost).toBe(false);
+    });
+
+    it('reads the document folder when authorized delivery is off', () => {
+      const off = new TestPublisher(
+        { ...mockConfig, isAuthorizedMediaDeliveryEnabled: false },
+        mockLogger,
+      );
+      const media = off.testExtractMediaInfo(documentPost());
+      expect(media.mediaUrls[0]).toBe(
+        `https://cdn.example.com/documents/${mockIngredientId1.toString()}`,
+      );
+    });
+
+    it('refuses a document on a publisher that does not take one', () => {
+      const post = documentPost();
+      const result = publisher.validatePost(
+        makeContext(post),
+        publisher.testExtractMediaInfo(post),
+      );
+      expect(result.valid).toBe(false);
+      expect(result.error).toContain('does not support document posts');
+    });
+
+    it('accepts one document and refuses a document with other media', () => {
+      class DocumentPublisher extends TestPublisher {
+        override readonly supportsDocuments: boolean = true;
+      }
+      const documents = new DocumentPublisher(mockConfig, mockLogger);
+      const single = documentPost();
+      expect(
+        documents.validatePost(
+          makeContext(single),
+          documents.testExtractMediaInfo(single),
+        ).valid,
+      ).toBe(true);
+
+      const mixed = makePost({
+        ...single,
+        ingredients: [
+          ...single.ingredients,
+          {
+            id: mockIngredientId2,
+            mediaUrl:
+              'https://authorized.test/ingredients/images/key-2?signature=fixture',
+          },
+        ] as never,
+      });
+      const result = documents.validatePost(
+        makeContext(mixed),
+        documents.testExtractMediaInfo(mixed),
+      );
+      expect(result.valid).toBe(false);
+      expect(result.error).toContain('one PDF');
+    });
+  });
+
   describe('validatePost()', () => {
     it('should pass validation for text-only post on text-supporting publisher', () => {
       const post = makePost({ category: PostCategory.TEXT, ingredients: [] });

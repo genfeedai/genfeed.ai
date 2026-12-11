@@ -236,8 +236,8 @@ function inferMediaKind(ingredient: IIngredient): ChannelMediaKind {
     return 'video';
   }
 
-  if (ingredient.category === IngredientCategory.GIF) {
-    return 'image';
+  if (ingredient.category === IngredientCategory.DOCUMENT) {
+    return 'document';
   }
 
   return 'image';
