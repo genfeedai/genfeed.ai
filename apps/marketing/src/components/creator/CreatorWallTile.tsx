@@ -19,9 +19,15 @@ import type { CreatorNetworkLink } from './CreatorNetworkList';
 import CreatorNetworkStack from './CreatorNetworkStack';
 import CreatorPostMetrics from './CreatorPostMetrics';
 import {
+  CreatorTileSound,
+  CreatorTileVideo,
+  CreatorTileVideoHover,
+} from './CreatorTileVideo';
+import {
   CAPTION_CLASS,
   MARK_CLASS,
   MEDIA_TILE_CLASS,
+  NATURAL_PICTURE_CLASS,
   PICTURE_CLASS,
   TILE_CLASS,
 } from './creator-tile.styles';
@@ -67,10 +73,16 @@ export function postNetworks(
  * picture with the logo of each network it went out on at the top left, and a
  * caption on hover. A post with no media (a tweet, a thread) is a text tile.
  * Metrics are the group's combined totals.
+ *
+ * The picture keeps the media's own frame, so a 9:16 clip is tall and a
+ * landscape one is wide: the tile belongs in a masonry that packs mixed
+ * heights. `isCropped` fits it to a fixed-height picture instead, for a wall
+ * that lines tiles up in rows.
  */
 export default function CreatorWallTile({
   brand,
   handle,
+  isCropped = false,
   isMetricsHidden = false,
   post,
 }: CreatorWallTileProps): React.ReactElement {
@@ -135,31 +147,49 @@ export default function CreatorWallTile({
     );
   }
 
+  const Frame =
+    lead.kind === 'video' && !isCropped ? CreatorTileVideoHover : 'div';
+  const pictureClass = isCropped ? PICTURE_CLASS : NATURAL_PICTURE_CLASS;
+  const fitClass = isCropped ? 'size-full object-cover' : 'block h-auto w-full';
+  const aspectRatio =
+    lead.width && lead.height ? lead.width / lead.height : undefined;
+
   return (
-    <div className={`${MEDIA_TILE_CLASS} group relative`}>
+    <Frame className={`${MEDIA_TILE_CLASS} group relative`}>
       <Link
         aria-label={label}
         className={`absolute inset-0 z-[1] rounded-lg ${focusRingClassName}`}
         href={creatorPostPath(handle, post.id)}
       />
-      <span className={PICTURE_CLASS}>
+      <span className={pictureClass}>
         {lead.kind === 'video' ? (
-          <video
-            className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
-            muted
-            playsInline
-            preload="metadata"
-            src={`${postMediaVideoPath(handle, post.id, lead.id)}#t=0.1`}
-          />
+          isCropped ? (
+            <video
+              className="size-full object-cover"
+              muted
+              playsInline
+              preload="metadata"
+              src={`${postMediaVideoPath(handle, post.id, lead.id)}#t=0.1`}
+            />
+          ) : (
+            <CreatorTileVideo
+              height={lead.height}
+              src={`${postMediaVideoPath(handle, post.id, lead.id)}#t=0.1`}
+              width={lead.width}
+            />
+          )
         ) : (
           // biome-ignore lint/performance/noImgElement: next/image is off site-wide (no per-image billing); the rendition route resizes instead.
           <img
             alt={title}
-            className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className={`${fitClass} transition-transform duration-500 group-hover:scale-105`}
+            height={isCropped ? undefined : lead.height}
             loading="lazy"
             sizes="(min-width: 640px) 33vw, 100vw"
             src={postMediaRenditionPath(handle, post.id, lead.id, 640)}
             srcSet={postMediaSrcSet(handle, post.id, lead.id)}
+            style={isCropped ? undefined : { aspectRatio }}
+            width={isCropped ? undefined : lead.width}
           />
         )}
         <span className="absolute right-2 top-2 flex gap-1.5">
@@ -193,6 +223,7 @@ export default function CreatorWallTile({
         </span>
         {/* The same pictures and logos as a text tile, top left, so the bottom stays for the words and numbers. */}
         <span className="absolute left-2 top-2 z-10">{ring('media')}</span>
+        {lead.kind === 'video' && !isCropped ? <CreatorTileSound /> : null}
       </span>
       {/* On a phone the handle sits under the picture. */}
       <span className="block truncate px-0.5 pt-1.5 text-xs text-foreground/60 sm:hidden">
@@ -207,6 +238,6 @@ export default function CreatorWallTile({
           <span className="text-xs text-foreground/60">{metrics}</span>
         ) : null}
       </span>
-    </div>
+    </Frame>
   );
 }

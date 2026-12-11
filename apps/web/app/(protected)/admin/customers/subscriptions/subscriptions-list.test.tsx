@@ -98,7 +98,9 @@ vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
 }));
 
 vi.mock('./credit-holds-panel', () => ({
-  default: () => null,
+  default: ({ organizationId }: { organizationId: string }) => (
+    <section aria-label="credit holds">{organizationId}</section>
+  ),
 }));
 
 vi.mock('@ui/display/table/Table', () => ({
@@ -326,6 +328,31 @@ describe('SubscriptionsList', () => {
         page: 2,
       }),
     );
+  });
+
+  it('opens the credit holds of the organization named in the URL', async () => {
+    mocks.queryString = 'q=acme&creditHolds=org-2';
+    mockRows([
+      makeBilling({ organizationId: 'org-1' }),
+      makeBilling({ organizationId: 'org-2', organizationName: 'Acme' }),
+    ]);
+
+    renderList();
+
+    expect(
+      await screen.findByRole('region', { name: 'credit holds' }),
+    ).toHaveTextContent('org-2');
+  });
+
+  it('shows no credit holds without a link to them', async () => {
+    mockRows([makeBilling()]);
+
+    renderList();
+
+    await screen.findByTestId('organizationName-org-1');
+    expect(
+      screen.queryByRole('region', { name: 'credit holds' }),
+    ).not.toBeInTheDocument();
   });
 
   it('searches organizations server-side with the term in the URL', async () => {

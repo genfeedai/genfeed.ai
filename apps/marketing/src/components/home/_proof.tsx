@@ -51,6 +51,7 @@ export function HomeProofView({
               <CreatorWallTile
                 brand={brand}
                 handle={handle}
+                isCropped
                 isMetricsHidden
                 key={post.id}
                 post={post}

@@ -105,8 +105,8 @@ describe('CloudSyncIndicator', () => {
   it('uses the shared icon button size like the other topbar controls', () => {
     render(<CloudSyncIndicator />);
 
-    expect(
-      screen.getByRole('button', { name: 'Cloud disconnected' }),
-    ).toHaveAttribute('data-size', ButtonSize.ICON);
+    const button = screen.getByRole('button', { name: 'Cloud disconnected' });
+    expect(button).toHaveAttribute('data-size', ButtonSize.ICON);
+    expect(button).toHaveClass('size-8', 'shrink-0');
   });
 });

@@ -11,6 +11,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@ui/primitives/popover';
+import { TOPBAR_ICON_BUTTON_CLASS } from '@ui-constants/shell-chrome.constant';
 import { CloudOff, CloudSync } from 'lucide-react';
 import { useState } from 'react';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
@@ -55,6 +56,7 @@ export default function CloudSyncIndicator() {
           type="button"
           variant={ButtonVariant.GHOST}
           size={ButtonSize.ICON}
+          className={cn('relative', TOPBAR_ICON_BUTTON_CLASS)}
           withWrapper={false}
           ariaLabel={isConnected ? 'Cloud connected' : 'Cloud disconnected'}
           icon={

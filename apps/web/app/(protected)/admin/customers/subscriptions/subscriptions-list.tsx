@@ -78,7 +78,10 @@ export default function SubscriptionsList() {
   const fieldsT = useTranslations('ui.rowSidebar.fields');
   const subscriptionT = useTranslations('ui.rowSidebar.subscription');
   const clipboardService = ClipboardService.getInstance();
-  const currentPage = Number(useSearchParams().get('page')) || 1;
+  const searchParams = useSearchParams();
+  const currentPage = Number(searchParams.get('page')) || 1;
+  // The stuck-hold email links here with the organization to review.
+  const linkedHoldsOrganizationId = searchParams.get('creditHolds');
   const { search, setSearch } = useAdminSearchParam();
   const { sort, sortKey, sortDirection, onSortChange } = useTableSort({
     allowedKeys: SUBSCRIPTION_SORT_KEYS,
@@ -120,6 +123,11 @@ export default function SubscriptionsList() {
   });
 
   const isRefreshing = isFetching && !isLoading;
+  const shownHoldsOrganization =
+    holdsOrganization ??
+    billing?.items.find(
+      (row) => row.organizationId === linkedHoldsOrganizationId,
+    );
 
   const refresh = () => {
     refetch();
@@ -324,11 +332,11 @@ export default function SubscriptionsList() {
         />
       </div>
 
-      {holdsOrganization && (
+      {shownHoldsOrganization && (
         <CreditHoldsPanel
-          key={holdsOrganization.organizationId}
-          organizationId={holdsOrganization.organizationId}
-          organizationName={holdsOrganization.organizationName}
+          key={shownHoldsOrganization.organizationId}
+          organizationId={shownHoldsOrganization.organizationId}
+          organizationName={shownHoldsOrganization.organizationName}
         />
       )}
     </AdminPageShell>

@@ -6,6 +6,7 @@ import { APP_DISPLAY_LABELS } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers';
 import type { TopbarProps } from '@props/navigation/topbar.props';
 import { Button } from '@ui/primitives/button';
+import { TOPBAR_CONTROL_GAP_CLASS } from '@ui-constants/shell-chrome.constant';
 import { Menu, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -164,7 +165,8 @@ function AppProtectedTopbarContent({
 
         <div
           className={cn(
-            'flex min-w-0 shrink-0 items-center justify-end gap-1 md:gap-1.5',
+            'flex min-w-0 shrink-0 items-center justify-end',
+            TOPBAR_CONTROL_GAP_CLASS,
             // The account controls always sit on the trailing edge: the last
             // grid column when the breadcrumb is centred, else pushed right.
             fit === 'center' ? 'md:col-start-3' : 'ml-auto',
@@ -172,7 +174,12 @@ function AppProtectedTopbarContent({
           data-testid="app-protected-topbar-trailing"
           ref={trailingRef}
         >
-          <div className="flex min-w-0 items-center gap-1 md:gap-1.5">
+          <div
+            className={cn(
+              'flex min-w-0 items-center',
+              TOPBAR_CONTROL_GAP_CLASS,
+            )}
+          >
             {!isAdminChrome ? <CreditsLiveSync /> : null}
 
             {/* Out of credits, trial ended or running low: one pill, one action. */}

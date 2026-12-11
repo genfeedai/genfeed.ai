@@ -35,7 +35,7 @@ export default function CreatorPostMedia({
       {item.kind === 'video' ? (
         <video
           aria-label={`${alt} (video ${index + 1})`}
-          className="h-auto w-full"
+          className="h-auto max-h-[80vh] w-full"
           controls
           playsInline
           preload="metadata"

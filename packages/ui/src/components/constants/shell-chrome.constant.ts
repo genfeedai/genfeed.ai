@@ -78,6 +78,18 @@ export const PROMPT_BAR_SETUP_MENU_CLASS =
 export const SHELL_CHROME_FOCUS_CLASS =
   'focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:bg-accent';
 
+/**
+ * Every icon button in the top bar's trailing cluster (Apps, cloud status,
+ * Notifications, Chat, Context and a page's panel controls) is one 32px
+ * square with a 16px glyph, and the cluster spaces them with one gap, so the
+ * icons sit evenly on the web app and in the desktop shell. Use both; never
+ * give a top bar icon its own margin or size.
+ */
+export const TOPBAR_ICON_BUTTON_CLASS = 'size-8 shrink-0';
+
+/** The one gap between top bar controls in the trailing cluster. */
+export const TOPBAR_CONTROL_GAP_CLASS = 'gap-1';
+
 /** Compact square hit target for icon-only shell buttons (refresh, etc.). */
 export const SHELL_ICON_BUTTON_CLASS = 'size-8 shrink-0 p-0 [&_svg]:size-3.5';
 
