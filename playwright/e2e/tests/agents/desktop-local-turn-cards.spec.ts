@@ -146,7 +146,7 @@ const FOLLOW_UPS = [
   'Use this',
   'Make variations',
   'Animate',
-  'Save as draft',
+  'Save draft',
   'Schedule',
 ];
 

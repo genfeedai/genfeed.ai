@@ -2,6 +2,10 @@
 
 import '@testing-library/jest-dom/vitest';
 import { useAgentChatStore } from '@genfeedai/agent';
+import type {
+  ContextSidebarContextValue,
+  ContextSidebarSelectionOrigin,
+} from '@props/ui/context-sidebar.props';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,12 +30,20 @@ vi.mock('@contexts/ui/agent-output-host-context', () => ({
   }),
 }));
 
-vi.mock('@contexts/ui/context-sidebar-context', () => ({
-  useContextSidebar: () => ({
+const sidebar = vi.hoisted(() => {
+  const state: {
+    isMobileOpen: boolean;
+    isOpen: boolean;
+    selection: ContextSidebarContextValue['selection'];
+  } = {
     isMobileOpen: false,
     isOpen: false,
     selection: null,
-  }),
+  };
+  return state;
+});
+vi.mock('@contexts/ui/context-sidebar-context', () => ({
+  useContextSidebar: () => sidebar,
 }));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
@@ -166,6 +178,9 @@ describe('AgentMasterWorkspace', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.host.isContextOpen = false;
+    sidebar.isOpen = false;
+    sidebar.isMobileOpen = false;
+    sidebar.selection = null;
     mocks.pathname = '/acme/moonrise/agent';
     mocks.user = { isOnboardingCompleted: true };
     window.localStorage.clear();
@@ -220,6 +235,28 @@ describe('AgentMasterWorkspace', () => {
           <AgentMasterWorkspace openThreadId={null} />
         </ShellPanelToggleProvider>,
       );
+
+    it.each([
+      { origin: 'automatic', isOpen: true },
+      { origin: 'user', isOpen: false },
+    ] satisfies Array<{
+      origin: ContextSidebarSelectionOrigin;
+      isOpen: boolean;
+    }>)(
+      'opens Threads for a passive $origin context selection',
+      ({ origin, isOpen }) => {
+        sidebar.selection = {
+          id: 'record-1',
+          kind: 'record',
+          title: 'Carried record',
+          origin,
+        };
+        sidebar.isOpen = isOpen;
+        renderInShell();
+        fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
+        expect(screen.getByTestId('agent-threads-panel')).toBeVisible();
+      },
+    );
 
     it('hides and shows the Threads column', () => {
       renderInShell();

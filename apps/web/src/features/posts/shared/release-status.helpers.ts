@@ -79,7 +79,7 @@ const BADGE_VARIANTS: Record<
 
 /**
  * In-flight or abandoned releases stay locked. Published cards are draggable —
- * the host asks card-only vs republish instead of silently rewriting history.
+ * the host asks before publishing a new occurrence.
  */
 const IMMOVABLE_RELEASE_STATUSES = new Set<ReleaseStatus>([
   ReleaseStatus.CANCELLED,
@@ -140,15 +140,11 @@ export function releaseTargets(
   return Array.isArray(release?.targets) ? release.targets : [];
 }
 
-/** Earliest instant a release occupies, so a target-only schedule still lands. */
+/** Actual post time projected by the API from the channel schedules. */
 export function releaseScheduledInstant(
   release: IReleaseGroup,
 ): string | undefined {
-  return (
-    release.scheduledAt ??
-    releaseTargets(release).find((target) => target.scheduledAt)?.scheduledAt ??
-    undefined
-  );
+  return release.scheduledAt ?? undefined;
 }
 
 export type ReleaseTimelineKind = 'failed' | 'published' | 'scheduled';
@@ -289,7 +285,7 @@ export function hasLivePublishedTarget(release: IReleaseGroup): boolean {
 }
 
 /**
- * Dragging these asks card-only vs publish-again: already-live posts, and
+ * Dragging these asks before publishing again: already-live posts, and
  * queued items whose scheduled time has already passed.
  */
 export function isReleaseDragConfirmRequired(

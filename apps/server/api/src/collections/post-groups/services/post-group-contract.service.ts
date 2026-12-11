@@ -322,9 +322,7 @@ export class PostGroupContractService {
       recurrence: this.asJsonObject<IReleaseGroup['recurrence']>(
         group.recurrence,
       ),
-      scheduledAt: this.toIso(
-        releasePlacement(group, targets, status, new Date()),
-      ),
+      scheduledAt: this.toIso(releasePlacement(targets)),
       status,
       statusTransitions: this.asTransitions(group.statusTransitions),
       targetSummary: this.summarizeTargets(targets),

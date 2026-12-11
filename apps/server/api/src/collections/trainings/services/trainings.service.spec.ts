@@ -1,3 +1,6 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import type { ModelsService } from '@api/collections/models/services/models.service';
 import type { CreateTrainingDto } from '@api/collections/trainings/dto/create-training.dto';
@@ -16,6 +19,7 @@ import { testId } from '@helpers/testing/test-id.helper';
 import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { HttpException } from '@nestjs/common';
+import { unzipSync } from 'fflate';
 
 const sourceImageId = testId('sourceimage');
 const trainingId = testId('training');
@@ -342,6 +346,58 @@ describe('TrainingsService', () => {
       expect(pipelineArg.where.category).toBe('SOURCE');
       expect(pipelineArg.where).not.toHaveProperty('OR');
     });
+  });
+
+  it('preserves all ten source payloads in the uploaded ZIP', async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'genfeed-training-zip-'));
+    const payload = Buffer.from('synthetic training source');
+    const sourcePath = path.join(directory, 'source.jpg');
+    writeFileSync(sourcePath, payload);
+    vi.spyOn(process, 'cwd').mockReturnValue(directory);
+    let uploadedEntries: Record<string, Uint8Array> | undefined;
+    Object.defineProperty(service, 'configService', {
+      value: {
+        ingredientsEndpoint: 'https://files.test',
+        isAuthorizedMediaDeliveryEnabled: false,
+      },
+    });
+    Object.defineProperty(service, 'fileQueueService', {
+      value: {
+        processFile: vi.fn(async () => ({ jobId: 'download-1' })),
+        waitForJob: vi.fn(async () => ({ outputPath: sourcePath })),
+      },
+    });
+    Object.defineProperty(service, 'filesClientService', {
+      value: {
+        uploadToS3: async (
+          _key: string,
+          _type: string,
+          input: { path: string },
+        ) => {
+          uploadedEntries = unzipSync(readFileSync(input.path));
+          return { s3Key: `${trainingId}/${trainingId}.zip` };
+        },
+      },
+    });
+    try {
+      const result = await service.createTrainingZip(
+        trainingId,
+        Array.from({ length: 10 }, (_, index) => ({
+          id: `source-${index}`,
+          metadata: { extension: 'jpg' },
+        })),
+      );
+      expect(result).toBe(
+        `https://files.test/trainings/${trainingId}/${trainingId}.zip`,
+      );
+      expect(Object.keys(uploadedEntries ?? {})).toHaveLength(10);
+      for (const bytes of Object.values(uploadedEntries ?? {})) {
+        expect(Buffer.from(bytes)).toEqual(payload);
+      }
+    } finally {
+      vi.restoreAllMocks();
+      rmSync(directory, { force: true, recursive: true });
+    }
   });
 
   it('requires the training organization before preparing enabled source downloads', async () => {

@@ -195,9 +195,9 @@ function targetFlagColumns(
     ? Prisma.sql`(p."platform" ILIKE ${pattern} OR p."category"::text ILIKE ${pattern})`
     : Prisma.sql`FALSE`;
   return Prisma.sql`${TARGET_ROLLUP_STATE_SQL} AS state,
-    p."scheduledDate" AS "targetScheduledAt",
+    LEAST(p."scheduledDate", p."publishedAt") AS "targetScheduledAt",
     ${targetFacetMatch(query)} AS "isFacetMatch",
-    ${inWindow(Prisma.sql`p."scheduledDate"`, window)} AS "isInWindow",
+    ${inWindow(Prisma.sql`LEAST(p."scheduledDate", p."publishedAt")`, window)} AS "isInWindow",
     ${isSearchMatch} AS "isSearchMatch",
     (${TARGET_ROLLUP_STATE_SQL} = ${text(TargetExecutionState.PUBLISHED)}) AS "isPublished"`;
 }
@@ -283,9 +283,15 @@ function releaseRowsCte(query: ReleaseGroupListQuery): Prisma.Sql {
       ${stateCount(TargetExecutionState.PAUSED)} AS "pausedCount",
       ${stateCount(TargetExecutionState.FAILED)} AS "failedCount",
       count(*) FILTER (WHERE state NOT IN (${textList(KNOWN_TARGET_STATES)})) AS "invalidCount",
-      min("targetScheduledAt") AS "minTargetScheduledAt",
+      CASE WHEN count(*) FILTER (WHERE state NOT IN (${text(TargetExecutionState.CANCELLED)}, ${text(TargetExecutionState.SKIPPED)})) > 0
+        THEN min("targetScheduledAt") FILTER (WHERE state NOT IN (${text(TargetExecutionState.CANCELLED)}, ${text(TargetExecutionState.SKIPPED)}))
+        ELSE min("targetScheduledAt")
+      END AS "minTargetScheduledAt",
       bool_or("isFacetMatch") AS "isFacetMatch",
-      bool_or("isInWindow") AS "isInWindow",
+      CASE WHEN count(*) FILTER (WHERE state NOT IN (${text(TargetExecutionState.CANCELLED)}, ${text(TargetExecutionState.SKIPPED)})) > 0
+        THEN bool_or("isInWindow") FILTER (WHERE state NOT IN (${text(TargetExecutionState.CANCELLED)}, ${text(TargetExecutionState.SKIPPED)}))
+        ELSE bool_or("isInWindow")
+      END AS "isInWindow",
       bool_or("isSearchMatch") AS "isSearchMatch",
       bool_or("isPublished") AS "isPublished"
     FROM group_targets
@@ -297,9 +303,9 @@ function releaseRowsCte(query: ReleaseGroupListQuery): Prisma.Sql {
       FALSE AS "isSynthetic",
       g."createdAt" AS "createdAt",
       g."updatedAt" AS "updatedAt",
-      LEAST(g."scheduledAt", r."minTargetScheduledAt") AS "effectiveScheduledAt",
+      r."minTargetScheduledAt" AS "effectiveScheduledAt",
       ${GROUP_STATUS_SQL} AS status,
-      (${inWindow(Prisma.sql`g."scheduledAt"`, window)} OR r."isInWindow") AS "isInWindow",
+      r."isInWindow" AS "isInWindow",
       r."isFacetMatch" AS "isFacetMatch",
       ${groupSearch} AS "isSearchMatch",
       r."isPublished" AS "isPublished"
@@ -315,7 +321,7 @@ function releaseRowsCte(query: ReleaseGroupListQuery): Prisma.Sql {
       TRUE AS "isSynthetic",
       p."createdAt" AS "createdAt",
       p."updatedAt" AS "updatedAt",
-      p."scheduledDate" AS "effectiveScheduledAt",
+      f."targetScheduledAt" AS "effectiveScheduledAt",
       ${SINGLE_TARGET_STATUS_SQL} AS status,
       f."isInWindow" AS "isInWindow",
       f."isFacetMatch" AS "isFacetMatch",

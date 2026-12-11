@@ -38,16 +38,11 @@ import {
   Injectable,
   Optional,
 } from '@nestjs/common';
-import * as archiver from 'archiver';
+import type * as archiver from 'archiver';
 
 type ZipArchiveConstructor = new (options: {
   zlib: { level: number };
 }) => archiver.Archiver;
-
-// archiver@8 exports ZipArchive at runtime; some bundled type surfaces omit it.
-const { ZipArchive } = archiver as typeof archiver & {
-  ZipArchive: ZipArchiveConstructor;
-};
 
 export interface TrainingSourceImage {
   id: string;
@@ -434,6 +429,10 @@ export class TrainingsService extends BaseService<
       sourceImages,
       organizationId,
     );
+    // archiver@8 exports ZipArchive at runtime; some bundled type surfaces omit it.
+    const { ZipArchive } = (await import('archiver')) as typeof archiver & {
+      ZipArchive: ZipArchiveConstructor;
+    };
     // Monitor memory before starting
     this.memoryMonitorService.checkMemory();
 

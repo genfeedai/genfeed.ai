@@ -31,6 +31,7 @@ runs:
       shell: bash
       env:
         NEXT_PUBLIC_PLAYWRIGHT_TEST: ${{ inputs.test-mode }}
+        NEXT_PUBLIC_STRIPE_PRICE_PAYG: ${{ inputs.genfeed-cloud == 'true' && 'price_playwright_payg' || '' }}
         NEXT_PUBLIC_GENFEED_E2E_DEPLOYMENT: ${{ inputs.genfeed-cloud == 'true' && 'cloud' || 'self-hosted' }}
         NEXT_PUBLIC_API_ENDPOINT: ${{ inputs.api-endpoint }}
         NEXT_PUBLIC_API_URL: ${{ inputs.api-endpoint }}

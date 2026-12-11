@@ -3,6 +3,7 @@ import {
   getConnectorsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type { Page, Route } from '@playwright/test';
+import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import {
@@ -68,8 +69,23 @@ async function mockBrandWithXAccounts(page: Page): Promise<void> {
     });
   };
 
-  await page.route('**/api.genfeed.ai/**/brands/slug**', fulfillBrand);
-  await page.route('**/api.genfeed.ai/**/brands/brand-1', fulfillBrand);
+  await page.route(
+    createPlaywrightMockApiRoutePattern('brands/slug'),
+    fulfillBrand,
+  );
+  await page.route(
+    createPlaywrightMockApiRoutePattern('brands/brand-1(?:\\?.*)?$'),
+    fulfillBrand,
+  );
+
+  await page.route(
+    createPlaywrightMockApiRoutePattern(
+      'credentials/[^/]+/posting-times(?:\\?.*)?$',
+    ),
+    async (route) => {
+      await route.fulfill({ json: { times: [] } });
+    },
+  );
 
   // Messages reads connected accounts from the protected bootstrap brands.
   await page.route(/\/v1\/auth\/bootstrap(?:\?.*)?$/, async (route) => {
@@ -83,21 +99,24 @@ async function mockBrandWithXAccounts(page: Page): Promise<void> {
     });
   });
 
-  await page.route('**/api.genfeed.ai/**/messages**', async (route) => {
-    if (route.request().method() !== 'GET') {
-      await route.fallback();
-      return;
-    }
+  await page.route(
+    createPlaywrightMockApiRoutePattern('messages'),
+    async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback();
+        return;
+      }
 
-    await route.fulfill({
-      body: JSON.stringify({
-        data: [],
-        links: { pagination: { page: 1, pages: 0, total: 0 } },
-      }),
-      contentType: 'application/json',
-      status: 200,
-    });
-  });
+      await route.fulfill({
+        body: JSON.stringify({
+          data: [],
+          links: { pagination: { page: 1, pages: 0, total: 0 } },
+        }),
+        contentType: 'application/json',
+        status: 200,
+      });
+    },
+  );
 }
 
 test.describe('Reconnect X to enable DMs', () => {

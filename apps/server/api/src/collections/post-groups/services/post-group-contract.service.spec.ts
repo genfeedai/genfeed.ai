@@ -405,7 +405,7 @@ describe('PostGroupContractService', () => {
       expect(release.scheduledAt).toBe('2026-07-24T12:00:00.000Z');
     });
 
-    it('keeps the group date when no active target has a schedule', () => {
+    it('does not use the group default when the post has no schedule', () => {
       const release = service.toReleaseGroup(staleGroup(), [
         makeTarget({
           scheduledDate: null,
@@ -413,10 +413,10 @@ describe('PostGroupContractService', () => {
         }),
       ]);
 
-      expect(release.scheduledAt).toBe('2026-07-22T12:00:00.000Z');
+      expect(release.scheduledAt).toBeNull();
     });
 
-    it('keeps a live release where it was placed', () => {
+    it('places a live release at its channel schedule', () => {
       const release = service.toReleaseGroup(staleGroup(), [
         makeTarget({
           publishedAt: new Date('2026-07-19T11:00:00.000Z'),
@@ -425,7 +425,7 @@ describe('PostGroupContractService', () => {
         }),
       ]);
 
-      expect(release.scheduledAt).toBe('2026-07-22T12:00:00.000Z');
+      expect(release.scheduledAt).toBe('2026-07-19T10:00:00.000Z');
     });
 
     it('places a post published ahead of its slot at its publish time', () => {
@@ -446,13 +446,35 @@ describe('PostGroupContractService', () => {
       expect(release.targets?.[0]?.scheduledAt).toBe(live.toISOString());
     });
 
-    it('keeps a past-due queued release where it was placed card-only', () => {
+    it('uses the post schedule even when a separate group placement is later and overdue', () => {
       const release = service.toReleaseGroup(
         makeGroup({ scheduledAt: new Date('2026-07-19T08:00:00.000Z') }),
         [makeTarget({ scheduledDate: new Date('2026-07-18T08:00:00.000Z') })],
       );
 
-      expect(release.scheduledAt).toBe('2026-07-19T08:00:00.000Z');
+      expect(release.scheduledAt).toBe('2026-07-18T08:00:00.000Z');
+    });
+
+    it('follows repeated post schedule updates without changing the group time', () => {
+      const group = staleGroup();
+      for (const scheduledAt of [
+        '2026-07-19T12:50:00.000Z',
+        '2026-07-18T08:15:00.000Z',
+        '2026-07-25T18:35:00.000Z',
+      ]) {
+        const release = service.toReleaseGroup(group, [
+          makeTarget({ scheduledDate: new Date(scheduledAt) }),
+        ]);
+        expect(release.scheduledAt).toBe(scheduledAt);
+        expect(release.scheduledAt).toBe(release.targets?.[0]?.scheduledAt);
+      }
+    });
+
+    it('removes the calendar time when the post is unscheduled', () => {
+      const release = service.toReleaseGroup(staleGroup(), [
+        makeTarget({ scheduledDate: null }),
+      ]);
+      expect(release.scheduledAt).toBeNull();
     });
 
     it('matches the channel time when rescheduling leaves the old group slot in the past', () => {
@@ -499,7 +521,7 @@ describe('PostGroupContractService', () => {
     );
   });
 
-  it('allows a past calendar-move timestamp while still requiring ISO-8601', () => {
+  it('parses historical schedule timestamps while still requiring ISO-8601', () => {
     expect(
       service.parseScheduleDate('2026-07-01T09:00:00.000Z').toISOString(),
     ).toBe('2026-07-01T09:00:00.000Z');
