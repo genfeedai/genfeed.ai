@@ -189,6 +189,15 @@ describe('model-key.util', () => {
       ).toBe('google/nano-banana-2-lite');
     });
 
+    it('keys a BeatAPI model under its provider, as the seeded variants are', () => {
+      expect(getProviderModelKey('beatapi', 'seedance-2')).toBe(
+        'beatapi/seedance-2',
+      );
+      expect(getProviderModelKey('beatapi', 'beatapi/seedance-2')).toBe(
+        'beatapi/seedance-2',
+      );
+    });
+
     it('qualifies Fal partner endpoints without changing their endpoint', () => {
       expect(
         getProviderModelKey(ModelProvider.FAL, 'google/nano-banana-2-lite'),

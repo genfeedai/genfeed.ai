@@ -1,7 +1,12 @@
 import type { ModelPricingRateChange } from '../billing/model-pricing.interface';
 
 /** Providers whose registry rows the model scanner refreshes. */
-export type ModelScanProvider = 'replicate' | 'fal' | 'higgsfield';
+export type ModelScanProvider =
+  | 'replicate'
+  | 'fal'
+  | 'higgsfield'
+  | 'openrouter'
+  | 'beatapi';
 
 /**
  * A provider changed a price. The approved rate keeps charging until an

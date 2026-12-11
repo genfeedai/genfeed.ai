@@ -94,7 +94,9 @@ export interface IModelDiscoveryInput {
   provider:
     | ModelProvider.REPLICATE
     | ModelProvider.FAL
-    | ModelProvider.HIGGSFIELD;
+    | ModelProvider.HIGGSFIELD
+    | ModelProvider.OPENROUTER
+    | 'beatapi';
   /**
    * Provider list price in USD per billing unit, read from the provider's page.
    * Absent when no rate could be read; credits are never estimated.

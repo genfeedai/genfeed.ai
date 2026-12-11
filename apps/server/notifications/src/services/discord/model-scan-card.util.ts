@@ -9,8 +9,10 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 
 const PROVIDER_NAMES: Record<ModelScanProvider, string> = {
+  beatapi: 'BeatAPI',
   fal: 'fal.ai',
   higgsfield: 'Higgsfield',
+  openrouter: 'OpenRouter',
   replicate: 'Replicate',
 };
 

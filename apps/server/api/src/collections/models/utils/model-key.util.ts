@@ -74,6 +74,10 @@ export function getProviderModelKey(
     return `fal/${endpoint}`;
   }
 
+  if (provider === 'beatapi' && !endpoint.startsWith('beatapi/')) {
+    return `beatapi/${endpoint}`;
+  }
+
   return endpoint;
 }
 
