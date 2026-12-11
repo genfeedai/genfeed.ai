@@ -244,9 +244,123 @@ describe('usePostDetailActions', () => {
       });
 
       expect(mockEnsureFromPost).toHaveBeenCalledWith('post-1');
-      expect(mockResume).toHaveBeenCalledWith('group-1');
+      expect(mockResume).toHaveBeenCalledWith('group-1', 'post-1');
       expect(mockPublishNow).not.toHaveBeenCalled();
       expect(mockFetchPost).toHaveBeenCalledWith();
+      expect(mockNotificationsService.success).toHaveBeenCalledWith(
+        'Post approved',
+      );
+    });
+
+    it('saves the displayed edit before it approves, so the approval binds that text', async () => {
+      const order: string[] = [];
+      mockUpdateActivePost.mockImplementation(async () => {
+        order.push('save');
+        return POST;
+      });
+      mockResume.mockImplementation(async () => {
+        order.push('resume');
+        return { id: 'group-1' };
+      });
+      const { result } = renderHook(() =>
+        usePostDetailActions({
+          ...baseProps,
+          isContentDirty: true,
+          isDescriptionDirty: true,
+        }),
+      );
+
+      await act(async () => {
+        await result.current.handleApproveHeld();
+      });
+
+      expect(mockUpdateActivePost).toHaveBeenCalledWith(
+        { description: 'Draft description' },
+        undefined,
+        true,
+      );
+      expect(order).toEqual(['save', 'resume']);
+    });
+
+    it('does not approve while the edit is not saved', async () => {
+      mockUpdateActivePost.mockResolvedValue(null);
+      const { result } = renderHook(() =>
+        usePostDetailActions({
+          ...baseProps,
+          isContentDirty: true,
+          isDescriptionDirty: true,
+        }),
+      );
+
+      await act(async () => {
+        await result.current.handleApproveHeld();
+      });
+
+      expect(mockResume).not.toHaveBeenCalled();
+      expect(mockNotificationsService.error).toHaveBeenCalledWith(
+        'Your changes are still saving. Approve again once they are saved.',
+      );
+      expect(mockSetIsSavingSchedule).toHaveBeenLastCalledWith(false);
+    });
+
+    it('does not approve when saving the edit fails', async () => {
+      mockUpdateActivePost.mockRejectedValue(new Error('save failed'));
+      const { result } = renderHook(() =>
+        usePostDetailActions({
+          ...baseProps,
+          isContentDirty: true,
+          isLabelDirty: true,
+        }),
+      );
+
+      await act(async () => {
+        await result.current.handleApproveHeld();
+      });
+
+      expect(mockResume).not.toHaveBeenCalled();
+      expect(mockNotificationsService.error).toHaveBeenCalledWith(
+        'Failed to approve this post',
+      );
+    });
+
+    it('reports the target as paused, with its reason, instead of approved', async () => {
+      mockResume.mockResolvedValue({
+        id: 'group-1',
+        targets: [
+          {
+            error: { message: 'Instagram needs at least one image or video.' },
+            executionState: 'paused',
+            id: 'post-1',
+          },
+          { executionState: 'scheduled', id: 'post-2' },
+        ],
+      });
+      const { result } = renderHook(() => usePostDetailActions(baseProps));
+
+      await act(async () => {
+        await result.current.handleApproveHeld();
+      });
+
+      expect(mockNotificationsService.error).toHaveBeenCalledWith(
+        'Instagram needs at least one image or video.',
+      );
+      expect(mockNotificationsService.success).not.toHaveBeenCalled();
+    });
+
+    it('reports success when this post resumed, whatever its siblings did', async () => {
+      mockResume.mockResolvedValue({
+        id: 'group-1',
+        targets: [
+          { executionState: 'scheduled', id: 'post-1' },
+          { executionState: 'paused', id: 'post-2' },
+        ],
+      });
+      const { result } = renderHook(() => usePostDetailActions(baseProps));
+
+      await act(async () => {
+        await result.current.handleApproveHeld();
+      });
+
       expect(mockNotificationsService.success).toHaveBeenCalledWith(
         'Post approved',
       );

@@ -5106,37 +5106,69 @@ export async function mockPostPublishing(
   });
 
   // `ReleaseGroupsService.resume` (`PATCH /post-groups/:groupId`, body
-  // `{ action: 'resume' }`): a member's yes in the app, which moves a paused
-  // target back to scheduled.
+  // `{ action: 'resume', targetId }`): a member's yes in the app, which moves
+  // the named paused target back to scheduled. Like the real release, it runs
+  // the channel contract on the target it moves: an Instagram post needs media,
+  // and a target that fails stays paused with the reason on it (PAUSED cannot
+  // move to FAILED), while the request itself still succeeds.
   await routeApiPattern(page, '/post-groups/*', async (route) => {
     const body =
       route.request().method() === 'PATCH'
-        ? (route.request().postDataJSON() as { action?: string } | undefined)
+        ? (route.request().postDataJSON() as
+            | { action?: string; targetId?: string }
+            | undefined)
         : undefined;
     if (body?.action !== 'resume') {
       await route.fallback();
       return;
     }
-    state.status = 'scheduled';
-    state.executionState = 'scheduled';
+    const source = post ?? { id: postId ?? 'mock-post-id', status: 'draft' };
+    const hasMedia =
+      Array.isArray(source.ingredients) && source.ingredients.length > 0;
+    const failsChannelContract = source.platform === 'instagram' && !hasMedia;
+    if (!failsChannelContract) {
+      state.status = 'scheduled';
+      state.executionState = 'scheduled';
+    }
     const requestedGroupId =
       new URL(route.request().url()).pathname.split('/').at(-1) ||
       groupId ||
       'mock-release-group';
-    const source = post ?? { id: postId ?? 'mock-post-id', status: 'draft' };
     const target = buildChannelTargetResource(source, requestedGroupId, {
       id: postId ?? String(source.id),
       ...state,
     });
+    const resumedTarget = failsChannelContract
+      ? {
+          ...target,
+          attributes: {
+            ...target.attributes,
+            error: {
+              code: 'instagram.media_required',
+              isRetryable: false,
+              message: 'Instagram needs at least one image or video.',
+            },
+            executionState: 'paused' as TargetExecutionState,
+          },
+        }
+      : {
+          ...target,
+          attributes: {
+            ...target.attributes,
+            executionState: 'scheduled' as TargetExecutionState,
+          },
+        };
     const attributes = buildReleaseGroupAttributes(
       source,
       requestedGroupId,
-      [target],
+      [resumedTarget],
       { scheduledAt: null, status: state.status },
     );
     await route.fulfill({
       body: JSON.stringify(
-        buildReleaseGroupDocument(requestedGroupId, attributes, [target]),
+        buildReleaseGroupDocument(requestedGroupId, attributes, [
+          resumedTarget,
+        ]),
       ),
       contentType: 'application/json',
       status: 200,

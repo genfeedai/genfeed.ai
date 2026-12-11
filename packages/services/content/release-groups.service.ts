@@ -230,10 +230,14 @@ export class ReleaseGroupsService extends HTTPBaseService {
     return deserializeResource<IReleaseGroup>(response.data);
   }
 
-  async resume(groupId: string): Promise<IReleaseGroup> {
+  /**
+   * Puts paused targets back on their schedule. With a `targetId` only that
+   * target is resumed and approved; held siblings stay paused.
+   */
+  async resume(groupId: string, targetId?: string): Promise<IReleaseGroup> {
     const response = await this.instance.patch<JsonApiResponseDocument>(
       `/${groupId}`,
-      { action: 'resume' },
+      targetId ? { action: 'resume', targetId } : { action: 'resume' },
     );
     return deserializeResource<IReleaseGroup>(response.data);
   }
