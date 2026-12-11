@@ -15,6 +15,7 @@ import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
+import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import { VideoProviderPollQueueService } from '@api/queues/video-provider-poll/video-provider-poll-queue.service';
 import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-queue.service';
 import {
@@ -579,6 +580,7 @@ describe('VideosController', () => {
         VideoGenerationCompletionService,
         VideoGenerationCreditsService,
         VideoGenerationExecutionService,
+        VideoGenerationPollSchedulerService,
         {
           provide: VideoGenerationDispatchClaimService,
           useValue: videoDispatchClaimsFixture(),

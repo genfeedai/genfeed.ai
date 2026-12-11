@@ -1,46 +1,54 @@
 import { generationQuoteGroupReceiptSchema } from '@api/helpers/utils/credits/generation-quote-group.schema';
 import { generationUsageReceiptSchema } from '@api/helpers/utils/credits/generation-submission-evidence.schema';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { traced } from '@libs/tracing/traced';
 
 /** Funding is bound in PostgreSQL before submission, independently of Redis. */
-export async function readAcceptedGenerationCredentialMode(
-  prisma: PrismaService,
-  input: {
-    ingredientId: string;
-    organizationId: string;
-    externalId: string;
-    provider: string;
-  },
-): Promise<boolean | undefined> {
-  const ingredient = await prisma.ingredient.findFirst({
-    where: {
-      id: input.ingredientId,
-      organizationId: input.organizationId,
-      isDeleted: false,
-      metadata: {
-        is: { externalId: input.externalId, externalProvider: input.provider },
+export const readAcceptedGenerationCredentialMode = traced(
+  'readAcceptedGenerationCredentialMode',
+  async (
+    prisma: PrismaService,
+    input: {
+      ingredientId: string;
+      organizationId: string;
+      externalId: string;
+      provider: string;
+    },
+  ): Promise<boolean | undefined> => {
+    const ingredient = await prisma.ingredient.findFirst({
+      where: {
+        id: input.ingredientId,
+        organizationId: input.organizationId,
+        isDeleted: false,
+        metadata: {
+          is: {
+            externalId: input.externalId,
+            externalProvider: input.provider,
+          },
+        },
       },
-    },
-    select: { generationBilling: true },
-  });
-  if (!ingredient) return undefined;
-  if (
-    generationUsageReceiptSchema.safeParse(ingredient.generationBilling).success
-  )
-    return true;
-  if (
-    generationQuoteGroupReceiptSchema.safeParse(ingredient.generationBilling)
-      .success
-  )
-    return false;
-  if (ingredient.generationBilling !== null) return undefined;
-  const hold = await prisma.creditReservation.findFirst({
-    where: {
-      organizationId: input.organizationId,
-      workloadId: input.ingredientId,
-      isDeleted: false,
-    },
-    select: { id: true },
-  });
-  return hold ? false : undefined;
-}
+      select: { generationBilling: true },
+    });
+    if (!ingredient) return undefined;
+    if (
+      generationUsageReceiptSchema.safeParse(ingredient.generationBilling)
+        .success
+    )
+      return true;
+    if (
+      generationQuoteGroupReceiptSchema.safeParse(ingredient.generationBilling)
+        .success
+    )
+      return false;
+    if (ingredient.generationBilling !== null) return undefined;
+    const hold = await prisma.creditReservation.findFirst({
+      where: {
+        organizationId: input.organizationId,
+        workloadId: input.ingredientId,
+        isDeleted: false,
+      },
+      select: { id: true },
+    });
+    return hold ? false : undefined;
+  },
+);

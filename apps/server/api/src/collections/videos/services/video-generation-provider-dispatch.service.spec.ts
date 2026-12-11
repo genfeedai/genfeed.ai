@@ -13,6 +13,7 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('VideoGenerationProviderDispatchService', () => {
+  const fliqService = { submitVideo: vi.fn() };
   const beatApiService = { submitVideo: vi.fn() };
   const falService = {
     submitVideo: vi.fn(),
@@ -39,7 +40,7 @@ describe('VideoGenerationProviderDispatchService', () => {
     new HiggsFieldVideoGenerationProviderAdapter(higgsFieldService as never),
     new HeyGenVideoGenerationProviderAdapter(heyGenService as never),
     new BeatApiVideoGenerationProviderAdapter(beatApiService as never),
-    new FliqVideoGenerationProviderAdapter({ submitVideo: vi.fn() } as never),
+    new FliqVideoGenerationProviderAdapter(fliqService as never),
     new VoyagerVideoGenerationProviderAdapter({ submitJob: vi.fn() } as never),
   );
 
@@ -63,6 +64,22 @@ describe('VideoGenerationProviderDispatchService', () => {
     vi.clearAllMocks();
   });
 
+  it('returns an accepted Fliq request for background completion', async () => {
+    fliqService.submitVideo.mockResolvedValue('fliq-accepted-1');
+    const result = await service.dispatch(
+      buildParams({
+        model: 'fliq/seedance-2',
+        modelEndpoint: 'seedance-2',
+        modelProvider: 'fliq',
+        imageUrl: undefined,
+      }),
+    );
+    expect(result).toEqual({
+      completion: 'polling',
+      externalId: 'fliq-accepted-1',
+      provider: 'fliq',
+    });
+  });
   it('dispatches a reviewed BeatAPI offer with a platform credential and accepted request', async () => {
     const params = buildParams({
       model: 'beatapi/seedance-2',

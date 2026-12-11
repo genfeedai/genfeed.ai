@@ -20,6 +20,7 @@ import { VideoReferenceUrlService } from '@api/collections/videos/services/video
 import type { RequestWithContext as ExpressRequest } from '@api/common/middleware/request-context.middleware';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
+import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import { assertRedactedVideoGenerationBriefEvidence } from '@api/services/generation-brief/redact-generation-brief-evidence';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import {
@@ -315,7 +316,13 @@ describe('VideoGenerationService', () => {
       loggerService,
       metadataService as never,
       providerDispatchService,
-      replicatePollQueueService as never,
+      new VideoGenerationPollSchedulerService(
+        replicatePollQueueService as never,
+        { schedule: vi.fn() } as never,
+        { schedule: vi.fn() } as never,
+        { schedule: vi.fn() } as never,
+        loggerService,
+      ),
       sharedService as never,
       videosService as never,
       websocketService as never,
@@ -326,10 +333,7 @@ describe('VideoGenerationService', () => {
         open: vi.fn().mockResolvedValue(undefined),
         recordAccepted: vi.fn().mockResolvedValue(undefined),
       } as never,
-      { schedule: vi.fn() } as never,
-      { schedule: vi.fn() } as never,
       videoDispatchClaimsFixture() as never,
-      { schedule: vi.fn() } as never,
     );
     const completionService = new VideoGenerationCompletionService(
       bookmarksService as never,

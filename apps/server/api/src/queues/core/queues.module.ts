@@ -1,3 +1,4 @@
+import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import { VideoProviderPollQueueService } from '@api/queues/video-provider-poll/video-provider-poll-queue.service';
 /**
  * Queues Module
@@ -49,6 +50,7 @@ import { Module } from '@nestjs/common';
     HiggsFieldPollQueueService,
     VoyagerPollQueueService,
     VideoProviderPollQueueService,
+    VideoGenerationPollSchedulerService,
     ReplicatePollQueueService,
     ScheduledPostWorkflowQueueService,
     QueueService,
@@ -173,6 +175,7 @@ import { Module } from '@nestjs/common';
     HiggsFieldPollQueueService,
     VoyagerPollQueueService,
     VideoProviderPollQueueService,
+    VideoGenerationPollSchedulerService,
     ReplicatePollQueueService,
     ScheduledPostWorkflowQueueService,
     WorkflowExecutionQueueService,

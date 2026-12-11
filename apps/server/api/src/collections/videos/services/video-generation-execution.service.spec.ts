@@ -3,12 +3,16 @@ import { videoDispatchClaimsFixture } from '@api/collections/videos/services/vid
 import { VideoGenerationAlreadyClaimedError } from '@api/collections/videos/services/video-generation-dispatch-claim.service';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
+import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import {
   BeatApiConfirmedFailureError,
   BeatApiSubmissionUncertainError,
 } from '@api/services/integrations/beatapi/beatapi.service';
 import { FalRequestFailedError } from '@api/services/integrations/fal/errors/fal-request-failed.error';
+import { FliqSubmissionRejectedError } from '@api/services/integrations/fliq/fliq.service';
+import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import { HiggsFieldProviderError } from '@api/services/integrations/higgsfield/errors/higgsfield-provider.error';
+import { KlingSubmissionRejectedError } from '@api/services/integrations/klingai/services/klingai.service';
 import {
   ReplicatePredictionFailedError,
   ReplicateProviderError,
@@ -123,16 +127,19 @@ describe('VideoGenerationExecutionService', () => {
       loggerService as never,
       metadataService as never,
       providerDispatchService as never,
-      replicatePollQueueService as never,
+      new VideoGenerationPollSchedulerService(
+        replicatePollQueueService as never,
+        higgsFieldPollQueueService as never,
+        voyagerPollQueueService as never,
+        { schedule: vi.fn() } as never,
+        loggerService as never,
+      ),
       sharedService as never,
       videosService as never,
       websocketService as never,
       webhooksService as never,
       mediaReceipts as never,
-      higgsFieldPollQueueService as never,
-      voyagerPollQueueService as never,
       dispatchClaims as never,
-      { schedule: vi.fn() } as never,
     );
 
     return {
@@ -177,6 +184,57 @@ describe('VideoGenerationExecutionService', () => {
       state.failedGenerationService.notifyFailedGeneration,
     ).not.toHaveBeenCalled();
   });
+  it.each([
+    new FliqSubmissionRejectedError('Fliq rejected submission'),
+    new HeyGenSubmissionRejectedError(),
+    new KlingSubmissionRejectedError('Kling refused submission'),
+  ])(
+    'releases admitted funding when a started request is explicitly rejected (%s)',
+    async (rejection) => {
+      const state = createHarness();
+      state.providerDispatchService.dispatch.mockImplementation(
+        async (params) => {
+          params.onProviderSubmissionStarted();
+          throw rejection;
+        },
+      );
+      const quote = quoteModelBillablePricing(
+        billableProfile(),
+        {
+          modelKey: 'test/model',
+          provider: 'replicate',
+          outputs: 1,
+          requests: 1,
+        },
+        1,
+        '2026-10-23T00:00:00.000Z',
+      );
+      if (quote.status !== 'priced') throw new Error(quote.reason);
+      const context = buildContext({
+        pendingIngredientIds: ['ingredient-1'],
+        request: {
+          creditsConfig: {
+            modelQuote: quote.snapshot,
+            amount: quote.snapshot.credits,
+            settlement: 'completion',
+            reservationId: 'hold-1',
+          },
+        } as never,
+      });
+      await expect(state.service.execute(context)).rejects.toBeDefined();
+      expect(state.videosService.patchAll).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'ingredient-1', status: 'PROCESSING' }),
+        expect.objectContaining({
+          status: 'FAILED',
+          isGenerationFailureConfirmed: true,
+        }),
+      );
+      expect(state.generationBilling.releaseOutput).toHaveBeenCalledWith(
+        'ingredient-1',
+        'org-1',
+      );
+    },
+  );
   it('retries once with the frozen fallback and completes the same admitted output', async () => {
     const state = createHarness();
     const priced = quoteModelBillablePricing(

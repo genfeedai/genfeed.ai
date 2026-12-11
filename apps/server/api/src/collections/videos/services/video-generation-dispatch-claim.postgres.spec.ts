@@ -4,6 +4,7 @@ import { VideoGenerationService } from '@api/collections/videos/services/video-g
 import { VideoGenerationDispatchClaimService } from '@api/collections/videos/services/video-generation-dispatch-claim.service';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
+import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import { IngredientStatus } from '@genfeedai/contracts';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import { PrismaClient } from '@genfeedai/prisma';
@@ -219,16 +220,19 @@ describe('durable video dispatch ownership', () => {
             throw new Error('injected loss of accepted POST response');
           },
         } as never,
-        {} as never,
+        new VideoGenerationPollSchedulerService(
+          {} as never,
+          {} as never,
+          {} as never,
+          { schedule: vi.fn() } as never,
+          { debug: () => undefined, error: () => undefined } as never,
+        ),
         {} as never,
         videos as never,
         { publishBackgroundTaskUpdate: async () => undefined } as never,
         {} as never,
         { open: async () => undefined } as never,
-        {} as never,
-        {} as never,
         durableClaims,
-        { schedule: vi.fn() } as never,
       );
       return new VideoGenerationService(
         {} as never,

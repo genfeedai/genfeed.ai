@@ -9,6 +9,7 @@ import { videoDispatchClaimsFixture } from '@api/collections/videos/services/vid
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import type { AggregatePaginateResult } from '@api/helpers/types/aggregate-paginate-result';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
+import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import {
   HIGGSFIELD_POLL_MAX_ATTEMPTS,
@@ -177,7 +178,13 @@ async function recoveryHarness(
           };
         },
       } as never,
-      {} as never,
+      new VideoGenerationPollSchedulerService(
+        {} as never,
+        pollQueue,
+        {} as never,
+        { schedule: vi.fn() } as never,
+        logger as never,
+      ),
       {} as never,
       {} as never,
       { publishBackgroundTaskUpdate: async () => undefined } as never,
@@ -186,10 +193,7 @@ async function recoveryHarness(
         open: async () => undefined,
         recordAccepted: async () => undefined,
       } as never,
-      pollQueue,
-      {} as never,
       videoDispatchClaimsFixture() as never,
-      { schedule: vi.fn() } as never,
     );
     await execution.execute({
       brand: { id: 'fixture-brand', organizationId: 'fixture-org' },
