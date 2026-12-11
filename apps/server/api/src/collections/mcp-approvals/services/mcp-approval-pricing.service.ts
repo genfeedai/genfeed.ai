@@ -204,13 +204,15 @@ export class McpApprovalPricingService {
     },
   ): Promise<PreparedAgentGenerationQuote | null> {
     const { isRouted, isVideo: video, prompt, requested } = request;
+    // Execution resolves the brand the same way: an explicit brandId wins.
+    const brandId = this.string(args.brandId) ?? context.brandId;
     if (
       !video ||
       typeof args.sourceVideoId !== 'string' ||
       !args.sourceVideoId.trim() ||
       isRouted ||
       !requested ||
-      !context.brandId
+      !brandId
     )
       return this.unavailable(
         'Source-video edits require an owned Library video, brand and explicit Kling 4.0/Flash model.',
@@ -239,7 +241,7 @@ export class McpApprovalPricingService {
     const videoReferences = readIds(args.videoReferences);
     const edit = await resolveSourceVideoEdit(this.ingredients, {
       organizationId: context.organizationId,
-      brandId: context.brandId,
+      brandId,
       model: requested,
       dto: {
         sourceVideoId: args.sourceVideoId,

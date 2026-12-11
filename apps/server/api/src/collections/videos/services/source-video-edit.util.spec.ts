@@ -95,6 +95,22 @@ describe('owned source-video edit admission', () => {
       ),
     ).rejects.toThrow();
   });
+  it('explains an oversized or out-of-range source with the shared provider limits', async () => {
+    await expect(
+      resolveSourceVideoEdit(
+        store([{ ...video, metadata: { ...metadata, size: 301_000_000 } }]),
+        request,
+      ),
+    ).rejects.toThrow('at most 300 MB; this one is 301 MB');
+    await expect(
+      resolveSourceVideoEdit(
+        store([
+          { ...video, metadata: { ...metadata, height: 1000, width: 2900 } },
+        ]),
+        request,
+      ),
+    ).rejects.toThrow('between 2:5 and 5:2; this one is 2900x1000');
+  });
   it('includes motion references in the combined input duration', async () => {
     const reference = {
       ...video,

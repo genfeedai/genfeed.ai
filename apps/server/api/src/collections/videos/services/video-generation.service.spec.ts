@@ -1059,6 +1059,29 @@ describe('VideoGenerationService', () => {
       expect(promptsService.create).not.toHaveBeenCalled();
     });
 
+    it('checks the brand grant of an edit source before any output or dispatch exists', async () => {
+      const { personas, sharedService, service } = createService();
+      vi.mocked(personas.resolveCharacterReferences).mockRejectedValueOnce(
+        new NotFoundException('Reference image'),
+      );
+
+      await expect(
+        service.generateVideo(
+          buildUser(),
+          baseDto({
+            model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+            sourceVideoId: 'source',
+          }),
+          buildRequest(),
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(personas.resolveCharacterReferences).toHaveBeenCalledWith(
+        expect.objectContaining({ ingredientIds: ['source'], path: 'video' }),
+      );
+      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
+    });
+
     it('reads a granted character reference from its owning organization and bills the caller (#6037)', async () => {
       const { ingredientsService, personas, sharedService, service } =
         createService();

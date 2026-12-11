@@ -149,15 +149,8 @@ export function compileRemainingVideoGenerationBrief(
           height: source.height,
         })
       : 'Source-video editing is unsupported.';
-    if (
-      violation ||
-      source.width / source.height < 2 / 5 ||
-      source.width / source.height > 5 / 2
-    )
-      throw new GenerationBriefCompileError(
-        violation ?? 'Source video aspect ratio must be between 2:5 and 5:2.',
-        'invalid_brief',
-      );
+    if (violation)
+      throw new GenerationBriefCompileError(violation, 'invalid_brief');
   }
   const spec = family.spec;
   const policy = generationFidelityPolicies[brief.fidelityMode];

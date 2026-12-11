@@ -26,7 +26,8 @@ export const VIDEO_PIECE_REFUSAL =
  * so do system runs (workflows and strategies), which have no conversation.
  *
  * A piece is the clips one conversation (or, without a thread, one member and
- * brand) asks for within an hour. The count lives in the cache and the gate
+ * brand) asks for within an hour. Edits of one source video count as their own
+ * piece, per source. The count lives in the cache and the gate
  * fails open when the cache is down: a missing counter never blocks a clip.
  */
 @Traced()
@@ -71,14 +72,18 @@ export class AgentVideoPieceGateService {
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): string | null {
-    if (isBriefId(params.briefId) || readOptionalString(params.sourceVideoId))
-      return null;
+    if (isBriefId(params.briefId)) return null;
     if (ctx.runId || ctx.strategyId || ctx.isProactive) return null;
+    // An edit is a version of its source clip, so the first edit of a source
+    // is ungated, but a further edit of the same source counts like a further
+    // clip and needs an approved plan.
+    const sourceVideoId = readOptionalString(params.sourceVideoId);
     return this.cacheService.generateKey(
       CACHE_NAMESPACE,
       ctx.organizationId,
       this.brandOf(params, ctx) ?? 'none',
       ctx.threadId ?? ctx.userId,
+      ...(sourceVideoId ? [`edit:${sourceVideoId}`] : []),
     );
   }
 
