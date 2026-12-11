@@ -36,6 +36,7 @@ import {
 } from '@genfeedai/utils/media/ingredient-type.util';
 import { getLibraryAssetType } from '@genfeedai/utils/media/library-asset-type.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useUrlSelection } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import { useStoryboardEntry } from '@hooks/ui/use-storyboard-entry/use-storyboard-entry';
 import { SkeletonList } from '@ui/display/skeleton/skeleton';
 import AppTable from '@ui/display/table/Table';
@@ -603,6 +604,28 @@ export default function IngredientsListContent({
     },
     [revealInspector, setSelectedAsset],
   );
+  // The inspected asset lives in the URL as `?selected=<id>`, so a refresh or a
+  // shared link reopens the inspector once the grid has loaded the asset.
+  const loadedIngredientIds = useMemo(
+    () => filteredIngredients.map((ingredient) => ingredient.id),
+    [filteredIngredients],
+  );
+  const restoreInspectedIngredient = useCallback(
+    (id: string) => {
+      const restored = filteredIngredients.find(
+        (ingredient) => ingredient.id === id,
+      );
+      if (restored) {
+        setSelectedAsset(restored);
+      }
+    },
+    [filteredIngredients, setSelectedAsset],
+  );
+  useUrlSelection({
+    ids: loadedIngredientIds,
+    onRestore: restoreInspectedIngredient,
+    selectedId: publishedIngredient?.id ?? null,
+  });
   // The name is edited in the inspector, so Rename opens it on the asset with
   // its title field ready to type in.
   const renameIngredient = useCallback(

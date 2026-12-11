@@ -10,6 +10,7 @@ import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import type { TableAction } from '@genfeedai/props/ui/display/table.props';
 import { IngredientsService } from '@genfeedai/services/content/ingredients.service';
 import { logger } from '@genfeedai/services/core/logger.service';
+import { useSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
@@ -26,7 +27,7 @@ export default function IngredientTabsPosts({
   const { href } = useOrgUrl();
   const browserTimezone = useMemo(() => getBrowserTimezone(), []);
 
-  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+  const [selectedPostId, setSelectedPostId] = useSelectedIdParam();
 
   // Cached per ingredient: coming back to its Posts tab paints the rows at
   // once while they refresh.

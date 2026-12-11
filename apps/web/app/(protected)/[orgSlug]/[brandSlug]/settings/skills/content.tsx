@@ -17,6 +17,7 @@ import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-aut
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useUrlSelection } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import {
   classifySkillImportFailure,
   type Skill,
@@ -755,6 +756,18 @@ export default function BrandSettingsSkillsPage() {
     lifecycleRef.current.selectedId = '';
     dispatch({ type: 'CLEAR_SELECTED_SKILL' });
   }, []);
+
+  // The open skill lives in the URL as `?selected=<id>`, so a refresh or a
+  // shared link reopens its panel once the catalog has loaded the skill.
+  const loadedSkillIds = useMemo(
+    () => (isScopeMatch ? skills.map((skill) => skill.id) : []),
+    [isScopeMatch, skills],
+  );
+  useUrlSelection({
+    ids: loadedSkillIds,
+    onRestore: handleSkillSelect,
+    selectedId: selectedSkillId || null,
+  });
 
   if (!isReady || !brandId) {
     return <Loading isFullSize={false} />;

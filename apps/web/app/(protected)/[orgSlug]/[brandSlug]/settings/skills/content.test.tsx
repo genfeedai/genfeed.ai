@@ -338,6 +338,23 @@ describe('BrandSettingsSkillsPage', () => {
     });
   });
 
+  it('keeps the open skill in the address and reopens it after a refresh', async () => {
+    const firstVisit = render(<BrandSettingsSkillsPage />);
+    fireEvent.click(await screen.findByText('YouTube Script Setup'));
+    expect(
+      await screen.findByRole('textbox', { name: 'Name' }),
+    ).toBeInTheDocument();
+    expect(window.location.search).toBe('?selected=skill-1');
+    firstVisit.unmount();
+
+    render(<BrandSettingsSkillsPage />);
+
+    expect(
+      await screen.findByRole('textbox', { name: 'Name' }),
+    ).toBeInTheDocument();
+    expect(window.location.search).toBe('?selected=skill-1');
+  });
+
   it('offers the source filter in the subbar Filters menu', async () => {
     render(<BrandSettingsSkillsPage />);
 

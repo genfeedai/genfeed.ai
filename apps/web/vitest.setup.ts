@@ -138,8 +138,13 @@ Object.defineProperty(globalThis, 'sessionStorage', {
 // RTL auto-cleanup already runs when a global afterEach exists, but making it
 // explicit (plus dropping detached body/head nodes) bounds per-file DOM growth
 // in the reused forks worker, which is the main driver of the shard OOM.
+// Components keep UI state in the URL (a table's open row is `?selected=`),
+// so each test starts from the address the file started on.
+const INITIAL_URL = window.location.href;
+
 afterEach(() => {
   cleanup();
   document.body.replaceChildren();
   document.head.replaceChildren();
+  window.history.replaceState(null, '', INITIAL_URL);
 });
