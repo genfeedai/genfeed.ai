@@ -1,5 +1,6 @@
 import type {
   AdminModelPricingReport,
+  AdminModelUsageReport,
   ModelPricingFixResult,
 } from '@genfeedai/contracts/interfaces';
 import { EnvironmentService } from '@services/core/environment.service';
@@ -26,6 +27,18 @@ export class AdminModelPricingService extends HTTPBaseService {
       signal,
     });
     return deserializeResource<AdminModelPricingReport>(response.data);
+  }
+
+  /** Runs and vendor cost per model over the last `days` days, across every organization. */
+  async getUsage(
+    days: number,
+    signal?: AbortSignal,
+  ): Promise<AdminModelUsageReport> {
+    const response = await this.instance.get<AdminModelUsageReport>('usage', {
+      params: { days },
+      signal,
+    });
+    return response.data;
   }
 
   /** Promote a model's pending provider rates; returns the refreshed report. */

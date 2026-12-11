@@ -32,6 +32,8 @@
     "seededStatus": "Pré-installé",
     "systemOperations": "{count, plural, one {# opération} other {# opérations}}",
     "systemUseHeader": "Usage système",
+    "usageRunsHeader": "Exécutions ({days} j)",
+    "usageVendorCostHeader": "Coût fournisseur ({days} j)",
     "variablePricing": "Variable",
     "variablePricingDescription": "Utilise des tarifs vérifiés. Le coût final dépend des réglages de génération."
   },

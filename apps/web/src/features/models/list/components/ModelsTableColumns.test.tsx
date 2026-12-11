@@ -60,6 +60,8 @@ const TABLE_COPY: Record<string, string> = {
   'table.notInCatalog': 'Not in catalog',
   'table.seededStatus': 'Seeded',
   'table.systemUseHeader': 'System use',
+  'table.usageRunsHeader': 'Runs ({days}d)',
+  'table.usageVendorCostHeader': 'Vendor cost ({days}d)',
   'table.variablePricing': 'Variable',
   'table.variablePricingDescription':
     'Uses reviewed rates. Final cost depends on the generation settings.',
@@ -161,6 +163,52 @@ describe('buildModelsTableColumns', () => {
 
     expect(screen.getByText('Upgrade')).toBeInTheDocument();
     expect(screen.getByText('CLI defaults')).toBeInTheDocument();
+  });
+
+  it('shows what a model ran and cost the vendor in the admin once usage is loaded', () => {
+    const usage = {
+      byModelId: new Map([
+        ['model-1', { generations: 1234, vendorCostUsd: 5.5 }],
+      ]),
+      periodDays: 30,
+    };
+    const build = (isAdminScope: boolean, withUsage: boolean) =>
+      buildModelsTableColumns({
+        handleAdminToggle: vi.fn(),
+        handleLifecycleChange: vi.fn(),
+        handleToggleModel: vi.fn(),
+        isAdminScope,
+        isModelEnabled: () => true,
+        isOnlyDefaultInCategory: () => false,
+        onOpenDetails: vi.fn(),
+        togglingModelId: null,
+        translate,
+        usage: withUsage ? usage : undefined,
+      });
+    const headers = (columns: ReturnType<typeof build>) =>
+      columns.map((column) => column.header);
+
+    expect(headers(build(true, false))).not.toContain('Runs (30d)');
+    expect(headers(build(false, true))).not.toContain('Runs (30d)');
+    const columns = build(true, true);
+    expect(headers(columns)).toEqual(
+      expect.arrayContaining(['Runs (30d)', 'Vendor cost (30d)']),
+    );
+    const runs = columns.find((column) => column.header === 'Runs (30d)');
+    const cost = columns.find(
+      (column) => column.header === 'Vendor cost (30d)',
+    );
+    render(
+      <>
+        {runs?.render?.(buildModel())}
+        {cost?.render?.(buildModel())}
+        {runs?.render?.(buildModel({ id: 'unused-model' }))}
+      </>,
+    );
+
+    expect(screen.getByText('1,234')).toBeTruthy();
+    expect(screen.getByText('$5.50')).toBeTruthy();
+    expect(screen.getByText('0')).toBeTruthy();
   });
 
   it('keeps System use out of the organization view', () => {

@@ -32,6 +32,15 @@ export function resolveAdminModelType(
   return raw && isAdminModelType(raw) ? raw : 'active';
 }
 
+/** Admin only: what each model ran and cost the vendor over a period. */
+export interface ModelsListUsage {
+  periodDays: number;
+  byModelId: ReadonlyMap<
+    string,
+    { generations: number; vendorCostUsd: number }
+  >;
+}
+
 export interface ModelsListProps {
   type?: string;
   category?: string;
@@ -51,6 +60,8 @@ export interface ModelsListProps {
   beforeList?: ReactNode;
   onRefresh?: () => Promise<unknown>;
   scope?: PageScope;
+  /** Admin only: adds the runs and vendor cost columns once loaded. */
+  usage?: ModelsListUsage;
 }
 
 /** Models the system does not pin to an operation. */

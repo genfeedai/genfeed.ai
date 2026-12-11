@@ -32,6 +32,8 @@
     "seededStatus": "Precargado",
     "systemOperations": "{count, plural, one {# operación} other {# operaciones}}",
     "systemUseHeader": "Uso del sistema",
+    "usageRunsHeader": "Ejecuciones ({days} d)",
+    "usageVendorCostHeader": "Coste del proveedor ({days} d)",
     "variablePricing": "Variable",
     "variablePricingDescription": "Usa tarifas revisadas. El coste final depende de los ajustes de generación."
   },

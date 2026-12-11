@@ -516,6 +516,47 @@ describe('operator model pricing projection', () => {
     expect(configured.marginMultiplierGeneration).toBe(3.75);
   });
 
+  describe('usage per model', () => {
+    it('adds the runs of every routed provider registration to the model and leaves other models at zero', async () => {
+      const findMany = vi.fn().mockResolvedValue([
+        {
+          id: 'nb2',
+          key: 'google/nano-banana-2',
+          providerOffers: [
+            { executionModel: { key: 'google/nano-banana-2' } },
+            { executionModel: { key: 'fal-ai/nano-banana-2' } },
+          ],
+        },
+        { id: 'idle', key: 'provider/idle', providerOffers: [] },
+      ]);
+      const queryRaw = vi.fn().mockResolvedValue([
+        { generations: 3, model: 'google/nano-banana-2', vendorCostUsd: 0.3 },
+        { generations: 2, model: 'fal-ai/nano-banana-2', vendorCostUsd: 0.12 },
+        { generations: 9, model: 'other/model', vendorCostUsd: 5 },
+      ]);
+
+      const usage = await new AdminModelPricingService({
+        $queryRaw: queryRaw,
+        model: { findMany },
+      } as never).getUsage(30);
+
+      expect(findMany.mock.calls[0]?.[0].where).toEqual({
+        isDeleted: false,
+        organizationId: null,
+      });
+      expect(usage.periodDays).toBe(30);
+      expect(usage.rows).toEqual([
+        {
+          generations: 5,
+          id: 'nb2',
+          key: 'google/nano-banana-2',
+          vendorCostUsd: 0.42,
+        },
+        { generations: 0, id: 'idle', key: 'provider/idle', vendorCostUsd: 0 },
+      ]);
+    });
+  });
+
   describe('approving pending provider rates (#6196)', () => {
     const rate = (price: number) => ({
       component: 'output',

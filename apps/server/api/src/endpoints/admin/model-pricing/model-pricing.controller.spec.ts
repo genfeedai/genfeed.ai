@@ -24,6 +24,7 @@ function setup(fix: Partial<FixResult> = {}, retiredProviders: string[] = []) {
   const approvals: { modelId: string; operator: string; version: string }[] =
     [];
   const fixRequests: { modelIds?: string[]; operator: string }[] = [];
+  const usageRequests: number[] = [];
   const reportSources: string[] = [];
   const queuedImports: string[][] = [];
   const queuedFetches: unknown[] = [];
@@ -45,6 +46,10 @@ function setup(fix: Partial<FixResult> = {}, retiredProviders: string[] = []) {
         unresolved: [],
         ...fix,
       };
+    },
+    getUsage: async (days: number) => {
+      usageRequests.push(days);
+      return { periodDays: days, rows: [] };
     },
     getReport: async (source: string) => {
       reportSources.push(source);
@@ -93,6 +98,7 @@ function setup(fix: Partial<FixResult> = {}, retiredProviders: string[] = []) {
     queuedImports,
     reportSources,
     retirements,
+    usageRequests,
   };
 }
 
@@ -133,6 +139,32 @@ describe('private operator pricing boundary', () => {
     });
     expect(JSON.stringify(ordinary)).not.toContain('providerCostUsd');
     expect(JSON.stringify(ordinary)).not.toContain('must-not-escape');
+  });
+
+  describe('usage', () => {
+    it('reads 30 days by default and the days the operator asks for', async () => {
+      const { controller, usageRequests } = setup();
+
+      expect(await controller.getUsage({})).toEqual({
+        periodDays: 30,
+        rows: [],
+      });
+      await controller.getUsage({ days: '90' });
+
+      expect(usageRequests).toEqual([30, 90]);
+    });
+
+    it.each([{ days: '0' }, { days: '366' }, { days: 'abc' }, { other: '1' }])(
+      'refuses the query %j',
+      async (query) => {
+        const { controller, usageRequests } = setup();
+
+        await expect(controller.getUsage(query)).rejects.toThrow(
+          'days must be a whole number from 1 to 365',
+        );
+        expect(usageRequests).toEqual([]);
+      },
+    );
   });
 
   it('approves pending rates as the authenticated operator and returns the refreshed report', async () => {

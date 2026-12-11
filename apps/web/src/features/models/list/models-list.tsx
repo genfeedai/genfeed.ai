@@ -35,6 +35,7 @@ export default function ModelsList({
   isModelPinned,
   beforeList,
   onRefresh,
+  usage,
 }: ModelsListProps) {
   const translate = useTranslations('pages.models');
   const {
@@ -69,6 +70,7 @@ export default function ModelsList({
     onRefreshRegister,
     onRefresh,
     isModelPinned,
+    usage,
   });
 
   // Outside the admin the search and the category filter live in the

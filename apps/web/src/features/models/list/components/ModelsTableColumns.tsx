@@ -34,6 +34,7 @@ import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { LockKeyhole } from 'lucide-react';
 import SystemUseCell from '@/features/models/components/models/SystemUseCell';
 import { isUnregisteredModel } from '@/features/models/helpers/system-use.helper';
+import type { ModelsListUsage } from '@/features/models/props/models.props';
 
 type ModelsTableTranslate = (
   key: string,
@@ -50,6 +51,8 @@ export type BuildModelsTableColumnsParams = {
   onOpenDetails: (model: IModel) => void;
   togglingModelId: string | null;
   translate: ModelsTableTranslate;
+  /** Admin only: runs and vendor cost over a period; the columns show once loaded. */
+  usage?: ModelsListUsage;
 };
 
 const REGISTRY_ONLY_COLUMNS = new Set([
@@ -57,6 +60,8 @@ const REGISTRY_ONLY_COLUMNS = new Set([
   'isDefault',
   'lifecycle',
   'qualityTier',
+  'usageRuns',
+  'usageVendorCost',
 ]);
 
 const BREAKDOWN_PRICING_TYPES = new Set<string>([
@@ -299,6 +304,7 @@ export function buildModelsTableColumns({
   onOpenDetails,
   togglingModelId,
   translate,
+  usage,
 }: BuildModelsTableColumnsParams): TableColumn<IModel>[] {
   const getRegistryStatus = (model: IModel) => {
     if (model.lifecycle === ModelLifecycle.LEGACY) {
@@ -460,6 +466,36 @@ export function buildModelsTableColumns({
         );
       },
     },
+    ...(isAdminScope && usage
+      ? [
+          {
+            header: translate('table.usageRunsHeader', {
+              days: usage.periodDays,
+            }),
+            key: 'usageRuns',
+            render: (model: IModel) => (
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {(
+                  usage.byModelId.get(model.id)?.generations ?? 0
+                ).toLocaleString('en-US')}
+              </span>
+            ),
+          },
+          {
+            header: translate('table.usageVendorCostHeader', {
+              days: usage.periodDays,
+            }),
+            key: 'usageVendorCost',
+            render: (model: IModel) => (
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {formatUsdAmount(
+                  usage.byModelId.get(model.id)?.vendorCostUsd ?? 0,
+                )}
+              </span>
+            ),
+          },
+        ]
+      : []),
     ...(isAdminScope
       ? [
           {

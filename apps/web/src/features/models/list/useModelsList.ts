@@ -53,6 +53,7 @@ export function useModelsList({
   onRefreshRegister,
   onRefresh,
   isModelPinned,
+  usage,
 }: ModelsListProps) {
   const { organizationId } = useBrand();
   const translate = useTranslations('pages.models');
@@ -725,6 +726,7 @@ export function useModelsList({
         onOpenDetails: handleViewDetails,
         togglingModelId,
         translate,
+        usage,
       }),
     [
       isAdminScope,
@@ -736,6 +738,7 @@ export function useModelsList({
       handleViewDetails,
       togglingModelId,
       translate,
+      usage,
     ],
   );
 
