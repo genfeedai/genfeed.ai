@@ -8,6 +8,7 @@ import { CronFalModelWatcherService } from '@workers/crons/fal-model-watcher/cro
 import { FalPlatformClient } from '@workers/crons/fal-model-watcher/fal-platform.client';
 import type { IFalModel } from '@workers/interfaces/model-discovery.interface';
 import { FalModelContractSyncService } from '@workers/services/fal-model-contract-sync.service';
+import { ModelDiscoveryService } from '@workers/services/model-discovery.service';
 import type { Mocked } from 'vitest';
 
 describe('CronFalModelWatcherService', () => {
@@ -23,7 +24,9 @@ describe('CronFalModelWatcherService', () => {
     fetchModels: ReturnType<typeof vi.fn>;
     fetchPricing: ReturnType<typeof vi.fn>;
     isListedActive: ReturnType<typeof vi.fn>;
+    listActiveByCategory: ReturnType<typeof vi.fn>;
   };
+  let modelDiscoveryService: { createDraftModel: ReturnType<typeof vi.fn> };
   let configService: Mocked<ConfigService>;
   let loggerService: Mocked<LoggerService>;
   let activityRecorder: { dispatch: ReturnType<typeof vi.fn> };
@@ -88,7 +91,12 @@ describe('CronFalModelWatcherService', () => {
             fetchModels: vi.fn().mockResolvedValue([]),
             fetchPricing: vi.fn().mockResolvedValue([]),
             isListedActive: vi.fn().mockResolvedValue(false),
+            listActiveByCategory: vi.fn().mockResolvedValue([]),
           },
+        },
+        {
+          provide: ModelDiscoveryService,
+          useValue: { createDraftModel: vi.fn() },
         },
         {
           provide: FalModelContractSyncService,
@@ -127,6 +135,9 @@ describe('CronFalModelWatcherService', () => {
     falPlatformClient = module.get(
       FalPlatformClient,
     ) as unknown as typeof falPlatformClient;
+    modelDiscoveryService = module.get(
+      ModelDiscoveryService,
+    ) as unknown as typeof modelDiscoveryService;
     configService = module.get(ConfigService);
     activityRecorder = module.get(ActivityRecorderService);
     loggerService = module.get(LoggerService);
@@ -134,6 +145,93 @@ describe('CronFalModelWatcherService', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe('drafting new fal models', () => {
+    const recently = () => new Date(Date.now() - 86_400_000).toISOString();
+    const listed = (
+      endpoint: string,
+      overrides: Record<string, unknown> = {},
+    ): IFalModel => ({
+      endpoint_id: endpoint,
+      metadata: {
+        category: 'text-to-image',
+        description: 'A new image model',
+        display_name: 'Fresh Image',
+        status: 'active',
+        updated_at: recently(),
+        ...overrides,
+      },
+    });
+    const draftedInputs = () =>
+      modelDiscoveryService.createDraftModel.mock.calls.map(
+        (call) => call[0] as Record<string, unknown>,
+      );
+
+    beforeEach(() => {
+      modelDiscoveryService.createDraftModel.mockImplementation(
+        async (input: { endpoint: string }) => ({
+          id: `draft-${input.endpoint}`,
+          key: input.endpoint,
+        }),
+      );
+    });
+
+    it('drafts a recently updated endpoint the registry lacks, once, as a pending draft', async () => {
+      falPlatformClient.listActiveByCategory.mockImplementation(
+        async (category: string) =>
+          category === 'text-to-image'
+            ? [
+                listed('fal-ai/fresh-image'),
+                // Already in the registry: never drafted again.
+                listed('fal-ai/flux/dev'),
+              ]
+            : [],
+      );
+
+      const summary = await service.refreshRegistryModels();
+
+      expect(draftedInputs()).toHaveLength(1);
+      expect(draftedInputs()[0]).toMatchObject({
+        category: 'image',
+        endpoint: 'fal-ai/fresh-image',
+        label: 'Fresh Image',
+        owner: 'fal-ai',
+        provider: ModelProvider.FAL,
+      });
+      expect(summary.draftsCreated).toBe(1);
+      expect(summary.report.newDrafts.map((draft) => draft.modelKey)).toEqual([
+        'fal-ai/fresh-image',
+      ]);
+    });
+
+    it('leaves out endpoints that are old, deprecated or in a category it cannot run', async () => {
+      falPlatformClient.listActiveByCategory.mockResolvedValue([
+        listed('fal-ai/old', {
+          updated_at: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+        }),
+        listed('fal-ai/retired', { status: 'deprecated' }),
+        listed('fal-ai/trainer', { category: 'training' }),
+      ]);
+
+      const summary = await service.refreshRegistryModels();
+
+      expect(draftedInputs()).toEqual([]);
+      expect(summary.draftsCreated).toBe(0);
+    });
+
+    it('reports a category it cannot read and still refreshes the registry', async () => {
+      falPlatformClient.listActiveByCategory.mockRejectedValue(
+        new Error('fal down'),
+      );
+
+      const summary = await service.refreshRegistryModels();
+
+      expect(summary.report.unreadable.map((entry) => entry.code)).toContain(
+        'catalog_unreadable',
+      );
+      expect(falPlatformClient.fetchModels.mock.calls).toHaveLength(1);
+    });
   });
 
   describe('refreshRegistryModels', () => {
@@ -225,7 +323,7 @@ describe('CronFalModelWatcherService', () => {
     });
 
     it('neither refreshes nor alerts for a retired registry row fal no longer serves', async () => {
-      modelsService.prisma.model.findMany.mockResolvedValueOnce([
+      modelsService.prisma.model.findMany.mockResolvedValue([
         ...registryRows,
         {
           endpoint: 'fal-ai/seedance-2.0',
@@ -270,7 +368,7 @@ describe('CronFalModelWatcherService', () => {
     });
 
     it('keeps the approved-rate wording for a row with a reviewed contract', async () => {
-      modelsService.prisma.model.findMany.mockResolvedValueOnce([
+      modelsService.prisma.model.findMany.mockResolvedValue([
         registryRows[0],
         {
           ...registryRows[1],
@@ -323,8 +421,8 @@ describe('CronFalModelWatcherService', () => {
       );
     });
 
-    it('does not call fal when the registry has no fal endpoints', async () => {
-      modelsService.prisma.model.findMany.mockResolvedValueOnce([]);
+    it('does not refresh from fal when the registry has no fal endpoints', async () => {
+      modelsService.prisma.model.findMany.mockResolvedValue([]);
 
       const result = await service.refreshRegistryModels();
 

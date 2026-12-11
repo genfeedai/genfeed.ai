@@ -242,7 +242,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/slack/src/services/slack-bot-manager.service.spec.ts',
   'apps/server/telegram/src/services/__tests__/telegram-bot-handlers.spec.ts',
   'apps/server/telegram/src/services/__tests__/telegram-bot-manager.service.spec.ts',
-  'apps/server/workers/src/crons/fal-model-watcher/cron.fal-model-watcher.service.spec.ts',
   'apps/server/workers/src/crons/ingredients/cron.ingredients.service.spec.ts',
   'apps/server/workers/src/crons/tiktok/cron.tiktok-status.service.spec.ts',
   'apps/server/workers/src/monitoring/queue-health-monitor.service.spec.ts',
