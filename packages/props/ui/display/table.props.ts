@@ -136,7 +136,9 @@ interface TableBaseProps<T> {
 
   /**
    * The standard row contract: click a row to open its detail in the right
-   * context sidebar, click the name (see `getRowLink`) to open the page.
+   * context sidebar, click the name (see `getRowLink`) to open the page. The
+   * open row is kept in the URL as `?selected=<id>`, so a refresh, Back or a
+   * shared link reopens it.
    */
   rowSidebar?: TableRowSidebar<T>;
 

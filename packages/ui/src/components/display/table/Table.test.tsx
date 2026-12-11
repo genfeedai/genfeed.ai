@@ -1250,6 +1250,26 @@ describe('Table', () => {
       );
     });
 
+    it('puts the open row in the URL so a link reopens it', () => {
+      window.history.replaceState(null, '', '/items?sort=name');
+      renderSidebarTable({ withLink: false });
+
+      fireEvent.click(screen.getByText('Second item'));
+
+      expect(window.location.search).toBe('?sort=name&selected=b');
+      window.history.replaceState(null, '', '/');
+    });
+
+    it('reopens the row named in the URL when the list loads', () => {
+      window.history.replaceState(null, '', '/items?selected=b');
+      renderSidebarTable({ withLink: false });
+
+      expect(screen.getByTestId('rail')).toHaveTextContent(
+        'Detail of Second item',
+      );
+      window.history.replaceState(null, '', '/');
+    });
+
     it('links the name to the detail page without opening the sidebar', () => {
       renderSidebarTable();
 
