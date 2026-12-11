@@ -55,7 +55,6 @@ export const CHROME_COPY_DE: ChromeCopy = {
   topbar: {
     app: 'App',
     closeMenu: 'Menü schließen',
-    connectAgent: 'Agent verbinden',
     footers: {
       agents: {
         description:
@@ -240,6 +239,6 @@ export const CHROME_COPY_DE: ChromeCopy = {
     openGenfeed: 'Genfeed öffnen',
     openMenu: 'Menü öffnen',
     seeAll: 'Alle ansehen',
-    startCreating: 'Starten',
+    start: (price) => `Für ${price} starten`,
   },
 };

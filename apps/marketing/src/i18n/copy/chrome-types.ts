@@ -57,7 +57,6 @@ export interface TopbarItemCopy {
 export interface TopbarCopy {
   app: string;
   closeMenu: string;
-  connectAgent: string;
   footers: Record<TopbarMenuKey, TopbarItemCopy>;
   groups: Record<TopbarGroupKey, string>;
   items: Record<TopbarItemKey, TopbarItemCopy>;
@@ -69,7 +68,8 @@ export interface TopbarCopy {
   openMenu: string;
   /** The link under each column of the phone menu to the group's full page. */
   seeAll: string;
-  startCreating: string;
+  /** The bar's one call to action; takes the first payment, already formatted. */
+  start: (price: string) => string;
 }
 
 export type FooterLinkKey =

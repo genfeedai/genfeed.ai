@@ -60,11 +60,11 @@ export const HOME_COPY_EN: HomeCopy = {
   cta: { title: 'Start with one brief' },
   faq: { readAll: 'Read every answer', title: 'Questions' },
   hero: {
-    body: 'Video, images, posts, articles, newsletters and voice. Briefed from your own agent, made on your brand, then published and tracked in one dashboard.',
+    body: 'Agents research trends, create video, images, posts and articles on your brand, publish everywhere and track what works.',
     connectAgent: 'Connect Agent',
-    eyebrow: 'The content studio for everything you publish',
+    start: (price) => `Start for ${price}`,
     signUp: 'Start creating',
-    title: 'From brief to feed',
+    title: 'Your content studio, run by agents',
     videoAlt: 'Generated creator footage playing behind the Genfeed headline',
   },
   how: {
@@ -209,8 +209,8 @@ export const HOME_COPY_EN: HomeCopy = {
   ],
   priceLine: {
     link: 'See pricing',
-    text: (planPrice, packPrice) =>
-      `Plans from ${planPrice} a month, or pay as you go from ${packPrice}.`,
+    text: (startPrice, startCredits) =>
+      `Pay ${startPrice}, get ${startCredits} worth of credits.`,
   },
   pricing: {
     subtitles: {

@@ -28,8 +28,8 @@ describe('getHomeCopy', () => {
         result,
       })),
     );
-    expect(copy.priceLine.text('$39', '$10')).toBe(
-      'Plans from $39 a month, or pay as you go from $10.',
+    expect(copy.priceLine.text('$5', '$10')).toBe(
+      'Pay $5, get $10 worth of credits.',
     );
   });
 

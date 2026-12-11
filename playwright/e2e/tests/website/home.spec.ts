@@ -9,6 +9,22 @@ test.describe('Website Homepage', () => {
     await expect(heading).toBeVisible({ timeout: 10_000 });
   });
 
+  test('hero has one sign-up action with the first payment in the label', async ({
+    page,
+  }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const actions = page.getByTestId('home-hero-actions');
+    await expect(
+      actions.getByRole('link', { name: 'Start for $5' }),
+    ).toBeVisible();
+    await expect(
+      actions.getByRole('button', { name: 'Connect Agent' }),
+    ).toHaveCount(0);
+    await expect(actions.getByTestId('home-price-line')).toContainText(
+      'Pay $5, get $10 worth of credits.',
+    );
+  });
+
   test('navigation bar is visible', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const nav = page.locator('nav').first();

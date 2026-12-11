@@ -4,8 +4,8 @@ import {
   GridFrameRow,
 } from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
-import AgentFirstActions from '@web-components/buttons/agent-first-actions/AgentFirstActions';
 import HomePriceLine from '@web-components/home/_price-line';
+import HomeStartAction from '@web-components/home/_start-action';
 import { getHomeCopy } from '@website-src/i18n/copy/home';
 import {
   DEFAULT_MARKETING_LOCALE,
@@ -33,9 +33,8 @@ export default function HomeCTA({
               </Heading>
 
               <div className="flex flex-row flex-wrap items-center justify-center gap-3">
-                <AgentFirstActions
-                  connectAgentLabel={copy.hero.connectAgent}
-                  signUpLabel={copy.hero.signUp}
+                <HomeStartAction
+                  locale={locale}
                   trackingName="home_cta_click"
                 />
               </div>

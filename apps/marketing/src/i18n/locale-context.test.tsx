@@ -22,7 +22,7 @@ const MemoLocaleConsumer = memo(function MemoLocaleConsumer({
   const chrome = useChromeCopy();
   return (
     <div data-testid="consumer">
-      {locale}:{chrome.topbar.connectAgent}
+      {locale}:{chrome.topbar.logIn}
     </div>
   );
 });
@@ -50,7 +50,7 @@ describe('MarketingLocaleProvider', () => {
 
     render(<ParentTickHarness onRender={recordRender} />);
     expect(screen.getByTestId('consumer')).toHaveTextContent(
-      `en:${CHROME_COPY_EN.topbar.connectAgent}`,
+      `en:${CHROME_COPY_EN.topbar.logIn}`,
     );
     expect(consumerRenders).toBe(1);
 
@@ -67,7 +67,7 @@ describe('MarketingLocaleProvider', () => {
   it('propagates updated locale and chrome copy when props change', () => {
     const frenchChrome = {
       ...CHROME_COPY_EN,
-      topbar: { ...CHROME_COPY_EN.topbar, connectAgent: 'Connecter un agent' },
+      topbar: { ...CHROME_COPY_EN.topbar, logIn: 'Connexion' },
     };
 
     const { rerender } = render(
@@ -76,7 +76,7 @@ describe('MarketingLocaleProvider', () => {
       </MarketingLocaleProvider>,
     );
     expect(screen.getByTestId('consumer')).toHaveTextContent(
-      `en:${CHROME_COPY_EN.topbar.connectAgent}`,
+      `en:${CHROME_COPY_EN.topbar.logIn}`,
     );
 
     rerender(
@@ -84,8 +84,6 @@ describe('MarketingLocaleProvider', () => {
         <MemoLocaleConsumer />
       </MarketingLocaleProvider>,
     );
-    expect(screen.getByTestId('consumer')).toHaveTextContent(
-      'fr:Connecter un agent',
-    );
+    expect(screen.getByTestId('consumer')).toHaveTextContent('fr:Connexion');
   });
 });

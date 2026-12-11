@@ -61,11 +61,11 @@ export const HOME_COPY_DE: HomeCopy = {
   cta: { title: 'Starten Sie mit einem Briefing' },
   faq: { readAll: 'Alle Antworten lesen', title: 'Fragen' },
   hero: {
-    body: 'Video, Bilder, Beiträge, Artikel, Newsletter und Stimme. Über Ihren eigenen Agenten beauftragt, im Look Ihrer Marke produziert, dann in einem Dashboard veröffentlicht und ausgewertet.',
+    body: 'Agenten erkennen Trends, erstellen Video, Bilder, Beiträge und Artikel im Look Ihrer Marke, veröffentlichen überall und werten aus, was funktioniert.',
     connectAgent: 'Agent verbinden',
-    eyebrow: 'Das Content-Studio für alles, was Sie veröffentlichen',
+    start: (price) => `Für ${price} starten`,
     signUp: 'Loslegen',
-    title: 'Vom Briefing zum Feed',
+    title: 'Ihr Content-Studio, betrieben von Agenten',
     videoAlt:
       'Generiertes Creator-Material, das hinter der Überschrift von Genfeed läuft',
   },
@@ -214,8 +214,8 @@ export const HOME_COPY_DE: HomeCopy = {
   ],
   priceLine: {
     link: 'Preise ansehen',
-    text: (planPrice, packPrice) =>
-      `Tarife ab ${planPrice} im Monat oder nutzungsbasiert ab ${packPrice}.`,
+    text: (startPrice, startCredits) =>
+      `${startPrice} zahlen, ${startCredits} Guthaben erhalten.`,
   },
   pricing: {
     subtitles: {

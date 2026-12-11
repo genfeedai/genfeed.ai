@@ -83,9 +83,11 @@ export interface HomeCopy {
   faq: { readAll: string; title: string };
   hero: {
     body: string;
+    /** The agent and sign-up labels the other pages' two-action rows borrow. */
     connectAgent: string;
-    eyebrow: string;
     signUp: string;
+    /** The homepage's one call to action; takes the first payment, already formatted. */
+    start: (price: string) => string;
     title: string;
     videoAlt: string;
   };
@@ -156,8 +158,8 @@ export interface HomeCopy {
   ];
   priceLine: {
     link: string;
-    /** Takes the Pro price and the smallest credit pack, already formatted. */
-    text: (planPrice: string, packPrice: string) => string;
+    /** Takes the first payment and the credits it buys, already formatted. */
+    text: (startPrice: string, startCredits: string) => string;
   };
   pricing: {
     /** The small line over each of the five columns of the strip. */

@@ -61,11 +61,11 @@ export const HOME_COPY_ES: HomeCopy = {
   cta: { title: 'Empieza con un solo brief' },
   faq: { readAll: 'Leer todas las respuestas', title: 'Preguntas' },
   hero: {
-    body: 'Vídeo, imágenes, publicaciones, artículos, newsletters y voz. Encargado desde tu propio agente, creado con tu marca, y luego publicado y medido en un solo panel.',
+    body: 'Los agentes detectan tendencias, crean vídeo, imágenes, publicaciones y artículos con tu marca, publican en todas partes y miden lo que funciona.',
     connectAgent: 'Conectar un agente',
-    eyebrow: 'El estudio de contenido para todo lo que publicas',
+    start: (price) => `Empieza por ${price}`,
     signUp: 'Empezar',
-    title: 'Del brief al feed',
+    title: 'Tu estudio de contenido, dirigido por agentes',
     videoAlt:
       'Imágenes de creador generadas que se reproducen detrás del titular de Genfeed',
   },
@@ -213,8 +213,8 @@ export const HOME_COPY_ES: HomeCopy = {
   ],
   priceLine: {
     link: 'Ver precios',
-    text: (planPrice, packPrice) =>
-      `Planes desde ${planPrice} al mes, o pago por uso desde ${packPrice}.`,
+    text: (startPrice, startCredits) =>
+      `Paga ${startPrice} y recibe ${startCredits} en créditos.`,
   },
   pricing: {
     subtitles: {
