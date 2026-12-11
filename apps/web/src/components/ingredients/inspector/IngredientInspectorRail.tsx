@@ -232,6 +232,10 @@ export default function IngredientInspectorRail({
   const videoPoster = grant
     ? (grant.thumbnailUrl ?? undefined)
     : ingredient.thumbnailUrl;
+  const realVideoPoster =
+    isRasterPreviewUrl(videoPoster) && !isPlaceholderPreviewUrl(videoPoster)
+      ? videoPoster
+      : undefined;
   const modelUrl = isModel3dIngredient(ingredient)
     ? grant
       ? (grant.url ?? undefined)
@@ -321,13 +325,14 @@ export default function IngredientInspectorRail({
           ) : videoUrl ? (
             <VideoPlayer
               key={ingredient.id}
-              src={videoUrl}
-              thumbnail={
-                isRasterPreviewUrl(videoPoster) &&
-                !isPlaceholderPreviewUrl(videoPoster)
-                  ? videoPoster
-                  : undefined
+              // With no poster, ask for the first frame so a metadata-only
+              // preload paints a picture instead of a black box.
+              src={
+                realVideoPoster || videoUrl.includes('#')
+                  ? videoUrl
+                  : `${videoUrl}#t=0.001`
               }
+              thumbnail={realVideoPoster}
             />
           ) : previewUrl ? (
             <Image

@@ -171,13 +171,6 @@ export default function VideoPlayer({
     !thumbnail &&
     resolvedPreload !== 'none';
 
-  // With no poster, ask for the first frame so a metadata-only preload still
-  // paints a picture instead of a black box.
-  const videoSrc =
-    src && !thumbnail && !mediaProps.poster && !src.includes('#')
-      ? `${src}#t=0.001`
-      : src;
-
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(resolvedMuted);
   const [currentTime, setCurrentTime] = useState(0);
@@ -357,7 +350,7 @@ export default function VideoPlayer({
           (resolvedControls && !hasError && src ? -1 : undefined)
         }
         ref={resolvedVideoRef}
-        src={videoSrc || undefined}
+        src={src || undefined}
         onClick={(event) => {
           if (mediaProps.onClick) {
             mediaProps.onClick(event);

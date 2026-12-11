@@ -77,7 +77,6 @@ describe('VideoPlayer', () => {
       />,
     );
     const video = screen.getByLabelText('Video player');
-    expect(video).toHaveAttribute('src', 'https://cdn.test/video#t=0.001');
     expect(screen.queryByAltText('Video thumbnail')).not.toBeInTheDocument();
     fireEvent.loadedMetadata(video);
     expect(video).toHaveClass('opacity-100');
