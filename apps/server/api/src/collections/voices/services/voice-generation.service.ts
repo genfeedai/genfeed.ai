@@ -105,6 +105,19 @@ type SpeechBillingReceipt = {
 
 const SPEECH_BILLING_KEY = 'speechBilling';
 
+/** What a finished speech keeps: its charge, and its word timings if known. */
+function speechProviderData(
+  receipt: SpeechBillingReceipt,
+  speech: GeneratedSpeech,
+) {
+  return {
+    [SPEECH_BILLING_KEY]: receipt,
+    ...(speech.wordTimings
+      ? { [SPEECH_WORD_TIMINGS_KEY]: packSpeechWordTimings(speech.wordTimings) }
+      : {}),
+  };
+}
+
 @Traced()
 @Injectable()
 export class VoiceGenerationService implements OnModuleInit {
@@ -720,16 +733,7 @@ export class VoiceGenerationService implements OnModuleInit {
                 }),
               }
             : {}),
-          providerData: {
-            [SPEECH_BILLING_KEY]: receipt,
-            ...(speech.wordTimings
-              ? {
-                  [SPEECH_WORD_TIMINGS_KEY]: packSpeechWordTimings(
-                    speech.wordTimings,
-                  ),
-                }
-              : {}),
-          },
+          providerData: speechProviderData(receipt, speech),
           // The object key is the stored identity; the URL is derived on read.
           ...(speech.s3Key ? { s3Key: speech.s3Key } : {}),
           status: IngredientStatus.GENERATED,
