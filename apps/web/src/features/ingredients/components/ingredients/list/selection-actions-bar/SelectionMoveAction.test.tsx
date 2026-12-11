@@ -4,17 +4,16 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SelectionMoveAction from './SelectionMoveAction';
 
-const mocks = vi.hoisted(() => ({
-  error: vi.fn(),
+/**
+ * In-memory library: which folder each asset is filed in (null is "All
+ * assets"), the toasts the member saw, and whether the selection was cleared.
+ */
+const library = vi.hoisted(() => ({
+  failIds: new Set<string>(),
+  filing: {} as Record<string, string | null>,
   folders: [] as IFolder[],
-  moveToFolder: vi.fn(),
-  success: vi.fn(),
-}));
-
-vi.mock('@services/core/notifications.service', () => ({
-  NotificationsService: {
-    getInstance: () => ({ error: mocks.error, success: mocks.success }),
-  },
+  selectionCleared: false,
+  toasts: [] as string[],
 }));
 
 vi.mock('next-intl', async () => {
@@ -22,14 +21,35 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
+vi.mock('@services/core/notifications.service', () => ({
+  NotificationsService: {
+    getInstance: () => ({
+      error: (message: string) => library.toasts.push(`error: ${message}`),
+      success: (message: string) => library.toasts.push(message),
+    }),
+  },
+}));
+
 vi.mock('@/features/library/hooks/use-library-folders', () => ({
-  useLibraryFolders: () => ({ folders: mocks.folders, isLoading: false }),
+  useLibraryFolders: () => ({ folders: library.folders, isLoading: false }),
 }));
 
 vi.mock('@/features/library/hooks/use-library-folder-move', () => ({
   useLibraryFolderMove: () => ({
     isMoving: false,
-    moveToFolder: mocks.moveToFolder,
+    moveToFolder: async (ids: string[], folder: IFolder | null) => {
+      let moved = 0;
+      let failed = 0;
+      for (const id of ids) {
+        if (library.failIds.has(id)) {
+          failed += 1;
+        } else {
+          library.filing[id] = folder?.id ?? null;
+          moved += 1;
+        }
+      }
+      return { failed, moved };
+    },
   }),
 }));
 
@@ -48,66 +68,73 @@ function assets(count: number, folder?: string): IIngredient[] {
   );
 }
 
+function renderAction(selection: IIngredient[]) {
+  render(
+    <SelectionMoveAction
+      onMoved={() => {
+        library.selectionCleared = true;
+      }}
+      selectedIngredients={selection}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: /move/i }));
+}
+
 describe('SelectionMoveAction', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     // cmdk scrolls the active item into view; jsdom has no layout.
     Element.prototype.scrollIntoView = vi.fn();
-    mocks.folders = [brand, pfp, nested];
-    mocks.moveToFolder.mockResolvedValue({ failed: 0, moved: 13 });
+    library.failIds = new Set();
+    library.filing = {};
+    library.folders = [brand, pfp, nested];
+    library.selectionCleared = false;
+    library.toasts = [];
   });
 
-  it('moves the whole selection into the picked folder and clears the selection', async () => {
-    const onMoved = vi.fn();
-    render(
-      <SelectionMoveAction
-        onMoved={onMoved}
-        selectedIngredients={assets(13)}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /move/i }));
+  it('files the whole selection into the picked folder and clears the selection', async () => {
+    const selection = assets(13);
+    renderAction(selection);
     fireEvent.click(await screen.findByText('PFP'));
 
-    await waitFor(() => expect(onMoved).toHaveBeenCalledTimes(1));
-    expect(mocks.success).toHaveBeenCalledWith('Moved 13 assets to PFP');
-    expect(mocks.moveToFolder).toHaveBeenCalledWith(
-      assets(13).map((asset) => asset.id),
-      pfp,
+    await waitFor(() => expect(library.selectionCleared).toBe(true));
+    expect(library.filing).toEqual(
+      Object.fromEntries(selection.map(({ id }) => [id, 'folder-pfp'])),
     );
+    expect(library.toasts).toEqual(['Moved 13 assets to PFP']);
   });
 
   it('offers nested folders and All assets to take the selection out of a folder', async () => {
-    render(
-      <SelectionMoveAction selectedIngredients={assets(2, 'folder-pfp')} />,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /move/i }));
+    renderAction(assets(2, 'folder-pfp'));
 
     expect(await screen.findByText('Headshots')).toBeTruthy();
     fireEvent.click(screen.getByText('All assets'));
 
-    await waitFor(() =>
-      expect(mocks.moveToFolder).toHaveBeenCalledWith(
-        ['asset-0', 'asset-1'],
-        null,
-      ),
-    );
+    await waitFor(() => expect(library.selectionCleared).toBe(true));
+    expect(library.filing).toEqual({ 'asset-0': null, 'asset-1': null });
+  });
+
+  it('reports a partial move and still clears the selection of what moved', async () => {
+    library.failIds = new Set(['asset-1']);
+    renderAction(assets(3));
+    fireEvent.click(await screen.findByText('Brand'));
+
+    await waitFor(() => expect(library.toasts).toHaveLength(1));
+    expect(library.toasts[0]).toMatch(/^error: Moved 2, failed 1/);
+    expect(library.filing).toEqual({
+      'asset-0': 'folder-brand',
+      'asset-2': 'folder-brand',
+    });
+    expect(library.selectionCleared).toBe(true);
   });
 
   it('keeps the selection when nothing moved', async () => {
-    mocks.moveToFolder.mockResolvedValue({ failed: 2, moved: 0 });
-    const onMoved = vi.fn();
-    render(
-      <SelectionMoveAction onMoved={onMoved} selectedIngredients={assets(2)} />,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /move/i }));
+    library.failIds = new Set(['asset-0', 'asset-1']);
+    renderAction(assets(2));
     fireEvent.click(await screen.findByText('Brand'));
 
-    await waitFor(() => expect(mocks.error).toHaveBeenCalledTimes(1));
-    expect(mocks.success).not.toHaveBeenCalled();
-    expect(onMoved).not.toHaveBeenCalled();
+    await waitFor(() => expect(library.toasts).toHaveLength(1));
+    expect(library.filing).toEqual({});
+    expect(library.selectionCleared).toBe(false);
   });
 
   it('is disabled past the bulk limit', () => {
