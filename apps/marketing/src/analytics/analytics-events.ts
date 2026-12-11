@@ -64,9 +64,13 @@ export type WebsiteCtaPayload = Record<
  */
 export interface EventPageAnalyticsProperties {
   readonly slug: 'christmas';
+  /** ISO 4217 code of `value`, lowercase as the events API names it. */
+  readonly currency?: 'eur' | 'usd';
   readonly lookCount?: number;
   readonly photos?: number;
   readonly surface?: 'flow' | 'landing' | 'photos' | 'thanks';
+  /** The pack price in whole currency units (2.99, not 299). */
+  readonly value?: number;
 }
 
 export interface WebsiteAnalyticsEventProperties {

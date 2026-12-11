@@ -1,4 +1,5 @@
 import {
+  type EventCurrency,
   type EventLook,
   type EventPack,
   type EventPageConfig,
@@ -44,6 +45,17 @@ export function packPrice(
 ): string {
   const pack = findEventPack(config, photos, getEventCurrency(locale));
   return pack ? formatPrice(pack.cents, locale) : '';
+}
+
+/** A pack's price and currency for the ad platforms, in whole units; none when the pack is not sold. */
+export function packValue(
+  config: EventPageConfig,
+  photos: number,
+  locale: MarketingLocale,
+): { currency: EventCurrency; value: number } | undefined {
+  const currency = getEventCurrency(locale);
+  const pack = findEventPack(config, photos, currency);
+  return pack ? { currency, value: pack.cents / 100 } : undefined;
 }
 
 /** Most looks a pack of `photos` can cover. */

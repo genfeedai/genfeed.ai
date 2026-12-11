@@ -1,3 +1,4 @@
+import { fetchEventConfig } from '@web-components/christmas/christmas-api';
 import { buildPrivateChristmasMetadata } from '@web-components/christmas/christmas-page-data';
 import ChristmasPageFrame from '@web-components/christmas/christmas-page-frame';
 import ChristmasThanks from '@web-components/christmas/christmas-thanks';
@@ -41,6 +42,7 @@ export default async function LocaleChristmasThanksPage({
 }: LocaleChristmasThanksPageProps) {
   const locale = await resolveLocale(params);
   const { session_id: sessionId } = await searchParams;
+  const config = await fetchEventConfig('christmas');
   const copy = getChristmasCopy(locale);
 
   return (
@@ -49,7 +51,12 @@ export default async function LocaleChristmasThanksPage({
       isStandalone={false}
       surface="thanks"
     >
-      <ChristmasThanks copy={copy} locale={locale} sessionId={sessionId} />
+      <ChristmasThanks
+        config={config}
+        copy={copy}
+        locale={locale}
+        sessionId={sessionId}
+      />
     </ChristmasPageFrame>
   );
 }

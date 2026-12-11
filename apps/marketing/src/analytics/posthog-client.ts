@@ -18,8 +18,10 @@ const SENSITIVE_QUERY_PARAM_PATTERN = /^(?:ref|previewToken)$/i;
 /**
  * Gated PostHog client for the marketing website (genfeed.ai).
  *
- * PostHog is the single tracker on the public site — there is no Google
- * Analytics, GTM, or ad-pixel path. Analytics only activates when a
+ * PostHog is the only analytics tool on the public site. The GTM container
+ * (consent-gated, see `@ui/shell/google-tag-manager`) exists only for ad
+ * platform tags: it gets conversion events through the data layer, never the
+ * visitor's identity. Analytics only activates when a
  * `NEXT_PUBLIC_POSTHOG_KEY` is baked into the build (the Vercel deploy
  * workflow injects it); community/self-hosted builds without a key never load
  * `posthog-js` and make no tracking request. The SDK is pulled in via dynamic
