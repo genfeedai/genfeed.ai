@@ -113,18 +113,13 @@ test.describe('Admin Automation', () => {
     const table = adminPage.getByRole('main').getByRole('table');
 
     // The Runs and Vendor cost columns (#12832) make the table wider than the
-    // page, and a click on the last column lands on a neighbouring cell. This
-    // test is about the editor, so it opens the link the row carries.
-    const editLink = table
+    // page, and a real click on the last column lands on a neighbouring cell.
+    // This test is about the editor modal the link opens, so it fires the
+    // link's own click.
+    await table
       .getByRole('row', { name: /Unpinned One/ })
-      .getByLabel('Edit model');
-    await expect(editLink).toHaveAttribute(
-      'href',
-      '/admin/automation/models/model-e2e-unpinned',
-    );
-    await adminPage.goto('/admin/automation/models/model-e2e-unpinned', {
-      waitUntil: 'domcontentloaded',
-    });
+      .getByLabel('Edit model')
+      .dispatchEvent('click');
 
     await expect(
       adminPage.getByTestId('provider-contract-unmapped-inputs'),
