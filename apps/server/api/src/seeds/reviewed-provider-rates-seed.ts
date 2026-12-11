@@ -109,6 +109,39 @@ function falVideoFixture(
   };
 }
 
+/**
+ * fal's GPT Image 2.6 text-to-image input (fal OpenAPI for both endpoints,
+ * read 2026-12-11; the two are identical). fal's pricing list has no 2.6
+ * endpoint, so no contract is ever observed and the sheet entries need a
+ * shipped schema to be promoted. `quality` keeps only the four tiers the sheet
+ * prices: fal also takes `xhigh` and `max`, which have no reviewed rate.
+ */
+const FAL_GPT_IMAGE_2_6_INPUT_SCHEMA = {
+  type: 'object',
+  properties: {
+    prompt: { type: 'string', minLength: 1, maxLength: 32000 },
+    image_size: {
+      type: 'string',
+      enum: [
+        'square_hd',
+        'square',
+        'portrait_4_3',
+        'portrait_16_9',
+        'landscape_4_3',
+        'landscape_16_9',
+        'auto',
+      ],
+      default: 'landscape_4_3',
+    },
+    quality: {
+      type: 'string',
+      enum: ['auto', 'low', 'medium', 'high'],
+      default: 'high',
+    },
+  },
+  required: ['prompt'],
+};
+
 /** Input schemas the pre-sheet seeds shipped, for rows that have none yet. */
 const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
   'alibaba/happywan': {
@@ -130,6 +163,14 @@ const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
   'alibaba/happy-wan/reference-to-video': falVideoFixture(
     'video-reference-v1',
     FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
+  ),
+  'openai/gpt-image-2.6/flare/text-to-image': falImageFixture(
+    'image-text-v1',
+    FAL_GPT_IMAGE_2_6_INPUT_SCHEMA,
+  ),
+  'openai/gpt-image-2.6/sunburst/text-to-image': falImageFixture(
+    'image-text-v1',
+    FAL_GPT_IMAGE_2_6_INPUT_SCHEMA,
   ),
   'fal-ai/flux/schnell': falImageFixture(
     'image-text-v1',

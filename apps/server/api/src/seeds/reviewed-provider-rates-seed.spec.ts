@@ -337,6 +337,76 @@ describe('reviewed provider rates seed', () => {
     ).toHaveProperty('properties.resolution');
   });
 
+  it.each([
+    'openai/gpt-image-2.6/flare/text-to-image',
+    'openai/gpt-image-2.6/sunburst/text-to-image',
+  ])(
+    'promotes and prices GPT Image 2.6 %s although fal published no contract for it',
+    async (endpoint) => {
+      const entry = REVIEWED_RATE_SHEET_ENTRIES.find(
+        (candidate) =>
+          candidate.provider === 'fal' && candidate.endpoint === endpoint,
+      );
+      if (!entry) throw new Error(`missing ${endpoint} entry`);
+      const key = endpoint.includes('flare')
+        ? 'fal-ai/gpt-image-2.6-flare'
+        : 'fal-ai/gpt-image-2.6-sunburst';
+      const row = modelRow({
+        endpoint,
+        key,
+        provider: 'fal',
+        providerInputSchema: null,
+      });
+      // fal's pricing list has no 2.6 endpoint, so no contract was ever observed.
+      const prisma = harness(row, undefined, []);
+
+      expect(await seedReviewedProviderRates(prisma as never, [entry])).toBe(1);
+
+      const create =
+        prisma.modelProviderContract.upsert.mock.calls[0]?.[0].create;
+      const data = prisma.model.updateMany.mock.calls[0]?.[0].data;
+      expect(data.providerInputSchema).toHaveProperty('properties.quality');
+      const profile = projectModelBillablePricingProfile(
+        {
+          ...row,
+          cost: 18,
+          costPerUnit: null,
+          isActive: true,
+          isDeleted: false,
+          minCost: null,
+          pendingProviderContractVersion: null,
+          pricingType: 'conditional',
+          providerCostUsd: 0.05268,
+          providerInputSchema: data.providerInputSchema,
+          reviewedProviderContractVersion: data.reviewedProviderContractVersion,
+        } as never,
+        [
+          {
+            ...create,
+            discoveredAt: new Date(create.discoveredAt),
+            lastSeenAt: new Date(create.lastSeenAt),
+          },
+        ],
+      );
+      for (const [input, usd] of [
+        [{ prompt: 'a lighthouse' }, 0.05268],
+        [{ prompt: 'a lighthouse', quality: 'low' }, 0.00588],
+      ] as const)
+        expect(
+          quoteModelBillablePricing(
+            profile,
+            { modelKey: key, provider: 'fal' },
+            1.5,
+            '2026-12-31T00:00:00Z',
+            { input, kind: 'dispatch' },
+          ),
+        ).toMatchObject({
+          snapshot: { providerCostUsd: usd },
+          status: 'priced',
+        });
+    },
+  );
+
   it('promotes MiniMax H3 from its shipped schema although Replicate publishes no OpenAPI', async () => {
     const h3 = REVIEWED_RATE_SHEET_ENTRIES.find(
       (entry) => entry.endpoint === 'minimax/h3',
