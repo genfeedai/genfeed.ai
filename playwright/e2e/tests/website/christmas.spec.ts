@@ -105,6 +105,30 @@ test.describe('Website Christmas page', () => {
     ).toHaveAttribute('href', /utm_source=event-christmas/);
   });
 
+  test('lets the logo sit on the hero and fills the top bar once the page scrolls', async ({
+    page,
+  }) => {
+    await page.goto('/christmas', { waitUntil: 'domcontentloaded' });
+
+    const bar = page.locator('header').first();
+    const opaque = (color: string) =>
+      !/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(color);
+    const fill = () =>
+      bar.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+    await expect(bar.getByRole('link', { name: /home$/ })).toBeVisible();
+    expect(opaque(await fill())).toBe(false);
+    // The hero starts at the top of the page, under the logo.
+    const heroTop = await page
+      .locator('[data-christmas-backdrop]')
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().top);
+    expect(heroTop).toBeLessThanOrEqual(0);
+
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await expect.poll(async () => opaque(await fill())).toBe(true);
+  });
+
   test('opens an example photo full size and lets a visitor zoom in', async ({
     page,
   }) => {

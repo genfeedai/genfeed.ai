@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import TopbarLogo from '@ui/topbars/logo/TopbarLogo';
 import Link from 'next/link';
@@ -19,6 +20,12 @@ export interface LandingTopbarProps {
    */
   hideActionWhileVisible?: string;
   logoHref?: string;
+  /**
+   * For a page whose hero is the first thing on screen (an event page): the
+   * bar has no fill and no border while the page is at the top, so the logo
+   * sits over the hero, and takes the solid fill once the page scrolls.
+   */
+  isTransparentAtTop?: boolean;
   primaryAction?: ReactNode;
   /**
    * Optional second action, opened in the same tab and rendered before the
@@ -36,6 +43,7 @@ export default function LandingTopbar({
   ctaHref,
   ctaLabel,
   hideActionWhileVisible,
+  isTransparentAtTop = false,
   logoHref = '/',
   primaryAction,
   secondaryCtaHref,
@@ -66,8 +74,28 @@ export default function LandingTopbar({
     return () => observer.disconnect();
   }, [hideActionWhileVisible]);
 
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  // use-effect-audit: ignore scroll position decides when the bar takes its fill
+  useEffect(() => {
+    if (!isTransparentAtTop) return;
+    const update = () => setIsScrolled(window.scrollY > 8);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, [isTransparentAtTop]);
+
+  const isClear = isTransparentAtTop && !isScrolled;
+
   return (
-    <header className="fixed inset-x-0 top-0 z-50 w-full border-b border-border bg-background/90 backdrop-blur-2xl">
+    <header
+      className={cn(
+        'fixed inset-x-0 top-0 z-50 w-full border-b transition-colors duration-200',
+        isClear
+          ? 'border-transparent bg-transparent'
+          : 'border-border bg-background/90 backdrop-blur-2xl',
+      )}
+    >
       <div
         className={`${contentClassName} flex h-20 items-center justify-between px-6`}
       >

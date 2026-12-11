@@ -91,7 +91,12 @@ export default function ChristmasLanding({
       <div className="relative isolate overflow-hidden">
         <ChristmasBackdrop />
         <ChristmasLights className="absolute inset-x-0 top-0" />
-        <section className="container mx-auto flex flex-col gap-10 px-6 pb-16 pt-12 md:flex-row md:items-center md:gap-14 md:pb-24 md:pt-16">
+        <section
+          className={`container mx-auto flex flex-col gap-10 px-6 pb-16 md:flex-row md:items-center md:gap-14 md:pb-24 ${
+            // The standalone bar floats over the hero, so the hero clears it.
+            isStandalone ? 'pt-32 md:pt-28' : 'pt-12 md:pt-16'
+          }`}
+        >
           <div className="min-w-0 md:flex-1">
             <p
               className="text-xs font-semibold uppercase tracking-label text-[#f4b942]" /* design-system-allow-content-color -- Christmas gold */
@@ -281,11 +286,13 @@ export default function ChristmasLanding({
       <ChristmasGalleryProvider items={galleryItems}>
         {isStandalone ? (
           <PublicShell
+            mainClassName="pt-0"
             topbar={
               <LandingTopbar
                 ctaHref="/"
                 ctaLabel={copy.nav.cta}
                 hideActionWhileVisible="[data-landing-hero-cta]"
+                isTransparentAtTop
                 primaryAction={
                   <OpenChristmasFlowButton
                     className="h-11 px-5 text-sm"
