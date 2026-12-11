@@ -28,6 +28,7 @@ import {
   videoGenerationStartDetail,
 } from '@api/collections/videos/services/video-generation-output.util';
 import { VideoGenerationProviderDispatchService } from '@api/collections/videos/services/video-generation-provider-dispatch.service';
+import { assertRoutedOfferCurrent } from '@api/collections/videos/services/video-generation-routed-offer.util';
 import {
   type SubmissionAttemptOutcome,
   VideoGenerationSubmissionTracker,
@@ -527,29 +528,6 @@ export class VideoGenerationExecutionService {
     this.submissions.beginSubmission(context, ingredientIds);
   }
 
-  /** A quote prices one reviewed contract; a changed contract needs a fresh quote. */
-  private assertRoutedOfferCurrent(
-    registration: {
-      endpoint?: string | null;
-      reviewedProviderContractVersion?: string | null;
-    },
-    target: { endpoint: string },
-    quoteRateVersion: string | null | undefined,
-  ): void {
-    const version =
-      'rateVersion' in target
-        ? (target as { rateVersion?: string }).rateVersion
-        : quoteRateVersion;
-    if (
-      registration.reviewedProviderContractVersion !== version ||
-      registration.endpoint !== target.endpoint
-    )
-      throw new HttpException(
-        'Provider contract changed. Request a fresh quote.',
-        HttpStatus.CONFLICT,
-      );
-  }
-
   private async dispatch(
     context: VideoGenerationContext,
     output?: number,
@@ -577,7 +555,7 @@ export class VideoGenerationExecutionService {
           target.provider,
           context.user.organizationId,
         );
-        this.assertRoutedOfferCurrent(registration, target, quote.rateVersion);
+        assertRoutedOfferCurrent(registration, target, quote.rateVersion);
         const input =
           target.executionModelKey === context.model
             ? nativeInput
