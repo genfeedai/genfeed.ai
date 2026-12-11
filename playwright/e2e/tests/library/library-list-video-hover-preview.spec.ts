@@ -7,8 +7,10 @@ import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 
 /**
- * The Library list view. A video row's thumbnail is a 40px still frame, so
- * hovering it must play the video in a larger card while the pointer is there.
+ * Hover play in the Library. A list row's thumbnail is a 40px still frame, so
+ * hovering it plays the video in a larger card; a grid tile plays in place.
+ * Both start muted and carry a round sound button, because a browser will not
+ * start sound from a hover alone.
  *
  * @module library-list-video-hover-preview.spec
  */
@@ -95,5 +97,85 @@ test.describe('Library list — video hover preview', () => {
 
     await page.mouse.move(5, 5);
     await expect(card).toHaveCount(0);
+  });
+
+  test('turns sound on from the button in the hover card', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+    await mockLibrary(page);
+    await page.goto(`${brandPath(APP_ROUTES.LIBRARY.VIDEOS)}&view=list`, {
+      waitUntil: 'domcontentloaded',
+    });
+
+    await page.getByTestId('ingredient-video-hover-trigger').first().hover();
+    const card = page.getByTestId('ingredient-video-hover-preview');
+    await expect(card).toBeVisible();
+    const video = card.locator('video');
+    await expect
+      .poll(() => video.evaluate((el: HTMLVideoElement) => el.muted))
+      .toBe(true);
+
+    await card.getByRole('button', { name: 'Turn sound on' }).click();
+    await expect
+      .poll(() =>
+        video.evaluate(
+          (el: HTMLVideoElement) =>
+            !el.muted && !el.paused && el.currentTime > 0,
+        ),
+      )
+      .toBe(true);
+
+    await card.getByRole('button', { name: 'Turn sound off' }).click();
+    await expect
+      .poll(() => video.evaluate((el: HTMLVideoElement) => el.muted))
+      .toBe(true);
+  });
+});
+
+test.describe('Library grid — sound button', () => {
+  test.setTimeout(90_000);
+
+  test('plays muted on hover and turns sound on from the round button', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+    await mockLibrary(page);
+    await page.goto(`${brandPath(APP_ROUTES.LIBRARY.VIDEOS)}&view=grid`, {
+      waitUntil: 'domcontentloaded',
+    });
+
+    const tile = page.locator('[data-masonry-item]').first();
+    await expect(tile).toBeVisible();
+    await expect(page.getByTestId('video-sound-toggle')).toHaveCount(0);
+
+    await tile.hover();
+    const video = tile.locator('video');
+    await expect
+      .poll(() =>
+        video.evaluate(
+          (el: HTMLVideoElement) =>
+            el.muted && !el.paused && el.currentTime > 0,
+        ),
+      )
+      .toBe(true);
+
+    // The button sits on the tile, so reaching it keeps the clip playing.
+    await tile.getByRole('button', { name: 'Turn sound on' }).click();
+    await expect
+      .poll(() =>
+        video.evaluate((el: HTMLVideoElement) => !el.muted && !el.paused),
+      )
+      .toBe(true);
+    await expect(
+      tile.getByRole('button', { name: 'Turn sound off' }),
+    ).toBeVisible();
+
+    // Empty page area: the corner holds a tooltip trigger, which a tile treats
+    // as a menu and stays hovered for.
+    await page.mouse.move(1000, 600);
+    await expect(page.getByTestId('video-sound-toggle')).toHaveCount(0);
   });
 });

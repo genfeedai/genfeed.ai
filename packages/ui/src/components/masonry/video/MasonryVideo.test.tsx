@@ -564,6 +564,59 @@ describe('MasonryVideo', () => {
     expect(tile).toHaveAttribute('data-state', 'hovered');
   });
 
+  describe('sound toggle', () => {
+    it('offers the sound button only while the pointer is over a playable tile', () => {
+      const { container } = render(<MasonryVideo video={mockVideo} />);
+      const tile = container.querySelector(
+        '[data-masonry-item]',
+      ) as HTMLElement;
+
+      expect(screen.queryByTestId('video-sound-toggle')).toBeNull();
+
+      fireEvent.mouseEnter(tile);
+      expect(
+        screen.getByRole('button', { name: 'Turn sound on' }),
+      ).toBeInTheDocument();
+
+      fireEvent.mouseLeave(tile);
+      expect(screen.queryByTestId('video-sound-toggle')).toBeNull();
+    });
+
+    it('does not open the asset when the sound button is clicked', () => {
+      const onClickIngredient = vi.fn();
+      const { container } = render(
+        <MasonryVideo
+          video={mockVideo}
+          onClickIngredient={onClickIngredient}
+        />,
+      );
+      fireEvent.mouseEnter(
+        container.querySelector('[data-masonry-item]') as HTMLElement,
+      );
+
+      fireEvent.click(screen.getByTestId('video-sound-toggle'));
+
+      expect(onClickIngredient).not.toHaveBeenCalled();
+    });
+
+    it('offers no sound button on an expired tile, which mounts no video', () => {
+      const { container } = render(
+        <MasonryVideo
+          video={{
+            ...mockVideo,
+            storageExpiredAt: '2026-11-21T12:00:00.000Z',
+          }}
+        />,
+      );
+
+      fireEvent.mouseEnter(
+        container.querySelector('[data-masonry-item]') as HTMLElement,
+      );
+
+      expect(screen.queryByTestId('video-sound-toggle')).toBeNull();
+    });
+  });
+
   it('shows no expiry notice for a video whose file exists', () => {
     render(<MasonryVideo video={mockVideo} />);
 

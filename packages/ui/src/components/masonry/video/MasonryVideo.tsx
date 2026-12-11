@@ -12,6 +12,7 @@ import DropZoneIngredient from '@ui/drag-drop/zone-ingredient/DropZoneIngredient
 import MasonryBrandLogo from '@ui/masonry/shared/MasonryBrandLogo';
 import MasonryConfirmBridge from '@ui/masonry/shared/MasonryConfirmBridge';
 import MasonrySelectionToggle from '@ui/masonry/shared/MasonrySelectionToggle';
+import VideoSoundToggle from '@ui/masonry/shared/VideoSoundToggle';
 import { SCROLL_FOCUS_SURFACE_CLASS } from '@ui/styles/scroll-focus';
 import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
 import MasonryVideoActionsBar from './MasonryVideoActionsBar';
@@ -205,6 +206,14 @@ function MasonryVideoTile({
           onReprompt={onReprompt}
         />
       </div>
+
+      {isHovered &&
+      !isUnavailable &&
+      !isExpired &&
+      !isFleetNsfwLocked &&
+      ingredientUrl ? (
+        <VideoSoundToggle videoRef={videoRef} />
+      ) : null}
 
       {isActionsEnabled && !isUnavailable && onToggleSelection && (
         <MasonrySelectionToggle
