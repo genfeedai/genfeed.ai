@@ -24,6 +24,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Query,
   Req,
   UnauthorizedException,
   UseGuards,
@@ -51,6 +52,9 @@ const fetchBodySchema = z
     endpoint: z.string().trim().max(200).regex(PROVIDER_ENDPOINT_PATTERN),
     provider: z.enum(PROVIDER_MODEL_FETCH_PROVIDERS),
   })
+  .strict();
+const usageQuerySchema = z
+  .object({ days: z.coerce.number().int().min(1).max(365).default(30) })
   .strict();
 const retireBodySchema = z.object({ isDryRun: z.boolean() }).strict();
 const providerSchema = z
@@ -80,6 +84,18 @@ export class AdminModelPricingController {
       ModelPricingReportSerializer,
       await this.pricing.getReport(this.reportSource(request)),
     );
+  }
+
+  /** Runs and vendor cost per model over the last `days` days, across every organization. */
+  @Get('usage')
+  @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
+  async getUsage(@Query() query: unknown) {
+    const parsed = usageQuerySchema.safeParse(query ?? {});
+    if (!parsed.success)
+      throw new BadRequestException(
+        'days must be a whole number from 1 to 365',
+      );
+    return this.pricing.getUsage(parsed.data.days);
   }
 
   /**

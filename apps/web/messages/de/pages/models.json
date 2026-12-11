@@ -32,6 +32,8 @@
     "seededStatus": "Vorinstalliert",
     "systemOperations": "{count, plural, one {# Vorgang} other {# Vorgänge}}",
     "systemUseHeader": "Systemnutzung",
+    "usageRunsHeader": "Läufe ({days} T.)",
+    "usageVendorCostHeader": "Anbieterkosten ({days} T.)",
     "variablePricing": "Variabel",
     "variablePricingDescription": "Nutzt geprüfte Tarife. Die Endkosten hängen von den Generierungseinstellungen ab."
   },

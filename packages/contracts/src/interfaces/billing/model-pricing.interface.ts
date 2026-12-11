@@ -257,6 +257,19 @@ export interface AdminModelPricingReport {
   rows: AdminModelPricingRow[];
 }
 
+/** What one platform model ran and cost the vendor over a period, across every organization. */
+export interface AdminModelUsageRow {
+  id: string;
+  key: string;
+  generations: number;
+  vendorCostUsd: number;
+}
+
+export interface AdminModelUsageReport {
+  periodDays: number;
+  rows: AdminModelUsageRow[];
+}
+
 export interface ModelBillablePricingProfile {
   key: string;
   provider: string;

@@ -10,6 +10,7 @@ import { ModelLifecycle } from '@genfeedai/contracts';
 import type {
   AdminModelPricingReport,
   AdminModelPricingRow,
+  AdminModelUsageReport,
   ModelPricingEvidence,
   ModelPricingFixResult,
 } from '@genfeedai/contracts/interfaces';
@@ -522,6 +523,65 @@ export class AdminModelPricingService {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
+  }
+
+  /**
+   * Runs and vendor cost per platform model over the last `periodDays` days,
+   * across every organization (superadmin only). A model counts its own runs
+   * and the runs of every provider registration routed for it, so a model
+   * served by another provider still shows its usage. BYOK runs cost the
+   * platform nothing and are left out, like the model detail usage.
+   */
+  async getUsage(periodDays: number): Promise<AdminModelUsageReport> {
+    const since = new Date();
+    since.setUTCHours(0, 0, 0, 0);
+    since.setUTCDate(since.getUTCDate() - periodDays + 1);
+    const [models, ledger] = await Promise.all([
+      // Superadmin report over the platform-global model registry.
+      crossOrgUnsafe(
+        async () =>
+          await this.prisma.model.findMany({
+            where: { organizationId: null, isDeleted: false },
+            orderBy: { key: 'asc' },
+            select: {
+              id: true,
+              key: true,
+              providerOffers: {
+                select: { executionModel: { select: { key: true } } },
+              },
+            },
+          }),
+      ),
+      // Cross-organization aggregates are intentionally restricted to the superadmin endpoint.
+      this.prisma.$queryRaw<
+        Array<{ model: string; generations: number; vendorCostUsd: number }>
+      >(Prisma.sql`
+        SELECT model, count(*)::int AS generations,
+          coalesce(sum("vendorCostMicros"), 0)::float8 / 1000000 AS "vendorCostUsd"
+        FROM media_vendor_costs
+        WHERE "isDeleted" = false AND "isByok" = false
+          AND "createdAt" >= ${since}
+          AND ("workflowExecutionId" IS NULL OR "costEvidence" IN ('observed', 'calculated', 'byok'))
+        GROUP BY model
+      `),
+    ]);
+    const usageByKey = new Map(ledger.map((entry) => [entry.model, entry]));
+    return {
+      periodDays,
+      rows: models.map((model) => {
+        const keys = new Set([
+          model.key,
+          ...model.providerOffers.map((offer) => offer.executionModel.key),
+        ]);
+        let generations = 0;
+        let vendorCostUsd = 0;
+        for (const key of keys) {
+          generations += usageByKey.get(key)?.generations ?? 0;
+          vendorCostUsd += usageByKey.get(key)?.vendorCostUsd ?? 0;
+        }
+        return { generations, id: model.id, key: model.key, vendorCostUsd };
+      }),
+    };
   }
 
   /**

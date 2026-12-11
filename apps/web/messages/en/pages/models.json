@@ -32,6 +32,8 @@
     "seededStatus": "Seeded",
     "systemOperations": "{count, plural, one {# operation} other {# operations}}",
     "systemUseHeader": "System use",
+    "usageRunsHeader": "Runs ({days}d)",
+    "usageVendorCostHeader": "Vendor cost ({days}d)",
     "variablePricing": "Variable",
     "variablePricingDescription": "Uses reviewed rates. Final cost depends on the generation settings."
   },

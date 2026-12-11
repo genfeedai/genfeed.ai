@@ -70,6 +70,8 @@
   "showLess": "Show less",
   "showMoreModels": "Show {count} more models",
   "fixPricing": "Fix pricing",
+  "usagePeriodLabel": "Usage period",
+  "usagePeriodOption": "Last {days} days",
   "fixingPricing": "Fixing…",
   "fixAllPricing": "Fix all pricing",
   "fixAllConfirmLabel": "Fix all pricing",

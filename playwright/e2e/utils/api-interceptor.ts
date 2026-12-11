@@ -18,6 +18,7 @@ import {
 import type {
   AdminModelDetail,
   AdminModelPricingReport,
+  AdminModelUsageReport,
   AdsResearchResponse,
   AdWatchlistPlatformReadiness,
   IAccountAnalytics,
@@ -2409,6 +2410,13 @@ export function buildUnhandledApiMockBody(url: string): unknown {
       `economics-${kind}-report`,
       `mock-economics-${kind}`,
     );
+  }
+
+  // The usage report is a plain object (not JSON:API): the models table reads
+  // `rows`, so the generic empty collection would break its Usage columns.
+  if (/\/admin\/model-pricing\/usage\/?$/.test(pathname)) {
+    const usage: AdminModelUsageReport = { periodDays: 30, rows: [] };
+    return usage;
   }
 
   // AdminModelPricingController serializes one report resource. An empty
