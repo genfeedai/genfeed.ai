@@ -1942,6 +1942,29 @@ describe('versions review', () => {
     expect(document.body.textContent).toContain('Generate more');
   });
 
+  it('shows round and on-brand once in the version review', () => {
+    message('ui/notifications/tool-result', {
+      structuredContent: {
+        genfeedCards: versionsView([
+          {
+            ...ready,
+            onBrand: {
+              brandMode: 'approved_brand',
+              kitRevision: 9,
+              rulesApplied: ['core-baseline'],
+            },
+          },
+        ]),
+      },
+    });
+
+    const text = document.querySelector(
+      '[data-testid="version-review"]',
+    )?.textContent;
+    expect(text?.match(/Round/g)).toHaveLength(1);
+    expect(text?.match(/On brand/g)).toHaveLength(1);
+  });
+
   it('shows no picker for a single version', () => {
     message('ui/notifications/tool-result', {
       structuredContent: { genfeedCards: versionsView([ready]) },
@@ -1999,6 +2022,116 @@ describe('versions review', () => {
     ).toBe('https://cdn.genfeed.ai/version.png');
     await vi.advanceTimersByTimeAsync(15000);
     expect(hostCalls('tools/call')).toHaveLength(1);
+  });
+
+  describe('a file that will not show', () => {
+    const generated = {
+      assetId: 'generated-image',
+      assetKind: 'image',
+      id: 'v1',
+      label: 'Version 1',
+      round: 1,
+      status: 'ready',
+      url: 'https://cdn.genfeed.ai/expired.png?Expires=1',
+    } satisfies AgentVersionTile;
+    const statusOf = (url?: string, status = 'GENERATED') =>
+      buildCardView('get_job_status', {
+        id: 'generated-image',
+        category: 'IMAGE',
+        status,
+        ...(url ? { url } : {}),
+      });
+    const showGenerated = async () => {
+      message('ui/notifications/tool-result', {
+        structuredContent: { genfeedCards: versionsView([generated]) },
+      });
+      document
+        .querySelector('[data-testid="version-review"] img')
+        ?.dispatchEvent(new Event('error'));
+      await vi.advanceTimersByTimeAsync(0);
+    };
+
+    it('signs the preview again when its link has expired', async () => {
+      await showGenerated();
+      expect(hostCalls('tools/call').at(-1)?.params).toEqual({
+        name: 'get_job_status',
+        arguments: { jobId: 'generated-image' },
+      });
+      reply(hostCalls('tools/call').at(-1)?.id, {
+        structuredContent: {
+          genfeedCards: statusOf('https://cdn.genfeed.ai/fresh.png?Expires=2'),
+        },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const review = document.querySelector('[data-testid="version-review"]');
+      expect(review?.querySelector('img')?.getAttribute('src')).toBe(
+        'https://cdn.genfeed.ai/fresh.png?Expires=2',
+      );
+      expect(review?.querySelector('.notice')).toBeNull();
+      expect(review?.textContent).toContain('Generated');
+      expect(review?.querySelector('h2')?.textContent).toBe('Version 1');
+    });
+
+    it('says the preview is unavailable, not that no file was produced, when a fresh link fails too', async () => {
+      await showGenerated();
+      reply(hostCalls('tools/call').at(-1)?.id, {
+        structuredContent: { genfeedCards: statusOf(generated.url) },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const review = document.querySelector('[data-testid="version-review"]');
+      expect(review?.textContent).toContain('The preview could not load');
+      expect(review?.textContent).toContain('Preview unavailable');
+      expect(review?.textContent).not.toContain('No file was produced');
+      expect(review?.textContent).not.toContain('Generated');
+      const reload = [...(review?.querySelectorAll('button') ?? [])].find(
+        (button) => button.textContent === 'Reload preview',
+      );
+      reload?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(hostCalls('tools/call')).toHaveLength(2);
+      reply(hostCalls('tools/call').at(-1)?.id, {
+        structuredContent: {
+          genfeedCards: statusOf('https://cdn.genfeed.ai/later.png?Expires=3'),
+        },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(
+        document
+          .querySelector('[data-testid="version-review"] img')
+          ?.getAttribute('src'),
+      ).toBe('https://cdn.genfeed.ai/later.png?Expires=3');
+    });
+
+    it('does not label a finished version Generated when it has no file', async () => {
+      message('ui/notifications/tool-result', {
+        structuredContent: {
+          genfeedCards: versionsView([{ ...generated, url: undefined }]),
+        },
+      });
+      await vi.advanceTimersByTimeAsync(5000);
+      reply(hostCalls('tools/call').at(-1)?.id, {
+        structuredContent: { genfeedCards: statusOf() },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const review = document.querySelector('[data-testid="version-review"]');
+      expect(review?.textContent).toContain('No preview is available');
+      expect(review?.textContent).toContain('Preview unavailable');
+      expect(review?.textContent).not.toContain('Generated');
+      expect(review?.textContent).not.toContain('No file was produced');
+    });
+
+    it('keeps saying no file was produced when the job itself failed', async () => {
+      message('ui/notifications/tool-result', {
+        structuredContent: {
+          genfeedCards: versionsView([{ ...generated, status: 'failed' }]),
+        },
+      });
+      const review = document.querySelector('[data-testid="version-review"]');
+      expect(review?.textContent).toContain('No file was produced');
+    });
   });
 });
 

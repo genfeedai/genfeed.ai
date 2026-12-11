@@ -407,6 +407,37 @@ describe('cards the app already builds, shown over MCP', () => {
       ],
     };
 
+    it('states round and on-brand once, as rows, not again as a subtitle', () => {
+      const view = buildCardView('show_versions', {}, [versions]);
+      const [ready] = view?.cards ?? [];
+
+      expect(ready.facts?.map((fact) => fact.label)).toEqual(
+        expect.arrayContaining(['Round', 'On brand']),
+      );
+      expect(ready.description).toBe('');
+    });
+
+    it('keeps the reason of a failed version as its only description', () => {
+      const view = buildCardView('show_versions', {}, [
+        {
+          ...versions,
+          versions: [
+            {
+              assetId: 'a3',
+              assetKind: 'image',
+              id: 'v3',
+              label: 'Version 3',
+              reason: 'The model refused the prompt',
+              round: 1,
+              status: 'failed',
+            },
+          ],
+        },
+      ]);
+
+      expect(view?.cards[0].description).toBe('The model refused the prompt');
+    });
+
     it('shows a card per version, why it is on brand, and a button for more', () => {
       const view = buildCardView('show_versions', {}, [versions]);
 
@@ -415,8 +446,7 @@ describe('cards the app already builds, shown over MCP', () => {
       const [ready, processing, more] = view?.cards ?? [];
       expect(ready.facts).toContainEqual({
         label: 'On brand',
-        value:
-          'On brand: brand kit revision 7; rule short-video; reference post_9.',
+        value: 'Brand kit revision 7; rule short-video; reference post_9.',
       });
       expect(ready.actions?.map((action) => action.label)).toEqual([
         'Use this',

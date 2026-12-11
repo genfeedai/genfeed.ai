@@ -469,12 +469,29 @@ function BrandList({
     </Card>
   );
 }
+/** A fresh status read, keeping the title and facts the card already shows. */
+function mergeFresh(item: McpCard, next: McpCard, fresh: McpCard): McpCard {
+  return {
+    ...fresh,
+    id: fresh.id || next.id,
+    title: next.title || fresh.title,
+    facts: next.facts ?? fresh.facts,
+    description: item.facts?.length
+      ? [item.description, fresh.description].filter(Boolean).join('\n')
+      : fresh.description,
+  };
+}
+function mediaKey(item: McpCard): string {
+  return item.url || item.thumbnailUrl || '';
+}
 function usePendingCard(
   item: McpCard,
   bridge: PreviewBridge,
   onUpdate?: (current: McpCard) => void,
 ) {
   const [current, setCurrent] = useState(item);
+  const currentRef = useRef(current);
+  currentRef.current = current;
   // use-effect-audit: ignore polls the job status through the host bridge, aborting and clearing the timer on cleanup
   useEffect(() => {
     const abortController = new AbortController();
@@ -493,17 +510,7 @@ function usePendingCard(
             if (abortController.signal.aborted) return;
             const fresh = readView(result)?.cards[0];
             if (!fresh) return poll(next);
-            const updated = {
-              ...fresh,
-              id: fresh.id || next.id,
-              title: next.title || fresh.title,
-              facts: next.facts ?? fresh.facts,
-              description: item.facts?.length
-                ? [item.description, fresh.description]
-                    .filter(Boolean)
-                    .join('\n')
-                : fresh.description,
-            };
+            const updated = mergeFresh(item, next, fresh);
             flushSync(() => {
               setCurrent(updated);
               onUpdate?.(updated);
@@ -520,7 +527,75 @@ function usePendingCard(
       clearTimeout(timer);
     };
   }, [item, bridge, onUpdate]);
-  return { current, isUntrackable: !current.id };
+  // A signed media link lasts minutes, but the card outlives it in the
+  // conversation. Reading the asset again signs a fresh one.
+  const refresh = useCallback(async (): Promise<McpCard | undefined> => {
+    const next = currentRef.current;
+    if (!next.id) return undefined;
+    try {
+      const result = await bridge.request('tools/call', {
+        name: 'get_job_status',
+        arguments: { jobId: next.id, organization: item.organization },
+      });
+      const fresh = readView(result)?.cards[0];
+      if (!fresh) return undefined;
+      const updated = mergeFresh(item, next, fresh);
+      flushSync(() => {
+        setCurrent(updated);
+        onUpdate?.(updated);
+      });
+      bridge.resize();
+      return updated;
+    } catch {
+      return undefined;
+    }
+  }, [bridge, item, onUpdate]);
+  return { current, isUntrackable: !current.id, refresh };
+}
+/**
+ * A file that will not load. The first failure re-reads the asset once for a
+ * fresh link; if that does not help, or there is no id to read, the card says
+ * the preview is unavailable and offers a manual reload.
+ */
+function useMediaFailure(
+  current: McpCard,
+  refresh: () => Promise<McpCard | undefined>,
+  resize: () => void,
+) {
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [isReloading, setIsReloading] = useState(false);
+  const autoRetriedFor = useRef<string | null>(null);
+  const isReloadingRef = useRef(false);
+  const reload = useCallback(
+    async (failing: string) => {
+      isReloadingRef.current = true;
+      setIsReloading(true);
+      const fresh = await refresh();
+      isReloadingRef.current = false;
+      setIsReloading(false);
+      if (!fresh || mediaKey(fresh) === failing) setFailedKey(failing);
+      else setFailedKey(null);
+      resize();
+    },
+    [refresh, resize],
+  );
+  const key = mediaKey(current);
+  const onError = useCallback(() => {
+    if (isReloadingRef.current) return;
+    if (current.id && autoRetriedFor.current !== current.id) {
+      autoRetriedFor.current = current.id;
+      void reload(key);
+      return;
+    }
+    setFailedKey(key);
+    resize();
+  }, [current.id, key, reload, resize]);
+  return {
+    hasError: failedKey !== null && failedKey === key,
+    isReloading,
+    onError,
+    onReload: current.id ? () => void reload(key) : undefined,
+  };
 }
 function MediaPreview({
   item,
@@ -640,10 +715,13 @@ function CardPreview({
   isActionPending = false,
   onAction,
 }: CardPreviewProps) {
-  const { current, isUntrackable } = usePendingCard(item, bridge);
-  // The media error belongs to the tool result that raised it.
-  const [failedItem, setFailedItem] = useState<McpCard | null>(null);
-  const failed = failedItem === item;
+  const { current, isUntrackable, refresh } = usePendingCard(item, bridge);
+  const {
+    hasError: failed,
+    isReloading,
+    onError: onMediaError,
+    onReload,
+  } = useMediaFailure(current, refresh, bridge.resize);
   const isJobFailed = ['failed', 'error', 'cancelled', 'canceled'].includes(
     current.status.toLowerCase(),
   );
@@ -662,14 +740,23 @@ function CardPreview({
     dateStyle: 'medium',
     timeStyle: 'short',
   });
-  const onMediaError = () => {
-    setFailedItem(item);
-    bridge.resize();
-  };
   const failedNotice = failed && (
-    <Text as="p" size="sm" color="muted" className="notice">
-      Preview unavailable. Open the media link to view it.
-    </Text>
+    <div className="flex flex-wrap items-center gap-2">
+      <Text as="p" size="sm" color="muted" className="notice">
+        Preview unavailable. Open the media link to view it.
+      </Text>
+      {onReload ? (
+        <Button
+          size={ButtonSize.SM}
+          variant={ButtonVariant.SECONDARY}
+          withWrapper={false}
+          isDisabled={isReloading}
+          onClick={onReload}
+        >
+          Reload preview
+        </Button>
+      ) : null}
+    </div>
   );
   if (current.kind === 'summary')
     return (
@@ -1008,28 +1095,41 @@ function VersionReviewItem({
     (current: McpCard) => onUpdate(item, current),
     [item, onUpdate],
   );
-  const { current, isUntrackable } = usePendingCard(
+  const { current, isUntrackable, refresh } = usePendingCard(
     currentItem,
     bridge,
     reportUpdate,
   );
-  const [failedItem, setFailedItem] = useState<McpCard | null>(null);
+  const { hasError, isReloading, onError, onReload } = useMediaFailure(
+    current,
+    refresh,
+    bridge.resize,
+  );
+  const hasFile = Boolean(
+    mediaUrl(current.url, bridge.origins) ||
+      (current.kind === 'image'
+        ? mediaUrl(current.thumbnailUrl, bridge.origins)
+        : undefined),
+  );
   return (
     <VersionSplit
       current={current}
       followUpState={followUpState}
       isActionPending={isActionPending}
-      hasMediaError={failedItem === item}
+      hasFile={hasFile}
+      hasMediaError={hasError}
+      isReloading={isReloading}
       isUntrackable={isUntrackable}
       media={
         <MediaPreview
           item={current}
           bridge={bridge}
           openImage={openImage}
-          onError={() => setFailedItem(item)}
+          onError={onError}
         />
       }
       onAction={onAction}
+      onReload={onReload}
     />
   );
 }
