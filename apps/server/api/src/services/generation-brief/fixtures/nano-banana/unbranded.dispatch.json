@@ -1,4 +1,5 @@
 {
+  "aspect_ratio": "16:9",
   "output_format": "jpg",
   "prompt": "a sunset over the ocean"
 }

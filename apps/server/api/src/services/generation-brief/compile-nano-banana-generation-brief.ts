@@ -109,6 +109,7 @@ export function compileNanoBananaGenerationBrief(
   const imageInput = included.map((reference) => reference.assetId);
 
   const dispatch = nanoBananaDispatchSchema.parse({
+    aspect_ratio: aspectRatio,
     ...(imageInput.length > 0 ? { image_input: imageInput } : {}),
     output_format: profile.defaults.outputFormat,
     prompt,

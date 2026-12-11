@@ -144,6 +144,7 @@ export function compileNanoBanana2GenerationBrief(
     : undefined;
 
   const dispatch = nanoBanana2DispatchSchema.parse({
+    aspect_ratio: aspectRatio,
     ...(imageInput.length > 0 ? { image_input: imageInput } : {}),
     output_format: profile.defaults.outputFormat,
     prompt,
