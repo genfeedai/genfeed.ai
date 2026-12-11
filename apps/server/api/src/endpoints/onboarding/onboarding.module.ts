@@ -29,6 +29,7 @@ import { Module } from '@nestjs/common';
     BrandsModule,
     CommonModule,
     ConfigModule,
+    // The text drafts check the wallet and price the model before they run.
     CreditsModule,
     MembersModule,
     ModelsModule,
