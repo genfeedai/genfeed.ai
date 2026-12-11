@@ -273,4 +273,41 @@ describe('IngredientTabsInfo', () => {
 
     expect(screen.queryByText('Avatar Actions')).not.toBeInTheDocument();
   });
+
+  it('keeps the label being typed when the saved ingredient is read again', () => {
+    const saved = (label: string) =>
+      ({
+        ...ingredient,
+        metadata: { ...ingredient.metadata, label },
+      }) as IIngredient;
+    const { rerender } = render(
+      <IngredientTabsInfo ingredient={saved('Test Ingredient')} />,
+    );
+    const input = screen.getByRole('textbox', { name: 'Label' });
+
+    fireEvent.change(input, { target: { value: 'Test Ingredient typed' } });
+    rerender(
+      <IngredientTabsInfo ingredient={saved('Test Ingredient saved')} />,
+    );
+
+    expect(input).toHaveValue('Test Ingredient typed');
+  });
+
+  it('shows the label of another ingredient', () => {
+    const { rerender } = render(<IngredientTabsInfo ingredient={ingredient} />);
+
+    rerender(
+      <IngredientTabsInfo
+        ingredient={
+          {
+            ...ingredient,
+            id: 'ingredient-2',
+            metadata: { ...ingredient.metadata, label: 'Other' },
+          } as IIngredient
+        }
+      />,
+    );
+
+    expect(screen.getByRole('textbox', { name: 'Label' })).toHaveValue('Other');
+  });
 });

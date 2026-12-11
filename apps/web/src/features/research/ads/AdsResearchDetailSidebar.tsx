@@ -17,7 +17,7 @@ import {
   type CampaignLaunchPrep,
 } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { useDraft } from '@hooks/utils/use-draft/use-draft';
 import Card from '@ui/card/Card';
 import MetricCard from '@ui/card/metric-card/MetricCard';
 import { Alert } from '@ui/primitives/alert';
@@ -28,7 +28,6 @@ import { Textarea } from '@ui/primitives/textarea';
 import { Bookmark, ExternalLink, Rocket, Sparkles, Wrench } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 
 import { formatMetric } from './ads-metric.helpers';
@@ -282,11 +281,7 @@ export function DetailSidebar({
   const translate = useTranslations('pages.adsResearch.swipeFile');
   const isAutomationAvailable = useIsAppAvailable('automation');
   const savedNote = detail?.savedAdId ? (detail.savedNote ?? '') : '';
-  const [note, setNote] = useState(savedNote);
-
-  useResetOnChange([detail?.savedAdId, detail?.savedNote], () =>
-    setNote(savedNote),
-  );
+  const [note, setNote] = useDraft(savedNote, detail?.savedAdId ?? null);
 
   return (
     <div className="space-y-5 p-5" data-testid="ads-research-detail">

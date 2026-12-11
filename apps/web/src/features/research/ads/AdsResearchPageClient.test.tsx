@@ -1014,6 +1014,67 @@ describe('AdsResearchPageClient', () => {
     expect(screen.getByLabelText('Brand note')).toHaveValue('');
   });
 
+  it('keeps the note being typed when the saved note is read again', () => {
+    const detail: AdsResearchDetail = {
+      channel: AdsChannel.ALL,
+      creative: {},
+      explanation: 'Saved evidence',
+      id: 'source-1',
+      metrics: {},
+      platform: AdsPlatform.META,
+      savedAdId: 'saved-1',
+      savedNote: 'Old note',
+      source: 'public',
+      sourceId: 'source-1',
+      title: 'Saved A',
+      usagePolicy: 'remix_allowed',
+    };
+    const props = {
+      actionError: null,
+      adPackResult: null,
+      brandLabel: 'Moonrise',
+      busyAction: null,
+      detailLoading: false,
+      href: (path: string) => path,
+      launchPrepResult: null,
+      onOpenRemix: vi.fn(),
+      onRunAction: vi.fn(),
+      onToggleSaved: vi.fn(),
+      onUpdateSavedNote: updateSavedNotesMock,
+      savedMutating: false,
+      selectedAd: {
+        id: 'source-1',
+        platform: AdsPlatform.META,
+        savedAdId: 'saved-1',
+        source: 'public' as const,
+      },
+      workflowResult: null,
+    };
+    const { rerender } = render(<DetailSidebar {...props} detail={detail} />);
+
+    expect(screen.getByLabelText('Brand note')).toHaveValue('Old note');
+    fireEvent.change(screen.getByLabelText('Brand note'), {
+      target: { value: 'Old note, plus what I am typing' },
+    });
+
+    rerender(
+      <DetailSidebar
+        {...props}
+        detail={{ ...detail, savedNote: 'Old note' }}
+      />,
+    );
+    rerender(
+      <DetailSidebar
+        {...props}
+        detail={{ ...detail, savedNote: 'Note from another tab' }}
+      />,
+    );
+
+    expect(screen.getByLabelText('Brand note')).toHaveValue(
+      'Old note, plus what I am typing',
+    );
+  });
+
   it('inherits selected account scope when a connected result omits it', () => {
     expect(
       buildSaveAdInput(

@@ -72,4 +72,33 @@ describe('ArticleAccessCard', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
+
+  it('keeps the price being typed when the saved article is read again', () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const article = (price: number) =>
+      ({
+        accessLevel: 'paid',
+        id: 'article-1',
+        unlockPriceCredits: price,
+      }) as Article;
+    const { rerender } = render(
+      <ArticleAccessCard
+        article={article(25)}
+        isSaving={false}
+        onSave={onSave}
+      />,
+    );
+    const input = screen.getByLabelText('One-time unlock price (credits)');
+
+    fireEvent.change(input, { target: { value: '2599' } });
+    rerender(
+      <ArticleAccessCard
+        article={article(30)}
+        isSaving={false}
+        onSave={onSave}
+      />,
+    );
+
+    expect(input).toHaveValue(2599);
+  });
 });
