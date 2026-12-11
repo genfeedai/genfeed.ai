@@ -4,6 +4,11 @@
  * the Next.js router's search params in sync without a navigation.
  */
 const SELECTED_ROW_PARAM = 'selected';
+const NEXT_ROUTER_STATE_KEYS = new Set([
+  '__NA',
+  '_N',
+  '__PRIVATE_NEXTJS_INTERNALS_TREE',
+]);
 
 export function readSelectedRowId(): string | null {
   if (typeof window === 'undefined') {
@@ -30,11 +35,28 @@ export function writeSelectedRowId(id: string): void {
     return;
   }
   url.searchParams.set(SELECTED_ROW_PARAM, id);
-  // `null`, not the current state: the Next.js router skips its own sync for a
-  // state that carries its markers, and copies its internals onto `null`.
   window.history.replaceState(
-    null,
+    customHistoryState(),
     '',
     `${url.pathname}${url.search}${url.hash}`,
   );
+}
+
+/**
+ * The current entry's own state without the Next.js router's markers: the
+ * router skips its sync for a state that carries them, and copies its
+ * internals back onto what it is given.
+ */
+function customHistoryState(): Record<string, unknown> | null {
+  const state: unknown = window.history.state;
+  if (state === null || typeof state !== 'object') {
+    return null;
+  }
+  const custom: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(state)) {
+    if (!NEXT_ROUTER_STATE_KEYS.has(key)) {
+      custom[key] = value;
+    }
+  }
+  return Object.keys(custom).length > 0 ? custom : null;
 }

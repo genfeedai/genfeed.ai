@@ -1260,6 +1260,16 @@ describe('Table', () => {
       window.history.replaceState(null, '', '/');
     });
 
+    it('keeps custom history state but drops the router markers', () => {
+      window.history.replaceState({ __NA: true, scrollTop: 120 }, '', '/items');
+      renderSidebarTable({ withLink: false });
+
+      fireEvent.click(screen.getByText('First item'));
+
+      expect(window.history.state).toEqual({ scrollTop: 120 });
+      window.history.replaceState(null, '', '/');
+    });
+
     it('reopens the row named in the URL when the list loads', () => {
       window.history.replaceState(null, '', '/items?selected=b');
       renderSidebarTable({ withLink: false });
