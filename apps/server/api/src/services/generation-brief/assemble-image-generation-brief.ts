@@ -18,6 +18,7 @@ export interface AssembleImageGenerationBriefInput {
   objective: string;
   quality?: string;
   resolution?: string;
+  transparentBackground?: boolean;
   referenceIds?: string[];
   references?: readonly ImageGenerationBriefReference[];
   requestedText?: string[];
@@ -119,6 +120,7 @@ export function assembleImageGenerationBrief(
       ...(optionalText(input.resolution)
         ? { resolution: optionalText(input.resolution) }
         : {}),
+      ...(input.transparentBackground ? { transparentBackground: true } : {}),
     },
     provenance,
     references,

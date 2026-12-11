@@ -153,6 +153,33 @@ describe('ReplicateImageBuilder', () => {
   });
 
   describe('buildPrompt - dedicated models', () => {
+    it('should send a transparent background to Nano Banana 3 as PNG', () => {
+      const result = buildImagePrompt(
+        MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
+        createParams({ transparentBackground: true }),
+        'A product cutout',
+      );
+
+      expect(result).toMatchObject({
+        output_format: 'png',
+        transparent_background: true,
+      });
+    });
+
+    it.each([
+      MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
+      MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_1,
+    ])('should not send a transparent background to %s', (model) => {
+      const result = buildImagePrompt(
+        model,
+        createParams({ transparentBackground: true }),
+        'A product cutout',
+      );
+
+      expect(result).not.toHaveProperty('transparent_background');
+      expect(result).toMatchObject({ output_format: 'jpg' });
+    });
+
     it('should derive the FLUX.3 aspect ratio from square dimensions instead of auto', () => {
       const result = buildImagePrompt(
         MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE,

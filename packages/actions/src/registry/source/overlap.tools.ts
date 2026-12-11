@@ -280,6 +280,11 @@ export const OVERLAP_TOOLS: SourceTool[] = [
           minLength: 1,
           type: 'string',
         },
+        transparentBackground: {
+          description:
+            'Image only. Render the subject on a transparent background (PNG). Only Nano Banana 3 supports it; other models ignore it and say so. Prices the same as the resolution tier asked for.',
+          type: 'boolean',
+        },
         brandMode: {
           description:
             "Image, video, music or voice only. Pass 'raw' only after the user explicitly chose to generate without brand: no brand identity applies. Never set it on your own after a brand enhancement failure.",

@@ -202,6 +202,7 @@ export function buildImageBriefRunInput(params: {
     seed: params.createImageDto.seed,
     subjects: direction.subjects,
     surface: 'studio' as const,
+    transparentBackground: params.createImageDto.transparentBackground,
     visualDirection: direction.visualDirection,
     width: params.width,
   };

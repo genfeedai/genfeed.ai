@@ -45,6 +45,7 @@ export interface RunImageGenerationBriefInput {
   seed?: number;
   subjects?: string[];
   surface: GenerationBriefSurface;
+  transparentBackground?: boolean;
   visualDirection?: string;
   width: number;
 }
@@ -126,6 +127,7 @@ export function runImageGenerationBrief(
     resolution: input.resolution,
     scene: input.scene,
     subjects: input.subjects,
+    transparentBackground: input.transparentBackground,
     visualDirection: input.visualDirection,
     visualDirectionSource: 'user',
     width: input.width,

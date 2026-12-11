@@ -46,6 +46,7 @@ import {
   NANO_BANANA_PRO_CAPABILITY_PROFILE,
 } from '@genfeedai/contracts/api-types/contracts/generation-capability-profile.contract';
 import {
+  MODEL_KEYS,
   NANO_BANANA_DEFAULT_RESOLUTION,
   normalizeNanoBananaResolution,
 } from '@genfeedai/contracts/constants';
@@ -147,15 +148,33 @@ export function compileNanoBanana2GenerationBrief(
       : NANO_BANANA_DEFAULT_RESOLUTION[modelKey]
     : undefined;
 
+  const wantsTransparentBackground =
+    brief.output.transparentBackground === true;
+  const hasTransparentBackground =
+    wantsTransparentBackground &&
+    modelKey === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3;
+  if (wantsTransparentBackground && !hasTransparentBackground) {
+    omitted.push({
+      field: 'output.transparentBackground',
+      reason: `${NANO_BANANA_2_MODEL_LABEL} has no transparent background output.`,
+    });
+  }
+
+  // A transparent background needs an alpha channel, which only PNG has.
+  const outputFormat = hasTransparentBackground
+    ? 'png'
+    : profile.defaults.outputFormat;
+
   const dispatch = nanoBanana2DispatchSchema.parse({
     aspect_ratio: aspectRatio,
     ...(imageInput.length > 0 ? { image_input: imageInput } : {}),
-    output_format: profile.defaults.outputFormat,
+    output_format: outputFormat,
     prompt,
     ...(resolution ? { resolution } : {}),
     ...(profile.defaults.safetyFilterLevel
       ? { safety_filter_level: profile.defaults.safetyFilterLevel }
       : {}),
+    ...(hasTransparentBackground ? { transparent_background: true } : {}),
   });
 
   const appliedFields = buildImageGenerationBriefAppliedFields({
@@ -175,7 +194,7 @@ export function compileNanoBanana2GenerationBrief(
     numOutputs: 1,
     omitted,
     outputAspectRatio: aspectRatio,
-    outputFormat: profile.defaults.outputFormat,
+    outputFormat,
     profileId: profile.id,
     profileVersion: profile.version,
     referenceAssetIds: included.map((reference) => reference.assetId),

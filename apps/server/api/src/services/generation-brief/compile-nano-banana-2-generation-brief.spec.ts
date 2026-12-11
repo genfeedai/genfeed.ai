@@ -173,7 +173,7 @@ describe('compileNanoBanana2GenerationBrief', () => {
     ]);
     expect(result.dispatch.prompt).not.toContain('asset_');
     expect(result.evidence.appliedFields).toContain('references.roles');
-    expect(result.evidence.compilerVersion).toBe(4);
+    expect(result.evidence.compilerVersion).toBe(5);
   });
 
   it('lets a product reference take the last slot ahead of a style reference', () => {
@@ -254,6 +254,49 @@ describe('compileNanoBanana2GenerationBrief', () => {
     });
 
     expect(dispatch.resolution).toBe(expected);
+  });
+
+  it('requests a transparent PNG from Nano Banana 3 and records the request as applied evidence', () => {
+    const brief = imageGenerationBriefSchema.parse({
+      fidelityMode: 'off',
+      intent: { objective: 'a product cutout' },
+      mediaKind: 'image',
+      output: { transparentBackground: true },
+      version: 1,
+    });
+
+    const result = compileNanoBanana2GenerationBrief({
+      brief,
+      modelKey: NANO_BANANA_3_MODEL_KEY,
+    });
+
+    expect(result.dispatch).toMatchObject({
+      output_format: 'png',
+      transparent_background: true,
+    });
+    expect(result.evidence.output.outputFormat).toBe('png');
+    expect(result.evidence.omittedSignals).toEqual([]);
+  });
+
+  it('leaves a transparent background out of Nano Banana 2 and says so', () => {
+    const brief = imageGenerationBriefSchema.parse({
+      fidelityMode: 'off',
+      intent: { objective: 'a product cutout' },
+      mediaKind: 'image',
+      output: { transparentBackground: true },
+      version: 1,
+    });
+
+    const result = compileNanoBanana2GenerationBrief({
+      brief,
+      modelKey: NANO_BANANA_2_MODEL_KEY,
+    });
+
+    expect(result.dispatch).not.toHaveProperty('transparent_background');
+    expect(result.dispatch.output_format).not.toBe('png');
+    expect(result.evidence.omittedSignals).toContainEqual(
+      expect.objectContaining({ field: 'output.transparentBackground' }),
+    );
   });
 
   it('compiles Nano Banana 2, 2.1, and 2 Lite from their own profiles and dispatches the default resolution tier of the ones that have one', () => {
