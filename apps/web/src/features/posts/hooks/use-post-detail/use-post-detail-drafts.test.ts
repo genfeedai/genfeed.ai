@@ -506,31 +506,39 @@ describe('usePostDetailDrafts', () => {
       );
     });
 
-    it('still adopts a change made elsewhere when there is no unsaved typing', () => {
+    it('never replaces the drafts with a copy of the post that arrives later', () => {
       const { result } = renderLive(vi.fn());
 
       act(() => {
-        result.current.setPost({ ...savedPost, description: 'Agent rewrite' });
+        result.current.setPost({
+          ...savedPost,
+          description: 'Agent rewrite',
+          label: 'Other title',
+        });
       });
 
-      expect(result.current.descriptionDraft).toBe('Agent rewrite');
+      expect(result.current.descriptionDraft).toBe('Hello');
+      expect(result.current.labelDraft).toBe('Title');
     });
 
-    it('does not replace unsaved typing with a change made elsewhere', () => {
+    it('seeds a draft for a reply that is added and drops one that is removed', () => {
       const { result } = renderLive(vi.fn());
 
       act(() => {
-        result.current.setDescriptionDraft('Mine');
-        result.current.autoSaveRefs.currentDescriptions.current.set(
-          'post-1',
-          'Mine',
-        );
+        result.current.setPost({
+          ...savedPost,
+          children: [
+            { description: 'Child one', id: 'child-1', label: 'C1' },
+            { description: 'Reply two', id: 'child-2', label: 'C2' },
+          ],
+        });
       });
-      act(() => {
-        result.current.setPost({ ...savedPost, description: 'Agent rewrite' });
-      });
+      expect(result.current.childDescriptions.get('child-2')).toBe('Reply two');
 
-      expect(result.current.descriptionDraft).toBe('Mine');
+      act(() => {
+        result.current.setPost({ ...savedPost, children: [] });
+      });
+      expect(result.current.childDescriptions.size).toBe(0);
     });
   });
 });

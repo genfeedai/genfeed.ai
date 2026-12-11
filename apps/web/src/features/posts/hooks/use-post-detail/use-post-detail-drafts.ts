@@ -88,23 +88,12 @@ export function usePostDetailDrafts({
     if (post) setSelectedIngredients(post.ingredients || []);
   });
 
-  // Refs for reading current draft values without effect dependencies
-  const descriptionDraftRef = useRef(descriptionDraft);
-  descriptionDraftRef.current = descriptionDraft;
-  const labelDraftRef = useRef(labelDraft);
-  labelDraftRef.current = labelDraft;
-
   // Auto-save refs
   const autoSaveTimeoutsRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
   const lastSavedDescriptionsRef = useRef<Map<string, string>>(new Map());
   const currentDescriptionsRef = useRef<Map<string, string>>(new Map());
   const lastSavedLabelsRef = useRef<Map<string, string>>(new Map());
   const currentLabelsRef = useRef<Map<string, string>>(new Map());
-  // What the server last told us each text was. A post that comes back with
-  // exactly this value is an echo of a save, or of a read we already applied;
-  // it must never rewrite a draft the person is still typing in.
-  const seenDescriptionsRef = useRef<Map<string, string>>(new Map());
-  const seenLabelsRef = useRef<Map<string, string>>(new Map());
   const lastPostIdRef = useRef<string | null>(null);
 
   // Dirty flags
@@ -140,8 +129,6 @@ export function usePostDetailDrafts({
       lastSavedDescriptionsRef.current.set(p.id, p.description ?? '');
       currentLabelsRef.current.set(p.id, p.label ?? '');
       lastSavedLabelsRef.current.set(p.id, p.label ?? '');
-      seenDescriptionsRef.current.set(p.id, p.description ?? '');
-      seenLabelsRef.current.set(p.id, p.label ?? '');
       updateDescriptionRefs(p.id, p.description ?? '');
       updateLabelRefs(p.id, p.label ?? '');
     });
@@ -158,76 +145,37 @@ export function usePostDetailDrafts({
     setChildDescriptions(childDescriptionsMap);
   }, [post?.id, updateDescriptionRefs, updateLabelRefs, post]);
 
-  // A value the server reports that we have not seen yet (another tab, the
-  // agent, a refetch) replaces a draft only when the draft has no unsaved
-  // typing. The echo of our own save is skipped: rewriting a controlled input
-  // or the editor with it moves the caret to the end and drops what was typed
-  // while the save was in flight.
-  // use-effect-audit: ignore applies new saved values to the drafts that have no unsaved typing
+  // The page reads the saved text once, when a post opens (the effect above).
+  // From then on the drafts are the truth: a save response or a refetch never
+  // writes over what is being typed. Only the thread's membership follows the
+  // post: a new reply gets a draft seeded from its saved text, a removed one
+  // loses its draft.
+  // use-effect-audit: ignore seeds the draft of a thread post that was added and drops removed ones
   useEffect(() => {
     if (!post || lastPostIdRef.current !== post.id) {
       return;
     }
 
     const children = post.children || [];
-    const adoptedDescriptions = new Map<string, string>();
 
-    [post, ...children].forEach((p) => {
-      const desc = p.description ?? '';
-      if (desc !== seenDescriptionsRef.current.get(p.id)) {
-        seenDescriptionsRef.current.set(p.id, desc);
-        if (
-          currentDescriptionsRef.current.get(p.id) ===
-          lastSavedDescriptionsRef.current.get(p.id)
-        ) {
-          lastSavedDescriptionsRef.current.set(p.id, desc);
-          currentDescriptionsRef.current.set(p.id, desc);
-          adoptedDescriptions.set(p.id, desc);
-        }
-      }
-
-      const lbl = p.label ?? '';
-      if (lbl !== seenLabelsRef.current.get(p.id)) {
-        seenLabelsRef.current.set(p.id, lbl);
-        if (
-          currentLabelsRef.current.get(p.id) ===
-          lastSavedLabelsRef.current.get(p.id)
-        ) {
-          lastSavedLabelsRef.current.set(p.id, lbl);
-          currentLabelsRef.current.set(p.id, lbl);
-          if (p.id === post.id) {
-            setLabelDraft(lbl);
-          }
-        }
-      }
-    });
-
-    const adoptedParent = adoptedDescriptions.get(post.id);
-    if (adoptedParent !== undefined) {
-      setDescriptionDraft(adoptedParent);
-    }
-
-    if (children.length === 0) {
-      setChildDescriptions((prev) => (prev.size > 0 ? new Map() : prev));
-      return;
+    for (const child of children) {
+      if (currentDescriptionsRef.current.has(child.id)) continue;
+      currentDescriptionsRef.current.set(child.id, child.description ?? '');
+      lastSavedDescriptionsRef.current.set(child.id, child.description ?? '');
+      currentLabelsRef.current.set(child.id, child.label ?? '');
+      lastSavedLabelsRef.current.set(child.id, child.label ?? '');
     }
 
     setChildDescriptions((prev) => {
       const updated = new Map(prev);
       let hasChanges = false;
 
-      children.forEach((child) => {
-        const adopted = adoptedDescriptions.get(child.id);
-        if (adopted !== undefined) {
-          if (updated.get(child.id) !== adopted) {
-            updated.set(child.id, adopted);
-            hasChanges = true;
-          }
-        } else if (!updated.has(child.id)) {
+      for (const child of children) {
+        if (!updated.has(child.id)) {
           updated.set(child.id, child.description ?? '');
           hasChanges = true;
         }
-      });
+      }
 
       const childIds = new Set(children.map((c) => c.id));
       prev.forEach((_, childId) => {
@@ -280,21 +228,15 @@ export function usePostDetailDrafts({
 
         // The draft keeps whatever was typed while the request was in flight.
         // What was sent is now the saved value; the server's own copy (it may
-        // trim or normalise) is only recorded as seen, so its echo is not
-        // written back over the draft.
+        // trim or normalise) never goes back into the draft.
         if (updates.description !== undefined) {
           lastSavedDescriptionsRef.current.set(
             postIdToSave,
             updates.description,
           );
-          seenDescriptionsRef.current.set(
-            postIdToSave,
-            updatedPost.description ?? '',
-          );
         }
         if (updates.label !== undefined) {
           lastSavedLabelsRef.current.set(postIdToSave, updates.label);
-          seenLabelsRef.current.set(postIdToSave, updatedPost.label ?? '');
         }
 
         if (postIdToSave === post?.id) {
