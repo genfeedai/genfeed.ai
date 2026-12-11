@@ -45,6 +45,7 @@ import {
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { useSocketManager } from '@hooks/utils/use-socket-manager/use-socket-manager';
 import type { ContentProps } from '@props/layout/content.props';
@@ -199,7 +200,7 @@ export function usePostsList({
   );
 
   const [isGenerating, setIsGenerating] = useState(false);
-  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+  const [selectedPostId, setSelectedPostId] = useSelectedIdParam();
 
   const postsRef = useRef<IPost[]>([]);
 
@@ -462,9 +463,12 @@ export function usePostsList({
     [href, router, scope],
   );
 
-  const handleOpenPostDetail = useCallback((post: IPost) => {
-    setSelectedPostId(post.id);
-  }, []);
+  const handleOpenPostDetail = useCallback(
+    (post: IPost) => {
+      setSelectedPostId(post.id);
+    },
+    [setSelectedPostId],
+  );
 
   const handleViewIngredient = useCallback(
     (post: IPost) => {

@@ -10,6 +10,7 @@ import {
 } from '@helpers/formatting/format/format.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import type { Post } from '@models/content/post.model';
 import { logger } from '@services/core/logger.service';
 import { BrandsService } from '@services/social/brands.service';
@@ -55,7 +56,7 @@ export default function AnalyticsPlatformDetail({
   const router = useRouter();
   const { href } = useOrgUrl();
 
-  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+  const [selectedPostId, setSelectedPostId] = useSelectedIdParam();
 
   const postsQuery = useAuthedQuery({
     queryFn: async (service) => {

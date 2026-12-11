@@ -80,6 +80,20 @@ describe('IngredientTabsPosts', () => {
 
     fireEvent.click(screen.getByText('scheduled'));
     expect(screen.getByTestId('post-detail-panel')).toHaveTextContent('post-1');
+    expect(window.location.search).toBe('?selected=post-1');
+  });
+
+  it('reopens the post named in the address after a refresh', async () => {
+    window.history.replaceState(null, '', '/?selected=post-7');
+    getPostsMock.mockResolvedValue([]);
+
+    render(<IngredientTabsPosts ingredient={ingredient} />, {
+      wrapper: queryClientWrapper(),
+    });
+
+    expect(await screen.findByTestId('post-detail-panel')).toHaveTextContent(
+      'post-7',
+    );
   });
 
   it('paints the posts it already loaded straight away when you come back', async () => {

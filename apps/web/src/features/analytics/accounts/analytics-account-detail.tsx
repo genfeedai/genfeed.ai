@@ -16,6 +16,7 @@ import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { formatCompactNumberIntl } from '@helpers/formatting/format/format.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import type { TableColumn } from '@props/ui/display/table.props';
 import { AnalyticsMetricLabel } from '@ui/analytics/metric-definition/AnalyticsMetricInfo';
 import Card from '@ui/card/Card';
@@ -43,7 +44,7 @@ export default function AnalyticsAccountDetail() {
   const params = useRouteParams<{ id: string }>();
   const credentialId = params.id ?? '';
   const { triggerRefresh } = useAnalyticsContext();
-  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+  const [selectedPostId, setSelectedPostId] = useSelectedIdParam();
   const detailQuery = useAccountAnalyticsDetail(credentialId);
   const detail: IAccountAnalyticsDetail | null = detailQuery.data ?? null;
   const error = detailQuery.isError && !detail ? translate('loadError') : null;

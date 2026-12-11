@@ -1,5 +1,9 @@
 import { expect, test } from '../../fixtures/auth.fixture';
-import { assertRouteRenders, tryClick } from '../../utils/route-assertions';
+import {
+  assertRouteRenders,
+  expectNoErrorOverlay,
+  tryClick,
+} from '../../utils/route-assertions';
 
 /**
  * E2E route spec for the brand-scoped Images library. The page renders the
@@ -78,5 +82,27 @@ test.describe('Library — Images', () => {
     await expect(authenticatedPage.getByText(/upgrade to scale/i)).toHaveCount(
       0,
     );
+  });
+
+  test('the inspected image stays in the address and survives a reload', async ({
+    authenticatedPage,
+  }) => {
+    await assertRouteRenders(
+      authenticatedPage,
+      `${BRAND}/library/assets?type=image`,
+    );
+
+    const tile = authenticatedPage
+      .locator('[data-testid="ingredient-item"]')
+      .first();
+    // The tile only exists when the mocked collection renders one.
+    if ((await tile.count()) === 0) return;
+
+    await tile.click();
+    await expect(authenticatedPage).toHaveURL(/[?&]selected=/);
+
+    await authenticatedPage.reload({ waitUntil: 'domcontentloaded' });
+    await expect(authenticatedPage).toHaveURL(/[?&]selected=/);
+    await expectNoErrorOverlay(authenticatedPage);
   });
 });
