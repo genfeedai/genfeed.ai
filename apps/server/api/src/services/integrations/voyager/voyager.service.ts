@@ -61,7 +61,7 @@ interface VoyagerSubmitOptions {
   idempotencyKey?: string;
   signal?: AbortSignal;
   /** Called once the request is about to leave, so a failure after it is treated as possibly billed. */
-  onSubmissionStarted?: () => void | Promise<void>;
+  onSubmissionStarted?: () => unknown;
   /** Called with the job id as soon as Voyager accepted it, so a cancel can find it. */
   onQueued?: (jobId: string) => Promise<void> | void;
 }

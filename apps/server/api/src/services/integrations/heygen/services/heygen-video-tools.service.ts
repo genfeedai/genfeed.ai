@@ -52,7 +52,7 @@ export class HeyGenVideoToolsService {
 
   public async generateVideoAgentVideo(params: {
     apiKeyOverride?: string;
-    onProviderSubmissionStarted?: () => void | Promise<void>;
+    onProviderSubmissionStarted?: () => unknown;
     prompt: string;
   }): Promise<{ videoUrl: string }> {
     const apiKey = await this.resolveApiKey(params.apiKeyOverride);
@@ -97,7 +97,7 @@ export class HeyGenVideoToolsService {
   public async translateVideo(params: {
     apiKeyOverride?: string;
     languages: readonly string[];
-    onProviderSubmissionStarted?: () => void | Promise<void>;
+    onProviderSubmissionStarted?: () => unknown;
     videoUrl: string;
   }): Promise<{ outputs: HeyGenTranslatedVideo[] }> {
     const apiKey = await this.resolveApiKey(params.apiKeyOverride);

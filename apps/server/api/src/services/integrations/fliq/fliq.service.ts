@@ -53,7 +53,7 @@ export class FliqService {
   async generateVideo(
     model: string,
     input: Record<string, unknown>,
-    onStarted?: () => void | Promise<void>,
+    onStarted?: () => unknown,
     signal?: AbortSignal,
   ): Promise<string> {
     const apiKey = this.config.get<string>('FLIQ_API_KEY');
@@ -124,7 +124,7 @@ export class FliqService {
   async generateImage(
     model: string,
     input: Record<string, unknown>,
-    onStarted?: () => void | Promise<void>,
+    onStarted?: () => unknown,
     signal?: AbortSignal,
   ): Promise<string> {
     const apiKey = this.config.get<string>('FLIQ_API_KEY');

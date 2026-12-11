@@ -855,7 +855,7 @@ export class HeyGenService {
     aspectRatio?: string;
     duration?: number;
     imageUrls?: readonly string[];
-    onProviderSubmissionStarted?: () => void | Promise<void>;
+    onProviderSubmissionStarted?: () => unknown;
     prompt: string;
     resolution?: string;
     seed?: number;
@@ -902,7 +902,7 @@ export class HeyGenService {
   private async submitModelVideo(
     apiKey: string,
     body: HeyGenVideoCreateBody,
-    onProviderSubmissionStarted?: () => void | Promise<void>,
+    onProviderSubmissionStarted?: () => unknown,
   ): Promise<string> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     try {

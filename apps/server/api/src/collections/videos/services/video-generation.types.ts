@@ -19,7 +19,7 @@ export interface DispatchVideoGenerationParams {
   isRoutedOffer?: boolean;
   abortSignal?: AbortSignal;
   preparedFalDispatch?: PreparedFalVideoDispatch;
-  onProviderSubmissionStarted?: () => void | Promise<void>;
+  onProviderSubmissionStarted?: () => unknown;
   /**
    * The provider queued the job but has not finished it. Stores a reference a
    * later cancel can use, without marking the output accepted.

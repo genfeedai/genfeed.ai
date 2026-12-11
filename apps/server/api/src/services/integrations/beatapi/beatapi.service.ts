@@ -43,7 +43,7 @@ export class BeatApiService {
   async generateVideo(
     model: string,
     input: Record<string, unknown>,
-    onStarted?: () => void | Promise<void>,
+    onStarted?: () => unknown,
     signal?: AbortSignal,
     idempotencyKey?: string,
     onQueued?: (taskId: string) => Promise<void> | void,

@@ -97,7 +97,7 @@ export class FalService {
     modelId: string,
     input: Record<string, unknown>,
     apiKeyOverride?: string,
-    onProviderSubmissionStarted?: () => void | Promise<void>,
+    onProviderSubmissionStarted?: () => unknown,
     onRequestEnqueued?: FalRequestEnqueued,
   ): Promise<FalImageResult> {
     this.loggerService.log(`${this.logContext} generateImage started`, {
@@ -171,7 +171,7 @@ export class FalService {
     modelId: string,
     input: Record<string, unknown>,
     apiKeyOverride?: string,
-    onProviderSubmissionStarted?: () => void | Promise<void>,
+    onProviderSubmissionStarted?: () => unknown,
     onRequestEnqueued?: FalRequestEnqueued,
   ): Promise<FalVideoResult> {
     this.loggerService.log(`${this.logContext} generateVideo started`, {
@@ -336,7 +336,7 @@ export class FalService {
     modelId: string,
     input: Record<string, unknown>,
     apiKey: string,
-    onProviderSubmissionStarted?: () => void | Promise<void>,
+    onProviderSubmissionStarted?: () => unknown,
   ): Promise<Record<string, unknown>> {
     await onProviderSubmissionStarted?.();
     const submitRes = await firstValueFrom(

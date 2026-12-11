@@ -85,7 +85,7 @@ export class KlingAIService {
     prompt: string,
     options?: { model: string; width: number; height: number },
     credentialsOverride?: { apiKey: string; apiSecret: string },
-    onProviderSubmissionStarted?: () => void | Promise<void>,
+    onProviderSubmissionStarted?: () => unknown,
   ) {
     return this.enqueue(() =>
       this.generateTextToVideo(
@@ -169,7 +169,7 @@ export class KlingAIService {
     prompt: string,
     options?: { model: string; width: number; height: number },
     credentialsOverride?: { apiKey: string; apiSecret: string },
-    onProviderSubmissionStarted?: () => void | Promise<void>,
+    onProviderSubmissionStarted?: () => unknown,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 

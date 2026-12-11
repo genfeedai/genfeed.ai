@@ -238,7 +238,7 @@ export class ReplicateService {
     input: Record<string, unknown>,
     apiKeyOverride?: string,
     workflowContinuationId?: string,
-    onProviderSubmissionStarted?: () => void | Promise<void>,
+    onProviderSubmissionStarted?: () => unknown,
     isCompletionWebhookEnabled = true,
   ): Promise<string> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -440,7 +440,7 @@ export class ReplicateService {
     version: string,
     input: Record<string, unknown>,
     apiKeyOverride?: string,
-    onProviderSubmissionStarted?: () => void | Promise<void>,
+    onProviderSubmissionStarted?: () => unknown,
     isCompletionWebhookEnabled = true,
   ): Promise<string> {
     return isCompletionWebhookEnabled
@@ -465,7 +465,7 @@ export class ReplicateService {
     version: string,
     input: Record<string, unknown>,
     apiKeyOverride?: string,
-    onProviderSubmissionStarted?: () => void | Promise<void>,
+    onProviderSubmissionStarted?: () => unknown,
     isCompletionWebhookEnabled = true,
   ): Promise<string> {
     if (!isCompletionWebhookEnabled)
