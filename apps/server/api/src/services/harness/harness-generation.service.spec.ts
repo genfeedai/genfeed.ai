@@ -32,7 +32,12 @@ import type {
 import type { ResolvedRuntimeSkill } from '@genfeedai/contracts/interfaces/ai';
 import type { LearningGenerationReceipt } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import type { ContentHarnessBrief } from '@genfeedai/harness';
-import { learningContribution } from '@genfeedai/harness';
+import {
+  INSTAGRAM_PLATFORM_HARNESS_PACK,
+  LINKEDIN_PLATFORM_HARNESS_PACK,
+  learningContribution,
+  TIKTOK_PLATFORM_HARNESS_PACK,
+} from '@genfeedai/harness';
 import { buildBrandKitDraftFromManualInput } from '@genfeedai/helpers';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -979,6 +984,45 @@ function hit(
   };
 }
 describe('HarnessGenerationService#resolveSnapshotBrief', () => {
+  it.each([
+    ['instagram', INSTAGRAM_PLATFORM_HARNESS_PACK],
+    ['linkedin', LINKEDIN_PLATFORM_HARNESS_PACK],
+    ['tiktok', TIKTOK_PLATFORM_HARNESS_PACK],
+  ] as const)(
+    'applies the %s platform pack, which marks its rules',
+    async (platform, pack) => {
+      const { service, packs, formatter } = snapshotService();
+      const input = generationInput();
+      input.platform = platform;
+      const contribution = await pack.contribute?.({
+        intent: { contentType: 'post', objective: 'engagement', platform },
+      });
+      expect(contribution?.ruleMarks?.length).toBeGreaterThan(0);
+      packs.composeBriefLayers.mockResolvedValue([
+        [{ id: pack.id, version: pack.version }, contribution ?? {}],
+      ]);
+
+      const result = await service.resolveSnapshotBrief(
+        input,
+        snapshot(),
+        [],
+        [],
+        formatter,
+        baselineLearning(),
+        {},
+        snapshotInitiatingActor(input),
+      );
+
+      expect(result.status).toBe('resolved');
+      expect(result.layers.find((layer) => layer.id === pack.id)).toMatchObject(
+        {
+          kind: 'pack',
+          status: 'applied',
+        },
+      );
+    },
+  );
+
   it('consumes historical A without mutable Brand lookup and composes packs without duplicate profile or learning', async () => {
     const { service, packs, profile, brand, formatter } = snapshotService();
     profile.resolveContributionForBrand.mockResolvedValue({
