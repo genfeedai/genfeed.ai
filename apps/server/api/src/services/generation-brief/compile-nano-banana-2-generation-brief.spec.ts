@@ -173,7 +173,7 @@ describe('compileNanoBanana2GenerationBrief', () => {
     ]);
     expect(result.dispatch.prompt).not.toContain('asset_');
     expect(result.evidence.appliedFields).toContain('references.roles');
-    expect(result.evidence.compilerVersion).toBe(2);
+    expect(result.evidence.compilerVersion).toBe(3);
   });
 
   it('lets a product reference take the last slot ahead of a style reference', () => {
@@ -211,6 +211,28 @@ describe('compileNanoBanana2GenerationBrief', () => {
     });
 
     expect(brief).toEqual(original);
+  });
+
+  it.each([
+    NANO_BANANA_PRO_MODEL_KEY,
+    NANO_BANANA_2_MODEL_KEY,
+    NANO_BANANA_2_1_MODEL_KEY,
+    NANO_BANANA_2_LITE_MODEL_KEY,
+    NANO_BANANA_3_MODEL_KEY,
+  ])('dispatches the requested aspect ratio to %s', (modelKey) => {
+    // Without aspect_ratio in the dispatch the provider picks its own ratio, so
+    // a 1:1 request came back 3:4 or 16:9 (issue #12746).
+    const brief = imageGenerationBriefSchema.parse({
+      fidelityMode: 'off',
+      intent: { objective: 'a sunset over the ocean' },
+      mediaKind: 'image',
+      output: { aspectRatio: '1:1', height: 1024, width: 1024 },
+      version: 1,
+    });
+
+    const { dispatch } = compileNanoBanana2GenerationBrief({ brief, modelKey });
+
+    expect(dispatch.aspect_ratio).toBe('1:1');
   });
 
   it('compiles Nano Banana 2, 2.1, and 2 Lite from their own profiles and dispatches the default resolution tier of the ones that have one', () => {

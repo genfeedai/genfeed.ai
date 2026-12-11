@@ -10,6 +10,7 @@ import { isOpenRouterTextModel } from '@api/services/integrations/openrouter/ope
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { toReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { resolvePredictionTarget } from '@api/services/integrations/replicate/helpers/replicate-prediction-target.util';
+import { createPredictionRetryingThrottle } from '@api/services/integrations/replicate/helpers/replicate-throttle-retry.util';
 import {
   canReceiveProviderWebhooks,
   isCloudDeployment,
@@ -261,14 +262,18 @@ export class ReplicateService {
           : this.resolveCompletionWebhookUrl(workflowContinuationId);
 
       await onProviderSubmissionStarted?.();
-      const res = await client.predictions.create({
-        input,
-        ...target,
-        ...(webhookUrl && {
-          webhook: webhookUrl,
-          webhook_events_filter: ['completed'],
-        }),
-      });
+      const res = await createPredictionRetryingThrottle(
+        client,
+        this.loggerService,
+        {
+          input,
+          ...target,
+          ...(webhookUrl && {
+            webhook: webhookUrl,
+            webhook_events_filter: ['completed'],
+          }),
+        },
+      );
 
       return res.id;
     } catch (error: unknown) {

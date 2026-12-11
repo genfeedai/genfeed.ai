@@ -1,6 +1,9 @@
 import { BaseReplicateBuilder } from '@api/services/prompt-builder/builders/replicate/base-replicate.builder';
 import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/replicate/flux-2-klein.builder';
-import { buildFlux3ImageInput } from '@api/services/prompt-builder/builders/replicate/flux-3-image.builder';
+import {
+  buildFlux3ImageInput,
+  deriveFlux3AspectRatio,
+} from '@api/services/prompt-builder/builders/replicate/flux-3-image.builder';
 import type { PromptBuilderParams } from '@api/services/prompt-builder/interfaces/prompt-builder-params.interface';
 import type {
   Flux2DevInput,
@@ -141,7 +144,8 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
           promptText,
           params.references,
           params.resolution ?? '1k',
-          params.aspectRatio ?? 'auto',
+          params.aspectRatio ??
+            deriveFlux3AspectRatio(params.width, params.height),
         );
       // Google Imagen
       case MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3:

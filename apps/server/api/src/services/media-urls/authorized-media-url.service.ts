@@ -6,6 +6,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   hasMediaRecordAccess,
   isMediaScopeMember,
+  isPendingMediaSource,
   MEDIA_DELIVERY_POLICY_VERSION,
   MEDIA_DELIVERY_SOURCE_SELECT,
   mediaSourceIdentity,
@@ -16,11 +17,7 @@ import { createTenantTtlCache } from '@api/services/media-urls/media-signing-cac
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
-import {
-  IngredientStatus,
-  PersonaAvailabilityMode,
-  PostVisibility,
-} from '@genfeedai/contracts';
+import { PersonaAvailabilityMode, PostVisibility } from '@genfeedai/contracts';
 import type {
   MediaAssetProjection,
   MediaDeliveryGrant,
@@ -837,7 +834,7 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     if (source.storageExpiredAt) {
       return this.unavailable(source.id, 'preview', 'FAILED');
     }
-    if (!source.s3Key && source.status === IngredientStatus.PROCESSING) {
+    if (isPendingMediaSource(source)) {
       return this.unavailable(source.id, 'preview', 'PENDING');
     }
     return this.withThumbnailGrant(

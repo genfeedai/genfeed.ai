@@ -558,6 +558,50 @@ describe('VideoGenerationExecutionService', () => {
     ).toHaveBeenCalledTimes(1);
   });
 
+  it('does not tell the caller that no credits were charged when an earlier output was accepted', async () => {
+    const { service, providerDispatchService, sharedService } = createHarness();
+    providerDispatchService.dispatch
+      .mockResolvedValueOnce({
+        completion: 'polling',
+        externalId: 'ext-first',
+        provider: 'replicate',
+      })
+      .mockRejectedValueOnce(
+        new ReplicateProviderError(
+          AgentFailureReason.RATE_LIMITED,
+          'Replicate throttled the request',
+          { isRetryable: true, statusCode: 429 },
+        ),
+      );
+    sharedService.createMediaDocuments.mockResolvedValue({
+      ingredientData: { id: 'ingredient-2' },
+      metadataData: { id: 'metadata-2' },
+    });
+
+    const error = await service
+      .execute(
+        buildContext({
+          createVideoDto: { outputs: 2 } as never,
+          pendingIngredientIds: ['ingredient-1'],
+          request: {
+            creditsConfig: {
+              amount: 6,
+              settlement: 'completion',
+              reservationId: 'pool-1',
+            },
+          } as never,
+        }),
+      )
+      .catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(HttpException);
+    const detail = (error as HttpException).getResponse() as { detail: string };
+    expect(detail.detail).toContain(
+      'No credits were charged for the refused output.',
+    );
+    expect(detail.detail).toContain('The 1 accepted output is still rendering');
+  });
+
   it('funds every sequential dispatch before the provider accepts it', async () => {
     const {
       service,

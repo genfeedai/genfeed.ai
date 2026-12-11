@@ -153,6 +153,33 @@ describe('ReplicateImageBuilder', () => {
   });
 
   describe('buildPrompt - dedicated models', () => {
+    it('should derive the FLUX.3 aspect ratio from square dimensions instead of auto', () => {
+      const result = buildImagePrompt(
+        MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE,
+        createParams({ height: 1024, width: 1024 }),
+        'A square image',
+      );
+
+      expect(result).toMatchObject({ aspect_ratio: '1:1' });
+    });
+
+    it('should keep FLUX.3 on auto without dimensions and prefer an explicit aspect ratio', () => {
+      expect(
+        buildImagePrompt(
+          MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE,
+          createParams({}),
+          'No size',
+        ),
+      ).toMatchObject({ aspect_ratio: 'auto' });
+      expect(
+        buildImagePrompt(
+          MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE,
+          createParams({ aspectRatio: '4:5', height: 1024, width: 1024 }),
+          'Explicit',
+        ),
+      ).toMatchObject({ aspect_ratio: '4:5' });
+    });
+
     it('should build Nano Banana 2 Lite without unsupported resolution fields', () => {
       const references = Array.from(
         { length: 16 },

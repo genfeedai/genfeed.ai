@@ -1401,7 +1401,8 @@ describe('WorkflowEngineAdapterService', () => {
       expect(replicateService.runModel).toHaveBeenCalledWith(
         'google/nano-banana-3',
         expect.objectContaining({
-          image: 'https://example.com/source-room.jpg',
+          // Nano Banana models take the reference as `image_input` (#12712).
+          image_input: ['https://example.com/source-room.jpg'],
           prompt: expect.stringContaining('bedroom'),
           strength: 0.32,
         }),

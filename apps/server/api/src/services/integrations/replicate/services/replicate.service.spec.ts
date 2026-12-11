@@ -313,6 +313,59 @@ describe('ReplicateService', () => {
       expect(loggerService.error).toHaveBeenCalled();
     });
 
+    describe('throttled requests', () => {
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('retries a 429 with backoff and returns the prediction once Replicate accepts it', async () => {
+        vi.useFakeTimers();
+        const { service } = createHarness();
+        const throttled = { message: 'Throttled', response: { status: 429 } };
+        predictionsCreate
+          .mockRejectedValueOnce(throttled)
+          .mockRejectedValueOnce(throttled);
+
+        const result = service.runModel('owner/model', { prompt: 'hi' });
+        await vi.advanceTimersByTimeAsync(3_000);
+
+        await expect(result).resolves.toBe('pred-1');
+        expect(predictionsCreate).toHaveBeenCalledTimes(3);
+      });
+
+      it('honours Retry-After and gives up with the retryable error after the last retry', async () => {
+        vi.useFakeTimers();
+        const { service } = createHarness();
+        predictionsCreate.mockRejectedValue({
+          message: 'Throttled',
+          response: { headers: { 'retry-after': '3' }, status: 429 },
+        });
+
+        const failure = service
+          .runModel('owner/model', {})
+          .catch((error: unknown) => error);
+        await vi.advanceTimersByTimeAsync(9_000);
+
+        const error = await failure;
+        expect(error).toBeInstanceOf(ReplicateProviderError);
+        expect((error as ReplicateProviderError).isRetryable).toBe(true);
+        expect(predictionsCreate).toHaveBeenCalledTimes(4);
+      });
+
+      it('does not retry a 402', async () => {
+        const { service } = createHarness();
+        predictionsCreate.mockRejectedValueOnce({
+          message: 'Insufficient credit',
+          response: { status: 402 },
+        });
+
+        await expect(
+          service.runModel('owner/model', {}),
+        ).rejects.toBeInstanceOf(ReplicateProviderError);
+        expect(predictionsCreate).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('maps a 402 response to a non-retryable insufficient-credit error', async () => {
       const { loggerService, service } = createHarness();
       predictionsCreate.mockRejectedValueOnce({

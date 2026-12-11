@@ -1126,6 +1126,45 @@ describe('AuthorizedMediaUrlService signing metadata cache', () => {
     expect(prisma.ingredient.findMany).toHaveBeenCalledTimes(2);
   });
 
+  it('reports PENDING, not FAILED, for a PROCESSING ingredient whose key is not a stored object key yet', async () => {
+    const { service, prisma, logger } = await setup();
+    const id = testId('ingredient', 59);
+    prisma.ingredient.findMany.mockImplementationOnce(
+      async (
+        query: NonNullable<
+          Parameters<PrismaService['ingredient']['findMany']>[0]
+        >,
+      ) => {
+        const selectedFields = new Set(Object.keys(query.select ?? {}));
+        const row = {
+          ...source,
+          category: 'VIDEO',
+          id,
+          s3Key: 'https://provider.example/tmp/render.mp4',
+          status: 'PROCESSING',
+        };
+        return [
+          Object.fromEntries(
+            Object.entries(row).filter(([field]) => selectedFields.has(field)),
+          ),
+        ];
+      },
+    );
+
+    const [projection] = await service.projectIngredients(scope, [id]);
+
+    expect(projection.grant).toEqual({
+      expiresAt: null,
+      id,
+      purpose: 'preview',
+      state: 'PENDING',
+      url: null,
+    });
+    expect(
+      logger.warn.mock.calls.filter(([, meta]) => meta?.id === id),
+    ).toEqual([]);
+  });
+
   it('reports PENDING (not FAILED) for PROCESSING or PENDING ingredients without a stored key yet, and transitions to READY once stored', async () => {
     const { service, prisma, logger } = await setup();
     const processingId = testId('ingredient', 57);
