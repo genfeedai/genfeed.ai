@@ -21,6 +21,7 @@ import {
   downloadLinkedInMedia,
   type LinkedInMediaSource,
 } from '@api/services/integrations/linkedin/services/linkedin-media-download.util';
+import { buildLinkedInAuthScopes } from '@api/services/integrations/linkedin/utils/linkedin-auth-scopes.util';
 import { toHttpServiceParams } from '@api/services/integrations/linkedin/utils/linkedin-http-params.util';
 import { getSafeLinkedInOAuthErrorLog } from '@api/services/integrations/linkedin/utils/linkedin-oauth-error.util';
 import { disconnectAfterRejectedLinkedInRefresh } from '@api/services/integrations/linkedin/utils/linkedin-refresh-disconnect.util';
@@ -200,7 +201,13 @@ export class LinkedInService {
     });
   }
 
-  public generateAuthUrl(state: string): string {
+  /** `isMemberAnalyticsRequested` also asks for the post statistics scope. */
+  public generateAuthUrl(
+    state: string,
+    {
+      isMemberAnalyticsRequested,
+    }: { isMemberAnalyticsRequested?: boolean } = {},
+  ): string {
     const clientId = this.configService.get('LINKEDIN_CLIENT_ID');
     const redirectUri = this.configService.get('LINKEDIN_REDIRECT_URI');
 
@@ -221,7 +228,7 @@ export class LinkedInService {
     }
 
     return this.authClient.generateMemberAuthorizationUrl(
-      ['openid', 'profile', 'email', 'w_member_social'],
+      buildLinkedInAuthScopes(isMemberAnalyticsRequested),
       state,
     );
   }

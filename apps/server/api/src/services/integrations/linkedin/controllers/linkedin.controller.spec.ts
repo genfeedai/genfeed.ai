@@ -135,6 +135,33 @@ describe('LinkedInController', () => {
       );
       expect(mockLinkedInService.generateAuthUrl).toHaveBeenCalledWith(
         'opaque-oauth-state',
+        { isMemberAnalyticsRequested: undefined },
+      );
+    });
+
+    it('asks for the member analytics permission only when the caller opts in', async () => {
+      mockBrandsService.findOne.mockResolvedValue({
+        id: brandId,
+        organizationId: orgId,
+        userId,
+      });
+      mockCredentialsService.beginOAuthForBrand.mockResolvedValue({
+        credential: { id: 'credential-id' },
+        state: 'opaque-oauth-state',
+      });
+      mockLinkedInService.generateAuthUrl.mockReturnValue(
+        'https://linkedin.com/oauth/authorize?...',
+      );
+
+      await controller.connect(
+        mockRequest,
+        mockUser as unknown as import('@api/auth/interfaces/authenticated-user.interface').AuthenticatedUser,
+        { brandId, isMemberAnalyticsRequested: true },
+      );
+
+      expect(mockLinkedInService.generateAuthUrl).toHaveBeenCalledWith(
+        'opaque-oauth-state',
+        { isMemberAnalyticsRequested: true },
       );
     });
 

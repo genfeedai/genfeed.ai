@@ -258,6 +258,52 @@ export function mapInstagramPostMetrics(
   };
 }
 
+export interface LinkedInPostMetrics {
+  learningMetrics?: LearningMetrics;
+  isPinned?: boolean | null;
+  isPromoted?: boolean | null;
+  views: number;
+  likes: number;
+  comments: number;
+  shares?: number;
+  saves?: number;
+  impressions?: number;
+  clicks?: number;
+  engagementRate?: number;
+  reach?: number;
+  /** Set when LinkedIn's member statistics were tried; `isAvailable: false` marks them unavailable. */
+  memberStatistics?: { isAvailable: boolean; reason?: string };
+  mediaType?: 'text' | 'image' | 'video' | 'article' | 'document' | 'mixed';
+}
+
+export function mapLinkedInPostMetrics(
+  analytics: LinkedInPostMetrics,
+): UpdateTodayAnalyticsMetrics {
+  return {
+    learningMetrics: analytics.learningMetrics,
+    clicks: analytics.clicks ?? null,
+    impressions: analytics.impressions ?? null,
+    metricAvailability: {
+      clicks: analytics.clicks == null ? 'unavailable' : 'observed',
+      impressions: analytics.impressions == null ? 'unavailable' : 'observed',
+      reach: analytics.reach == null ? 'unavailable' : 'observed',
+      saves: analytics.saves == null ? 'unavailable' : 'observed',
+      views: 'observed',
+      // A profile without the permission reads "not available", not as a post
+      // nobody saw.
+      ...(analytics.memberStatistics?.isAvailable === false
+        ? { memberStatistics: 'unavailable' }
+        : {}),
+    },
+    reach: analytics.reach ?? null,
+    totalComments: analytics.comments,
+    totalLikes: analytics.likes,
+    totalSaves: analytics.saves || 0,
+    totalShares: analytics.shares || 0,
+    totalViews: analytics.views,
+  };
+}
+
 /** Daily rows exclude the separate immutable learning and breakout evidence payloads. */
 export function mapDailyPostMetrics(
   metrics: UpdateTodayAnalyticsMetrics,
