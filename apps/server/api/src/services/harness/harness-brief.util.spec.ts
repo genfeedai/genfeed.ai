@@ -1,6 +1,7 @@
 import {
   buildHarnessInput,
   formatHarnessBrief,
+  formatHarnessBriefWithinBudget,
 } from '@api/services/harness/harness-brief.util';
 import { createDefaultBrandPublishPolicy } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
 import type { IBrandOsRevision } from '@genfeedai/contracts/interfaces';
@@ -343,5 +344,61 @@ describe('buildHarnessInput approved Brand OS Policy (#7339)', () => {
       );
       expect(JSON.stringify(control.identityContribution)).toContain('#abcdef');
     }
+  });
+});
+
+describe('formatHarnessBriefWithinBudget', () => {
+  const example = (kind: 'anti_example' | 'brand_example', n: number) => ({
+    content: `${kind} line ${n} `.padEnd(200, 'x'),
+    id: `${kind}-${n}`,
+    kind,
+    source: 'genfeed.ai harness',
+  });
+  const long = (extra: ContentHarnessBrief['sources']) => ({
+    ...brief(extra),
+    guardrails: ['Stay within 2200 characters.'],
+    systemDirectives: ['Write as Acme.'],
+  });
+
+  it('returns the full text when it already fits', () => {
+    const value = long([example('brand_example', 1)]);
+    expect(formatHarnessBriefWithinBudget(value, 10_000)).toBe(
+      formatHarnessBrief(value),
+    );
+  });
+
+  it('drops reference sections from the end until the brief fits, keeping the rules', () => {
+    const value = long([
+      ...Array.from({ length: 4 }, (_, i) => example('anti_example', i)),
+      ...Array.from({ length: 4 }, (_, i) => example('brand_example', i)),
+    ]);
+    const full = formatHarnessBrief(value);
+    const limit = full.length - 100;
+
+    const text = formatHarnessBriefWithinBudget(value, limit);
+
+    expect(text.length).toBeLessThanOrEqual(limit);
+    expect(text).not.toContain('REFERENCE SIGNALS');
+    expect(text).toContain('AVOID');
+    expect(text).toContain('SYSTEM DIRECTIVES:');
+    expect(text).toContain('GUARDRAILS:');
+  });
+
+  it('returns the full brief when the directives and Brand Truth alone overfill the limit, so the caller can refuse it', () => {
+    const value = {
+      ...long([
+        cited('BRAND_TRUTH', 'Pricing is $19.'),
+        example('brand_example', 1),
+      ]),
+    };
+
+    const text = formatHarnessBriefWithinBudget(value, 20);
+
+    expect(text).toBe(formatHarnessBrief(value));
+    expect(text.length).toBeGreaterThan(20);
+  });
+
+  it('returns an empty string for no brief', () => {
+    expect(formatHarnessBriefWithinBudget(null, 6000)).toBe('');
   });
 });

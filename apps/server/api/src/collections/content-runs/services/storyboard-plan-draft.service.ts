@@ -70,9 +70,11 @@ export class StoryboardPlanDraftService {
 
   /**
    * The composed harness brief (org directive, brand voice, guardrails,
-   * criteria, examples) the plan is written against. A plan is never drafted
-   * without it: a missing, empty or over-budget brief is a retryable 503
-   * before any model call, and a brand access refusal passes through.
+   * criteria, examples) the plan is written against. Reference sections
+   * (style references, research, avoid examples, signals) are dropped to fit
+   * the budget. A plan is never drafted without the brief: a missing, empty or
+   * still over-budget brief is a retryable 503 before any model call, and a
+   * brand access refusal passes through.
    */
   private async resolveHarnessBrief(
     request: StoryboardDraftActor & { brief: string },
@@ -87,7 +89,9 @@ export class StoryboardPlanDraftService {
       topic: request.brief,
       userId: request.userId,
     });
-    const formattedBrief = this.harness.formatBrief(brief).trim();
+    const formattedBrief = this.harness
+      .formatBriefWithinBudget(brief, BRAND_CONTEXT_CHARACTER_BUDGET)
+      .trim();
     if (
       !brief ||
       !formattedBrief ||

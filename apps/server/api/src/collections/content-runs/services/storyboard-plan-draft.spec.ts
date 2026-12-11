@@ -356,8 +356,9 @@ describe('StoryboardPlanDraftService', () => {
     const warn = vi.fn();
     const resolveTextBrief = vi.fn(async () => brief.brief);
     const formatBrief = vi.fn(() => brief.formatted);
+    const formatBriefWithinBudget = vi.fn(() => brief.formatted);
     const service = new StoryboardPlanDraftService(
-      { formatBrief, resolveTextBrief } as never,
+      { formatBrief, formatBriefWithinBudget, resolveTextBrief } as never,
       { chatCompletion } as never,
       { error, warn } as never,
     );
@@ -366,6 +367,7 @@ describe('StoryboardPlanDraftService', () => {
       chatCompletion,
       error,
       formatBrief,
+      formatBriefWithinBudget,
       resolveTextBrief,
       warn,
     };

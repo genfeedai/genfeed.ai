@@ -234,6 +234,41 @@ describe('HarnessGenerationService#resolveTextBrief', () => {
   });
 });
 
+describe('HarnessGenerationService#formatBriefWithinBudget', () => {
+  const brief = (signals: number): ContentHarnessBrief => ({
+    ...EMPTY_BRIEF,
+    guardrails: ['Stay within 2200 characters.'],
+    sources: Array.from({ length: signals }, (_, i) => ({
+      content: `Signal ${i} `.padEnd(300, 'x'),
+      id: `signal-${i}`,
+      kind: 'brand_example' as const,
+      source: 'genfeed.ai harness',
+    })),
+    systemDirectives: ['Write as Acme.'],
+  });
+
+  it('drops reference signals to fit the budget and keeps the rules', () => {
+    const { service } = createService();
+    const long = brief(8);
+    expect(service.formatBrief(long).length).toBeGreaterThan(1000);
+
+    const fitted = service.formatBriefWithinBudget(long, 1000);
+
+    expect(fitted.length).toBeLessThanOrEqual(1000);
+    expect(fitted).toContain('SYSTEM DIRECTIVES:');
+    expect(fitted).toContain('GUARDRAILS:');
+    expect(fitted).not.toContain('REFERENCE SIGNALS');
+  });
+
+  it('leaves a brief that already fits unchanged', () => {
+    const { service } = createService();
+    const short = brief(1);
+    expect(service.formatBriefWithinBudget(short, 6000)).toBe(
+      service.formatBrief(short),
+    );
+  });
+});
+
 describe('HarnessGenerationService#resolveBrief', () => {
   it('returns null when brandId is missing', async () => {
     const { service, contentHarnessService } = createService();
