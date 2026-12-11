@@ -1,7 +1,10 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { EVENT_PAGES } from '@genfeedai/contracts/constants';
+import {
+  EVENT_PAGES,
+  type EventPageConfig,
+} from '@genfeedai/contracts/constants';
 import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
 import { fillCopy } from '@website-src/i18n/copy/christmas';
@@ -16,6 +19,7 @@ import {
 import ChristmasLegalLinks from './christmas-legal-links';
 import ChristmasPageViewed from './christmas-page-viewed';
 import { createPollStore, usePollSnapshot } from './christmas-poll-store';
+import ChristmasPurchaseTracked from './christmas-purchase-tracked';
 import ChristmasResendDialog from './christmas-resend-dialog';
 import ChristmasReveal from './christmas-reveal';
 
@@ -23,6 +27,8 @@ const POLL_MS = 3000;
 const MAX_POLLS = 100;
 
 export interface ChristmasThanksProps {
+  /** The prices the API served, so the reported value is what the buyer paid. */
+  config: EventPageConfig;
   copy: ChristmasCopy;
   locale: MarketingLocale;
   sessionId?: string;
@@ -34,6 +40,7 @@ export interface ChristmasThanksProps {
  * to the address that paid, never shown here.
  */
 export default function ChristmasThanks({
+  config,
   copy,
   locale,
   sessionId,
@@ -66,6 +73,13 @@ export default function ChristmasThanks({
   return (
     <div className="container mx-auto max-w-2xl px-6 pb-16 pt-4">
       <ChristmasPageViewed surface="thanks" />
+      {session && !isFailed && photos.length > 0 ? (
+        <ChristmasPurchaseTracked
+          config={config}
+          locale={locale}
+          photoCount={photos.length}
+        />
+      ) : null}
       {isUnknown ? (
         <>
           <h1 className="text-4xl font-semibold leading-tight tracking-[-0.02em]">

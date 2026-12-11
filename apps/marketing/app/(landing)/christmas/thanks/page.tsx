@@ -1,3 +1,4 @@
+import { fetchEventConfig } from '@web-components/christmas/christmas-api';
 import { buildPrivateChristmasMetadata } from '@web-components/christmas/christmas-page-data';
 import ChristmasPageFrame from '@web-components/christmas/christmas-page-frame';
 import ChristmasThanks from '@web-components/christmas/christmas-thanks';
@@ -18,6 +19,7 @@ export default async function ChristmasThanksPage({
   searchParams,
 }: ChristmasThanksPageProps) {
   const { session_id: sessionId } = await searchParams;
+  const config = await fetchEventConfig('christmas');
 
   return (
     <ChristmasPageFrame
@@ -25,7 +27,12 @@ export default async function ChristmasThanksPage({
       isStandalone
       surface="thanks"
     >
-      <ChristmasThanks copy={copy} locale="en" sessionId={sessionId} />
+      <ChristmasThanks
+        config={config}
+        copy={copy}
+        locale="en"
+        sessionId={sessionId}
+      />
     </ChristmasPageFrame>
   );
 }

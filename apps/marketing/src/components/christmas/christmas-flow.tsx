@@ -45,6 +45,7 @@ import {
   PHOTO_TYPES,
   packPrice,
   packsFor,
+  packValue,
 } from './christmas-format';
 import ChristmasLookPicker from './christmas-look-picker';
 import ChristmasPackPicker from './christmas-pack-picker';
@@ -186,6 +187,7 @@ export function ChristmasFlowProvider({
         throw new Error('Checkout URL missing');
       }
       trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_CHECKOUT_STARTED, {
+        ...packValue(config, photos, locale),
         lookCount: selected.length,
         photos,
         surface: 'flow',
