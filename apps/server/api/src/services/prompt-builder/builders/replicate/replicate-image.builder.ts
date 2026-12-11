@@ -1,10 +1,10 @@
-import { concreteResolutionChoices } from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
 import { BaseReplicateBuilder } from '@api/services/prompt-builder/builders/replicate/base-replicate.builder';
 import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/replicate/flux-2-klein.builder';
 import {
   buildFlux3ImageInput,
   deriveFlux3AspectRatio,
 } from '@api/services/prompt-builder/builders/replicate/flux-3-image.builder';
+import { resolveGenericResolution } from '@api/services/prompt-builder/builders/replicate/generic-resolution.util';
 import { applyNanoBananaTransparentBackground } from '@api/services/prompt-builder/builders/replicate/nano-banana-transparent-background.util';
 import type { PromptBuilderParams } from '@api/services/prompt-builder/interfaces/prompt-builder-params.interface';
 import type {
@@ -281,11 +281,8 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
       }
     }
 
-    // resolution: include when param is provided AND (no schema OR schema has it).
-    // A schema that lists sizes always gets a concrete one, because a request
-    // that omits it, or asks for `auto`, runs at a size the provider picks from
-    // the prompt and no price can be quoted for it.
-    const resolution = this.resolveGenericResolution(schema, params.resolution);
+    // A schema that lists sizes always gets a concrete one (see the util).
+    const resolution = resolveGenericResolution(schema, params.resolution);
     if (resolution) input.resolution = resolution;
 
     if (schema && schemaHasField(schema, 'quality')) {
@@ -419,35 +416,6 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
     }
 
     return input;
-  }
-
-  /**
-   * The resolution a generic image request sends. With no reviewed schema the
-   * caller's value passes through. A schema that lists sizes gets the caller's
-   * value when it names a real size, otherwise the schema default or first
-   * concrete size, so the quote and the dispatch bill the same tier.
-   */
-  private resolveGenericResolution(
-    schema: ReturnType<typeof resolveModelSchema>,
-    requested: string | undefined,
-  ): string | undefined {
-    if (!schema) return requested || undefined;
-    if (!schemaHasField(schema, 'resolution')) return undefined;
-    const choices = schema.properties.resolution?.enum;
-    if (!Array.isArray(choices) || choices.length === 0)
-      return requested || undefined;
-    const schemaDefault = schema.properties.resolution?.default;
-    const sizes = concreteResolutionChoices(
-      choices.filter((choice): choice is string => typeof choice === 'string'),
-      typeof schemaDefault === 'string' ? schemaDefault : undefined,
-    );
-    const match = requested
-      ? sizes.resolutions.find(
-          (size) => size.toLowerCase() === requested.toLowerCase(),
-        )
-      : undefined;
-    if (match) return match;
-    return sizes.defaultResolution ?? (requested || undefined);
   }
 
   /**

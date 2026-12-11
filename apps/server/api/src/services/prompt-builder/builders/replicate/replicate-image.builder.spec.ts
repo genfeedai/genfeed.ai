@@ -437,9 +437,6 @@ describe('ReplicateImageBuilder', () => {
       'sends a concrete size for %s when the schema default is auto',
       (_label, requested, expected) => {
         vi.mocked(resolveModelSchema).mockReturnValue(autoResolutionSchema);
-        vi.mocked(schemaHasField).mockImplementation(
-          (_schema, field) => field === 'resolution',
-        );
         const result = buildImagePrompt(
           'acme/auto-image',
           createParams({ resolution: requested }),
