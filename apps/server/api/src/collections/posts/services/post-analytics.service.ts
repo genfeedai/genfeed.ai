@@ -802,7 +802,9 @@ export class PostAnalyticsService extends BaseService<
       impressions?: number;
       clicks?: number;
       engagementRate?: number;
+      memberStatistics?: { isAvailable: boolean; reason?: string };
       reach?: number;
+      saves?: number;
       mediaType?: 'text' | 'image' | 'video' | 'article' | 'document' | 'mixed';
     },
     context: AnalyticsPersistenceContext,
@@ -822,11 +824,19 @@ export class PostAnalyticsService extends BaseService<
             impressions:
               analytics.impressions == null ? 'unavailable' : 'observed',
             reach: analytics.reach == null ? 'unavailable' : 'observed',
+            saves: analytics.saves == null ? 'unavailable' : 'observed',
             views: 'observed',
+            // Set only when LinkedIn's member statistics were tried without
+            // success, so a profile without the permission reads "not
+            // available" rather than as a post nobody saw.
+            ...(analytics.memberStatistics?.isAvailable === false
+              ? { memberStatistics: 'unavailable' }
+              : {}),
           },
           reach: analytics.reach ?? null,
           totalComments: analytics.comments,
           totalLikes: analytics.likes,
+          totalSaves: analytics.saves || 0,
           totalShares: analytics.shares || 0,
           totalViews: analytics.views,
         },
@@ -834,6 +844,11 @@ export class PostAnalyticsService extends BaseService<
         authorization,
       );
 
+      if (analytics.memberStatistics?.isAvailable === false) {
+        this.logger.warn(
+          `LinkedIn member statistics unavailable for post ${postId}: ${analytics.memberStatistics.reason ?? 'no reason given'}`,
+        );
+      }
       this.logger.log(`Updated LinkedIn analytics for post ${postId}`);
     } catch (error: unknown) {
       if (isAnalyticsCollectionAuthorizationFailure(error)) throw error;

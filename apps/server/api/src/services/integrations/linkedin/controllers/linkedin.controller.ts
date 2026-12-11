@@ -97,7 +97,10 @@ export class LinkedInController {
         createCredentialDto.credentialId,
       );
 
-      const authUrl = this.linkedInService.generateAuthUrl(state);
+      const authUrl = this.linkedInService.generateAuthUrl(state, {
+        isMemberAnalyticsRequested:
+          createCredentialDto.isMemberAnalyticsRequested,
+      });
 
       return serializeSingle(request, CredentialOAuthSerializer, {
         url: authUrl,

@@ -494,6 +494,86 @@ describe('PostAnalyticsService provider metric mapping', () => {
   });
 });
 
+describe('LinkedIn post analytics', () => {
+  const context = {
+    organizationId: 'org_1',
+    brandId: 'brand_1',
+    credentialId: 'credential_1',
+  };
+
+  it('stores saves and marks every member statistic it read as observed', async () => {
+    const { service } = await createHarness(null);
+    const update = vi
+      .spyOn(service, 'updateTodayAnalytics')
+      .mockResolvedValue(null);
+
+    await service.processLinkedInAnalytics(
+      'post_1',
+      {
+        clicks: 20,
+        comments: 6,
+        impressions: 1000,
+        likes: 40,
+        memberStatistics: { isAvailable: true },
+        reach: 800,
+        saves: 12,
+        shares: 4,
+        views: 1000,
+      },
+      context,
+      analyticsCollectionAuthorizationFixture,
+    );
+
+    const [, , metrics] = update.mock.calls[0] ?? [];
+    expect(metrics).toMatchObject({
+      impressions: 1000,
+      reach: 800,
+      totalSaves: 12,
+      totalShares: 4,
+      metricAvailability: {
+        impressions: 'observed',
+        reach: 'observed',
+        saves: 'observed',
+      },
+    });
+    expect(metrics?.metricAvailability).not.toHaveProperty('memberStatistics');
+  });
+
+  it('reads as not available, never zero, when member statistics could not be read', async () => {
+    const { service } = await createHarness(null);
+    const update = vi
+      .spyOn(service, 'updateTodayAnalytics')
+      .mockResolvedValue(null);
+
+    await service.processLinkedInAnalytics(
+      'post_1',
+      {
+        comments: 0,
+        likes: 0,
+        memberStatistics: {
+          isAvailable: false,
+          reason: 'Reconnect LinkedIn with analytics access.',
+        },
+        views: 0,
+      },
+      context,
+      analyticsCollectionAuthorizationFixture,
+    );
+
+    const [, , metrics] = update.mock.calls[0] ?? [];
+    expect(metrics).toMatchObject({
+      impressions: null,
+      reach: null,
+      metricAvailability: {
+        impressions: 'unavailable',
+        memberStatistics: 'unavailable',
+        reach: 'unavailable',
+        saves: 'unavailable',
+      },
+    });
+  });
+});
+
 describe('analytics explicit account baseline refresh', () => {
   const context = {
     organizationId: 'org_1',

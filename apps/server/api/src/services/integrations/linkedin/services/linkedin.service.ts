@@ -53,6 +53,7 @@ import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { AuthClient } from 'linkedin-api-client';
 import { firstValueFrom } from 'rxjs';
 import {
+  LINKEDIN_MEMBER_POST_ANALYTICS_SCOPE,
   LinkedInAnalyticsService,
   type LinkedInMediaAnalytics,
 } from './linkedin-analytics.service';
@@ -200,7 +201,17 @@ export class LinkedInService {
     });
   }
 
-  public generateAuthUrl(state: string): string {
+  /**
+   * @param options.isMemberAnalyticsRequested - also ask for
+   *   `r_member_postAnalytics`, the permission behind a profile's post
+   *   statistics. LinkedIn only grants it to an app with the Community
+   *   Management API, so it is asked for only when the caller opts in; a
+   *   scope the app lacks makes LinkedIn refuse the whole connect.
+   */
+  public generateAuthUrl(
+    state: string,
+    options: { isMemberAnalyticsRequested?: boolean } = {},
+  ): string {
     const clientId = this.configService.get('LINKEDIN_CLIENT_ID');
     const redirectUri = this.configService.get('LINKEDIN_REDIRECT_URI');
 
@@ -221,7 +232,15 @@ export class LinkedInService {
     }
 
     return this.authClient.generateMemberAuthorizationUrl(
-      ['openid', 'profile', 'email', 'w_member_social'],
+      [
+        'openid',
+        'profile',
+        'email',
+        'w_member_social',
+        ...(options.isMemberAnalyticsRequested
+          ? [LINKEDIN_MEMBER_POST_ANALYTICS_SCOPE]
+          : []),
+      ],
       state,
     );
   }

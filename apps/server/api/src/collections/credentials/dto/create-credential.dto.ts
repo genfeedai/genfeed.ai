@@ -74,6 +74,16 @@ export class ConnectCredentialDto {
   @IsOptional()
   @ApiProperty({ default: true, required: false })
   readonly isHistoryImportRequested?: boolean;
+
+  /**
+   * LinkedIn only: also request the member post statistics permission
+   * (`r_member_postAnalytics`). Needs the Community Management API on the
+   * LinkedIn app; ignored by every other platform.
+   */
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({ default: false, required: false })
+  readonly isMemberAnalyticsRequested?: boolean;
 }
 
 export class CreateCredentialDto {
