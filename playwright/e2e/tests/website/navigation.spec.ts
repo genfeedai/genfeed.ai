@@ -20,6 +20,27 @@ test.describe('Website Navigation', () => {
     }
   });
 
+  test('product menu rows show a picture that loads', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(Boolean(isMobile), 'the picture menu is the desktop menu');
+    await page
+      .getByRole('button', { name: /product/i })
+      .first()
+      .hover();
+    const row = page.getByRole('link', { name: /^Publishing/ });
+    await expect(row).toBeVisible();
+    const image = row.locator('img');
+    await expect(image).toHaveAttribute(
+      'src',
+      /assets\/site\/menu\/publishing\.webp$/,
+    );
+    await expect
+      .poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth))
+      .toBeGreaterThan(0);
+  });
+
   test('pricing link navigates correctly', async ({ page }) => {
     const pricingLink = page
       .locator('nav')

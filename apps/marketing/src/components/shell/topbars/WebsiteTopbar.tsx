@@ -5,9 +5,11 @@ import { FIRST_PAYMENT_PRICE } from '@data/first-payment';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
 import PageLanguageSwitcher from '@web-components/language/PageLanguageSwitcher';
 import TopbarPublic from '@web-components/topbars/public/TopbarPublic';
+import type { DropdownItemArt } from '@web-components/topbars/public/TopbarPublicDesktopDropdown';
 import {
   HERO_CTA_PENDING_CLASS,
   useHeroCtaRevealed,
@@ -220,12 +222,32 @@ const SOLUTIONS_LINKS: TopbarLinkDefinition[] = [
   },
 ];
 
+/**
+ * Rows for an agent show that agent's own mark; every other row has a still
+ * on the CDN named after its key (`assets/site/menu/<key>.webp`).
+ */
+const MENU_LOGOS: Partial<Record<TopbarItemKey, string>> = {
+  chatgpt: '/agent-logos/openai.svg',
+  claude: '/agent-logos/claude.svg',
+  codex: '/agent-logos/openai.svg',
+  cursor: '/agent-logos/cursor-mark.svg',
+};
+
+function menuArt(key: TopbarItemKey): DropdownItemArt {
+  const logo = MENU_LOGOS[key];
+
+  return logo
+    ? { kind: 'logo', src: logo }
+    : { kind: 'photo', src: cdnAsset(`/assets/site/menu/${key}.webp`) };
+}
+
 function localizeLinks(
   links: readonly TopbarLinkDefinition[],
   copy: TopbarCopy,
   locale: MarketingLocale,
 ) {
   return links.map(({ group, href, icon, key }) => ({
+    art: menuArt(key),
     description: copy.items[key].description,
     group: copy.groups[group],
     href: localizeHref(href, locale),

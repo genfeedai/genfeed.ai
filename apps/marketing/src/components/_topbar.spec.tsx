@@ -131,6 +131,47 @@ describe('WebsiteTopbar', () => {
     }
   });
 
+  it('shows each agent its own mark and every other row a picture, not an icon', () => {
+    render(<WebsiteTopbar />);
+
+    fireEvent.mouseEnter(screen.getByRole('button', { name: /^agents/i }));
+
+    const imageOf = (name: RegExp) =>
+      screen.getByRole('link', { name }).querySelector('img');
+
+    expect(imageOf(/^Claude/)).toHaveAttribute(
+      'src',
+      '/agent-logos/claude.svg',
+    );
+    expect(imageOf(/^Codex/)).toHaveAttribute('src', '/agent-logos/openai.svg');
+    expect(imageOf(/^MCP server/)?.getAttribute('src')).toMatch(
+      /\/assets\/site\/menu\/mcpServer\.webp$/,
+    );
+    expect(
+      screen.getByRole('link', { name: /^MCP server/ }).querySelector('svg'),
+    ).toBeNull();
+  });
+
+  it('gives every product row a picture named after its key', () => {
+    render(<WebsiteTopbar />);
+    fireEvent.mouseEnter(screen.getByRole('button', { name: /product/i }));
+
+    for (const [label, key] of [
+      ['Publishing', 'publishing'],
+      ['Analytics', 'analytics'],
+      ['Library', 'library'],
+      ['Desktop', 'desktop'],
+      ['Editor', 'editor'],
+    ]) {
+      expect(
+        screen
+          .getByRole('link', { name: new RegExp(`^${label}`) })
+          .querySelector('img')
+          ?.getAttribute('src'),
+      ).toMatch(new RegExp(`/assets/site/menu/${key}\\.webp$`));
+    }
+  });
+
   it('groups delivery shapes under solutions', () => {
     render(<WebsiteTopbar />);
 
