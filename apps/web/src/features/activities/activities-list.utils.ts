@@ -234,7 +234,10 @@ export function getActivityMediaPreviewUrl(
       category: IngredientCategory,
     ) => string | undefined;
     parsedMediaUrl?: string;
+    /** Accepted for callers that still pass it; no URL is derived from it. */
+    resultId?: string;
     resultType?: IngredientCategory;
+    status?: 'processing' | 'completed' | 'failed' | 'pending';
   } = {},
 ): string | undefined {
   const resultType =
@@ -263,6 +266,10 @@ export function getActivityMediaPreviewUrl(
     (activity.value.includes('/images/') || activity.value.includes('/videos/'))
   ) {
     return activity.value;
+  }
+
+  if ((options.status ?? getBackgroundTaskStatus(activity.key)) === 'failed') {
+    return undefined;
   }
 
   // Stored media is served through signed URLs the API puts on the populated

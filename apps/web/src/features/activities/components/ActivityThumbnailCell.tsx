@@ -16,14 +16,17 @@ import {
   getActivityIngredientPreviewUrl,
   getActivityMediaPreviewUrl,
   getActivityVideoUrl,
+  getBackgroundTaskStatus,
   getResultTypeFromActivityKey,
 } from '@/features/activities/activities-list.utils';
 
 type Props = {
   activity: IActivity;
   isBackgroundTask?: boolean;
+  status?: 'processing' | 'completed' | 'failed' | 'pending';
   resultType?: IngredientCategory;
   parsedMediaUrl?: string;
+  resultId?: string;
   getPreviewUrl?: (
     ingredient: Record<string, unknown>,
     category: IngredientCategory,
@@ -152,15 +155,19 @@ function ActivityAssetPreview({
 
 export default function ActivityThumbnailCell({
   activity,
+  status = getBackgroundTaskStatus(activity.key),
   resultType = getResultTypeFromActivityKey(activity.key),
   parsedMediaUrl,
+  resultId,
   getPreviewUrl = getActivityIngredientPreviewUrl,
   onViewIngredient,
 }: Props) {
   const previewUrl = getActivityMediaPreviewUrl(activity, {
     getPreviewUrl,
     parsedMediaUrl,
+    resultId,
     resultType,
+    status,
   });
   const ingredient = (activity as IActivityPopulated).ingredient;
 

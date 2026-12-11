@@ -53,6 +53,7 @@ import {
   getActivityResultType,
   getActivityRunDuration,
   getActivityStatus,
+  getBackgroundTaskStatus,
   getPostGroupLink,
   getPostTrail,
   isBackgroundTask,
@@ -238,6 +239,7 @@ export default function ActivitiesList({
             description
           );
           const parsed = parseActivityValue(a.value);
+          const resultId = parsed?.resultId as string | undefined;
           return (
             <span className="flex items-center gap-3">
               <ActivityThumbnailCell
@@ -249,10 +251,12 @@ export default function ActivitiesList({
                     ? parsed.mediaUrl
                     : undefined
                 }
+                resultId={resultId}
                 resultType={
                   (parsed?.resultType as IngredientCategory) ||
                   getActivityResultType(a)
                 }
+                status={getBackgroundTaskStatus(a.key)}
                 isBackgroundTask={isBackgroundTask(a)}
               />
               {a.preview ? (
