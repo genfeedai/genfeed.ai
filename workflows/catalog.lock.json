@@ -137,6 +137,10 @@
       "sha256": "2cb43915d695e29227c4b2df98a5ad8c5163a6fe5fe0ce7281978e4b61695e97"
     },
     {
+      "path": "ugc-product-demo/workflow.json",
+      "sha256": "f42df27c2dd693ecbe6d8439e09608aef685b8a4dcf854ea773f44f306950deb"
+    },
+    {
       "path": "virtual-staging-rescue/workflow.json",
       "sha256": "f442c89974cd66ea0e21f561629caa8b139454c3f132b8db949e9eb5f3101aca"
     },
@@ -170,7 +174,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "390959248a7ea1d73c4471f9ebae035caa7f21ff",
-  "sourceCommittedAt": "2026-12-09T22:58:50.000Z",
+  "sourceCommit": "1bb6974f4d6588bce34bca7c19d9fe772dd9cdf7",
+  "sourceCommittedAt": "2026-12-11T14:13:37.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }
