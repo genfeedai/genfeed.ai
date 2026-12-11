@@ -27,7 +27,7 @@ function wrapOrganizationSettings(
 
 /**
  * "All organizations" scope in the Settings and Connectors modals (#12762):
- * offered only to members of more than one organization, fans out one normal
+ * offered as a switch under the organization's name in the modal menu, only to members of more than one organization, fans out one normal
  * `/organizations/:organizationId/settings` request per organization, marks
  * differing fields with a Mixed badge, confirms with "Apply to N organizations"
  * listing their names before writing, and reports per-organization failures
@@ -88,16 +88,14 @@ test.describe('Settings and Connectors modals: All organizations scope (#12762)'
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.open(SETTINGS_ROUTE);
 
-    const modalControls = authenticatedPage.getByTestId(
-      'settings-modal-controls',
-    );
-    await modalControls.getByTestId('organization-switcher-trigger').click();
-
+    // The organization's own name heads the menu; there is nothing to switch.
     await expect(
-      authenticatedPage.getByText('Test Organization', { exact: true }).first(),
-    ).toBeVisible();
+      authenticatedPage.getByTestId('modal-context-label'),
+    ).toHaveText('Test Organization');
     await expect(
-      authenticatedPage.getByRole('option', { name: 'All organizations' }),
+      authenticatedPage
+        .getByTestId('settings-modal-menu')
+        .getByRole('switch', { name: /All organizations/ }),
     ).toHaveCount(0);
   });
 
@@ -191,12 +189,9 @@ test.describe('Settings and Connectors modals: All organizations scope (#12762)'
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.open(SETTINGS_ROUTE);
 
-    const modalControls = authenticatedPage.getByTestId(
-      'settings-modal-controls',
-    );
-    await modalControls.getByTestId('organization-switcher-trigger').click();
     await authenticatedPage
-      .getByRole('option', { name: 'All organizations' })
+      .getByTestId('settings-modal-menu')
+      .getByRole('switch', { name: /All organizations/ })
       .click();
 
     // Both organizations are read independently via the existing single-org settings route.
@@ -369,12 +364,9 @@ test.describe('Settings and Connectors modals: All organizations scope (#12762)'
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.open(PROVIDERS_ROUTE);
 
-    const modalControls = authenticatedPage.getByTestId(
-      'connectors-modal-controls',
-    );
-    await modalControls.getByTestId('organization-switcher-trigger').click();
     await authenticatedPage
-      .getByRole('option', { name: 'All organizations' })
+      .getByTestId('connectors-modal-menu')
+      .getByRole('switch', { name: /All organizations/ })
       .click();
 
     await expect(
