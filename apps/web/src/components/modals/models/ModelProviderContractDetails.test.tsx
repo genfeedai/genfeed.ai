@@ -75,4 +75,36 @@ describe('ModelProviderContractDetails', () => {
     expect(screen.getAllByText('Discovered:')).toHaveLength(2);
     expect(screen.getAllByText('Last seen:')).toHaveLength(2);
   });
+
+  it('flags input fields the prompt bar cannot set, and which of them are required', () => {
+    render(
+      <ModelProviderContractDetails
+        contracts={{
+          ...contracts,
+          pending: {
+            ...(contracts.pending as NonNullable<typeof contracts.pending>),
+            inputSchema: {
+              properties: {
+                aspect_ratio: { default: '1:1', type: 'string' },
+                grounding: { default: true, type: 'boolean' },
+                style_preset: { type: 'string' },
+              },
+              required: ['style_preset'],
+            },
+          },
+          reviewed: undefined,
+        }}
+        isError={false}
+        isLoading={false}
+      />,
+    );
+
+    expect(
+      screen.getByTestId('provider-contract-unmapped-inputs'),
+    ).toHaveTextContent(
+      'The prompt bar cannot set 2 of these inputs (1 required).',
+    );
+    expect(screen.getAllByText('Not in prompt bar')).toHaveLength(2);
+    expect(screen.getAllByText('In prompt bar')).toHaveLength(1);
+  });
 });

@@ -1,11 +1,14 @@
 import {
+  deriveUnsetCapabilityColumns,
   providerModelCapabilities,
   providerModelResolutions,
   providerModelVideoInputs,
   readDurations,
 } from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
 import happyWanOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/alibaba-happywan.schema.json';
+import flux3Openapi from '@api/services/prompt-builder/builders/replicate/fixtures/flux-3-image.schema.json';
 import nanoBanana3Openapi from '@api/services/prompt-builder/builders/replicate/fixtures/google-nano-banana-3.schema.json';
+import { MODEL_OUTPUT_CAPABILITIES } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 
 const happyWanInput = happyWanOpenapi.components.schemas.Input as Record<
@@ -63,5 +66,68 @@ describe('providerModelResolutions and providerModelVideoInputs', () => {
     expect(providerModelVideoInputs(happyWanInput)).toEqual([
       'reference_videos',
     ]);
+  });
+});
+
+describe('deriveUnsetCapabilityColumns', () => {
+  const flux3Input = flux3Openapi.components.schemas.Input as Record<
+    string,
+    unknown
+  >;
+  // A model listed after the code tables were written: no catalog entry.
+  const discovered = {
+    key: 'replicate-black-forest-labs-flux-3-1-image',
+    provider: 'replicate',
+  };
+
+  it("fills a discovered model's empty columns from its provider schema", () => {
+    const columns = deriveUnsetCapabilityColumns(
+      discovered,
+      flux3Input,
+      flux3Openapi as Record<string, unknown>,
+    );
+
+    expect(columns.aspectRatios).toContain('9:16');
+    expect(columns.defaultAspectRatio).toBe('auto');
+    expect(columns.resolutions).toEqual(['768sq', '1k', '1.5k', '2k', '4k']);
+    expect(columns.defaultResolution).toBe('1k');
+    expect(columns.hasResolutionOptions).toBe(true);
+    expect(columns.maxReferences).toBe(10);
+    // No image count in the schema: one output per request.
+    expect(columns.maxOutputs).toBe(1);
+    expect(columns.isBatchSupported).toBe(false);
+  });
+
+  it('keeps a column someone already set', () => {
+    const columns = deriveUnsetCapabilityColumns(
+      { ...discovered, aspectRatios: ['1:1'], maxReferences: 3 },
+      flux3Input,
+      flux3Openapi as Record<string, unknown>,
+    );
+
+    expect(columns).not.toHaveProperty('aspectRatios');
+    expect(columns).not.toHaveProperty('maxReferences');
+    expect(columns.resolutions).toHaveLength(5);
+  });
+
+  it('leaves a model a code table curates, a Crun route and an empty schema alone', () => {
+    const [curatedKey] = Object.keys(MODEL_OUTPUT_CAPABILITIES);
+    expect(
+      deriveUnsetCapabilityColumns(
+        { key: curatedKey, provider: 'replicate' },
+        flux3Input,
+        flux3Openapi as Record<string, unknown>,
+      ),
+    ).toEqual({});
+    expect(
+      deriveUnsetCapabilityColumns(
+        { ...discovered, provider: 'crun' },
+        flux3Input,
+      ),
+    ).toEqual({});
+    expect(
+      deriveUnsetCapabilityColumns(discovered, { properties: {} }),
+    ).toEqual({});
+    expect(deriveUnsetCapabilityColumns(discovered, null)).toEqual({});
   });
 });

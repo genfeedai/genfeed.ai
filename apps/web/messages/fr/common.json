@@ -3124,8 +3124,10 @@
     "familyLabel": "Famille :",
     "field": {
       "default": "par défaut {value}",
+      "inPromptBar": "Dans la barre de prompt",
       "maximum": "max {value}",
       "minimum": "min {value}",
+      "notInPromptBar": "Absent de la barre de prompt",
       "required": "requis",
       "structuredValue": "valeur structurée"
     },
@@ -3138,6 +3140,7 @@
     "pricingLabel": "Tarification :",
     "reviewedRuntime": "Environnement d'exécution examiné",
     "title": "Contrat du fournisseur",
+    "unmappedInputs": "La barre de prompt ne peut pas définir {count} de ces entrées ({blocking} obligatoires).",
     "versionLabel": "Version :"
   },
   "libraryCanvas": {

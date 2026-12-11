@@ -378,8 +378,10 @@ const UI_TEST_MESSAGES = {
       familyLabel: 'Family:',
       field: {
         default: 'default {value}',
+        inPromptBar: 'In prompt bar',
         maximum: 'max {value}',
         minimum: 'min {value}',
+        notInPromptBar: 'Not in prompt bar',
         required: 'required',
         structuredValue: 'structured value',
       },
@@ -392,6 +394,8 @@ const UI_TEST_MESSAGES = {
       pricingLabel: 'Pricing:',
       reviewedRuntime: 'Reviewed runtime',
       title: 'Provider contract',
+      unmappedInputs:
+        'The prompt bar cannot set {count} of these inputs ({blocking} required).',
       versionLabel: 'Version:',
     },
     previews: {

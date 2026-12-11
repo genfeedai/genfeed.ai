@@ -28,6 +28,7 @@ import type { TrainingDocument } from '@api/collections/trainings/schemas/traini
 import { ValidationException } from '@api/exceptions/validation.exception';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import { inlineOpenapiInputSchema } from '@api/services/integrations/provider-schema/openapi-property.util';
+import { deriveUnsetCapabilityColumns } from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
@@ -793,6 +794,17 @@ export class ModelsService extends BaseService<
                 pendingContract.openapi,
               )
             : pendingContract.inputSchema) as Prisma.InputJsonValue);
+      if (!crunContract)
+        // The prompt-bar controls the provider schema implies, for every
+        // column the row and the operator's edit leave empty.
+        Object.assign(
+          patch,
+          deriveUnsetCapabilityColumns(
+            { ...existing, ...updateDto },
+            pendingContract.inputSchema,
+            isRecord(pendingContract.openapi) ? pendingContract.openapi : {},
+          ),
+        );
       patch.providerSchemaFamily = pendingContract.schemaFamily as string;
       patch.providerSyncStatus = 'fresh';
       patch.pricingType = pendingContract.pricingType as string;

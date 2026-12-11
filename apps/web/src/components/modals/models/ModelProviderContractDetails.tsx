@@ -5,6 +5,10 @@ import type {
   IModelProviderContractSnapshot,
   IModelProviderContracts,
 } from '@genfeedai/contracts/interfaces';
+import {
+  classifyProviderInputFields,
+  type ProviderInputFieldKind,
+} from '@genfeedai/helpers';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import DateText from '@ui/time/DateText';
@@ -32,14 +36,20 @@ function getSchemaProperties(
 }
 
 function SchemaFields({
+  isInput = false,
   label,
   schema,
 }: {
+  /** An input schema: each field says whether the prompt bar can set it. */
+  isInput?: boolean;
   label: string;
   schema: Record<string, unknown>;
 }) {
   const translate = useTranslations('common.modelProviderContract');
   const properties = getSchemaProperties(schema);
+  const coverage = isInput ? classifyProviderInputFields(schema) : null;
+  const kindOf = (name: string): ProviderInputFieldKind | undefined =>
+    coverage?.fields.find((field) => field.name === name)?.kind;
   const required = new Set(
     Array.isArray(schema.required) ? schema.required.map(String) : [],
   );
@@ -70,6 +80,17 @@ function SchemaFields({
       <h5 className="mb-2 text-xs font-medium uppercase tracking-label text-foreground/60">
         {label}
       </h5>
+      {coverage && coverage.unmapped.length > 0 && (
+        <p
+          className="mb-2 text-xs text-warning"
+          data-testid="provider-contract-unmapped-inputs"
+        >
+          {translate('unmappedInputs', {
+            blocking: coverage.blocking.length,
+            count: coverage.unmapped.length,
+          })}
+        </p>
+      )}
       {properties.length === 0 ? (
         <p className="text-xs text-foreground/50">
           {translate('noTopLevelFields')}
@@ -86,6 +107,16 @@ function SchemaFields({
                 <code className="text-xs text-foreground">{name}</code>
                 {required.has(name) && (
                   <Badge variant="outline">{translate('field.required')}</Badge>
+                )}
+                {kindOf(name) === 'control' && (
+                  <Badge variant="success">
+                    {translate('field.inPromptBar')}
+                  </Badge>
+                )}
+                {kindOf(name) === 'unmapped' && (
+                  <Badge variant="warning">
+                    {translate('field.notInPromptBar')}
+                  </Badge>
                 )}
               </div>
               <p className="mt-1 text-xs text-foreground/60">
@@ -170,6 +201,7 @@ function ContractSnapshot({
         )}
       </div>
       <SchemaFields
+        isInput
         label={translate('inputSchema')}
         schema={snapshot.inputSchema}
       />

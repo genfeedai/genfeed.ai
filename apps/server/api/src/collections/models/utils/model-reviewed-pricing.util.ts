@@ -3,6 +3,7 @@ import { projectReviewedCrunModelInputControls } from '@api/collections/models/s
 import { PRICING_ATTENTION_SELECT } from '@api/collections/models/services/public-model-catalog.types';
 import { projectModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import { classifyModelRowPricingAttention } from '@api/collections/models/utils/model-pricing-attention.util';
+import { deriveUnsetCapabilityColumns } from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
 import {
   deriveDurationsByResolution,
   getRuntimeMarginMultiplier,
@@ -106,6 +107,9 @@ export function projectRegistryModelDocument(
   // margin-current values on read.
   const withProviderConfig = {
     ...model,
+    // A discovered model's empty catalog columns read from its reviewed
+    // provider schema, so its prompt-bar controls need no catalog entry.
+    ...deriveUnsetCapabilityColumns(document, document.providerInputSchema),
     aliases:
       document.providerOffers
         ?.map((offer) => offer.executionModel.key)

@@ -1,43 +1,12 @@
 import { resolveOpenapiProperty } from '@api/services/integrations/provider-schema/openapi-property.util';
+import { ModelProvider } from '@genfeedai/contracts';
+import { MODEL_OUTPUT_CAPABILITIES } from '@genfeedai/contracts/constants';
+import {
+  PROVIDER_END_FRAME_KEYS,
+  PROVIDER_REFERENCE_IMAGE_KEYS,
+  PROVIDER_VIDEO_INPUT_KEYS,
+} from '@genfeedai/helpers';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
-
-/** Single-image and array fields that carry reference or first-frame images. */
-const REFERENCE_IMAGE_KEYS = [
-  'image',
-  'image_url',
-  'images',
-  'image_urls',
-  'image_input',
-  'input_image',
-  'input_images',
-  'reference_images',
-  'reference_image_urls',
-  'start_image',
-  'start_image_url',
-  'first_frame_url',
-  'first_frame_image',
-] as const;
-
-const END_FRAME_KEYS = [
-  'end_image_url',
-  'last_frame_image',
-  'last_frame',
-  'end_image',
-  'last_frame_url',
-] as const;
-
-/**
- * Video inputs a provider accepts. They are read so the operator sees them,
- * never switched on from the schema: input-video seconds are billed apart
- * from the output and are not priced yet.
- */
-const PROVIDER_VIDEO_INPUT_KEYS = [
-  'video',
-  'video_url',
-  'input_video',
-  'reference_videos',
-  'reference_video_urls',
-] as const;
 
 /** "up to 50", "maximum 8", "max 4" in a field description. */
 const MAX_ITEMS_HINT = /(?:maximum|max|up to)\s+(\d+)/i;
@@ -120,13 +89,13 @@ export function providerModelCapabilities(
   const duration = property('duration');
   const count = property('num_images');
   const required = Array.isArray(schema.required) ? schema.required : [];
-  const presentReferenceKeys = REFERENCE_IMAGE_KEYS.filter(
+  const presentReferenceKeys = PROVIDER_REFERENCE_IMAGE_KEYS.filter(
     (key) => key in properties,
   );
   const referenceArray = presentReferenceKeys
     .map(property)
     .find((value) => value.type === 'array');
-  const hasEndFrame = END_FRAME_KEYS.some((key) => key in properties);
+  const hasEndFrame = PROVIDER_END_FRAME_KEYS.some((key) => key in properties);
   const durations = readDurations(duration);
   const defaultDuration = Number(duration.default);
   const referenceLimit = referenceArray
@@ -188,4 +157,51 @@ export function providerModelVideoInputs(
 ): string[] {
   const properties = isRecord(schema.properties) ? schema.properties : {};
   return PROVIDER_VIDEO_INPUT_KEYS.filter((key) => key in properties);
+}
+
+type DerivedCapabilityColumns = ReturnType<typeof providerModelCapabilities> &
+  ReturnType<typeof providerModelResolutions>;
+
+/** A catalog column nobody has filled: an empty list or a missing value. */
+function isUnset(value: unknown): boolean {
+  return value == null || (Array.isArray(value) && value.length === 0);
+}
+
+/**
+ * The capability columns a registry row leaves empty that its provider input
+ * schema can fill, so a model a watcher discovered shows its aspect ratios,
+ * resolutions, durations and references in the prompt bar without a
+ * hand-written catalog entry. A column someone already set, and any model a
+ * code table curates, is left alone. A schema with no inputs, or a Crun
+ * contract (which projects its own controls), derives nothing.
+ */
+export function deriveUnsetCapabilityColumns(
+  row: { key: string; provider: string } & Partial<
+    Record<keyof DerivedCapabilityColumns, unknown>
+  >,
+  schema: unknown,
+  openapi: Record<string, unknown> = {},
+): Partial<DerivedCapabilityColumns> {
+  if (
+    row.provider === ModelProvider.CRUN ||
+    row.key in MODEL_OUTPUT_CAPABILITIES ||
+    !isRecord(schema) ||
+    !isRecord(schema.properties) ||
+    Object.keys(schema.properties).length === 0
+  ) {
+    return {};
+  }
+  const capabilities = providerModelCapabilities(schema, openapi);
+  const derived: DerivedCapabilityColumns = {
+    ...capabilities,
+    ...providerModelResolutions(schema, openapi),
+    // A schema with no image count makes one output per request.
+    isBatchSupported: capabilities.isBatchSupported ?? false,
+    maxOutputs: capabilities.maxOutputs ?? 1,
+  };
+  return Object.fromEntries(
+    Object.entries(derived).filter(([column]) =>
+      isUnset(row[column as keyof DerivedCapabilityColumns]),
+    ),
+  );
 }
