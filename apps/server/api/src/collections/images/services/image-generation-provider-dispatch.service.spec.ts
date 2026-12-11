@@ -1,5 +1,7 @@
 import type { ImageGenerationContext } from '@api/collections/images/services/image-generation.types';
 import { completeImageGeneration } from '@api/collections/images/services/image-generation-completion.util';
+import { imageDispatchClaimsFixture } from '@api/collections/images/services/image-generation-dispatch-claim.fixture';
+import { ImageGenerationFailureEventsService } from '@api/collections/images/services/image-generation-failure-events.service';
 import { ImageGenerationProviderDispatchService } from '@api/collections/images/services/image-generation-provider-dispatch.service';
 import { ImageGenerationProviderRegistryService } from '@api/collections/images/services/image-generation-provider-registry.service';
 import { ImageGenerationReceiptsService } from '@api/collections/images/services/image-generation-receipts.service';
@@ -115,12 +117,15 @@ describe('ImageGenerationProviderDispatchService', () => {
     open: vi.fn().mockResolvedValue(undefined),
     recordAccepted: vi.fn().mockResolvedValue(undefined),
   };
+  const dispatchClaims = imageDispatchClaimsFixture();
   const service = new ImageGenerationProviderDispatchService(
     activitiesService as never,
-    failedGenerationService as never,
+    new ImageGenerationFailureEventsService(
+      failedGenerationService as never,
+      generationEventWebhookService as never,
+    ),
     filesClientService as never,
     generationBilling as never,
-    generationEventWebhookService as never,
     mediaGenerationCostService as never,
     imagesService as never,
     loggerService,
@@ -134,6 +139,7 @@ describe('ImageGenerationProviderDispatchService', () => {
       mediaReceipts as never,
       providerRegistry,
     ),
+    dispatchClaims as never,
   );
 
   it('delegates frozen Crun generation through the existing registry with the original arguments', async () => {
@@ -436,6 +442,37 @@ describe('ImageGenerationProviderDispatchService', () => {
         width: 1280,
       }),
     );
+  });
+
+  it('writes the submission marker before the provider is called and binds the output', async () => {
+    const order: string[] = [];
+    dispatchClaims.markSubmissionStarted.mockImplementation(async () => {
+      order.push('marker');
+    });
+    klingAIService.queueGenerateImage.mockImplementation(async () => {
+      order.push('provider');
+      return 'kling-job-1';
+    });
+
+    const plan = await service.dispatch(buildContext());
+    await plan?.generationPromise;
+
+    expect(order).toEqual(['marker', 'provider']);
+    expect(dispatchClaims.bindOutput).toHaveBeenCalledWith(
+      expect.anything(),
+      'ingredient-1',
+    );
+  });
+
+  it('does not call the provider when the submission marker cannot be written', async () => {
+    dispatchClaims.markSubmissionStarted.mockRejectedValueOnce(
+      new Error('db down'),
+    );
+
+    const plan = await service.dispatch(buildContext());
+    await expect(plan?.generationPromise).rejects.toThrow('db down');
+
+    expect(klingAIService.queueGenerateImage).not.toHaveBeenCalled();
   });
 
   it('emits a generation failure webhook when the provider throws', async () => {

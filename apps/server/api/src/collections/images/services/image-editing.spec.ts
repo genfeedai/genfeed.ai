@@ -1,5 +1,6 @@
 import { EditImageDto } from '@api/collections/images/dto/edit-image.dto';
 import { ImageGenerationAdmissionService } from '@api/collections/images/services/image-generation-admission.service';
+import { imageDispatchClaimsFixture } from '@api/collections/images/services/image-generation-dispatch-claim.fixture';
 import { buildIdeogramImageEditInput } from '@api/services/prompt-builder/builders/replicate/ideogram-image-edit.builder';
 import {
   IngredientCategory,
@@ -42,6 +43,7 @@ const service = new ImageGenerationAdmissionService(
   {} as never,
   {} as never,
   { resolveCharacterReferences } as never,
+  imageDispatchClaimsFixture() as never,
 );
 const dto = (patch: Partial<EditImageDto> = {}) =>
   Object.assign(new EditImageDto(), {
@@ -566,6 +568,7 @@ describe('Image editing source URLs under authorized media delivery (#4895)', ()
     {} as never,
     {} as never,
     { resolveCharacterReferences } as never,
+    imageDispatchClaimsFixture() as never,
     { issueServerPublish } as never,
   );
 
@@ -631,6 +634,7 @@ describe('Image editing source URLs under authorized media delivery (#4895)', ()
       {} as never,
       {} as never,
       { resolveCharacterReferences } as never,
+      imageDispatchClaimsFixture() as never,
     );
     await expect(
       withoutIssuer.admitImageEdit(primary, dto(), organizationId, brandId),

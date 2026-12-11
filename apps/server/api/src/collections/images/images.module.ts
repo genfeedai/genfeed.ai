@@ -21,6 +21,8 @@ import { CrunImageInputService } from '@api/collections/images/services/crun-ima
 import { ImageGenerationService } from '@api/collections/images/services/image-generation.service';
 import { ImageGenerationAdmissionService } from '@api/collections/images/services/image-generation-admission.service';
 import { ImageGenerationCreditsService } from '@api/collections/images/services/image-generation-credits.service';
+import { ImageGenerationDispatchClaimService } from '@api/collections/images/services/image-generation-dispatch-claim.service';
+import { ImageGenerationFailureEventsService } from '@api/collections/images/services/image-generation-failure-events.service';
 import { ImageGenerationProviderDispatchService } from '@api/collections/images/services/image-generation-provider-dispatch.service';
 import { ImageGenerationProviderRegistryService } from '@api/collections/images/services/image-generation-provider-registry.service';
 import {
@@ -166,6 +168,8 @@ import { Module } from '@nestjs/common';
         new HiggsFieldImageGenerationProviderAdapter(higgsFieldService),
     },
     ImageGenerationAdmissionService,
+    ImageGenerationDispatchClaimService,
+    ImageGenerationFailureEventsService,
     ImageGenerationCreditsService,
     ImageGenerationProviderDispatchService,
     ImageGenerationProviderRegistryService,
