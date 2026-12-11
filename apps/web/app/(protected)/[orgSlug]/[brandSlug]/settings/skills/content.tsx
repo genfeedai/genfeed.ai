@@ -17,7 +17,7 @@ import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-aut
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import { useUrlSelection } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
+import { writeSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import {
   classifySkillImportFailure,
   type Skill,
@@ -55,6 +55,7 @@ import SkillImportForm, {
 } from './skill-import-form';
 import type { SkillImportInput } from './skill-import-input';
 import { draftFromSkill, initialState, pageReducer } from './skills-page-state';
+import { skillNamedByAddress } from './skills-selection-url';
 import SkillsTable from './skills-table';
 
 // xterm and the terminal socket client load only when a Desktop skill is run.
@@ -91,6 +92,7 @@ export default function BrandSettingsSkillsPage() {
   });
 
   const [state, dispatch] = useReducer(pageReducer, initialState);
+  const hasRestoredFromAddressRef = useRef(false);
   const {
     error,
     isCustomizing,
@@ -201,6 +203,20 @@ export default function BrandSettingsSkillsPage() {
   pageQueryRef.current = pageQuery;
   const loadedPageQueryKeyRef = useRef('');
 
+  const openSkill = useCallback((skill: Skill) => {
+    lifecycleRef.current.epoch += 1;
+    lifecycleRef.current.pendingId = 0;
+    lifecycleRef.current.selectedId = skill.id;
+    versionsRequestRef.current.pendingId = 0;
+    versionsRequestRef.current.operationId += 1;
+    dispatch({
+      type: 'SELECT_SKILL',
+      id: skill.id,
+      draft: draftFromSkill(skill),
+    });
+    writeSelectedIdParam(skill.id);
+  }, []);
+
   const refreshCatalog = useCallback(async () => {
     const lifecycle = lifecycleRef.current;
     if (lifecycle.selectedId || lifecycle.pendingId) return;
@@ -231,6 +247,12 @@ export default function BrandSettingsSkillsPage() {
       setDefaultSkillSlugs(defaultSkills.map((skill) => skill.slug));
       catalogScopeKeyRef.current = scopeKey;
       dispatch({ type: 'LOAD_SUCCESS', page: catalogSkills });
+      // A refresh or shared link reopens the skill the address names.
+      const named = hasRestoredFromAddressRef.current
+        ? undefined
+        : skillNamedByAddress(catalogSkills.items);
+      hasRestoredFromAddressRef.current = true;
+      if (named) openSkill(named);
       lifecycleRef.current.importSent = false;
       dispatch({ type: 'IMPORT_RECOVERED' });
     } catch {
@@ -238,7 +260,7 @@ export default function BrandSettingsSkillsPage() {
       catalogScopeKeyRef.current = scopeKey;
       dispatch({ type: 'LOAD_ERROR', message: translate('errors.loadFailed') });
     }
-  }, [acquireService, isScopeMatch, scopeKey, translate]);
+  }, [acquireService, isScopeMatch, openSkill, scopeKey, translate]);
 
   // use-effect-audit: ignore loads the catalog on mount and releases request lifecycle refs on unmount
   useEffect(() => {
@@ -535,6 +557,7 @@ export default function BrandSettingsSkillsPage() {
           throw new SkillImportCreatedUnavailableError();
         dispatch({ type: 'IMPORT_DONE' });
         dispatch({ type: 'HYDRATE_SKILL', skill: hydrated });
+        writeSelectedIdParam(hydrated.id);
         lifecycleRef.current.pendingId = 0;
         lifecycleRef.current.selectedId = hydrated.id;
         lifecycleRef.current.epoch += 1;
@@ -596,6 +619,7 @@ export default function BrandSettingsSkillsPage() {
       if (!operation.isCurrent()) return;
       dispatch({ type: 'LOAD_SUCCESS', page: catalog });
       dispatch({ type: 'HYDRATE_SKILL', skill: hydrated });
+      writeSelectedIdParam(hydrated.id);
     } catch {
       if (!operation.isCurrent()) return;
       dispatch({
@@ -630,6 +654,7 @@ export default function BrandSettingsSkillsPage() {
       if (!operation.isCurrent()) return;
       if (hydrated.id !== fork.id) throw new Error('Fork details unavailable');
       dispatch({ type: 'HYDRATE_SKILL', skill: hydrated });
+      writeSelectedIdParam(hydrated.id);
       operation.finish();
       lifecycleRef.current.selectedId = hydrated.id;
       lifecycleRef.current.epoch += 1;
@@ -697,6 +722,7 @@ export default function BrandSettingsSkillsPage() {
       if (!operation.isCurrent()) return;
       dispatch({ type: 'LOAD_SUCCESS', page: catalog });
       dispatch({ type: 'CLEAR_SELECTED_SKILL' });
+      writeSelectedIdParam(null);
       operation.finish();
       lifecycleRef.current.selectedId = '';
       lifecycleRef.current.epoch += 1;
@@ -737,15 +763,9 @@ export default function BrandSettingsSkillsPage() {
     (id: string) => {
       if (!isScopeMatch || lifecycleRef.current.scopeKey !== scopeKey) return;
       const skill = skills.find((item) => item.id === id);
-      if (!skill) return;
-      lifecycleRef.current.epoch += 1;
-      lifecycleRef.current.pendingId = 0;
-      lifecycleRef.current.selectedId = id;
-      versionsRequestRef.current.pendingId = 0;
-      versionsRequestRef.current.operationId += 1;
-      dispatch({ type: 'SELECT_SKILL', id, draft: draftFromSkill(skill) });
+      if (skill) openSkill(skill);
     },
-    [isScopeMatch, scopeKey, skills],
+    [isScopeMatch, openSkill, scopeKey, skills],
   );
 
   const handleCloseDetail = useCallback(() => {
@@ -755,19 +775,8 @@ export default function BrandSettingsSkillsPage() {
     lifecycleRef.current.pendingId = 0;
     lifecycleRef.current.selectedId = '';
     dispatch({ type: 'CLEAR_SELECTED_SKILL' });
+    writeSelectedIdParam(null);
   }, []);
-
-  // The open skill lives in the URL as `?selected=<id>`, so a refresh or a
-  // shared link reopens its panel once the catalog has loaded the skill.
-  const loadedSkillIds = useMemo(
-    () => (isScopeMatch ? skills.map((skill) => skill.id) : []),
-    [isScopeMatch, skills],
-  );
-  useUrlSelection({
-    ids: loadedSkillIds,
-    onRestore: handleSkillSelect,
-    selectedId: selectedSkillId || null,
-  });
 
   if (!isReady || !brandId) {
     return <Loading isFullSize={false} />;

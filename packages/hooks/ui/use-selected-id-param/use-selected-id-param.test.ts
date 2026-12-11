@@ -1,9 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   readSelectedIdParam,
   useSelectedIdParam,
-  useUrlSelection,
   writeSelectedIdParam,
 } from './use-selected-id-param';
 
@@ -40,6 +39,18 @@ describe('selected id in the URL', () => {
     expect(result.current[0]).toBe('asset-9');
   });
 
+  it('follows Back and Forward', () => {
+    window.history.replaceState(null, '', '/library?selected=a');
+    const { result } = renderHook(() => useSelectedIdParam());
+    expect(result.current[0]).toBe('a');
+
+    act(() => {
+      window.history.replaceState(null, '', '/library');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(result.current[0]).toBeNull();
+  });
+
   it('keeps the id in the address when it changes and when it closes', () => {
     const { result } = renderHook(() => useSelectedIdParam());
     expect(result.current[0]).toBeNull();
@@ -51,52 +62,5 @@ describe('selected id in the URL', () => {
     act(() => result.current[1](null));
     expect(result.current[0]).toBeNull();
     expect(window.location.search).toBe('');
-  });
-});
-
-describe('a selection held elsewhere, kept in the URL', () => {
-  it('reopens the record the address names once it has loaded, and keeps the link meanwhile', () => {
-    window.history.replaceState(null, '', '/library?selected=asset-3');
-    const onRestore = vi.fn();
-
-    const { rerender } = renderHook(
-      ({ ids }) => useUrlSelection({ ids, onRestore, selectedId: null }),
-      { initialProps: { ids: [] as string[] } },
-    );
-    expect(onRestore).not.toHaveBeenCalled();
-    expect(window.location.search).toBe('?selected=asset-3');
-
-    rerender({ ids: ['asset-1', 'asset-3'] });
-    expect(onRestore).toHaveBeenCalledExactlyOnceWith('asset-3');
-  });
-
-  it('writes the selection and clears it on close', () => {
-    const onRestore = vi.fn();
-    const { rerender } = renderHook(
-      ({ selectedId }) =>
-        useUrlSelection({ ids: ['a', 'b'], onRestore, selectedId }),
-      { initialProps: { selectedId: null as string | null } },
-    );
-
-    rerender({ selectedId: 'b' });
-    expect(window.location.search).toBe('?selected=b');
-
-    rerender({ selectedId: null });
-    expect(window.location.search).toBe('');
-    expect(onRestore).not.toHaveBeenCalled();
-  });
-
-  it('lets a new selection replace a link whose record never loads', () => {
-    window.history.replaceState(null, '', '/library?selected=gone');
-    const onRestore = vi.fn();
-    const { rerender } = renderHook(
-      ({ selectedId }) =>
-        useUrlSelection({ ids: ['a'], onRestore, selectedId }),
-      { initialProps: { selectedId: null as string | null } },
-    );
-    expect(window.location.search).toBe('?selected=gone');
-
-    rerender({ selectedId: 'a' });
-    expect(window.location.search).toBe('?selected=a');
   });
 });
