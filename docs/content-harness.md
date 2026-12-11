@@ -96,6 +96,7 @@ The API registers these nine at startup, in this order
 | `brand-fidelity` | `brand-fidelity.ts` | Anti-genericity guardrails and a "would someone who knows this brand recognise it" criterion. Returns nothing for `music`. |
 | `viral-psychology` | `persuasion/viral-psychology.ts` | Demand, hook, retention and conversion craft, and the matching score keys. Registered with `surfaces: ['copy']`, so it never reaches media prompts. |
 | `b2b-media-craft` | `b2b-media-craft.ts` | For `video`, `ugc`, `image` and `ad-creative` briefs whose audience, offer or topic reads as business buyers: one action arc, a real product anchor, no model-rendered logos, interface or text. Registered with `surfaces: ['media']`, so it never reaches copy. Returns nothing for `music`. |
+| `ugc-realism` | `ugc-realism.ts` | For `ugc` briefs and `video` requests whose prompt asks for a creator, selfie or talk-to-camera clip: phone-clip framing, natural skin, a few hard cuts, product in use, and a ban list (ring light, retouching, cinematic polish, quality-booster words, drift between cuts). Registered with `surfaces: ['media']`, so it never reaches copy. |
 
 Caption limits in the platform packs come from `PLATFORM_PREVIEW_LIMITS` in
 `@genfeedai/contracts/constants`, the same table the post previews use.
