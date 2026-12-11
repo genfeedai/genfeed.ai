@@ -293,6 +293,9 @@ export function usePostDetailActions({
   ]);
 
   // A member's resume in the app is the human review a publish hold waits for.
+  // The review is of the displayed post: its edits are saved first, so the
+  // approval binds the text on screen, and only this post is resumed, so a held
+  // sibling nobody looked at stays paused.
   const handleApproveHeld = useCallback(async () => {
     if (!post) {
       return;
@@ -300,10 +303,39 @@ export function usePostDetailActions({
 
     setIsSavingSchedule(true);
     try {
+      if (isContentDirty) {
+        const updates: { description?: string; label?: string } = {};
+        if (isDescriptionDirty) {
+          updates.description = descriptionDraft;
+        }
+        if (isLabelDirty) {
+          updates.label = labelDraft.trim();
+        }
+        // `null` means another save is still running: approving now would bind
+        // the approval to the text before this edit.
+        const saved = await updateActivePost(updates, undefined, true);
+        if (!saved) {
+          notificationsService.error(
+            'Your changes are still saving. Approve again once they are saved.',
+          );
+          return;
+        }
+      }
       const releases = await getReleaseGroupsService();
       const groupId = await resolveReleaseGroupId();
-      await releases.resume(groupId);
+      const postId = requirePostId(post);
+      const release = await releases.resume(groupId, postId);
       await fetchPost();
+      // The release can answer with this post still paused (its channel
+      // failed validation while resuming): say so instead of "approved".
+      const target = release.targets?.find((item) => item.id === postId);
+      if (target && target.executionState !== TargetExecutionState.SCHEDULED) {
+        notificationsService.error(
+          target.error?.message ??
+            'This post could not be approved yet. Check its channel and media, then approve it again.',
+        );
+        return;
+      }
       notificationsService.success('Post approved');
     } catch (err) {
       logger.error('Failed to approve held post', err);
@@ -312,12 +344,18 @@ export function usePostDetailActions({
       setIsSavingSchedule(false);
     }
   }, [
+    descriptionDraft,
     fetchPost,
     getReleaseGroupsService,
+    isContentDirty,
+    isDescriptionDirty,
+    isLabelDirty,
+    labelDraft,
     notificationsService,
     post,
     resolveReleaseGroupId,
     setIsSavingSchedule,
+    updateActivePost,
   ]);
 
   // A failed target can't be re-scheduled through the release (409 "cannot be

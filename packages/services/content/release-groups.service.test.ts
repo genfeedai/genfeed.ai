@@ -469,6 +469,23 @@ describe('ReleaseGroupsService series and recurrence', () => {
     );
   });
 
+  it('resumes the whole release, or only the target it names', async () => {
+    mockPatch.mockResolvedValue({
+      data: { data: { id: 'release-1' } },
+    });
+
+    await service.resume('release-1');
+    await service.resume('release-1', 'post-1');
+
+    expect(mockPatch).toHaveBeenNthCalledWith(1, '/release-1', {
+      action: 'resume',
+    });
+    expect(mockPatch).toHaveBeenNthCalledWith(2, '/release-1', {
+      action: 'resume',
+      targetId: 'post-1',
+    });
+  });
+
   it('uses dedicated series commands for lifecycle mutations', async () => {
     mockPatch.mockResolvedValue({
       data: { data: { id: 'release-1' } },

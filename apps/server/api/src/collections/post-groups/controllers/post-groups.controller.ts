@@ -41,6 +41,19 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
+/** The one target a resume is limited to, when the body names it. */
+function readResumeTargetId(body: unknown): string | undefined {
+  const targetId =
+    body && typeof body === 'object' && !Array.isArray(body)
+      ? (body as Record<string, unknown>).targetId
+      : undefined;
+  if (targetId === undefined) return undefined;
+  if (typeof targetId !== 'string' || targetId.trim().length === 0) {
+    throw new BadRequestException('targetId must be a non-empty string.');
+  }
+  return targetId;
+}
+
 @AutoSwagger()
 @ApiTags('PostGroups')
 @OrganizationModule('publishing')
@@ -285,7 +298,12 @@ export class PostGroupsController {
           data = await this.postGroupsService.pause(organization, user.id, id);
           break;
         case 'resume':
-          data = await this.postGroupsService.resume(organization, user.id, id);
+          data = await this.postGroupsService.resume(
+            organization,
+            user.id,
+            id,
+            readResumeTargetId(body),
+          );
           break;
         case 'cancel':
           data = await this.postGroupsService.cancel(organization, user.id, id);

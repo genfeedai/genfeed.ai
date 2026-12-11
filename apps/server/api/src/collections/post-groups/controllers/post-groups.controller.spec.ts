@@ -421,6 +421,38 @@ describe('PostGroupsController', () => {
     );
   });
 
+  it('resumes the whole release, or only the target the body names', async () => {
+    await controller.update(req, user, 'group-1', { action: 'resume' });
+    await controller.update(req, user, 'group-1', {
+      action: 'resume',
+      targetId: 'post-1',
+    });
+
+    expect(service.resume).toHaveBeenNthCalledWith(
+      1,
+      'org-1',
+      'user-1',
+      'group-1',
+      undefined,
+    );
+    expect(service.resume).toHaveBeenNthCalledWith(
+      2,
+      'org-1',
+      'user-1',
+      'group-1',
+      'post-1',
+    );
+  });
+
+  it('refuses a resume whose targetId is not a non-empty string', async () => {
+    for (const targetId of ['', '  ', 7, null]) {
+      await expect(
+        controller.update(req, user, 'group-1', { action: 'resume', targetId }),
+      ).rejects.toThrow('targetId must be a non-empty string.');
+    }
+    expect(service.resume).not.toHaveBeenCalled();
+  });
+
   it('routes recurrence preview and series lifecycle through PATCH actions', async () => {
     const previewBody = {
       recurrence: { frequency: 'weekly', interval: 1 },

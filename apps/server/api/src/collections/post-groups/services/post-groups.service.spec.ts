@@ -1127,6 +1127,96 @@ describe('PostGroupsService', () => {
     expect(targets.map(({ id }) => id)).toEqual(['target-1']);
   });
 
+  it('resumes and approves only the named target, and leaves a held sibling paused', async () => {
+    const group = makeGroup({ id: 'group-1' });
+    const targets = ['target-1', 'target-2'].map((id) =>
+      makeTarget({
+        id,
+        targetExecutionState: TargetExecutionState.PAUSED,
+      }),
+    );
+    prisma.postGroup.findFirst.mockImplementation(async () => group);
+    prisma.post.findMany.mockImplementation(async () => targets);
+    postLifecycleService.transition.mockImplementation(
+      async ({ nextState, postId }) => {
+        const target = targets.find(({ id }) => id === postId);
+        if (target) target.targetExecutionState = nextState;
+        return { kind: 'transitioned', target };
+      },
+    );
+    publishApprovalsService.createForCurrentPost.mockResolvedValue({
+      id: 'approval-1',
+    });
+
+    await service.resume('org-1', 'user-1', 'group-1', 'target-1');
+
+    expect(targets.map((target) => target.targetExecutionState)).toEqual([
+      TargetExecutionState.SCHEDULED,
+      TargetExecutionState.PAUSED,
+    ]);
+    expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledTimes(
+      1,
+    );
+    expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledWith(
+      expect.objectContaining({ postId: 'target-1' }),
+    );
+  });
+
+  it('does not approve a sibling that is already scheduled when it resumes one target', async () => {
+    const group = makeGroup({ id: 'group-1' });
+    const targets = [
+      makeTarget({
+        id: 'target-1',
+        targetExecutionState: TargetExecutionState.PAUSED,
+      }),
+      makeTarget({
+        id: 'target-2',
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+      }),
+    ];
+    prisma.postGroup.findFirst.mockImplementation(async () => group);
+    prisma.post.findMany.mockImplementation(async () => targets);
+    postLifecycleService.transition.mockImplementation(
+      async ({ nextState, postId }) => {
+        const target = targets.find(({ id }) => id === postId);
+        if (target) target.targetExecutionState = nextState;
+        return { kind: 'transitioned', target };
+      },
+    );
+    publishApprovalsService.createForCurrentPost.mockResolvedValue({
+      id: 'approval-1',
+    });
+
+    await service.resume('org-1', 'user-1', 'group-1', 'target-1');
+
+    // The sibling was scheduled before: approving it again here would put this
+    // member's approval on a post they did not review.
+    expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledTimes(
+      1,
+    );
+    expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledWith(
+      expect.objectContaining({ postId: 'target-1' }),
+    );
+  });
+
+  it('refuses to resume a target that is not in the release', async () => {
+    const group = makeGroup({ id: 'group-1' });
+    const targets = [
+      makeTarget({
+        id: 'target-1',
+        targetExecutionState: TargetExecutionState.PAUSED,
+      }),
+    ];
+    prisma.postGroup.findFirst.mockImplementation(async () => group);
+    prisma.post.findMany.mockImplementation(async () => targets);
+
+    await expect(
+      service.resume('org-1', 'user-1', 'group-1', 'someone-elses-post'),
+    ).rejects.toThrow();
+    expect(postLifecycleService.transition).not.toHaveBeenCalled();
+    expect(publishApprovalsService.createForCurrentPost).not.toHaveBeenCalled();
+  });
+
   it('rejects a posts:draft API key before scheduled writes', async () => {
     await expect(
       service.create(
