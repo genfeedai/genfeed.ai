@@ -84,6 +84,7 @@ export const channelMediaKindValues = [
   'short_video',
   'carousel',
   'link',
+  'document',
 ] as const;
 
 export const channelPublishModeValues = [
@@ -188,8 +189,19 @@ export const channelImageSetCapabilitySchema = z.object({
   minItems: z.number().int().positive(),
 });
 
+/**
+ * Limits for a document post (a PDF shown as swipeable pages). Declared only
+ * by channels that publish one; `kinds` must also list `document`.
+ */
+export const channelDocumentCapabilitySchema = z.object({
+  formats: z.array(z.string().min(1)).min(1),
+  maxFileSizeBytes: z.number().int().positive(),
+  maxPages: z.number().int().positive(),
+});
+
 export const channelMediaCapabilitySchema = z.object({
   animated: channelAnimatedMediaCapabilitySchema,
+  document: channelDocumentCapabilitySchema.optional(),
   images: channelImageSetCapabilitySchema.optional(),
   kinds: z.array(channelMediaKindSchema).min(1),
   maxItems: z.number().int().positive().optional(),
@@ -578,8 +590,13 @@ const channelCapabilities = [
     label: 'LinkedIn',
     media: {
       animated: { supported: true },
+      document: {
+        formats: ['pdf'],
+        maxFileSizeBytes: 100 * 1024 * 1024,
+        maxPages: 300,
+      },
       images: { maxItems: 20, minItems: 1 },
-      kinds: ['image', 'video', 'link', 'carousel'],
+      kinds: ['image', 'video', 'link', 'carousel', 'document'],
       maxItems: 1,
       minItems: 0,
     },
@@ -1256,6 +1273,7 @@ function cloneChannelCapability(
     media: {
       ...capability.media,
       animated: { ...capability.media.animated },
+      document: capability.media.document && { ...capability.media.document },
       images: capability.media.images && { ...capability.media.images },
       kinds: [...capability.media.kinds],
     },

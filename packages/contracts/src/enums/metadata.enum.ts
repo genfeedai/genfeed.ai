@@ -59,4 +59,5 @@ export enum MetadataExtension {
   MP3 = 'MP3',
   WAV = 'WAV',
   GLB = 'GLB',
+  PDF = 'PDF',
 }

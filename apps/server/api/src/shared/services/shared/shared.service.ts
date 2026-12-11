@@ -116,6 +116,8 @@ const resolveMetadataExtension = (
       return MetadataExtension.MP4;
     case IngredientCategory.MODEL_3D:
       return MetadataExtension.GLB;
+    case IngredientCategory.DOCUMENT:
+      return MetadataExtension.PDF;
     default:
       return MetadataExtension.JPEG;
   }

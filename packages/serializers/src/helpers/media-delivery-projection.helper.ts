@@ -32,6 +32,7 @@ const INGREDIENT_CATEGORIES = new Set([
   'IMAGE_EDIT',
   'VIDEO_EDIT',
   'MODEL_3D',
+  'DOCUMENT',
 ]);
 
 const BRAND_ASSET_CATEGORIES = new Set(['LOGO', 'BANNER', 'REFERENCE']);

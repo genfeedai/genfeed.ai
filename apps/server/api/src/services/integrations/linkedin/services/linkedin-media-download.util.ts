@@ -1,4 +1,5 @@
 import { CredentialPlatform } from '@genfeedai/contracts';
+import { getChannelCapability } from '@genfeedai/contracts/api-types/contracts';
 import { getPlatformMediaSpec } from '@genfeedai/contracts/constants';
 import {
   downloadBounded,
@@ -10,14 +11,16 @@ export type LinkedInMediaSource = 'external' | 'publisher';
 
 export async function downloadLinkedInMedia(
   url: string,
-  kind: 'image' | 'video',
+  kind: 'image' | 'video' | 'document',
   configuredMediaUrl?: string,
   source: LinkedInMediaSource = 'external',
 ): Promise<Buffer> {
-  const maxBytes = getPlatformMediaSpec(
-    CredentialPlatform.LINKEDIN,
-    kind,
-  )?.maxFileSizeBytes;
+  const maxBytes =
+    kind === 'document'
+      ? getChannelCapability(CredentialPlatform.LINKEDIN)?.media.document
+          ?.maxFileSizeBytes
+      : getPlatformMediaSpec(CredentialPlatform.LINKEDIN, kind)
+          ?.maxFileSizeBytes;
   if (!maxBytes) throw new Error('LinkedIn media size limit is unavailable');
 
   const { data } = await downloadBounded(url, {

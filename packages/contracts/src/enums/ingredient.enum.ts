@@ -21,6 +21,8 @@ export enum IngredientCategory {
   SOURCE = 'SOURCE',
   /** A textured 3D model (GLB). Previewed in the app, rendered through the API. */
   MODEL_3D = 'MODEL_3D',
+  /** A PDF a post carries as a document (LinkedIn document posts). */
+  DOCUMENT = 'DOCUMENT',
 }
 
 /**

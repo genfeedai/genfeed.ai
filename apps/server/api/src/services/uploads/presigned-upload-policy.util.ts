@@ -38,6 +38,8 @@ const AUDIO_CONTENT_TYPES: readonly string[] = [
   'audio/x-wav',
 ];
 
+const DOCUMENT_CONTENT_TYPES: readonly string[] = ['application/pdf'];
+
 interface PresignedUploadPolicy {
   readonly allowedContentTypes: readonly string[];
   readonly maxBytes: number;
@@ -58,11 +60,18 @@ const AUDIO_POLICY: PresignedUploadPolicy = {
   maxBytes: 50 * MEGABYTE,
 };
 
+const DOCUMENT_POLICY: PresignedUploadPolicy = {
+  allowedContentTypes: DOCUMENT_CONTENT_TYPES,
+  // LinkedIn, the only channel that publishes a document, takes up to 100 MB.
+  maxBytes: 100 * MEGABYTE,
+};
+
 const POLICY_BY_CATEGORY: Readonly<
   Partial<Record<IngredientCategory, PresignedUploadPolicy>>
 > = {
   [IngredientCategory.AUDIO]: AUDIO_POLICY,
   [IngredientCategory.AVATAR]: IMAGE_POLICY,
+  [IngredientCategory.DOCUMENT]: DOCUMENT_POLICY,
   [IngredientCategory.GIF]: IMAGE_POLICY,
   [IngredientCategory.IMAGE]: IMAGE_POLICY,
   [IngredientCategory.IMAGE_EDIT]: IMAGE_POLICY,
@@ -114,12 +123,16 @@ export function inferDirectUploadCategory(
   if (normalized.startsWith('audio/')) {
     return IngredientCategory.MUSIC;
   }
+  if (DOCUMENT_CONTENT_TYPES.includes(normalized)) {
+    return IngredientCategory.DOCUMENT;
+  }
   return undefined;
 }
 
 /**
  * The library posts `INGREDIENT` when no category chip is selected. That label
- * has no upload policy, so the file type picks IMAGE, GIF, VIDEO, or MUSIC.
+ * has no upload policy, so the file type picks IMAGE, GIF, VIDEO, MUSIC, or
+ * DOCUMENT.
  * An explicit category that already has a policy is left unchanged.
  */
 export function resolveDirectUploadCategory(

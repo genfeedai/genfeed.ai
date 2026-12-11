@@ -64,6 +64,7 @@ enum IngredientCategory {
   TEXT
   SOURCE
   MODEL_3D
+  DOCUMENT
 }
 
 enum IngredientStatus {
@@ -154,6 +155,7 @@ enum MetadataExtension {
   MP3
   WAV
   GLB
+  PDF
 }
 
 enum PromptCategory {

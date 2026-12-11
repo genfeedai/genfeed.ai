@@ -52,6 +52,7 @@ export class LinkedInPublisherService extends BasePublisherService {
   readonly supportsImages = linkedInSupports('publish_post');
   readonly supportsVideos = linkedInSupports('publish_post');
   readonly supportsCarousel = true; // Multi-image posts (2-20 images)
+  override readonly supportsDocuments = true; // One PDF as swipeable pages
   readonly supportsThreads = linkedInSupports('publish_post'); // Supports TEXT children as first comments
 
   private getLinkedInPublishId(result: unknown): string | null {
@@ -86,6 +87,10 @@ export class LinkedInPublisherService extends BasePublisherService {
     const baseValidation = super.validatePost(context, mediaInfo);
     if (!baseValidation.valid) {
       return baseValidation;
+    }
+
+    if (mediaInfo.isDocumentPost) {
+      return { valid: true };
     }
 
     if (mediaInfo.isCarousel && !mediaInfo.isImagePost) {
@@ -171,6 +176,18 @@ export class LinkedInPublisherService extends BasePublisherService {
           caption,
           context.settings,
           credential.id,
+        );
+        externalId = this.getLinkedInPublishId(result);
+      } else if (mediaInfo.isDocumentPost) {
+        const result = await this.linkedInService.uploadDocument(
+          organizationId,
+          brandId,
+          mediaInfo.mediaUrls[0],
+          caption,
+          post.label,
+          context.settings,
+          credential.id,
+          'publisher',
         );
         externalId = this.getLinkedInPublishId(result);
       } else if (mediaInfo.isImagePost && mediaInfo.isCarousel) {

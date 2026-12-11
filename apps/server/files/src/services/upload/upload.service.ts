@@ -860,6 +860,8 @@ export class UploadService {
   private getExtensionFromContentType(contentType: string): string {
     const mime = contentType.split(';')[0]?.trim().toLowerCase();
     switch (mime) {
+      case 'application/pdf':
+        return '.pdf';
       case 'application/zip':
         return '.zip';
       case 'image/gif':
@@ -972,6 +974,8 @@ export class UploadService {
         return 'audio/mp4';
       case '.ogg':
         return 'audio/ogg';
+      case '.pdf':
+        return 'application/pdf';
       case '.zip':
         return 'application/zip';
       case '.glb':

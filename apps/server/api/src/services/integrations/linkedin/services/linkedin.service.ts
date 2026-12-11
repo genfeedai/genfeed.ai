@@ -7,6 +7,7 @@ import type {
   ServerLinkedInTrend,
   ServerLinkedInTrendResolver,
 } from '@api/services/integrations/linkedin/linkedin-trends.port';
+import { createLinkedInDocumentPost } from '@api/services/integrations/linkedin/services/linkedin-document-upload.util';
 import {
   createLinkedInLinkCardPost,
   createLinkedInMultiImagePost,
@@ -468,6 +469,48 @@ export class LinkedInService {
         caption,
         imageUrls,
         mediaSource,
+        visibility: resolveLinkedInVisibility(settings),
+      });
+      this.loggerService.log(`${url} success`, { id });
+      return { id };
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Publish one PDF as a document post (swipeable pages) through the
+   * versioned Documents and Posts APIs.
+   *
+   * @param credentialId - which connected LinkedIn account this runs as. A brand
+   *   may hold several; without an id this falls back to its oldest one.
+   */
+  public async uploadDocument(
+    organizationId: string,
+    brandId: string,
+    documentUrl: string,
+    caption: string,
+    title: string | undefined,
+    settings: ChannelTargetSettings = {},
+    credentialId?: string,
+    mediaSource: LinkedInMediaSource = 'external',
+  ): Promise<{ id: string | null }> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    try {
+      const { accessToken, authorUrn } = await this.resolveMemberAuth(
+        organizationId,
+        brandId,
+        credentialId,
+      );
+      const id = await createLinkedInDocumentPost(this.uploadContext(), {
+        accessToken,
+        authorUrn,
+        caption,
+        documentUrl,
+        mediaSource,
+        title,
         visibility: resolveLinkedInVisibility(settings),
       });
       this.loggerService.log(`${url} success`, { id });

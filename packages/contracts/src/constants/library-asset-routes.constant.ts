@@ -22,6 +22,7 @@ export const LIBRARY_ROUTE_BY_INGREDIENT_CATEGORY: Readonly<
 > = {
   [IngredientCategory.AUDIO]: APP_ROUTES.LIBRARY.MUSIC,
   [IngredientCategory.AVATAR]: APP_ROUTES.LIBRARY.AVATARS,
+  [IngredientCategory.DOCUMENT]: APP_ROUTES.LIBRARY.ASSETS,
   [IngredientCategory.GIF]: APP_ROUTES.LIBRARY.GIFS,
   [IngredientCategory.IMAGE]: APP_ROUTES.LIBRARY.IMAGES,
   [IngredientCategory.IMAGE_EDIT]: APP_ROUTES.LIBRARY.IMAGES,

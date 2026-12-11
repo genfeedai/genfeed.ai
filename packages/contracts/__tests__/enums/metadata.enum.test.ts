@@ -56,8 +56,8 @@ describe('metadata.enum', () => {
   });
 
   describe('MetadataExtension', () => {
-    it('should have 12 members', () => {
-      expect(Object.values(MetadataExtension)).toHaveLength(12);
+    it('should have 13 members', () => {
+      expect(Object.values(MetadataExtension)).toHaveLength(13);
     });
 
     it('should have correct values', () => {
@@ -73,6 +73,7 @@ describe('metadata.enum', () => {
       expect(MetadataExtension.MP3).toBe('MP3');
       expect(MetadataExtension.WAV).toBe('WAV');
       expect(MetadataExtension.GLB).toBe('GLB');
+      expect(MetadataExtension.PDF).toBe('PDF');
     });
   });
 });

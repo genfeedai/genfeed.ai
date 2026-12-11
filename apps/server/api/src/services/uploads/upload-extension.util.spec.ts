@@ -21,9 +21,13 @@ describe('resolveUploadExtension', () => {
   });
 
   it('falls back to the filename extension for an unmapped content type', () => {
-    expect(resolveUploadExtension('application/pdf', 'document.pdf')).toBe(
-      'pdf',
+    expect(resolveUploadExtension('application/zip', 'archive.zip')).toBe(
+      'zip',
     );
+  });
+
+  it('labels a PDF by its content type', () => {
+    expect(resolveUploadExtension('application/pdf', 'deck.bin')).toBe('PDF');
   });
 
   it('defaults to jpg when nothing identifies the file', () => {
