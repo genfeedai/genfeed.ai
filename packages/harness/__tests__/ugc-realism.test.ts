@@ -45,6 +45,7 @@ describe('UGC_REALISM_HARNESS_PACK', () => {
     'A selfie clip of someone talking to her phone about the app',
     'Creator video reviewing the new sneakers',
     'A woman speaking straight into the camera about her morning routine',
+    'A woman in a talk-to-camera clip explaining her morning routine',
   ])('applies to the video request "%s"', async (topic) => {
     const brief = await compose('video', topic);
 
@@ -53,6 +54,15 @@ describe('UGC_REALISM_HARNESS_PACK', () => {
 
   it('stays out of a video request that is not a creator clip', async () => {
     const brief = await compose('video', 'Aerial shot of a coastline at dusk');
+
+    expect(brief.appliedPacks).not.toContain('ugc-realism');
+  });
+
+  it('stays out of a scenic clip that only has someone looking at the camera', async () => {
+    const brief = await compose(
+      'video',
+      'A cinematic close-up of a dog looking at the camera in a forest',
+    );
 
     expect(brief.appliedPacks).not.toContain('ugc-realism');
   });
