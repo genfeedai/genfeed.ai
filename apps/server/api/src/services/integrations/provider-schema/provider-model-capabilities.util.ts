@@ -132,6 +132,35 @@ export function providerModelCapabilities(
   };
 }
 
+/**
+ * Resolution values that name no output size: the provider picks one from the
+ * prompt or an input, so no price can be quoted for them (FLUX 3.1's `auto`).
+ */
+const NON_CONCRETE_RESOLUTION_PATTERN = /^(auto|match[_ -].*)$/i;
+
+/**
+ * The resolutions a schema offers that name a real size, and the default a
+ * request omitting one runs at: the schema default when it is concrete, else
+ * the first concrete choice. A prompt bar built on these always sends a size
+ * the provider can bill.
+ */
+export function concreteResolutionChoices(
+  choices: readonly string[],
+  schemaDefault?: string,
+): { defaultResolution?: string; resolutions: string[] } {
+  const resolutions = choices.filter(
+    (choice) => !NON_CONCRETE_RESOLUTION_PATTERN.test(choice),
+  );
+  const defaultResolution =
+    schemaDefault && resolutions.includes(schemaDefault)
+      ? schemaDefault
+      : resolutions[0];
+  return {
+    ...(defaultResolution ? { defaultResolution } : {}),
+    resolutions,
+  };
+}
+
 /** Resolution choices and default a schema offers (`resolution` or `image_size`). */
 export function providerModelResolutions(
   schema: Record<string, unknown>,
@@ -143,12 +172,19 @@ export function providerModelResolutions(
     isRecord(properties[field]) ? properties[field] : {},
     openapi,
   );
-  return {
-    ...(typeof resolved.default === 'string'
-      ? { defaultResolution: resolved.default }
-      : {}),
-    resolutions: stringEnum(resolved),
-  };
+  const choices = stringEnum(resolved);
+  // A free-form field has no choices to filter and keeps its own default.
+  if (choices.length === 0)
+    return {
+      ...(typeof resolved.default === 'string'
+        ? { defaultResolution: resolved.default }
+        : {}),
+      resolutions: choices,
+    };
+  return concreteResolutionChoices(
+    choices,
+    typeof resolved.default === 'string' ? resolved.default : undefined,
+  );
 }
 
 /** Video input fields the schema accepts; none is enabled from this alone. */

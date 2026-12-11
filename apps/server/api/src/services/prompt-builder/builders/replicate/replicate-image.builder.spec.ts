@@ -414,6 +414,38 @@ describe('ReplicateImageBuilder', () => {
       type: 'object',
     };
 
+    const autoResolutionSchema: ReplicateModelSchema = {
+      properties: {
+        prompt: { type: 'string' },
+        resolution: {
+          default: 'auto',
+          enum: ['auto', 'match_first_image', '1MP', '2MP', '4MP'],
+          type: 'string',
+        },
+      },
+      required: ['prompt'],
+      type: 'object',
+    };
+
+    it.each([
+      ['an omitted resolution', undefined, '1MP'],
+      ['auto', 'auto', '1MP'],
+      ['a size the schema lacks', 'hd', '1MP'],
+      ['a listed size in another case', '2mp', '2MP'],
+      ['a listed size', '4MP', '4MP'],
+    ])(
+      'sends a concrete size for %s when the schema default is auto',
+      (_label, requested, expected) => {
+        vi.mocked(resolveModelSchema).mockReturnValue(autoResolutionSchema);
+        const result = buildImagePrompt(
+          'acme/auto-image',
+          createParams({ resolution: requested }),
+          'A prompt',
+        );
+        expect(result.resolution).toBe(expected);
+      },
+    );
+
     const imagenLikeSchema: ReplicateModelSchema = {
       properties: {
         aspect_ratio: {

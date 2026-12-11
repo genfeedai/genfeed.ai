@@ -4,6 +4,7 @@ import {
   buildFlux3ImageInput,
   deriveFlux3AspectRatio,
 } from '@api/services/prompt-builder/builders/replicate/flux-3-image.builder';
+import { resolveGenericResolution } from '@api/services/prompt-builder/builders/replicate/generic-resolution.util';
 import { applyNanoBananaTransparentBackground } from '@api/services/prompt-builder/builders/replicate/nano-banana-transparent-background.util';
 import type { PromptBuilderParams } from '@api/services/prompt-builder/interfaces/prompt-builder-params.interface';
 import type {
@@ -280,12 +281,9 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
       }
     }
 
-    // resolution: include when param is provided AND (no schema OR schema has it)
-    if (params.resolution) {
-      if (!schema || schemaHasField(schema, 'resolution')) {
-        input.resolution = params.resolution;
-      }
-    }
+    // A schema that lists sizes always gets a concrete one (see the util).
+    const resolution = resolveGenericResolution(schema, params.resolution);
+    if (resolution) input.resolution = resolution;
 
     if (schema && schemaHasField(schema, 'quality')) {
       const schemaQuality = getSchemaDefault(schema, 'quality');
