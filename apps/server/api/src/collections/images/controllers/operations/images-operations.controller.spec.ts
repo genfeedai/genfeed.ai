@@ -59,6 +59,7 @@ import { ImageGenerationAdmissionService } from '@api/collections/images/service
 import { ImageGenerationCreditsService } from '@api/collections/images/services/image-generation-credits.service';
 import { imageDispatchClaimsFixture } from '@api/collections/images/services/image-generation-dispatch-claim.fixture';
 import { ImageGenerationDispatchClaimService } from '@api/collections/images/services/image-generation-dispatch-claim.service';
+import { ImageGenerationFailureEventsService } from '@api/collections/images/services/image-generation-failure-events.service';
 import { ImageGenerationProviderDispatchService } from '@api/collections/images/services/image-generation-provider-dispatch.service';
 import { ImageGenerationProviderRegistryService } from '@api/collections/images/services/image-generation-provider-registry.service';
 import { ImagesService } from '@api/collections/images/services/images.service';
@@ -297,6 +298,7 @@ describe('ImagesOperationsController', () => {
           },
         },
         ImageGenerationCreditsService,
+        ImageGenerationFailureEventsService,
         ImageGenerationProviderDispatchService,
         {
           provide: GenerationBillingService,
