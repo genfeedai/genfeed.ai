@@ -1,4 +1,7 @@
-import { toVideoDispatchException } from '@api/collections/videos/services/video-generation-dispatch-error.util';
+import {
+  toVideoDispatchException,
+  videoFailureReason,
+} from '@api/collections/videos/services/video-generation-dispatch-error.util';
 import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { AgentFailureReason } from '@genfeedai/contracts';
 import { HttpException } from '@nestjs/common';
@@ -37,5 +40,24 @@ describe('toVideoDispatchException', () => {
     expect(detailOf(toVideoDispatchException(throttled(), 1))).toContain(
       'The 1 accepted output is still rendering',
     );
+  });
+});
+
+describe('videoFailureReason', () => {
+  it('keeps the error message when no provider reason maps to it', () => {
+    expect(
+      videoFailureReason(new Error('image is required for WAN Video 2.2')),
+    ).toBe('image is required for WAN Video 2.2');
+  });
+
+  it('prefers the mapped provider reason', () => {
+    expect(videoFailureReason(throttled())).toContain('throttling');
+  });
+
+  it('falls back to the generic reason for a non-error and caps long messages', () => {
+    expect(videoFailureReason(undefined)).toBe(
+      'Generation failed before provider submission',
+    );
+    expect(videoFailureReason(new Error('x'.repeat(500)))).toHaveLength(300);
   });
 });

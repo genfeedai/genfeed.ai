@@ -130,3 +130,16 @@ export function videoDispatchFailureReason(error: unknown): string {
   }
   return DEFAULT_PRE_SUBMISSION_FAILURE;
 }
+
+/**
+ * The reason kept on a failed output the provider never confirmed: a mapped
+ * provider reason when there is one, otherwise the error's own message, so a
+ * failure can be explained after the fact instead of reading "Processing
+ * failed". Capped; it is stored, not pushed to the client.
+ */
+export function videoFailureReason(error: unknown): string {
+  const reason = videoDispatchFailureReason(error);
+  if (reason !== DEFAULT_PRE_SUBMISSION_FAILURE) return reason;
+  const message = error instanceof Error ? error.message.trim() : '';
+  return message ? message.slice(0, 300) : reason;
+}

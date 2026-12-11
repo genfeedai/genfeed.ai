@@ -145,6 +145,26 @@ describe('FailedGenerationService', () => {
     ]);
   });
 
+  it('keeps the real reason on the failed video while clients still see the generic message', async () => {
+    await service.handleFailedVideoGeneration(
+      world(),
+      ingredientId,
+      organizationId,
+      websocketUrl,
+      userId,
+      'room-1',
+      undefined,
+      'image is required for WAN Video 2.2 I2V Fast model',
+    );
+
+    expect(ingredient.generationError).toBe(
+      'image is required for WAN Video 2.2 I2V Fast model',
+    );
+    expect(announced).toEqual([
+      { message: 'Processing failed', room: 'room-1', url: websocketUrl },
+    ]);
+  });
+
   it('records the failure activity when activity details are given', async () => {
     await service.handleFailedGeneration(world(), {
       activityMetadata: {
