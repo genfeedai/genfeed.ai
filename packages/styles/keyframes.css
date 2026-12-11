@@ -234,6 +234,42 @@
   animation-delay: var(--gen-stagger-delay, 0s);
 }
 /*
+ * Eight names take turns in one grid cell, with no script: each is shown for an
+ * eighth of the cycle, and `animation-delay` hands the turn to the next. The
+ * percentages are one eighth of the cycle, so the headline that uses this must
+ * hold exactly eight names (a test pins the count). Reduced motion stops the
+ * turns and leaves the first name showing.
+ */
+@keyframes gen-agent-turn {
+  0% {
+    opacity: 0;
+    transform: translateY(0.25em);
+  }
+  2%,
+  10.5% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  12.5%,
+  100% {
+    opacity: 0;
+    transform: translateY(0.25em);
+  }
+}
+.animate-gen-agent-turn {
+  animation: gen-agent-turn 19.2s linear infinite both;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-gen-agent-turn {
+    animation: none;
+    transform: none;
+  }
+  .animate-gen-agent-turn:first-child {
+    opacity: 1;
+  }
+}
+/*
  * One direction, forever. The track holds two copies of its children, so
  * translating by exactly half its width lands the second copy on the pixels the
  * first just left — the restart at 100% has nothing to see.
