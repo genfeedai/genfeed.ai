@@ -537,22 +537,23 @@ export class AdminModelPricingService {
     since.setUTCHours(0, 0, 0, 0);
     since.setUTCDate(since.getUTCDate() - periodDays + 1);
     const [models, ledger] = await Promise.all([
-      // Superadmin report over the platform-global model registry.
-      crossOrgUnsafe(
-        async () =>
-          await this.prisma.model.findMany({
-            where: { organizationId: null, isDeleted: false },
-            orderBy: { key: 'asc' },
-            select: {
-              id: true,
-              key: true,
-              providerOffers: {
-                select: { executionModel: { select: { key: true } } },
-              },
-            },
-          }),
-      ),
+      // Platform registry rows, proven to the CLOUD tenant guard by the
+      // platform-or-tenant arm (no cross-organization hatch).
+      // tenant-scope-ignore: superadmin usage report over the platform-global model registry; the where spreads platformOrTenantScope() (organizationId null or the caller's own) with isDeleted:false
+      // sql-risk-audit: ignore unbounded-read -- The platform model registry is a small curated catalogue read whole by the admin models table itself.
+      this.prisma.model.findMany({
+        where: { isDeleted: false, ...platformOrTenantScope() },
+        orderBy: { key: 'asc' },
+        select: {
+          id: true,
+          key: true,
+          providerOffers: {
+            select: { executionModel: { select: { key: true } } },
+          },
+        },
+      }),
       // Cross-organization aggregates are intentionally restricted to the superadmin endpoint.
+      // sql-risk-audit: ignore raw-sql-review -- One grouped scan bounded by the createdAt window (media_vendor_costs_deleted_created_at_idx); the result has one row per model.
       this.prisma.$queryRaw<
         Array<{ model: string; generations: number; vendorCostUsd: number }>
       >(Prisma.sql`
