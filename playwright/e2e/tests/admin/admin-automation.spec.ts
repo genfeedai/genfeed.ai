@@ -112,14 +112,12 @@ test.describe('Admin Automation', () => {
     await assertRouteRenders(adminPage, APP_ROUTES.ADMIN.AUTOMATION.MODELS);
     const table = adminPage.getByRole('main').getByRole('table');
 
-    // The Runs and Vendor cost columns (#12832) make the table wider than the
-    // page, and a real click on the last column lands on a neighbouring cell.
-    // This test is about the editor modal the link opens, so it fires the
-    // link's own click.
+    // In the admin the model's name opens the editor modal that carries the
+    // provider contract; the pencil opens the model's own page.
     await table
       .getByRole('row', { name: /Unpinned One/ })
-      .getByLabel('Edit model')
-      .dispatchEvent('click');
+      .getByRole('button', { name: 'View details for Unpinned One' })
+      .click();
 
     await expect(
       adminPage.getByTestId('provider-contract-unmapped-inputs'),
