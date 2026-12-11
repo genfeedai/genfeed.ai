@@ -539,8 +539,8 @@ export class AdminModelPricingService {
     const [models, ledger] = await Promise.all([
       // Platform registry rows, proven to the CLOUD tenant guard by the
       // platform-or-tenant arm (no cross-organization hatch).
-      // tenant-scope-ignore: superadmin usage report over the platform-global model registry; the where spreads platformOrTenantScope() (organizationId null or the caller's own) with isDeleted:false
       // sql-risk-audit: ignore unbounded-read -- The platform model registry is a small curated catalogue read whole by the admin models table itself.
+      // tenant-scope-ignore: superadmin usage report over the platform-global model registry; the where spreads platformOrTenantScope() (organizationId null or the caller's own) with isDeleted:false
       this.prisma.model.findMany({
         where: { isDeleted: false, ...platformOrTenantScope() },
         orderBy: { key: 'asc' },
