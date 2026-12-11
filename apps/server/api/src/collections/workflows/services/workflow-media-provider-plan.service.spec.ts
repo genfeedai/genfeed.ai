@@ -335,6 +335,34 @@ describe('WorkflowMediaProviderPlanService internal media URLs (#6037)', () => {
 });
 
 describe('WorkflowMediaProviderPlanService', () => {
+  it('sends the reference as image_input on Nano Banana models and as image elsewhere', async () => {
+    const f = fixture();
+    const nodeInputs = new Map([
+      ['prompt', 'a bottle'],
+      ['image', 'https://api.test/images/ref-1'],
+    ]);
+
+    const nanoBanana = await f.service.prepareNode(
+      node('imageGen', { model: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3 }),
+      nodeInputs,
+      context,
+    );
+    expect(nanoBanana.input.image_input).toEqual([
+      'https://api.test/images/ref-1',
+    ]);
+    expect(nanoBanana.input).not.toHaveProperty('image');
+
+    const schnell = await f.service.prepareNode(
+      node('imageGen', {
+        model: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_SCHNELL,
+      }),
+      nodeInputs,
+      context,
+    );
+    expect(schnell.input.image).toBe('https://api.test/images/ref-1');
+    expect(schnell.input).not.toHaveProperty('image_input');
+  });
+
   it('prepares the actual image envelope with upstream precedence and final reference/strength patches without creating output or dispatch', async () => {
     const f = fixture();
     const prepared = await f.service.prepareNode(

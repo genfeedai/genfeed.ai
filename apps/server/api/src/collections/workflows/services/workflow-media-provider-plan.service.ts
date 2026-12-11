@@ -48,6 +48,7 @@ import {
   ModelCategory,
 } from '@genfeedai/contracts';
 import type { GenerationBriefReference } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type {
   ClipChainIdentityReference,
   VideoGenerationIdentityLock,
@@ -64,6 +65,20 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
+
+/**
+ * Nano Banana models take source and reference images as an `image_input`
+ * array; every other image model keeps the single `image` field.
+ */
+const IMAGE_INPUT_ARRAY_MODELS: ReadonlySet<string> = new Set([
+  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
+  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
+  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_1,
+  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_LITE,
+  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
+]);
+const IMAGE_INPUT_ARRAY_MAX = 14;
 
 const IDENTITY_REFERENCE_ROLES = new Set<ClipChainIdentityReference['role']>([
   'character',
@@ -279,7 +294,11 @@ export class WorkflowMediaProviderPlanService {
     const compiledInput = compiled.dispatch
       ? {
           ...compiled.dispatch,
-          ...(references?.[0] ? { image: references[0] } : {}),
+          ...(references?.[0]
+            ? IMAGE_INPUT_ARRAY_MODELS.has(model as string)
+              ? { image_input: references.slice(0, IMAGE_INPUT_ARRAY_MAX) }
+              : { image: references[0] }
+            : {}),
           ...(typeof params.strength === 'number'
             ? { strength: params.strength }
             : {}),
