@@ -47,6 +47,16 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
+/**
+ * Funding runs in the workers on the hour with many scheduled workflows at once.
+ * Each waits on the workflow-execution row lock, and Prisma's default 5 s
+ * transaction timeout expired the waiters (API-GENFEED-AI-K6, -KB). The
+ * transaction does no slow external work, so a longer budget only lets the
+ * queue drain.
+ */
+const FUNDING_TRANSACTION_MAX_WAIT_MS = 10_000;
+const FUNDING_TRANSACTION_TIMEOUT_MS = 30_000;
+
 /** Gives the original finalization time to finish before the sweep retries it. */
 const TERMINAL_CLOSE_GRACE_MS = 10 * 60 * 1000;
 const TERMINAL_CLOSE_PAGE_SIZE = 100;
@@ -889,6 +899,8 @@ export class WorkflowGenerationBillingService {
         return await retryTransactionStart(() =>
           this.prisma.$transaction(operation, {
             isolationLevel: 'Serializable',
+            maxWait: FUNDING_TRANSACTION_MAX_WAIT_MS,
+            timeout: FUNDING_TRANSACTION_TIMEOUT_MS,
           }),
         );
       } catch (error: unknown) {
