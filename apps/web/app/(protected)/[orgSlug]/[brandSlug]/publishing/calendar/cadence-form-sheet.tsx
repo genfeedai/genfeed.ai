@@ -109,7 +109,7 @@ export default function CadenceFormSheet({
   const isEditing = Boolean(cadence);
 
   // Opening the sheet, or switching cadence, restarts the form from it.
-  useResetOnChange([cadence, isOpen], () => {
+  useResetOnChange([cadence?.id, isOpen], () => {
     if (!isOpen) {
       return;
     }

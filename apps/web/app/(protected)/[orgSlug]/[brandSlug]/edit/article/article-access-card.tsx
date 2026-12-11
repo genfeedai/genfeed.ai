@@ -3,7 +3,7 @@ import {
   ARTICLE_UNLOCK_MAX_PRICE,
   ARTICLE_UNLOCK_MIN_PRICE,
 } from '@genfeedai/contracts/constants';
-import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { useDraft } from '@hooks/utils/use-draft/use-draft';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
@@ -12,7 +12,7 @@ import { Input } from '@ui/primitives/input';
 import { Switch } from '@ui/primitives/switch';
 import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
-import { type FormEvent, useState } from 'react';
+import type { FormEvent } from 'react';
 import type { ArticleAccessCardProps } from '@/props/edit/article-public-page.props';
 
 const UNLOCK_PRICE_INPUT_ID = 'article-unlock-price';
@@ -47,13 +47,8 @@ export default function ArticleAccessCard({
     article.unlockPriceCredits == null
       ? ''
       : String(article.unlockPriceCredits);
-  const [isPaid, setIsPaid] = useState(savedIsPaid);
-  const [priceText, setPriceText] = useState(savedPrice);
-
-  useResetOnChange([savedIsPaid, savedPrice], () => {
-    setIsPaid(savedIsPaid);
-    setPriceText(savedPrice);
-  });
+  const [isPaid, setIsPaid] = useDraft(savedIsPaid, article.id);
+  const [priceText, setPriceText] = useDraft(savedPrice, article.id);
 
   const price = parseUnlockPrice(priceText);
   const isUnchanged = isPaid === savedIsPaid && priceText.trim() === savedPrice;

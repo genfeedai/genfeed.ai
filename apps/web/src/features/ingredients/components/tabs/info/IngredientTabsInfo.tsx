@@ -15,7 +15,7 @@ import {
   isImageIngredient,
 } from '@genfeedai/utils/media/ingredient-type.util';
 import { IngredientEndpoints } from '@genfeedai/utils/media/ingredients.util';
-import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { useDraft } from '@hooks/utils/use-draft/use-draft';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
@@ -57,18 +57,16 @@ export default function IngredientTabsInfo({
   const metadataLabel = metadata?.label ?? '';
   const metadataDescription = metadata?.description ?? '';
 
-  const [labelValue, setLabelValue] = useState(metadataLabel);
-  const [descriptionValue, setDescriptionValue] = useState(metadataDescription);
+  // Typing is the truth: a save or refetch never rewrites the fields.
+  const [labelValue, setLabelValue] = useDraft(metadataLabel, ingredient.id);
+  const [descriptionValue, setDescriptionValue] = useDraft(
+    metadataDescription,
+    ingredient.id,
+  );
   const savedAltText = ingredient.altText ?? '';
-  const [altTextValue, setAltTextValue] = useState(savedAltText);
+  const [altTextValue, setAltTextValue] = useDraft(savedAltText, ingredient.id);
   const altTextSaveQueue = useRef<Promise<void>>(Promise.resolve());
   const [activeAction, setActiveAction] = useState<string | null>(null);
-
-  useResetOnChange([metadataLabel], () => setLabelValue(metadataLabel));
-  useResetOnChange([metadataDescription], () =>
-    setDescriptionValue(metadataDescription),
-  );
-  useResetOnChange([savedAltText], () => setAltTextValue(savedAltText));
 
   const commitField = async (
     field: 'description' | 'label',

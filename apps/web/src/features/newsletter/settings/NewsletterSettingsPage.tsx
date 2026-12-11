@@ -3,7 +3,7 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import { NEWSLETTER_PAID_PRICE_MAX_CREDITS } from '@genfeedai/contracts/constants';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
-import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { useDraft } from '@hooks/utils/use-draft/use-draft';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
@@ -73,17 +73,14 @@ export default function NewsletterSettingsPage() {
   const getService = useNewsletterService();
   const settings = useNewsletterSettings(brandId);
   const usage = useNewsletterUsage(brandId);
-  const [form, setForm] = useState<NewsletterSettingsForm>(() =>
+  // The form loads the saved settings once for a brand; later reads never
+  // rewrite what is being typed.
+  const [form, setForm] = useDraft<NewsletterSettingsForm>(
     settings.data ? toSettingsForm(settings.data) : EMPTY_FORM,
+    settings.data && brandId ? brandId : null,
   );
   const [isSaving, setIsSaving] = useState(false);
   const canRemoveAttribution = usage.data ? usage.data.plan !== 'free' : false;
-
-  useResetOnChange([settings.data], () => {
-    if (settings.data) {
-      setForm(toSettingsForm(settings.data));
-    }
-  });
 
   function update(patch: Partial<NewsletterSettingsForm>): void {
     setForm((current) => ({ ...current, ...patch }));

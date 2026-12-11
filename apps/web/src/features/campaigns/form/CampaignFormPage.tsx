@@ -12,7 +12,7 @@ import {
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { useDraft } from '@hooks/utils/use-draft/use-draft';
 import { CampaignsService } from '@services/content/campaigns.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
@@ -106,20 +106,16 @@ export default function CampaignFormPage({
   const isEdit = Boolean(campaignId);
   const { campaign, isLoading, isUnavailable } = useCampaign(campaignId);
   const defaultBrandId = collectionScope.brandId ?? '';
-  const [form, setForm] = useState<CampaignFormState>(() =>
+  // Loads the saved campaign once; later reads never rewrite the form.
+  const [form, setForm] = useDraft<CampaignFormState>(
     campaign ? toCampaignForm(campaign) : emptyForm(defaultBrandId),
+    campaign?.id ?? null,
   );
   const [isSaving, setIsSaving] = useState(false);
   const [createRequestKey, setCreateRequestKey] = useState(() =>
     crypto.randomUUID(),
   );
   const canPickBrand = collectionScope.pageScope === 'org' && !isEdit;
-
-  useResetOnChange([campaign], () => {
-    if (campaign) {
-      setForm(toCampaignForm(campaign));
-    }
-  });
 
   if (isEdit && isUnavailable) {
     return <CampaignUnavailableState />;

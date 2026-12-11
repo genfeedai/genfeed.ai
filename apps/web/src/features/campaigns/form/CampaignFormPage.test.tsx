@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import CampaignFormPage from '@/features/campaigns/form/CampaignFormPage';
 
 const mocks = vi.hoisted(() => ({
+  campaign: undefined as Record<string, unknown> | undefined,
   create: vi.fn(),
   push: vi.fn(),
   invalidate: vi.fn(),
@@ -26,7 +27,7 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
 }));
 vi.mock('@/features/campaigns/hooks/use-campaign', () => ({
   useCampaign: () => ({
-    campaign: undefined,
+    campaign: mocks.campaign,
     isLoading: false,
     isUnavailable: false,
   }),
@@ -82,4 +83,28 @@ it('reuses the same campaign create identity after a lost response and preserves
   });
   expect(first.idempotencyKey).toEqual(expect.any(String));
   expect(retry.idempotencyKey).toBe(first.idempotencyKey);
+});
+
+describe('editing a campaign', () => {
+  const campaign = (name: string) => ({
+    brandId: 'brand-1',
+    id: 'campaign-1',
+    name,
+  });
+
+  afterEach(() => {
+    mocks.campaign = undefined;
+  });
+
+  it('keeps the name being typed when the saved campaign is read again', () => {
+    mocks.campaign = campaign('Launch');
+    const { rerender } = render(<CampaignFormPage campaignId="campaign-1" />);
+    const name = screen.getByLabelText('columns.name');
+
+    fireEvent.change(name, { target: { value: 'Launch week' } });
+    mocks.campaign = campaign('Launch saved');
+    rerender(<CampaignFormPage campaignId="campaign-1" />);
+
+    expect(name).toHaveValue('Launch week');
+  });
 });

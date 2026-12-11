@@ -45,7 +45,7 @@ export default function ModalPostRemix({
   const [isLoading, setIsLoading] = useState(false);
 
   // Reset form when post changes
-  useResetOnChange([post], () => {
+  useResetOnChange([post.id], () => {
     setForm({
       description: post.description || '',
       label: `Remix: ${post.label || 'Untitled'}`,

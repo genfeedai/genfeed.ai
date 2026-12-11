@@ -1,5 +1,5 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { useSyncedState } from '@hooks/utils/use-synced-state/use-synced-state';
+import { useDraft } from '@hooks/utils/use-draft/use-draft';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
@@ -24,7 +24,7 @@ export default function ExternalUrlField({
   value,
 }: ExternalUrlFieldProps) {
   const translate = useTranslations('common.longFormDelivery');
-  const [draft, setDraft] = useSyncedState(value ?? '');
+  const [draft, setDraft] = useDraft(value ?? '', id);
   const [isInvalid, setIsInvalid] = useState(false);
 
   const trimmed = draft.trim();
@@ -79,7 +79,11 @@ export default function ExternalUrlField({
             size={ButtonSize.SM}
             variant={ButtonVariant.GHOST}
             isDisabled={isSaving}
-            onClick={() => void onSave(null)}
+            onClick={() => {
+              setDraft('');
+              setIsInvalid(false);
+              void onSave(null);
+            }}
           />
         ) : null}
       </div>

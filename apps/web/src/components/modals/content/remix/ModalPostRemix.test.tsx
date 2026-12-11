@@ -106,6 +106,25 @@ describe('ModalPostRemix', () => {
     );
   });
 
+  it('keeps the remix being typed when the post is read again', async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = createCaller();
+    const { rerender } = render(
+      <ModalPostRemix post={post} onSubmit={onSubmit} />,
+    );
+
+    await user.clear(screen.getByLabelText('Label'));
+    await user.type(screen.getByLabelText('Label'), 'Night remix');
+    rerender(
+      <ModalPostRemix
+        post={{ ...post, label: 'Renamed elsewhere', totalViews: 201 }}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    expect(screen.getByLabelText('Label')).toHaveValue('Night remix');
+  });
+
   it('submits the remix label and description, then closes', async () => {
     const user = userEvent.setup();
     const { caller, onClose, onSubmit } = createCaller();
