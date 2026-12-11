@@ -35,6 +35,10 @@ import { Input } from '@ui/primitives/input';
 import { InputGroup } from '@ui/primitives/input-group';
 import Spinner from '@ui/primitives/spinner';
 import { Stepper } from '@ui/primitives/stepper';
+import {
+  SHELL_CHROME_FOCUS_CLASS,
+  TOPBAR_ICON_BUTTON_CLASS,
+} from '@ui-constants/shell-chrome.constant';
 import { ArrowLeft, ArrowRight, Check, SkipForward } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -66,6 +70,9 @@ const GALLERY_ORDER: readonly OnboardingDraftPlatform[] =
  * page, or the onboarding right here in Genfeed.
  */
 type AgentEntry = 'choose' | 'here' | ConnectClientTabId;
+
+/** The app top bar's icon button: one size, one focus ring (the shell's own). */
+const TOPBAR_BUTTON_CLASS = `${TOPBAR_ICON_BUTTON_CLASS} ${SHELL_CHROME_FOCUS_CLASS}`;
 
 export default function FirstDraftsOnboarding() {
   const t = useTranslations('pages.onboarding.firstDrafts');
@@ -258,91 +265,93 @@ export default function FirstDraftsOnboarding() {
   const stepLabel = labels[state.stepIndex];
 
   return (
-    <div className="flex h-full overflow-hidden bg-gray-100">
-      <OnboardingRail />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 md:px-2">
-          <div className="flex items-center">
-            {logoUrl && (
-              <Image
-                src={logoUrl}
-                alt={t('appName')}
-                width={22}
-                height={22}
-                className="dark:invert md:hidden"
-              />
-            )}
-          </div>
-          {agentStep || loading ? (
-            <div />
-          ) : (
-            <nav aria-label={t('progress')} className="min-w-0">
-              {stepLabel && (
-                <p className="truncate text-center text-xs text-muted-foreground md:hidden">
-                  {t('stepOf', {
-                    current: state.stepIndex + 1,
-                    total: labels.length,
-                  })}{' '}
-                  · <span className="text-foreground">{stepLabel}</span>
-                </p>
-              )}
-              <div className="hidden md:block">
-                <Stepper
-                  className="gap-5"
-                  currentStep={state.stepIndex}
-                  onStepSelect={(index) => {
-                    state.onNavigate(index);
-                    scrollTop();
-                  }}
-                  orientation="horizontal"
-                  steps={labels.map((label, index) => ({
-                    id: state.stepIds[index] ?? label,
-                    isDisabled:
-                      loading || state.isContinuing || !state.isStepOpen(index),
-                    label,
-                  }))}
-                />
-              </div>
-            </nav>
+    <div className="flex h-full flex-col overflow-hidden bg-gray-100">
+      <header className="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 md:px-2">
+        <div className="flex items-center md:justify-start">
+          {logoUrl && (
+            <Image
+              src={logoUrl}
+              alt={t('appName')}
+              width={22}
+              height={22}
+              className="dark:invert md:mx-1.5"
+            />
           )}
-          <div
-            className="flex items-center justify-end gap-1"
-            role="toolbar"
-            aria-label={t('actions.navigation')}
-          >
-            {onBack && (
-              <Button
-                ariaLabel={t('actions.back')}
-                data-testid="onboarding-back"
-                isDisabled={isStartingCheckout}
-                onClick={onBack}
-                size={ButtonSize.ICON}
-                tooltip={t('actions.back')}
-                variant={ButtonVariant.GHOST}
-              >
-                <ArrowLeft aria-hidden="true" className="size-4" />
-              </Button>
+        </div>
+        {agentStep || loading ? (
+          <div />
+        ) : (
+          <nav aria-label={t('progress')} className="min-w-0">
+            {stepLabel && (
+              <p className="truncate text-center text-xs text-muted-foreground md:hidden">
+                {t('stepOf', {
+                  current: state.stepIndex + 1,
+                  total: labels.length,
+                })}{' '}
+                · <span className="text-foreground">{stepLabel}</span>
+              </p>
             )}
-            {isPaid && (
-              <Button
-                ariaLabel={t('actions.skip')}
-                data-testid="onboarding-skip"
-                isDisabled={state.isContinuing}
-                onClick={() => setSkipOpen(true)}
-                size={ButtonSize.ICON}
-                tooltip={t('actions.skip')}
-                variant={ButtonVariant.GHOST}
-              >
-                <SkipForward aria-hidden="true" className="size-4" />
-              </Button>
-            )}
-            {/* On a phone the rail is hidden: the account menu, with Sign out, sits here. */}
-            <span className="ml-1 md:hidden">
-              <OnboardingAccountMenu />
-            </span>
-          </div>
-        </header>
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border bg-background md:mb-2 md:mr-2 md:rounded-lg md:border">
+            <div className="hidden md:block">
+              <Stepper
+                className="gap-5"
+                currentStep={state.stepIndex}
+                onStepSelect={(index) => {
+                  state.onNavigate(index);
+                  scrollTop();
+                }}
+                orientation="horizontal"
+                steps={labels.map((label, index) => ({
+                  id: state.stepIds[index] ?? label,
+                  isDisabled:
+                    loading || state.isContinuing || !state.isStepOpen(index),
+                  label,
+                }))}
+              />
+            </div>
+          </nav>
+        )}
+        <div
+          className="flex items-center justify-end gap-1"
+          role="toolbar"
+          aria-label={t('actions.navigation')}
+        >
+          {onBack && (
+            <Button
+              ariaLabel={t('actions.back')}
+              className={TOPBAR_BUTTON_CLASS}
+              data-testid="onboarding-back"
+              isDisabled={isStartingCheckout}
+              onClick={onBack}
+              size={ButtonSize.ICON}
+              tooltip={t('actions.back')}
+              variant={ButtonVariant.GHOST}
+            >
+              <ArrowLeft aria-hidden="true" className="size-4" />
+            </Button>
+          )}
+          {isPaid && (
+            <Button
+              ariaLabel={t('actions.skip')}
+              className={TOPBAR_BUTTON_CLASS}
+              data-testid="onboarding-skip"
+              isDisabled={state.isContinuing}
+              onClick={() => setSkipOpen(true)}
+              size={ButtonSize.ICON}
+              tooltip={t('actions.skip')}
+              variant={ButtonVariant.GHOST}
+            >
+              <SkipForward aria-hidden="true" className="size-4" />
+            </Button>
+          )}
+          {/* On a phone the rail is hidden: the account menu, with Sign out, sits here. */}
+          <span className="ml-1 md:hidden">
+            <OnboardingAccountMenu />
+          </span>
+        </div>
+      </header>
+      <div className="flex min-h-0 flex-1">
+        <OnboardingRail />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-t border-border bg-background md:mb-2 md:mr-2 md:rounded-xl md:border">
           <main
             ref={mainRef}
             className="min-h-0 flex-1 overflow-auto p-4 md:p-7"

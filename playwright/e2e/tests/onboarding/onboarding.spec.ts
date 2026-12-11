@@ -110,6 +110,29 @@ test.describe('Output-first onboarding', () => {
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
   });
 
+  test('sits the rail under the top bar and sizes its icons like the app', async ({
+    onboardingPage: page,
+  }) => {
+    await setupOnboardingFirstDraftsMocks(page);
+    await page.reload();
+    const rail = page.getByTestId('onboarding-rail');
+    await expect(rail).toBeVisible();
+    // The app's top bar is 48px and the rail starts beneath it.
+    const railBox = await rail.boundingBox();
+    expect(railBox?.y).toBe(48);
+    // Rail icons are 32px with a 4px gap, the shell's one size and gap.
+    const first = await rail
+      .getByTestId(/^app-rail-item-/)
+      .first()
+      .boundingBox();
+    const second = await rail
+      .getByTestId(/^app-rail-item-/)
+      .nth(1)
+      .boundingBox();
+    expect(first?.width).toBe(32);
+    expect((second?.y ?? 0) - ((first?.y ?? 0) + 32)).toBe(4);
+  });
+
   test('opens the account menu on the rail and offers Sign out', async ({
     onboardingPage: page,
   }) => {
