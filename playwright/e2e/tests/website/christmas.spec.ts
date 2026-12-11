@@ -111,13 +111,15 @@ test.describe('Website Christmas page', () => {
     await page.goto('/christmas', { waitUntil: 'domcontentloaded' });
 
     const bar = page.locator('header').first();
-    const opaque = (color: string) =>
-      !/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(color);
+    const CLEAR = /^rgba\(0, 0, 0, 0\)$|^transparent$/;
+    const opaque = (color: string) => !CLEAR.test(color);
     const fill = () =>
       bar.evaluate((el) => getComputedStyle(el).backgroundColor);
 
     await expect(bar.getByRole('link', { name: /home$/ })).toBeVisible();
-    expect(opaque(await fill())).toBe(false);
+    // The fill can still be easing out for a moment after hydration, so poll
+    // for it to settle; the received value is the computed colour.
+    await expect.poll(fill, { timeout: 3000 }).toMatch(CLEAR);
     // The hero starts at the top of the page, under the logo.
     const heroTop = await page
       .locator('[data-christmas-backdrop]')
