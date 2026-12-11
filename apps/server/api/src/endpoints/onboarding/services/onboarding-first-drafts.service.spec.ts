@@ -748,7 +748,7 @@ describe('OnboardingFirstDraftsService', () => {
   describe('text credits', () => {
     const charged = () =>
       textCredits.charge.mock.calls.map(
-        ([input]: [{ paidCalls: number; requestKey: string }]) => input,
+        ([input]) => input as { paidCalls: number; requestKey: string },
       );
 
     it('charges each of the three first-run drafts once', async () => {
