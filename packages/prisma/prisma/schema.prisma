@@ -1667,6 +1667,10 @@ model Invitation {
   // owns invitation lifecycle and keeps these fields in sync for read-only BA
   // compatibility; BA invite creation is blocked by factory hooks.
   roleKey          String?
+  // Brands the invitee is given access to when they accept (#8600). Empty
+  // means no brand grant, as before. Validated against the organization when
+  // the invitation is created and again when it is accepted.
+  brandIds         String[]        @default([])
   status           String          @default("pending")
   tokenHash        String          @unique
   redirectUrl      String?

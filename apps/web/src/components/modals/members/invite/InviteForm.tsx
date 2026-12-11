@@ -2,7 +2,7 @@
 
 import type { InviteMemberSchema } from '@genfeedai/client/schemas';
 import { ButtonVariant } from '@genfeedai/contracts';
-import type { IRole } from '@genfeedai/contracts/interfaces';
+import type { IBrand, IRole } from '@genfeedai/contracts/interfaces';
 import {
   hasFormErrors,
   parseFormErrors,
@@ -10,6 +10,7 @@ import {
 import ModalActions from '@ui/modals/actions/ModalActions';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { Checkbox } from '@ui/primitives/checkbox';
 import FormControl from '@ui/primitives/field';
 import { Form, FormRow } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
@@ -24,10 +25,13 @@ export type InviteFormProps = {
   control: Control<InviteMemberSchema>;
   formState: FormState<InviteMemberSchema>;
   roles: IRole[];
+  brands: IBrand[];
+  selectedBrandIds: string[];
   isLoadingRoles: boolean;
   isSubmitting: boolean;
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
   onSetRole: (value: string) => void;
+  onToggleBrand: (brandId: string, isChecked: boolean) => void;
   onCancel: () => void;
 };
 
@@ -36,10 +40,13 @@ export default function InviteForm({
   control,
   formState,
   roles,
+  brands,
+  selectedBrandIds,
   isLoadingRoles,
   isSubmitting,
   onSubmit,
   onSetRole,
+  onToggleBrand,
   onCancel,
 }: InviteFormProps) {
   const translate = useTranslations('ui.modalInvite');
@@ -100,6 +107,22 @@ export default function InviteForm({
           ))}
         </SelectField>
       </FormControl>
+
+      {brands.length > 0 && (
+        <FormControl label={translate('brands')}>
+          <div className="max-h-48 space-y-1 overflow-y-auto">
+            {brands.map((brand) => (
+              <Checkbox
+                key={brand.id}
+                name={`invite-brand-${brand.id}`}
+                label={brand.label}
+                isChecked={selectedBrandIds.includes(brand.id)}
+                onChange={(e) => onToggleBrand(brand.id, e.target.checked)}
+              />
+            ))}
+          </div>
+        </FormControl>
+      )}
 
       <ModalActions>
         <Button

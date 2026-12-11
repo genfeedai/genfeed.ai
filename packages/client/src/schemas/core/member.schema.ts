@@ -5,6 +5,7 @@ export const inviteMemberSchema = z.object({
   firstName: z.string().optional(),
   lastName: z.string().optional(),
   roleId: z.string().min(1, 'Role is required'),
+  brandIds: z.array(z.string()).default([]),
 });
 
 export type InviteMemberSchema = z.infer<typeof inviteMemberSchema>;

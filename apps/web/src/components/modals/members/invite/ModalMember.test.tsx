@@ -8,7 +8,13 @@ import {
   closeModal,
   openModal,
 } from '@genfeedai/helpers/ui/modal/modal.helper';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ModalMember from './ModalMember';
 
@@ -21,7 +27,9 @@ vi.mock('next-intl', async () => {
 });
 
 const mocks = vi.hoisted(() => ({
+  brands: [] as Array<{ id: string; label: string }>,
   findRoles: vi.fn(),
+  inviteMember: vi.fn(),
 }));
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
@@ -30,7 +38,7 @@ vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
 }));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
-  useBrand: () => ({ brands: [] }),
+  useBrand: () => ({ brands: mocks.brands }),
 }));
 
 vi.mock('@services/organization/roles.service', () => ({
@@ -40,7 +48,9 @@ vi.mock('@services/organization/roles.service', () => ({
 }));
 
 vi.mock('@services/organization/organizations.service', () => ({
-  OrganizationsService: { getInstance: () => ({}) },
+  OrganizationsService: {
+    getInstance: () => ({ inviteMember: mocks.inviteMember }),
+  },
 }));
 
 vi.mock('@services/core/logger.service', () => ({
@@ -68,6 +78,8 @@ describe('ModalMember', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.findRoles.mockResolvedValue(ROLES);
+    mocks.brands = [];
+    mocks.inviteMember.mockResolvedValue({});
     act(() => openModal(ModalEnum.MEMBER));
   });
 
@@ -141,5 +153,34 @@ describe('ModalMember', () => {
     await waitFor(() => {
       expect(screen.getByRole('combobox')).not.toHaveTextContent('Member');
     });
+  });
+
+  it('sends the ticked brands with the invitation', async () => {
+    mocks.brands = [
+      { id: 'brand-a', label: 'Brand A' },
+      { id: 'brand-b', label: 'Brand B' },
+    ];
+    renderInviteModal();
+    await waitFor(() => {
+      expect(screen.getByRole('combobox')).toHaveTextContent('Member');
+    });
+
+    fireEvent.change(screen.getByPlaceholderText('member@example.com'), {
+      target: { value: 'new@example.com' },
+    });
+    fireEvent.click(screen.getByLabelText('Brand B'));
+    const send = screen.getByRole('button', { name: /send invitation/i });
+    await waitFor(() => expect(send).toBeEnabled());
+    fireEvent.click(send);
+
+    await waitFor(() => expect(mocks.inviteMember).toHaveBeenCalled());
+    expect(mocks.inviteMember).toHaveBeenCalledWith(
+      'org-1',
+      expect.objectContaining({
+        brandIds: ['brand-b'],
+        email: 'new@example.com',
+        roleId: 'role-user',
+      }),
+    );
   });
 });

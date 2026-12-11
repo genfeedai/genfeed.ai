@@ -20,6 +20,8 @@ export type InvitationStatus = (typeof INVITATION_STATUSES)[number];
 
 export interface IMemberInvitation {
   id?: string;
+  /** Brands the invitee can reach once they accept. */
+  brandIds?: string[];
   email: string;
   firstName?: string;
   lastName?: string;

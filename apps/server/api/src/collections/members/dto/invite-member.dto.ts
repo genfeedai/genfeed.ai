@@ -1,6 +1,6 @@
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsEmail, IsOptional, IsString } from 'class-validator';
 
 export class InviteMemberDto {
   @IsEmail()
@@ -21,4 +21,15 @@ export class InviteMemberDto {
   @IsEntityId()
   @ApiProperty({ required: false })
   readonly roleId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsEntityId({ each: true })
+  @ApiProperty({
+    description:
+      'Brand IDs the invitee can reach once they accept. Each must belong to the organization.',
+    required: false,
+    type: [String],
+  })
+  readonly brandIds?: string[];
 }

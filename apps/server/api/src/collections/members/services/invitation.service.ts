@@ -39,6 +39,8 @@ export type InvitationAcceptanceOutcome =
   | 'revoked';
 
 export interface CreateInvitationInput {
+  /** Brands the invitee can reach once they accept; the caller has validated them. */
+  brandIds?: string[];
   email: string;
   organizationId: string;
   invitedByUserId: string;
@@ -53,6 +55,7 @@ export interface CreateInvitationInput {
 
 export interface InvitationView {
   id: string;
+  brandIds: string[];
   email: string;
   firstName?: string;
   lastName?: string;
@@ -140,6 +143,7 @@ function getInvitationStatus(
 function toInvitationView(invitation: Invitation): InvitationView {
   return {
     acceptedAt: invitation.acceptedAt,
+    brandIds: invitation.brandIds,
     createdAt: invitation.createdAt,
     email: invitation.email,
     expiresAt: invitation.expiresAt,
@@ -213,6 +217,7 @@ export class InvitationService {
 
       return tx.invitation.create({
         data: {
+          brandIds: [...new Set(input.brandIds ?? [])],
           email,
           expiresAt,
           firstName: input.firstName,
@@ -643,6 +648,21 @@ export class InvitationService {
       where: scopedWhere(invitation.organizationId, { userId }),
     });
 
+    // The brands the inviter picked, minus any deleted or moved since (#8600).
+    const grantedBrands =
+      invitation.brandIds.length > 0
+        ? await tx.brand.findMany({
+            orderBy: { createdAt: 'asc' },
+            select: { id: true },
+            where: {
+              id: { in: invitation.brandIds },
+              isDeleted: false,
+              organizationId: invitation.organizationId,
+            },
+          })
+        : [];
+    const grantedBrandConnections = grantedBrands.map(({ id }) => ({ id }));
+
     if (existing) {
       if (existing.isActive) {
         return existing;
@@ -650,6 +670,7 @@ export class InvitationService {
 
       return tx.member.update({
         data: {
+          brands: { connect: grantedBrandConnections },
           isActive: true,
           roleId: invitation.roleId,
           roleKey: invitation.roleKey,
@@ -659,13 +680,17 @@ export class InvitationService {
     }
 
     // currentBrandId is a required per-member invariant (#5219). A newly
-    // accepted member has no prior selection, so default to the org's oldest
-    // non-deleted brand — every org is guaranteed to have at least one.
-    const defaultBrand = await tx.brand.findFirst({
-      orderBy: { createdAt: 'asc' },
-      select: { id: true },
-      where: { isDeleted: false, organizationId: invitation.organizationId },
-    });
+    // accepted member starts on the first brand they were invited to, so they
+    // land on one they can open. With no brand grant there is no prior
+    // selection, so default to the org's oldest non-deleted brand — every org
+    // is guaranteed to have at least one.
+    const defaultBrand =
+      grantedBrands[0] ??
+      (await tx.brand.findFirst({
+        orderBy: { createdAt: 'asc' },
+        select: { id: true },
+        where: { isDeleted: false, organizationId: invitation.organizationId },
+      }));
     if (!defaultBrand) {
       // A raw Error here surfaces as an unhandled 500 (#5295) — the caller
       // gets no signal that the invitation itself is unacceptable, only a
@@ -677,6 +702,7 @@ export class InvitationService {
 
     return tx.member.create({
       data: {
+        brands: { connect: grantedBrandConnections },
         currentBrandId: defaultBrand.id,
         isActive: true,
         organizationId: invitation.organizationId,

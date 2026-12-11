@@ -316,6 +316,56 @@ describe('OrganizationsMembersController', () => {
       );
     });
 
+    it('passes the invited brands to the invitation once they belong to the organization', async () => {
+      mockOrganizationsService.findOne.mockResolvedValue(mockOrganization);
+      mockBrandsService.findAll.mockResolvedValue({
+        docs: [{ id: 'brand_a' }, { id: 'brand_b' }],
+      });
+      mockInvitationService.createInvitation.mockResolvedValue({
+        email: inviteDto.email,
+        id: 'inv_123',
+        status: 'delivered',
+      });
+
+      await controller.inviteMember(
+        {} as Request,
+        organizationId,
+        { ...inviteDto, brandIds: ['brand_a', 'brand_b', 'brand_a'] },
+        mockUser,
+      );
+
+      expect(mockBrandsService.findAll).toHaveBeenCalledWith(
+        {
+          where: {
+            id: { in: ['brand_a', 'brand_b'] },
+            isDeleted: false,
+            organizationId,
+          },
+        },
+        expect.objectContaining({ pagination: false }),
+      );
+      expect(mockInvitationService.createInvitation).toHaveBeenCalledWith(
+        expect.objectContaining({ brandIds: ['brand_a', 'brand_b'] }),
+      );
+    });
+
+    it('refuses an invitation that names a brand of another organization', async () => {
+      mockOrganizationsService.findOne.mockResolvedValue(mockOrganization);
+      mockBrandsService.findAll.mockResolvedValue({ docs: [] });
+      mockInvitationService.createInvitation.mockClear();
+
+      await expect(
+        controller.inviteMember(
+          {} as Request,
+          organizationId,
+          { ...inviteDto, brandIds: ['brand_elsewhere'] },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ status: 400 });
+
+      expect(mockInvitationService.createInvitation).not.toHaveBeenCalled();
+    });
+
     it('restricts member invitations to organization owners and admins', () => {
       expect(
         Reflect.getMetadata(

@@ -38,6 +38,7 @@ const INVITE_DEFAULT_VALUES: InviteMemberSchema = {
   firstName: '',
   lastName: '',
   roleId: '',
+  brandIds: [],
 };
 
 export default function ModalMember({
@@ -84,6 +85,17 @@ export default function ModalMember({
     control: editForm.control,
     name: 'brandIds',
   });
+  const invitedBrandIds = useWatch({ control: form.control, name: 'brandIds' });
+
+  const toggleInvitedBrand = (brandId: string, isChecked: boolean) => {
+    const current = form.getValues('brandIds');
+    form.setValue(
+      'brandIds',
+      isChecked
+        ? [...new Set([...current, brandId])]
+        : current.filter((id) => id !== brandId),
+    );
+  };
 
   const closeMemberModal = (isRefreshing = false) => {
     closeModal(ModalEnum.MEMBER);
@@ -216,9 +228,12 @@ export default function ModalMember({
           control={form.control}
           formState={form.formState}
           roles={roles}
+          brands={brands as IBrand[]}
+          selectedBrandIds={invitedBrandIds}
           isLoadingRoles={isLoadingRoles}
           isSubmitting={isSubmitting}
           onSubmit={onSubmit}
+          onToggleBrand={toggleInvitedBrand}
           onSetRole={(value) => form.setValue('roleId', value)}
           onCancel={() => closeMemberModal()}
         />
