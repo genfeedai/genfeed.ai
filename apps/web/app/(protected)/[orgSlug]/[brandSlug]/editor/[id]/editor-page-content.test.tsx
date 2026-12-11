@@ -651,6 +651,50 @@ describe('EditorPageContent', () => {
     expect(screen.getByText('dirty:true')).toBeVisible();
   });
 
+  it('keeps the signed URL of a gallery video and sound on the clips it adds', async () => {
+    await renderLoadedEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add Video' }));
+    act(() => {
+      mocks.openGallery.mock.calls.at(-1)?.[0].onSelect([
+        {
+          id: 'video-2',
+          ingredientUrl: 'https://cdn.example.test/signed-video?sig=1',
+          metadataDuration: 4,
+        },
+      ]);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Audio' }));
+    act(() => {
+      mocks.openGallery.mock.calls.at(-1)?.[0].onSelect([
+        {
+          id: 'audio-1',
+          ingredientUrl: 'https://cdn.example.test/signed-audio?sig=1',
+          metadataDuration: 8,
+        },
+      ]);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled());
+    const saved = mocks.update.mock.calls.at(-1)?.[1] as {
+      tracks: Array<{
+        clips: Array<{ ingredientId: string; ingredientUrl: string }>;
+      }>;
+    };
+    const clipUrls = Object.fromEntries(
+      saved.tracks
+        .flatMap((track) => track.clips)
+        .map((clip) => [clip.ingredientId, clip.ingredientUrl]),
+    );
+    expect(clipUrls['video-2']).toBe(
+      'https://cdn.example.test/signed-video?sig=1',
+    );
+    expect(clipUrls['audio-1']).toBe(
+      'https://cdn.example.test/signed-audio?sig=1',
+    );
+  });
+
   it('adds an audio track from the gallery callback', async () => {
     await renderLoadedEditor();
 
