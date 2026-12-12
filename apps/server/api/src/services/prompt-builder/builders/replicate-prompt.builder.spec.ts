@@ -1,24 +1,6 @@
 // Mock the helpers module
 vi.mock('@genfeedai/helpers', async () => ({
   ...(await vi.importActual('@genfeedai/helpers')),
-  calculateAspectRatio: vi.fn((width?: number, height?: number) => {
-    if (!width || !height) {
-      return null;
-    }
-    if (width > height) {
-      return '16:9';
-    }
-    if (height > width) {
-      return '9:16';
-    }
-    return '1:1';
-  }),
-  convertRatioToOrientation: vi.fn((ratio: string) => {
-    if (ratio === '9:16') {
-      return 'portrait';
-    }
-    return 'landscape';
-  }),
   getDefaultAspectRatio: vi.fn(() => '16:9'),
   normalizeAspectRatioForModel: vi.fn(
     (_model: string, ratio: string) => ratio || '16:9',
@@ -31,8 +13,6 @@ import type { TrainedModelInput } from '@api/services/prompt-builder/interfaces/
 import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import {
-  calculateAspectRatio,
-  convertRatioToOrientation,
   getDefaultAspectRatio,
   normalizeAspectRatioForModel,
 } from '@genfeedai/helpers';
@@ -92,28 +72,6 @@ describe('ReplicatePromptBuilder', () => {
       return config[key] || '';
     });
 
-    (calculateAspectRatio as vi.Mock).mockImplementation(
-      (width?: number, height?: number) => {
-        if (!width || !height) {
-          return null;
-        }
-        if (width > height) {
-          return '16:9';
-        }
-        if (height > width) {
-          return '9:16';
-        }
-        return '1:1';
-      },
-    );
-    (convertRatioToOrientation as vi.Mock).mockImplementation(
-      (ratio: string) => {
-        if (ratio === '9:16') {
-          return 'portrait';
-        }
-        return 'landscape';
-      },
-    );
     (getDefaultAspectRatio as vi.Mock).mockReturnValue('16:9');
     (normalizeAspectRatioForModel as vi.Mock).mockImplementation(
       (_model: string, ratio: string) => ratio || '16:9',

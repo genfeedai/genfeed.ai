@@ -355,6 +355,17 @@ describe('OrganizationsMembersController', () => {
           mockUser,
         ),
       ).rejects.toMatchObject({ status: 400 });
+      expect(mockBrandsService.findAll).toHaveBeenCalledWith(
+        {
+          where: {
+            id: { in: ['brand_elsewhere'] },
+            isDeleted: false,
+            organizationId,
+          },
+        },
+        expect.anything(),
+      );
+      expect(mockInvitationService.createInvitation).not.toHaveBeenCalled();
     });
 
     it('restricts member invitations to organization owners and admins', () => {

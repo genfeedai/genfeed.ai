@@ -112,20 +112,18 @@ export function calculateAspectRatio(width?: number, height?: number): string {
     return '16:9';
   }
 
-  const gcd = calculateGCD(width, height);
-  const ratio = width / gcd / (height / gcd);
-
+  const ratio = width / height;
+  let closest = width > height ? '16:9' : '9:16';
+  let distance = TOLERANCE;
   for (const { ratio: targetRatio, label } of ASPECT_RATIO_MAP) {
-    if (Math.abs(ratio - targetRatio) < TOLERANCE) {
-      return label;
+    const difference = Math.abs(ratio - targetRatio);
+    if (difference === 0) return label;
+    if (difference < distance) {
+      closest = label;
+      distance = difference;
     }
   }
-
-  return width > height ? '16:9' : '9:16';
-}
-
-function calculateGCD(a: number, b: number): number {
-  return b === 0 ? a : calculateGCD(b, a % b);
+  return closest;
 }
 
 export function isAspectRatioSupported(
@@ -138,7 +136,9 @@ export function isAspectRatioSupported(
   );
 }
 
-const PORTRAIT_RATIOS = new Set(['9:16', '3:4', '2:3', '1:2']);
+const PORTRAIT_RATIOS = new Set(
+  ASPECT_RATIO_MAP.filter(({ ratio }) => ratio < 1).map(({ label }) => label),
+);
 
 export function convertRatioToOrientation(
   ratio: string,

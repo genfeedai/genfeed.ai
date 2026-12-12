@@ -1,4 +1,4 @@
-import { CredentialPlatform } from '@genfeedai/contracts';
+import { CredentialPlatform, parsePlatform } from '@genfeedai/contracts';
 
 const LEADING_AT_SIGN_PATTERN = /^@/;
 const WHITESPACE_CHAR_PATTERN = /\s/;
@@ -13,7 +13,7 @@ export class SocialUrlHelper {
   ): string | undefined {
     const cleanHandle = handle?.trim().replace(LEADING_AT_SIGN_PATTERN, '');
 
-    switch (platform) {
+    switch (parsePlatform(platform)) {
       case CredentialPlatform.YOUTUBE:
         return externalId
           ? `https://www.youtube.com/channel/${externalId}`

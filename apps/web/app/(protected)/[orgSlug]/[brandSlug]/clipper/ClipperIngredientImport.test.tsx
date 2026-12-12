@@ -120,9 +120,9 @@ describe('ClipperIngredientImport', () => {
 
     render(<ClipperIngredientImport videoId="video-1" />);
 
-    expect(
-      await screen.findByText('Clip sources must be at least 15 seconds long.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Clip sources must be at least 15 seconds long.',
+    );
     expect(
       screen.getByRole('link', { name: 'Back to Library' }),
     ).toHaveAttribute('href', '/acme/brand-1/library/assets');

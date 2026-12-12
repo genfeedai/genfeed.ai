@@ -480,7 +480,7 @@ test.describe('Post Detail — account links', () => {
                 attributes: {
                   externalHandle: 'GenfeedAI',
                   externalName: 'Genfeed.ai',
-                  platform: 'twitter',
+                  platform: 'TWITTER',
                 },
                 id: credentialId,
                 type: 'credentials',

@@ -5,6 +5,19 @@ import { SocialUrlHelper } from './social-url.helper';
 
 describe('SocialUrlHelper', () => {
   describe('buildProfileUrl', () => {
+    it.each([
+      ['INSTAGRAM', 'https://www.instagram.com/GenfeedAI'],
+      ['TWITTER', 'https://x.com/GenfeedAI'],
+      ['YOUTUBE', 'https://www.youtube.com/@GenfeedAI'],
+    ])('links a post credential serialized as %s', (platform, expected) => {
+      expect(
+        SocialUrlHelper.buildProfileUrl(
+          platform as CredentialPlatform,
+          '@GenfeedAI',
+        ),
+      ).toBe(expected);
+    });
+
     it('prefers the stable YouTube channel id', () => {
       expect(
         SocialUrlHelper.buildProfileUrl(
