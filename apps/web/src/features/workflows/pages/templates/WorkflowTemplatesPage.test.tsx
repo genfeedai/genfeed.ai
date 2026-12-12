@@ -22,6 +22,7 @@ type Translator = (
 ) => string;
 
 const mocks = vi.hoisted(() => ({
+  settings: { hasOrganizationBilling: true, hasPaidModuleSubscription: true },
   capture: vi.fn(),
   routed: {
     isRouteConfirmed: true,
@@ -63,7 +64,7 @@ vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
   useAuthIdentity: () => mocks.auth,
 }));
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
-  useBrand: () => mocks.brand,
+  useBrand: () => ({ ...mocks.brand, settings: mocks.settings }),
 }));
 
 vi.mock('next-intl', () => ({
@@ -124,7 +125,11 @@ const PINNED_WORKFLOW = {
 } satisfies FeaturedWorkflow;
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: mocks.href, ...mocks.route }),
+  useOrgUrl: () => ({
+    href: mocks.href,
+    orgHref: (path: string) => `/demo/~${path}`,
+    ...mocks.route,
+  }),
 }));
 
 vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
@@ -320,6 +325,7 @@ describe('WorkflowTemplatesPage', () => {
       },
     );
     vi.clearAllMocks();
+    mocks.settings.hasPaidModuleSubscription = true;
     window.sessionStorage.clear();
     mocks.routed = {
       isRouteConfirmed: true,
@@ -758,14 +764,18 @@ describe('WorkflowTemplatesPage', () => {
     expect(within(allSection()).getByText('Social blast')).toBeInTheDocument();
   });
 
-  it('shows Use template as the single visible action on every row and card', async () => {
+  it('keeps preview separate from the primary install action', async () => {
     const user = userEvent.setup();
     await renderLoadedPage();
 
     for (const row of within(allSection()).getAllByTestId(
       'workflow-template-row',
     )) {
-      expect(visibleActions(row)).toEqual(['Use template', 'More actions']);
+      expect(visibleActions(row).sort()).toEqual([
+        'More actions',
+        expect.stringMatching(/^Preview /),
+        'Use template',
+      ]);
     }
 
     const featuredCards = within(featuredSection()).getAllByTestId(
@@ -1166,6 +1176,66 @@ describe('WorkflowTemplatesPage', () => {
   describe('with a ?template= query', () => {
     beforeEach(() => {
       mocks.searchParams = new URLSearchParams('template=tpl-1');
+    });
+
+    it('explains a subscription denial returned as a JSON API document without a futile retry', async () => {
+      mocks.create.mockRejectedValueOnce({
+        errors: [
+          {
+            status: '403',
+            code: 'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED',
+            title: 'Active subscription required',
+            detail: 'Automation requires an active paid subscription.',
+          },
+        ],
+      });
+      await renderLoadedPage();
+      expect(
+        await screen.findByRole('link', { name: 'Manage subscription' }),
+      ).toHaveAttribute('href', '/demo/~/settings/subscription');
+      expect(
+        screen.queryByRole('button', { name: /try again/i }),
+      ).not.toBeInTheDocument();
+      expect(mocks.replace).not.toHaveBeenCalled();
+    });
+
+    it('previews the selected camera loop in a read-only workspace without installing it', async () => {
+      mocks.settings.hasPaidModuleSubscription = false;
+      mocks.searchParams = new URLSearchParams('template=fashion-camera-loop');
+      mocks.listTemplates.mockResolvedValue([
+        {
+          ...POST_HARD_CUT_TEMPLATE,
+          id: 'fashion-camera-loop',
+          name: 'Fashion Camera Loop',
+        },
+      ]);
+      render(<WorkflowTemplatesPage />);
+      expect(await screen.findByText(/switch to a workspace/i)).toBeVisible();
+      expect(
+        await within(allSection()).findByText('Fashion Camera Loop'),
+      ).toBeVisible();
+      expect(
+        within(allSection()).getByRole('img', {
+          name: 'Preview of Fashion Camera Loop',
+        }),
+      ).toHaveAttribute('src', expect.stringContaining('fashion-camera-loop'));
+      expect(
+        screen.queryByRole('link', { name: 'Use template' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Use template' }),
+      ).not.toBeInTheDocument();
+      expect(mocks.create).not.toHaveBeenCalled();
+      expect(mocks.capture).not.toHaveBeenCalled();
+    });
+
+    it('shows actionable API detail for a transient failure and keeps retry available', async () => {
+      mocks.create.mockRejectedValueOnce({
+        errors: [{ status: '503', detail: 'Please try later.' }],
+      });
+      await renderLoadedPage();
+      expect(await screen.findByText('Please try later.')).toBeVisible();
+      expect(screen.getByRole('button', { name: /try again/i })).toBeVisible();
     });
 
     it('opens the selected camera template only in the confirmed brand and tracks the successful handoff', async () => {

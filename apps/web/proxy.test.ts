@@ -276,6 +276,24 @@ describe('proxy', () => {
     vi.unstubAllEnvs();
   });
 
+  it.each([
+    ['/workflow-previews/fashion-camera-loop.mp4', false],
+    ['/workflow-previews/camera-motion-test.mp4', false],
+    ['/workflow-previews/other.mp4', true],
+    ['/org/brand/workflow-previews/fashion-camera-loop.mp4', true],
+  ])(
+    'matches only routes outside the two public demo clips (%s)',
+    async (url, expected) => {
+      const { config } = await import('./proxy');
+      expect(
+        unstable_doesMiddlewareMatch({
+          config,
+          url: new URL(url, 'https://app.genfeed.ai').href,
+        }),
+      ).toBe(expected);
+    },
+  );
+
   it('excludes the runtime config script from the proxy matcher', async () => {
     const { config } = await import('./proxy');
 

@@ -16,6 +16,7 @@ import { cadenceLabel, categoryLabel } from './workflow-template-catalog';
 import type { CatalogItem } from './workflow-template-types';
 
 export function useWorkflowTemplateItems({
+  previewOnly,
   copyingFeaturedWorkflowId,
   installingCanonicalId,
   copyFeaturedWorkflow,
@@ -41,6 +42,16 @@ export function useWorkflowTemplateItems({
   }
 
   function renderPrimaryAction(item: CatalogItem) {
+    if (previewOnly && !item.systemEntry?.installedWorkflowId)
+      return (
+        <Button
+          size={ButtonSize.SM}
+          variant={ButtonVariant.SECONDARY}
+          onClick={() => setDetailsItem(item)}
+        >
+          {translate('actions.viewDetails')}
+        </Button>
+      );
     const { featuredWorkflowId } = item;
     if (featuredWorkflowId) {
       const isCopying = featuredWorkflowId === copyingFeaturedWorkflowId;
@@ -101,7 +112,7 @@ export function useWorkflowTemplateItems({
     ];
 
     const entry = item.systemEntry;
-    if (entry && !entry.installed) {
+    if (!previewOnly && entry && !entry.installed) {
       actions.push({
         id: 'install',
         isDisabled: entry.canonicalId === installingCanonicalId,
@@ -117,6 +128,7 @@ export function useWorkflowTemplateItems({
   function detailsInstallAction(
     item: CatalogItem | null,
   ): (() => void) | undefined {
+    if (previewOnly) return undefined;
     const featuredWorkflowId = item?.featuredWorkflowId;
     if (featuredWorkflowId) {
       return () => void copyFeaturedWorkflow(featuredWorkflowId);
@@ -129,6 +141,7 @@ export function useWorkflowTemplateItems({
   }
 
   function renderItemActions(item: CatalogItem) {
+    if (previewOnly) return renderPrimaryAction(item);
     return (
       <CollectionItemActions
         overflow={overflowActions(item)}
@@ -148,6 +161,7 @@ export function useWorkflowTemplateItems({
         data-testid="workflow-template-card"
       >
         <WorkflowTemplateCardPreview
+          previewId={item.id}
           name={item.title}
           exampleOutput={item.exampleOutput}
           nodes={item.nodes}
@@ -166,6 +180,24 @@ export function useWorkflowTemplateItems({
   function renderTemplateRow(item: CatalogItem) {
     return (
       <ListRow
+        leading={
+          <Button
+            variant={ButtonVariant.UNSTYLED}
+            withWrapper={false}
+            ariaLabel={translate('actions.preview', { name: item.title })}
+            onClick={() => setDetailsItem(item)}
+            className="w-14 shrink-0 self-center sm:w-28"
+          >
+            <WorkflowTemplateCardPreview
+              name={item.title}
+              previewId={item.id}
+              compact
+              exampleOutput={item.exampleOutput}
+              nodes={item.nodes}
+              edges={item.edges}
+            />
+          </Button>
+        }
         title={item.title}
         description={item.description}
         meta={factsLine(item)}

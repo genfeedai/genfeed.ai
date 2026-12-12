@@ -13,6 +13,7 @@ import type {
   WorkflowTemplateExampleVideoProps,
 } from '@/features/workflows/props/workflow-template-card-preview.props';
 import WorkflowCardPreview from '../library/WorkflowCardPreview';
+import { templateIllustration } from './workflow-template-preview';
 
 /** Card widths: the Featured carousel caps at 26rem, the grid at a third. */
 const EXAMPLE_IMAGE_SIZES = '(min-width: 768px) 26rem, 85vw';
@@ -81,37 +82,70 @@ function WorkflowTemplateExampleVideo({
  */
 export default function WorkflowTemplateCardPreview({
   edges,
-  exampleOutput,
+  exampleOutput: verifiedOutput,
+  previewId,
+  compact,
   name,
   nodes,
 }: WorkflowTemplateCardPreviewProps) {
   const translate = useTranslations('pages.workflows.templates');
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
+  const exampleOutput = verifiedOutput ?? templateIllustration(previewId);
+  const isPoster =
+    compact &&
+    exampleOutput?.mediaType === MediaType.VIDEO &&
+    !!exampleOutput.posterUrl;
   if (!exampleOutput || exampleOutput.url === failedUrl) {
+    if (compact && !failedUrl)
+      return (
+        <WorkflowCardPreview
+          name={name}
+          thumbnail="/app-catalog/automation.webp"
+          nodes={nodes}
+          edges={edges}
+        />
+      );
     return <WorkflowCardPreview name={name} nodes={nodes} edges={edges} />;
   }
 
+  const imageUrl = isPoster
+    ? (exampleOutput.posterUrl ?? exampleOutput.url)
+    : exampleOutput.url;
+  const label = !verifiedOutput
+    ? translate('exampleOutput.previewAlt', { name })
+    : translate(
+        exampleOutput.mediaType === MediaType.VIDEO
+          ? 'exampleOutput.videoLabel'
+          : 'exampleOutput.imageAlt',
+        { name },
+      );
   const markFailed = () => setFailedUrl(exampleOutput.url);
 
   return (
     <div
       className="relative aspect-video overflow-hidden rounded-md border border-border bg-background"
-      data-testid="workflow-template-example-output"
+      data-testid={
+        verifiedOutput
+          ? 'workflow-template-example-output'
+          : 'workflow-template-illustration'
+      }
     >
-      {exampleOutput.mediaType === MediaType.VIDEO ? (
+      {exampleOutput.mediaType === MediaType.VIDEO && !isPoster ? (
         <WorkflowTemplateExampleVideo
           // A new video remounts, so playback restarts on the new source.
           key={exampleOutput.url}
           exampleOutput={exampleOutput}
-          label={translate('exampleOutput.videoLabel', { name })}
+          label={label}
           onError={markFailed}
         />
       ) : (
         <Image
-          unoptimized={!canOptimizeImageSource(exampleOutput.url)}
-          src={exampleOutput.url}
-          alt={translate('exampleOutput.imageAlt', { name })}
+          unoptimized={
+            imageUrl.startsWith('/') || !canOptimizeImageSource(imageUrl)
+          }
+          src={imageUrl}
+          alt={label}
           className="object-cover object-center outline-media"
           fill
           loading="lazy"
@@ -119,6 +153,11 @@ export default function WorkflowTemplateCardPreview({
           onError={markFailed}
         />
       )}
+      {!verifiedOutput && !compact ? (
+        <span className="absolute bottom-2 left-2 rounded bg-background/90 px-2 py-1 text-xs text-foreground">
+          {translate('exampleOutput.illustration')}
+        </span>
+      ) : null}
     </div>
   );
 }

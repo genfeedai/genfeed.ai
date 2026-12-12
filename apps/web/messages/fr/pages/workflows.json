@@ -55,6 +55,8 @@
   },
   "templates": {
     "actions": {
+      "manageSubscription": "Gérer l’abonnement",
+      "preview": "Aperçu de {name}",
       "copying": "Copie…",
       "install": "Installer",
       "installing": "Installation…",
@@ -107,7 +109,10 @@
       "loadFeatured": "Impossible de charger les workflows à la une.",
       "loadTemplates": "Impossible de charger les modèles de départ."
     },
+    "subscriptionRequired": "Vous pouvez prévisualiser les modèles ici. Pour en installer un, passez à un espace avec un forfait payant ou gérez cet abonnement.",
     "exampleOutput": {
+      "illustration": "Exemple illustratif",
+      "previewAlt": "Aperçu de {name}",
       "imageAlt": "Exemple de résultat de {name}",
       "videoLabel": "Vidéo d’exemple de résultat de {name}"
     },
