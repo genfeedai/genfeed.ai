@@ -4,14 +4,12 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
-import CollectionList from '@ui/collection/CollectionList';
-import CollectionSection from '@ui/collection/CollectionSection';
-import CollectionView from '@ui/collection/CollectionView';
 import SearchField from '@ui/content/search-field/SearchField';
 import Container from '@ui/layout/container/Container';
 import SelectionToolbar from '@ui/lists/selection-toolbar/SelectionToolbar';
 import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Button } from '@ui/primitives/button';
+import { Toggle } from '@ui/primitives/toggle';
 import {
   CalendarClock,
   Copy,
@@ -30,6 +28,7 @@ import {
   type WorkflowSummary,
 } from '@/features/workflows/services/workflow-api';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
+import WorkflowGallery from '../WorkflowGallery';
 import { workflowCollectionHeaderTabs } from '../workflow-library-tabs';
 import EmptyWorkflowState from './EmptyWorkflowState';
 import { useWorkflowLibraryHighlights } from './useWorkflowLibraryHighlights';
@@ -40,12 +39,6 @@ import {
   selectRecentWorkflows,
 } from './workflow-library-sections';
 
-/**
- * Workflow Library — Favorites, team usage, Recent above All (list default, grid
- * toggle). There is no Needs you section: the list payload carries no
- * last-run outcome for scheduled workflows (scheduled failures keep the
- * workflow `active`), so the page cannot tell which ones failed.
- */
 export default function WorkflowLibraryPage() {
   const translate = useTranslations('common.automation.workflows');
   const highlights = useWorkflowLibraryHighlights();
@@ -108,6 +101,42 @@ export default function WorkflowLibraryPage() {
           ),
         )
       : [];
+
+  const [section, setSection] = useState('all');
+  const sections = [
+    {
+      id: 'all',
+      title: translate('library.sectionAll'),
+      items: workflows,
+      isLoading: isInitialLoading,
+      hasError: Boolean(error),
+    },
+    {
+      id: 'favorites',
+      title: translate('library.sectionFavorites'),
+      ...highlights.favorites,
+    },
+    {
+      id: 'most-used',
+      title: translate('library.sectionMostUsed'),
+      ...highlights.mostUsed,
+    },
+    {
+      id: 'recent',
+      title: translate('library.sectionRecent'),
+      items: recentWorkflows,
+      isLoading: false,
+      hasError: false,
+    },
+  ].filter(
+    (item) =>
+      item.id === 'all' ||
+      (!searchInput &&
+        (item.items.length > 0 || item.hasError || item.isLoading)),
+  );
+  const activeSection =
+    sections.find((item) => item.id === section) ?? sections[0];
+  const isTeam = activeSection.id === 'most-used';
 
   function getWorkflowHref(workflowId: string): string {
     return href(`${APP_ROUTES.AUTOMATION.WORKFLOWS}/${workflowId}`);
@@ -209,7 +238,10 @@ export default function WorkflowLibraryPage() {
     label: translate('library.title'),
     leading: (
       <SearchField
-        onSearch={setSearchInput}
+        onSearch={(value) => {
+          setSection('all');
+          setSearchInput(value);
+        }}
         placeholder={translate('library.searchPlaceholder')}
         value={searchInput}
       />
@@ -267,7 +299,7 @@ export default function WorkflowLibraryPage() {
 
   return (
     <Container {...libraryChrome}>
-      <div className="flex flex-col gap-8">
+      <div className="flex min-w-0 flex-col gap-4">
         <SelectionToolbar
           count={selectedIds.size}
           label={translate('library.selectedCount', {
@@ -287,26 +319,36 @@ export default function WorkflowLibraryPage() {
           </Button>
         </SelectionToolbar>
 
-        {[
-          {
-            id: 'favorites',
-            title: translate('library.sectionFavorites'),
-            state: highlights.favorites,
-          },
-          {
-            id: 'most-used',
-            title: translate('library.sectionMostUsed'),
-            state: highlights.mostUsed,
-          },
-        ].map(({ id, title, state }) => (
-          <CollectionSection
-            key={id}
-            data-testid={`workflow-section-${id}`}
-            title={title}
-            itemCount={state.items.length}
-            isLoading={state.isLoading}
-            error={
-              state.hasError ? (
+        {sections.length > 1 ? (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {sections.map(({ id, title }) => {
+              const active = activeSection.id === id;
+              return (
+                <Toggle
+                  key={id}
+                  size="sm"
+                  className="shrink-0 rounded-lg bg-muted px-3 text-xs data-[state=on]:bg-foreground data-[state=on]:text-background"
+                  pressed={active}
+                  onPressedChange={() => {
+                    clearSelection();
+                    setSection(id);
+                  }}
+                >
+                  {title}
+                </Toggle>
+              );
+            })}
+          </div>
+        ) : null}
+        <section
+          aria-label={activeSection.title}
+          data-testid={`workflow-section-${activeSection.id}`}
+        >
+          {activeSection.hasError ? (
+            <div role="alert">
+              {activeSection.id === 'all' ? (
+                errorState
+              ) : (
                 <div className="flex items-center justify-between gap-3">
                   <span>{translate('library.sectionError')}</span>
                   <Button
@@ -316,62 +358,28 @@ export default function WorkflowLibraryPage() {
                     variant={ButtonVariant.SECONDARY}
                   />
                 </div>
-              ) : undefined
-            }
-          >
-            <CollectionView
-              items={state.items}
-              getItemKey={(workflow) => workflow.id}
-              isLoading={state.isLoading}
-              skeletonCount={3}
-              renderListItem={(workflow) => (
+              )}
+            </div>
+          ) : (
+            <WorkflowGallery<WorkflowSummary>
+              items={activeSection.items}
+              data-testid={
+                activeSection.isLoading ? 'library-skeleton' : 'library-content'
+              }
+              isLoading={activeSection.isLoading}
+              renderItem={(workflow) => (
                 <WorkflowLibraryRow
-                  {...getItemProps(workflow, id === 'most-used')}
+                  {...getItemProps(workflow, isTeam)}
                   executionCount={
-                    id === 'most-used' && 'executionCount' in workflow
+                    isTeam && 'executionCount' in workflow
                       ? Number(workflow.executionCount)
                       : undefined
                   }
                 />
               )}
             />
-          </CollectionSection>
-        ))}
-
-        <CollectionSection
-          data-testid="workflow-section-recent"
-          itemCount={recentWorkflows.length}
-          title={translate('library.sectionRecent')}
-        >
-          <CollectionList>
-            {recentWorkflows.map((workflow) => (
-              <WorkflowLibraryRow
-                key={workflow.id}
-                {...getItemProps(workflow)}
-              />
-            ))}
-          </CollectionList>
-        </CollectionSection>
-
-        <CollectionSection
-          data-testid="workflow-section-all"
-          error={errorState}
-          isLoading={isInitialLoading}
-          itemCount={workflows.length}
-          title={translate('library.sectionAll')}
-        >
-          <CollectionView
-            data-testid={
-              isInitialLoading ? 'library-skeleton' : 'library-content'
-            }
-            getItemKey={(workflow) => workflow.id}
-            isLoading={isInitialLoading}
-            items={workflows}
-            renderListItem={(workflow) => (
-              <WorkflowLibraryRow {...getItemProps(workflow)} />
-            )}
-          />
-        </CollectionSection>
+          )}
+        </section>
 
         {!isLoading && !error && workflows.length === 0 && searchInput ? (
           <div className="flex min-h-[200px] flex-col items-center justify-center gap-2 text-center">
@@ -381,7 +389,7 @@ export default function WorkflowLibraryPage() {
           </div>
         ) : null}
 
-        {pagination.pages > 1 ? (
+        {activeSection.id === 'all' && pagination.pages > 1 ? (
           <PaginationStepper
             hasNext={pagination.page < pagination.pages}
             hasPrevious={pagination.page > 1}

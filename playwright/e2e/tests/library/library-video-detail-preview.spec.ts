@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { brandPath } from '@e2e/utils/app-chrome';
 import { IngredientCategory } from '@genfeedai/contracts';
@@ -21,12 +22,35 @@ const VIDEO_FIXTURE = path.join(
 );
 
 async function mockLibrary(page: Page): Promise<void> {
+  const mp4 = readFileSync(VIDEO_FIXTURE);
   await page.route('**/cdn.genfeed.ai/mock/**', async (route: Route) => {
-    await route.fulfill({ contentType: 'video/mp4', path: VIDEO_FIXTURE });
+    const match = route
+      .request()
+      .headers()
+      .range?.match(/^bytes=(\d+)-(\d*)$/);
+    const start = match ? Number(match[1]) : 0;
+    const end = match?.[2]
+      ? Math.min(Number(match[2]), mp4.length - 1)
+      : mp4.length - 1;
+    await route.fulfill({
+      status: match ? 206 : 200,
+      contentType: 'video/mp4',
+      headers: {
+        'accept-ranges': 'bytes',
+        ...(match
+          ? { 'content-range': `bytes ${start}-${end}/${mp4.length}` }
+          : {}),
+      },
+      body: mp4.subarray(start, end + 1),
+    });
   });
 
   await page.route('**/v1/ingredients**', async (route: Route) => {
     const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith('/review-requests')) {
+      await route.fulfill({ json: { data: [] } });
+      return;
+    }
     if (
       route.request().method() !== 'GET' ||
       /\/(summary|posts|children)$/.test(pathname)
@@ -75,9 +99,10 @@ test.describe('Library video — detail panel preview', () => {
       waitUntil: 'domcontentloaded',
     });
 
-    const tile = page.locator('[data-masonry-item]').first();
+    const tile = page.getByTestId(`masonry-ingredient-${VIDEO_ID}`);
     await expect(tile).toBeVisible();
-    await tile.click();
+    // Click the media clear of the centered play/pause button.
+    await tile.click({ position: { x: 50, y: 70 } });
 
     const panel = page.getByRole('complementary', { name: 'Asset details' });
     const player = panel.getByLabel('Video player');
@@ -88,4 +113,77 @@ test.describe('Library video — detail panel preview', () => {
       .poll(() => player.evaluate((el: HTMLVideoElement) => el.readyState))
       .toBeGreaterThanOrEqual(2);
   });
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`keeps video playback and Library context in a bounded preview at ${viewport.width}`, async ({
+      authenticatedPage: page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+      await mockLibrary(page);
+      await page.goto(`${brandPath(APP_ROUTES.LIBRARY.VIDEOS)}&view=grid`, {
+        waitUntil: 'domcontentloaded',
+      });
+      const tile = page.getByTestId(`masonry-ingredient-${VIDEO_ID}`);
+      await tile.click({ position: { x: 50, y: 70 } });
+      const open = page.getByTestId('library-open-preview');
+      await expect(open).toBeVisible();
+      const inspectorVideo = page.locator('[data-library-media-id] video');
+      await expect
+        .poll(() =>
+          inspectorVideo.evaluate(
+            (element: HTMLVideoElement) => element.readyState,
+          ),
+        )
+        .toBeGreaterThanOrEqual(2);
+      await inspectorVideo.evaluate((element: HTMLVideoElement) => {
+        element.pause();
+        element.currentTime = 0.4;
+      });
+      await expect
+        .poll(() =>
+          inspectorVideo.evaluate(
+            (element: HTMLVideoElement) => element.currentTime,
+          ),
+        )
+        .toBeGreaterThanOrEqual(0.35);
+      await open.click();
+      const dialog = page.getByRole('dialog', { name: 'Vertical reel' });
+      await expect(dialog).toBeVisible();
+      const bounds = await dialog.boundingBox();
+      if (!bounds) throw new Error('Preview dialog has no bounds');
+      expect(bounds.width).toBeLessThan(viewport.width);
+      expect(bounds.height).toBeLessThan(viewport.height);
+      const previewVideo = dialog.getByLabel('Vertical reel', { exact: true });
+      await expect
+        .poll(() =>
+          previewVideo.evaluate(
+            (element: HTMLVideoElement) => element.currentTime,
+          ),
+        )
+        .toBeGreaterThanOrEqual(0.35);
+      await expect(
+        dialog.getByRole('button', { name: 'Download', exact: true }),
+      ).toBeVisible();
+      await expect(
+        dialog.getByRole('button', { name: 'Copy link' }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).not.toBeVisible();
+      await expect(open).toBeFocused();
+      await expect(tile).toBeVisible();
+      await expect(
+        page.locator(`[data-library-media-id="${VIDEO_ID}"]`),
+      ).toBeVisible();
+      await expect
+        .poll(() =>
+          inspectorVideo.evaluate(
+            (element: HTMLVideoElement) => element.paused,
+          ),
+        )
+        .toBe(true);
+    });
+  }
 });

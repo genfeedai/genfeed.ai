@@ -86,7 +86,7 @@ describe('useTopPosts', () => {
 
     expect(mockGetAnalyticsService).toHaveBeenCalledTimes(1);
     expect(mockGetTopContent).toHaveBeenCalledWith({
-      brand: 'brand-1',
+      brandId: 'brand-1',
       endDate: '2025-01-07',
       limit: 5,
       metric: 'views',
@@ -156,7 +156,7 @@ describe('useTopPosts', () => {
     rerender({ brandId: 'brand-2', platform: 'youtube' });
     await waitFor(() =>
       expect(mockGetTopContent).toHaveBeenCalledWith(
-        expect.objectContaining({ brand: 'brand-2', platform: 'youtube' }),
+        expect.objectContaining({ brandId: 'brand-2', platform: 'youtube' }),
       ),
     );
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -184,5 +184,49 @@ describe('useTopPosts', () => {
     expect(result.current.isLoading).toBe(false);
     expect(result.current.topPosts).toEqual(first);
     await waitFor(() => expect(result.current.topPosts).toEqual(refreshed));
+  });
+  it('retrieves a focused post outside the ranked slice with the exact brand/network/account selection', async () => {
+    (useAnalyticsContext as ReturnType<typeof vi.fn>).mockReturnValue({
+      dateRange: {
+        startDate: new Date('2026-01-02'),
+        endDate: new Date('2026-01-04'),
+      },
+      refreshTrigger: 0,
+      filters: {
+        platform: 'twitter',
+        credentialId: 'caccount000000000000000001',
+      },
+    });
+    mockGetTopContent.mockResolvedValue([
+      {
+        postId: 'cfocused00000000000000001',
+        platform: 'twitter',
+        totalViews: 1,
+      },
+    ]);
+    const { result } = renderHook(
+      () =>
+        useTopPosts({
+          brandId: 'brand-1',
+          limit: 50,
+          postId: 'cfocused00000000000000001',
+        }),
+      { wrapper: createQueryWrapper() },
+    );
+    await waitFor(() =>
+      expect(result.current.topPosts[0]?.postId).toBe(
+        'cfocused00000000000000001',
+      ),
+    );
+    expect(mockGetTopContent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        postId: 'cfocused00000000000000001',
+        brandId: 'brand-1',
+        platform: 'twitter',
+        credentialId: 'caccount000000000000000001',
+        startDate: '2026-01-02',
+        endDate: '2026-01-04',
+      }),
+    );
   });
 });

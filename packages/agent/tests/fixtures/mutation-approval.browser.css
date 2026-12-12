@@ -1,4 +1,7 @@
 @import "../../../styles/globals.css";
+@source "../../../ui/src/components/card/Card.tsx";
+@source "../../../ui/src/styles/card-surface.ts";
+@source "../../../ui/src/primitives/alert.tsx";
 @source "../../src/components/MutationApprovalCard.tsx";
 @source "../../../ui/src/primitives/button.tsx";
 @source "../../../ui/src/primitives/button.variants.ts";

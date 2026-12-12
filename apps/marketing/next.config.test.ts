@@ -2,6 +2,17 @@ import { describe, expect, it } from 'vitest';
 import config from './next.config';
 
 describe('website next.config', () => {
+  it('prevents private Christmas links from travelling in the Referer header', async () => {
+    const rules = await config.headers?.();
+    const orders = rules?.find((rule) =>
+      rule.source.includes('christmas/:page(photos|thanks|film)'),
+    );
+    expect(orders?.headers).toContainEqual({
+      key: 'Referrer-Policy',
+      value: 'no-referrer',
+    });
+  });
+
   it('serves pre-optimized CDN images without Vercel transformations', () => {
     expect(config.images?.unoptimized).toBe(true);
   });

@@ -75,6 +75,46 @@ describe('useGalleryLibrary', () => {
   });
   afterEach(cleanup);
 
+  it('preserves the loaded depth and follows the updated cursor after upload', async () => {
+    mocks.findAllPage
+      .mockResolvedValueOnce(page(['a', 'b'], 'cursor-2'))
+      .mockResolvedValueOnce(page(['c', 'd']))
+      .mockResolvedValueOnce(page(['new', 'a'], 'cursor-changed'))
+      .mockResolvedValueOnce(page(['b', 'c'], 'last'))
+      .mockResolvedValueOnce(page(['d']));
+    const { result } = renderHook(() => useGalleryLibrary(props), {
+      wrapper: queryClientWrapper(),
+    });
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    await act(() => result.current.loadMore());
+    await waitFor(() =>
+      expect(result.current.items.map((x) => x.id)).toEqual([
+        'a',
+        'b',
+        'c',
+        'd',
+      ]),
+    );
+    act(() => result.current.onRefresh());
+    await waitFor(() =>
+      expect(result.current.items.map((x) => x.id)).toEqual([
+        'new',
+        'a',
+        'b',
+        'c',
+      ]),
+    );
+    await act(() => result.current.loadMore());
+    await waitFor(() =>
+      expect(result.current.items.map((x) => x.id)).toEqual([
+        'new',
+        'a',
+        'b',
+        'c',
+        'd',
+      ]),
+    );
+  });
   it("lists the brand's finished assets of one type, newest first", async () => {
     mocks.findAllPage.mockResolvedValue(page(['clip-1', 'clip-2']));
     const { result } = renderHook(() => useGalleryLibrary(props), {
@@ -137,11 +177,13 @@ describe('useGalleryLibrary', () => {
     expect(mocks.findAllPage.mock.lastCall?.[0]).toMatchObject({
       cursor: 'cursor-2',
     });
-    expect(result.current.items.map((item) => item.id)).toEqual([
-      'a',
-      'b',
-      'c',
-    ]);
+    await waitFor(() =>
+      expect(result.current.items.map((item) => item.id)).toEqual([
+        'a',
+        'b',
+        'c',
+      ]),
+    );
     expect(result.current.hasMore).toBe(false);
   });
 

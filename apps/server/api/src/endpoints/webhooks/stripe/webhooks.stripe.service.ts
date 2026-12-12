@@ -65,6 +65,15 @@ export class StripeWebhookService {
         break;
       }
 
+      case 'checkout.session.async_payment_succeeded': {
+        const session = event.data.object as StripeCheckoutSession;
+        if (
+          session.metadata?.type === 'event-pack' &&
+          session.metadata.product === 'film'
+        )
+          await this.eventFulfilment.handleCheckoutCompleted(session);
+        break;
+      }
       case 'checkout.session.completed': {
         const session = event.data.object as StripeCheckoutSession;
         // Event page orders belong to no organization and no account, so they
@@ -94,6 +103,11 @@ export class StripeWebhookService {
       }
 
       case 'charge.refunded': {
+        const charge = event.data.object as StripeCharge;
+        if (charge.metadata?.type === 'event-film') {
+          await this.eventFulfilment.revokeFilm(charge);
+          break;
+        }
         await this.paymentHandler.handleChargeRefunded(
           event.data.object as StripeCharge,
         );

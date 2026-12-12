@@ -21,6 +21,7 @@ import {
   BRAND_VISION_QUEUE,
   CREDIT_DEDUCTION_QUEUE,
   DEFAULT_QUEUE,
+  EVENT_PURCHASE_QUEUE,
   HEYGEN_POLL_QUEUE,
   HIGGSFIELD_POLL_QUEUE,
   IMAGE_GENERATION_QUEUE,
@@ -122,6 +123,7 @@ interface ManagedBullMQSharedConnection
         },
         name: BRAND_RELOCATION_QUEUE,
       },
+      { name: EVENT_PURCHASE_QUEUE },
       {
         name: ACCOUNT_GENERATION_QUEUE,
         defaultJobOptions: {

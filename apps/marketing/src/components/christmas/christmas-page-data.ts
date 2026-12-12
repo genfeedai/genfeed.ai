@@ -1,5 +1,5 @@
+import type { FilmRecipient } from '@genfeedai/contracts/constants';
 import { createPageMetadataWithCanonical } from '@web-components/og/marketing-metadata';
-import { getChristmasCopy } from '@website-src/i18n/copy/christmas';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import {
   LOCALIZED_MARKETING_LOCALES,
@@ -8,16 +8,21 @@ import {
   MARKETING_OG_LOCALES,
 } from '@website-src/i18n/marketing-locales';
 import type { Metadata, ResolvingMetadata } from 'next';
+import { filmCopy } from './film-copy';
 
 export const CHRISTMAS_PATH = '/christmas';
 
 /** Title, description, canonical URL and language links of /christmas in one language. */
-export function buildChristmasMetadata(locale: MarketingLocale) {
-  const copy = getChristmasCopy(locale);
+export function buildChristmasMetadata(
+  locale: MarketingLocale,
+  recipient?: FilmRecipient,
+) {
+  const { t, gift, example } = filmCopy(locale);
+  const path = recipient ? `${CHRISTMAS_PATH}/${recipient}` : CHRISTMAS_PATH;
   const generate = createPageMetadataWithCanonical(
-    copy.meta.title,
-    copy.meta.description,
-    localizedPath(CHRISTMAS_PATH, locale),
+    recipient ? gift(recipient) : t('title'),
+    recipient ? example(recipient) : t('intro'),
+    localizedPath(path, locale),
   );
 
   return async (
@@ -25,7 +30,7 @@ export function buildChristmasMetadata(locale: MarketingLocale) {
     parent: ResolvingMetadata,
   ): Promise<Metadata> => {
     const base = await generate(props, parent);
-    const languages = languageAlternates(CHRISTMAS_PATH);
+    const languages = languageAlternates(path);
 
     return {
       ...base,

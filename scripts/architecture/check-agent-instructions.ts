@@ -51,7 +51,7 @@ export const ALWAYS_ON_FILES = [
 ] as const;
 
 /** Ceiling for the always-on files, in bytes. Lower it when they shrink. */
-export const ALWAYS_ON_BYTE_CEILING = 1_487;
+export const ALWAYS_ON_BYTE_CEILING = 1_264;
 
 /** How far the ceiling may sit above the measured bytes before the check demands a lower ceiling. */
 export const ALWAYS_ON_SLACK_BYTES = 128;

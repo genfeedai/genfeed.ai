@@ -13,6 +13,7 @@ import {
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { AnalyticsPage } from '../../pages/analytics.page';
+import { buildAnalyticsPeriodOverview } from '../../utils/api-interceptor';
 import { brandPath, orgPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
@@ -26,15 +27,14 @@ import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 const OVERVIEW_ROUTE = brandPath(APP_ROUTES.ANALYTICS.OVERVIEW);
 
-// `GET /organizations/:id/analytics` (`AnalyticSerializer` over
-// `AnalyticsAggregationService.getOverviewMetrics` + the connected-credential
-// count) — the KPI source of the organization-wide overview (`/:org/~/…`).
+// Account and platform metadata come from the selected scope. Period gains
+// and destination coverage come from the shared overview endpoint.
+const PERIOD_OVERVIEW = createPlaywrightApiRoutePattern(
+  'analytics/overview\\?',
+);
 const ORGANIZATION_ANALYTICS = createPlaywrightApiRoutePattern(
   'organizations/[^/]+/analytics\\?',
 );
-// `GET /brands/:id/analytics` — the same payload narrowed to one brand. A brand
-// overview (`/:org/:brand/analytics/overview`) is brand-scoped since
-// genfeedai/genfeed.ai#7669, so this is its KPI source.
 const BRAND_ANALYTICS = createPlaywrightApiRoutePattern(
   'brands/[^/]+/analytics\\?',
 );
@@ -44,9 +44,7 @@ const ANALYTICS_TIMESERIES = createPlaywrightApiRoutePattern(
   'analytics/timeseries\\?',
 );
 
-// Period sums `getOverviewMetrics` reads from `post_analytics`. Engagement
-// is likes + comments + shares + saves, and the rate divides it by views
-// (pinned in analytics-aggregation.service.spec.ts; genfeedai/genfeed.ai#5427).
+// The measured period includes all four engagement types and full view coverage.
 const PERIOD_TOTALS = {
   totalComments: 96,
   totalLikes: 640,
@@ -63,18 +61,23 @@ const PERIOD_ENGAGEMENT_RATE =
   (PERIOD_ENGAGEMENT / PERIOD_TOTALS.totalViews) * 100;
 
 const ORGANIZATION_METRICS: Partial<IAnalytics> = {
-  ...PERIOD_TOTALS,
   activePlatforms: ['instagram', 'tiktok'],
-  avgEngagementRate: PERIOD_ENGAGEMENT_RATE,
   bestPerformingPlatform: 'instagram',
-  engagementGrowth: 16,
   totalBrands: 1,
-  // `CredentialsService.countConnected` (genfeedai/genfeed.ai#5426).
   totalCredentialsConnected: 3,
-  totalEngagement: PERIOD_ENGAGEMENT,
-  totalPosts: 18,
-  viewsGrowth: 21,
 };
+
+async function mockUnmeasuredPosts(page: Page, count: number) {
+  await page.route(PERIOD_OVERVIEW, (route) =>
+    route.fulfill({
+      json: buildAnalyticsPeriodOverview({
+        totalPosts: count,
+        publishedDestinations: count,
+        eligibleDestinations: count,
+      }),
+    }),
+  );
+}
 
 function platformMetrics(views: number): ITimeSeriesPlatformMetricsResponse {
   return {
@@ -105,8 +108,23 @@ async function mockOverviewData(
   kpiEndpoint: RegExp = BRAND_ANALYTICS,
 ): Promise<string[]> {
   const kpiRequests: string[] = [];
-  await page.route(kpiEndpoint, async (route) => {
+  await page.route(PERIOD_OVERVIEW, async (route) => {
     kpiRequests.push(route.request().url());
+    await route.fulfill({
+      json: buildAnalyticsPeriodOverview({
+        totalPosts: 18,
+        totalViews: PERIOD_TOTALS.totalViews,
+        totalEngagement: PERIOD_ENGAGEMENT,
+        avgEngagementRate: PERIOD_ENGAGEMENT_RATE,
+        growth: { engagement: 16, posts: 0, views: 21 },
+        coveredDestinations: 18,
+        eligibleDestinations: 18,
+        viewDestinations: 18,
+        publishedDestinations: 18,
+      }),
+    });
+  });
+  await page.route(kpiEndpoint, async (route) => {
     await route.fulfill({
       body: JSON.stringify({
         data: {
@@ -151,11 +169,8 @@ async function mockOverviewData(
 }
 
 /**
- * The organization-wide overview's own sources: `GET /analytics/brands`
- * (`AnalyticsBrandStatsSerializer`: `{ data: IBrandWithStats[], pagination }`)
- * and `GET /analytics/platforms` (a collection; no rows here — its client
- * mapping is tracked separately in genfeedai/genfeed.ai#5419). The KPI strip
- * reuses `ORGANIZATION_ANALYTICS`.
+ * Organization reporting loads a page of brands and a separate collection
+ * of platform rows scoped to the organization.
  */
 async function mockOrganizationOverviewData(page: Page): Promise<void> {
   const brand: IBrandWithStats = {
@@ -190,7 +205,9 @@ async function mockOrganizationOverviewData(page: Page): Promise<void> {
     },
   );
   await page.route(
-    createPlaywrightApiRoutePattern('analytics/platforms\\?'),
+    createPlaywrightApiRoutePattern(
+      'organizations/[^/]+/analytics/platforms\\?',
+    ),
     async (route) => {
       await route.fulfill({
         body: JSON.stringify({ data: [] }),
@@ -205,7 +222,7 @@ function kpiCard(page: Page, label: string): Locator {
   return page
     .locator('main')
     .getByTestId('metric-card')
-    .filter({ hasText: label });
+    .filter({ has: page.getByText(label, { exact: true }) });
 }
 
 function dateParams(url: string): { endDate: string; startDate: string } {
@@ -231,6 +248,52 @@ test.describe('Analytics Overview', () => {
     await mockAnalyticsData(authenticatedPage);
   });
 
+  test('organic search shows the selected property and its queries', async ({
+    authenticatedPage: page,
+  }) => {
+    const metrics = { clicks: 31, impressions: 310, ctr: 0.1, position: 6.4 };
+    const property = 'sc-domain:example.com';
+    await page.route(
+      createPlaywrightApiRoutePattern('services/google-search-console/report'),
+      async (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        const report = {
+          siteUrl: property,
+          startDate: '2026-03-01',
+          endDate: '2026-03-28',
+          previousStartDate: '2026-02-01',
+          previousEndDate: '2026-02-28',
+          current: metrics,
+          previous: { ...metrics, clicks: 18 },
+          queries: [{ keys: ['studio product photography'], ...metrics }],
+          countries: [],
+          devices: [],
+          pages: [],
+          daily: [],
+          audits: [],
+          sitemaps: [],
+          opportunities: [],
+        };
+        await route.fulfill({
+          json: {
+            properties: ['sc-domain:another.example', property],
+            report:
+              params.get('siteUrl') === property && params.get('brandId')
+                ? report
+                : undefined,
+          },
+        });
+      },
+    );
+    await page.goto(OVERVIEW_ROUTE);
+    await page.getByText('Organic search', { exact: true }).click();
+    await page.getByRole('combobox', { name: 'Choose a property' }).click();
+    await page.getByRole('option', { name: property, exact: true }).click();
+    await expect(
+      page.getByRole('cell', { name: 'studio product photography' }),
+    ).toBeVisible();
+    await expect(page.getByRole('cell', { name: '10%' })).toBeVisible();
+  });
   test.describe('Page Display', () => {
     test('should show the connect-accounts empty state without analytics data', async ({
       authenticatedPage,
@@ -285,6 +348,7 @@ test.describe('Analytics Overview', () => {
         await authenticatedPage.emulateMedia({ colorScheme });
         await authenticatedPage.setViewportSize({ height: 900, width: 1440 });
         // Accounts connected and posts published, but no tracked performance.
+        await mockUnmeasuredPosts(authenticatedPage, 6);
         await authenticatedPage.route(BRAND_ANALYTICS, async (route) => {
           await route.fulfill({
             body: JSON.stringify({
@@ -357,6 +421,7 @@ test.describe('Analytics Overview', () => {
       await authenticatedPage.setViewportSize({ height: 900, width: 1440 });
       // Posts exist, but no account is connected and nothing is tracked yet
       // (genfeedai/genfeed.ai#9658).
+      await mockUnmeasuredPosts(authenticatedPage, 3);
       await authenticatedPage.route(BRAND_ANALYTICS, async (route) => {
         await route.fulfill({
           body: JSON.stringify({
@@ -430,19 +495,26 @@ test.describe('Analytics Overview', () => {
       await analyticsPage.waitForPageLoad();
       await assertNoErrorBoundaryFallback(authenticatedPage, OVERVIEW_ROUTE);
 
-      // Active dashboard: primary KPIs, then connected accounts + platforms.
-      await expect(kpiCard(authenticatedPage, 'Total Posts')).toContainText(
+      await expect(
+        authenticatedPage.getByText(
+          '18 of 18 destinations report view gains.',
+          {
+            exact: false,
+          },
+        ),
+      ).toBeVisible();
+      await expect(kpiCard(authenticatedPage, 'Posts published')).toContainText(
         '18',
       );
-      const views = kpiCard(authenticatedPage, 'Total Views');
+      const views = kpiCard(authenticatedPage, 'Measured views');
       await expect(views).toContainText('12450');
       await expect(views).toContainText('+21%');
-      const engagement = kpiCard(authenticatedPage, 'Total Engagement');
+      const engagement = kpiCard(authenticatedPage, 'Measured engagement');
       // 640 + 96 + 60 + 28 = 824; 824 / 12450 = 6.62%.
       await expect(engagement).toContainText('824');
       await expect(engagement).toContainText('+16%');
       await expect(
-        kpiCard(authenticatedPage, 'Avg Engagement Rate'),
+        kpiCard(authenticatedPage, 'Engagement / measured views'),
       ).toContainText('6.62%');
       await expect(kpiCard(authenticatedPage, 'Accounts')).toContainText('3');
       await expect(
@@ -497,7 +569,7 @@ test.describe('Analytics Overview', () => {
       await analyticsPage.goto();
       await analyticsPage.waitForPageLoad();
       await assertNoErrorBoundaryFallback(authenticatedPage, analyticsPage.url);
-      await expect(kpiCard(authenticatedPage, 'Total Posts')).toContainText(
+      await expect(kpiCard(authenticatedPage, 'Posts published')).toContainText(
         '18',
       );
 
@@ -529,14 +601,14 @@ test.describe('Analytics Overview', () => {
         .poll(() => new URL(authenticatedPage.url()).pathname)
         .toBe(OVERVIEW_ROUTE);
       await analyticsPage.waitForPageLoad();
-      await expect(kpiCard(authenticatedPage, 'Total Posts')).toContainText(
+      await expect(kpiCard(authenticatedPage, 'Posts published')).toContainText(
         '18',
       );
-      await expect(kpiCard(authenticatedPage, 'Total Views')).toContainText(
+      await expect(kpiCard(authenticatedPage, 'Measured views')).toContainText(
         '12450',
       );
       await expect(
-        kpiCard(authenticatedPage, 'Total Engagement'),
+        kpiCard(authenticatedPage, 'Measured engagement'),
       ).toContainText('824');
       await assertNoErrorBoundaryFallback(authenticatedPage, OVERVIEW_ROUTE);
       // A URL-pattern check alone would still pass on an "Organization

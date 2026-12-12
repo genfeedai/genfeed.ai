@@ -13,6 +13,7 @@ describe('MCP_SCHEDULER_TOOLS', () => {
       'get_brand_publishing_readiness',
       'get_scheduled_release',
       'get_scheduler_capabilities',
+      'manage_post_follow_up',
       'search_instagram_music',
       'update_scheduled_release',
       'validate_scheduler_target',
@@ -55,28 +56,17 @@ describe('MCP_SCHEDULER_TOOLS', () => {
 
   it('lets an agent target the built-in Genfeed profile channel', () => {
     const create = toolsByName.get('create_scheduled_release');
-    const targets = (
-      create?.parameters.properties.release as {
-        properties: {
-          targets: {
-            items: { properties: { platform: { enum: string[] } } };
-          };
-        };
-      }
-    ).properties.targets;
-
-    expect(targets.items.properties.platform.enum).toContain('genfeed');
+    const platform = { enum: expect.arrayContaining(['genfeed']) };
+    expect(create?.parameters.properties.release).toMatchObject({
+      properties: { targets: { items: { properties: { platform } } } },
+    });
     for (const name of [
       'validate_scheduler_target',
       'get_scheduler_capabilities',
     ]) {
       expect(
-        (
-          toolsByName.get(name)?.parameters.properties.platform as {
-            enum: string[];
-          }
-        ).enum,
-      ).toContain('genfeed');
+        toolsByName.get(name)?.parameters.properties.platform,
+      ).toMatchObject(platform);
     }
   });
 

@@ -408,6 +408,55 @@
       "linkCopied": "Link kopiert",
       "more": "Weitere Aktionen",
       "preview": "Vorschau"
+    },
+    "followUps": {
+      "title": "Folgeaktionen",
+      "hint": "Diesen Beitrag nach der Veröffentlichung zitieren, erneut posten, teilen oder als Story bewerben. Es wird nichts gesendet, bevor Sie es freigeben.",
+      "loading": "Folgeaktionen werden geladen…",
+      "plan": "Folgeaktion planen",
+      "destination": "Konto, das sie veröffentlicht",
+      "action": "Folgeaktion",
+      "commentary": "Ihre Worte",
+      "delay": "Minuten nach Veröffentlichung dieses Beitrags",
+      "ifMissed": "Wenn der Zeitpunkt verpasst wird",
+      "window": "Verspätet senden bis zu (Minuten)",
+      "planButton": "Folgeaktion planen",
+      "reviewHint": "Sie prüfen sie einmal. Jede spätere Änderung erfordert eine neue Prüfung.",
+      "planned": "Folgeaktion geplant. Prüfen und freigeben, um sie einzuplanen.",
+      "planFailed": "Diese Folgeaktion konnte nicht geplant werden.",
+      "approve": "Freigeben",
+      "approveFailed": "Diese Folgeaktion konnte nicht freigegeben werden. Neu laden und erneut prüfen.",
+      "cancel": "Abbrechen",
+      "updateFailed": "Diese Folgeaktion konnte nicht aktualisiert werden.",
+      "noDestinations": "Verbinden Sie ein X-, LinkedIn- oder Instagram-Konto, um eine Folgeaktion zu planen.",
+      "unverified": "Für dieses Konto nicht bestätigt",
+      "due": "Fällig {at}",
+      "dueAfter": "Fällig {minutes} Minuten nach Veröffentlichung dieses Beitrags",
+      "viewFollowUp": "Folgeaktion ansehen",
+      "openComposer": "Im Netzwerk öffnen",
+      "markPosted": "Als gepostet markieren",
+      "skip": "Überspringen",
+      "actions": {
+        "quote": "Beitrag zitieren",
+        "repost": "Erneut posten",
+        "reshare": "Teilen",
+        "story_promotion": "Als Story bewerben"
+      },
+      "status": {
+        "awaiting_approval": "Wartet auf Ihre Freigabe",
+        "scheduled": "Geplant",
+        "publishing": "Wird gesendet",
+        "published": "Gesendet",
+        "held": "Angehalten",
+        "failed": "Fehlgeschlagen",
+        "cancelled": "Abgebrochen",
+        "manual_task": "Manuell posten"
+      },
+      "missed": {
+        "hold": "Für mich anhalten",
+        "publish_late": "Verspätet senden",
+        "skip": "Überspringen"
+      }
     }
   },
   "review": {
@@ -869,6 +918,35 @@
       "approveFirst": "Genehmigen Sie die Ausgabe vor dem Versand.",
       "noSubscribers": "Fügen Sie vor dem Versand Abonnenten hinzu.",
       "failed": "Das hat nicht funktioniert. Versuchen Sie es erneut."
+    },
+    "module": {
+      "title": "Newsletter",
+      "loading": "Newsletter wird geladen…",
+      "issues": "Ausgaben",
+      "write": "Schreiben",
+      "writeIssue": "Ausgabe schreiben",
+      "loadingIssues": "Ausgaben werden geladen…",
+      "loadError": "Newsletter-Ausgaben konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "firstIssue": "Schreibe deine erste Ausgabe",
+      "firstIssueDescription": "Beginne mit einer leeren Seite. Speichere den Entwurf, sieh ihn dir an und gib ihn vor dem Versand frei.",
+      "writeDescription": "Speichere einen Entwurf, um ihn anzusehen, freizugeben, zu planen oder an die Abonnenten dieser Marke zu senden.",
+      "subject": "Betreff",
+      "body": "Inhalt",
+      "save": "Entwurf speichern",
+      "saveError": "Die Ausgabe konnte nicht gespeichert werden. Dein Entwurf ist noch hier. Versuche es erneut.",
+      "reports": "Newsletter-Analyse",
+      "noSends": "In diesem Zeitraum wurden keine Ausgaben versendet",
+      "noSendsDescription": "Zustellungen, Klicks und geschätzte Öffnungen erscheinen nach dem Versand. Ändere den Zeitraum, um ältere Sendungen zu finden.",
+      "issuesLabel": "Ausgaben",
+      "status": {
+        "proposed": "Vorgeschlagen",
+        "draft": "Entwurf",
+        "ready_for_review": "Zur Prüfung bereit",
+        "approved": "Freigegeben",
+        "published": "Veröffentlicht",
+        "archived": "Archiviert"
+      }
     }
   },
   "batch": {

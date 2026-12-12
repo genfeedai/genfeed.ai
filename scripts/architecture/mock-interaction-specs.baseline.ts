@@ -113,7 +113,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/listening-topics/services/listening-topic-collector.service.spec.ts',
   'apps/server/api/src/collections/listening-topics/services/listening-topics.service.spec.ts',
   'apps/server/api/src/collections/long-form-deliveries/services/long-form-deliveries.service.spec.ts',
-  'apps/server/api/src/collections/mcp-approvals/services/mcp-approvals.service.spec.ts',
   // convert: The member lookup scoped to the caller's organization that excludes soft-deleted rows is tenancy, so it needs a real-database test; target: members.controller.postgres.spec.ts.
   'apps/server/api/src/collections/members/controllers/members.controller.spec.ts',
   'apps/server/api/src/collections/musics/services/music-generation.service.spec.ts',
@@ -196,7 +195,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/services/email-product-signals/email-product-signals.service.spec.ts',
   'apps/server/api/src/services/harness/harness-winner-promotion.service.spec.ts',
   'apps/server/api/src/services/integrations/crun/crun-generation-lifecycle.spec.ts',
-  'apps/server/api/src/services/integrations/google-search-console/controllers/google-search-console.controller.spec.ts',
   'apps/server/api/src/services/integrations/llm/llm-dispatcher.service.spec.ts',
   'apps/server/api/src/services/integrations/replicate/replicate.contract.spec.ts',
   'apps/server/api/src/services/media-localization/media-localization.service.spec.ts',

@@ -32,6 +32,7 @@ import type { ReleaseDetailsViewProps } from '@/features/posts/props/release-dra
 import ReleaseCampaignField from '@/features/posts/release/release-campaign-field';
 import ReleaseEngagementRules from '@/features/posts/release/release-engagement-rules';
 import ReleaseManualPostCard from '@/features/posts/release/release-manual-post-card';
+import ReleasePostFollowUps from '@/features/posts/release/release-post-follow-ups';
 import ReleaseRescheduleField from '@/features/posts/release/release-reschedule-field';
 import {
   isCredentialAtRisk,
@@ -68,6 +69,7 @@ const LIVE_STATUSES = new Set<ReleaseStatus>([
  */
 export default function ReleaseDetailsView({
   accountHealth,
+  brandId,
   editorHref,
   onAddChannel,
   onChangeCampaign,
@@ -82,6 +84,7 @@ export default function ReleaseDetailsView({
   seriesControls,
 }: ReleaseDetailsViewProps): React.JSX.Element {
   const translate = useTranslations('pages.publishing.release');
+  const followUpBrandId = release.brandId ?? brandId;
   const targets = releaseTargets(release);
   const isPending = pendingAction !== null;
   const statusBadge = releaseStatusBadge(release);
@@ -298,6 +301,17 @@ export default function ReleaseDetailsView({
                   reconnectHref={reconnectHref}
                   target={target}
                 />
+
+                {followUpBrandId &&
+                target.executionState !== TargetExecutionState.FAILED &&
+                target.executionState !== TargetExecutionState.CANCELLED &&
+                target.executionState !== TargetExecutionState.SKIPPED ? (
+                  <ReleasePostFollowUps
+                    accountHealth={accountHealth}
+                    brandId={followUpBrandId}
+                    target={target}
+                  />
+                ) : null}
 
                 {hasPermalink || needsReconnect ? (
                   <div className="flex flex-wrap items-center gap-2">

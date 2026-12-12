@@ -29,6 +29,7 @@ import {
   QUICK_ACTION_TRIGGER_CLASS,
   QUICK_ACTION_TRIGGER_SIZE_CLASS,
 } from '@ui/quick-actions/quick-actions.constants';
+import { MEDIA_ACTION_GROUP } from '@ui/styles/media-actions';
 import { Pencil } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -346,9 +347,7 @@ function IngredientQuickActionsContent(
   // Shell radius comes from FLOATING_PANEL_SURFACE (rounded-lg) — square buttons in a
   // pill shell was exactly the mismatch the quick-action sweep removed.
   const sharedShellClassName = cn(
-    isMasonryCompact
-      ? 'rounded-lg bg-background/90 backdrop-blur shadow-border p-0.5'
-      : cn(FLOATING_PANEL_SURFACE, 'p-1'),
+    isMasonryCompact ? MEDIA_ACTION_GROUP : cn(FLOATING_PANEL_SURFACE, 'p-1'),
     'quick-actions-wrapper transition-colors duration-300 motion-reduce:transition-none',
   );
 

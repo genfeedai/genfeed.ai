@@ -4,6 +4,7 @@ import { ActivitiesModule } from '@api/collections/activities/activities.module'
 import { CredentialsModule } from '@api/collections/credentials/credentials.module';
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { OrganizationsModule } from '@api/collections/organizations/organizations.module';
+import { XQuoteEntitlementService } from '@api/collections/post-follow-ups/services/x-quote-entitlement.service';
 import { PostsModule } from '@api/collections/posts/posts.module';
 import { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
 import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
@@ -35,6 +36,7 @@ import { CronCredentialsModule } from '@workers/crons/credentials/cron.credentia
 import { CronManualPostRemindersService } from '@workers/crons/posts/cron.manual-post-reminders.service';
 import { CronPostsService } from '@workers/crons/posts/cron.posts.service';
 import { WorkersQueuesModule } from '@workers/queues/queues.module';
+import { PostFollowUpDeliveryService } from '@workers/services/post-follow-up-delivery.service';
 import { PostRepeatSchedulerService } from '@workers/services/post-repeat-scheduler.service';
 import { ReleaseRecurrenceMaterializerService } from '@workers/services/release-recurrence-materializer.service';
 import { ScheduledPostChannelRecoveryService } from '@workers/services/scheduled-post-channel-recovery.service';
@@ -74,6 +76,7 @@ import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-d
   exports: [
     CronManualPostRemindersService,
     CronPostsService,
+    PostFollowUpDeliveryService,
     ScheduledPostWorkflowService,
     ThreadCommentDeliveryService,
   ],
@@ -81,6 +84,7 @@ import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-d
     AgentArtifactReferenceService,
     CronManualPostRemindersService,
     CronPostsService,
+    PostFollowUpDeliveryService,
     PostRepeatSchedulerService,
     ScheduledPostChannelRecoveryService,
     ScheduledPostDeliveryService,
@@ -94,6 +98,7 @@ import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-d
     ScheduledPostXBilling,
     ThreadCommentDeliveryService,
     XPostingBillingGate,
+    XQuoteEntitlementService,
     { provide: SERVER_TOKENS.logger, useExisting: LoggerService },
     { provide: SERVER_TOKENS.prisma, useExisting: PrismaService },
     {

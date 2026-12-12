@@ -62,7 +62,12 @@ export class EventUploadsService {
       // tenant-scope-ignore: event orders belong to no organization; the order is found by its stored photo.
       const inUse = await this.prisma.eventOrder.findFirst({
         select: { id: true },
-        where: { sourceKey: upload.storageKey },
+        where: {
+          OR: [
+            { sourceKey: upload.storageKey },
+            { film: { sourceKeys: { has: upload.storageKey } } },
+          ],
+        },
       });
       if (!inUse) {
         await this.filesClient.deleteStoredObject(upload.storageKey);
@@ -79,6 +84,7 @@ export class EventUploadsService {
         createdAt: { lt: new Date(now - STALE_UNPAID_ORDER_MS) },
         isDeleted: false,
         status: 'pending',
+        film: null,
       },
     });
   }

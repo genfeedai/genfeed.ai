@@ -28,6 +28,8 @@ describe('VideoSoundToggle', () => {
 
     const toggle = screen.getByRole('button', { name: 'Turn sound on' });
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(toggle).toHaveClass('bg-black');
+    expect(toggle.querySelector('.animate-ping')).toBeNull();
   });
 
   it('turns sound on with one click and plays the clip', () => {

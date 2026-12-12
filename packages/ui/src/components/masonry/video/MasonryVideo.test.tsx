@@ -1,5 +1,5 @@
 import useIngredientActions from '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import MasonryConfirmBridge from '@ui/masonry/shared/MasonryConfirmBridge';
 import IngredientQuickActions from '@ui/quick-actions/actions/IngredientQuickActions';
 import type { RefObject } from 'react';
@@ -143,6 +143,14 @@ const mockVideo: IVideo = {
 } as unknown as IVideo;
 
 describe('MasonryVideo', () => {
+  it('lets the gallery handle archive for its own video', () => {
+    const archive = vi.fn();
+    render(<MasonryVideo video={mockVideo} onMarkArchived={archive} />);
+    const actions = vi.mocked(IngredientQuickActions).mock.calls.at(-1)?.[0];
+    actions?.onMarkArchived?.(mockVideo);
+    expect(archive).toHaveBeenCalledWith(mockVideo);
+  });
+
   it.each([false, true])(
     'binds controlled pending indicators to this source (matching: %s)',
     (isMatchingSource) => {
@@ -564,6 +572,42 @@ describe('MasonryVideo', () => {
     fireEvent.mouseEnter(tile);
 
     expect(tile).toHaveAttribute('data-state', 'hovered');
+  });
+
+  it('lets a keyboard user play and pause the preview without opening the asset', () => {
+    const original = mockVideoPlayer.getMockImplementation();
+    mockVideoPlayer.mockImplementation((props) => (
+      <video ref={props.videoRef}>
+        <track kind="captions" />
+      </video>
+    ));
+    try {
+      const open = vi.fn();
+      const { container } = render(
+        <MasonryVideo video={mockVideo} onClickIngredient={open} />,
+      );
+      const video = container.querySelector('video');
+      if (!video) throw new Error('Missing video preview');
+      const setPaused = (paused: boolean) => {
+        Object.defineProperty(video, 'paused', {
+          value: paused,
+          configurable: true,
+        });
+        video.dispatchEvent(new Event(paused ? 'pause' : 'play'));
+      };
+      video.play = async () => setPaused(false);
+      video.pause = () => setPaused(true);
+      const tile = screen.getByTestId(`masonry-ingredient-${mockVideo.id}`);
+      act(() => tile.focus());
+      const play = screen.getByRole('button', { name: 'Play preview' });
+      fireEvent.click(play);
+      expect(video.paused).toBe(false);
+      fireEvent.click(screen.getByRole('button', { name: 'Pause preview' }));
+      expect(video.paused).toBe(true);
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      if (original) mockVideoPlayer.mockImplementation(original);
+    }
   });
 
   describe('sound toggle', () => {

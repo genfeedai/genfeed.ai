@@ -1,0 +1,9 @@
+{
+  "key": "story-film-style-animated",
+  "label": "Animated feature",
+  "type": "video",
+  "description": "Warm 3D animation with rounded, expressive characters.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/story-film-style-animated.webp",
+  "prompt": "A frame from a warm 3D-animated family feature film. Redesign every person as an animated character: simplified rounded face, larger expressive eyes, small soft nose, smooth stylized skin, gently exaggerated proportions and soft stylized 3D shading, with fine hair and knitted-fabric detail. Cosy cinematic lighting from fairy lights, candles and windows, shallow depth of field, rich evergreen, cranberry and gold colours.",
+  "values": {}
+}

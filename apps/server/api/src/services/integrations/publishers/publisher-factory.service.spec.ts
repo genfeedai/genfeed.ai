@@ -3,6 +3,7 @@
  * @description Tests covering getPublisher(), isSupported(), getSupportedPlatforms()
  */
 
+import type { IPublisher } from '@api/index';
 import { BeehiivPublisherService } from '@api/services/integrations/publishers/beehiiv-publisher.service';
 import { BlueskyPublisherService } from '@api/services/integrations/publishers/bluesky-publisher.service';
 import { DevtoPublisherService } from '@api/services/integrations/publishers/devto-publisher.service';
@@ -52,14 +53,21 @@ function mockPublisher(platform: CredentialPlatform) {
 
 describe('PublisherFactoryService', () => {
   let service: PublisherFactoryService;
-  let twitter: ReturnType<typeof mockPublisher>;
+  let twitter: ReturnType<typeof mockPublisher> & {
+    followUpActions: string[];
+    publishFollowUp: ReturnType<typeof vi.fn>;
+  };
   const issueServerPublish = vi.fn();
   const config = { isAuthorizedMediaDeliveryEnabled: true };
 
   beforeEach(async () => {
     issueServerPublish.mockReset();
     config.isAuthorizedMediaDeliveryEnabled = true;
-    twitter = mockPublisher(CredentialPlatform.TWITTER);
+    twitter = {
+      ...mockPublisher(CredentialPlatform.TWITTER),
+      followUpActions: ['story_promotion'],
+      publishFollowUp: vi.fn().mockResolvedValue({ success: true }),
+    };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PublisherFactoryService,
@@ -315,6 +323,66 @@ describe('PublisherFactoryService', () => {
       ]);
     });
 
+    it('reissues the media a follow-up publishes again from canonical IDs', async () => {
+      issueServerPublish.mockResolvedValue(
+        new Map([['ingredient-1', 'https://signed.test/one?grant=1']]),
+      );
+
+      const wrapped = service.getPublisher('TWITTER');
+      expect(wrapped?.followUpActions).toEqual(['story_promotion']);
+      await wrapped?.publishFollowUp?.({
+        action: 'story_promotion',
+        organization: { id: 'org-1' },
+        organizationId: 'org-1',
+        source: {
+          externalId: 'ext-1',
+          ingredients: [
+            { id: 'ingredient-1', mediaUrl: 'http://169.254.169.254/metadata' },
+          ],
+          isVideo: false,
+          postId: 'post-1',
+        },
+      } as never);
+
+      expect(issueServerPublish).toHaveBeenCalledWith('org-1', [
+        'ingredient-1',
+      ]);
+      expect(
+        twitter.publishFollowUp.mock.calls[0][0].source.ingredients,
+      ).toEqual([
+        { id: 'ingredient-1', mediaUrl: 'https://signed.test/one?grant=1' },
+      ]);
+    });
+
+    it('reposts by provider id even when original media is no longer available', async () => {
+      issueServerPublish.mockRejectedValue(new Error('Media unavailable'));
+      await expect(
+        service.getPublisher('TWITTER')?.publishFollowUp?.({
+          action: 'repost',
+          organization: { id: 'org-1' },
+          organizationId: 'org-1',
+          source: { externalId: 'ext-1', ingredients: [{ id: 'old-media' }] },
+        } as never),
+      ).resolves.toMatchObject({ success: true });
+    });
+
+    it('refuses a follow-up run for another organization', async () => {
+      await expect(
+        service.getPublisher('TWITTER')?.publishFollowUp?.({
+          organization: { id: 'org-2' },
+          organizationId: 'org-1',
+          source: { ingredients: [] },
+        } as never),
+      ).rejects.toThrow(/organization does not match/);
+      expect(twitter.publishFollowUp).not.toHaveBeenCalled();
+    });
+
+    it('offers no follow-up on a publisher that has none', () => {
+      expect(
+        service.getPublisher('INSTAGRAM')?.publishFollowUp,
+      ).toBeUndefined();
+    });
+
     it("keeps an image's alt text beside its reissued URL", async () => {
       issueServerPublish.mockResolvedValue(
         new Map([['ingredient-1', 'https://signed.test/one?grant=1']]),
@@ -479,7 +547,9 @@ describe('PublisherFactoryService', () => {
       const confirmed = { success: true, externalId: 'confirmed-post' };
       const verifyPublished = vi.fn().mockResolvedValue(confirmed);
       const publisher = { ...twitter, verifyPublished };
-      const wrapped = service['authorizePublisher'](publisher);
+      const wrapped = service['authorizePublisher'](
+        publisher as unknown as IPublisher,
+      );
       const original = context(['ingredient-1']);
       const attemptStartedAt = new Date('2026-10-03T12:00:00Z');
 

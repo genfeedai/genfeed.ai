@@ -60,7 +60,7 @@ describe('mutation policy map', () => {
       expect(isApprovalRequiredToolName(name)).toBe(true);
     for (const name of [
       'rename_assets',
-      'move_assets',
+      'move_assets_to_folder',
       'tag_assets',
       'restore_assets',
       'create_library_folder',

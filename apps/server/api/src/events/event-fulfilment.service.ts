@@ -6,6 +6,8 @@ import {
 } from '@api/events/event-image-generator.service';
 import { EventLibraryImportService } from '@api/events/event-library-import.service';
 import { findEventLookGeneration } from '@api/events/event-look-generation';
+import { readMetaConsent } from '@api/events/event-meta-consent';
+import { EventPurchaseQueueService } from '@api/events/event-purchase-queue.service';
 import {
   EVENT_READY_EMAIL_MAX_PHOTOS,
   type EventReadyEmailPhoto,
@@ -13,7 +15,10 @@ import {
 import { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
-import type { StripeCheckoutSession } from '@api/services/integrations/stripe/services/stripe.service';
+import type {
+  StripeCharge,
+  StripeCheckoutSession,
+} from '@api/services/integrations/stripe/services/stripe.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { FileInputType } from '@genfeedai/contracts';
 import {
@@ -66,6 +71,7 @@ export class EventFulfilmentService {
     private readonly library: EventLibraryImportService,
     private readonly funnel: ServerFunnelCaptureService,
     private readonly loggerService: LoggerService,
+    private readonly purchases: EventPurchaseQueueService,
   ) {}
 
   /** `checkout.session.completed` with `metadata.type = 'event-pack'`. */
@@ -86,10 +92,24 @@ export class EventFulfilmentService {
       return;
     }
 
-    const isFirstPayment = await this.markPaid(session, orderId, checkoutId);
-    if (isFirstPayment) {
-      void this.captureFirstPayment(orderId);
-      this.advanceInBackground(orderId);
+    const paid = await this.markPaid(session, orderId, checkoutId);
+    if (!paid) return;
+    if (!paid.checkout.filmTier) this.advanceInBackground(orderId);
+    void this.captureFirstPayment(orderId);
+    if (!paid.firstPayment) return;
+    if (
+      paid.slug === 'christmas' &&
+      readMetaConsent(paid.checkout.metaConsent)
+    ) {
+      try {
+        await this.purchases.enqueue({
+          orderId,
+          checkoutId,
+          amountCents: session.amount_total ?? paid.checkout.amountCents,
+        });
+      } catch {
+        this.loggerService.warn('Event purchase enqueue failed', { orderId });
+      }
     }
   }
 
@@ -102,6 +122,7 @@ export class EventFulfilmentService {
     try {
       // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
       const order = await this.prisma.eventOrder.findUniqueOrThrow({
+        include: { film: true },
         where: { id: orderId },
       });
       const attribution =
@@ -118,6 +139,13 @@ export class EventFulfilmentService {
           event: order.slug,
           locale: order.locale,
           looks: order.lookKeys.length,
+          ...(order.film
+            ? {
+                product: 'film',
+                tier: order.film.tier,
+                addons: order.film.addons,
+              }
+            : {}),
         },
       });
     } catch (error: unknown) {
@@ -155,6 +183,29 @@ export class EventFulfilmentService {
       .finally(() => this.inFlight.delete(orderId));
   }
 
+  async revokeFilm(charge: StripeCharge) {
+    const paymentIntentId =
+      typeof charge.payment_intent === 'string'
+        ? charge.payment_intent
+        : charge.payment_intent?.id;
+    if (!paymentIntentId || !charge.refunded) return;
+    const checkout = await this.prisma.eventOrderCheckout.findUnique({
+      where: { paymentIntentId },
+    });
+    if (!checkout?.filmTier) return;
+    // tenant-scope-ignore: one anonymous order identified by the refunded Stripe payment.
+    await this.prisma.eventOrder.update({
+      where: { id: checkout.orderId },
+      data: {
+        isDeleted: true,
+        status: 'refunded',
+        film: {
+          update: { phase: 'refunded', nextRunAt: null, reminderAt: null },
+        },
+      },
+    });
+  }
+
   async advance(orderId: string): Promise<void> {
     // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
     const order = await this.prisma.eventOrder.findFirst({
@@ -162,6 +213,7 @@ export class EventFulfilmentService {
         id: orderId,
         isDeleted: false,
         status: { in: ['paid', 'generating'] },
+        film: null,
       },
     });
     if (!order) {
@@ -189,7 +241,7 @@ export class EventFulfilmentService {
     session: StripeCheckoutSession,
     orderId: string,
     checkoutId: string,
-  ): Promise<boolean> {
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const now = new Date();
       // tenant-scope-ignore: event orders belong to no organization; the checkout is addressed by its own id and Stripe session id.
@@ -210,6 +262,14 @@ export class EventFulfilmentService {
       const checkout = await tx.eventOrderCheckout.findUniqueOrThrow({
         where: { id: checkoutId },
       });
+      // Different checkouts (such as film add-ons) can share an order.
+      // tenant-scope-ignore: anonymous event order identified by the claimed checkout.
+      // sql-risk-audit: ignore bulk-write-tenant-review -- Atomically claim the first payment on one anonymous order.
+      const first = await tx.eventOrder.updateMany({
+        where: { id: orderId, paidAt: null },
+        data: { paidAt: now },
+      });
+      const firstPayment = first.count === 1;
       // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
       const order = await tx.eventOrder.findUniqueOrThrow({
         where: { id: orderId },
@@ -219,6 +279,50 @@ export class EventFulfilmentService {
         throw new Error(`Event order ${orderId} has an unknown event`);
       }
 
+      if (checkout.filmTier) {
+        if (
+          order.isDeleted ||
+          session.amount_total !== checkout.amountCents ||
+          session.currency !== order.currency
+        )
+          throw new Error('Film payment mismatch');
+        const intent =
+          typeof session.payment_intent === 'string'
+            ? session.payment_intent
+            : session.payment_intent?.id;
+        if (!intent) throw new Error('Missing film payment intent');
+        await tx.eventOrderCheckout.update({
+          where: { id: checkout.id },
+          data: { paymentIntentId: intent },
+        });
+        // tenant-scope-ignore: a paid event order belongs to no organization.
+        await tx.eventOrder.update({
+          where: { id: orderId, isDeleted: false },
+          data: {
+            amountCents: { increment: checkout.amountCents },
+            status: 'generating',
+            expiresAt: new Date(now.getTime() + config.linkTtlDays * DAY_MS),
+            deliveryEmailSentAt: null,
+            film: {
+              update: {
+                tier: checkout.filmTier,
+                addons: { push: checkout.filmAddons },
+                reminderAt: null,
+                ...(firstPayment ? { phase: 'script', nextRunAt: now } : {}),
+              },
+            },
+          },
+        });
+        if (!firstPayment) {
+          // An asynchronous payment can settle after review or even delivery.
+          // sql-risk-audit: ignore bulk-write-tenant-review -- Restart only this previously approved guest order.
+          await tx.eventFilm.updateMany({
+            where: { orderId, approvedAt: { not: null } },
+            data: { phase: 'render', nextRunAt: now, attempts: 0 },
+          });
+        }
+        return { checkout, firstPayment, slug: order.slug };
+      }
       const added = checkout.lookKeys.filter(
         (key) => !order.lookKeys.includes(key),
       );
@@ -230,7 +334,6 @@ export class EventFulfilmentService {
           deliveryEmailSentAt: null,
           expiresAt: new Date(now.getTime() + config.linkTtlDays * DAY_MS),
           lookKeys: [...order.lookKeys, ...added],
-          paidAt: order.paidAt ?? now,
           status: 'generating',
         },
         where: { id: orderId },
@@ -258,7 +361,7 @@ export class EventFulfilmentService {
         ),
         skipDuplicates: true,
       });
-      return true;
+      return { checkout, firstPayment, slug: order.slug };
     });
   }
 

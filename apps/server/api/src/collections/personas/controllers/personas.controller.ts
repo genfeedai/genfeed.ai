@@ -180,7 +180,10 @@ export class PersonasController extends BaseCRUDController<
     @CurrentUser() user: User,
     @Body() body: CreatePersonaFromSheetDto,
   ) {
-    if (!user.organizationId || !user.brandId) {
+    // An MCP or API-key caller names the brand it acts in; the service only
+    // accepts an image of that brand in the caller's organization.
+    const brandId = body.brandId ?? user.brandId;
+    if (!user.organizationId || !brandId) {
       throw new BadRequestException({
         detail: 'Organization and brand are required to create a character',
         title: 'Bad Request',
@@ -191,7 +194,7 @@ export class PersonasController extends BaseCRUDController<
       assetId: body.assetId,
       apiKeyContext: user,
       availability: body.availability,
-      brandId: user.brandId,
+      brandId,
       isSuperAdmin: getIsSuperAdmin(user, request),
       handle: body.handle,
       label: body.label,

@@ -9,6 +9,8 @@ import { createWorkspaceLocalStorageCache } from '@/lib/device-stores/device-sto
 
 export interface TopPostData {
   postId: string;
+  credentialId?: string;
+  contentPostId?: string;
   source?: string | null;
   metricsStatus?: 'pending' | 'unavailable' | 'collected';
   label?: string;
@@ -16,7 +18,10 @@ export interface TopPostData {
   platform: string;
   brandName?: string;
   brandLogo?: string;
-  totalViews: number;
+  totalViews: number | null;
+  totalImpressions?: number | null;
+  measuredAt?: string;
+  measurementBasis?: string;
   totalLikes: number;
   totalComments: number;
   totalShares: number;
@@ -31,6 +36,7 @@ export interface TopPostData {
 }
 
 export interface UseTopPostsOptions {
+  postId?: string;
   limit?: number;
   metric?:
     | AnalyticsMetric.VIEWS
@@ -66,12 +72,15 @@ interface TopPostsRead {
 export function useTopPosts(options: UseTopPostsOptions = {}) {
   const {
     limit = 10,
+    postId,
     metric = AnalyticsMetric.VIEWS,
     brandId,
-    platform,
+    platform: providedPlatform,
     source,
   } = options;
-  const { dateRange, refreshTrigger } = useAnalyticsContext();
+  const { dateRange, refreshTrigger, filters } = useAnalyticsContext();
+  const platform = providedPlatform ?? filters?.platform;
+  const credentialId = filters?.credentialId;
 
   const { endDateKey, startDateKey } = useMemo(
     () => getDateRangeKeys(dateRange),
@@ -86,6 +95,8 @@ export function useTopPosts(options: UseTopPostsOptions = {}) {
     brandId ?? 'all',
     platform ?? 'all',
     source ?? 'all',
+    credentialId ?? 'all',
+    postId ?? 'all',
     startDateKey ?? 'none',
     endDateKey ?? 'none',
   );
@@ -100,8 +111,10 @@ export function useTopPosts(options: UseTopPostsOptions = {}) {
             limit,
             metric,
             startDate: startDateKey ?? undefined,
-            ...(brandId && { brand: brandId }),
+            ...(brandId && { brandId }),
             ...(platform && { platform }),
+            ...(postId && { postId }),
+            ...(credentialId && { credentialId }),
             ...(source && { source }),
           })) as TopPostData[]) || NO_POSTS;
         TOP_POSTS_CACHE?.set(savedCopyKey, posts, TOP_POSTS_CACHE_TTL_MS);
@@ -133,6 +146,8 @@ export function useTopPosts(options: UseTopPostsOptions = {}) {
       brandId ?? null,
       platform ?? null,
       source ?? null,
+      credentialId ?? null,
+      postId ?? null,
     ],
     refreshKey: refreshTrigger,
     service: (token: string) => AnalyticsService.getInstance(token),

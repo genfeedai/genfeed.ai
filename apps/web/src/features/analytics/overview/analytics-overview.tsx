@@ -20,8 +20,9 @@ import { ChartColumn } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
-import AnalyticsTopAccounts from '@/features/analytics/accounts/analytics-top-accounts';
+import { useLocale, useTranslations } from 'next-intl';
+import AnalyticsReportingFilters from '@/features/analytics/components/AnalyticsReportingFilters';
+import OrganicSearchPanel from '@/features/analytics/organic-search/OrganicSearchPanel';
 import AnalyticsOverviewAlerts from './analytics-overview-alerts';
 import AnalyticsOverviewHero from './analytics-overview-hero';
 import AnalyticsOverviewLeaderboards from './analytics-overview-leaderboards';
@@ -58,10 +59,14 @@ export default function AnalyticsOverview({
   scope = PageScope.ORGANIZATION,
   basePath = '/analytics',
 }: AnalyticsOverviewProps) {
+  const locale = useLocale();
   const translate = useTranslations('pages.analytics.overview');
+  const reporting = useTranslations('pages.analytics.reporting');
   const router = useRouter();
   const { href } = useOrgUrl();
   const {
+    analytics,
+    hasReportingSelection,
     agentBlocks,
     brandsLeaderboard,
     cachedLabel,
@@ -85,6 +90,7 @@ export default function AnalyticsOverview({
     isUsingAnyCache,
     orgsLeaderboard,
     persistAgentDashboardState,
+    performanceQuery,
     primaryKpiItems,
     resetToDefaults,
     retryAllData,
@@ -100,22 +106,31 @@ export default function AnalyticsOverview({
   const isEmptyOverview =
     scope !== PageScope.SUPERADMIN && dashboardState === 'empty';
 
+  const search =
+    scope === PageScope.BRAND && !hasReportingSelection ? (
+      <OrganicSearchPanel />
+    ) : null;
   if (isEmptyOverview && !isLoading) {
     return (
-      <EmptyState
-        surface="card"
-        icon={ChartColumn}
-        title={translate('emptyTitle')}
-        action={{
-          label: translate('connectAccounts'),
-          onClick: () => router.push(connectAccountsHref),
-        }}
-      />
+      <>
+        {search}
+        <AnalyticsReportingFilters />
+        <EmptyState
+          surface="card"
+          icon={ChartColumn}
+          title={translate('emptyTitle')}
+          action={{
+            label: translate('connectAccounts'),
+            onClick: () => router.push(connectAccountsHref),
+          }}
+        />
+      </>
     );
   }
 
   return (
     <>
+      {search}
       <AnalyticsAgentDashboard
         agentBlocks={agentBlocks}
         currentUser={currentUser}
@@ -130,6 +145,21 @@ export default function AnalyticsOverview({
       />
 
       <div className={cn(BLOCK_STACK_CLASS, showAgentDashboard && 'hidden')}>
+        {scope !== PageScope.SUPERADMIN ? <AnalyticsReportingFilters /> : null}
+        {scope !== PageScope.SUPERADMIN && !isLoading ? (
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {reporting('coverage', {
+              reporting: analytics.viewDestinations ?? 0,
+              eligible: analytics.eligibleDestinations ?? 0,
+              deliveries: analytics.publishedDestinations ?? 0,
+              impressions:
+                analytics.totalImpressions == null
+                  ? reporting('unavailable')
+                  : analytics.totalImpressions.toLocaleString(locale),
+            })}{' '}
+            {reporting('context')}
+          </p>
+        ) : null}
         {heroContent && !isLoading ? (
           <AnalyticsOverviewHero heroContent={heroContent} />
         ) : null}
@@ -162,11 +192,8 @@ export default function AnalyticsOverview({
           />
         )}
 
-        {scope !== PageScope.SUPERADMIN ? (
-          <>
-            <AnalyticsTopAccounts />
-            <AnalyticsOverviewPerformanceDataset />
-          </>
+        {scope !== PageScope.SUPERADMIN && !hasReportingSelection ? (
+          <AnalyticsOverviewPerformanceDataset />
         ) : null}
 
         {hasTimeseriesData || isTimeseriesLoading ? (
@@ -186,13 +213,11 @@ export default function AnalyticsOverview({
             ) : (
               <PlatformTimeSeriesChart
                 data={timeseriesData}
-                platforms={[
-                  Platform.INSTAGRAM,
-                  Platform.TIKTOK,
-                  Platform.YOUTUBE,
-                  Platform.TWITTER,
-                  Platform.FACEBOOK,
-                ]}
+                platforms={Object.values(Platform).filter((platform) =>
+                  timeseriesData.some(
+                    (point) => typeof point[platform] === 'number',
+                  ),
+                )}
                 isLoading={false}
                 height={TIMESERIES_CHART_HEIGHT}
               />
@@ -242,10 +267,11 @@ export default function AnalyticsOverview({
         )}
 
         <AnalyticsOverviewLeaderboards
+          performanceQuery={performanceQuery}
           basePath={basePath}
           brandsLeaderboard={brandsLeaderboard}
-          hasBrandLeaderboard={hasBrandLeaderboard}
-          hasOrgLeaderboard={hasOrgLeaderboard}
+          hasBrandLeaderboard={hasBrandLeaderboard && !hasReportingSelection}
+          hasOrgLeaderboard={hasOrgLeaderboard && !hasReportingSelection}
           hasTopPosts={hasTopPosts}
           isLeaderboardLoading={isLeaderboardLoading}
           isTopPostsLoading={isTopPostsLoading}

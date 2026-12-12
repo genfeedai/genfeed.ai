@@ -79,13 +79,11 @@ export const semanticColorTokens = {
     // a filled input stays quieter than its hover.
     tertiary: { hex: '#1A1A1A', hsl: '0 0% 10%' },
     // The page menu band: a near-black step off the black canvas (not gray).
-    menu: { hex: '#050505', hsl: '0 0% 2%' },
+    menu: { hex: '#060606', hsl: '0 0% 2.5%' },
     border: { hex: '#262626', hsl: '0 0% 15%' },
     borderStrong: { hex: '#3D3D3D', hsl: '0 0% 24%' },
-    // The card and table plane: a quiet step above the black canvas and the
-    // 2% menu, with its border doing the separating. Vincent found the 7%
-    // card too grey next to the menu (2026-12-10) and approved 4.5%.
-    card: { hex: '#0B0B0B', hsl: '0 0% 4.5%' },
+    // Cards share the menu fill. Hairlines separate adjacent surfaces.
+    card: { hex: '#060606', hsl: '0 0% 2.5%' },
     cardForeground: { hex: '#EDEDED', hsl: '0 0% 93%' },
     // #DC2626 only reaches 4.10:1 on this canvas — fails AA as text.
     destructive: { hex: '#FF6166', hsl: '358 100% 69%' },

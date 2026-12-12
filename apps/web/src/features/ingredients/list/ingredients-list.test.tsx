@@ -1,6 +1,7 @@
 import {
   FleetReviewStatus,
   IngredientCategory,
+  LibraryShelf,
   PageScope,
   TagBulkAction,
 } from '@genfeedai/contracts';
@@ -12,11 +13,13 @@ import IngredientsList from '@/features/ingredients/list/ingredients-list';
 
 const {
   mockHeaderContext,
+  mockLibraryQuery,
   mockOpenPostBatchModal,
   mockUseBrand,
   mockUseIngredientsList,
 } = vi.hoisted(() => ({
   mockHeaderContext: vi.fn(),
+  mockLibraryQuery: {} as { shelf?: LibraryShelf },
   mockOpenPostBatchModal: vi.fn(),
   mockUseBrand: vi.fn(),
   mockUseIngredientsList: vi.fn(),
@@ -25,6 +28,7 @@ const {
 vi.mock('@contexts/content/ingredients-context/ingredients-context', () => ({
   useIngredientsContext: vi.fn(() => ({
     ingredientType: 'images',
+    query: mockLibraryQuery,
     viewMode: 'grid',
   })),
 }));
@@ -107,14 +111,17 @@ vi.mock(
     default: ({
       filteredIngredients,
       hasFilteredEmptyState,
+      excludesValidatedAssets,
       viewMode,
     }: {
       filteredIngredients: unknown[];
       hasFilteredEmptyState: boolean;
+      excludesValidatedAssets?: boolean;
       viewMode?: string;
     }) => (
       <div
         data-filtered-empty={hasFilteredEmptyState}
+        data-excludes-validated={excludesValidatedAssets}
         data-testid="ingredients-content"
         data-view-mode={viewMode}
       >
@@ -226,6 +233,7 @@ function buildIngredientsListReturn(overrides: Record<string, unknown> = {}) {
 describe('IngredientsList', () => {
   beforeEach(() => {
     mockHeaderContext.mockReturnValue({});
+    mockLibraryQuery.shelf = undefined;
   });
 
   it('forwards the real scoped Crun conversion binding into the library modal', () => {
@@ -274,7 +282,12 @@ describe('IngredientsList', () => {
     );
   });
 
-  it('passes populated assets through the shared list content', () => {
+  it.each([
+    [LibraryShelf.UNSORTED, true],
+    [LibraryShelf.NEEDS_REVIEW, true],
+    [undefined, false],
+  ] as const)('sets approval visibility for the %s shelf', (shelf, exclude) => {
+    mockLibraryQuery.shelf = shelf;
     mockUseBrand.mockReturnValue({ selectedBrand: undefined });
     mockUseIngredientsList.mockReturnValue(
       buildIngredientsListReturn({
@@ -286,6 +299,10 @@ describe('IngredientsList', () => {
 
     expect(screen.getByTestId('ingredients-content')).toHaveTextContent(
       '1 assets',
+    );
+    expect(screen.getByTestId('ingredients-content')).toHaveAttribute(
+      'data-excludes-validated',
+      String(exclude),
     );
   });
 

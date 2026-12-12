@@ -1,8 +1,10 @@
 'use client';
 
 import {
+  type OAuthConnectReadinessKey,
   type ResolvedOAuthConnectPlatform,
   resolveOAuthConnectPlatformCatalog,
+  resolveOAuthServicePath,
 } from '@genfeedai/helpers/oauth/oauth-connect-platforms';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -21,54 +23,46 @@ const OAUTH_CONNECT_READINESS_QUERY_KEY = 'oauth-connect-readiness';
  */
 export function useOAuthConnectPlatforms(): ResolvedOAuthConnectPlatform[] {
   const { isLoaded, isSignedIn, userId } = useAuthIdentity();
-  const getThreadsService = useAuthedService(
-    (token: string) => new ServicesService('threads', token),
+  const enabled = isLoaded && isSignedIn;
+  const threadsReadiness = useReadiness('threads', userId, enabled);
+  const googleBusinessReadiness = useReadiness(
+    'google_business',
+    userId,
+    enabled,
   );
-  const getGoogleBusinessService = useAuthedService(
-    (token: string) => new ServicesService('google-business', token),
-  );
-  const { data: threadsData, error: threadsError } = useQuery({
-    enabled: isLoaded && isSignedIn,
-    queryFn: async () => {
-      const service = await getThreadsService();
-      return service.getConnectReadiness();
-    },
-    queryKey: [
-      OAUTH_CONNECT_READINESS_QUERY_KEY,
-      'threads',
-      userId ?? 'anonymous',
-    ],
-    retry: false,
-  });
-  const { data: googleBusinessData, error: googleBusinessError } = useQuery({
-    enabled: isLoaded && isSignedIn,
-    queryFn: async () => {
-      const service = await getGoogleBusinessService();
-      return service.getConnectReadiness();
-    },
-    queryKey: [
-      OAUTH_CONNECT_READINESS_QUERY_KEY,
-      'google_business',
-      userId ?? 'anonymous',
-    ],
-    retry: false,
-  });
-  const threadsReadiness = toReadiness(threadsData, threadsError);
-  const googleBusinessReadiness = toReadiness(
-    googleBusinessData,
-    googleBusinessError,
+  const searchReadiness = useReadiness(
+    'google_search_console',
+    userId,
+    enabled,
   );
 
   return useMemo(
     () =>
       resolveOAuthConnectPlatformCatalog({
         google_business: googleBusinessReadiness,
+        google_search_console: searchReadiness,
         threads: threadsReadiness,
       }),
-    [googleBusinessReadiness, threadsReadiness],
+    [googleBusinessReadiness, searchReadiness, threadsReadiness],
   );
 }
 
+function useReadiness(
+  key: OAuthConnectReadinessKey,
+  userId: string | null | undefined,
+  enabled: boolean,
+) {
+  const getService = useAuthedService(
+    (token: string) => new ServicesService(resolveOAuthServicePath(key), token),
+  );
+  const { data, error } = useQuery({
+    enabled,
+    queryKey: [OAUTH_CONNECT_READINESS_QUERY_KEY, key, userId ?? 'anonymous'],
+    queryFn: async () => (await getService()).getConnectReadiness(),
+    retry: false,
+  });
+  return toReadiness(data, error);
+}
 function toReadiness(
   data: OAuthConnectReadinessResponse | undefined,
   error: unknown,

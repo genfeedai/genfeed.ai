@@ -47,14 +47,18 @@ vi.mock('@ui/lazy/masonry/LazyMasonry', () => ({
   ),
   LazyMasonryVideo: ({
     isSelected,
+    onClickIngredient,
     video,
   }: {
     isSelected?: boolean;
+    onClickIngredient?: (ingredient: { id: string }) => void;
     video: { id: string };
   }) => {
     seenVideos.push(video);
     return (
-      <div
+      <button
+        type="button"
+        onClick={() => onClickIngredient?.(video)}
         data-selected={String(Boolean(isSelected))}
         data-testid={`video-tile-${video.id}`}
       />
@@ -576,6 +580,58 @@ describe('IngredientsMediaGrid', () => {
       HTMLElement.prototype.getBoundingClientRect =
         originalGetBoundingClientRect;
       vi.unstubAllGlobals();
+    });
+
+    it('resizes around the inspector without repainting unchanged videos or keeping stale actions', () => {
+      let width = 1200;
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        get() {
+          return this.dataset?.masonryLayout ? width : 0;
+        },
+      });
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+        cb(0);
+        return 1;
+      });
+      vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+      const videos = Array.from({ length: 30 }, (_, index) => ({
+        ...items[1],
+        id: `clip-${index}`,
+      }));
+      const { rerender } = render(
+        <IngredientsMediaGrid {...baseProps} items={videos} />,
+      );
+      const neighbor = screen.getByTestId('video-tile-clip-1');
+      const frame = neighbor.closest<HTMLElement>('[data-masonry-item]');
+      const initialWidth = frame?.style.width;
+      seenVideos.length = 0;
+      fireEvent.click(screen.getByTestId('video-tile-clip-0'));
+      const inspect = vi.fn();
+      rerender(
+        <IngredientsMediaGrid
+          {...baseProps}
+          items={videos}
+          onClickIngredient={inspect}
+          onRefresh={vi.fn()}
+          onReviewUpdated={vi.fn()}
+        />,
+      );
+      for (width of [1150, 1000, 850]) {
+        act(() => {
+          window.dispatchEvent(new Event('resize'));
+        });
+      }
+      expect(frame?.style.width).not.toBe(initialWidth);
+      expect(screen.getByTestId('video-tile-clip-1')).toBe(neighbor);
+      fireEvent.click(neighbor);
+      expect(inspect).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'clip-1' }),
+      );
+      expect(
+        seenVideos.map((video) => (video as IIngredient).id),
+      ).not.toContain('clip-1');
     });
 
     it('mounts only visible plus overscan tiles for 200 ingredients and updates mounted tiles on scroll', () => {

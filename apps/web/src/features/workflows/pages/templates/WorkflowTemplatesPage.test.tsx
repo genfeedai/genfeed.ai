@@ -22,6 +22,7 @@ type Translator = (
 ) => string;
 
 const mocks = vi.hoisted(() => ({
+  settings: { hasOrganizationBilling: true, hasPaidModuleSubscription: true },
   capture: vi.fn(),
   routed: {
     isRouteConfirmed: true,
@@ -63,7 +64,7 @@ vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
   useAuthIdentity: () => mocks.auth,
 }));
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
-  useBrand: () => mocks.brand,
+  useBrand: () => ({ ...mocks.brand, settings: mocks.settings }),
 }));
 
 vi.mock('next-intl', () => ({
@@ -124,7 +125,11 @@ const PINNED_WORKFLOW = {
 } satisfies FeaturedWorkflow;
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: mocks.href, ...mocks.route }),
+  useOrgUrl: () => ({
+    href: mocks.href,
+    orgHref: (path: string) => `/demo/~${path}`,
+    ...mocks.route,
+  }),
 }));
 
 vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
@@ -274,7 +279,7 @@ function featuredSection() {
 
 function digestRow() {
   const row = within(allSection())
-    .getAllByTestId('workflow-template-row')
+    .getAllByTestId('workflow-template-card')
     .find((candidate) => within(candidate).queryByText('Daily digest'));
   if (!row) {
     throw new Error('Daily digest row not rendered');
@@ -320,6 +325,7 @@ describe('WorkflowTemplatesPage', () => {
       },
     );
     vi.clearAllMocks();
+    mocks.settings.hasPaidModuleSubscription = true;
     window.sessionStorage.clear();
     mocks.routed = {
       isRouteConfirmed: true,
@@ -380,12 +386,12 @@ describe('WorkflowTemplatesPage', () => {
     });
   });
 
-  it('renders Featured, Browse by type and All in order', async () => {
+  it('keeps pins and the gallery with compact category filters', async () => {
     await renderLoadedPage();
 
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
-    ).toEqual(['Featured', 'Browse by type', 'All templates']);
+    ).toEqual(['Featured', 'All templates']);
   });
 
   it('reloads every template source from the Refresh button', async () => {
@@ -484,7 +490,7 @@ describe('WorkflowTemplatesPage', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
-    ).toEqual(['Browse by type', 'All templates']);
+    ).toEqual(['All templates']);
   });
 
   it('shows the code showcase in rank order when nothing is pinned', async () => {
@@ -511,27 +517,11 @@ describe('WorkflowTemplatesPage', () => {
     ]);
     render(<WorkflowTemplatesPage />);
 
-    await waitFor(() => {
-      expect(
-        within(featuredSection()).getByText('First showcase'),
-      ).toBeInTheDocument();
-    });
-
+    const all = await screen.findByRole('region', { name: 'All templates' });
+    expect(await within(all).findByText('First showcase')).toBeVisible();
+    expect(screen.getAllByText('First showcase')).toHaveLength(1);
     expect(
-      within(featuredSection())
-        .getAllByTestId('workflow-template-card')
-        .map((card) => within(card).getByRole('heading').textContent),
-    ).toEqual(['First showcase', 'Second showcase']);
-    expect(
-      within(featuredSection()).queryByText('Plain template'),
-    ).not.toBeInTheDocument();
-    expect(
-      within(featuredSection()).queryByText('Daily digest'),
-    ).not.toBeInTheDocument();
-    expect(
-      within(featuredSection()).getAllByRole('link', {
-        name: 'Use template',
-      })[0],
+      within(all).getAllByRole('link', { name: 'Use template' })[0],
     ).toHaveAttribute(
       'href',
       '/demo/FUDNEWS/automation/workflows/templates?template=first',
@@ -540,8 +530,8 @@ describe('WorkflowTemplatesPage', () => {
 
     expect(
       within(allSection())
-        .getAllByTestId('workflow-template-row')
-        .map((row) => row.querySelector('p')?.textContent),
+        .getAllByTestId('workflow-template-card')
+        .map((row) => within(row).getByRole('heading').textContent),
     ).toEqual([
       'First showcase',
       'Second showcase',
@@ -685,14 +675,20 @@ describe('WorkflowTemplatesPage', () => {
     expect(screen.getAllByTestId('section-topbar')).toHaveLength(1);
   });
 
-  it('lists All as rows with no view switch', async () => {
+  it('puts a clickable full-width preview above each workflow title', async () => {
     await renderLoadedPage();
 
     const all = allSection();
-    expect(within(all).getAllByTestId('workflow-template-row')).toHaveLength(2);
-    expect(
-      within(all).queryByTestId('workflow-template-card'),
-    ).not.toBeInTheDocument();
+    expect(within(all).getAllByTestId('workflow-template-card')).toHaveLength(
+      2,
+    );
+    for (const tile of within(all).getAllByTestId('workflow-template-card')) {
+      const media = within(tile).getByRole('button', { name: /^Preview / });
+      expect(
+        media.compareDocumentPosition(within(tile).getByRole('heading')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
     expect(screen.queryByRole('button', { name: /^(List|Grid)$/ })).toBeNull();
   });
 
@@ -714,6 +710,10 @@ describe('WorkflowTemplatesPage', () => {
       within(browse).getByRole('button', { name: 'Social Media' }),
     );
 
+    expect(screen.queryByText('Founder thread')).toBeNull();
+    expect(
+      screen.getByTestId('workflow-template-result-count'),
+    ).toHaveTextContent('1 template');
     const all = allSection();
     expect(within(all).getByText('Social blast')).toBeInTheDocument();
     expect(within(all).queryByText('Daily digest')).not.toBeInTheDocument();
@@ -725,6 +725,9 @@ describe('WorkflowTemplatesPage', () => {
     ).toHaveAttribute('aria-pressed', 'false');
 
     await selectFilterOption(user, 'Category', 'All categories');
+    expect(
+      screen.getByTestId('workflow-template-result-count'),
+    ).toHaveTextContent('3 templates');
 
     expect(within(all).getByText('Daily digest')).toBeInTheDocument();
     expect(
@@ -758,14 +761,18 @@ describe('WorkflowTemplatesPage', () => {
     expect(within(allSection()).getByText('Social blast')).toBeInTheDocument();
   });
 
-  it('shows Use template as the single visible action on every row and card', async () => {
+  it('keeps preview separate from the primary install action', async () => {
     const user = userEvent.setup();
     await renderLoadedPage();
 
     for (const row of within(allSection()).getAllByTestId(
-      'workflow-template-row',
+      'workflow-template-card',
     )) {
-      expect(visibleActions(row)).toEqual(['Use template', 'More actions']);
+      expect(visibleActions(row).sort()).toEqual([
+        'More actions',
+        expect.stringMatching(/^Preview /),
+        'Use template',
+      ]);
     }
 
     const featuredCards = within(featuredSection()).getAllByTestId(
@@ -773,7 +780,11 @@ describe('WorkflowTemplatesPage', () => {
     );
     expect(featuredCards).toHaveLength(1);
     for (const card of featuredCards) {
-      expect(visibleActions(card)).toEqual(['Use template', 'More actions']);
+      expect(visibleActions(card)).toEqual([
+        'Preview Founder thread',
+        'More actions',
+        'Use template',
+      ]);
     }
 
     expect(
@@ -1014,7 +1025,7 @@ describe('WorkflowTemplatesPage', () => {
 
     const socialRow = () =>
       within(allSection())
-        .getAllByTestId('workflow-template-row')
+        .getAllByTestId('workflow-template-card')
         .find((row) => within(row).queryByText('Social blast')) as HTMLElement;
     expect(
       within(socialRow()).getByText(
@@ -1166,6 +1177,111 @@ describe('WorkflowTemplatesPage', () => {
   describe('with a ?template= query', () => {
     beforeEach(() => {
       mocks.searchParams = new URLSearchParams('template=tpl-1');
+    });
+
+    it('explains a subscription denial returned as a JSON API document without a futile retry', async () => {
+      mocks.create.mockRejectedValueOnce({
+        errors: [
+          {
+            status: '403',
+            code: 'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED',
+            title: 'Active subscription required',
+            detail: 'Automation requires an active paid subscription.',
+          },
+        ],
+      });
+      await renderLoadedPage();
+      expect(
+        await screen.findByRole('link', { name: 'Manage subscription' }),
+      ).toHaveAttribute('href', '/demo/~/settings/subscription');
+      expect(
+        screen.queryByRole('button', { name: /try again/i }),
+      ).not.toBeInTheDocument();
+      expect(mocks.replace).not.toHaveBeenCalled();
+    });
+
+    it('retains the workspace subscription denial when refreshing a camera handoff', async () => {
+      mocks.searchParams = new URLSearchParams('template=fashion-camera-loop');
+      const camera = {
+        ...POST_HARD_CUT_TEMPLATE,
+        id: 'fashion-camera-loop',
+        name: 'Fashion Camera Loop',
+      };
+      mocks.listTemplates.mockResolvedValue([camera]);
+      mocks.create.mockRejectedValueOnce({
+        errors: [
+          { status: '403', code: 'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED' },
+        ],
+      });
+      const { rerender } = render(<WorkflowTemplatesPage />);
+      expect(
+        await screen.findByRole('link', { name: 'Manage subscription' }),
+      ).toBeVisible();
+      mocks.listTemplates.mockResolvedValue([
+        { ...camera, name: 'Updated camera loop' },
+      ]);
+      await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+      expect(await screen.findByText('Updated camera loop')).toBeVisible();
+      expect(
+        screen.getByRole('link', { name: 'Manage subscription' }),
+      ).toBeVisible();
+      expect(screen.queryByRole('link', { name: 'Use template' })).toBeNull();
+      mocks.searchParams = new URLSearchParams('template=tpl-2');
+      rerender(<WorkflowTemplatesPage />);
+      expect(
+        screen.getByRole('link', { name: 'Manage subscription' }),
+      ).toBeVisible();
+      expect(mocks.create).toHaveBeenCalledTimes(1);
+      mocks.searchParams = new URLSearchParams();
+      mocks.routed.confirmedOrganizationId = 'org-2';
+      mocks.brand.organizationId = 'org-2';
+      rerender(<WorkflowTemplatesPage />);
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('link', { name: 'Manage subscription' }),
+        ).toBeNull(),
+      );
+      expect(
+        screen.getAllByRole('link', { name: 'Use template' }).length,
+      ).toBeGreaterThan(0);
+      expect(mocks.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('previews the selected camera loop in a read-only workspace without installing it', async () => {
+      mocks.settings.hasPaidModuleSubscription = false;
+      mocks.searchParams = new URLSearchParams('template=fashion-camera-loop');
+      mocks.listTemplates.mockResolvedValue([
+        {
+          ...POST_HARD_CUT_TEMPLATE,
+          id: 'fashion-camera-loop',
+          name: 'Fashion Camera Loop',
+        },
+      ]);
+      render(<WorkflowTemplatesPage />);
+      expect(await screen.findByText(/switch to a workspace/i)).toBeVisible();
+      expect(
+        await within(allSection()).findByText('Fashion Camera Loop'),
+      ).toBeVisible();
+      expect(
+        within(allSection()).getByLabelText('Preview of Fashion Camera Loop'),
+      ).toHaveAttribute('src', expect.stringContaining('fashion-camera-loop'));
+      expect(
+        screen.queryByRole('link', { name: 'Use template' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Use template' }),
+      ).not.toBeInTheDocument();
+      expect(mocks.create).not.toHaveBeenCalled();
+      expect(mocks.capture).not.toHaveBeenCalled();
+    });
+
+    it('shows actionable API detail for a transient failure and keeps retry available', async () => {
+      mocks.create.mockRejectedValueOnce({
+        errors: [{ status: '503', detail: 'Please try later.' }],
+      });
+      await renderLoadedPage();
+      expect(await screen.findByText('Please try later.')).toBeVisible();
+      expect(screen.getByRole('button', { name: /try again/i })).toBeVisible();
     });
 
     it('opens the selected camera template only in the confirmed brand and tracks the successful handoff', async () => {

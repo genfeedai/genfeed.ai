@@ -408,6 +408,55 @@
       "linkCopied": "Enlace copiado",
       "more": "Más acciones",
       "preview": "Vista previa"
+    },
+    "followUps": {
+      "title": "Seguimientos",
+      "hint": "Cita, republica, comparte o promociona esta publicación como Story cuando esté publicada. No se envía nada hasta que lo apruebes.",
+      "loading": "Cargando seguimientos…",
+      "plan": "Planificar un seguimiento",
+      "destination": "Cuenta que lo publica",
+      "action": "Seguimiento",
+      "commentary": "Tus palabras",
+      "delay": "Minutos después de que se publique esta publicación",
+      "ifMissed": "Si se pierde la hora",
+      "window": "Enviar tarde hasta (minutos)",
+      "planButton": "Planificar seguimiento",
+      "reviewHint": "Lo revisas una vez. Cualquier cambio posterior pide una nueva revisión.",
+      "planned": "Seguimiento planificado. Revísalo y apruébalo para programarlo.",
+      "planFailed": "No se pudo planificar este seguimiento.",
+      "approve": "Aprobar",
+      "approveFailed": "No se pudo aprobar este seguimiento. Recarga y revísalo de nuevo.",
+      "cancel": "Cancelar",
+      "updateFailed": "No se pudo actualizar este seguimiento.",
+      "noDestinations": "Conecta una cuenta de X, LinkedIn o Instagram para planificar un seguimiento.",
+      "unverified": "No confirmado para esta cuenta",
+      "due": "Vence {at}",
+      "dueAfter": "Vence {minutes} minutos después de que se publique esta publicación",
+      "viewFollowUp": "Ver seguimiento",
+      "openComposer": "Abrir en la red",
+      "markPosted": "Marcar como publicado",
+      "skip": "Omitir",
+      "actions": {
+        "quote": "Citar publicación",
+        "repost": "Republicar",
+        "reshare": "Compartir",
+        "story_promotion": "Promocionar como Story"
+      },
+      "status": {
+        "awaiting_approval": "Necesita tu aprobación",
+        "scheduled": "Programado",
+        "publishing": "Enviando",
+        "published": "Enviado",
+        "held": "Retenido",
+        "failed": "Fallido",
+        "cancelled": "Cancelado",
+        "manual_task": "Publicar a mano"
+      },
+      "missed": {
+        "hold": "Retenerlo para mí",
+        "publish_late": "Enviarlo tarde",
+        "skip": "Omitirlo"
+      }
     }
   },
   "review": {
@@ -869,6 +918,35 @@
       "approveFirst": "Aprueba el número antes de enviar.",
       "noSubscribers": "Añade suscriptores antes de enviar.",
       "failed": "No funcionó. Inténtalo de nuevo."
+    },
+    "module": {
+      "title": "Newsletter",
+      "loading": "Cargando newsletter…",
+      "issues": "Ediciones",
+      "write": "Escribir",
+      "writeIssue": "Escribir edición",
+      "loadingIssues": "Cargando ediciones…",
+      "loadError": "No se pudieron cargar las ediciones.",
+      "retry": "Reintentar",
+      "firstIssue": "Escribe tu primera edición",
+      "firstIssueDescription": "Empieza con una página en blanco. Guarda el borrador, revísalo y apruébalo antes de enviarlo.",
+      "writeDescription": "Guarda un borrador para revisarlo, aprobarlo, programarlo o enviarlo a los suscriptores de esta marca.",
+      "subject": "Asunto",
+      "body": "Contenido",
+      "save": "Guardar borrador",
+      "saveError": "No se pudo guardar esta edición. Tu borrador sigue aquí. Reinténtalo.",
+      "reports": "Analítica del newsletter",
+      "noSends": "No se enviaron ediciones en este período",
+      "noSendsDescription": "Las entregas, los clics y las aperturas estimadas aparecen después de un envío. Cambia las fechas para encontrar envíos anteriores.",
+      "issuesLabel": "ediciones",
+      "status": {
+        "proposed": "Propuesta",
+        "draft": "Borrador",
+        "ready_for_review": "Lista para revisión",
+        "approved": "Aprobada",
+        "published": "Publicada",
+        "archived": "Archivada"
+      }
     }
   },
   "batch": {

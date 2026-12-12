@@ -226,6 +226,8 @@ export function buildTopContentAnalyticsCacheKey(
     request.query?.brandId || '',
     request.query?.platform || '',
     request.query?.source || '',
+    request.query?.credentialId || '',
+    request.query?.postId || '',
   ]);
 }
 

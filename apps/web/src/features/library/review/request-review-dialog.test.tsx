@@ -108,6 +108,8 @@ describe('RequestReviewDialog (#9948)', () => {
   });
 
   it('asks one request per asset for the chosen people, with the note', async () => {
+    const changed = vi.fn();
+    window.addEventListener('library:assets-refresh', changed, { once: true });
     const onOpenChange = vi.fn();
     const user = userEvent.setup();
 
@@ -137,6 +139,12 @@ describe('RequestReviewDialog (#9948)', () => {
       reviewerUserIds: ['user-3'],
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
+    await waitFor(() =>
+      expect(changed.mock.calls[0]?.[0].detail).toEqual({
+        isListRefresh: false,
+        change: { kind: 'requested', ids: ['asset-1', 'asset-2'] },
+      }),
+    );
   });
 
   it('asks the server about one asset per brand', async () => {

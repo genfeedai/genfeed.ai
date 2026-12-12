@@ -479,6 +479,9 @@ shared `RateLimitService` window). JSON-RPC `error.code` stays numeric.
 | `rate_limited` | `RateLimitService`, or an upstream `429` | none | `retryAfterSeconds` when the limiter reported a wait |
 | `validation_failed` | REST `ValidationPipe` / `ErrorResponse.validationFailed` field errors, or a missing required tool argument | none | `errors[]` of `{ field, message }` |
 | `approval_pending` | `mutationPolicy: 'approval-required'` queued the write instead of running it | `/publishing/approvals` | `approvalId`, `toolName`, `approvalStatus`, `canResolveApproval` |
+| `approval_stale` | The person answered a scheduling review card after its posts changed; nothing was scheduled | none | `approvalId` |
+| `approval_not_run` | An answer on an approval card could not be read or does not match the approval; nothing ran and the approval still waits in the review inbox | none | |
+| `scheduling_failed` | An approved batch scheduled none of its posts | none | `errors[]` of `{ field, message }`, one per refused post |
 | `confirmation_required` | A publishing call (dated release, release update, `publish-now`, `resume`, article publication) without `confirmed: true`; nothing ran and no approval was queued | none | `toolName`; for a release, `policyHolds[]` of `{ rule, detail, platform, index?, isClearedByConfirmation }` when the brand Policy would hold it, or `isPolicyCheckUnavailable` when the check could not run |
 | `brand_required` | A generation tool (`generate_media(action=media)`, `generate_text(action=content)`, `generate_text(action=turbo)`, `generate_text(action=enhance)`, `generate_media(action=transform)`) was called without `brandId` | none | `brands[]` of `{ id, label }`, the caller's brands |
 
@@ -489,7 +492,9 @@ routes on your instance; sign-in continues into the caller's organization. Fix
 `nextStepUrl` or, when `canResolveApproval` is true and the user approves, call
 `resolve_approval` with `structuredContent.approvalId`. When the client renders
 the approval card, the card also has Approve and Decline buttons for the
-member who asked for the action, if they are an owner or admin. They call
+member who asked for the action, if they are an owner or admin. A scheduling
+review card (below) is the exception: the member who asked may answer it
+whatever their role, unless it schedules to YouTube. They call
 `answer_approval`, which MCP Apps hosts hide from the model and which the
 server accepts only with a short-lived proof returned in the result's `_meta`
 for that one approval; never call it yourself. For
@@ -514,7 +519,39 @@ the agent shows the person what will go out, and repeats the same call with
 `confirmed: true` only after they agree. Release drafts, `cancel` and `pause`
 need no confirmation.
 
-The first call also states the brand Policy holds the release would meet, so
+Where the client draws MCP Apps cards, `schedule_release(action=create)`
+shows a review card instead: each post with its media in order, full caption,
+platform, account, date, time and timezone, settings, and the Policy holds it
+would meet. Nothing is scheduled until the person answers it. Approve &
+schedule creates exactly the posts the card shows, once; in a batch the person
+can leave posts out first. Genfeed records the posts left out with the
+approval, so a retried run still leaves them out. Request changes and Reject
+schedule nothing. If a
+post changed after the card was shown, Approve fails with `approval_stale` and
+nothing is scheduled. A repeated click or retry never schedules twice. A
+batch that schedules only some posts shows how many were scheduled, left out
+and refused, with the reason for each; one that schedules none fails with
+`scheduling_failed`. The
+result is `approval_pending` with `canApproveInCard: true`: wait for the
+person's answer on the card, then do not schedule the same posts again. A
+client without cards keeps the confirmation in the conversation. A YouTube
+release always waits for the card or prompt of the member's own client.
+
+On the standard connection, `schedule_release(action=follow_up)` takes an
+`input.operation`. Use `list` with `brandId` and optionally `sourcePostId`.
+Use `plan` with a `followUp` containing the source post ID (`sourcePostId`),
+`destinationCredentialId`, `action` (`quote`, `repost`, `reshare` or
+`story_promotion`) and either `delayMinutes` or `scheduledAt`. Quotes and
+reshares need `commentary`. A plan alone cannot publish.
+
+Review the source, account, action, text, timing and missed-time policy with the
+person. Use `approve` with the `followUpId` and the exact `reviewFingerprint`
+returned for that plan. Use `update` with `followUpId` and `changes` to edit,
+or `cancel` with `followUpId` to cancel. All follow-up writes require
+`confirmed: true` after the person agrees. If the plan changed, list and
+review it again before approving.
+
+For scheduled releases, the first call also states the brand Policy holds the release would meet, so
 the person's yes is an informed one. A rule that only asks for a review (video,
 platform or format review, a guardrail finding) is named in the message, and
 their yes in the conversation counts as that review. A rule their yes does not
@@ -537,6 +574,17 @@ reads the post and media back, and the agent confirms with `get_content` and
 `get_assets`. The CLI
 has `genfeed posts delete <id> [--with-media] [--on-platform]` and `genfeed asset delete <id>`,
 each asking for confirmation unless `--force` is given.
+
+Moving is confirmed the same way. `control_release(action=move_assets)` takes
+`assetIds` (up to 100 Library assets) and `targetBrandId`, a brand of the
+call's organization or of another organization the person belongs to. The call
+runs in the organization the assets are in; the target organization comes from
+the brand. Prompts, metadata and generation history move with each asset. A
+folder or tag the target brand cannot see is let go, and a character of the old
+organization is no longer named. An asset that a post, character, brand or
+saved Library element uses, or that is still generating, is refused and stays
+where it is. The result lists each moved asset, read back after the move, and
+each refused asset with its reason.
 
 ## Tools
 
@@ -572,9 +620,9 @@ listed.
 | `get_generation_catalog` | `options`, `presets`, `preset`, `storyboard_capabilities`, `visual_code_catalog`, `visual_code_quote` |
 | `get_content` | `posts`, `release`, `articles`, `article_preview` |
 | `save_post` | `post`, `article`, `article_update`, `campaign`, `track_link` |
-| `schedule_release`, `control_release` | `create`, `update`; `control`, `publish`, `remove_post`, `remove_asset` |
+| `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `remove_post`, `remove_asset`, `move_assets` |
 | `check_channel` | `capabilities`, `validate`, `readiness`, `music`, `connection_status`, `linkedin_connection` |
-| `upload_media` | `request`, `complete`; organize the Library: `rename`, `move`, `tag`, `trash`, `restore`, `folders`, `new_folder`, `rename_folder`, `delete_folder` |
+| `upload_media` | `request`, `complete`, `make_character`; organize the Library: `rename`, `move`, `tag`, `trash`, `restore`, `folders`, `new_folder`, `rename_folder`, `delete_folder` |
 | `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok and Instagram videos that beat their creator's typical post) |
 | `get_ads` | Meta, Google and TikTok accounts, campaigns, insights, top performers, research |
 | `get_knowledge`, `manage_knowledge` | read and search; capture, assign purpose, archive, retry |
@@ -723,6 +771,15 @@ JPEG, WebP or GIF you just uploaded. The result carries a permanent `publicUrl`;
 image world-readable. It works only for the upload you are completing, never for an asset
 already in the Library, and only on Genfeed Cloud.
 
+### Characters from Library images
+
+To add a character to a brand's References, call `upload_media` with
+`action: make_character` and `input: { assetId, handle, label, brandId }`. The asset must be
+a completed image in that brand's Library, such as a character sheet or a photo. `handle` is
+the name used to mention the character: 2 to 32 lowercase letters, digits, hyphens or
+underscores. The action is free and saves the character at once. Read it back with
+`get_assets` and `type: character`.
+
 ## Organizing the Library
 
 `upload_media` also files and cleans up Library assets. Each asset action takes at
@@ -749,7 +806,8 @@ subfolder takes its parent's. A brand folder only takes that brand's assets.
 Read the result back with `get_assets`: `folderId` lists one folder (`null` for
 assets in no folder), `q` matches asset names, and `sort` orders the list by
 `newest` (default), `oldest`, `updated` or `name`. To take an asset off every
-post at once, use `control_release(action=remove_asset)`.
+post at once, use `control_release(action=remove_asset)`; to move assets to
+another brand, use `control_release(action=move_assets)`.
 
 ## Interactive content cards
 

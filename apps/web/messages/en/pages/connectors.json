@@ -62,6 +62,7 @@
       "failed": "Failed",
       "completed": "Completed"
     },
+    "eventLabel": "{group}: {event}",
     "lastDelivery": "Last delivery {date} · {status}",
     "nothingSentYet": "Nothing sent yet",
     "sendTest": "Send test"

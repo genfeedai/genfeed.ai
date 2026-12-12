@@ -591,6 +591,43 @@ describe('MCP Apps card contract', () => {
     ]);
   });
 
+  it('shows a partly scheduled batch with what was scheduled, left out and refused (#13003)', () => {
+    const view = buildCardView('create_scheduled_release', {
+      created: [
+        { index: 0, releaseId: 'release-a' },
+        { index: 3, releaseId: 'release-d' },
+      ],
+      errors: [{ index: 2, message: 'Channel disconnected' }],
+      excludedIndexes: [1],
+      total: 4,
+    });
+
+    expect(view?.cards).toHaveLength(1);
+    expect(view?.cards[0]).toMatchObject({
+      status: 'Partly scheduled',
+      title: 'Scheduled 2 of 4 posts',
+    });
+    expect(view?.cards[0].facts).toEqual([
+      { label: 'Scheduled', value: '2' },
+      { label: 'Left out by the reviewer', value: '1' },
+      { label: 'Could not be scheduled', value: '1' },
+      { label: 'Post 3', value: 'Channel disconnected' },
+    ]);
+  });
+
+  it('shows a fully scheduled batch as scheduled', () => {
+    const view = buildCardView('create_scheduled_release', {
+      created: [{ index: 0, releaseId: 'release-a' }],
+      errors: [],
+      total: 1,
+    });
+
+    expect(view?.cards[0]).toMatchObject({
+      status: 'Scheduled',
+      title: 'Scheduled 1 post',
+    });
+  });
+
   it('reads a release delivered as a JSON:API resource (#7276)', () => {
     const view = buildCardView('get_scheduled_release', {
       attributes: {
@@ -796,6 +833,198 @@ describe('MCP Apps card contract', () => {
       );
     },
   );
+
+  describe('the scheduling review card (#13003)', () => {
+    const reviewPosts = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        accountHandle: 'brand',
+        accountLabel: 'Brand account',
+        index,
+        media:
+          index === 1
+            ? [
+                {
+                  kind: 'image',
+                  order: 0,
+                  url: 'https://cdn.genfeed.ai/1.png',
+                },
+                {
+                  kind: 'image',
+                  order: 1,
+                  url: 'https://cdn.genfeed.ai/2.png',
+                },
+              ]
+            : [],
+        platform: index === 1 ? 'instagram' : 'linkedin',
+        scheduledAt: `2026-12-2${index}T10:00:00.000Z`,
+        text: `Full caption ${index + 1}`,
+        timezone: 'Europe/Malta',
+        title: `Post ${index + 1}`,
+      }));
+    const reviewView = (
+      count: number,
+      extra: Record<string, unknown> = {},
+      isApprovableHere = true,
+    ) => {
+      const result = withApprovalCard({
+        content: [],
+        isError: true,
+        structuredContent: {
+          approvalId: 'apr-7',
+          batch: {
+            invalid: [],
+            isApprovableHere,
+            posts: reviewPosts(count),
+            total: count,
+          },
+          canApproveInCard: true,
+          code: 'approval_pending',
+          nextStepUrl: 'https://app.genfeed.ai/acme/main/publishing/approvals',
+          scheduleReview: {
+            details: Array.from({ length: count }, (_, index) => ({
+              channels: [index === 1 ? 'instagram' : 'linkedin'],
+              index,
+              settings: index === 1 ? ['instagram: shareToFeed: true'] : [],
+            })),
+            isBatch: count > 1,
+            policyHolds: [
+              {
+                detail:
+                  'Video is always reviewed by a member before it publishes.',
+                index: 1,
+                isClearedByConfirmation: true,
+                platform: 'instagram',
+                rule: 'video_always_reviewed',
+              },
+            ],
+          },
+          toolName: 'create_scheduled_release',
+          ...extra,
+        },
+      });
+      return result.structuredContent?.genfeedCards as McpCardView;
+    };
+
+    it('shows each post in full with its time, channels, settings and holds, then Approve, Request changes and Reject', () => {
+      const view = reviewView(3);
+
+      expect(view.title).toBe('Review before scheduling');
+      expect(view.cards).toHaveLength(4);
+      expect(view.cards[1].description).toBe('Full caption 2');
+      expect(view.cards[1].scheduleReview).toEqual({
+        approvalId: 'apr-7',
+        canLeaveOut: true,
+        channels: [
+          {
+            label: 'instagram',
+            scheduledAt: '2026-12-21T10:00:00.000Z',
+            text: '',
+            timezone: 'Europe/Malta',
+          },
+        ],
+        holds: ['Video is always reviewed by a member before it publishes.'],
+        index: 1,
+        scheduledAt: '2026-12-21T10:00:00.000Z',
+        settings: ['instagram: shareToFeed: true'],
+        timezone: 'Europe/Malta',
+      });
+      const closing = view.cards[3];
+      expect(closing.actions?.map((action) => action.label)).toEqual([
+        'Approve & schedule 3',
+        'Request changes',
+        'Reject',
+      ]);
+      expect(
+        closing.actions?.map((action) =>
+          action.kind === 'resolve_approval' ? action.decision : action.kind,
+        ),
+      ).toEqual(['approve', 'request_changes', 'decline']);
+    });
+
+    it('shows every channel of a post with its own account, time and text', () => {
+      const view = reviewView(1, {
+        batch: {
+          invalid: [],
+          isApprovableHere: true,
+          posts: [
+            {
+              ...reviewPosts(1)[0],
+              channels: [
+                {
+                  accountHandle: 'acme',
+                  accountLabel: 'Acme IG',
+                  platform: 'linkedin',
+                  scheduledAt: '2026-12-20T10:00:00.000Z',
+                  text: 'Full caption 1',
+                  timezone: 'Europe/Malta',
+                },
+                {
+                  accountHandle: null,
+                  accountLabel: 'Acme Page',
+                  platform: 'facebook',
+                  scheduledAt: '2026-12-22T09:00:00.000Z',
+                  text: 'Facebook caption',
+                  timezone: 'UTC',
+                },
+              ],
+            },
+          ],
+          total: 1,
+        },
+      });
+
+      expect(view.cards[0].scheduleReview?.channels).toEqual([
+        {
+          label: 'linkedin · @acme',
+          scheduledAt: '2026-12-20T10:00:00.000Z',
+          text: '',
+          timezone: 'Europe/Malta',
+        },
+        {
+          label: 'facebook · Acme Page',
+          scheduledAt: '2026-12-22T09:00:00.000Z',
+          text: 'Facebook caption',
+          timezone: 'UTC',
+        },
+      ]);
+    });
+
+    it('offers a single post without leaving it out', () => {
+      const view = reviewView(1);
+
+      expect(view.cards[0].scheduleReview?.canLeaveOut).toBe(false);
+      expect(
+        view.cards[view.cards.length - 1].actions?.map(
+          (action) => action.label,
+        ),
+      ).toEqual(['Approve & schedule', 'Request changes', 'Reject']);
+    });
+
+    it('offers no Approve, and no leaving out, when the posts cannot all be shown here', () => {
+      const view = reviewView(3, {}, false);
+
+      expect(view.cards[0].scheduleReview?.canLeaveOut).toBe(false);
+      expect(
+        view.cards[view.cards.length - 1].actions?.map(
+          (action) => action.label,
+        ),
+      ).toEqual(['Request changes', 'Reject']);
+    });
+
+    it('warns on the card when the brand policy could not be checked', () => {
+      const view = reviewView(1, {
+        scheduleReview: {
+          details: [{ channels: ['linkedin'], index: 0, settings: [] }],
+          isBatch: false,
+          isPolicyCheckUnavailable: true,
+        },
+      });
+
+      expect(view.cards[view.cards.length - 1].issues).toEqual([
+        expect.objectContaining({ severity: 'warning' }),
+      ]);
+    });
+  });
 
   it('shows the posts it could preview, then the rest as a count with one link to the web review, when a batch cannot be shown in full', () => {
     const posts = Array.from({ length: 3 }, (_, index) => ({

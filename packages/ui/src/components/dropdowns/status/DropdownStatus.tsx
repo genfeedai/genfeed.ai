@@ -360,7 +360,7 @@ export default function DropdownStatus({
             badgeVariants({
               variant: getStatusBadgeVariant(currentMeta.variant),
             }),
-            'border opacity-75 cursor-not-allowed',
+            'border border-current/20 opacity-75 cursor-not-allowed',
           )}
         >
           {currentMeta.label}
@@ -379,7 +379,7 @@ export default function DropdownStatus({
               badgeVariants({
                 variant: getStatusBadgeVariant(currentMeta.variant),
               }),
-              'h-auto w-auto cursor-pointer border px-2.5 py-0.5 transition-opacity hover:opacity-80',
+              'h-auto w-auto cursor-pointer border border-current/20 px-2.5 py-0.5 transition-opacity hover:opacity-80',
               className,
             )
       }

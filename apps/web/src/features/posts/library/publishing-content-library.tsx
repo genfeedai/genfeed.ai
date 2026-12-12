@@ -91,6 +91,7 @@ import {
   isTargetBlockedByReadiness,
   isTargetLive,
 } from '@/features/posts/shared/release-status.helpers';
+import { usePublishingRowRefresh } from './use-publishing-row-refresh';
 
 // Posts that never went out can be deleted straight from the row.
 const QUICK_DELETE_STATUSES = new Set(['draft', 'cancelled', 'failed']);
@@ -109,6 +110,7 @@ export default function PublishingContentLibrary() {
   const emptyT = useTranslations('ui.emptyStates.posts');
   const { brandId, isReady, organizationId, pageScope } = useCollectionScope();
   const { credentials } = useBrand();
+  const libraryKey = ['publishing-posts-library', organizationId, brandId];
   const isFetchReady = isCollectionFetchReady({
     brandId,
     isReady,
@@ -199,7 +201,7 @@ export default function PublishingContentLibrary() {
 
       return { articles, newsletters, posts, releases };
     },
-    queryKey: ['publishing-posts-library', organizationId, brandId],
+    queryKey: libraryKey,
   });
 
   const collections = usePublishingInFlightOverlay({
@@ -351,7 +353,7 @@ export default function PublishingContentLibrary() {
       if (key === 'status') {
         params.delete('publicationState');
       }
-      if (key !== 'page') {
+      if (key !== 'page' && key !== 'post' && key !== 'release') {
         params.delete('page');
       }
 
@@ -423,6 +425,14 @@ export default function PublishingContentLibrary() {
     collections.releases?.find(
       (release) => release.id === parsedSearchParams.get('release'),
     ) ?? null;
+  const reconcileItem = usePublishingRowRefresh({
+    collections,
+    getPostsService,
+    getReleasesService,
+    libraryKey,
+    refetch,
+  });
+
   const mutateRelease = async (
     action: string,
     mutation: (service: ReleaseGroupsService) => Promise<unknown>,
@@ -431,7 +441,7 @@ export default function PublishingContentLibrary() {
     setDrawerError(null);
     try {
       await mutation(await getReleasesService());
-      await refetch();
+      if (selectedRelease) await reconcileItem(selectedRelease.id, true);
     } catch (error) {
       setDrawerError(
         error instanceof Error
@@ -471,7 +481,7 @@ export default function PublishingContentLibrary() {
       logger.error('Failed to retry publishing item', error);
     } finally {
       try {
-        await refetch();
+        await reconcileItem(item.id, Boolean(item.release));
       } finally {
         setPendingAction(null);
       }
@@ -508,7 +518,7 @@ export default function PublishingContentLibrary() {
       logger.error('Failed to reopen publishing item', error);
     } finally {
       try {
-        await refetch();
+        await reconcileItem(item.id, true);
       } finally {
         setPendingAction(null);
       }
@@ -541,11 +551,11 @@ export default function PublishingContentLibrary() {
   const hasQuickDelete = (item: PublishingContentLibraryItem) =>
     QUICK_DELETE_STATUSES.has(item.status) && getItemPosts(item).length > 0;
   const deleteItem = (item: PublishingContentLibraryItem) => {
-    confirmPostRemoval(getItemPosts(item), async () => {
+    confirmPostRemoval(getItemPosts(item), async (removedIds) => {
       if (activeRowId === item.id) {
         replaceQueryParam(item.release ? 'release' : 'post', '');
       }
-      await refetch();
+      await reconcileItem(item.id, Boolean(item.release), removedIds);
     });
   };
   const cancelItem = async (item: PublishingContentLibraryItem) => {
@@ -558,7 +568,7 @@ export default function PublishingContentLibrary() {
       logger.error('Failed to cancel publishing item', error);
     } finally {
       try {
-        await refetch();
+        await reconcileItem(item.id, true);
       } finally {
         setPendingAction(null);
       }
@@ -574,7 +584,7 @@ export default function PublishingContentLibrary() {
       logger.error('Failed to publish item now', error);
     } finally {
       try {
-        await refetch();
+        await reconcileItem(item.id, true);
       } finally {
         setPendingAction(null);
       }

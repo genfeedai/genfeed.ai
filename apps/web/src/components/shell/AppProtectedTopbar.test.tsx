@@ -1,3 +1,5 @@
+import CloudSyncIndicator from '@/components/cloud-sync-indicator/CloudSyncIndicator';
+
 vi.mock('@/components/shell/NotificationInboxToggle', () => ({
   default: (props: { isPressed: boolean; onToggle: () => void }) => (
     <button
@@ -303,7 +305,7 @@ vi.mock('@/components/topbars/credits-bar/TopbarCreditsStatus', () => ({
 }));
 
 vi.mock('@/components/cloud-sync-indicator/CloudSyncIndicator', () => ({
-  default: () => <div data-testid="cloud-sync-indicator" />,
+  default: vi.fn(() => <div data-testid="cloud-sync-indicator" />),
 }));
 
 vi.mock('@/components/shell/TopbarActivityMenu', () => ({
@@ -469,6 +471,17 @@ describe('AppProtectedTopbar', () => {
       apps.compareDocumentPosition(activityMenu) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('leaves no slot between Apps and the panel controls without cloud sync', () => {
+    vi.mocked(CloudSyncIndicator).mockReturnValueOnce(null);
+    mountShellPanel();
+    render(<AppProtectedTopbar orgSlug="acme" brandSlug="brand" />);
+
+    const appsGroup = screen.getByTestId('topbar-apps-menu').parentElement;
+    expect(appsGroup?.nextElementSibling).toBe(
+      screen.getByTestId('topbar-panel-toggles'),
+    );
   });
 
   it('gives every trailing group one gap and the panel toggle the shared icon size', () => {

@@ -290,10 +290,6 @@ vi.mock('./EmptyWorkflowState', () => ({
   default: () => <div>Empty workflows</div>,
 }));
 
-vi.mock('./WorkflowCardPreview', () => ({
-  default: ({ name }: { name: string }) => <div>{name} preview</div>,
-}));
-
 vi.mock('./useWorkflowLibraryPage', () => ({
   useWorkflowLibraryPage: () => ({
     error: null,
@@ -346,6 +342,32 @@ describe('WorkflowLibraryPage card semantics', () => {
     ];
   });
 
+  it('shows the source template poster until a saved workflow has a thumbnail of its own', () => {
+    const workflow = mocks.workflows[0];
+    workflow.metadata = { sourceTemplateId: 'fashion-camera-loop' };
+    const view = render(<WorkflowLibraryPage />);
+    const poster = () =>
+      screen.getByRole('img', { name: 'Scheduled workflow thumbnail' });
+    expect(poster()).toHaveAttribute(
+      'src',
+      expect.stringContaining('fashion-camera-loop.webp'),
+    );
+    workflow.thumbnail = 'https://cdn.example.com/chosen.webp';
+    view.rerender(<WorkflowLibraryPage />);
+    expect(poster()).toHaveAttribute(
+      'src',
+      expect.stringContaining('chosen.webp'),
+    );
+  });
+
+  it('recognizes an older camera draft without source metadata', () => {
+    mocks.workflows[0].label = 'One Shot Director';
+    render(<WorkflowLibraryPage />);
+    expect(
+      screen.getByRole('img', { name: 'Preview of One Shot Director' }),
+    ).toHaveAttribute('src', expect.stringContaining('lighting-atlas.png'));
+  });
+
   it('keeps one toolbar with search on the left and new workflow after it', () => {
     render(<WorkflowLibraryPage />);
 
@@ -381,6 +403,28 @@ describe('WorkflowLibraryPage card semantics', () => {
     expect(mocks.reloadHighlights).toHaveBeenCalledTimes(1);
   });
 
+  it('opens the workflow from the cover, with selection and scheduling outside the link', () => {
+    mocks.workflows[0].nodes = [
+      {
+        id: 'one',
+        position: { x: 0, y: 0 },
+        type: 'workflowInput',
+        data: { label: 'Start' },
+      },
+    ];
+    render(<WorkflowLibraryPage />);
+    const tile = screen.getByRole('article', { name: 'Scheduled workflow' });
+    const cover = within(tile).getByRole('link', {
+      name: 'Open Scheduled workflow',
+    });
+    expect(within(cover).getByRole('img')).toBeVisible();
+    expect(within(cover).queryByRole('switch')).toBeNull();
+    expect(within(cover).queryByRole('checkbox')).toBeNull();
+    expect(within(tile).getByRole('heading')).toHaveTextContent(
+      'Scheduled workflow',
+    );
+  });
+
   it('keeps navigation, selection and schedule commands separate', () => {
     render(<WorkflowLibraryPage />);
     const link = screen.getByRole('link', {
@@ -411,7 +455,7 @@ describe('WorkflowLibraryPage card semantics', () => {
     );
   });
 
-  it('defaults to rows and shows favorites, team usage, recent, then all', () => {
+  it('shows every workflow once and switches between gallery filters', () => {
     const workflow = mocks.workflows[0];
     mocks.workflows = Array.from({ length: 7 }, (_, index) => ({
       ...workflow,
@@ -423,22 +467,16 @@ describe('WorkflowLibraryPage card semantics', () => {
     mocks.favoriteIds = ['workflow-7'];
     mocks.mostUsed = [{ ...mocks.workflows[0], executionCount: 23 }];
     render(<WorkflowLibraryPage />);
-    expect(
-      screen
-        .getAllByRole('heading', { level: 2 })
-        .map((node) => node.textContent)
-        .filter(Boolean),
-    ).toEqual([
-      'Favorites',
-      'Most used by your team',
-      'Recent',
-      'All workflows',
-    ]);
+    expect(screen.getAllByRole('article')).toHaveLength(7);
+    fireEvent.click(screen.getByRole('button', { name: 'Recent' }));
     expect(
       within(screen.getByTestId('workflow-section-recent')).queryByText(
         'Workflow 7',
       ),
     ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Most used by your team' }),
+    );
     expect(
       within(screen.getByTestId('workflow-section-most-used')).getByText(
         '23 runs',
@@ -449,6 +487,7 @@ describe('WorkflowLibraryPage card semantics', () => {
         'switch',
       ),
     ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Favorites' }));
     expect(
       within(screen.getByTestId('workflow-section-favorites')).getByRole(
         'button',
@@ -460,6 +499,9 @@ describe('WorkflowLibraryPage card semantics', () => {
   it('only permits removing existing favorites from read-only team rows', () => {
     mocks.mostUsed = [{ ...mocks.workflows[0], executionCount: 23 }];
     const { rerender } = render(<WorkflowLibraryPage />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Most used by your team' }),
+    );
     const team = within(screen.getByTestId('workflow-section-most-used'));
     expect(team.queryByRole('button', { name: 'Add to favorites' })).toBeNull();
     mocks.favoriteIds = ['workflow-1'];
@@ -476,11 +518,13 @@ describe('WorkflowLibraryPage card semantics', () => {
   it('keeps the library usable when Favorites fails', () => {
     mocks.favoriteError = true;
     render(<WorkflowLibraryPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Favorites' }));
     expect(
       within(screen.getByTestId('workflow-section-favorites')).getByRole(
         'alert',
       ),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'All workflows' }));
     expect(
       within(screen.getByTestId('workflow-section-all')).getByRole('link', {
         name: 'Open Scheduled workflow',

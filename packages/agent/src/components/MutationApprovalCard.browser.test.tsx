@@ -130,7 +130,10 @@ it('shows a red failure with collapsed details and review recovery in Chromium',
   await expect
     .element(page.getByText('Dispatch failed', { exact: true }))
     .not.toBeInTheDocument();
-  const surface = document.querySelector('[aria-busy]');
+  const surface = page
+    .getByRole('alert')
+    .element()
+    .closest('[data-card-index]');
   expect(surface).not.toBeNull();
   if (surface) {
     expect(parseFloat(getComputedStyle(surface).borderRadius)).toBeGreaterThan(

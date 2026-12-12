@@ -26,7 +26,10 @@ describe('PlatformSchedulesProcessor', () => {
     reconcileSettlementShortfalls: handler(),
     resumeStrandedTurboRuns: handler(),
   };
-  const credentials = { refreshExpiringTokens: handler() };
+  const search = { syncOrganicSearch: handler() };
+  const credentials = {
+    refreshExpiringTokens: handler(),
+  };
   const engagement = { processArmedRules: handler() };
   const falModels = { refreshRegistryModels: handler() };
   const higgsfieldModels = { discoverModels: handler() };
@@ -94,6 +97,7 @@ describe('PlatformSchedulesProcessor', () => {
 
   const cases: Array<[PlatformScheduledTaskName, ReturnType<typeof handler>]> =
     [
+      [PLATFORM_SCHEDULED_TASKS.ORGANIC_SEARCH_SYNC, search.syncOrganicSearch],
       [PLATFORM_SCHEDULED_TASKS.ADMIN_WEEKLY_RECAP, adminRecap.sendWeeklyRecap],
       [
         PLATFORM_SCHEDULED_TASKS.CONTEXT_EMBEDDING_SWEEP,
@@ -396,6 +400,7 @@ describe('PlatformSchedulesProcessor', () => {
         oauthClientCleanup as never,
         queueMetrics as never,
         adminRecap as never,
+        search as never,
       ),
     );
   });

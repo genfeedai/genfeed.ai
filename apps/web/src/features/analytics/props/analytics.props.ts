@@ -20,10 +20,6 @@ export interface PlatformComparisonChartProps {
   emptyAction?: EmptyStateAction;
 }
 
-export interface AnalyticsTopAccountsProps {
-  organizationId?: string;
-}
-
 export interface PlatformBreakdownChartProps {
   data: PlatformBreakdownData[];
   title?: string;

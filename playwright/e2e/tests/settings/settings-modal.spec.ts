@@ -40,12 +40,56 @@ test.describe('Settings modal', () => {
     await expect(menu.getByRole('button', { name: 'General' })).toBeVisible();
     // Account pages belong to the account scope, not to the organization's.
     await expect(menu.getByRole('button', { name: 'Help' })).toHaveCount(0);
+    // The window and the current page share one header.
     await expect(
-      authenticatedPage.getByTestId('settings-modal-header'),
-    ).toHaveText('Settings');
+      authenticatedPage
+        .getByTestId('settings-modal-header')
+        .getByRole('heading', { name: 'Settings' }),
+    ).toBeVisible();
     await expect(
       authenticatedPage.getByTestId('settings-modal-title'),
     ).toHaveText('General');
+  });
+
+  test('aligns the Usage heading, export and close controls in one row', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.setViewportSize({ width: 1716, height: 1100 });
+    await new SettingsPage(authenticatedPage).open(SETTINGS_ROUTE);
+    await authenticatedPage
+      .getByTestId('settings-modal-menu')
+      .getByRole('button', { name: 'Usage' })
+      .click();
+    const header = authenticatedPage.getByTestId('settings-modal-header');
+    const title = header.getByTestId('settings-modal-title');
+    await expect(title).toHaveText('Usage');
+    const exportButton = header.getByRole('button', {
+      name: /export credits/i,
+    });
+    await expect(exportButton).toBeVisible();
+    const close = header.getByRole('button', { name: 'Close', exact: true });
+    const center = (node: Element) => {
+      const { top, height } = node.getBoundingClientRect();
+      return top + height / 2;
+    };
+    const page = authenticatedPage.getByTestId('settings-modal-page');
+    const tabs = page.getByRole('radiogroup', { name: 'Sections' });
+    const cards = page.getByTestId('metric-card-grid');
+    await expect(cards).toBeVisible();
+    const left = (node: Element) => node.getBoundingClientRect().left;
+    expect(
+      Math.abs((await tabs.evaluate(left)) - (await cards.evaluate(left))),
+    ).toBeLessThanOrEqual(1);
+    const midpoint = await header.evaluate(center);
+    for (const control of [title, exportButton, close]) {
+      expect(
+        Math.abs((await control.evaluate(center)) - midpoint),
+      ).toBeLessThanOrEqual(1);
+    }
+    await close.click();
+    await expect(authenticatedPage.getByTestId('settings-modal')).toHaveCount(
+      0,
+    );
   });
 
   test('switches page from the menu without leaving the page underneath', async ({

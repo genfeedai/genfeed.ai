@@ -18,6 +18,7 @@ import {
   creatorArticlePath,
   creatorPostPath,
   creatorProfilePath,
+  FILM_RECIPIENTS,
   GENFEED_BRAND_HANDLE,
 } from '@genfeedai/contracts/constants';
 import { releasePath } from '@public/changelog/release-notes';
@@ -96,6 +97,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
       url: 'https://genfeed.ai/christmas',
     },
+    ...FILM_RECIPIENTS.map((recipient) => ({
+      changeFrequency: 'weekly' as const,
+      priority: 0.7,
+      url: `https://genfeed.ai/christmas/${recipient}`,
+    })),
     {
       changeFrequency: 'weekly',
       priority: 0.7,

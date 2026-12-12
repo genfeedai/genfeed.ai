@@ -1,0 +1,104 @@
+{
+  "key": "story-picture-book",
+  "label": "Story Picture Book",
+  "category": "generation",
+  "description": "Lay out approved drawings and their narration in reading order as a twelve-page PDF. Group scenes across pages for longer films.",
+  "icon": "book",
+  "inputVariables": [
+    {
+      "key": "scenes",
+      "label": "Ordered approved scenes including imageUrl and narration",
+      "type": "json",
+      "required": true
+    },
+    {
+      "key": "locale",
+      "label": "Narration language",
+      "type": "select",
+      "required": true,
+      "validation": {
+        "options": [
+          "en",
+          "de",
+          "fr",
+          "es"
+        ]
+      }
+    },
+    {
+      "key": "title",
+      "label": "Localized title",
+      "type": "text",
+      "required": true
+    }
+  ],
+  "nodes": [
+    {
+      "id": "scenes",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Ordered approved scenes including imageUrl and narration",
+        "config": {
+          "inputName": "scenes",
+          "inputType": "json",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "layout",
+      "type": "genfeedAction",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "data": {
+        "label": "Set the illustrated pages",
+        "config": {
+          "actionId": "story.picture-book",
+          "parameters": {
+            "pageCount": 12
+          }
+        },
+        "inputVariableKeys": [
+          "locale",
+          "title"
+        ]
+      }
+    },
+    {
+      "id": "output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "data": {
+        "label": "Collect pdfUrl",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {}
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "scenes-layout-scenes",
+      "source": "scenes",
+      "target": "layout",
+      "targetHandle": "scenes"
+    },
+    {
+      "id": "layout-pdfUrl-output-pdfUrl",
+      "source": "layout",
+      "sourceHandle": "pdfUrl",
+      "target": "output",
+      "targetHandle": "pdfUrl"
+    }
+  ]
+}

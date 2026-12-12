@@ -67,6 +67,7 @@
           "actionId": "imageGen",
           "parameters": {
             "model": "google/nano-banana-pro",
+            "resolution": "2K",
             "width": 1920,
             "height": 1080
           }

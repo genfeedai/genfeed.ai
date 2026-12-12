@@ -179,22 +179,35 @@ test('a prepared detail page opens any id of the same route without a server ren
     label: (elapsedMs) =>
       `${elapsedMs}ms (server render delayed ${SERVER_LATENCY_MS}ms)`,
     measure: async () => {
-      await page.goto(`${BRAND_BASE}/publishing/posts`);
-      const preparedLink = page
-        .locator('a[href$="/publishing/posts/post-a"]')
-        .first();
+      // Both links enter the viewport together. If B wins the prefetch race,
+      // Next.js serves A from the shared page segment without fetching A's page.
+      const prepared = Promise.withResolvers<void>();
+      const postB = (url: URL) =>
+        url.pathname === `${BRAND_BASE}/publishing/posts/post-b`;
+      await page.route(postB, async (route) => {
+        if (isPrefetchRequest(route.request())) await prepared.promise;
+        await route.fallback();
+      });
+      try {
+        await page.goto(`${BRAND_BASE}/publishing/posts`);
+        const preparedLink = page
+          .locator('a[href$="/publishing/posts/post-a"]')
+          .first();
+        await expect(preparedLink).toBeVisible();
+        await preparedLink.hover();
+        await expect
+          .poll(() => isPrefetched(`${BRAND_BASE}/publishing/posts/post-a`), {
+            message: 'post A is prepared on hover',
+            timeout: PREFETCH_TIMEOUT_MS,
+          })
+          .toBe(true);
+      } finally {
+        prepared.resolve();
+        await page.unroute(postB);
+      }
       const clickedLink = page
         .locator('a[href$="/publishing/posts/post-b"]')
         .first();
-      await expect(preparedLink).toBeVisible();
-
-      await preparedLink.hover();
-      await expect
-        .poll(() => isPrefetched(`${BRAND_BASE}/publishing/posts/post-a`), {
-          message: 'post A is prepared on hover',
-          timeout: PREFETCH_TIMEOUT_MS,
-        })
-        .toBe(true);
       await delayServerRenders(page);
       await recordNavigationTiming(page);
 

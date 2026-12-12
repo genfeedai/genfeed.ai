@@ -436,18 +436,21 @@ export default function BrandDetailSocialMediaCard({
     if (!disconnectTarget) {
       return;
     }
+    const { credentialId } = disconnectTarget;
+    // The member may have gone back and opened another account while the
+    // request ran: close only what still shows the account that was removed.
+    const unlessDisconnected = (current: SocialConnection | null) =>
+      current?.credentialId === credentialId ? null : current;
 
     setIsDisconnecting(true);
     try {
       const token = (await resolveAuthToken(getToken)) ?? '';
-      await CredentialsService.getInstance(token).delete(
-        disconnectTarget.credentialId,
-      );
+      await CredentialsService.getInstance(token).delete(credentialId);
       NotificationsService.getInstance().success(
         translate('accountDisconnected'),
       );
-      setDisconnectTarget(null);
-      setSettingsTarget(null);
+      setDisconnectTarget(unlessDisconnected);
+      setSettingsTarget(unlessDisconnected);
       // The connection list is owned by the page, so the removed row only
       // disappears once the brand is reloaded. Brand context (agent sidebar,
       // publishing gates) reads credentials from the bootstrap, so drop its

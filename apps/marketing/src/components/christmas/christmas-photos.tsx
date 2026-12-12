@@ -34,6 +34,7 @@ import ChristmasResendDialog from './christmas-resend-dialog';
 import { savePhotos } from './christmas-save-photos';
 import ChristmasShareDialog from './christmas-share-dialog';
 import { trackChristmas } from './christmas-track';
+import { FilmStart } from './film-start';
 
 const POLL_MS = 4000;
 const MAX_POLLS = 150;
@@ -229,6 +230,11 @@ export default function ChristmasPhotos({
         </p>
       )}
 
+      {order?.status === 'ready' && (
+        <div className="mt-4">
+          <FilmStart locale={locale} photoOrderToken={token} />
+        </div>
+      )}
       {isWorking ? (
         <div
           className="mt-6 rounded-xl border border-border bg-card p-5"

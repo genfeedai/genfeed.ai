@@ -59,6 +59,12 @@ export const NATIVE_APP_CONTEXTUAL_ENTRIES = [
 ] as const satisfies readonly NativeAppContextualEntry[];
 
 export const NATIVE_SECONDARY_APPS = {
+  newsletter: {
+    label: 'Newsletter',
+    organizationModuleId: 'publishing',
+    purpose: 'Write issues, manage readers and measure email delivery.',
+    contextualEntries: [],
+  },
   storyboard: {
     label: 'Storyboard',
     organizationModuleId: 'storyboard',

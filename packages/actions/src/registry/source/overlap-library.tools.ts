@@ -73,7 +73,7 @@ export const OVERLAP_LIBRARY_TOOLS: SourceTool[] = [
     creditCost: 0,
     description:
       'File Library assets in a folder, or take them out of every folder with folderId null. The folder must belong to your organization and brand. Returns the moved and failed ids.',
-    name: 'move_assets',
+    name: 'move_assets_to_folder',
     parameters: {
       properties: {
         assetIds: ASSET_IDS_PROPERTY,

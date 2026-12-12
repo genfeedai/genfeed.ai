@@ -83,6 +83,7 @@ import { OrganizationSettingsModule } from '@api/collections/organization-settin
 import { OrganizationsModule } from '@api/collections/organizations/organizations.module';
 import { OutreachCampaignsModule } from '@api/collections/outreach-campaigns/outreach-campaigns.module';
 import { PersonasModule } from '@api/collections/personas/personas.module';
+import { PostFollowUpsModule } from '@api/collections/post-follow-ups/post-follow-ups.module';
 import { PostGroupsModule } from '@api/collections/post-groups/post-groups.module';
 import { PostingCadencesModule } from '@api/collections/posting-cadences/posting-cadences.module';
 import { PostingSetsModule } from '@api/collections/posting-sets/posting-sets.module';
@@ -230,6 +231,7 @@ import { Module } from '@nestjs/common';
     OrganizationsModule,
     PersonasModule,
     PostGroupsModule,
+    PostFollowUpsModule,
     PostingCadencesModule,
     PostingSetsModule,
     PostsModule,

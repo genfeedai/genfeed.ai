@@ -10,6 +10,7 @@ export const APP_DISPLAY_LABELS = Object.freeze({
   library: 'Library',
   messages: 'Messages',
   motion: 'Motion',
+  newsletter: 'Newsletter',
   playground: 'Playground',
   publishing: 'Publishing',
   storyboard: 'Storyboard',

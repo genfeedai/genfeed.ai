@@ -1,15 +1,28 @@
-import { hasInvitePath } from './src/analytics/invite-path';
 import { initWebsiteAnalytics } from './src/analytics/posthog-client';
+import { hasPrivatePath } from './src/analytics/private-path';
 import { initSignupAttribution } from './src/analytics/signup-attribution';
 import { initDeferredSentry } from './src/sentry/deferred-sentry';
 import { dropNonBrowserRuntimeEvent } from './src/sentry/drop-non-browser-runtime-event';
 
 // Error reporting starts once the page is idle; see deferred-sentry.ts.
 initDeferredSentry({
+  beforeBreadcrumb(crumb) {
+    if (hasPrivatePath(window.location.pathname)) return null;
+    const { from, to, url } = crumb.data ?? {};
+    if (
+      [from, to, url].some(
+        (value) => typeof value === 'string' && hasPrivatePath(value),
+      )
+    )
+      return null;
+    return crumb;
+  },
   beforeSend(event) {
-    // A lead invite URL carries the lead's only credential, so errors raised
-    // on that page are not reported.
-    if (hasInvitePath(window.location.pathname)) return null;
+    if (
+      hasPrivatePath(window.location.pathname) ||
+      hasPrivatePath(event.request?.url ?? '')
+    )
+      return null;
     return dropNonBrowserRuntimeEvent(event);
   },
   dataCollection: {

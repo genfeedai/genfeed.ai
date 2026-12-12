@@ -11,6 +11,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import agentMessages from '../../../../apps/web/messages/en/agent.json';
 import uiMessages from '../../../../apps/web/messages/en/ui.json';
+import '../../tests/fixtures/thread-recovery.browser.css';
 
 vi.mock('@genfeedai/helpers', async () => {
   const { cn } = await import('@genfeedai/helpers/formatting/cn/cn.util');

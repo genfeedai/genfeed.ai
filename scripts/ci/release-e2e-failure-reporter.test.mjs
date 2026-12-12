@@ -20,6 +20,7 @@ function createGithubMock({
   openIssues = [],
   createNumber = 99,
   labelsApplied = [RELEASE_E2E_FAILURE_LABEL],
+  latestReleaseTag = 'v0.3.19',
 } = {}) {
   const comments = [];
   const created = [];
@@ -35,6 +36,11 @@ function createGithubMock({
       return [];
     },
     rest: {
+      repos: {
+        getLatestRelease: async () => ({
+          data: { tag_name: latestReleaseTag },
+        }),
+      },
       issues: {
         listForRepo: async () => ({ data: openIssues }),
         getLabel: async () => ({ data: { name: RELEASE_E2E_FAILURE_LABEL } }),
@@ -301,7 +307,7 @@ test('release failure step separates repository writes from project credentials'
   assert.doesNotMatch(step, /continue-on-error:/u);
 });
 
-test('resolveReleaseE2eFailure closes all open trackers', async () => {
+test('resolveReleaseE2eFailure closes all open trackers when the latest release is green', async () => {
   const { github, comments, updates } = createGithubMock({
     openIssues: [{ number: 2079 }, { number: 2100 }],
   });
@@ -311,6 +317,7 @@ test('resolveReleaseE2eFailure closes all open trackers', async () => {
     owner: 'genfeedai',
     repo: 'genfeed.ai',
     body: 'green',
+    releaseTag: 'v0.3.19',
     core: { info: () => {}, warning: () => {} },
   });
 
@@ -322,6 +329,39 @@ test('resolveReleaseE2eFailure closes all open trackers', async () => {
   assert.equal(updates[0].state_reason, 'completed');
 });
 
+for (const [name, releaseTag] of [
+  ['an older release', 'v0.3.10'],
+  ['an unresolved tag', undefined],
+]) {
+  test(`resolveReleaseE2eFailure leaves trackers open after a green run of ${name}`, async () => {
+    const { github, comments, updates } = createGithubMock({
+      openIssues: [{ number: 2079 }],
+      latestReleaseTag: 'v0.3.19',
+    });
+
+    const result = await resolveReleaseE2eFailure({
+      github,
+      owner: 'genfeedai',
+      repo: 'genfeed.ai',
+      body: 'green',
+      releaseTag,
+      core: { info: () => {}, warning: () => {} },
+    });
+
+    assert.equal(result.action, 'skipped');
+    assert.deepEqual(result.closed, []);
+    assert.equal(comments.length, 0);
+    assert.equal(updates.length, 0);
+  });
+}
+
+test('the success reporter passes the tested release tag', () => {
+  const step = RELEASE_E2E_WORKFLOW.split(
+    '- name: Close open release-e2e trackers',
+  )[1];
+  assert.match(step, /releaseTag: process\.env\.RELEASE_TAG,/u);
+});
+
 test('resolveReleaseE2eFailure is a noop when nothing is open', async () => {
   const { github, comments, updates } = createGithubMock({ openIssues: [] });
 
@@ -330,6 +370,7 @@ test('resolveReleaseE2eFailure is a noop when nothing is open', async () => {
     owner: 'genfeedai',
     repo: 'genfeed.ai',
     body: 'green',
+    releaseTag: 'v0.3.19',
     core: { info: () => {}, warning: () => {} },
   });
 

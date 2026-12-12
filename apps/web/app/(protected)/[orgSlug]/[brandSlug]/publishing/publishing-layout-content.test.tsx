@@ -284,7 +284,7 @@ describe('PublishingLayoutContent', () => {
     );
     modalCallbacks.newsletter?.('newsletter-1');
     expect(pushMock).toHaveBeenLastCalledWith(
-      '/acme/main/publishing/posts/newsletter-1',
+      '/acme/main/newsletter/issues/newsletter-1',
     );
   });
 

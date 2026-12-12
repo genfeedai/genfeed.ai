@@ -5,7 +5,10 @@
  * dispatcher port — autoevals' own OpenAI client would call a provider URL
  * directly and skip retention policy and the vendor cost ledger. The
  * classifier's tool call becomes a structured `{ reasons, choice }` answer,
- * `reasons` first so the model reasons before it commits.
+ * `reasons` first so the evidence is written before the choice. `reasons` asks
+ * for evidence, not step-by-step reasoning: Claude Sonnet 5.5 declines a
+ * request to write out its reasoning (`reasoning_extraction`) and thinks
+ * internally instead.
  */
 
 import { z } from 'zod';
@@ -40,16 +43,17 @@ import {
 
 export const JUDGE_SCHEMA_NAME = 'content_eval_judge_classification';
 export const CLAIMS_JUDGE_SCHEMA_NAME = 'content_eval_judge_claims';
-const JUDGE_MAX_TOKENS = 1024;
+// Claude judges think before answering, and thinking counts against this.
+const JUDGE_MAX_TOKENS = 4096;
 // Reasons for every claim in one answer.
-const CLAIMS_JUDGE_MAX_TOKENS = 2048;
+const CLAIMS_JUDGE_MAX_TOKENS = 4096;
 const JUDGE_TEMPERATURE = 0;
 
 function cotSuffix(choices: string[]): string {
   return [
     'Answer with `reasons` and `choice`.',
-    'Write `reasons` first, step by step, to be sure your conclusion is correct;',
-    'do not state the answer at the outset.',
+    'In `reasons`, cite the specific parts of the response that decide your',
+    'choice, in two to four short sentences, without stating the choice.',
     `Then set \`choice\` to exactly one of: ${choices.join(', ')}.`,
   ].join(' ');
 }
@@ -100,7 +104,8 @@ function claimsSchema(spec: EvalRubricSpec) {
 
 const CLAIMS_SUFFIX = [
   'Answer with `claims`: one entry per claim, in the order listed, with its',
-  '`claimId`, then `reasons` (write these first, step by step), then `verdict`.',
+  '`claimId`, then `reasons` (the evidence from the response, in one or two',
+  'sentences), then `verdict`.',
 ].join(' ');
 
 /**

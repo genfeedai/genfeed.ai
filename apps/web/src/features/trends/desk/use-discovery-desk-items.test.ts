@@ -38,14 +38,17 @@ vi.mock('./desk-items', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./desk-items')>()),
   toDeskItemFromSourcePost: (post: { id: string }) => ({
     key: `source_post:${post.id}`,
+    raw: { kind: 'source_post', post },
     kind: 'source_post',
   }),
   toDeskItemFromTrend: (item: { id: string }) => ({
     key: `trend:${item.id}`,
+    raw: { kind: 'trend', item },
     kind: 'trend',
   }),
   toDeskItemFromViralVideo: (video: { id: string }) => ({
     key: `viral_video:${video.id}`,
+    raw: { kind: 'viral_video', video },
     kind: 'viral_video',
   }),
 }));
@@ -140,6 +143,7 @@ describe('useDiscoveryDeskItems', () => {
     expect(mockGetViralVideos).toHaveBeenCalledWith({
       brandId: 'brand-1',
       limit: 12,
+      relevance: 'brand',
     });
   });
 

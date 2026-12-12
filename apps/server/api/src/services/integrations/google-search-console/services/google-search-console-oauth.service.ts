@@ -4,7 +4,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { HttpService } from '@nestjs/axios';
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 
 @Traced()
@@ -23,7 +23,19 @@ export class GoogleSearchConsoleOAuthService {
     private readonly loggerService: LoggerService,
   ) {}
 
+  isConfigured() {
+    return Boolean(
+      this.configService.get('GOOGLE_OAUTH_CLIENT_ID') &&
+        this.configService.get('GOOGLE_OAUTH_CLIENT_SECRET') &&
+        this.configService.get('GOOGLE_SEARCH_CONSOLE_REDIRECT_URI'),
+    );
+  }
   generateAuthUrl(state: string): string {
+    if (!this.isConfigured())
+      throw new ServiceUnavailableException(
+        'Search Console OAuth is unavailable.',
+      );
+
     const clientId = this.configService.get('GOOGLE_OAUTH_CLIENT_ID');
     const redirectUri = this.configService.get(
       'GOOGLE_SEARCH_CONSOLE_REDIRECT_URI',
@@ -32,7 +44,6 @@ export class GoogleSearchConsoleOAuthService {
     const params = new URLSearchParams({
       access_type: 'offline',
       client_id: clientId || '',
-      include_granted_scopes: 'true',
       prompt: 'consent',
       redirect_uri: redirectUri || '',
       response_type: 'code',

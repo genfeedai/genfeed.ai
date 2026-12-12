@@ -13,6 +13,7 @@ describe('PublishSweepsProcessor', () => {
   const config = { isDevSchedulersEnabled: true };
   const logger = { debug: vi.fn(), warn: vi.fn() };
   const posts = {
+    deliverFollowUps: vi.fn().mockResolvedValue(undefined),
     prepareUpcomingUploads: vi.fn().mockResolvedValue(undefined),
     publishScheduledPosts: vi.fn().mockResolvedValue(undefined),
   };
@@ -64,6 +65,15 @@ describe('PublishSweepsProcessor', () => {
     } as Job);
 
     expect(posts.prepareUpcomingUploads).toHaveBeenCalledOnce();
+    expect(posts.publishScheduledPosts).not.toHaveBeenCalled();
+  });
+
+  it('runs the follow-up sweep for a posts-follow-ups tick', async () => {
+    await processor.process({
+      name: PLATFORM_SCHEDULED_TASKS.POSTS_FOLLOW_UPS,
+    } as Job);
+
+    expect(posts.deliverFollowUps).toHaveBeenCalledOnce();
     expect(posts.publishScheduledPosts).not.toHaveBeenCalled();
   });
 

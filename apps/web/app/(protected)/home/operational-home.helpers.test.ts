@@ -9,6 +9,9 @@ import { ApiKey } from '@genfeedai/models/auth/api-key.model';
 import { describe, expect, it } from 'vitest';
 import {
   getActivityBadge,
+  summarizeWorkspaceActivity,
+} from '@/features/home/workspace-activity.helpers';
+import {
   getCredentialBadge,
   getVerifiedMcpConnection,
   getVerifiedMcpConnections,
@@ -364,5 +367,39 @@ describe('summarizeCredentialHealth', () => {
       total: 0,
       unknown: 0,
     });
+  });
+});
+
+describe('summarizeWorkspaceActivity', () => {
+  it('folds duplicate completed outcomes by exact tenant and entity while preserving failures and separate objects', () => {
+    const event = (
+      id: string,
+      key: string,
+      brandId = 'brand-1',
+      entityId = 'post-1',
+    ) =>
+      ({
+        id,
+        key,
+        brandId,
+        organizationId: 'org-1',
+        entityId,
+        entityModel: 'post',
+        value: '',
+        createdAt: '2026-12-12T10:00:00Z',
+      }) as IActivity;
+    const result = summarizeWorkspaceActivity([
+      event('publish', 'post-published'),
+      event('complete', 'post-completed'),
+      event('failed', 'post-failed'),
+      event('other-brand', 'post-published', 'brand-2'),
+      event('other-post', 'post-published', 'brand-1', 'post-2'),
+    ]);
+    expect(result.map((item) => item.id)).toEqual([
+      'publish',
+      'failed',
+      'other-brand',
+      'other-post',
+    ]);
   });
 });

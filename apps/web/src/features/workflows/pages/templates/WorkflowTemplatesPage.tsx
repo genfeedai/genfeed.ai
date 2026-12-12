@@ -1,24 +1,19 @@
 'use client';
-import {
-  ButtonSize,
-  ButtonVariant,
-  CardGap,
-  CardPadding,
-} from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
-import CollectionCarouselSection from '@ui/collection/CollectionCarouselSection';
-import CollectionGrid from '@ui/collection/CollectionGrid';
 import CollectionSection from '@ui/collection/CollectionSection';
-import CollectionView from '@ui/collection/CollectionView';
 import SearchField from '@ui/content/search-field/SearchField';
 import Container from '@ui/layout/container/Container';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { Toggle } from '@ui/primitives/toggle';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Suspense, useMemo } from 'react';
 import type { DataSource } from '@/features/workflows/props/workflow-templates-page.props';
+import WorkflowGallery from '../WorkflowGallery';
 import { workflowCollectionHeaderTabs } from '../workflow-library-tabs';
 import { useWorkflowTemplateItems } from './useWorkflowTemplateItems';
 import { useWorkflowTemplatesPage } from './useWorkflowTemplatesPage';
@@ -26,7 +21,6 @@ import { WorkflowTemplateDetailsPanel } from './WorkflowTemplateDetailsPanel';
 import {
   buildCatalogItems,
   buildFeaturedItems,
-  buildShowcaseFeaturedItems,
   buildTypeTiles,
   CATALOG_SOURCES,
   cadenceLabel,
@@ -44,6 +38,8 @@ function WorkflowTemplatesPageContent() {
   const page = useWorkflowTemplatesPage();
   const {
     state,
+    previewOnly,
+    subscriptionHref,
     dispatch,
     href,
     detailsItem,
@@ -69,9 +65,10 @@ function WorkflowTemplatesPageContent() {
   const {
     sourceLabel,
     renderTemplateCard,
-    renderTemplateRow,
+
     detailsInstallAction,
   } = useWorkflowTemplateItems({
+    previewOnly,
     copyingFeaturedWorkflowId,
     installingCanonicalId,
     copyFeaturedWorkflow: page.copyFeaturedWorkflow,
@@ -101,17 +98,15 @@ function WorkflowTemplatesPageContent() {
     [catalogItems, searchQuery, selectedCategory, selectedSource],
   );
 
-  const featuredItems = useMemo(() => {
-    if (featured.length > 0) {
-      return buildFeaturedItems(featured, translate('untitledWorkflow'));
-    }
-    // A failed pin read keeps its own error. Showcase fills the row only
-    // after that read succeeds and returns nothing.
-    if (sourceStatus.featured !== 'ready') {
-      return [];
-    }
-    return buildShowcaseFeaturedItems(templates, href);
-  }, [featured, href, sourceStatus.featured, templates, translate]);
+  const featuredItems = useMemo(
+    () =>
+      buildFeaturedItems(featured, translate('untitledWorkflow'), {
+        category: selectedCategory,
+        searchQuery,
+        source: selectedSource,
+      }),
+    [featured, searchQuery, selectedCategory, selectedSource, translate],
+  );
 
   const typeTiles = useMemo(
     () => buildTypeTiles(catalogItems, translate),
@@ -231,9 +226,37 @@ function WorkflowTemplatesPageContent() {
     !hasLoadFailure &&
     catalogItems.length === 0;
 
+  const selection =
+    previewOnly && templateId
+      ? catalogItems.find(
+          (item) =>
+            item.id === `template-${templateId}` ||
+            item.systemEntry?.canonicalId === templateId,
+        )
+      : undefined;
   return (
     <Container {...catalogChrome}>
-      {!isBootstrapping && actionError ? (
+      {previewOnly ? (
+        <div className="mb-4 flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <p role="status" className="text-sm sm:min-w-56 sm:flex-1">
+            {translate('subscriptionRequired')}
+          </p>
+          {selection ? (
+            <Button
+              variant={ButtonVariant.SECONDARY}
+              size={ButtonSize.SM}
+              onClick={() => setDetailsItem(selection)}
+            >
+              {translate('actions.preview', { name: selection.title })}
+            </Button>
+          ) : null}
+          <Button size={ButtonSize.SM} asChild withWrapper={false}>
+            <Link href={subscriptionHref}>
+              {translate('actions.manageSubscription')}
+            </Link>
+          </Button>
+        </div>
+      ) : !isBootstrapping && actionError && !actionError.subscriptionScope ? (
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <p className="text-sm text-destructive" role="alert">
             {actionError.detail ?? translate(`errors.${actionError.key}`)}
@@ -250,59 +273,66 @@ function WorkflowTemplatesPageContent() {
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-8" data-testid="templates-content">
-        <CollectionCarouselSection
-          gap="md"
+      <div
+        className="flex min-w-0 flex-col gap-4"
+        data-testid="templates-content"
+      >
+        <span
+          className="sr-only"
+          aria-live="polite"
+          aria-atomic="true"
+          data-testid="workflow-template-result-count"
+        >
+          {!isAllLoading && !isFeaturedLoading && !hasLoadFailure
+            ? translate('templateCount', {
+                count: visibleItems.length + featuredItems.length,
+              })
+            : null}
+        </span>
+        {!isBootstrapping && typeTiles.length >= MIN_TYPE_TILES ? (
+          <section
+            aria-label={translate('sections.browseByType')}
+            data-testid="templates-browse-section"
+            className="flex items-center gap-2 overflow-x-auto pb-1"
+          >
+            {categoryOptions.map((option) => {
+              const active = selectedCategory === option.id;
+              return (
+                <Toggle
+                  key={option.id}
+                  size="sm"
+                  className="shrink-0 rounded-lg bg-muted px-3 text-xs data-[state=on]:bg-foreground data-[state=on]:text-background"
+                  aria-label={option.label}
+                  pressed={active}
+                  data-testid={
+                    option.id === 'all'
+                      ? undefined
+                      : 'workflow-template-type-tile'
+                  }
+                  onPressedChange={() =>
+                    dispatch({ type: 'SET_CATEGORY', category: option.id })
+                  }
+                >
+                  {option.label}
+                </Toggle>
+              );
+            })}
+          </section>
+        ) : null}
+        <CollectionSection
           title={translate('sections.featured')}
           itemCount={isFeaturedLoading ? 0 : featuredItems.length}
           error={
-            // Held while a template bootstraps; the page is about to leave.
             !isBootstrapping && sourceStatus.featured === 'error'
               ? renderLoadError(['featured'])
               : undefined
           }
           data-testid="templates-featured-section"
         >
-          {featuredItems.map((item) => (
-            <div key={item.id} className="w-[min(26rem,85%)] shrink-0">
-              {renderTemplateCard(item)}
-            </div>
-          ))}
-        </CollectionCarouselSection>
-
-        <CollectionSection
-          title={translate('sections.browseByType')}
-          itemCount={
-            isBootstrapping ||
-            isAnySourceLoading ||
-            typeTiles.length < MIN_TYPE_TILES
-              ? 0
-              : typeTiles.length
-          }
-          data-testid="templates-browse-section"
-        >
-          <CollectionGrid density="tile" maxColumns={4}>
-            {typeTiles.map((tile) => {
-              const isSelected = tile.id === selectedCategory;
-              return (
-                <Card
-                  key={tile.id}
-                  gap={CardGap.SM}
-                  isPressed={isSelected}
-                  isSelected={isSelected}
-                  label={tile.label}
-                  onClick={() =>
-                    dispatch({ type: 'SET_CATEGORY', category: tile.id })
-                  }
-                  data-testid="workflow-template-type-tile"
-                >
-                  <span className="text-xs text-muted-foreground">
-                    {translate('templateCount', { count: tile.count })}
-                  </span>
-                </Card>
-              );
-            })}
-          </CollectionGrid>
+          <WorkflowGallery
+            items={featuredItems}
+            renderItem={renderTemplateCard}
+          />
         </CollectionSection>
 
         <CollectionSection
@@ -325,10 +355,9 @@ function WorkflowTemplatesPageContent() {
               </Card>
             </div>
           ) : null}
-          <CollectionView
+          <WorkflowGallery
             items={visibleItems}
-            getItemKey={(item) => item.id}
-            renderListItem={renderTemplateRow}
+            renderItem={renderTemplateCard}
             isLoading={isAllLoading}
             emptyState={
               <div className="flex min-h-[240px] flex-col items-center justify-center gap-2 text-center">
@@ -360,7 +389,11 @@ function WorkflowTemplatesPageContent() {
         }
         changeSummary={detailsItem?.changeSummary}
         description={detailsItem?.description ?? ''}
-        href={detailsItem?.href}
+        href={
+          !previewOnly || detailsItem?.systemEntry?.installedWorkflowId
+            ? detailsItem?.href
+            : undefined
+        }
         isInstalling={
           detailsItem?.featuredWorkflowId
             ? detailsItem.featuredWorkflowId === copyingFeaturedWorkflowId
@@ -372,6 +405,7 @@ function WorkflowTemplatesPageContent() {
         preview={
           detailsItem
             ? {
+                previewId: detailsItem.id,
                 edges: detailsItem.edges,
                 exampleOutput: detailsItem.exampleOutput,
                 name: detailsItem.title,

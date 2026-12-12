@@ -26,6 +26,7 @@ interface ConfirmOptions {
 }
 
 interface IngredientActionsOptions {
+  onArchived: (item: IIngredient) => void;
   onConvertToVideo: (ingredient: IIngredient) => void;
   onDeleteIngredient: (ingredient: IIngredient) => void;
   onPublishIngredient: (ingredient: IIngredient) => void;
@@ -356,7 +357,10 @@ describe('useIngredientsActions', () => {
     expect(mockNotificationsService.success).toHaveBeenCalledWith(
       'Ingredient deleted successfully',
     );
-    expect(mockFindAll).toHaveBeenCalledWith(true);
+    const remaining = createIngredient({ id: 'older' });
+    expect(
+      mockSetIngredients.mock.calls[0][0]([createIngredient(), remaining]),
+    ).toEqual([remaining]);
     expectSidebarRefreshWithoutListFetch(refreshEvents);
     window.removeEventListener(LIBRARY_ASSETS_REFRESH_EVENT, recordRefresh);
   });
@@ -420,7 +424,10 @@ describe('useIngredientsActions', () => {
     });
 
     expect(mockNotificationsService.success).toHaveBeenCalledTimes(1);
-    expect(mockFindAll).toHaveBeenCalledWith(true);
+    const remaining = createIngredient({ id: 'older' });
+    expect(
+      mockSetIngredients.mock.calls[0][0]([createIngredient(), remaining]),
+    ).toEqual([remaining]);
   });
 
   it('allows another single delete after the previous attempt finishes', async () => {
@@ -470,7 +477,7 @@ describe('useIngredientsActions', () => {
     ]);
     expect(updated[0].parent).toBe('parent-1');
     expect(updated[1].parent).toBeUndefined();
-    expect(mockFindAll).toHaveBeenCalledWith(true);
+    expect(mockFindAll).not.toHaveBeenCalled();
   });
 
   it('rolls back the parent update on failure', async () => {
@@ -704,7 +711,7 @@ describe('useIngredientsActions', () => {
       prev: IIngredient[],
     ) => IIngredient[];
     expect(optimisticUpdater([createIngredient()])[0].folder).toBe('folder-1');
-    expect(mockFindAll).toHaveBeenCalledWith(true);
+    expect(mockFindAll).not.toHaveBeenCalled();
   });
 
   it('rolls back a failed folder move', async () => {
@@ -951,6 +958,17 @@ describe('useIngredientsActions', () => {
     });
 
     expect(mockFindAll).toHaveBeenCalledWith(true);
+  });
+
+  it('keeps older rows on screen when archiving one asset', () => {
+    renderHook(() => useIngredientsActions(baseProps));
+    const other = createIngredient({ id: 'other' });
+    act(() =>
+      ingredientActionsState.lastOptions?.onArchived(createIngredient()),
+    );
+    expect(
+      mockSetIngredients.mock.calls[0][0]([createIngredient(), other]),
+    ).toEqual([other]);
   });
 
   it('delegates simple handlers to useIngredientActions', async () => {

@@ -1,0 +1,118 @@
+import { filmQuote } from '@api/events/event-film-pricing';
+import { type FilmWithItems, filmRender } from '@api/events/event-film-render';
+import { renderFilmPoster, storySchema } from '@api/events/event-film-story';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
+import {
+  CHRISTMAS_FILM,
+  FILM_TIERS,
+  getEventCurrency,
+} from '@genfeedai/contracts/constants';
+import sharp from 'sharp';
+import { describe, expect, it } from 'vitest';
+
+describe('story film contracts', () => {
+  const film = {
+    names: ['A', 'B', 'C', 'D'],
+    filmType: 'couple',
+    addons: [],
+    tier: 'classic',
+    letter: 'Thank you!',
+  };
+  it('prices extra people on the server and excludes them from subsequent purchases', () => {
+    expect(
+      filmQuote(
+        film,
+        { tier: 'classic', addons: ['book', 'letter'] },
+        getEventCurrency('de'),
+        false,
+      ),
+    ).toEqual({ amountCents: 7450, addons: ['book', 'letter', 'extraPerson'] });
+    expect(
+      filmQuote(film, { tier: 'classic', addons: ['song'] }, 'usd', true)
+        .amountCents,
+    ).toBe(2399);
+    expect(() =>
+      filmQuote(film, { tier: 'classic', addons: ['radio'] }, 'eur', false),
+    ).toThrow();
+    expect(() =>
+      filmQuote(
+        { ...film, filmType: 'kids' },
+        { tier: 'classic', addons: ['letter'] },
+        'eur',
+        false,
+      ),
+    ).toThrow();
+  });
+  it('rejects unusable scripts, including wrong scene count and blank narration', () => {
+    const scene = { imagePrompt: 'snow', narration: 'Snow fell.' };
+    expect(storySchema(1).parse({ scenes: [scene] }).scenes).toEqual([scene]);
+    expect(() => storySchema(2).parse({ scenes: [scene] })).toThrow();
+    expect(() =>
+      storySchema(1).parse({ scenes: [{ ...scene, narration: ' ' }] }),
+    ).toThrow();
+  });
+  it('flattens the watermark and safely typesets buyer text', async () => {
+    const raw = await sharp({
+      create: { width: 300, height: 500, channels: 3, background: 'black' },
+    })
+      .jpeg()
+      .toBuffer();
+    const data = await renderFilmPoster(fakeFilesClient, raw, 'A & B <title>');
+    expect(await sharp(data).metadata()).toMatchObject({
+      width: 900,
+      height: 1600,
+      format: 'jpeg',
+    });
+    const mark = await sharp(data)
+      .extract({ left: 200, top: 650, width: 500, height: 300 })
+      .raw()
+      .toBuffer();
+    expect(mark.some((value) => value > 70)).toBe(true);
+  });
+  it.each(FILM_TIERS)(
+    'renders %s with complete narration, silent clips and a landscape copy',
+    (tier) => {
+      const { scenes, seconds } = CHRISTMAS_FILM.tiers[tier];
+      const items = Array.from({ length: scenes }, (_, position) =>
+        ['speech', 'still', ...(position % 3 === 2 ? ['clip'] : [])].map(
+          (kind) => ({
+            id: `${kind}${position}`,
+            position,
+            kind,
+            storageKey: 'ingredients/videos/stored',
+            durationMs: 3500,
+          }),
+        ),
+      ).flat();
+      const order = {
+        ...film,
+        tier,
+        items: [
+          ...items,
+          {
+            kind: 'music',
+            storageKey: 'ingredients/musics/score',
+            id: 'score',
+          },
+        ],
+      } as unknown as FilmWithItems;
+      for (const tv of [false, true]) {
+        const { snapshot, assetManifest } = filmRender(
+          order,
+          'A & B',
+          'https://cdn.test',
+          tv,
+        );
+        expect(snapshot.settings.width).toBe(tv ? 1920 : 1080);
+        expect(snapshot.totalDurationFrames).toBe(
+          seconds * snapshot.settings.fps,
+        );
+        expect(snapshot.tracks[0].volume).toBe(0);
+        expect(snapshot.tracks[1].clips).toHaveLength(scenes);
+        expect(
+          assetManifest.filter((item) => item.clipId.startsWith('clip')),
+        ).toHaveLength(Math.floor(scenes / 3));
+      }
+    },
+  );
+});

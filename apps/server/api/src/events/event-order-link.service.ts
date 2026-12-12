@@ -44,6 +44,10 @@ export class EventOrderLinkService {
     return `${this.publicUrl()}${prefix}/${slug}${path}`;
   }
 
+  filmUrl(orderId: string, locale: string) {
+    return this.pageUrl('christmas', locale, `/film/${this.tokenFor(orderId)}`);
+  }
+
   photosUrl(slug: EventSlug | string, orderId: string, locale: string): string {
     return this.pageUrl(slug, locale, `/photos/${this.tokenFor(orderId)}`);
   }

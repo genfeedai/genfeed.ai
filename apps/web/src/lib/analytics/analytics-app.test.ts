@@ -21,6 +21,8 @@ describe('resolveAnalyticsApp', () => {
     ['/acme/~/agent', 'agent'],
     ['/acme/default/clipper/abc123', 'clipper'],
     ['/acme/default/publishing/calendar', 'publishing'],
+    ['/acme/default/newsletter/issues/saved-issue', 'newsletter'],
+    ['/acme/~/newsletter/subscribers', 'newsletter'],
     ['/acme/default/library/assets', 'library'],
     ['/acme/default/workspace/overview', 'workspace'],
     ['/admin/customers/organizations', 'admin-customers'],

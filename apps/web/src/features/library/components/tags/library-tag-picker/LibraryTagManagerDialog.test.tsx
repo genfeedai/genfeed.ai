@@ -242,6 +242,8 @@ describe('LibraryTagManagerDialog', () => {
   });
 
   it('asks twice before deleting, then keeps the assets', async () => {
+    const changed = vi.fn();
+    window.addEventListener('library:assets-refresh', changed, { once: true });
     open();
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete tag Launch' }));
@@ -258,6 +260,12 @@ describe('LibraryTagManagerDialog', () => {
       expect(notifications.success).toHaveBeenCalledWith(
         'Deleted “Launch”. Its assets are untouched.',
       ),
+    );
+    await waitFor(() =>
+      expect(changed.mock.calls[0]?.[0].detail).toEqual({
+        isListRefresh: false,
+        change: { kind: 'tagDeleted', tagId: 'tag-brand' },
+      }),
     );
   });
 

@@ -1141,7 +1141,11 @@ describe('ToolRegistryService — approval queue', () => {
       })) as CardResult;
 
       expect(result.isError).toBeFalsy();
-      expect(client.confirmApproval).toHaveBeenCalledWith('apr-1', 'approve');
+      expect(client.confirmApproval).toHaveBeenCalledWith(
+        'apr-1',
+        'approve',
+        [],
+      );
       expect(client.executeAgentTool).toHaveBeenCalledTimes(1);
     });
 

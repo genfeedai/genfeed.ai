@@ -203,6 +203,9 @@ describe('ConfigService (Workers)', () => {
     // part of its validation schema so misconfiguration is visible and the
     // schema is the single source of truth (no silent passthrough).
     const consumedKeys = [
+      'META_CAPI_ACCESS_TOKEN',
+      'META_CAPI_PIXEL_ID',
+      'META_CAPI_TEST_EVENT_CODE',
       'OPENROUTER_API_KEY', // clip analysis/factory workflow actions
       'REPLICATE_KEY', // model-watcher cron + model-discovery service
       'AWS_REGION', // queue metrics and shared AWS clients

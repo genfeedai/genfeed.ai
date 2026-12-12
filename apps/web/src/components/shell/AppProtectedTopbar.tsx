@@ -37,6 +37,7 @@ const TOPBAR_BREADCRUMB_ROOT_LABELS: Record<
   library: APP_DISPLAY_LABELS.library,
   messages: APP_DISPLAY_LABELS.messages,
   motion: APP_DISPLAY_LABELS.motion,
+  newsletter: APP_DISPLAY_LABELS.newsletter,
   playground: APP_DISPLAY_LABELS.playground,
   publishing: APP_DISPLAY_LABELS.publishing,
   discovery: APP_DISPLAY_LABELS.discovery,
@@ -189,13 +190,7 @@ function AppProtectedTopbarContent({
           </div>
           {!isAdminChrome ? <GenerationToasts /> : null}
 
-          {/* Status only: it yields its slot to the agent toggle on phones.
-              A box of its own, so the breadcrumb fit measures its width. */}
-          {!isAdminChrome ? (
-            <span className="hidden sm:inline-flex">
-              <CloudSyncIndicator />
-            </span>
-          ) : null}
+          {!isAdminChrome ? <CloudSyncIndicator /> : null}
 
           {/* The side panel's Notifications, Chat and Context toggles (⌘J opens Chat). */}
           <TopbarPanelToggles isAdminChrome={isAdminChrome} />

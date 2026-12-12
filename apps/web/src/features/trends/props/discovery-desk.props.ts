@@ -47,6 +47,7 @@ export interface DiscoveryDeskItem {
   sourceUrl?: string;
   contentType: 'image' | 'post' | 'tweet' | 'video';
   publishedAt?: string;
+  observedAt?: string;
   metrics: DiscoveryDeskItemMetrics;
   /** Sum of the available metrics. */
   engagement: number;

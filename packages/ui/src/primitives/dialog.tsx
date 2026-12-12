@@ -20,7 +20,8 @@ import { useModalContentGlobalSideEffectCleanup } from '../utils/modal-global-si
  * a page must not stack a second modal on top. Under this provider every
  * dialog renders in place, as a section of the page: same header, body and
  * footer, no portal, overlay or focus trap. The page shows it instead of its
- * own content while it is open.
+ * own content while it is open. `isInline={false}` exempts a subtree whose
+ * dialog has to stay a real modal over the page (Facebook Live).
  */
 const DialogInlineContext = createContext(false);
 
@@ -30,8 +31,23 @@ const InlineDialogContext = createContext<{
   titleId: string;
 } | null>(null);
 
-function DialogInlineProvider({ children }: { children: ReactNode }) {
-  return <DialogInlineContext value>{children}</DialogInlineContext>;
+function DialogInlineProvider({
+  children,
+  isInline = true,
+}: {
+  children: ReactNode;
+  isInline?: boolean;
+}) {
+  return (
+    <DialogInlineContext value={isInline}>
+      {/* A modal inside the exemption closes itself, never an enclosing inline dialog. */}
+      {isInline ? (
+        children
+      ) : (
+        <InlineDialogContext value={null}>{children}</InlineDialogContext>
+      )}
+    </DialogInlineContext>
+  );
 }
 
 function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
@@ -134,6 +150,10 @@ interface DialogContentProps
 
 const DialogSizeContext = createContext<DialogSize>('md');
 
+/** The default close control; each path places it in its top-right corner. */
+const CLOSE_BUTTON_CLASS_NAME =
+  "absolute right-0 top-0 rounded-md p-1 text-muted-foreground after:absolute after:-inset-2 after:content-[''] transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none";
+
 function DialogContent({
   ref,
   className,
@@ -153,6 +173,15 @@ function DialogContent({
         data-testid={(props as { 'data-testid'?: string })['data-testid']}
       >
         {children}
+        {showCloseButton ? (
+          <button
+            className={CLOSE_BUTTON_CLASS_NAME}
+            onClick={inline.close}
+            type="button"
+          >
+            <CloseButtonLabel />
+          </button>
+        ) : null}
       </InlineDialogContent>
     );
   }
@@ -171,12 +200,26 @@ function DialogContent({
   );
 }
 
+/** The icon and screen-reader name both close buttons show. */
+function CloseButtonLabel() {
+  return (
+    <>
+      <X className="size-4" />
+      <span className="sr-only">Close</span>
+    </>
+  );
+}
+
 function InlineDialogContent({
   children,
   ...props
 }: HTMLAttributes<HTMLElement> & { 'data-testid'?: string }) {
   return (
-    <section {...props} className="flex flex-col gap-4" data-dialog-inline="">
+    <section
+      {...props}
+      className="relative flex flex-col gap-4"
+      data-dialog-inline=""
+    >
       {children}
     </section>
   );
@@ -212,9 +255,10 @@ function ModalDialogContent({
         >
           {children}
           {showCloseButton ? (
-            <DialogPrimitive.Close className="absolute right-4 top-4 rounded-md p-1 text-muted-foreground after:absolute after:-inset-2 after:content-[''] transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none">
-              <X className="size-4" />
-              <span className="sr-only">Close</span>
+            <DialogPrimitive.Close
+              className={cn(CLOSE_BUTTON_CLASS_NAME, 'right-4 top-4')}
+            >
+              <CloseButtonLabel />
             </DialogPrimitive.Close>
           ) : null}
         </DialogPrimitive.Content>

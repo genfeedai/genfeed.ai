@@ -334,9 +334,37 @@ describe('article preview analytics boundary', () => {
   });
 });
 
-describe('lead invite analytics boundary', () => {
+describe('private link analytics boundary', () => {
   afterEach(() => {
     window.history.replaceState({}, '', '/');
+  });
+
+  it.each([
+    '/christmas/film/secret-key',
+    '/fr/christmas/photos/secret-key',
+    '/es/christmas/thanks?session_id=secret-key',
+    '/de/christmas/film/secret-key?session_id=secret-session',
+  ])('keeps %s out of current and subsequent events', async (path) => {
+    const client = await loadClient();
+    client.initWebsiteAnalytics();
+    await flushInit();
+    const beforeSend = mocks.posthogInit.mock.calls[0][1].before_send;
+    window.history.replaceState({}, '', path);
+    expect(beforeSend({ event: '$autocapture', properties: {} })).toBeNull();
+    window.history.replaceState({}, '', '/christmas');
+    expect(
+      beforeSend({ event: '$pageleave', properties: { $current_url: path } }),
+    ).toBeNull();
+    const result = beforeSend({
+      event: '$pageview',
+      properties: {
+        $current_url: 'https://genfeed.ai/christmas',
+        $referrer: `https://genfeed.ai${path}`,
+        nested: [encodeURIComponent(path)],
+      },
+    });
+    expect(result.properties.$current_url).toBe('https://genfeed.ai/christmas');
+    expect(JSON.stringify(result)).not.toContain('secret-');
   });
 
   it('drops events on an invite page and strips invite links from later events', async () => {

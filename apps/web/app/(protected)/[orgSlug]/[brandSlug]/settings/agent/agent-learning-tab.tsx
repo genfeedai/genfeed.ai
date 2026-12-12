@@ -307,7 +307,7 @@ function LearningStatus({
       ) : null}
       {!isReady ? (
         <p>{translate('scopeUnavailable')}</p>
-      ) : isLoading ? (
+      ) : isLoading && accounts === null ? (
         <p role="status">{translate('loading')}</p>
       ) : hasReadError ? (
         <div>
@@ -349,7 +349,7 @@ function LearningStatus({
               account.scopes.map((cell) => (
                 <section
                   key={cell.scopeKey}
-                  className="grid gap-2 rounded border p-3"
+                  className="grid gap-2 border-t border-border pt-3"
                 >
                   <h4>{translate('scopedEvidence')}</h4>
                   <dl className="grid gap-2">

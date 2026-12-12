@@ -45,6 +45,7 @@ vi.mock('@services/core/logger.service', () => ({
 vi.mock('@/features/studio/playground/utils/studio-playground-asset', () => ({
   toStudioPlaygroundJob: (asset: Ingredient) => ({
     id: asset.id,
+    ingredient: asset,
     createdAt: 1,
   }),
 }));
@@ -82,6 +83,24 @@ describe('Studio history recovery with the real bounded loader', () => {
     mocks.identity.orgId = 'org-a';
     mocks.organizationId = 'org-a';
     mocks.apiEndpoint = 'https://api.example.test';
+  });
+
+  it('applies persisted edits and deletions only to matching gallery jobs', async () => {
+    queueCategoryPages(['saved', 'other']);
+    const { result } = renderHook(() => useStudioPlaygroundGallery(scope), {
+      wrapper: queryClientWrapper(),
+    });
+    await waitFor(() => expect(result.current.storedJobs).toHaveLength(2));
+    const other = result.current.storedJobs[1];
+    await act(async () =>
+      result.current.updateAsset('saved', { isFavorite: true }),
+    );
+    await waitFor(() =>
+      expect(result.current.storedJobs[0].ingredient?.isFavorite).toBe(true),
+    );
+    await act(async () => result.current.updateAsset('saved', null));
+    await waitFor(() => expect(result.current.storedJobs).toEqual([other]));
+    expect(result.current.storedJobs[0]).toBe(other);
   });
 
   it('loads a complete snapshot and supports a successful empty result', async () => {

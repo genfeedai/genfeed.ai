@@ -10,6 +10,9 @@ import { Injectable } from '@nestjs/common';
 import Joi from 'joi';
 
 interface WorkersEnvConfig extends IEnvConfig {
+  META_CAPI_ACCESS_TOKEN?: string;
+  META_CAPI_PIXEL_ID?: string;
+  META_CAPI_TEST_EVENT_CODE?: string;
   GF_DEV_ENABLE_SCHEDULERS?: 'true' | 'false';
   QUEUE_HEALTH_ALERT_THROTTLE_MINUTES?: number;
   QUEUE_HEALTH_ALERT_WEBHOOK_URL?: string;
@@ -31,6 +34,13 @@ export class ConfigService extends createServiceConfig<WorkersEnvConfig>({
     microservicesSchema,
   ],
   extend: {
+    META_CAPI_ACCESS_TOKEN: Joi.string().trim().optional().allow(''),
+    META_CAPI_PIXEL_ID: Joi.string()
+      .trim()
+      .pattern(/^\d+$/)
+      .optional()
+      .allow(''),
+    META_CAPI_TEST_EVENT_CODE: Joi.string().trim().optional().allow(''),
     GF_DEV_ENABLE_SCHEDULERS: Joi.string()
       .valid('true', 'false')
       .optional()

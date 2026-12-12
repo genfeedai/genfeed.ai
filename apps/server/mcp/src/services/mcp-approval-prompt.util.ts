@@ -6,6 +6,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { McpApprovalAnswer } from '@mcp/shared/interfaces/approval.interface';
+import { SCHEDULE_REVIEW_DIGEST_META_KEY } from '@mcp/ui/card-approval-proof';
 import {
   CLIENT_CAPABILITIES_META_KEY,
   createRequestStateCodec,
@@ -31,6 +32,11 @@ const APPROVAL_PROMPT_TTL_SECONDS = 600;
 
 export interface ApprovalPromptState {
   approvalId: string;
+  /**
+   * Digest of the posts a scheduling review showed (#13003): an approve given
+   * in the prompt runs only while the posts still read the same.
+   */
+  reviewDigest?: string;
   toolName: string;
 }
 
@@ -85,7 +91,8 @@ function isApprovalPromptState(value: unknown): value is ApprovalPromptState {
     isRecord(value) &&
     typeof value.approvalId === 'string' &&
     value.approvalId.length > 0 &&
-    typeof value.toolName === 'string'
+    typeof value.toolName === 'string' &&
+    (value.reviewDigest === undefined || typeof value.reviewDigest === 'string')
   );
 }
 
@@ -111,7 +118,11 @@ export function readApprovalPromptRound(
         ? 'approve'
         : 'decline';
   return {
-    answer: { approvalId: state.approvalId, decision },
+    answer: {
+      approvalId: state.approvalId,
+      decision,
+      ...(state.reviewDigest ? { reviewDigest: state.reviewDigest } : {}),
+    },
     wasPrompted: true,
   };
 }
@@ -123,6 +134,8 @@ interface PendingApproval {
   estimatedCredits?: number;
   /** The price range, when the cost cannot be estimated up front. */
   pricingSummary?: string;
+  /** Digest of the posts a scheduling review showed (#13003). */
+  reviewDigest?: string;
   toolName: string;
 }
 
@@ -147,7 +160,13 @@ function readPendingApproval(result: unknown): PendingApproval | null {
   ) {
     return null;
   }
+  const reviewDigest = isRecord(result._meta)
+    ? result._meta[SCHEDULE_REVIEW_DIGEST_META_KEY]
+    : undefined;
   return {
+    ...(typeof reviewDigest === 'string' && reviewDigest
+      ? { reviewDigest }
+      : {}),
     approvalId: content.approvalId,
     ...(isBatchPending(content.batch) ? { batch: content.batch } : {}),
     ...(typeof content.estimatedCredits === 'number'
@@ -380,7 +399,11 @@ export async function promptForApproval(
     // The called name, which the retry repeats; the approval may record the
     // execution name a catalog call maps to.
     requestState: await codec.mint(
-      { approvalId: pending.approvalId, toolName: call.toolName },
+      {
+        approvalId: pending.approvalId,
+        ...(pending.reviewDigest ? { reviewDigest: pending.reviewDigest } : {}),
+        toolName: call.toolName,
+      },
       ctx,
     ),
   });

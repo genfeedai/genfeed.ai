@@ -1,0 +1,19 @@
+{
+  "key": "story-film-scenes-two-adults",
+  "label": "Two adults story arc",
+  "type": "video",
+  "description": "Six story beats to distribute across the selected film length.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/story-film-scenes-two-adults.webp",
+  "prompt": "Distribute these six beats in order across the full scene count. Allow more space for the turning point in a longer film. Introduce the two adults through the relationship they named. Keep the bond platonic unless they say otherwise. Place them at the start of their shared story with a distinctive object. Revisit their favourite day through a sound or familiar gesture. Let one person quietly help the other, then switch their roles. Bring their tradition into the place that feels like home. End on the same object and one specific reason for gratitude.",
+  "values": {
+    "filmType": "two-adults",
+    "beats": [
+      "Introduce the two adults through the relationship they named. Keep the bond platonic unless they say otherwise.",
+      "Place them at the start of their shared story with a distinctive object.",
+      "Revisit their favourite day through a sound or familiar gesture.",
+      "Let one person quietly help the other, then switch their roles.",
+      "Bring their tradition into the place that feels like home.",
+      "End on the same object and one specific reason for gratitude."
+    ]
+  }
+}

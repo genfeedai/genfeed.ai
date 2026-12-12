@@ -18,7 +18,8 @@ beforeAll(async () => {
         ),
       ),
       judgeRegistryKeys: ['anthropic/claude-haiku-5-5'],
-      maxCredits: 50,
+      // Judge calls reserve 4,096 output tokens each, so 50 credits ran out.
+      maxCredits: 200,
       models: ['google/gemini-3.5-flash-lite', 'openai/gpt-6.1-terra'],
       now: new Date('2026-09-26T12:00:00Z'),
       runId: 'comparison-fixture',

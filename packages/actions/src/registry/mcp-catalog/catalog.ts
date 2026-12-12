@@ -37,12 +37,13 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'upload_media',
     description:
-      'Upload and organize Library media for the selected brand. request reserves a pending asset and returns uploadUrl, assetId, method and constraints. PUT sends bytes with returned headers; POST_JSON sends localUpload with base64 bytes in localUpload.source.data. Then complete finalizes the upload and returns assetId and any hosted URL; complete with publicImage true also returns a permanent publicUrl for an image that an article uses as its cover or inline image. Uploading does not attach media to anything; publicImage makes that one image publicly readable. rename, move, tag, trash and restore change up to 50 assets from get_assets per call; folders, new_folder, rename_folder and delete_folder keep the Library folders. trash and delete_folder wait for approval in the Genfeed review inbox; repeat the same call once it is approved. Ids outside your organization or brand fail and are never changed. Read back with get_assets (folderId, sort, q). To delete an asset from every post at once use control_release(action=remove_asset).',
+      'Upload and organize Library media for the selected brand. request reserves a pending asset and returns uploadUrl, assetId, method and constraints. PUT sends bytes with returned headers; POST_JSON sends localUpload with base64 bytes in localUpload.source.data. Then complete finalizes the upload and returns assetId and any hosted URL; complete with publicImage true also returns a permanent publicUrl for an image that an article uses as its cover or inline image. Uploading does not attach media to anything; publicImage makes that one image publicly readable. make_character saves a completed Library image of the brand (a character sheet or photo) as a character with a handle and label, free; read it back with get_assets type character. rename, move (into a folder), tag, trash and restore change up to 50 assets from get_assets per call; folders, new_folder, rename_folder and delete_folder keep the Library folders. trash and delete_folder wait for approval in the Genfeed review inbox; repeat the same call once it is approved. Ids outside your organization or brand fail and are never changed. Read back with get_assets (folderId, sort, q). To delete an asset from every post at once use control_release(action=remove_asset); to move assets to another brand use control_release(action=move_assets).',
     operations: [
       { action: 'request', executes: 'request_media_upload' },
       { action: 'complete', executes: 'complete_media_upload' },
+      { action: 'make_character', executes: 'save_character' },
       { action: 'rename', executes: 'rename_assets' },
-      { action: 'move', executes: 'move_assets' },
+      { action: 'move', executes: 'move_assets_to_folder' },
       { action: 'tag', executes: 'tag_assets' },
       { action: 'trash', executes: 'trash_assets' },
       { action: 'restore', executes: 'restore_assets' },
@@ -55,7 +56,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_insights',
     description:
-      'Read performance: overview analytics, content and video analytics, LinkedIn analytics, performance analysis, trending topics and what worked for the brand. Read-only.',
+      'Read performance: overview (metric organic_search for Google Search Console queries, pages, audits and article briefs), content and video analytics, LinkedIn analytics, performance analysis, trending topics and what worked for the brand. Read-only.',
     claudeActions: [
       'overview',
       'content',
@@ -329,23 +330,25 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'schedule_release',
     description:
-      'Create or update a multi-channel release from prepared text and media. Run check_channel(action=validate) for each channel first. create takes input={release:{...}} for one release or input={releases:[...]} for a batch, never the release fields at the top of input, and saves a draft by default; a scheduled status or date requests future or recurring publishing. When the release is made from a draft you saved earlier with save_post, pass the id of that draft as release.draftPostId: the draft is retired and replaced by the release, so no second copy is left in the library. Without it the draft stays. update changes content, media, recurrence, timing or one target. Scheduling or changing a release never waits in the web approvals queue: the first call changes nothing and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true in the input. Drafts need no confirmation.',
+      'Create or update a multi-channel release from prepared text and media. Run check_channel(action=validate) for each channel first. create takes input={release:{...}} for one release or input={releases:[...]} for a batch, never the release fields at the top of input, and saves a draft by default; a scheduled status or date requests future or recurring publishing. When the release is made from a draft you saved earlier with save_post, pass the id of that draft as release.draftPostId: the draft is retired and replaced by the release, so no second copy is left in the library. Without it the draft stays. update changes content, media, recurrence, timing or one target. Scheduling or changing a release never waits in the web approvals queue: the first call changes nothing and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true in the input. Drafts need no confirmation. follow_up manages delayed quotes, reposts, reshares and Story promotions. List and review the plan before approving with its reviewFingerprint and confirmed true.',
     claudeActions: ['create', 'update'],
     operations: [
       { action: 'create', executes: 'create_scheduled_release' },
       { action: 'update', executes: 'update_scheduled_release' },
+      { action: 'follow_up', executes: 'manage_post_follow_up' },
     ],
   },
   {
     name: 'control_release',
     description:
-      'Control a release. control requests cancel, reopen (undo a cancel on the same release), pause, resume or publish-now of a scheduled release; publish publishes an owned, reviewed article publicly; remove_post deletes a post from Genfeed, a published one included, with deleteMedia the Library media only it uses, and with deleteOnPlatform the copy on its network first (X and Mastodon only, refused elsewhere; without it the network copy stays live); remove_asset deletes one Library asset by assetId from every post that uses it. Review first with get_content, and check_channel(action=validate) before publish-now. publish-now, resume, publish, remove_post and remove_asset change nothing on the first call: show the person what returns, and after they agree in this conversation repeat it with confirmed true in the input. cancel and pause need no confirmation. After a delete read back with get_content(action=posts) and get_assets.',
+      'Control a release. control requests cancel, reopen (undo a cancel on the same release), pause, resume or publish-now of a scheduled release; publish publishes an owned, reviewed article publicly; remove_post deletes a post from Genfeed, a published one included, with deleteMedia the Library media only it uses, and with deleteOnPlatform the copy on its network first (X and Mastodon only, refused elsewhere; without it the network copy stays live); remove_asset deletes one Library asset by assetId from every post that uses it; move_assets moves up to 100 Library assets by assetIds to targetBrandId, which may be a brand of another organization the person belongs to. Review first with get_content, and check_channel(action=validate) before publish-now. publish-now, resume, publish, remove_post, remove_asset and move_assets change nothing on the first call: show the person what returns, and after they agree in this conversation repeat it with confirmed true in the input. cancel and pause need no confirmation. After a delete or a move read back with get_content(action=posts) and get_assets.',
     claudeActions: ['control', 'publish'],
     operations: [
       { action: 'control', executes: 'control_scheduled_release' },
       { action: 'publish', executes: 'publish_article' },
       { action: 'remove_post', executes: 'delete_post' },
       { action: 'remove_asset', executes: 'delete_asset' },
+      { action: 'move_assets', executes: 'move_library_assets' },
     ],
   },
   {

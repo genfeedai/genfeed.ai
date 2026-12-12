@@ -1,4 +1,4 @@
-const WORKFLOW_RESERVED_SEGMENTS = new Set(['library']);
+const WORKFLOW_RESERVED_SEGMENTS = new Set(['library', 'templates']);
 
 export interface WorkflowSurfaceRouteSelection {
   readonly executionId: string | null;

@@ -1,0 +1,101 @@
+{
+  "key": "story-film-motion",
+  "label": "Story Film Motion",
+  "category": "generation",
+  "description": "Animate one approved illustration with its motion cue. Keep the shot silent for the narrator.",
+  "icon": "video",
+  "inputVariables": [
+    {
+      "key": "scene",
+      "label": "Approved scene with imageUrl and motionPrompt",
+      "type": "json",
+      "required": true
+    },
+    {
+      "key": "brandId",
+      "label": "Brand",
+      "type": "text",
+      "required": true
+    }
+  ],
+  "nodes": [
+    {
+      "id": "scene",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Approved scene with imageUrl and motionPrompt",
+        "config": {
+          "inputName": "scene",
+          "inputType": "json",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "animate",
+      "type": "genfeedAction",
+      "position": {
+        "x": 350,
+        "y": 0
+      },
+      "data": {
+        "label": "Animate the key moment",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4-flash",
+            "duration": 7,
+            "resolution": "720p",
+            "aspectRatio": "9:16",
+            "generate_audio": false
+          }
+        },
+        "inputVariableKeys": [
+          "brandId"
+        ]
+      }
+    },
+    {
+      "id": "output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 710,
+        "y": 0
+      },
+      "data": {
+        "label": "Collect videoUrl",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {}
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "scene-imageUrl-animate-image",
+      "source": "scene",
+      "sourceHandle": "imageUrl",
+      "target": "animate",
+      "targetHandle": "image"
+    },
+    {
+      "id": "scene-motionPrompt-animate-prompt",
+      "source": "scene",
+      "sourceHandle": "motionPrompt",
+      "target": "animate",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "animate-videoUrl-output-videoUrl",
+      "source": "animate",
+      "sourceHandle": "videoUrl",
+      "target": "output",
+      "targetHandle": "videoUrl"
+    }
+  ]
+}

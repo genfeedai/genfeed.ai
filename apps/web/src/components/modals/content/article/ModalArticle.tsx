@@ -38,6 +38,7 @@ import PromptEditor from '@ui/prompt-editor/PromptEditor';
 import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import OrganicSearchPanel from '@/features/analytics/organic-search/OrganicSearchPanel';
 import { useFocusFirstInput } from '@/hooks/ui/use-focus-first-input/use-focus-first-input';
 import { useFormSubmitWithState } from '@/hooks/utils/use-form-submit/use-form-submit';
 
@@ -148,7 +149,7 @@ export default function ModalArticle({
         // AI generation mode
         const generatedArticles = await service.generateArticles({
           category: ArticleCategory.POST,
-          count: parseInt(formData.count!, 10),
+          count: parseInt(formData.count ?? '', 10),
           prompt: formData.prompt?.trim() ?? '',
         });
 
@@ -170,8 +171,8 @@ export default function ModalArticle({
       } else {
         // Manual creation mode
         const result: Article = await service.post({
-          content: formData.content!,
-          label: formData.label!,
+          content: formData.content ?? '',
+          label: formData.label ?? '',
           slug: formData.label
             ?.toLowerCase()
             .replace(WHITESPACE_RUNS_PATTERN, '-'), // Simple slug generation
@@ -241,6 +242,22 @@ export default function ModalArticle({
 
   return (
     <Modal id={ModalEnum.ARTICLE} title={translate('createNewArticle')}>
+      {useAI ? (
+        <OrganicSearchPanel
+          onBrief={(brief) =>
+            form.setValue(
+              'prompt',
+              [form.getValues('prompt')?.trim(), brief]
+                .filter(Boolean)
+                .join('\n\n'),
+              {
+                shouldValidate: true,
+                shouldDirty: true,
+              },
+            )
+          }
+        />
+      ) : null}
       <Form ref={formRef} onSubmit={onSubmit}>
         {hasFormErrors(form.formState.errors) && (
           <Alert variant="destructive">

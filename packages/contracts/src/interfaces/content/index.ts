@@ -33,6 +33,7 @@ export * from './mood-board.interface';
 export * from './newsletter-module.interface';
 export * from './persona.interface';
 export * from './post.interface';
+export * from './post-follow-up.interface';
 export * from './post-platform-edit.interface';
 export * from './post-quick-action.interface';
 export * from './post-removal.interface';

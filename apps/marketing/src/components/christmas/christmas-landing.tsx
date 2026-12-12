@@ -4,11 +4,17 @@ import {
   CardPadding,
   CardVariant,
 } from '@genfeedai/contracts';
-import type { EventPageConfig } from '@genfeedai/contracts/constants';
+import type {
+  EventPageConfig,
+  FilmRecipient,
+} from '@genfeedai/contracts/constants';
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import PublicShell from '@ui/shell/PublicShell';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
+import SectionHeader from '@web-components/marketing/SectionHeader';
 import LandingTopbar from '@web-components/shell/topbars/LandingTopbar';
 import { countLabel, fillCopy } from '@website-src/i18n/copy/christmas';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
@@ -34,8 +40,10 @@ import {
 import ChristmasLegalLinks from './christmas-legal-links';
 import ChristmasPageViewed from './christmas-page-viewed';
 import ChristmasTile from './christmas-tile';
+import { FilmClose, FilmHero, FilmOffer } from './film-landing';
 
 export interface ChristmasLandingProps {
+  recipient?: FilmRecipient;
   config: EventPageConfig;
   copy: ChristmasCopy;
   /**
@@ -55,14 +63,17 @@ const BAND_GRADIENT =
 
 const SECTION = 'container mx-auto px-6 pb-16 md:pb-24';
 
+const GOLD =
+  'text-[#f4b942]'; /* design-system-allow-content-color -- Christmas gold */
+
 /**
- * /christmas: one photo in, Christmas looks out. Mobile first, one call to
- * action repeated, and every section that is not the flow points a visitor
- * toward Genfeed itself.
+ * /christmas: the personalized film leads, the photo packs follow as the
+ * smaller gift. Mobile first, each offer's call to action repeated.
  */
 export default function ChristmasLanding({
   config,
   copy,
+  recipient,
   isStandalone = false,
   locale,
 }: ChristmasLandingProps): React.ReactElement {
@@ -91,25 +102,28 @@ export default function ChristmasLanding({
       <div className="relative isolate overflow-hidden">
         <ChristmasBackdrop />
         <ChristmasLights className="absolute inset-x-0 top-0" />
-        <section
-          className={`container mx-auto flex flex-col gap-10 px-6 pb-16 md:flex-row md:items-center md:gap-14 md:pb-24 ${
-            // The standalone bar floats over the hero, so the hero clears it.
-            isStandalone ? 'pt-32 md:pt-28' : 'pt-12 md:pt-16'
-          }`}
-        >
-          <div className="min-w-0 md:flex-1">
-            <p
-              className="text-xs font-semibold uppercase tracking-label text-[#f4b942]" /* design-system-allow-content-color -- Christmas gold */
-            >
+        <FilmHero
+          isStandalone={isStandalone}
+          locale={locale}
+          recipient={recipient}
+        />
+      </div>
+
+      <FilmOffer locale={locale} recipient={recipient} />
+
+      <div className="border-y border-border bg-card/40">
+        <section className="container mx-auto grid items-center gap-10 px-6 py-16 md:grid-cols-2 md:gap-14 md:py-24">
+          <div className="min-w-0">
+            <Text as="p" className={GOLD} variant="eyebrow">
               {copy.hero.kicker}
-            </p>
-            <h1 className="mt-3 text-5xl font-semibold leading-none tracking-tight sm:text-6xl md:text-7xl">
+            </Text>
+            <Heading as="h2" className="mt-4" size="section">
               {copy.hero.title}
-            </h1>
-            <p className="mt-5 max-w-md text-lg text-foreground/70">
+            </Heading>
+            <Text as="p" className="mt-5 max-w-md" variant="lede">
               {copy.hero.lead}
-            </p>
-            <div className="mt-7 flex flex-col items-start gap-3">
+            </Text>
+            <div className="mt-8 flex flex-col gap-3 sm:items-start">
               <OpenChristmasFlowButton
                 className="w-full sm:w-auto"
                 data-landing-hero-cta
@@ -117,14 +131,14 @@ export default function ChristmasLanding({
               >
                 {copy.hero.cta}
               </OpenChristmasFlowButton>
-              <p className="text-sm text-foreground/70">
+              <Text as="p" color="subtle-70" size="sm">
                 {fillCopy(copy.hero.priceNote, {
                   price: packPrice(config, 1, locale),
                 })}
-              </p>
+              </Text>
             </div>
           </div>
-          <div className="grid min-w-0 grid-cols-2 gap-2.5 md:flex-1">
+          <div className="grid min-w-0 grid-cols-2 gap-2.5">
             <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-card">
               <ChristmasTile coverUrl={BEFORE_PHOTO_URL} />
               <Badge
@@ -147,109 +161,120 @@ export default function ChristmasLanding({
             ))}
           </div>
         </section>
+
+        <section className={SECTION}>
+          <SectionHeader
+            className="mb-10 md:mb-14"
+            description={copy.looks.sub}
+            title={copy.looks.title}
+          />
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {config.looks.map((look) => {
+              const text = lookText(copy, look);
+              return (
+                <li key={look.key}>
+                  <ChristmasLookTile
+                    coverUrl={look.coverUrl}
+                    label={text.label}
+                    lookKey={look.key}
+                  />
+                  <Text as="p" className="mt-2" size="sm" weight="medium">
+                    {text.label}
+                  </Text>
+                  <Text as="p" color="muted" size="xs">
+                    {text.description}
+                  </Text>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section className="container mx-auto grid gap-12 px-6 pb-16 md:pb-24 lg:grid-cols-2 lg:gap-16">
+          <div className="min-w-0">
+            <Heading as="h2" size="3xl">
+              {copy.how.title}
+            </Heading>
+            <ol className="mt-8 space-y-6">
+              {copy.how.steps.map((step, index) => (
+                <li className="flex gap-4" key={step.title}>
+                  <span
+                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#c8102e] text-sm font-semibold text-white" /* design-system-allow-content-color -- Christmas red */
+                  >
+                    {index + 1}
+                  </span>
+                  <div>
+                    <Heading as="h3" size="lg">
+                      {step.title}
+                    </Heading>
+                    <Text as="p" className="mt-1" color="muted">
+                      {step.body}
+                    </Text>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="min-w-0">
+            <Heading as="h2" size="3xl">
+              {copy.pricing.title}
+            </Heading>
+            <ul className="mt-8 grid grid-cols-3 gap-2 sm:gap-3">
+              {packsFor(config, locale).map((pack) => {
+                const isPopular = pack.photos === MOST_POPULAR_PACK_PHOTOS;
+                return (
+                  <Card
+                    as="li"
+                    isSelected={isPopular}
+                    key={pack.photos}
+                    padding={CardPadding.MD}
+                    variant={CardVariant.BORDERED}
+                  >
+                    <p className="text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">
+                      {formatPrice(pack.cents, locale)}
+                    </p>
+                    <Text as="p" className="mt-1" color="muted" size="sm">
+                      {photos(pack.photos)}
+                    </Text>
+                    {isPopular ? (
+                      <Badge
+                        casing="normal"
+                        className="mt-2"
+                        shape="pill"
+                        size="sm"
+                        variant="inverse"
+                      >
+                        {copy.looksStep.popular}
+                      </Badge>
+                    ) : null}
+                  </Card>
+                );
+              })}
+            </ul>
+            <Text as="p" className="mt-4" color="subtle-70" size="sm">
+              {copy.pricing.note}
+            </Text>
+          </div>
+        </section>
       </div>
 
-      <section className={SECTION}>
-        <h2 className="text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
-          {copy.looks.title}
-        </h2>
-        <p className="mt-2 text-base text-foreground/70">{copy.looks.sub}</p>
-        <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {config.looks.map((look) => {
-            const text = lookText(copy, look);
-            return (
-              <li key={look.key}>
-                <ChristmasLookTile
-                  coverUrl={look.coverUrl}
-                  label={text.label}
-                  lookKey={look.key}
-                />
-                <p className="mt-2 text-sm font-semibold">{text.label}</p>
-                <p className="text-xs text-foreground/60">{text.description}</p>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section className={SECTION}>
-        <h2 className="text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
-          {copy.how.title}
-        </h2>
-        <ol className="mt-6 grid gap-3 md:grid-cols-3">
-          {copy.how.steps.map((step, index) => (
-            <Card
-              as="li"
-              key={step.title}
-              padding={CardPadding.XL}
-              variant={CardVariant.BORDERED}
-            >
-              <span
-                className="flex size-9 items-center justify-center rounded-full bg-[#c8102e] text-sm font-semibold text-white" /* design-system-allow-content-color -- Christmas red */
-              >
-                {index + 1}
-              </span>
-              <h3 className="mt-4 text-xl font-semibold">{step.title}</h3>
-              <p className="mt-1.5 text-foreground/70">{step.body}</p>
-            </Card>
-          ))}
-        </ol>
-      </section>
-
-      <section className={SECTION}>
-        <h2 className="text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
-          {copy.pricing.title}
-        </h2>
-        <ul className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
-          {packsFor(config, locale).map((pack) => {
-            const isPopular = pack.photos === MOST_POPULAR_PACK_PHOTOS;
-            return (
-              <Card
-                as="li"
-                isSelected={isPopular}
-                key={pack.photos}
-                padding={CardPadding.MD}
-                variant={CardVariant.BORDERED}
-              >
-                <p className="text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
-                  {formatPrice(pack.cents, locale)}
-                </p>
-                <p className="mt-1 text-sm text-foreground/70">
-                  {photos(pack.photos)}
-                </p>
-                {isPopular ? (
-                  <Badge
-                    casing="normal"
-                    className="mt-2"
-                    shape="pill"
-                    size="sm"
-                    variant="overlay"
-                  >
-                    {copy.looksStep.popular}
-                  </Badge>
-                ) : null}
-              </Card>
-            );
-          })}
-        </ul>
-        <p className="mt-4 text-sm text-foreground/70">{copy.pricing.note}</p>
-      </section>
+      <FilmClose locale={locale} recipient={recipient} />
 
       <section className="container mx-auto px-6 pb-16">
         <div
-          className="rounded-3xl bg-cover bg-center px-6 py-12 text-center text-white md:py-16" /* design-system-allow-content-color -- Christmas campaign band */
+          className="rounded-3xl bg-cover bg-center px-6 py-12 text-center text-white md:py-20" /* design-system-allow-content-color -- Christmas campaign band */
           style={{
             // The photo sits over the red and gold gradient, which stays while it loads.
             backgroundImage: `url(${BAND_BACKGROUND_URL}), ${BAND_GRADIENT}`,
           }}
         >
-          <p className="text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
+          <p className="font-serif text-3xl leading-tight tracking-tight sm:text-5xl">
             {copy.band.titleLines[0]}
             <br />
             {copy.band.titleLines[1]}
           </p>
           <OpenChristmasFlowButton
-            className="mt-6 w-full bg-white text-black hover:bg-white/90 sm:w-auto" /* design-system-allow-content-color -- Christmas campaign band */
+            className="mt-8 w-full bg-white text-black hover:bg-white/90 sm:w-auto" /* design-system-allow-content-color -- Christmas campaign band */
             size={ButtonSize.PUBLIC}
           >
             {copy.band.cta}
@@ -265,7 +290,7 @@ export default function ChristmasLanding({
         >
           {copy.footer.resend}
         </OpenChristmasResendButton>
-        <p className="flex items-center gap-1.5 text-xs text-foreground/50">
+        <div className="flex items-center gap-1.5 text-xs text-foreground/50">
           {copy.genfeed.kicker}
           <ChristmasDiscoverLink
             size={ButtonSize.INLINE}
@@ -275,7 +300,7 @@ export default function ChristmasLanding({
           >
             {copy.genfeed.cta}
           </ChristmasDiscoverLink>
-        </p>
+        </div>
         <ChristmasLegalLinks copy={copy} />
       </footer>
     </>

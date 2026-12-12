@@ -80,6 +80,10 @@ vi.mock('./release-engagement-rules', () => ({
   default: () => <div>Automation</div>,
 }));
 
+vi.mock('./release-post-follow-ups', () => ({
+  default: () => <div>Follow-ups</div>,
+}));
+
 vi.mock('@/components/previews/TargetPreview', () => ({
   default: ({ target }: { target: IChannelTarget }) => (
     <div data-testid="target-preview">{target.id}</div>

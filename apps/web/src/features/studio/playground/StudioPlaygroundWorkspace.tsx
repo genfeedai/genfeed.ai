@@ -233,7 +233,7 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     models.find((model) => model.key === settings.modelKey)?.key ??
       models.find((model) => model.isDefault)?.key,
   );
-  const { galleryError, isLoadingGallery, refresh, storedJobs } =
+  const { galleryError, isLoadingGallery, refresh, storedJobs, updateAsset } =
     useStudioPlaygroundGallery({
       brandId,
       filter: 'all',
@@ -321,14 +321,12 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     recoveredJobs,
     resultSort,
     resultType,
-    search,
     selectedJob,
     selectedJobId,
     selectedParentJob,
     selectedRunJobs,
     setResultSort,
     setResultType,
-    setSearch,
     setSelectedJobId,
     showEmptyState,
     visibleJobs,
@@ -355,6 +353,7 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     transformActions,
     transformConfirmation,
   } = useStudioAssetActions({
+    updateAsset,
     brandId,
     crunRestoreScope,
     failedRecovery,
@@ -666,15 +665,15 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
         refresh={refresh}
         resultSort={resultSort}
         resultType={resultType}
-        search={search}
         setResultSort={setResultSort}
         setResultType={setResultType}
-        setSearch={setSearch}
       />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
           <StudioPlaygroundGallery
+            clearFilters={clearFilters}
+            resultType={resultType}
             assetActions={assetActions}
             cancelJob={cancelJob}
             canUseGeneratedReference={canUseGeneratedReference}

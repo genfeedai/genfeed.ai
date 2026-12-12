@@ -1,4 +1,5 @@
 @import "../../../styles/globals.css";
+@source "../../../ui/src/primitives/status-dot.tsx";
 @source "../../src/components/AgentThreadList*.tsx";
 @source "../../src/components/AgentThreadUpdateNotice.tsx";
 @source "../../../ui/src/primitives/button.tsx";

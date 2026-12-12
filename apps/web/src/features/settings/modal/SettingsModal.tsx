@@ -34,7 +34,8 @@ import { useHasAppsBeyondDashboard } from '@/components/shell/use-available-rail
 import { translateMenuLabel } from '@/config/menu-labels';
 import { buildSettingsMenuItems } from '@/config/settings-menu-items.config';
 import SettingsModalFrame, {
-  ModalPageHeader,
+  ModalPageHeading,
+  ModalPageTools,
   useModalHeaderSlot,
 } from './SettingsModalFrame';
 import { SETTINGS_MODAL_PAGE_IDS } from './settings-modal-page-ids';
@@ -136,8 +137,17 @@ function ScopePage({
   switch (scope) {
     case 'brand':
       return <BrandSettingsPages page={parsed.page} />;
-    case 'organization':
-      return <OrganizationSettingsPages page={parsed.page} params={params} />;
+    case 'organization': {
+      const content = (
+        <OrganizationSettingsPages page={parsed.page} params={params} />
+      );
+      // General renders a bare form. Other pages supply their own Container gutters.
+      return parsed.page === 'general' ? (
+        <div className="mx-auto max-w-4xl p-5 sm:p-6">{content}</div>
+      ) : (
+        content
+      );
+    }
     case 'personal':
       return <PersonalSettingsPages page={parsed.page} />;
   }
@@ -148,8 +158,7 @@ function ScopePage({
  * organization's gear its organization pages, a brand's gear its brand pages,
  * the avatar menu the account pages. The modal never switches scope and never
  * changes the app behind it; pick another organization or brand with its own
- * gear. Each page is the component its route renders, and its header fills a
- * slot in the page area.
+ * gear. Each page is the component its route renders, with its actions in the window header.
  */
 export default function SettingsModal(): ReactElement | null {
   const { close, pageId, select } = useSettingsModal();
@@ -205,6 +214,10 @@ function SettingsModalDialog({
   if (!activeItem) {
     return null;
   }
+  // The brand or organization the page edits. It is part of the page's key, so
+  // a draft typed for one brand never carries over to the next.
+  const scopeEntity =
+    scope === 'brand' ? brandSlug : scope === 'organization' ? orgSlug : '';
 
   const needle = query.trim().toLowerCase();
   const visibleItems = needle
@@ -244,6 +257,18 @@ function SettingsModalDialog({
   return (
     <SettingsModalFrame
       context={context}
+      headerContent={
+        <>
+          <span aria-hidden="true" className="text-sm text-muted-foreground">
+            /
+          </span>
+          <ModalPageHeading
+            label={translateMenuLabel(activeItem.label, translateMenu)}
+            refs={refs}
+            testId="settings-modal"
+          />
+        </>
+      }
       menu={
         visibleItems.length === 0 ? (
           <p className="px-3 py-6 text-sm text-muted-foreground">
@@ -290,22 +315,22 @@ function SettingsModalDialog({
     >
       <ContextSidebarProvider>
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <ModalPageHeader
-            label={translateMenuLabel(activeItem.label, translateMenu)}
-            refs={refs}
-            testId="settings-modal"
-          />
-          <MultiOrgScopeBanner />
-          <DialogInlineProvider>
-            <Suspense fallback={null}>
-              <ScopePage
-                id={activeItem.id}
-                key={activeItem.id}
-                orgSlug={orgSlug ?? ''}
-                scope={activeItem.scope}
-              />
-            </Suspense>
-          </DialogInlineProvider>
+          <div className="mx-auto w-full max-w-[1280px]">
+            <div className="flex flex-col gap-3 px-5 sm:px-6 has-[>div>*]:pt-5">
+              <ModalPageTools refs={refs} />
+            </div>
+            <MultiOrgScopeBanner />
+            <DialogInlineProvider>
+              <Suspense fallback={null}>
+                <ScopePage
+                  id={activeItem.id}
+                  key={`${activeItem.id}@${scopeEntity ?? ''}`}
+                  orgSlug={orgSlug ?? ''}
+                  scope={activeItem.scope}
+                />
+              </Suspense>
+            </DialogInlineProvider>
+          </div>
         </div>
       </ContextSidebarProvider>
     </SettingsModalFrame>

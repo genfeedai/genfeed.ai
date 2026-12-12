@@ -632,5 +632,26 @@
   },
   "surface": {
     "visibleAnalyticsQuery": "Requête d’analyses visible"
+  },
+  "reporting": {
+    "network": "Réseau",
+    "account": "Compte",
+    "allNetworks": "Tous les réseaux",
+    "allAccounts": "Tous les comptes",
+    "accountUnavailable": "Compte sélectionné indisponible",
+    "accountDetail": "Détails et évaluation du compte",
+    "accountChoicesError": "Impossible de charger les comptes. Les filtres actuels restent actifs.",
+    "coverage": "{reporting} destinations sur {eligible} signalent des gains de vues. {deliveries} nouvelles diffusions sur la période. Impressions : {impressions}.",
+    "context": "Gains mesurés aux dates sélectionnées (UTC). Les publications antérieures sont incluses. Les mesures absentes sont exclues ; les zéros observés sont conservés.",
+    "postsPublished": "Publications publiées",
+    "measuredViews": "Vues mesurées",
+    "measuredEngagement": "Interactions mesurées",
+    "engagementRatio": "Interactions / vues mesurées",
+    "unavailable": "Indisponible",
+    "postPeriod": "Gains mesurés aux dates sélectionnées (UTC).",
+    "impressions": "Impressions : {count}.",
+    "lastObservation": "Dernière observation : {date}.",
+    "filters": "Filtres des statistiques",
+    "scope": "{startDate} – {endDate} · UTC · {network} · {account}"
   }
 }

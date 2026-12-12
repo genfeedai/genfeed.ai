@@ -192,7 +192,10 @@ export default function LibraryTagManagerDialog({
       const service = await getTagsService();
       await service.removeTag(tag.id);
       await refresh();
-      dispatchLibraryAssetsRefresh({ isListRefresh: true });
+      dispatchLibraryAssetsRefresh({
+        isListRefresh: false,
+        change: { kind: 'tagDeleted', tagId: tag.id },
+      });
       NotificationsService.getInstance().success(
         translate('deleted', { label: tag.label }),
       );

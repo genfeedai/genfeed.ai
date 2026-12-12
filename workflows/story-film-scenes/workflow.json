@@ -1,0 +1,175 @@
+{
+  "key": "story-film-scenes",
+  "label": "Story Film Scenes",
+  "category": "generation",
+  "description": "Illustrate the script in order and wait for the buyer to review the story and artwork. Continue after twelve hours without a response.",
+  "icon": "film",
+  "inputVariables": [
+    {
+      "key": "scenes",
+      "label": "Ordered scenes with narration and imagePrompt, plus motionPrompt on key scenes",
+      "type": "json",
+      "required": true
+    },
+    {
+      "key": "scriptJson",
+      "label": "Story as JSON text, including the ordered scenes array",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "art",
+      "label": "Shared art direction",
+      "type": "json",
+      "required": true,
+      "description": "An object with brandId, characters, style and optional referenceImage. Use one cast sheet for separate portraits."
+    }
+  ],
+  "nodes": [
+    {
+      "id": "scenes",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Ordered scenes with narration and imagePrompt, plus motionPrompt on key scenes",
+        "config": {
+          "inputName": "scenes",
+          "inputType": "json",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "art",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 150
+      },
+      "data": {
+        "label": "Shared art direction",
+        "config": {
+          "inputName": "art",
+          "inputType": "json",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "scriptJson",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 330
+      },
+      "data": {
+        "label": "Story as JSON text, including the ordered scenes array",
+        "config": {
+          "inputName": "scriptJson",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "draw",
+      "type": "genfeedAction",
+      "position": {
+        "x": 350,
+        "y": 80
+      },
+      "data": {
+        "label": "Draw each scene with the same cast",
+        "config": {
+          "actionId": "workflow.for-each",
+          "parameters": {
+            "childWorkflowId": "story-film-illustration",
+            "itemInputKey": "scene",
+            "mode": "await",
+            "failureMode": "fail-fast",
+            "maxConcurrency": 3
+          }
+        }
+      }
+    },
+    {
+      "id": "review",
+      "type": "reviewGate",
+      "position": {
+        "x": 720,
+        "y": 165
+      },
+      "data": {
+        "label": "Review narration and drawings",
+        "config": {
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 12,
+          "autoApproveIfNoResponse": true,
+          "notifyChannels": [
+            "task-inbox"
+          ]
+        }
+      }
+    },
+    {
+      "id": "output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1070,
+        "y": 180
+      },
+      "data": {
+        "label": "Collect scriptJson and illustrations",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {}
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "scenes-draw-items",
+      "source": "scenes",
+      "target": "draw",
+      "targetHandle": "items"
+    },
+    {
+      "id": "art-draw-baseInput",
+      "source": "art",
+      "target": "draw",
+      "targetHandle": "baseInput"
+    },
+    {
+      "id": "draw-results-review-media",
+      "source": "draw",
+      "sourceHandle": "results",
+      "target": "review",
+      "targetHandle": "media"
+    },
+    {
+      "id": "scriptJson-review-caption",
+      "source": "scriptJson",
+      "target": "review",
+      "targetHandle": "caption"
+    },
+    {
+      "id": "review-caption-output-scriptJson",
+      "source": "review",
+      "sourceHandle": "caption",
+      "target": "output",
+      "targetHandle": "scriptJson"
+    },
+    {
+      "id": "review-media-output-illustrations",
+      "source": "review",
+      "sourceHandle": "media",
+      "target": "output",
+      "targetHandle": "illustrations"
+    }
+  ]
+}

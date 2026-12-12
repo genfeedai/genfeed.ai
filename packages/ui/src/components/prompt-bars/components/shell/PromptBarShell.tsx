@@ -2,12 +2,11 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { forwardRef, type HTMLAttributes, type ReactNode } from 'react';
 
 /**
- * Shared plane and border for every composer. The bar sits one step above the
- * canvas (`accent`, gray-200) so it reads against the page without a shadow,
- * a blur or a transition.
+ * Only the background softens in dark mode. Text, controls and the border
+ * keep their own opacity.
  */
 export const PROMPT_BAR_SURFACE_CLASS =
-  'overflow-hidden rounded-[var(--radius-workspace-composer)] border border-border bg-accent';
+  'overflow-hidden rounded-[var(--radius-workspace-composer)] border border-border bg-composer';
 
 export interface PromptBarShellProps extends HTMLAttributes<HTMLDivElement> {
   /**

@@ -13,6 +13,7 @@ import { WorkflowMediaGenerationExecutorRegistrarService } from '@api/collection
 import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-processing-executor-registrar.service';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
 import { WorkflowSocialExecutorRegistrarService } from '@api/collections/workflows/services/workflow-social-executor-registrar.service';
+import { WorkflowStoryExecutorRegistrarService } from '@api/collections/workflows/services/workflow-story-executor-registrar.service';
 import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/workflows/services/workflow-trend-publish-executor-registrar.service';
 import { WorkflowVideoEffectExecutorRegistrarService } from '@api/collections/workflows/services/workflow-video-effect-executor-registrar.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
@@ -219,6 +220,14 @@ function createProductionEngine(): WorkflowEngine {
     new WorkflowAgentEventExecutorRegistrarService(presentDependency()),
     new WorkflowVideoEffectExecutorRegistrarService(
       helper,
+      presentDependency(),
+      presentDependency(),
+    ),
+    new WorkflowStoryExecutorRegistrarService(
+      presentDependency(),
+      presentDependency(),
+      presentDependency(),
+      presentDependency(),
       presentDependency(),
       presentDependency(),
     ),

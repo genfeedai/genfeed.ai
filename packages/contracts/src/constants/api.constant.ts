@@ -68,6 +68,7 @@ export const API_ENDPOINTS = {
   LIBRARY_ELEMENTS: '/library-elements',
   PERSONAS: '/personas',
   POSTS: '/posts',
+  POST_FOLLOW_UPS: '/post-follow-ups',
   POST_GROUPS: '/post-groups',
   POSTING_CADENCES: '/posting-cadences',
   POSTING_SETS: '/posting-sets',

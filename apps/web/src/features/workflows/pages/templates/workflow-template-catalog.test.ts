@@ -7,7 +7,6 @@ import type {
 import {
   buildCatalogItems,
   buildFeaturedItems,
-  buildShowcaseFeaturedItems,
   buildTypeTiles,
   filterCatalogItems,
   isCatalogSource,
@@ -103,9 +102,9 @@ describe('workflow template catalog', () => {
     ];
     const order = templates.map((item) => item.id);
     expect(
-      buildShowcaseFeaturedItems(templates, href).map(
-        (item) => item.featuredRank,
-      ),
+      buildCatalogItems({ templates, href, systemCatalog: [] })
+        .filter((item) => item.featuredRank !== undefined)
+        .map((item) => item.featuredRank),
     ).toEqual([1, 3]);
     expect(templates.map((item) => item.id)).toEqual(order);
   });

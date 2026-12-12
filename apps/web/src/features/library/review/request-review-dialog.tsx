@@ -118,6 +118,7 @@ export default function RequestReviewDialog({
   };
 
   const send = async () => {
+    const requestedIds: string[] = [];
     setIsSending(true);
     try {
       const service = await getService();
@@ -127,11 +128,11 @@ export default function RequestReviewDialog({
           reviewerUserIds: pickedUserIds,
           ...(trimmedNote ? { note: trimmedNote } : {}),
         });
+        requestedIds.push(ingredient.id);
       }
       await queryClient.invalidateQueries({
         queryKey: [INGREDIENT_REVIEW_REQUESTS_QUERY_KEY],
       });
-      dispatchLibraryAssetsRefresh({ isListRefresh: true });
       NotificationsService.getInstance().success(
         translate('sent', { count: ingredients.length }),
       );
@@ -141,6 +142,11 @@ export default function RequestReviewDialog({
       logger.error('Failed to request a review', error);
       NotificationsService.getInstance().error(translate('failed'));
     } finally {
+      if (requestedIds.length)
+        dispatchLibraryAssetsRefresh({
+          isListRefresh: false,
+          change: { kind: 'requested', ids: requestedIds },
+        });
       setIsSending(false);
     }
   };

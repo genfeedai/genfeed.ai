@@ -1,4 +1,6 @@
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
+import { OrganicSearchService } from '../services/organic-search.service';
 
 vi.mock('@api/helpers/utils/response/response.util', () => ({
   serializeCollection: vi.fn(
@@ -65,6 +67,8 @@ describe('GoogleSearchConsoleController', () => {
   const credential = {
     organizationId: 'org-id',
     id: 'credential-id',
+    brandId: 'brand-id',
+    externalId: 'https://genfeed.ai/',
     accessToken: 'encrypted-access-token',
     platform: 'google_search_console',
   };
@@ -118,6 +122,7 @@ describe('GoogleSearchConsoleController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [GoogleSearchConsoleController],
       providers: [
+        { provide: OrganicSearchService, useValue: {} },
         { provide: BrandsService, useValue: brandsService },
         { provide: CredentialsService, useValue: credentialsService },
         { provide: GoogleSearchConsoleOAuthService, useValue: oauthService },
@@ -127,7 +132,10 @@ describe('GoogleSearchConsoleController', () => {
           useValue: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
         },
       ],
-    }).compile();
+    })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get(GoogleSearchConsoleController);
   });
@@ -167,6 +175,68 @@ describe('GoogleSearchConsoleController', () => {
     ).rejects.toBeInstanceOf(HttpException);
   });
 
+  it('leaves a multi-property login pending instead of connecting the first site', async () => {
+    gscService.listSites.mockResolvedValueOnce(
+      ['sc-domain:other.ai', 'sc-domain:genfeed.ai'].map((siteUrl) => ({
+        siteUrl,
+        permissionLevel: 'siteOwner',
+      })),
+    );
+    credentialsService.patch.mockImplementationOnce(async (_id, patch) => ({
+      ...patch,
+      id: credential.id,
+    }));
+    const result = await controller.verify(request, user, {
+      code: 'code',
+      state: 'state',
+    });
+    expect(result).toMatchObject({ isConnected: false });
+  });
+  it('rejects a property not bound to this brand credential', async () => {
+    await expect(
+      controller.getSearchAnalytics(
+        request,
+        user,
+        'sc-domain:other.ai',
+        '2026-06-01',
+        '2026-06-30',
+        'page',
+        undefined,
+        undefined,
+        'brand-id',
+      ),
+    ).rejects.toBeInstanceOf(HttpException);
+  });
+  it('only accepts a property still readable by the pending login', async () => {
+    credentialsService.findOne.mockResolvedValue({
+      ...credential,
+      externalId: null,
+      isConnected: false,
+    });
+    gscService.listSites.mockResolvedValueOnce([
+      { siteUrl: 'sc-domain:other.ai', permissionLevel: 'siteUnverifiedUser' },
+    ]);
+    await expect(
+      controller.selectProperty(request, user, credential.id, {
+        siteUrl: 'sc-domain:other.ai',
+      }),
+    ).rejects.toThrow('Select a property');
+    credentialsService.connectAccount.mockImplementationOnce(
+      async (_id, _org, identity) => ({ externalId: identity.id }),
+    );
+    expect(
+      await controller.selectProperty(request, user, credential.id, {
+        siteUrl: 'https://genfeed.ai/',
+      }),
+    ).toEqual({ externalId: 'https://genfeed.ai/' });
+  });
+  it('prevents a settled connection from being repointed', async () => {
+    await expect(
+      controller.selectProperty(request, user, credential.id, {
+        siteUrl: 'https://genfeed.ai/',
+      }),
+    ).rejects.toThrow('No pending');
+  });
   it('verifies OAuth and stores the primary Search Console property', async () => {
     const result = await controller.verify(request, user, {
       code: 'auth-code',

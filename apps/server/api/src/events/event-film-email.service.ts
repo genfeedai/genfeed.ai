@@ -1,0 +1,126 @@
+import {
+  EVENT_READY_EMAIL_COPY,
+  eventEmailLocale,
+} from '@api/events/event-email.copy';
+import { EventOrderLinkService } from '@api/events/event-order-link.service';
+import { NotificationsService } from '@api/services/notifications/notifications.service';
+import type { EventOrder } from '@genfeedai/prisma';
+import {
+  buildSystemEmailHtml,
+  buildSystemEmailParagraph,
+  escapeSystemEmailHtml,
+} from '@helpers/email/system-email.helper';
+import { Traced } from '@libs/tracing/traced';
+import { Injectable } from '@nestjs/common';
+
+const COPY = {
+  en: {
+    reminder:
+      'Your poster is waiting. Give someone you love the leading role this Christmas.',
+    deadline: 'Order by 22 December for a film to share on Christmas Eve',
+    unsubscribe: 'Stop Christmas film reminders',
+    preview: 'Your Christmas film poster is ready',
+    review:
+      'Your Christmas story is ready to review. Make any changes within 12 hours before filming begins.',
+    ready: 'Your Christmas film is ready to watch and download',
+    action: 'Open your story',
+    failed: 'We couldn’t complete your film. Open your private page for help.',
+    guarantee:
+      'Not quite right? Reply or write to support@genfeed.ai within 14 days and we remake your film once, free. Still not happy? Full refund.',
+  },
+  de: {
+    reminder:
+      'Dein Plakat wartet auf dich. Verschenke die Hauptrolle zu Weihnachten.',
+    deadline: 'Bestelle bis zum 22. Dezember für einen Film an Heiligabend',
+    unsubscribe: 'Erinnerungen zum Weihnachtsfilm abbestellen',
+    preview: 'Dein Weihnachtsfilmplakat ist fertig',
+    review:
+      'Deine Geschichte ist fertig. Du hast 12 Stunden für Änderungen, bevor wir den Film erstellen.',
+    ready: 'Dein Weihnachtsfilm ist fertig zum Anschauen und Herunterladen',
+    action: 'Deine Geschichte öffnen',
+    failed:
+      'Dein Film konnte nicht erstellt werden. Hilfe findest du auf deiner privaten Seite.',
+    guarantee:
+      'Nicht ganz richtig? Schreib innerhalb von 14 Tagen an support@genfeed.ai, dann erstellen wir deinen Film einmal kostenlos neu. Immer noch nicht zufrieden? Volle Erstattung.',
+  },
+  fr: {
+    reminder:
+      'Votre affiche vous attend. Offrez le premier rôle à un être cher pour Noël.',
+    deadline:
+      'Commandez avant la fin du 22 décembre pour offrir le film au réveillon',
+    unsubscribe: 'Se désabonner des rappels de Noël',
+    preview: 'Votre affiche de Noël est prête',
+    review:
+      'Votre histoire est prête. Vous avez 12 heures pour la modifier avant la création du film.',
+    ready: 'Votre film de Noël est prêt à regarder et à télécharger',
+    action: 'Ouvrir mon histoire',
+    failed:
+      'Nous n’avons pas pu terminer votre film. Consultez votre page privée pour obtenir de l’aide.',
+    guarantee:
+      'Pas tout à fait ça ? Écrivez à support@genfeed.ai dans les 14 jours et nous refaisons votre film une fois, gratuitement. Toujours pas convaincu ? Remboursement intégral.',
+  },
+  es: {
+    reminder: 'Tu cartel te espera. Regala el papel protagonista esta Navidad.',
+    deadline:
+      'Pide tu película antes de que termine el 22 de diciembre para verla en Nochebuena',
+    unsubscribe: 'Dejar de recibir recordatorios de Navidad',
+    preview: 'Tu cartel de Navidad está listo',
+    review:
+      'Tu historia está lista. Tienes 12 horas para hacer cambios antes de que creemos la película.',
+    ready: 'Ya puedes ver y descargar tu película de Navidad',
+    action: 'Abrir mi historia',
+    failed:
+      'No pudimos terminar tu película. Visita tu página privada para recibir ayuda.',
+    guarantee:
+      '¿No es lo que esperabas? Escribe a support@genfeed.ai en 14 días y rehacemos tu película una vez, gratis. ¿Sigues sin estar contento? Reembolso completo.',
+  },
+};
+@Traced()
+@Injectable()
+export class EventFilmEmailService {
+  constructor(
+    private readonly links: EventOrderLinkService,
+    private readonly notifications: NotificationsService,
+  ) {}
+  async send(
+    order: EventOrder,
+    phase: 'preview' | 'review' | 'ready' | 'failed' | 'deadline' | 'reminder',
+    slot = 0,
+  ) {
+    const locale = eventEmailLocale(order.locale);
+    const copy = COPY[locale];
+    const url = this.links.filmUrl(order.id, locale);
+    const title = copy[phase];
+    const optOut =
+      phase === 'deadline' || phase === 'reminder' || phase === 'preview'
+        ? `${url}#unsubscribe`
+        : null;
+    const link = optOut
+      ? `<p><a href="${escapeSystemEmailHtml(optOut)}">${copy.unsubscribe}</a></p>`
+      : '';
+    const guarantee = phase === 'ready' ? copy.guarantee : null;
+    const key = phase === 'reminder' ? `reminder-${slot}` : phase;
+    await this.notifications.deliverEmail({
+      to: order.email,
+      idempotencyKey: `events/film/${order.id}/${key}`,
+      subject: title,
+      text: [
+        title,
+        url,
+        ...(guarantee ? [guarantee] : []),
+        ...(optOut ? [copy.unsubscribe, optOut] : []),
+      ].join('\n\n'),
+      html: buildSystemEmailHtml({
+        action: { label: copy.action, url },
+        bodyHtml:
+          buildSystemEmailParagraph(title) +
+          (guarantee ? buildSystemEmailParagraph(guarantee) : '') +
+          link,
+        fallbackUrl: url,
+        footerNote: EVENT_READY_EMAIL_COPY[locale].footerNote,
+        preheader: title,
+        title: copy.action,
+      }),
+    });
+  }
+}

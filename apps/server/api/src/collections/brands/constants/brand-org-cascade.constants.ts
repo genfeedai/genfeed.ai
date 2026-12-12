@@ -1149,6 +1149,8 @@ export const KNOWN_EXCLUDED_MODELS: readonly string[] = [
   'BreakoutResponseOutput',
   'GenerationPromptSnapshot',
   'PostExposureObservation',
+  // Composite brand and post foreign keys cascade organizationId with the row.
+  'PostFollowUp',
   'Skill',
   'SkillAssignment',
   'SkillGrant',
@@ -1215,6 +1217,7 @@ export const AUDITOR_IGNORED_TABLES: readonly string[] = [
   'breakout_responses',
   'generation_prompt_snapshots',
   'post_exposure_observations',
+  'post_follow_ups',
   'skill_assignments',
   'skill_grants',
   'skill_resolutions',

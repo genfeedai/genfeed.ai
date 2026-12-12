@@ -298,7 +298,7 @@ describe('AgentLibraryToolHandler', () => {
     });
 
     const moved = await handler.execute(
-      'move_assets',
+      'move_assets_to_folder',
       { assetIds: ['a1', 'a2'], folderId: newFolderId },
       ctx,
     );
@@ -341,7 +341,7 @@ describe('AgentLibraryToolHandler', () => {
     expect(byId('other-brand').label).toBe('Label other-brand');
 
     const moved = await handler.execute(
-      'move_assets',
+      'move_assets_to_folder',
       { assetIds: ['other-org', 'other-brand', 'a1'], folderId: 'f-shared' },
       ctx,
     );
@@ -364,7 +364,7 @@ describe('AgentLibraryToolHandler', () => {
   it('refuses folders of another organization or brand', async () => {
     for (const folderId of ['f-other-org', 'f-other-brand']) {
       const moved = await handler.execute(
-        'move_assets',
+        'move_assets_to_folder',
         { assetIds: ['a1'], folderId },
         ctx,
       );
@@ -401,14 +401,14 @@ describe('AgentLibraryToolHandler', () => {
 
   it('keeps a shared asset out of a brand folder, and takes assets out with null', async () => {
     const moved = await handler.execute(
-      'move_assets',
+      'move_assets_to_folder',
       { assetIds: ['shared', 'a1'], folderId: 'f-brand' },
       ctx,
     );
     expect(moved.data).toMatchObject({ failed: ['shared'], moved: ['a1'] });
 
     const cleared = await handler.execute(
-      'move_assets',
+      'move_assets_to_folder',
       { assetIds: ['a1'], folderId: null },
       ctx,
     );
@@ -422,7 +422,7 @@ describe('AgentLibraryToolHandler', () => {
       (_, index) => `asset-${index}`,
     );
     for (const toolName of [
-      'move_assets',
+      'move_assets_to_folder',
       'tag_assets',
       'trash_assets',
       'restore_assets',

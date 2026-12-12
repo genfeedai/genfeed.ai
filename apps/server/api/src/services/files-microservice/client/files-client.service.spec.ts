@@ -1466,6 +1466,19 @@ describe('FilesClientService', () => {
       },
     );
 
+    it('rejects a non-string stored content type before persistence', async () => {
+      const { post, service } = createHarness();
+      post.mockReturnValue(
+        of({ data: { s3Key: 'ingredients/images/logo.png', contentType: 42 } }),
+      );
+      await expect(
+        service.uploadToS3('logo', 'images', {
+          type: FileInputType.URL,
+          url: 'https://provider.test/logo.png',
+        }),
+      ).rejects.toThrow(/contentType/);
+    });
+
     it('preserves numeric metadata, literal key bytes, thumbnail fields, and extension fields', async () => {
       const { post, service } = createHarness();
       const payload = {

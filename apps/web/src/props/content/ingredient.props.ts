@@ -25,20 +25,28 @@ export interface IngredientTimeGroupHeadingProps {
   placement?: 'under-topbar' | 'under-column-header';
 }
 
-export interface IngredientsMediaGridProps {
+export interface IngredientsMediaGridProps extends IngredientMediaTileOptions {
   /** Shown when `items` is empty. Omit when the caller renders its own empty state. */
   emptyLabel?: string;
   /** Optional call to action rendered in the empty state. */
   emptyActions?: ReactNode;
   items: IIngredient[];
   isLoading: boolean;
-  /** Tile action menus and the review overlay. Off for read-only grids. */
-  isActionsEnabled?: boolean;
-  isDragEnabled?: boolean;
   /** Group newest-first lists under time headings. On unless a surface opts out. */
   isTimeGroupingEnabled?: boolean;
   format?: IngredientFormat;
   selectedIds?: string[];
+}
+
+export interface IngredientMediaTileProps extends IngredientMediaTileOptions {
+  ingredient: IIngredient;
+  isSelected: boolean;
+}
+
+interface IngredientMediaTileOptions {
+  /** Tile action menus and the review overlay. Off for read-only grids. */
+  isActionsEnabled?: boolean;
+  isDragEnabled?: boolean;
   onDeleteIngredient?: (ingredient: IIngredient) => void;
   onMarkArchived?: (ingredient: IIngredient) => Promise<void> | void;
   onConvertToPortrait?: (ingredient: IIngredient) => Promise<void> | void;

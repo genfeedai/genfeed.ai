@@ -1,4 +1,5 @@
 import type {
+  IPostFollowUp,
   IPublishingProviderReadiness,
   IReleaseGroup,
   IReleasePolicyHold,
@@ -117,16 +118,21 @@ export class SchedulerClient {
     );
   }
 
-  /** Creates the batch's releases; a bad one is reported by position, the rest go. */
+  /**
+   * Creates the batch's releases; a bad one is reported by position, the rest
+   * go. `indexes` limits it to the posts the reviewer kept (#13003).
+   */
   createScheduledReleaseBatch(
     releases: readonly unknown[],
     idempotencyKey: string,
+    indexes?: readonly number[],
   ): Promise<IScheduledReleaseBatchResult> {
     return this.base.request(
       'creating scheduled releases',
       async (http) => {
         const response = await http.post('/post-groups/batch', {
           idempotencyKey,
+          ...(indexes ? { indexes } : {}),
           releases,
         });
         const body = response.data?.data ?? response.data;
@@ -136,6 +142,80 @@ export class SchedulerClient {
         };
       },
       this.base.failWithDetail('Failed to create scheduled releases'),
+    );
+  }
+
+  listPostFollowUps(
+    brandId: string,
+    sourcePostId?: string,
+  ): Promise<IPostFollowUp[]> {
+    return this.base.request(
+      'listing post follow-ups',
+      async (http) => {
+        const response = await http.get('/post-follow-ups', {
+          params: { brandId, sourcePostId },
+        });
+        return this.base.unwrapList<IPostFollowUp>(response);
+      },
+      this.base.failWithDetail('Failed to list post follow-ups'),
+    );
+  }
+
+  planPostFollowUp(input: Record<string, unknown>): Promise<IPostFollowUp> {
+    return this.base.request(
+      'planning post follow-up',
+      async (http) => {
+        const response = await http.post('/post-follow-ups', input);
+        return this.base.unwrapObject<IPostFollowUp>(response);
+      },
+      this.base.failWithDetail('Failed to plan post follow-up'),
+    );
+  }
+
+  updatePostFollowUp(
+    id: string,
+    changes: Record<string, unknown>,
+  ): Promise<IPostFollowUp> {
+    return this.base.request(
+      'updating post follow-up',
+      async (http) => {
+        const response = await http.patch(
+          `/post-follow-ups/${encodeURIComponent(id)}`,
+          changes,
+        );
+        return this.base.unwrapObject<IPostFollowUp>(response);
+      },
+      this.base.failWithDetail('Failed to update post follow-up'),
+    );
+  }
+
+  approvePostFollowUp(
+    id: string,
+    reviewFingerprint: string,
+  ): Promise<IPostFollowUp> {
+    return this.base.request(
+      'approving post follow-up',
+      async (http) => {
+        const response = await http.post(
+          `/post-follow-ups/${encodeURIComponent(id)}/approve`,
+          { reviewFingerprint },
+        );
+        return this.base.unwrapObject<IPostFollowUp>(response);
+      },
+      this.base.failWithDetail('Failed to approve post follow-up'),
+    );
+  }
+
+  cancelPostFollowUp(id: string): Promise<IPostFollowUp> {
+    return this.base.request(
+      'cancelling post follow-up',
+      async (http) => {
+        const response = await http.delete(
+          `/post-follow-ups/${encodeURIComponent(id)}`,
+        );
+        return this.base.unwrapObject<IPostFollowUp>(response);
+      },
+      this.base.failWithDetail('Failed to cancel post follow-up'),
     );
   }
 

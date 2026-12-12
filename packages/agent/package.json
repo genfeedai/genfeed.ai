@@ -32,7 +32,7 @@
   },
   "devDependencies": {
     "@genfeedai/auth-client": "workspace:*",
-    "@tailwindcss/postcss": "4.3.5",
+    "@tailwindcss/vite": "4.3.5",
     "@genfeedai/tsconfig": "workspace:*",
     "@tanstack/react-query": "5.108.7",
     "@testing-library/jest-dom": "8.0.0",

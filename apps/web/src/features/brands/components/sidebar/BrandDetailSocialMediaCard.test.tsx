@@ -2,6 +2,7 @@ import { queryClientWrapper } from '@app-tests/query-client.harness';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { resolveOAuthConnectPlatformCatalog } from '@genfeedai/helpers/oauth/oauth-connect-platforms';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -100,7 +101,11 @@ vi.mock('@services/external/services.service', () => ({
   },
 }));
 
-const deleteCredential = vi.fn(async () => ({ id: 'credential-1' }));
+const deleteCredential = vi.fn(
+  async (_credentialId: string): Promise<{ id: string }> => ({
+    id: 'credential-1',
+  }),
+);
 
 vi.mock('@services/organization/credentials.service', () => ({
   CredentialsService: {
@@ -964,5 +969,69 @@ describe('BrandDetailSocialMediaCard', () => {
       // agent sidebar would keep the disconnected account without this.
       expect(refreshBrands).toHaveBeenCalled();
     });
+  });
+
+  it("keeps another account's page open when an earlier disconnect finishes", async () => {
+    let finishDelete: () => void = () => undefined;
+    deleteCredential.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishDelete = () => resolve({ id: 'credential-2' });
+        }),
+    );
+
+    render(
+      <BrandDetailSocialMediaCard
+        brandId="brand-1"
+        connections={[
+          {
+            credentialId: 'credential-1',
+            handle: 'genfeed',
+            name: 'Genfeed',
+            platform: CredentialPlatform.TWITTER,
+          },
+          {
+            credentialId: 'credential-2',
+            handle: 'genfeedlabs',
+            name: 'Genfeed Labs',
+            platform: CredentialPlatform.TWITTER,
+          },
+        ]}
+        connectedPlatformsCount={2}
+        variant="page"
+      />,
+    );
+
+    fireEvent.click(
+      within(screen.getByRole('row', { name: /Genfeed Labs/ })).getByRole(
+        'button',
+        { name: 'Disconnect' },
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    await waitFor(() =>
+      expect(deleteCredential).toHaveBeenCalledWith('credential-2'),
+    );
+
+    // Back to the table while the request runs, then into the other account.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(
+      within(screen.getByRole('row', { name: /Genfeed(?! Labs)/ })).getByRole(
+        'button',
+        { name: 'Settings' },
+      ),
+    );
+    expect(screen.getByTestId('posting-times-editor')).toHaveTextContent(
+      'credential-1',
+    );
+
+    await act(async () => {
+      finishDelete();
+    });
+
+    expect(screen.getByTestId('account-settings-page')).toBeInTheDocument();
+    expect(screen.getByTestId('posting-times-editor')).toHaveTextContent(
+      'credential-1',
+    );
   });
 });

@@ -9,6 +9,7 @@ collaboration, and governance layer.
 - [Identity & Request Resolution](./identity-resolution.md)
 - [Core and Cloud Execution Boundaries](./execution-boundaries.md)
 - [Brand-Aware Remix Runs](./brand-remix-runs.md)
+- [Release decisions and delivery outcomes](architecture/ADR-RELEASE-DECISIONS.md) (proposal)
 - [Agent Surface](./agent-surface.md)
 - [Social Listening Contracts](./social-listening-contracts.md)
 - [PLG Boundary ADR](architecture/ADR-PLG-BOUNDARY-OSS-CLOUD.md)

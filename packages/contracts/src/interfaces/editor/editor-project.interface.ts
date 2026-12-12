@@ -31,6 +31,7 @@ export interface IEditorRenderStyle {
 }
 
 export interface IEditorTextOverlay {
+  layout?: 'card';
   text: string;
   position: { x: number; y: number }; // percentage-based positioning
   fontSize: number;
@@ -71,6 +72,7 @@ export interface IEditorClip {
    * re-derives it from the asset, so a client value never changes the render.
    */
   mediaType?: 'image';
+  stillMotion?: 'contain' | 'cover';
 }
 
 export interface IEditorTrack {

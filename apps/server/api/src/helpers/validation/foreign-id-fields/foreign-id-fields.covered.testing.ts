@@ -12,6 +12,24 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // The source post and the account that posts the follow-up are looked up
+      // inside the caller's organization and brand: one from another
+      // organization is refused and no follow-up is stored.
+      fields: [
+        'CreatePostFollowUpDto.destinationCredentialId',
+        'CreatePostFollowUpDto.sourcePostId',
+        'UpdatePostFollowUpDto.destinationCredentialId',
+      ],
+      spec: 'collections/post-follow-ups/services/post-follow-ups.service.spec.ts',
+    },
+    {
+      // The character's image is looked up inside the caller's organization
+      // and the named brand: a brand of another organization matches no image,
+      // so the request is refused and no character is stored.
+      fields: ['CreatePersonaFromSheetDto.brandId'],
+      spec: 'collections/personas/services/personas.service.spec.ts',
+    },
+    {
       fields: ['CreateVideoDto.sourceVideoId'],
       spec: 'collections/videos/services/source-video-edit.util.spec.ts',
     },
@@ -150,6 +168,17 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
         'UpdatePostDto.tags',
       ],
       spec: 'collections/posts/services/post-write-id-ownership.postgres.spec.ts',
+    },
+    {
+      // A Library move against real PostgreSQL: an asset of another
+      // organization is refused as not found and left in place, and a target
+      // brand of an organization the caller does not belong to is refused
+      // with nothing moved.
+      fields: [
+        'MoveIngredientsToBrandDto.ids',
+        'MoveIngredientsToBrandDto.targetBrandId',
+      ],
+      spec: 'collections/ingredients/services/ingredient-brand-move.service.postgres.spec.ts',
     },
     {
       // The thread of a local CLI turn: the real ownership check refuses a

@@ -65,6 +65,7 @@ describe('SCHEDULER_TOOL_NAMES', () => {
       'get_brand_publishing_readiness',
       'get_scheduled_release',
       'get_scheduler_capabilities',
+      'manage_post_follow_up',
       'search_instagram_music',
       'update_scheduled_release',
       'validate_scheduler_target',
@@ -115,6 +116,9 @@ describe('handleSchedulerTool', () => {
       releases.set(storageKey, { id: 'release-1', status: 'paused' });
       throw new Error('Policy check unavailable after persistence');
     });
+    client.getScheduledRelease.mockImplementation(async (id: string) =>
+      [...releases.values()].find((release) => release.id === id),
+    );
     const args = {
       release: {
         baseContent: 'Hello',
@@ -240,6 +244,166 @@ describe('handleSchedulerTool', () => {
       structuredContent: { data: { id: 'release-1' } },
     });
     expect(result.content[0].text).not.toContain('release-1');
+  });
+
+  it('returns the release as Genfeed stored it, for the receipt (#13003)', async () => {
+    const client = buildClient();
+    client.getScheduledRelease.mockResolvedValue({
+      id: 'release-1',
+      scheduledDate: '2026-12-20T09:00:00.000Z',
+      status: 'scheduled',
+      targets: [{ platform: 'linkedin', status: 'scheduled' }],
+      timezone: 'Europe/Malta',
+    });
+
+    const result = await handleSchedulerTool(
+      client as unknown as ClientService,
+      'create_scheduled_release',
+      {
+        release: {
+          baseContent: 'Hello',
+          targets: [{ credentialId: 'credential-1', platform: 'linkedin' }],
+          timezone: 'Europe/Malta',
+          title: 'Launch',
+        },
+      },
+      'approval-1',
+    );
+
+    expect(client.createScheduledRelease).toHaveBeenCalledWith(
+      expect.anything(),
+      'mcp-release:approval-1',
+    );
+    expect(client.getScheduledRelease).toHaveBeenCalledWith('release-1');
+    expect(result).toMatchObject({
+      structuredContent: {
+        data: {
+          scheduledDate: '2026-12-20T09:00:00.000Z',
+          status: 'scheduled',
+          timezone: 'Europe/Malta',
+        },
+      },
+    });
+  });
+
+  it('falls back to the created release when it cannot be read back', async () => {
+    const client = buildClient();
+    client.getScheduledRelease.mockRejectedValue(new Error('read failed'));
+
+    const result = await call(client, 'create_scheduled_release', {
+      release: {
+        baseContent: 'Hello',
+        targets: [{ credentialId: 'credential-1', platform: 'linkedin' }],
+        timezone: 'UTC',
+        title: 'Launch',
+      },
+    });
+
+    expect(result).toMatchObject({
+      structuredContent: { data: { id: 'release-1', status: 'scheduled' } },
+    });
+  });
+
+  it('creates only the batch posts the reviewer kept, under the approval key', async () => {
+    const createScheduledReleaseBatch = vi.fn().mockResolvedValue({
+      created: [{ id: 'release-a' }, { id: 'release-c' }],
+      errors: [],
+    });
+    const client = {
+      scheduler: { createScheduledReleaseBatch },
+    } as unknown as ClientService;
+    const post = (title: string) => ({
+      baseContent: title,
+      targets: [{ credentialId: 'credential-1', platform: 'linkedin' }],
+      timezone: 'UTC',
+      title,
+    });
+
+    const result = await handleSchedulerTool(
+      client,
+      'create_scheduled_release',
+      { releases: [post('A'), post('B'), post('C')] },
+      'approval-1',
+      { excludedIndexes: [1] },
+    );
+
+    expect(createScheduledReleaseBatch).toHaveBeenCalledWith(
+      [post('A'), post('B'), post('C')],
+      'approval-1',
+      [0, 2],
+    );
+    expect(result.content[0].text).toContain(
+      'Scheduled 2 of 2 releases; 1 left out by the reviewer',
+    );
+    expect(result).toMatchObject({
+      structuredContent: { data: { excludedIndexes: [1], total: 3 } },
+    });
+  });
+
+  it('reports a batch that scheduled nothing as an error with each reason (#13003)', async () => {
+    const createScheduledReleaseBatch = vi.fn().mockResolvedValue({
+      created: [],
+      errors: [{ index: 1, message: 'Channel disconnected' }],
+    });
+    const client = {
+      scheduler: { createScheduledReleaseBatch },
+    } as unknown as ClientService;
+    const post = (title: string) => ({
+      baseContent: title,
+      targets: [{ credentialId: 'credential-1', platform: 'linkedin' }],
+      timezone: 'UTC',
+      title,
+    });
+
+    const result = await handleSchedulerTool(
+      client,
+      'create_scheduled_release',
+      { releases: [post('A'), post('B')] },
+      'approval-1',
+      { excludedIndexes: [0] },
+    );
+
+    expect(result).toMatchObject({
+      isError: true,
+      structuredContent: {
+        code: 'scheduling_failed',
+        errors: [{ field: 'releases[1]', message: 'Channel disconnected' }],
+      },
+    });
+    expect(result.content[0].text).toContain(
+      'None of the 1 post could be scheduled',
+    );
+  });
+
+  it('sends no positions when the reviewer kept every batch post', async () => {
+    const createScheduledReleaseBatch = vi
+      .fn()
+      .mockResolvedValue({ created: [], errors: [] });
+    const client = {
+      scheduler: { createScheduledReleaseBatch },
+    } as unknown as ClientService;
+
+    await handleSchedulerTool(
+      client,
+      'create_scheduled_release',
+      {
+        releases: [
+          {
+            baseContent: 'A',
+            targets: [{ credentialId: 'credential-1', platform: 'x' }],
+            timezone: 'UTC',
+            title: 'A',
+          },
+        ],
+      },
+      'approval-1',
+    );
+
+    expect(createScheduledReleaseBatch).toHaveBeenCalledWith(
+      expect.any(Array),
+      'approval-1',
+      undefined,
+    );
   });
 
   it('rejects a create payload without targets', async () => {

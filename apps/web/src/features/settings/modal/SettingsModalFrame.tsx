@@ -1,13 +1,15 @@
 'use client';
 
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import SearchField from '@ui/content/search-field/SearchField';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
+import { Button } from '@ui/primitives/button';
 import {
   Dialog,
   DialogBody,
+  DialogClose,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
@@ -16,6 +18,7 @@ import {
   type PageHeaderSlotValue,
 } from '@ui/primitives/page-header-slot.context';
 import { Switch } from '@ui/primitives/switch';
+import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
@@ -93,6 +96,7 @@ interface SettingsModalFrameProps {
   aside?: ReactNode;
   /** The one scope the modal was opened for: its name, a caption, its picture. */
   context: ModalContextProps;
+  headerContent?: ReactNode;
   /** Fills the page area. */
   children: ReactNode;
   onClose: () => void;
@@ -179,6 +183,7 @@ export default function SettingsModalFrame({
   aside,
   children,
   context,
+  headerContent,
   menu,
   onClose,
   onQueryChange,
@@ -188,6 +193,7 @@ export default function SettingsModalFrame({
   title,
 }: SettingsModalFrameProps): ReactElement {
   const translate = useTranslations('common.appRail');
+  const iconTranslate = useTranslations('ui.iconLabels');
   const ids = MODAL_TEST_IDS[testId];
 
   return (
@@ -203,18 +209,43 @@ export default function SettingsModalFrame({
         aria-describedby={undefined}
         className="gap-0 overflow-hidden border border-border bg-background p-0 shadow-ambient-lg"
         data-testid={ids.root}
+        showCloseButton={false}
         size="full"
       >
         <DialogHeader
-          className="flex h-12 shrink-0 flex-row items-center border-b border-border px-5"
+          className="min-h-12 flex-row flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 pl-5 pr-2 md:h-12 md:flex-nowrap md:py-0"
           data-testid={ids.headerId}
         >
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className="sr-only">{title}</DialogDescription>
+          <DialogTitle
+            className={cn(
+              'shrink-0',
+              headerContent && 'text-sm font-normal text-muted-foreground',
+            )}
+          >
+            {title}
+          </DialogTitle>
+          {headerContent}
+          <DialogClose asChild>
+            <Button
+              ariaLabel={iconTranslate('close')}
+              className="ml-auto size-8 shrink-0"
+              icon={<X className="size-4" />}
+              size={ButtonSize.ICON}
+              type="button"
+              variant={ButtonVariant.GHOST}
+              withWrapper={false}
+            />
+          </DialogClose>
         </DialogHeader>
-        <DialogBody className="flex overflow-hidden" scrollable={false}>
+        {/* Below md the menu stacks over the page and keeps to the upper part
+            of the window, so a phone shows the page's fields at full width.
+            Only classes change, so the open page stays open across a resize. */}
+        <DialogBody
+          className="flex flex-col overflow-hidden md:flex-row"
+          scrollable={false}
+        >
           <aside
-            className="flex w-64 shrink-0 flex-col border-r border-border bg-menu"
+            className="flex max-h-[40%] w-full shrink-0 flex-col border-b border-border bg-menu md:max-h-none md:w-64 md:border-r md:border-b-0"
             data-testid={ids.menu}
           >
             <div className="flex flex-col gap-2 p-2">
@@ -236,7 +267,7 @@ export default function SettingsModalFrame({
           </aside>
           <PageHeaderSlotContext.Provider value={slot}>
             <div
-              className="flex min-w-0 flex-1 flex-col overflow-hidden"
+              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
               data-testid={ids.page}
             >
               {children}
@@ -261,11 +292,77 @@ interface ModalPageHeaderProps {
   testId: ModalTestId;
 }
 
-/**
- * The top of the page area: the page title with the page's own buttons to its
- * right, then one row for the page's search. A page's own heading stays out of
- * sight (`titleElement` is a screen-reader slot) so the title shows once.
- */
+/** Settings places these slots beside the window title. Connectors keeps its drill-down trail in the page. */
+export function ModalPageHeading({
+  label,
+  refs,
+  testId,
+  trail,
+}: ModalPageHeaderProps): ReactElement {
+  const ids = MODAL_TEST_IDS[testId];
+  // Below md the title takes a line of its own and the page's buttons wrap
+  // under it, so a long label (German Brands) never pushes them off the window.
+  return (
+    <div
+      className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 md:flex-nowrap"
+      data-testid={testId === 'settings-modal' ? ids.titleRow : undefined}
+    >
+      <div className="sr-only" ref={refs.titleElement} />
+      <h1
+        className={cn(
+          'min-w-0 flex-1 truncate text-foreground max-md:basis-full',
+          testId === 'settings-modal'
+            ? 'text-sm font-medium'
+            : 'text-xl font-semibold',
+        )}
+        data-modal-title=""
+        data-testid={ids.titleId}
+      >
+        {label}
+      </h1>
+      {trail}
+      <div
+        className="flex flex-wrap items-center gap-1 empty:hidden"
+        data-testid={ids.iconActions}
+        ref={refs.iconActionsElement}
+      />
+      <div
+        className="flex flex-wrap items-center gap-2 empty:hidden"
+        data-modal-controls=""
+        data-testid="page-header-secondary"
+        ref={refs.secondaryElement}
+      />
+      <div
+        className="flex flex-wrap items-center gap-2 empty:hidden"
+        data-modal-controls=""
+        data-testid="page-header-primary"
+        ref={refs.primaryElement}
+      />
+    </div>
+  );
+}
+
+export function ModalPageTools({
+  refs,
+}: Pick<ModalPageHeaderProps, 'refs'>): ReactElement {
+  return (
+    <>
+      <div
+        className="flex flex-wrap items-center gap-2 empty:hidden"
+        data-modal-controls=""
+        data-testid="page-header-tools"
+        ref={refs.toolsElement}
+      />
+      <div
+        className="flex items-center gap-2 empty:hidden"
+        data-modal-controls=""
+        data-testid="page-header-controls"
+        ref={refs.controlsElement}
+      />
+    </>
+  );
+}
+
 export function ModalPageHeader({
   label,
   refs,
@@ -285,46 +382,13 @@ export function ModalPageHeader({
       )}
       data-testid={ids.titleRow}
     >
-      <div className="flex items-center gap-3">
-        <div className="sr-only" ref={refs.titleElement} />
-        <h1
-          className="min-w-0 flex-1 truncate text-xl font-semibold text-foreground"
-          data-modal-title=""
-          data-testid={ids.titleId}
-        >
-          {label}
-        </h1>
-        {trail}
-        <div
-          className="flex items-center gap-1 empty:hidden"
-          data-testid={ids.iconActions}
-          ref={refs.iconActionsElement}
-        />
-        <div
-          className="flex items-center gap-2 empty:hidden"
-          data-modal-controls=""
-          data-testid="page-header-secondary"
-          ref={refs.secondaryElement}
-        />
-        <div
-          className="flex items-center gap-2 empty:hidden"
-          data-modal-controls=""
-          data-testid="page-header-primary"
-          ref={refs.primaryElement}
-        />
-      </div>
-      <div
-        className="flex items-center gap-2 empty:hidden [&>*]:min-w-0 [&>*]:flex-1"
-        data-modal-controls=""
-        data-testid="page-header-tools"
-        ref={refs.toolsElement}
+      <ModalPageHeading
+        label={label}
+        refs={refs}
+        testId={testId}
+        trail={trail}
       />
-      <div
-        className="flex items-center gap-2 empty:hidden"
-        data-modal-controls=""
-        data-testid="page-header-controls"
-        ref={refs.controlsElement}
-      />
+      <ModalPageTools refs={refs} />
     </div>
   );
 }

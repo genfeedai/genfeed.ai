@@ -20,6 +20,12 @@ import '@testing-library/jest-dom/vitest';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@/features/posts/detail/components/PublishedPostPerformance', () => ({
+  default: () => (
+    <section aria-label="Performance">Measured performance</section>
+  ),
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };

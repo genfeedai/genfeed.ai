@@ -1,6 +1,15 @@
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type { IFacebookLiveVideo } from '@genfeedai/contracts/interfaces';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { DialogInlineProvider } from '@ui/primitives/dialog';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import FacebookLiveDialog from '@/features/brands/components/integrations/FacebookLiveDialog';
 
@@ -45,6 +54,56 @@ const started: IFacebookLiveVideo = {
 function renderDialog() {
   return render(
     <FacebookLiveDialog connection={connection} onOpenChange={vi.fn()} open />,
+  );
+}
+
+/** A Connectors page: inline dialogs, and a Go live button that opens this one. */
+function ConnectorsPage() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <DialogInlineProvider>
+      <button onClick={() => setIsOpen(true)} type="button">
+        Go live
+      </button>
+      <FacebookLiveDialog
+        connection={connection}
+        onOpenChange={setIsOpen}
+        open={isOpen}
+      />
+    </DialogInlineProvider>
+  );
+}
+
+const otherConnection = {
+  credentialId: 'cred-2',
+  name: 'Second Page',
+  platform: CredentialPlatform.FACEBOOK,
+};
+
+/** Two Pages that share one dialog, as the Connectors table does. */
+function TwoPages() {
+  const [target, setTarget] = useState<typeof connection | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      {[connection, otherConnection].map((page) => (
+        <button
+          key={page.credentialId}
+          onClick={() => {
+            setTarget(page);
+            setIsOpen(true);
+          }}
+          type="button"
+        >
+          {`Go live on ${page.name}`}
+        </button>
+      ))}
+      <FacebookLiveDialog
+        connection={target}
+        onOpenChange={setIsOpen}
+        open={isOpen}
+      />
+    </>
   );
 }
 
@@ -108,5 +167,58 @@ describe('FacebookLiveDialog', () => {
     expect(
       await screen.findByText(/Could not start the live video/),
     ).toBeVisible();
+  });
+
+  it('opens as its own dialog on a Connectors page and hands focus back on dismissal', async () => {
+    const user = userEvent.setup();
+    render(<ConnectorsPage />);
+
+    const goLive = screen.getByRole('button', { name: 'Go live' });
+    await user.click(goLive);
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Go live on Facebook' }),
+    ).toBeVisible();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(goLive).toHaveFocus();
+  });
+
+  it("keeps a start answered after dismissal off another Page's dialog", async () => {
+    const user = userEvent.setup();
+    let answer: (video: IFacebookLiveVideo) => void = () => undefined;
+    startLive.mockImplementationOnce(
+      () =>
+        new Promise<IFacebookLiveVideo>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    render(<TwoPages />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Go live on Launch Page' }),
+    );
+    await user.type(screen.getByLabelText(/Title/), 'Launch day');
+    await user.click(screen.getByRole('button', { name: 'Start live video' }));
+    await waitFor(() => expect(startLive).toHaveBeenCalledTimes(1));
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Go live on Second Page' }),
+    );
+    await screen.findByRole('dialog', { name: 'Go live on Facebook' });
+    await act(async () => {
+      answer(started);
+    });
+
+    expect(screen.getByLabelText(/Title/)).toHaveValue('');
+    expect(screen.queryByDisplayValue('KEY-1')).not.toBeInTheDocument();
   });
 });

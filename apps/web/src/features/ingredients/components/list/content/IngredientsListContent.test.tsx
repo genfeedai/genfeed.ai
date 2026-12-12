@@ -194,6 +194,19 @@ vi.mock(
         </button>
         {items[0] ? (
           <button
+            type="button"
+            onClick={() =>
+              onReviewUpdated({
+                ...items[0],
+                status: IngredientStatus.VALIDATED,
+              })
+            }
+          >
+            Approve from grid
+          </button>
+        ) : null}
+        {items[0] ? (
+          <button
             onClick={() =>
               onReviewUpdated({
                 ...items[0],
@@ -353,6 +366,29 @@ const staleErrorIngredient = {
 } as unknown as IIngredient;
 
 describe('IngredientsListContent', () => {
+  it.each([true, false])(
+    'updates the grid after approval when excludesValidatedAssets is %s',
+    (excludesValidatedAssets) => {
+      const asset = { ...baseIngredient, category: IngredientCategory.IMAGE };
+      const other = { ...asset, id: 'other' };
+      const onSetIngredients = vi.fn();
+      renderContent({
+        filteredIngredients: [asset, other],
+        onSetIngredients,
+        excludesValidatedAssets,
+        viewMode: 'grid',
+      });
+      fireEvent.click(screen.getByText('Approve from grid'));
+      const updated = onSetIngredients.mock.lastCall?.[0]([asset, other]);
+      expect(updated).toEqual(
+        excludesValidatedAssets
+          ? [other]
+          : [{ ...asset, status: IngredientStatus.VALIDATED }, other],
+      );
+      expect(updated.at(-1)).toBe(other);
+    },
+  );
+
   it('removes a rejected asset from the contact sheet while preserving other cards', () => {
     const onSetIngredients = vi.fn();
     const asset = { ...baseIngredient, category: IngredientCategory.IMAGE };

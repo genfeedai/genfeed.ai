@@ -3,6 +3,7 @@ import { ScheduledPostWorkflowQueueService } from '@api/collections/posts/servic
 import { resolvePublishProvider } from '@api/services/integrations/publishers/publisher-limits';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Injectable } from '@nestjs/common';
+import { PostFollowUpDeliveryService } from '@workers/services/post-follow-up-delivery.service';
 import {
   SCHEDULED_POST_APPROVAL_MISSING_MESSAGE,
   SCHEDULED_POST_SWEEP_MAX_POSTS,
@@ -57,7 +58,13 @@ export class CronPostsService {
     private readonly workflowQueue: ScheduledPostWorkflowQueueService,
     private readonly delivery: ScheduledPostDeliveryService,
     private readonly sweepLock: ScheduledPostSweepLockService,
+    private readonly followUps: PostFollowUpDeliveryService,
   ) {}
+
+  /** Sends the approved follow-ups (quote, repost, reshare, Story) that are due. */
+  async deliverFollowUps(): Promise<void> {
+    await this.followUps.deliverDueFollowUps();
+  }
 
   /**
    * Discovers due posts and queues one immutable workflow graph per target.

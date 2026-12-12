@@ -67,11 +67,12 @@ export interface CuratedActionCatalogEntry {
   /** Card the MCP app renders the tool's result as; absent means no card. */
   mcpCardKind?: ToolMcpCardKind;
   /**
-   * Posting, media generation or deletion. Posting and generation always wait
-   * for a reviewer on MCP. A removal is confirmed in the conversation when it
-   * is also `isMcpAgentConfirmed`, and otherwise waits for a reviewer too.
+   * Posting, media generation, deletion or a move to another brand. Posting and
+   * generation always wait for a reviewer on MCP. A relocation is confirmed in
+   * the conversation; a removal is too when it is also `isMcpAgentConfirmed`,
+   * and otherwise waits for a reviewer.
    */
-  mcpApproval?: 'generation' | 'posting' | 'removal';
+  mcpApproval?: 'generation' | 'posting' | 'relocation' | 'removal';
   /** MCP callers must pass `brandId` (#5786). */
   mcpBrandRequired?: true;
   /**
@@ -1521,6 +1522,18 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'workspace',
   },
   {
+    actionClass: 'outbound',
+    annotationHint: 'destructive',
+    category: 'content',
+    isMcpAgentConfirmed: true,
+    isPublishingApprovalRequired: true,
+    mcpCardKind: 'summary',
+    mutationPolicy: 'approval-required',
+    name: 'manage_post_follow_up',
+    surfaces: ['mcp'],
+    toolset: 'scheduler',
+  },
+  {
     category: 'other',
     name: 'manage_skill',
     surfaces: ['mcp'],
@@ -1562,8 +1575,20 @@ export const CURATED_ACTION_CATALOG = [
     annotationHint: 'non-destructive-write',
     category: 'content',
     mutationPolicy: 'direct',
-    name: 'move_assets',
+    name: 'move_assets_to_folder',
     surfaces: ['agent', 'mcp'],
+    toolset: 'content',
+  },
+  {
+    // Drops tag links and folder placement the target cannot see, so it is
+    // announced as destructive even though the asset itself survives.
+    annotationHint: 'destructive',
+    category: 'content',
+    isMcpAgentConfirmed: true,
+    mcpApproval: 'relocation',
+    mutationPolicy: 'approval-required',
+    name: 'move_library_assets',
+    surfaces: ['mcp'],
     toolset: 'content',
   },
   {
@@ -1931,6 +1956,15 @@ export const CURATED_ACTION_CATALOG = [
     name: 'save_brand_voice_profile',
     surfaces: ['agent', 'mcp'],
     toolset: 'brand-kit',
+  },
+  {
+    annotationHint: 'non-destructive-write',
+    category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'direct',
+    name: 'save_character',
+    surfaces: ['mcp'],
+    toolset: 'content',
   },
   {
     actionClass: 'brand-context',

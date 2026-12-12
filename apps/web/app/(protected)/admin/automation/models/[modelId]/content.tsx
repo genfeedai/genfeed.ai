@@ -13,6 +13,7 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
 import { AdminModelDetailService } from '@services/admin/model-detail.service';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Card from '@ui/card/Card';
 import Table from '@ui/display/table/Table';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -596,8 +597,7 @@ export default function ModelDetailContent() {
           </Select>
         </div>
         <div className="grid gap-6 md:grid-cols-2">
-          <div className="rounded-lg border p-4">
-            <h3 className="mb-4 font-medium">{t('generationsOverTime')}</h3>
+          <Card isHeaderInside label={t('generationsOverTime')}>
             <div
               className="h-64"
               role="img"
@@ -620,9 +620,8 @@ export default function ModelDetailContent() {
                 </AreaChart>
               </ResponsiveContainer>
             </div>
-          </div>
-          <div className="rounded-lg border p-4">
-            <h3 className="mb-4 font-medium">{t('usageByProvider')}</h3>
+          </Card>
+          <Card isHeaderInside label={t('usageByProvider')}>
             <div
               className="h-64"
               role="img"
@@ -637,7 +636,7 @@ export default function ModelDetailContent() {
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          </div>
+          </Card>
         </div>
         {!model.usage.length && (
           <p className="text-sm text-muted-foreground">{t('noUsage')}</p>

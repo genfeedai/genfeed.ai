@@ -1,5 +1,7 @@
 export interface AnalyticsPostGridItem {
   postId: string;
+  credentialId?: string;
+  performanceQuery?: string;
   source?: string | null;
   metricsStatus?: 'pending' | 'unavailable' | 'collected';
   /** 1-based position in the ranked (sorted, filtered) list. */
@@ -7,7 +9,10 @@ export interface AnalyticsPostGridItem {
   label: string;
   platform: string;
   brandName: string;
-  totalViews: number;
+  totalViews: number | null;
+  totalImpressions?: number | null;
+  measuredAt?: string;
+  measurementBasis?: string;
   totalEngagement: number;
   engagementRate: number;
   thumbnailUrl?: string;

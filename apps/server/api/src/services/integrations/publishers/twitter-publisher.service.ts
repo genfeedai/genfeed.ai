@@ -3,6 +3,7 @@ import { CredentialsService } from '@api/collections/credentials/services/creden
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { BasePublisherService } from '@api/services/integrations/publishers/base-publisher.service';
 import type {
+  FollowUpPublishContext,
   MediaInfo,
   PostValidationResult,
   PublishContext,
@@ -21,6 +22,11 @@ import {
 } from '@api/services/integrations/publishers/publisher-verification.util';
 import { parseTwitterVerificationPage } from '@api/services/integrations/publishers/publisher-verification-pages.util';
 import { mapXFailure } from '@api/services/integrations/publishers/social-publish-error.mappers';
+import {
+  describeXFollowUpRefusal,
+  sendXFollowUp,
+  X_FOLLOW_UP_ACTIONS,
+} from '@api/services/integrations/publishers/twitter-follow-up.util';
 import {
   resolveTwitterReplySettings,
   TwitterArticleMediaScopeError,
@@ -352,6 +358,59 @@ export class TwitterPublisherService extends BasePublisherService {
         error: describeTwitterPublishError(error),
         failure,
         postId: context.postId,
+      });
+      throw failure ?? error;
+    }
+  }
+
+  readonly followUpActions = X_FOLLOW_UP_ACTIONS;
+
+  /** A native repost or quote of a live X post; a refused quote fails with `x_quote_refused`. */
+  async publishFollowUp(
+    context: FollowUpPublishContext,
+  ): Promise<PublishResult> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    const { action, credential, source } = context;
+
+    try {
+      const sent = await sendXFollowUp(
+        this.twitterService,
+        context,
+        credential.id,
+      );
+      if (!sent) {
+        return withErrorKind(
+          this.createFailedResult(this.platform, 'Failed to get external ID'),
+          PublishErrorKind.OUTCOME_UNKNOWN,
+        );
+      }
+      const postUrl = this.buildPostUrl(sent.externalId, credential);
+      return this.createSuccessResult(
+        sent.externalId,
+        this.platform,
+        sent.isRepost ? (source.url ?? postUrl) : postUrl,
+      );
+    } catch (error: unknown) {
+      const refusal = describeXFollowUpRefusal(
+        error,
+        action,
+        source.externalId,
+      );
+      if (refusal) {
+        this.logger.error(`${url} follow-up refused`, {
+          followUpId: context.followUpId,
+        });
+        return this.createFailedResult(
+          this.platform,
+          refusal.message,
+          refusal.code,
+        );
+      }
+      const failure = toPublishError(error, mapXFailure);
+      logProviderPublishFailure(this.logger, `${url} follow-up failed`, {
+        error: describeTwitterPublishError(error),
+        failure,
+        postId: context.followUpId,
       });
       throw failure ?? error;
     }

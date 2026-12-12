@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
+import { useMountedRef } from '@hooks/utils/use-mounted-ref/use-mounted-ref';
 import type {
   ApiKeyConnectDialogProps,
   ApiKeyConnectTarget,
@@ -63,6 +64,9 @@ export default function ApiKeyConnectDialog({
   // Bumped on every close and new target: a request still in flight from an
   // earlier opening must not close or fill the form shown now.
   const submissionGeneration = useRef(0);
+  // Inline, leaving the page unmounts the form while its request runs; the
+  // parent's onOpenChange then belongs to whichever form opened next.
+  const mountedRef = useMountedRef();
 
   // Each opening passes a new target; start its form from the account being
   // reconnected, if any.
@@ -108,7 +112,8 @@ export default function ApiKeyConnectDialog({
 
     submissionGeneration.current += 1;
     const generation = submissionGeneration.current;
-    const isCurrent = () => submissionGeneration.current === generation;
+    const isCurrent = () =>
+      mountedRef.current && submissionGeneration.current === generation;
     setIsSubmitting(true);
     setErrorMessageKey(null);
     try {

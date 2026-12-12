@@ -62,6 +62,9 @@ export const LIBRARY_MAX_TAG_FILTERS = 25;
 /** Most assets one bulk tag request may change; the API rejects more. */
 export const LIBRARY_BULK_TAG_LIMIT = 200;
 
+/** Most assets one move to another brand may carry; the API rejects more. */
+export const LIBRARY_BULK_MOVE_LIMIT = 100;
+
 export const LIBRARY_VIEW_MODES = ['grid', 'list', 'canvas'] as const;
 
 export type LibraryViewMode = (typeof LIBRARY_VIEW_MODES)[number];

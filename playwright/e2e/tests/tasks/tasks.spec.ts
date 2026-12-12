@@ -584,7 +584,7 @@ test.describe('Tasks', () => {
       .getByTestId('task-detail-rail')
       .getByRole('combobox')
       .first();
-    await expect(status).toHaveText(/In Progress/);
+    await expect(status).toHaveText(/To Do/);
     await status.click();
     await authenticatedPage.getByRole('option', { name: 'In Review' }).click();
     await expect(status).toHaveText(/In Review/);

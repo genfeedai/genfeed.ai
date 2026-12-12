@@ -4,6 +4,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { StudioPlaygroundJob } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { RotateCcw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement, RefObject } from 'react';
@@ -14,10 +15,13 @@ import type { UseStudioAssetActionsReturn } from '@/features/studio/playground/h
 import type { UseStudioGalleryViewReturn } from '@/features/studio/playground/hooks/useStudioGalleryView';
 import type { UseStudioGenerationReturn } from '@/features/studio/playground/hooks/useStudioGeneration';
 import type { UseStudioPlaygroundGalleryReturn } from '@/features/studio/playground/hooks/useStudioPlaygroundGallery';
+import { getStudioPlaygroundTypeConfig } from '@/features/studio/playground/utils/studio-playground-types';
 
 export interface StudioPlaygroundGalleryProps
   extends Pick<
     UseStudioGalleryViewReturn,
+    | 'clearFilters'
+    | 'resultType'
     | 'previewRevisions'
     | 'recoverPreview'
     | 'recoveredJobs'
@@ -52,6 +56,8 @@ export interface StudioPlaygroundGalleryProps
  */
 export default function StudioPlaygroundGallery({
   assetActions,
+  clearFilters,
+  resultType,
   cancelJob,
   canUseGeneratedReference,
   composerHeight,
@@ -151,7 +157,33 @@ export default function StudioPlaygroundGallery({
                 {translate('history.retrying')}
               </p>
             ) : null}
-            {!showEmptyState && (!galleryError || visibleJobs.length > 0) ? (
+            {!isLoadingGallery && !showEmptyState && !galleryError ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {translate('filters.resultCount', {
+                  count: visibleJobs.length,
+                })}
+              </p>
+            ) : null}
+            {!isLoadingGallery &&
+            !showEmptyState &&
+            !galleryError &&
+            visibleJobs.length === 0 ? (
+              <EmptyState
+                action={{
+                  label: translate('filters.clear'),
+                  onClick: clearFilters,
+                  variant: ButtonVariant.SECONDARY,
+                }}
+                surface="card"
+                title={translate('filters.noMatch', {
+                  type:
+                    resultType === 'all'
+                      ? translate('filters.allTypes')
+                      : getStudioPlaygroundTypeConfig(resultType).label,
+                })}
+              />
+            ) : null}
+            {!showEmptyState && (isLoadingGallery || visibleJobs.length > 0) ? (
               <StudioPlaygroundResults
                 assetActions={{
                   ...assetActions,

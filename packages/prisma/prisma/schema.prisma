@@ -274,6 +274,7 @@ enum AssetCategory {
   BANNER
   REFERENCE
   FONT
+  WARMUP_STARTER
 }
 
 enum ReferenceImageCategory {
@@ -669,6 +670,8 @@ enum SocialWarmupSignalSource {
 // ═══════════════════════════════════════════════════════════════
 
 model User {
+  postFollowUpsCreated PostFollowUp[] @relation("post_follow_up_creator")
+  postFollowUpsApproved PostFollowUp[] @relation("post_follow_up_approver")
   contextEmbeddingAdmissions ContextEmbeddingJob[] @relation("ContextEmbeddingActor")
   brandRelocations BrandRelocation[] @relation("brand_relocation_actor")
   brandedGenerationReceipts BrandedGenerationReceipt[] @relation("branded_generation_receipt_actor")
@@ -868,6 +871,7 @@ model Organization {
   knowledgeEmbeddingManifests KnowledgeEmbeddingManifest[]
   brandRelocations BrandRelocation[] @relation("brand_relocation_source")
   incomingBrandRelocations BrandRelocation[] @relation("brand_relocation_destination")
+  postFollowUps PostFollowUp[]
   postExposureObservations PostExposureObservation[]
   brandedGenerationReceipts BrandedGenerationReceipt[]
 contentLearningScopeStates ContentLearningScopeState[]
@@ -1153,6 +1157,7 @@ model McpApproval {
 
 model Brand {
   relocations BrandRelocation[]
+  postFollowUps PostFollowUp[]
   postExposureObservations PostExposureObservation[]
   brandedGenerationReceipts BrandedGenerationReceipt[] @relation("branded_generation_receipt_brand")
 contentLearningScopeStates ContentLearningScopeState[]
@@ -2208,6 +2213,7 @@ model PlatformSetting {
 // ═══════════════════════════════════════════════════════════════
 
 model Credential {
+  postFollowUps PostFollowUp[]
   postExposureObservations PostExposureObservation[]
   savedAds SavedAd[]
   contentLearningOperations ContentLearningOperation[]
@@ -3191,6 +3197,7 @@ model LinkClick {
 
 model Post {
   exposureObservations PostExposureObservation[]
+  followUps PostFollowUp[]
   breakoutResponses BreakoutResponse[] @relation("breakout_source_post")
   breakoutOutputId String? @unique
   breakoutOutput BreakoutResponseOutput? @relation(fields: [breakoutOutputId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Cascade, map: "posts_breakout_output_scope_fkey")
@@ -8521,6 +8528,7 @@ model EventOrder {
 
   checkouts EventOrderCheckout[]
   images    EventOrderImage[]
+  film      EventFilm?
 
   @@index([email, slug, isDeleted])
   @@index([status, isDeleted])
@@ -8534,6 +8542,11 @@ model EventOrderCheckout {
   orderId         String
   order           EventOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   stripeSessionId String?    @unique
+  /// Ad matching data captured only on explicit consent at checkout.
+  metaConsent     Json?
+  filmTier        String?
+  filmAddons      String[]   @default([])
+  paymentIntentId String?    @unique
   lookKeys        String[]   @default([])
   /// Photos in the pack this checkout buys, split across `lookKeys`.
   photos          Int        @default(0)
@@ -9851,6 +9864,65 @@ model PostExposureObservation {
   @@index([organizationId, postId, isDeleted, receivedAt(sort: Desc)], map: "post_exposure_observations_post_idx")
   @@index([organizationId, nativeSourcePostId, isDeleted, receivedAt(sort: Desc)], map: "post_exposure_observations_native_source_idx")
   @@map("post_exposure_observations")
+}
+
+/// A quote, repost, reshare or Story promotion that publishes after a source
+/// Post is live. The source's provider id is read at delivery time, so the
+/// follow-up never depends on an id that does not exist yet.
+model PostFollowUp {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  brandId String
+  brand Brand @relation(fields: [brandId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "post_follow_ups_brand_scope_fkey")
+  /// The Post target whose provider id the follow-up acts on.
+  sourcePostId String
+  sourcePost Post @relation(fields: [sourcePostId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Cascade, map: "post_follow_ups_source_post_scope_fkey")
+  /// The connected account that publishes the follow-up.
+  destinationCredentialId String
+  destinationCredential Credential @relation(fields: [destinationCredentialId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Cascade, map: "post_follow_ups_credential_scope_fkey")
+  /// PostFollowUpAction; the post_follow_ups_action_check CHECK pins it.
+  action String
+  commentary String @default("")
+  /// Minutes after the source goes live. Null when `scheduledAt` fixes the time.
+  delayMinutes Int?
+  /// The time the person reviewed. Null when a delay fixes the time.
+  scheduledAt DateTime?
+  /// When it is due: `scheduledAt`, or the delay counted from when the source went live. Null while a delay waits for the source.
+  dueAt DateTime?
+  /// PostFollowUpMissedTimePolicy; the post_follow_ups_missed_time_policy_check CHECK pins it.
+  missedTimePolicy String @default("hold")
+  /// With `publish_late`: how long after `scheduledAt` the follow-up may still go out.
+  missedTimeWindowMinutes Int?
+  /// PostFollowUpStatus; the post_follow_ups_status_check CHECK pins it.
+  status String @default("awaiting_approval")
+  heldReason String?
+  /// Digest of what the person approved. A change to source, destination, action, commentary or timing clears the approval.
+  approvalFingerprint String?
+  approvedAt DateTime?
+  approvedByUserId String?
+  approvedBy User? @relation("post_follow_up_approver", fields: [approvedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdByUserId String
+  createdBy User @relation("post_follow_up_creator", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  attempts Int @default(0)
+  lastAttemptAt DateTime?
+  externalId String?
+  url String?
+  publishedAt DateTime?
+  failureCode String?
+  failureMessage String?
+  /// Delivery receipt: what was sent, to which account, and what the provider answered.
+  receipt Json @default("{}")
+  idempotencyKey String?
+  isDeleted Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([id, organizationId])
+  @@unique([organizationId, idempotencyKey], map: "post_follow_ups_org_idempotency_key")
+  @@index([organizationId, brandId, isDeleted, status, dueAt(sort: Asc)], map: "post_follow_ups_org_brand_status_idx")
+  @@index([organizationId, sourcePostId, isDeleted], map: "post_follow_ups_source_idx")
+  @@index([status, isDeleted, dueAt(sort: Asc)], map: "post_follow_ups_due_idx")
+  @@map("post_follow_ups")
 }
 
 /// Historical comparison evidence only. A receipt never authorizes generation
@@ -11209,4 +11281,65 @@ model BenchmarkVote {
   @@unique([matchId, voterKey], map: "benchmark_votes_match_voter_key")
   @@index([seasonId, createdAt(sort: Asc)], map: "benchmark_votes_season_created_idx")
   @@map("benchmark_votes")
+}
+
+
+/// A private event order has either a film or photo packs. No organization or credits.
+model EventFilm {
+  orderId         String          @id
+  order           EventOrder      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  names           String[]
+  recipient       String
+  filmType        String
+  /// Style preset the order was created with; it renders in this style even after the catalog moves on.
+  /// The default only covers films created while an older release is still rolling out.
+  styleKey        String          @default("story-film-style-animated")
+  letter          String?
+  sourceKeys      String[]
+  answers         Json
+  addons          String[]        @default([])
+  checkoutLock    DateTime?
+  catalogCommit   String
+  attempts        Int             @default(0)
+  approvedAt      DateTime?
+  emailPhase      String?
+  tier            String
+  phase           String          @default("poster")
+  regenerations   Int             @default(0)
+  reviewUntil     DateTime?
+  nextRunAt       DateTime?       @default(now())
+  reminderAt      DateTime?
+  reminderCount   Int             @default(0)
+  unsubscribedAt  DateTime?
+  items           EventFilmItem[]
+
+  @@index([nextRunAt])
+  @@index([reminderAt])
+  @@map("event_films")
+}
+
+/// Durable checkpoints for the script, stills, speech, animated clips and export.
+model EventFilmItem {
+  id           String    @id @default(cuid())
+  orderId      String
+  film         EventFilm @relation(fields: [orderId], references: [orderId], onDelete: Cascade)
+  workflowKey  String
+  runId        String
+  nodeId       String
+  kind         String
+  position     Int       @default(0)
+  narration    String?
+  imagePrompt  String?
+  motionPrompt String?
+  durationMs   Int?
+  attempts     Int       @default(0)
+  predictionId String?
+  storageKey   String?
+  costCents    Int       @default(0)
+  failureKind  String?
+  completedAt  DateTime?
+
+  @@unique([orderId, kind, position])
+  @@index([runId])
+  @@map("event_film_items")
 }

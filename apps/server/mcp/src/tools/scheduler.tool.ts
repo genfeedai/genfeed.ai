@@ -9,7 +9,9 @@ import type {
   ValidateSchedulerTargetInput,
 } from '@mcp/services/client/scheduler.client';
 import type { ClientService } from '@mcp/services/client.service';
+import type { SchedulerToolOptions } from '@mcp/shared/interfaces/scheduler-tool.interface';
 import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
+import { mcpToolErrorResult } from '@mcp/tools/mcp-tool-error';
 
 export const SCHEDULER_TOOL_NAMES = new Set([
   'control_scheduled_release',
@@ -17,6 +19,7 @@ export const SCHEDULER_TOOL_NAMES = new Set([
   'get_brand_publishing_readiness',
   'get_scheduled_release',
   'get_scheduler_capabilities',
+  'manage_post_follow_up',
   'search_instagram_music',
   'update_scheduled_release',
   'validate_scheduler_target',
@@ -54,6 +57,8 @@ export function handleSchedulerTool(
   args: Record<string, unknown>,
   /** The approval this call runs under; its id keys releases so retries reuse them. */
   approvalId?: string,
+  /** Batch posts the reviewer left out on the review card (#13003). */
+  options: SchedulerToolOptions = {},
 ) {
   const handlers: Record<
     string,
@@ -79,7 +84,12 @@ export function handleSchedulerTool(
     },
     create_scheduled_release: async (a) => {
       if (a.releases !== undefined) {
-        return createReleaseBatch(client, a, approvalId);
+        return createReleaseBatch(
+          client,
+          a,
+          approvalId,
+          options.excludedIndexes ?? [],
+        );
       }
       if (a.release === undefined) {
         throw new McpToolInputError(
@@ -93,7 +103,10 @@ export function handleSchedulerTool(
         optionalString(a, 'idempotencyKey') ??
           (approvalId ? `mcp-release:${approvalId}` : contentKey(release)),
       );
-      return textDataResult('Scheduled release created', result);
+      return textDataResult(
+        'Scheduled release created',
+        await verifiedRelease(client, result),
+      );
     },
     get_scheduled_release: async (a) => {
       const result = await client.getScheduledRelease(
@@ -149,6 +162,52 @@ export function handleSchedulerTool(
           },
         ],
       };
+    },
+    manage_post_follow_up: async (a) => {
+      const scheduler = client.scheduler;
+      switch (a.operation) {
+        case 'list':
+          return textDataResult(
+            'Post follow-ups',
+            await scheduler.listPostFollowUps(
+              requiredString(a, 'brandId'),
+              optionalString(a, 'sourcePostId'),
+            ),
+          );
+        case 'plan': {
+          const plan = requiredNonEmptyRecord(a, 'followUp');
+          return textDataResult(
+            'Post follow-up planned',
+            await scheduler.planPostFollowUp(plan),
+          );
+        }
+        case 'update':
+          return textDataResult(
+            'Post follow-up updated',
+            await scheduler.updatePostFollowUp(
+              requiredString(a, 'followUpId'),
+              requiredNonEmptyRecord(a, 'changes'),
+            ),
+          );
+        case 'approve':
+          return textDataResult(
+            'Post follow-up approved',
+            await scheduler.approvePostFollowUp(
+              requiredString(a, 'followUpId'),
+              requiredString(a, 'reviewFingerprint'),
+            ),
+          );
+        case 'cancel':
+          return textDataResult(
+            'Post follow-up cancelled',
+            await scheduler.cancelPostFollowUp(requiredString(a, 'followUpId')),
+          );
+        default:
+          throw new McpToolInputError(
+            'Choose list, plan, update, approve or cancel',
+            'operation',
+          );
+      }
     },
     search_instagram_music: async (a) => {
       const result = await client.searchInstagramMusic(
@@ -214,6 +273,7 @@ async function createReleaseBatch(
   client: ClientService,
   args: Record<string, unknown>,
   approvalId: string | undefined,
+  excludedIndexes: readonly number[],
 ) {
   if (args.release !== undefined) {
     throw new McpToolInputError(
@@ -227,14 +287,55 @@ async function createReleaseBatch(
     approvalId ??
     optionalString(args, 'idempotencyKey') ??
     hashContent(releases);
+  const excluded = new Set(excludedIndexes);
+  const kept = releases.flatMap((_, index) =>
+    excluded.has(index) ? [] : [index],
+  );
   const result = await client.scheduler.createScheduledReleaseBatch(
     releases,
     key,
+    excluded.size > 0 ? kept : undefined,
   );
+  // A batch that scheduled nothing failed, so it never reads as done (#13003).
+  if (result.created.length === 0 && kept.length > 0) {
+    return mcpToolErrorResult({
+      code: 'scheduling_failed',
+      errors: result.errors.map((error) => ({
+        field: `releases[${error.index}]`,
+        message: error.message,
+      })),
+      message: `None of the ${kept.length} ${kept.length === 1 ? 'post' : 'posts'} could be scheduled. Nothing was scheduled.`,
+    });
+  }
   return textDataResult(
-    `Scheduled ${result.created.length} of ${releases.length} releases`,
-    result,
+    `Scheduled ${result.created.length} of ${kept.length} releases` +
+      (excluded.size > 0 ? `; ${excluded.size} left out by the reviewer` : ''),
+    {
+      ...result,
+      ...(excluded.size > 0
+        ? { excludedIndexes: [...excluded].sort((a, b) => a - b) }
+        : {}),
+      total: releases.length,
+    },
   );
+}
+
+/**
+ * The release as Genfeed stored it, read back after creating it, so the
+ * receipt shows its verified status, channels and time (#13003). The created
+ * release stands in when it cannot be read back.
+ */
+async function verifiedRelease(
+  client: ClientService,
+  created: unknown,
+): Promise<unknown> {
+  const id = isRecord(created) ? created.id : undefined;
+  if (typeof id !== 'string' || !id) return created;
+  try {
+    return await client.getScheduledRelease(id);
+  } catch {
+    return created;
+  }
 }
 
 function hashContent(value: unknown): string {

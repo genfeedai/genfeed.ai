@@ -31,7 +31,7 @@ const MAX_FOLDER_NAME_LENGTH = 120;
 export function isAgentLibraryTool(toolName: string): boolean {
   switch (toolName) {
     case 'rename_assets':
-    case 'move_assets':
+    case 'move_assets_to_folder':
     case 'tag_assets':
     case 'trash_assets':
     case 'restore_assets':
@@ -201,7 +201,7 @@ export class AgentLibraryToolHandler {
     switch (toolName) {
       case 'rename_assets':
         return this.renameAssets(params, ctx);
-      case 'move_assets':
+      case 'move_assets_to_folder':
         return this.moveAssets(params, ctx);
       case 'tag_assets':
         return this.tagAssets(params, ctx);

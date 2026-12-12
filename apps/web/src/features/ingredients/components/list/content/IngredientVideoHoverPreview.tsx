@@ -1,7 +1,7 @@
 'use client';
 
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
-import VideoSoundToggle from '@ui/masonry/shared/VideoSoundToggle';
+import VideoPreviewControls from '@ui/masonry/shared/VideoPreviewControls';
 import {
   HoverCard,
   HoverCardContent,
@@ -76,7 +76,7 @@ export default function IngredientVideoHoverPreview({
             src={videoUrl}
             videoRef={videoRef}
           />
-          <VideoSoundToggle videoRef={videoRef} />
+          <VideoPreviewControls videoRef={videoRef} />
         </div>
       </HoverCardContent>
     </HoverCard>

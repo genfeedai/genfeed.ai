@@ -46,7 +46,9 @@ const APPROVED = 'approved';
 const CHANGES_REQUESTED = 'changes_requested';
 
 /** The same rule the Library uses: one asset, every request summed. */
-function summarize(requests: readonly Task[]): LibraryReviewState | null {
+function summarize(
+  requests: readonly Pick<Task, 'reviewState'>[],
+): LibraryReviewState | null {
   const states = new Set(requests.map((request) => request.reviewState));
   if (states.has(CHANGES_REQUESTED)) {
     return LibraryReviewState.CHANGES_REQUESTED;
@@ -137,9 +139,23 @@ export default function IngredientReviewPanel({
       setIsAskingChanges(false);
       setChangesNote('');
       await queryClient.invalidateQueries({
-        queryKey: [INGREDIENT_REVIEW_REQUESTS_QUERY_KEY],
+        queryKey: [INGREDIENT_REVIEW_REQUESTS_QUERY_KEY, ingredient.id],
       });
-      dispatchLibraryAssetsRefresh({ isListRefresh: true });
+      const state = summarize(
+        openRequests.map((request) =>
+          request.id === myRequest.id
+            ? {
+                ...request,
+                reviewState:
+                  decision === 'approve' ? APPROVED : CHANGES_REQUESTED,
+              }
+            : request,
+        ),
+      );
+      dispatchLibraryAssetsRefresh({
+        isListRefresh: false,
+        change: { kind: 'review', ids: [ingredient.id], state },
+      });
     } catch (error: unknown) {
       logger.error('Failed to record a review decision', error);
       NotificationsService.getInstance().error(translate('decisionFailed'));

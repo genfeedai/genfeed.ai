@@ -1,6 +1,7 @@
 'use client';
 
 import { useContextSidebar } from '@contexts/ui/context-sidebar-context';
+import { IngredientStatus } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type { StudioPlaygroundJob } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
 import { useCallback } from 'react';
@@ -20,6 +21,7 @@ export interface UseStudioAssetActionsParams
     targetType: 'image' | 'video',
   ) => void;
   refresh: UseStudioPlaygroundGalleryReturn['refresh'];
+  updateAsset: UseStudioPlaygroundGalleryReturn['updateAsset'];
   removeJob: UseStudioGenerationReturn['removeJob'];
   selectedJobId: string | null;
   setSelectedJobId: (id: string | null) => void;
@@ -34,6 +36,7 @@ export function useStudioAssetActions({
   handleAttachGeneratedReference,
   organizationId,
   refresh,
+  updateAsset,
   removeJob,
   selectedJobId,
   setSelectedJobId,
@@ -62,6 +65,18 @@ export function useStudioAssetActions({
       scopeKey: crunRestoreScope,
     });
   const assetActions = useStudioPlaygroundAssetActions({
+    updateAsset: async (id, changes) => {
+      if (
+        changes?.status === IngredientStatus.ARCHIVED ||
+        changes?.status === IngredientStatus.REJECTED
+      ) {
+        const job = visibleJobs.find(
+          (item) => item.ingredientId === id || item.id === id,
+        );
+        if (job) removeJob(job.id);
+      }
+      await updateAsset(id, changes);
+    },
     transformActions,
     failedRecovery: {
       onRetryFailedIngredient: (ingredient) =>

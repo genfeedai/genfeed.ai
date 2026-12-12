@@ -10,6 +10,7 @@ import { WorkflowMediaBillingPlanService } from '@api/collections/workflows/serv
 import { WorkflowMediaCredentialRouteService } from '@api/collections/workflows/services/workflow-media-credential-route.service';
 import { WorkflowMediaDispatchAdmissionService } from '@api/collections/workflows/services/workflow-media-dispatch-admission.service';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
+import { WorkflowStoryExecutorRegistrarService } from '@api/collections/workflows/services/workflow-story-executor-registrar.service';
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { WebhooksMediaModule } from '@api/endpoints/webhooks/webhooks-media.module';
@@ -19,6 +20,7 @@ import { AgentThreadingCoreModule } from '@api/services/agent-threading/agent-th
 import { BrandPublishPolicyModule } from '@api/services/brand-publish-policy/brand-publish-policy.module';
 import { BrandedTextGenerationModule } from '@api/services/branded-text-generation/branded-text-generation.module';
 import { ByokModule } from '@api/services/byok/byok.module';
+import { FalModule } from '@api/services/integrations/fal/fal.module';
 import { MediaLocalizationModule } from '@api/services/media-localization/media-localization.module';
 import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
 /**
@@ -211,6 +213,7 @@ import { Module } from '@nestjs/common';
     FeaturedWorkflowsModule,
     MediaLocalizationModule,
     ByokModule,
+    FalModule,
     ModelsModule,
     AdOptimizationAuditLogsModule,
     AdOptimizationConfigsModule,
@@ -285,6 +288,7 @@ import { Module } from '@nestjs/common';
     WorkflowCoreExecutorRegistrarService,
     WorkflowSocialExecutorRegistrarService,
     WorkflowMediaProcessingExecutorRegistrarService,
+    WorkflowStoryExecutorRegistrarService,
     WorkflowMediaCredentialRouteService,
     WorkflowMediaProviderPlanService,
     WorkflowMediaBillingPlanService,

@@ -167,6 +167,8 @@ test('missing/malformed/replaced triggers never create a second capture', async 
     directory: replaced,
     session: session(),
     limits: scaled,
+    // Finish the simulated capture immediately after replacement, even on a slow disk.
+    delay: () => Promise.resolve(),
     onStarted: () =>
       writeFileSync(join(replaced, 'cpu-profile-trigger.json'), '{}'),
   });

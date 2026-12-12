@@ -562,6 +562,16 @@ describe('PostGroupBatchService.describe', () => {
       {
         accountHandle: 'acme',
         accountLabel: 'Acme IG',
+        channels: [
+          {
+            accountHandle: 'acme',
+            accountLabel: 'Acme IG',
+            platform: 'instagram',
+            scheduledAt: '2026-11-15T08:00:00.000Z',
+            text: 'Channel text',
+            timezone: 'Europe/Amsterdam',
+          },
+        ],
         error: null,
         index: 0,
         isRemoved: false,
@@ -598,5 +608,66 @@ describe('PostGroupBatchService.describe', () => {
       scheduledAt: '2026-11-16T08:00:00.000Z',
       text: 'Base text',
     });
+  });
+
+  it('shows every channel of a release, not only the first (#13003)', async () => {
+    const { service } = build({
+      credentials: [
+        {
+          brandId: 'brand-1',
+          externalHandle: 'acme',
+          externalName: 'Acme IG',
+          id: 'cred-1',
+        },
+        {
+          brandId: 'brand-1',
+          externalHandle: 'acme-in',
+          externalName: 'Acme LinkedIn',
+          id: 'cred-2',
+        },
+      ],
+    });
+
+    const { posts } = await service.describe('org-1', [
+      {
+        baseContent: 'Base text',
+        scheduledDate: '2026-11-16T08:00:00.000Z',
+        targets: [
+          { credentialId: 'cred-1', platform: 'instagram' },
+          {
+            caption: 'LinkedIn text',
+            credentialId: 'cred-2',
+            platform: 'linkedin',
+            scheduledDate: '2026-11-17T09:00:00.000Z',
+            timezone: 'UTC',
+          },
+        ],
+        title: 'Post',
+      } satisfies Release,
+    ]);
+
+    expect(posts[0]).toMatchObject({
+      accountHandle: 'acme',
+      platform: 'instagram',
+      text: 'Base text',
+    });
+    expect(posts[0]?.channels).toEqual([
+      {
+        accountHandle: 'acme',
+        accountLabel: 'Acme IG',
+        platform: 'instagram',
+        scheduledAt: '2026-11-16T08:00:00.000Z',
+        text: 'Base text',
+        timezone: null,
+      },
+      {
+        accountHandle: 'acme-in',
+        accountLabel: 'Acme LinkedIn',
+        platform: 'linkedin',
+        scheduledAt: '2026-11-17T09:00:00.000Z',
+        text: 'LinkedIn text',
+        timezone: 'UTC',
+      },
+    ]);
   });
 });

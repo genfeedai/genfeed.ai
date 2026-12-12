@@ -1,9 +1,12 @@
+import type { INotificationInboxPage } from '@genfeedai/contracts/interfaces';
 import { UsersService } from '@genfeedai/services/organization/users.service';
+import { updateCachedQueries } from '@hooks/auth/update-cached-queries/update-cached-queries';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useSocketManager } from '@hooks/utils/use-socket-manager/use-socket-manager';
 import {
+  type InfiniteData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -112,8 +115,28 @@ export function useNotificationInbox(open: boolean) {
     mutationKey: key,
     mutationFn: async (ids: string[] | null) =>
       (await getService()).readNotificationInbox(organizationId, ids),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: key });
+    onSuccess: async (count, ids) => {
+      const readAt = new Date().toISOString();
+      const selected = ids && new Set(ids);
+      await Promise.all([
+        updateCachedQueries<InfiniteData<INotificationInboxPage>>(
+          client,
+          { queryKey: [...key, 'history'] },
+          (current) => ({
+            ...current,
+            pages: current.pages.map((page) => ({
+              ...page,
+              items: page.items.map((item) =>
+                item.readAt || (selected && !selected.has(item.id))
+                  ? item
+                  : { ...item, readAt },
+              ),
+            })),
+          }),
+        ),
+        client.cancelQueries({ queryKey: [...key, 'count'] }),
+      ]);
+      client.setQueryData([...key, 'count'], count);
     },
   });
   return { count, history, read, organizationId };

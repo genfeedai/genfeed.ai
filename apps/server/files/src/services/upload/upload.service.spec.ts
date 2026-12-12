@@ -403,6 +403,7 @@ describe('UploadService', () => {
       });
 
       expect(result).toMatchObject({
+        contentType: 'image/png',
         height: 720,
         publicUrl: 'https://s3.example.com/test-key',
         width: 1280,

@@ -23,6 +23,7 @@ export type RouteManifestAppId =
   | 'messages'
   | 'motion'
   | 'playground'
+  | 'newsletter'
   | 'publishing'
   | 'storyboard'
   | 'turbo'

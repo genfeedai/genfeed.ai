@@ -1,8 +1,14 @@
 import { McpToolInputError } from '@genfeedai/actions';
+import { PERSONA_HANDLE_PATTERN } from '@genfeedai/contracts';
 import {
   ARTICLE_DELIVERY_MODES,
   type ArticleDeliveryMode,
+  LIBRARY_BULK_MOVE_LIMIT,
 } from '@genfeedai/contracts/constants';
+import type {
+  ILibraryAssetMoveResult,
+  LibraryAssetMoveRefusalReason,
+} from '@genfeedai/contracts/interfaces';
 import type { ClientService } from '@mcp/services/client.service';
 import type { ArticleResponse } from '@mcp/shared/interfaces/article.interface';
 import { formatListResult } from '@mcp/shared/utils/format-list-result.util';
@@ -22,6 +28,8 @@ export const CONTENT_TOOL_NAMES: ReadonlySet<string> = new Set<string>([
   'get_articles',
   'delete_post',
   'delete_asset',
+  'save_character',
+  'move_library_assets',
 ]);
 
 function requireArticleString(
@@ -36,6 +44,73 @@ function requireArticleString(
       key,
     );
   return value;
+}
+
+function readAssetIds(args: Record<string, unknown>): string[] {
+  const value = args.assetIds;
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    value.length > LIBRARY_BULK_MOVE_LIMIT ||
+    !value.every(
+      (id): id is string =>
+        typeof id === 'string' && id.trim().length > 0 && id.length <= 160,
+    )
+  ) {
+    throw new McpToolInputError(
+      `assetIds must list 1 to ${LIBRARY_BULK_MOVE_LIMIT} Library asset ids from get_assets`,
+      'assetIds',
+    );
+  }
+  return [...new Set(value)];
+}
+
+const MOVE_REFUSAL_TEXT: Record<LibraryAssetMoveRefusalReason, string> = {
+  already_in_brand: 'already in that brand',
+  in_progress: 'still generating',
+  move_failed: 'failed and rolled back',
+  not_editable: 'not editable by this member',
+  not_found: 'not found in this organization',
+  used_by_brand: 'used by a brand or organization setting',
+  used_by_character: 'used by a character',
+  used_by_library_element: 'used by a saved Library element',
+  used_by_post: 'used by a post; detach it first',
+};
+
+/**
+ * Counts per outcome; the ids stay in the structured result, so the agent can
+ * name each asset without the text exposing them.
+ */
+function describeMove(result: ILibraryAssetMoveResult): string {
+  const total = result.moved.length + result.refused.length;
+  const lines = [
+    `Moved ${result.moved.length} of ${total} ${total === 1 ? 'asset' : 'assets'} to the target brand. Read back: the moved assets are in that brand and its organization.`,
+  ];
+  const untagged = result.moved.filter(
+    (asset) => asset.droppedTagIds.length > 0,
+  ).length;
+  const unfiled = result.moved.filter(
+    (asset) => asset.folderId === null,
+  ).length;
+  const uncast = result.moved.filter(
+    (asset) => asset.isCharacterCleared,
+  ).length;
+  if (untagged > 0)
+    lines.push(`${untagged} lost tags the target brand cannot see.`);
+  if (unfiled > 0) lines.push(`${unfiled} are in no folder now.`);
+  if (uncast > 0)
+    lines.push(`${uncast} no longer name a character of the old organization.`);
+  const refusedByReason = new Map<LibraryAssetMoveRefusalReason, number>();
+  for (const refusal of result.refused) {
+    refusedByReason.set(
+      refusal.reason,
+      (refusedByReason.get(refusal.reason) ?? 0) + 1,
+    );
+  }
+  for (const [reason, count] of refusedByReason) {
+    lines.push(`Not moved: ${count} ${MOVE_REFUSAL_TEXT[reason]}.`);
+  }
+  return lines.join('\n');
 }
 
 function invalidSlug(): McpToolInputError {
@@ -339,6 +414,45 @@ export async function handleContentTool(
               : `Library asset ${assetId} was deleted but still resolves on read-back. Do not report it deleted; check with get_assets.`,
           },
         ],
+      };
+    }
+    case 'save_character': {
+      const assetId = requireArticleString(args, 'assetId', 160);
+      const handle = requireArticleString(args, 'handle', 32);
+      if (!PERSONA_HANDLE_PATTERN.test(handle)) {
+        throw new McpToolInputError(
+          'handle must be 2 to 32 lowercase letters, digits, hyphens or underscores, for example vincent',
+          'handle',
+        );
+      }
+      const label = requireArticleString(args, 'label', 120).trim();
+      const brandId = readOptionalBrandId(args);
+      const character = await client.saveCharacter({
+        assetId,
+        ...(brandId ? { brandId } : {}),
+        handle,
+        label,
+      });
+      return {
+        structuredContent: { data: character },
+        content: [
+          {
+            type: 'text' as const,
+            text: `Saved character ${character.label} (@${character.handle}) from Library image ${assetId}. It is listed under References and usable as @${character.handle}. Read back with get_assets type character.`,
+          },
+        ],
+      };
+    }
+    case 'move_library_assets': {
+      const assetIds = readAssetIds(args);
+      const targetBrandId = requireArticleString(args, 'targetBrandId', 160);
+      const result = await client.content.moveAssets({
+        assetIds,
+        targetBrandId,
+      });
+      return {
+        structuredContent: { data: result },
+        content: [{ type: 'text' as const, text: describeMove(result) }],
       };
     }
     case 'get_articles': {

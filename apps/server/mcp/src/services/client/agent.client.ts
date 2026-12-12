@@ -4,6 +4,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { AGENT_UNTRUSTED_CONTENT_GATE_OUTCOMES } from '@genfeedai/contracts/interfaces';
 import type {
+  McpApprovalCreateOptions,
   McpApprovalDecision,
   McpApprovalResource,
 } from '@mcp/shared/interfaces/approval.interface';
@@ -81,12 +82,14 @@ export class AgentClient {
   createApproval(
     toolName: string,
     args: Record<string, unknown>,
+    options: McpApprovalCreateOptions = {},
   ): Promise<McpApprovalResource> {
     return this.base.request(
       `creating approval for ${toolName}`,
       async (http) => {
         const response = await http.post('/mcp-approvals', {
           arguments: args,
+          ...(options.isRecentRunIncluded ? { isRecentRunIncluded: true } : {}),
           toolName,
         });
         const approval = response.data?.data as McpApprovalResource;
@@ -175,13 +178,17 @@ export class AgentClient {
   confirmApproval(
     approvalId: string,
     decision: McpApprovalDecision,
+    excludedIndexes: readonly number[] = [],
   ): Promise<McpApprovalResource> {
     return this.base.request(
       `confirming approval ${approvalId}`,
       async (http) => {
         const response = await http.post(
           `/mcp-approvals/${encodeURIComponent(approvalId)}/confirm`,
-          { decision },
+          {
+            decision,
+            ...(excludedIndexes.length > 0 && { excludedIndexes }),
+          },
         );
         return response.data?.data as McpApprovalResource;
       },

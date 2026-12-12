@@ -6,6 +6,7 @@ import type {
   ToolResultBlockParam,
 } from '@anthropic-ai/sdk/resources/messages';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
+import { toAnthropicOutputSchema } from '@api/services/integrations/anthropic/services/anthropic-output-schema.util';
 import type {
   OpenRouterChatCompletionParams,
   OpenRouterChatCompletionResponse,
@@ -159,56 +160,28 @@ export class AnthropicService {
    * Convert OpenRouter tool format to Anthropic tool format.
    */
   /**
-   * Anthropic has no `response_format`. Its structured-output equivalent is a
-   * forced tool call whose input schema is the JSON Schema, so the requested
-   * format is translated into exactly that.
+   * A declined request comes back as HTTP 200 with `stop_reason: refusal` and
+   * no text. Throw with Claude's category so callers report the decline
+   * instead of an empty answer.
    */
-  private toStructuredOutputTool(
-    responseFormat: NonNullable<
-      OpenRouterChatCompletionParams['response_format']
-    >,
-  ): Tool {
-    return {
-      description: `Return the ${responseFormat.json_schema.name} result.`,
-      input_schema: responseFormat.json_schema
-        .schema as unknown as Tool['input_schema'],
-      name: responseFormat.json_schema.name,
-    };
+  private assertNotDeclined(response: Message): void {
+    if (response.stop_reason !== 'refusal') {
+      return;
+    }
+    const details = response.stop_details;
+    throw new Error(
+      `Claude declined the request (category: ${details?.category ?? 'none'})${
+        details?.explanation ? `: ${details.explanation}` : ''
+      }`,
+    );
   }
 
-  /**
-   * Re-shape a forced structured-output tool call back into the
-   * OpenAI-compatible form every caller expects: the JSON document lands in
-   * `message.content`, exactly where `response_format` would have put it.
-   */
-  private unwrapStructuredOutput(
-    response: OpenRouterChatCompletionResponse,
-    toolName: string,
-  ): OpenRouterChatCompletionResponse {
-    const choice = response.choices[0];
-    const structuredCall = choice?.message.tool_calls?.find(
-      (toolCall) => toolCall.function.name === toolName,
-    );
-
-    if (!structuredCall) {
-      return response;
+  /** OpenAI-compatible finish reason, so a cut-off answer reads as `length`. */
+  private toFinishReason(stopReason: Message['stop_reason']): string {
+    if (stopReason === 'tool_use') {
+      return 'tool_calls';
     }
-
-    return {
-      ...response,
-      choices: [
-        {
-          ...choice,
-          finish_reason: 'stop',
-          message: {
-            ...choice.message,
-            content: structuredCall.function.arguments,
-            tool_calls: undefined,
-          },
-        },
-        ...response.choices.slice(1),
-      ],
-    };
+    return stopReason === 'max_tokens' ? 'length' : 'stop';
   }
 
   private convertTools(tools: OpenRouterTool[]): Tool[] {
@@ -255,8 +228,7 @@ export class AnthropicService {
     return {
       choices: [
         {
-          finish_reason:
-            response.stop_reason === 'tool_use' ? 'tool_calls' : 'stop',
+          finish_reason: this.toFinishReason(response.stop_reason),
           message: {
             content: textContent,
             role: 'assistant',
@@ -338,15 +310,17 @@ export class AnthropicService {
         requestParams.system = system;
       }
 
-      const structuredOutputName = params.response_format?.json_schema.name;
-
       if (params.response_format && !params.tools?.length) {
-        requestParams.tools = [
-          this.toStructuredOutputTool(params.response_format),
-        ];
-        requestParams.tool_choice = {
-          name: params.response_format.json_schema.name,
-          type: 'tool',
+        // Native structured output: the JSON arrives as the text block, where
+        // `response_format` callers read it. A forced tool call would 400 on
+        // Claude Sonnet 5.5 and Opus 5.5, which reject forced tool_choice.
+        requestParams.output_config = {
+          format: {
+            schema: toAnthropicOutputSchema(
+              params.response_format.json_schema.schema,
+            ) as Record<string, unknown>,
+            type: 'json_schema',
+          },
         };
       } else if (params.tools && params.tools.length > 0) {
         requestParams.tools = this.convertTools(params.tools);
@@ -368,14 +342,11 @@ export class AnthropicService {
       }
 
       const response = await client.messages.create(requestParams);
-      const converted = this.convertResponse(
+      this.assertNotDeclined(response as Message);
+      return this.convertResponse(
         response as Message,
         this.toRegistryKey(params.model),
       );
-
-      return structuredOutputName
-        ? this.unwrapStructuredOutput(converted, structuredOutputName)
-        : converted;
     } catch (error: unknown) {
       this.loggerService.error(
         `${this.constructorName}.chatCompletion failed`,

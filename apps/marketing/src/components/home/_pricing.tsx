@@ -6,7 +6,6 @@ import {
   type MarketingLocale,
 } from '@website-src/i18n/locale-codes';
 
-/** The same four columns the pricing page sells, before the questions. */
 export default function HomePricing({
   locale = DEFAULT_MARKETING_LOCALE,
 }: {

@@ -132,33 +132,23 @@ export class ReviewInboxDecisionService {
           'Open the batch and review every post before approving it.',
         );
       }
-      if (isBatch && isApproved) {
-        await this.scheduledBatches.assertCanApprove(
-          pending,
-          request.excludedIndexes ?? [],
-          user.allowedBrandIds,
-        );
-        // Kept before the approval is granted, so a run that stops after it
-        // resumes with the posts this reviewer kept.
-        await this.scheduledBatches.recordReview(
-          pending,
-          request.excludedIndexes ?? [],
-        );
-      }
-      const approval = await this.mcpApprovals.resolve(
-        parsed.approvalId,
-        organizationId,
-        isApproved ? 'approve' : 'decline',
-        undefined,
-        user,
-      );
-      const scheduled =
+      const approval =
         isBatch && isApproved
-          ? await this.scheduledBatches.schedule(
-              approval,
+          ? await this.scheduledBatches.approve(
+              pending,
               request.excludedIndexes ?? [],
               user,
             )
+          : await this.mcpApprovals.resolve(
+              parsed.approvalId,
+              organizationId,
+              isApproved ? 'approve' : 'decline',
+              undefined,
+              user,
+            );
+      const scheduled =
+        isBatch && isApproved
+          ? await this.scheduledBatches.schedule(approval, user)
           : null;
       return {
         decision: request.decision,

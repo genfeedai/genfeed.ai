@@ -75,6 +75,23 @@ describe('TargetPreview', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows a completed TikTok Inbox delivery without claiming publication or asking for draft fixes', () => {
+    render(
+      <TargetPreview
+        credential={makeCredential({ platform: CredentialPlatform.TIKTOK })}
+        release={makeRelease()}
+        target={makeTarget({
+          executionState: TargetExecutionState.PUBLISHED,
+          isInboxDelivery: true,
+          platform: CredentialPlatform.TIKTOK,
+        })}
+      />,
+    );
+    expect(screen.getByText('Delivered')).toBeInTheDocument();
+    expect(screen.queryByText('Published')).not.toBeInTheDocument();
+    expect(screen.queryByText('Blocked')).not.toBeInTheDocument();
+  });
+
   it('falls back to a neutral card for a platform with no dedicated renderer', () => {
     render(
       <TargetPreview

@@ -88,6 +88,7 @@ export class EventLibraryImportService {
       select: IMPORTABLE_SELECT,
       take: MAX_ORDERS_PER_SESSION,
       where: {
+        film: null,
         claimedUserId: null,
         email: { equals: user.email, mode: 'insensitive' },
         isDeleted: false,
@@ -107,6 +108,7 @@ export class EventLibraryImportService {
     const order = await this.prisma.eventOrder.findFirst({
       select: { ...IMPORTABLE_SELECT, email: true },
       where: {
+        film: null,
         claimedUserId: null,
         id: orderId,
         isDeleted: false,

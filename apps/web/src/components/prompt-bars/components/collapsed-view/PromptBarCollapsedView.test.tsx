@@ -121,9 +121,11 @@ describe('PromptBarCollapsedView', () => {
     expect(promptEditorProps.extraExtensions).toBe(extraExtensions);
   });
 
-  it('should render input field', () => {
+  it('keeps the input on the shared composer surface when collapsed', () => {
     render(<PromptBarCollapsedView {...defaultProps} />);
-    expect(screen.getByRole('textbox', { name: 'Prompt' })).toBeInTheDocument();
+    const input = screen.getByRole('textbox', { name: 'Prompt' });
+    expect(input).toBeInTheDocument();
+    expect(input.closest('.bg-composer-inset')).toBeInTheDocument();
   });
 
   it('should render with disabled state', () => {

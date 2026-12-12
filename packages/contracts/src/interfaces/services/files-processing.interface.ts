@@ -116,6 +116,8 @@ export interface IFFprobeResult {
 export interface IFileMetadata {
   /** Canonical uploaded identity, validated at the files transport boundary. */
   s3Key?: string;
+  /** The type of the stored object, after any re-encoding. */
+  contentType?: string;
   width?: number;
   height?: number;
   duration?: number;

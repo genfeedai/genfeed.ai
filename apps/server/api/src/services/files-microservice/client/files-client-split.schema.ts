@@ -20,6 +20,7 @@ export type SplitUploadedFrame = z.infer<typeof splitUploadedFrameSchema>;
 export const uploadMetadataSchema = z
   .object({
     s3Key: z.string().min(1).optional(),
+    contentType: z.string().optional(),
     thumbnailKey: z.string().min(1).optional(),
     thumbnailUrl: z.string().optional(),
     width: z.number().optional(),

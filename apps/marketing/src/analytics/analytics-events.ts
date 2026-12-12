@@ -23,6 +23,7 @@ export const WEBSITE_ANALYTICS_EVENTS = {
   EVENT_DOWNLOAD_CLICKED: 'event_download_clicked',
   EVENT_MORE_LOOKS_CLICKED: 'event_more_looks_clicked',
   EVENT_PAGE_VIEWED: 'event_page_viewed',
+  EVENT_PREVIEW_VIEWED: 'event_preview_viewed',
   EVENT_PHOTO_UPLOADED: 'event_photo_uploaded',
   EVENT_PHOTOS_VIEWED: 'event_photos_viewed',
   EVENT_SHARE_CLICKED: 'event_share_clicked',
@@ -64,6 +65,9 @@ export type WebsiteCtaPayload = Record<
  */
 export interface EventPageAnalyticsProperties {
   readonly slug: 'christmas';
+  readonly product?: 'photos' | 'film';
+  readonly tier?: string;
+  readonly addons?: string[];
   /** ISO 4217 code of `value`, lowercase as the events API names it. */
   readonly currency?: 'eur' | 'usd';
   readonly lookCount?: number;
@@ -79,6 +83,7 @@ export interface WebsiteAnalyticsEventProperties {
   [WEBSITE_ANALYTICS_EVENTS.EVENT_DOWNLOAD_CLICKED]: EventPageAnalyticsProperties;
   [WEBSITE_ANALYTICS_EVENTS.EVENT_MORE_LOOKS_CLICKED]: EventPageAnalyticsProperties;
   [WEBSITE_ANALYTICS_EVENTS.EVENT_PAGE_VIEWED]: EventPageAnalyticsProperties;
+  [WEBSITE_ANALYTICS_EVENTS.EVENT_PREVIEW_VIEWED]: EventPageAnalyticsProperties;
   [WEBSITE_ANALYTICS_EVENTS.EVENT_PHOTO_UPLOADED]: EventPageAnalyticsProperties;
   [WEBSITE_ANALYTICS_EVENTS.EVENT_PHOTOS_VIEWED]: EventPageAnalyticsProperties;
   [WEBSITE_ANALYTICS_EVENTS.EVENT_SHARE_CLICKED]: EventPageAnalyticsProperties;
