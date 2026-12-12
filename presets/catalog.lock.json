@@ -38,7 +38,7 @@
     },
     {
       "path": "catalog.json",
-      "sha256": "de4ea7786eadc4e6a326a33b843723b4d7b980fbbd506881607d6bbe8c605779"
+      "sha256": "6a266c68da25e146b79bbb8ad07431f90828da963c2b4a5ed4f90361891ef73f"
     },
     {
       "path": "cinematic/cinematic-anime-short/preset.json",
@@ -50,15 +50,15 @@
     },
     {
       "path": "seasonal/christmas-film-couple/preset.json",
-      "sha256": "678a5b1518565103c009eef1a4efbfa93110ae2f3f829cde67c3bbc1a4a93a31"
+      "sha256": "4bbae70fc8b7584d3a9fb1a44d6a354ae2e16cccdeb724eb33abd7912693b4b3"
     },
     {
       "path": "seasonal/christmas-film-kids/preset.json",
-      "sha256": "a20cd50fb4b0dfaa88667ee60a62703d11b246db99a94dabe1d032929fef4e87"
+      "sha256": "579b71f7ec3b61a881bb4e822544a43a587582b9fefb40381ec9a50d154f064a"
     },
     {
       "path": "seasonal/christmas-film-two-adults/preset.json",
-      "sha256": "8a208985dc0d8033e738be215828bff72081a02fad337c98942f88c4ba6a232f"
+      "sha256": "fd1a0eb78473776dbe3aaa483f92408e3d0d95fdb2b99a03b3eec7a5313d64f0"
     },
     {
       "path": "seasonal/christmas-fireside/preset.json",
@@ -121,12 +121,16 @@
       "sha256": "384fd320628ab900c92617254d8e878d006959c6e9686a3766ebd457c070d91f"
     },
     {
+      "path": "story-film/story-film-style-animated/preset.json",
+      "sha256": "641f24d89d582521a3b5724894c1cb35c6f2b918bdf5d9b99a522a7905c6e802"
+    },
+    {
       "path": "story-film/story-film-style-paper-cut/preset.json",
-      "sha256": "ecce2405224f56d45150fd863ecf414661e04b528850fad1e9c4e6693ccffd9c"
+      "sha256": "b5241a5244089e0307519e09dd3ab9b1bdd65da0a24b9c6314476eb52c430da8"
     },
     {
       "path": "story-film/story-film-style-watercolor/preset.json",
-      "sha256": "ed4a2e3fb93c08362c275a2f6d70dd9b8d8bedf50dbf54e1a48b4038f082f697"
+      "sha256": "7644ed51cbce7c4bf56a0c65e1494186e8203fde96595c552d16858d514436aa"
     },
     {
       "path": "studio/studio-animation/preset.json",
@@ -170,7 +174,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "c782b436d6cec1740ee140271d96c8049d137deb",
-  "sourceCommittedAt": "2026-12-12T10:13:10.000Z",
+  "sourceCommit": "724a33be79d38b98e043fb788fc9ca701e094e86",
+  "sourceCommittedAt": "2026-12-12T14:19:47.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

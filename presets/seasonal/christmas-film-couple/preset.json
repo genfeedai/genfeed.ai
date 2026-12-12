@@ -9,7 +9,7 @@
     "filmType": "couple",
     "questionsKey": "story-film-questions-couple",
     "scenesKey": "story-film-scenes-couple",
-    "styleKey": "story-film-style-watercolor",
+    "styleKey": "story-film-style-animated",
     "title": {
       "en": "A Christmas film for {{names}}",
       "de": "Ein Weihnachtsfilm für {{names}}",
