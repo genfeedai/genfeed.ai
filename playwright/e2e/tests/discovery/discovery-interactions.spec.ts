@@ -139,7 +139,7 @@ test.describe('Discovery — deep interactions', () => {
       authenticatedPage.getByText('Creator collab teaser'),
     ).toBeHidden();
     await expect(
-      authenticatedPage.getByRole('heading', { name: 'No saved posts yet' }),
+      authenticatedPage.getByRole('heading', { name: 'No matching signals' }),
     ).toBeVisible();
 
     await chooseSource(/^All/);

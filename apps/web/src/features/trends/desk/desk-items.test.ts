@@ -367,4 +367,28 @@ describe('durable discovery identity', () => {
       deduplicateDeskItems([first, duplicate, separate]).map((item) => item.id),
     ).toEqual(['one', 'three']);
   });
+  it('keeps the saved reference and its source facet when the same URL is also a trend', async () => {
+    const {
+      deduplicateDeskItems,
+      toDeskItemFromSourcePost,
+      toDeskItemFromTrend,
+    } = await import('./desk-items');
+    const trend = toDeskItemFromTrend({
+      id: 'trend',
+      platform: 'youtube',
+      sourceUrl: 'https://youtube.com/watch?v=one',
+      matchedTrends: [],
+    } as unknown as import('@props/trends/trends-page.props').TrendContentItem);
+    const saved = toDeskItemFromSourcePost(
+      {
+        id: 'saved',
+        platform: 'youtube',
+        contentType: 'video',
+        sourceUrl: trend.sourceUrl,
+      } as import('@genfeedai/contracts/interfaces').ISourcePost,
+      { isImportedPost: true },
+    );
+    expect(deduplicateDeskItems([trend, saved])).toEqual([saved]);
+    expect(saved.source).toBe('imported');
+  });
 });
