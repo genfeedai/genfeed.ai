@@ -117,7 +117,9 @@ export default function MotionComposer({
       ) : (
         <Textarea
           aria-label={mode === 'props' ? t('props') : t('source')}
-          className="border-0 bg-transparent px-0 font-mono text-xs shadow-none"
+          size="sm"
+          variant="bare"
+          className="px-0 font-mono"
           onChange={(event) => updateText(event.target.value)}
           rows={mode === 'sourceCode' ? 12 : 6}
           value={text}

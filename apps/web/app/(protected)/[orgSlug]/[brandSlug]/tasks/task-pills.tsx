@@ -43,10 +43,6 @@ const PRIORITY_ICONS: Record<TaskPriority, typeof ChevronsUp> = {
   medium: Minus,
 };
 
-/** Strips field chrome so the badge itself is the select trigger. */
-const PILL_TRIGGER_CLASS =
-  'h-auto w-auto rounded-full border-0 bg-transparent p-0 shadow-none hover:opacity-80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
-
 /** Fixed widths keep pills aligned down a table column. */
 export const STATUS_PILL_CLASS = 'w-28 justify-center';
 export const PRIORITY_PILL_CLASS = 'w-24 justify-center';
@@ -89,7 +85,7 @@ export function TaskStatusSelect({
       <SelectTrigger
         hideIndicator
         aria-label={ariaLabel}
-        className={PILL_TRIGGER_CLASS}
+        variant="pill"
         onClick={(event) => event.stopPropagation()}
       >
         <SelectValue>{() => <TaskStatusBadge status={value} />}</SelectValue>
@@ -120,7 +116,7 @@ export function TaskPrioritySelect({
       <SelectTrigger
         hideIndicator
         aria-label={ariaLabel}
-        className={PILL_TRIGGER_CLASS}
+        variant="pill"
         onClick={(event) => event.stopPropagation()}
       >
         <SelectValue>

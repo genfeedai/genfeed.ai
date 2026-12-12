@@ -1,6 +1,6 @@
 'use client';
 
-import Spinner from '@ui/primitives/spinner';
+import Loading from '@ui/loading/default/Loading';
 import OnboardingFrame from './onboarding-frame';
 import OnboardingProgress from './onboarding-progress';
 
@@ -18,9 +18,7 @@ export default function OnboardingShellFallback() {
         </div>
       }
     >
-      <div className="flex justify-center py-16">
-        <Spinner className="size-16 text-primary" />
-      </div>
+      <Loading className="py-16" layout="block" size="3xl" tone="primary" />
     </OnboardingFrame>
   );
 }

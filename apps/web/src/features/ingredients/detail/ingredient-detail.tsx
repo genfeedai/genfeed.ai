@@ -1,7 +1,8 @@
 'use client';
 
+import { ComponentSize } from '@genfeedai/contracts';
 import Container from '@ui/layout/container/Container';
-import Spinner from '@ui/primitives/spinner';
+import Loading from '@ui/loading/default/Loading';
 import type { IngredientDetailProps } from '@/props/content/ingredient.props';
 import IngredientDetailBody from './ingredient-detail-body';
 import IngredientDetailCacheAlert from './ingredient-detail-cache-alert';
@@ -59,12 +60,14 @@ export default function IngredientDetail({ type, id }: IngredientDetailProps) {
           onTrimClose={handleTrimClose}
         />
       ) : (
-        <div
-          className="flex min-h-[60vh] items-center justify-center"
+        <Loading
+          ariaLabel="Loading ingredient"
+          className="min-h-[60vh]"
           data-testid="ingredient-detail-skeleton"
-        >
-          <Spinner ariaLabel="Loading ingredient" />
-        </div>
+          layout="block"
+          size={ComponentSize.MD}
+          tone="current"
+        />
       )}
     </Container>
   );

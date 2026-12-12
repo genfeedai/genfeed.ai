@@ -1,0 +1,11 @@
+{
+  "files": {
+    "apps/marketing/src/components/christmas/christmas-resend-dialog.tsx": {
+      "input-restyle": 1
+    },
+    "apps/web/src/components/modals/trainings/TrainingFormInputs.tsx": {
+      "input-restyle": 3
+    }
+  },
+  "version": 1
+}

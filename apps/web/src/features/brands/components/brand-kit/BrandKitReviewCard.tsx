@@ -236,7 +236,6 @@ export default function BrandKitReviewCard(props: BrandKitReviewCardProps) {
 
         <Input
           aria-label={translate('socialUrls')}
-          className="h-8 border-0 bg-tertiary text-sm text-foreground shadow-border placeholder:text-muted-foreground/80 focus-visible:border-0"
           placeholder={translate('socialUrlsPlaceholder')}
           value={socialUrls}
           onChange={(event) => setSocialUrls(event.target.value)}

@@ -2,6 +2,7 @@ import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-con
 import { ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES, getOrgSwitchHref } from '@genfeedai/contracts/constants';
 import type { LayoutProps } from '@genfeedai/props/layout/layout.props';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { ErrorFallback } from '@ui/error/ErrorFallback';
 import { Button } from '@ui/primitives/button';
 import { Building2, TriangleAlert } from 'lucide-react';
@@ -29,12 +30,18 @@ function OrganizationUnavailable() {
   return (
     <main className="flex min-h-dvh w-full items-center justify-center bg-background px-4 py-10 sm:px-6">
       <div className="flex w-full max-w-md flex-col items-center text-center">
-        <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-destructive/10">
-          <TriangleAlert
-            aria-hidden="true"
-            className="size-5 text-destructive"
-          />
-        </div>
+        <CardIcon
+          className="mb-4"
+          tone="destructive"
+          size="xl"
+          shape="full"
+          icon={
+            <TriangleAlert
+              aria-hidden="true"
+              className="size-5 text-destructive"
+            />
+          }
+        />
         <h1 className="text-xl font-semibold text-foreground">
           {translate('title')}
         </h1>
@@ -62,9 +69,13 @@ function OrganizationUnavailable() {
                       })}
                       href={getOrgSwitchHref(organization.slug, pathname)}
                     >
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-foreground/5 text-foreground/70 transition group-hover:text-foreground">
-                        <Building2 aria-hidden="true" className="size-4" />
-                      </span>
+                      <CardIcon
+                        as="span"
+                        className="transition group-hover:text-foreground"
+                        tone="subtle"
+                        size="md"
+                        icon={Building2}
+                      />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-foreground">
                           {organization.label}

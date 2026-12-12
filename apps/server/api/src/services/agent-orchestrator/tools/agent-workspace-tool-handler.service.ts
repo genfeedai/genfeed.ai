@@ -27,7 +27,10 @@ import {
   brandListData,
   severalBrandsUploadFailure,
 } from '@api/services/agent-orchestrator/tools/agent-brand-access.util';
-import { readAgentLibraryFilters } from '@api/services/agent-orchestrator/tools/agent-library-filters.util';
+import {
+  readAgentLibraryFilters,
+  readCharacterFilterMisuse,
+} from '@api/services/agent-orchestrator/tools/agent-library-filters.util';
 import {
   type AgentMembersServiceLike,
   resolveOrganizationRole,
@@ -295,30 +298,14 @@ export class AgentWorkspaceToolHandler {
     }
 
     if (type === 'character') {
-      const misused = [
-        'characterIds',
-        'limit',
-        'offset',
-        'origin',
-        'shelf',
-        'tagMatch',
-        'tags',
-      ].filter((key) => params[key] !== undefined && params[key] !== null);
-      if (misused.length > 0) {
-        return toolFailure(
-          `${misused.join(', ')} do not apply to type character.`,
-        );
-      }
+      const misuse = readCharacterFilterMisuse(params);
+      if (misuse) return toolFailure(misuse);
       const characterBrand = await this.resolveAssetBrand(params, ctx);
       if ('error' in characterBrand) return characterBrand.error;
       return this.listCharacters(params, {
         ...ctx,
         ...(characterBrand.brandId ? { brandId: characterBrand.brandId } : {}),
       });
-    }
-
-    if (params.q !== undefined && params.q !== null) {
-      return toolFailure('q applies only to type character.');
     }
 
     const characterIds = readCharacterIds(params.characterIds);
@@ -328,7 +315,7 @@ export class AgentWorkspaceToolHandler {
 
     const filters = readAgentLibraryFilters(params);
     if ('error' in filters) return toolFailure(filters.error);
-    const { origin, shelf, tagMatch } = filters;
+    const { folderId, labelQuery, origin, shelf, sort, tagMatch } = filters;
 
     const tagIds = readTagIds(params.tags);
     if (typeof tagIds === 'string') {
@@ -349,11 +336,14 @@ export class AgentWorkspaceToolHandler {
       ...(brandId ? { brandId } : {}),
       ...(characterIds ? { characterFilter } : {}),
       category: ASSET_TYPE_CATEGORY[type],
+      ...(folderId !== undefined ? { folderId } : {}),
+      ...(labelQuery ? { labelQuery } : {}),
       limit: clampInteger(params.limit, 10, 1, 50),
       offset: clampInteger(params.offset, 0, 0, Number.MAX_SAFE_INTEGER),
       organizationId: ctx.organizationId,
       origin,
       ...(shelf ? { shelf } : {}),
+      ...(sort ? { sort } : {}),
       ...(tagIds
         ? { tagFilter: IngredientFilterUtil.buildTagFilter(tagIds, tagMatch) }
         : {}),
@@ -816,7 +806,10 @@ function toListedAsset(asset: IngredientDocument): Record<string, unknown> {
     // uploaded image unrecognised, unsigned and without a URL.
     cdnUrl: url,
     createdAt: asset.createdAt ?? null,
+    description: asset.metadata?.description ?? null,
+    folderId: asset.folderId ?? null,
     id: String(asset.id),
+    label: asset.metadata?.label ?? null,
     origin: asset.origin ?? null,
     prompt: asset.generationPrompt ?? null,
     status: asset.status,

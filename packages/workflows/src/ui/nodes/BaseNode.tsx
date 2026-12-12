@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type {
   NodeStatus,
   NodeType,
@@ -185,7 +185,7 @@ const HANDLE_COLORS: Record<string, string> = {
 function StatusIndicator({ status }: { status: NodeStatus }) {
   switch (status) {
     case 'processing':
-      return <Spinner className="size-4 text-primary" />;
+      return <Spinner size={ComponentSize.SM} tone="primary" />;
     case 'complete':
       return <CircleCheck className="size-4 text-chart-2" />;
     case 'error':

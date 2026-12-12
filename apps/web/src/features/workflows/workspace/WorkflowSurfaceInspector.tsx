@@ -6,7 +6,6 @@ import {
   CardGap,
   CardPadding,
   CardVariant,
-  ComponentSize,
   formatEnumLabel,
   WorkflowExecutionStatus,
 } from '@genfeedai/contracts';
@@ -19,6 +18,7 @@ import {
 } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
+import Loading from '@ui/loading/default/Loading';
 import {
   Alert,
   AlertActions,
@@ -28,7 +28,6 @@ import {
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
-import Spinner from '@ui/primitives/spinner';
 import {
   Check,
   Clock,
@@ -367,13 +366,11 @@ export function WorkflowSurfaceInspector({
 
   if (isLoading && !workflow && !execution) {
     return (
-      <div
-        aria-live="polite"
-        className="flex items-center gap-2 p-4 text-sm text-muted-foreground"
-      >
-        <Spinner aria-hidden="true" size={ComponentSize.SM} />
-        Loading workflow context…
-      </div>
+      <Loading
+        className="p-4"
+        layout="inline"
+        message="Loading workflow context…"
+      />
     );
   }
 

@@ -85,7 +85,6 @@ function WorkflowOutputNodeComponent(props: NodeProps) {
             value={nodeData.outputName || 'output'}
             onChange={handleNameChange}
             placeholder="Enter output name..."
-            className="flex h-9 w-full border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-hidden focus-visible:border-foreground/50"
           />
         </div>
 
@@ -97,7 +96,7 @@ function WorkflowOutputNodeComponent(props: NodeProps) {
           <Select value={outputType} onValueChange={handleTypeChange}>
             <SelectTrigger
               aria-labelledby={`output-type-${id}`}
-              className="nodrag h-9 w-full"
+              className="nodrag w-full"
             >
               <SelectValue />
             </SelectTrigger>
@@ -123,7 +122,6 @@ function WorkflowOutputNodeComponent(props: NodeProps) {
             value={nodeData.description || ''}
             onChange={handleDescriptionChange}
             placeholder="Describe this output..."
-            className="flex h-9 w-full border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-hidden focus-visible:border-foreground/50"
           />
         </div>
 

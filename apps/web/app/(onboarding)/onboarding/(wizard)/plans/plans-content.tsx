@@ -2,7 +2,7 @@
 
 import { resolveOnboardingExitHref } from '@app/(onboarding)/onboarding/(wizard)/_expert/use-complete-onboarding.hook';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import {
   AccessStateProvider,
   useAccessState,
@@ -10,8 +10,8 @@ import {
 import { EnvironmentService } from '@services/core/environment.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
-import Spinner from '@ui/primitives/spinner';
 import { Text } from '@ui/typography/text';
 import { CreditCard } from 'lucide-react';
 import Link from 'next/link';
@@ -53,9 +53,12 @@ function PlanChoiceScreen() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <Spinner className="size-6 text-foreground" />
-      </div>
+      <Loading
+        className="min-h-[40vh]"
+        layout="block"
+        size={ComponentSize.LG}
+        tone="foreground"
+      />
     );
   }
 

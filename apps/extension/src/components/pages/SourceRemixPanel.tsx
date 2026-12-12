@@ -1,4 +1,9 @@
-import { ButtonVariant, CardPadding, CardVariant } from '@genfeedai/contracts';
+import {
+  ButtonVariant,
+  CardPadding,
+  CardVariant,
+  ComponentSize,
+} from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -224,7 +229,7 @@ export function SourceRemixPanel({
       ) : null}
       {isOpening ? (
         <div className="flex items-center gap-2" role="status">
-          <Spinner className="size-4 text-primary" />
+          <Spinner size={ComponentSize.SM} tone="primary" />
           <p className="text-xs text-muted-foreground">Preparing your remix…</p>
         </div>
       ) : null}
@@ -271,7 +276,7 @@ export function SourceRemixPanel({
       {run && stage === 'generating' && progress ? (
         <div className="space-y-1" role="status">
           <div className="flex items-center gap-2">
-            <Spinner className="size-4 text-primary" />
+            <Spinner size={ComponentSize.SM} tone="primary" />
             <p className="text-sm">
               {`Generating ${progress.ready} of ${progress.total}…`}
             </p>

@@ -51,6 +51,8 @@ export { Checkbox } from './checkbox';
 export { Code, type CodeProps } from './code';
 export { codeVariants } from './code.variants';
 export { ColorInput, type ColorInputProps } from './color-input';
+export { ColorSwatch } from './color-swatch';
+export { colorSwatchVariants } from './color-swatch.variants';
 export {
   Command,
   CommandDialog,
@@ -149,6 +151,7 @@ export { Input, type InputProps } from './input';
 export {
   InputGroup,
   InputGroupAddon,
+  InputGroupInput,
   inputGroupButtonClassName,
 } from './input-group';
 export { Kbd, type KbdProps } from './kbd';
@@ -229,6 +232,7 @@ export {
   SuggestionList,
   type SuggestionListProps,
 } from './suggestion-list';
+export { SwatchPicker } from './swatch-picker';
 export { Switch } from './switch';
 export {
   Table,

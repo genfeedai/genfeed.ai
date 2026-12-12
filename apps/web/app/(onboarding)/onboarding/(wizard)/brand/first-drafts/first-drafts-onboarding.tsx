@@ -5,7 +5,12 @@ import {
   usePlanChoice,
 } from '@app/(onboarding)/onboarding/(wizard)/plans/plan-choice';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardPadding,
+  ComponentSize,
+} from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   ONBOARDING_DRAFT_PLATFORMS,
@@ -19,6 +24,7 @@ import { useThemeLogo } from '@hooks/ui/use-theme-logo/use-theme-logo';
 import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
 import Masonry from '@ui/display/masonry/Masonry';
+import Loading from '@ui/loading/default/Loading';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
@@ -32,8 +38,7 @@ import {
 } from '@ui/primitives/dialog';
 import { Form } from '@ui/primitives/form';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { Input } from '@ui/primitives/input';
-import { InputGroup } from '@ui/primitives/input-group';
+import { InputGroup, InputGroupInput } from '@ui/primitives/input-group';
 import Spinner from '@ui/primitives/spinner';
 import { Stepper } from '@ui/primitives/stepper';
 import {
@@ -372,9 +377,13 @@ export default function FirstDraftsOnboarding() {
                 onUseHere={() => setAgentEntry('here')}
               />
             ) : loading ? (
-              <div className="flex min-h-[40vh] items-center justify-center">
-                <Spinner ariaLabel={t('loading')} />
-              </div>
+              <Loading
+                ariaLabel={t('loading')}
+                className="min-h-[40vh]"
+                layout="block"
+                size={ComponentSize.MD}
+                tone="current"
+              />
             ) : phase === 'working' ? (
               <div className="mx-auto flex min-h-full max-w-xl flex-col justify-center gap-6">
                 <StepHeader
@@ -697,13 +706,13 @@ export default function FirstDraftsOnboarding() {
                     title={t('url.title')}
                   />
                   <InputGroup className="mt-5 h-12 items-center gap-2 pr-2 focus-within:border-border-strong [&>*+*]:border-l-0">
-                    <Input
+                    <InputGroupInput
                       aria-label={t('url.label')}
                       aria-describedby="brand-link-help"
                       value={state.url}
                       placeholder={t('url.placeholder')}
                       autoComplete="url"
-                      className="h-full min-w-0 flex-1 border-0 bg-transparent px-4 shadow-none focus-visible:ring-0"
+                      className="px-4"
                       onChange={(event) =>
                         state.onUrlChange(event.target.value)
                       }

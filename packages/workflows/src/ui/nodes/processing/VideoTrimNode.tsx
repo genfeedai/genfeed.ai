@@ -5,6 +5,7 @@ import {
   ButtonVariant,
   CardPadding,
   CardVariant,
+  ComponentSize,
 } from '@genfeedai/contracts';
 import type { VideoTrimNodeData } from '@genfeedai/contracts/types';
 import { NodeStatusEnum } from '@genfeedai/contracts/types';
@@ -128,7 +129,8 @@ function VideoTrimNodeComponent(props: NodeProps) {
             value={formatMinutesSeconds(nodeData.startTime)}
             onChange={handleStartTimeChange}
             placeholder="0:00"
-            className="w-full mt-1 px-2 py-1 text-xs bg-background border border-border rounded focus-visible:outline-hidden focus-visible:border-foreground/50"
+            size="sm"
+            className="mt-1"
           />
         </div>
 
@@ -155,7 +157,8 @@ function VideoTrimNodeComponent(props: NodeProps) {
             value={formatMinutesSeconds(nodeData.endTime)}
             onChange={handleEndTimeChange}
             placeholder="1:00"
-            className="w-full mt-1 px-2 py-1 text-xs bg-background border border-border rounded focus-visible:outline-hidden focus-visible:border-foreground/50"
+            size="sm"
+            className="mt-1"
           />
         </div>
 
@@ -211,7 +214,7 @@ function VideoTrimNodeComponent(props: NodeProps) {
             className="w-full"
           >
             {nodeData.status === 'processing' ? (
-              <Spinner className="size-4" />
+              <Spinner size={ComponentSize.SM} />
             ) : (
               <Scissors className="size-4" />
             )}

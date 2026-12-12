@@ -1,6 +1,7 @@
 'use client';
 
 // biome-ignore assist/source/organizeImports: React and external packages precede package imports and path aliases.
+import Loading from '@ui/loading/default/Loading';
 import { useCallback, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
@@ -13,7 +14,6 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { UsersService } from '@services/organization/users.service';
 import { useQueryClient } from '@tanstack/react-query';
-import Spinner from '@ui/primitives/spinner';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import SettingsSection from '@ui/settings/SettingsSection';
@@ -141,11 +141,7 @@ export default function SettingsNotificationsPage() {
   );
 
   if (!isLoaded) {
-    return (
-      <div className="flex min-h-form items-center justify-center">
-        <Spinner className="size-8 text-primary" />
-      </div>
-    );
+    return <Loading className="min-h-form" layout="block" tone="primary" />;
   }
 
   return (

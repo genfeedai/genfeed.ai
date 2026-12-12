@@ -5,9 +5,9 @@ import { cn } from '@genfeedai/helpers';
 import type { NewsletterSubscribeFormProps } from '@props/content/newsletter.props';
 import { Button } from '@ui/primitives/button';
 import { Form } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
 import {
   InputGroup,
+  InputGroupInput,
   inputGroupButtonClassName,
 } from '@ui/primitives/input-group';
 import { Text } from '@ui/typography/text';
@@ -117,10 +117,11 @@ export default function NewsletterSubscribeForm({
                 : 'focus-within:border-border-strong',
             )}
           >
-            <Input
+            <InputGroupInput
               aria-label={copy.emailAddress}
               autoComplete="email"
-              className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-2.5 text-base shadow-none focus-visible:border-0 focus-visible:ring-0 sm:text-sm"
+              className="px-2.5"
+              size="lg"
               hasError={state === 'error'}
               maxLength={254}
               placeholder={copy.emailPlaceholder}

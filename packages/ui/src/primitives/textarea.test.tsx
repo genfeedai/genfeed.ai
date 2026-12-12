@@ -4,7 +4,11 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Textarea } from '@ui/primitives/textarea';
 import { useForm } from 'react-hook-form';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Class overrides only mean something with tailwind-merge; the shared setup
+// replaces `cn` with a plain join.
+vi.unmock('@genfeedai/helpers/formatting/cn/cn.util');
 
 function RegisteredTextareaHarness() {
   const { register } = useForm<{ body: string }>({
@@ -90,5 +94,60 @@ describe('Textarea', () => {
     expect(textarea).toBeDisabled();
     expect(textarea).not.toHaveAttribute('isDisabled');
     expect(textarea).not.toHaveAttribute('maxHeight');
+  });
+});
+
+function ControlledBareTextareaHarness() {
+  const { control } = useForm<{ body: string }>({
+    defaultValues: { body: '' },
+  });
+
+  return (
+    <Textarea
+      aria-label="Controlled bare"
+      control={control}
+      name="body"
+      size="sm"
+      variant="bare"
+    />
+  );
+}
+
+describe('Textarea size and variant', () => {
+  it('keeps the bordered field by default', () => {
+    render(<Textarea aria-label="Default" />);
+
+    const textarea = screen.getByRole('textbox', { name: 'Default' });
+    expect(textarea).toHaveClass(
+      'px-3',
+      'text-base',
+      'md:text-sm',
+      'border',
+      'rounded-md',
+    );
+    expect(textarea).not.toHaveAttribute('variant');
+  });
+
+  it('applies sm and bare to a plain textarea', () => {
+    render(<Textarea aria-label="Bare" size="sm" variant="bare" />);
+
+    const textarea = screen.getByRole('textbox', { name: 'Bare' });
+    expect(textarea).toHaveClass(
+      'px-2',
+      'text-base',
+      'md:text-xs',
+      'border-0',
+      'bg-transparent',
+      'rounded-none',
+    );
+    expect(textarea).not.toHaveClass('bg-tertiary', 'md:text-sm');
+  });
+
+  it('applies sm and bare to a form-controlled textarea', () => {
+    render(<ControlledBareTextareaHarness />);
+
+    const textarea = screen.getByRole('textbox', { name: 'Controlled bare' });
+    expect(textarea).toHaveClass('md:text-xs', 'border-0', 'bg-transparent');
+    expect(textarea).not.toHaveAttribute('variant');
   });
 });

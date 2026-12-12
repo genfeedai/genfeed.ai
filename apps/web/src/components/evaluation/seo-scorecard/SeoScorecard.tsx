@@ -8,6 +8,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
@@ -381,9 +382,7 @@ export default function SeoScorecard({
         className={className}
       >
         <div className="flex items-start gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <Gauge className="size-4" />
-          </div>
+          <CardIcon tone="primary" size="md" icon={Gauge} />
           <div className="min-w-0 space-y-1">
             <p className="text-sm font-medium">{translate('emptyTitle')}</p>
             <p className="text-xs leading-relaxed text-foreground/60">

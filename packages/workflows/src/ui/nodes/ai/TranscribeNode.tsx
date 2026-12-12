@@ -5,6 +5,7 @@ import {
   ButtonVariant,
   CardPadding,
   CardVariant,
+  ComponentSize,
 } from '@genfeedai/contracts';
 import type {
   TranscribeLanguage,
@@ -119,7 +120,7 @@ function TranscribeNodeComponent(props: NodeProps) {
           >
             <SelectTrigger
               id={`transcribe-language-${id}`}
-              className="nodrag h-8 w-full"
+              className="nodrag w-full"
             >
               <SelectValue />
             </SelectTrigger>
@@ -186,7 +187,7 @@ function TranscribeNodeComponent(props: NodeProps) {
             className="w-full"
           >
             {nodeData.status === 'processing' ? (
-              <Spinner className="size-4" />
+              <Spinner size={ComponentSize.SM} />
             ) : (
               <FileText className="size-4" />
             )}

@@ -253,7 +253,8 @@ function MotionProjectViewBody({
                       aria-label={t('retainedSource')}
                       value={source}
                       rows={14}
-                      className="font-mono text-xs"
+                      size="sm"
+                      className="font-mono"
                     />
                     <Button
                       variant={ButtonVariant.SECONDARY}

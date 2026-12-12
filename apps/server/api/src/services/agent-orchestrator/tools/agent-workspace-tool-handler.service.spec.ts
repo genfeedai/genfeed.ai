@@ -6,7 +6,11 @@ import { AgentWorkspaceToolHandler } from '@api/services/agent-orchestrator/tool
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { requireUiAction } from '@api-test/helpers/agent-ui-action';
-import { IngredientCategory, MemberRole } from '@genfeedai/contracts';
+import {
+  IngredientCategory,
+  LibraryAssetSort,
+  MemberRole,
+} from '@genfeedai/contracts';
 import { createLibraryAssetRoute } from '@genfeedai/contracts/constants';
 import { ingredientResponseIds } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
@@ -614,7 +618,10 @@ describe('AgentWorkspaceToolHandler.listAssets library assets', () => {
           category: 'IMAGE',
           cdnUrl: 'https://cdn.example.test/img-1.png',
           createdAt: row.createdAt,
+          description: null,
+          folderId: null,
           id: 'img-1',
+          label: null,
           origin: 'GENERATED',
           prompt: 'a red fox',
           status: 'GENERATED',
@@ -710,7 +717,7 @@ describe('AgentWorkspaceToolHandler.listAssets library assets', () => {
     expect(ingredients.listLibraryAssets).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects an unknown type, a bad origin, and q on non-character types', async () => {
+  it('rejects an unknown type, a bad origin and a bad sort', async () => {
     const ingredients = { listLibraryAssets: vi.fn() };
     const handler = buildHandler({ ingredients });
 
@@ -722,8 +729,43 @@ describe('AgentWorkspaceToolHandler.listAssets library assets', () => {
         .error,
     ).toContain('origin must be');
     expect(
-      (await handler.listAssets({ q: 'x', type: 'image' }, baseCtx)).error,
-    ).toContain('character');
+      (await handler.listAssets({ sort: 'size', type: 'image' }, baseCtx))
+        .error,
+    ).toContain('sort must be');
+    expect(ingredients.listLibraryAssets).not.toHaveBeenCalled();
+  });
+
+  it('searches names, filters by folder and sorts for every asset type', async () => {
+    const ingredients = { listLibraryAssets: vi.fn().mockResolvedValue([]) };
+    const handler = buildHandler({ ingredients });
+
+    await handler.listAssets(
+      { folderId: 'folder-1', q: ' Fox ', sort: 'name', type: 'video' },
+      baseCtx,
+    );
+    expect(ingredients.listLibraryAssets).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        folderId: 'folder-1',
+        labelQuery: 'Fox',
+        sort: LibraryAssetSort.NAME,
+      }),
+    );
+
+    await handler.listAssets({ folderId: null, type: 'image' }, baseCtx);
+    expect(ingredients.listLibraryAssets).toHaveBeenLastCalledWith(
+      expect.objectContaining({ folderId: null }),
+    );
+  });
+
+  it('refuses Library filters on type character', async () => {
+    const ingredients = { listLibraryAssets: vi.fn() };
+    const result = await buildHandler({ ingredients }).listAssets(
+      { folderId: 'folder-1', type: 'character' },
+      baseCtx,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('folderId');
     expect(ingredients.listLibraryAssets).not.toHaveBeenCalled();
   });
 });

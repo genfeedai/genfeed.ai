@@ -1,144 +1,124 @@
 'use client';
 
+import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { LIBRARY_ASSET_QUERY_KEY } from '@genfeedai/contracts/constants';
-import type { IIngredient } from '@genfeedai/contracts/interfaces';
-import { logger } from '@genfeedai/services/core/logger.service';
-import { useIngredientServices } from '@hooks/data/ingredients/use-ingredient-services/use-ingredient-services';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import { usePageScope } from '@hooks/navigation/use-page-scope/use-page-scope';
+import { writeSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
+import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { IngredientsService } from '@services/content/ingredients.service';
+import { logger } from '@services/core/logger.service';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { readRelationshipId } from '@/features/library-remix/library-remix-reference';
+import { useIngredientSidebar } from '@/hooks/ui/ingredient/use-ingredient-sidebar/use-ingredient-sidebar';
 
-interface UseIngredientDeepLinkProps {
-  /** Ingredients already loaded for the current library route. */
-  ingredients: IIngredient[];
-  /** True while the list is still loading — defer the remote lookup until then. */
-  isLoading: boolean;
-  /** Opens the ingredient detail overlay. */
-  onOpen: (ingredient: IIngredient) => void;
-}
+const SAFE_IDENTIFIER_PATTERN = /^[A-Za-z0-9_-]{1,200}$/;
+
+// A link opened straight from another page races auth, brand and organization
+// settling: the first lookup can fail for a reason that clears a moment later.
+// Retry quietly and keep the neutral "opening" state instead of flashing the
+// unavailable error before the real answer arrives.
+const LOOKUP_RETRY_DELAYS_MS = [400, 1200];
+
+type LinkedIngredient = Awaited<
+  ReturnType<IngredientsService['findByIds']>
+>[number];
 
 /**
- * Resolves `?asset=<id>` on a library list route and opens that ingredient.
- *
- * Library has no per-asset page — the detail view is an overlay over the list —
- * so a shareable asset link is the list route plus this query key. The id is
- * matched against the loaded page first and only fetched when it is not there
- * (a link into a different folder, filter, or page of results).
- *
- * The param is consumed on arrival: it is stripped from the URL once the
- * overlay opens, so dismissing the overlay cannot immediately reopen it and a
- * reload does not fight the user. Share links are built by
- * `createLibraryAssetRoute`, not by copying the address bar.
- *
- * @see packages/contracts/src/constants/library-asset-routes.constant.ts
+ * Opens the `?asset=` Library asset in the sidebar. The lookup is cached per
+ * organization and asset, so following the same link again opens the asset at
+ * once and refreshes the record in the background. The record is checked
+ * against the current scope on every render: a brand page opens only that
+ * brand's assets, the organization Library any brand's, and never another
+ * organization's.
  */
-export function useIngredientDeepLink({
-  ingredients,
-  isLoading,
-  onOpen,
-}: UseIngredientDeepLinkProps) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const { getIngredientsService } = useIngredientServices();
+export function useIngredientDeepLink() {
+  const assetId = useSearchParams().get(LIBRARY_ASSET_QUERY_KEY);
+  const { brandId, isReady, organizationId } = useBrand();
+  // The organization Library spans every brand, so only a brand page pins the
+  // linked asset to one.
+  const isBrandScoped = usePageScope() !== 'org';
+  const { closeIngredientSidebar, openIngredientSidebar } =
+    useIngredientSidebar();
+  const isSafeId = assetId !== null && SAFE_IDENTIFIER_PATTERN.test(assetId);
+  // Scope still settling: wait for it rather than reporting the asset gone.
+  const isScopeReady =
+    isReady && Boolean(organizationId) && (!isBrandScoped || Boolean(brandId));
+  const isLookupEnabled = isSafeId && isScopeReady;
 
-  const assetId = searchParams?.get(LIBRARY_ASSET_QUERY_KEY) ?? null;
-  const searchParamsString = searchParams?.toString() ?? '';
+  const assetQuery = useAuthedQuery<
+    IngredientsService,
+    LinkedIngredient | null
+  >({
+    enabled: isLookupEnabled,
+    queryFn: async (service, signal) => {
+      // A lookup superseded while it waited for its token never reaches the API.
+      signal.throwIfAborted();
+      if (!assetId) return null;
+      const [asset] = await service.findByIds([assetId], signal);
+      return asset ?? null;
+    },
+    queryKey: ['library-asset', organizationId ?? null, assetId],
+    retry: LOOKUP_RETRY_DELAYS_MS.length,
+    retryDelay: (failureCount) =>
+      LOOKUP_RETRY_DELAYS_MS[failureCount] ?? LOOKUP_RETRY_DELAYS_MS[0],
+    service: (token: string) => IngredientsService.getInstance(token),
+  });
 
-  /** Ids already handled, so a re-render never reopens a dismissed overlay. */
-  const handledAssetIdRef = useRef<string | null>(null);
+  const ingredient = isLookupEnabled ? assetQuery.data : undefined;
+  const isInScope = ingredient
+    ? ingredient.id === assetId &&
+      !ingredient.isDeleted &&
+      (!isBrandScoped ||
+        (ingredient.brandId ?? readRelationshipId(ingredient.brand)) ===
+          brandId) &&
+      (ingredient.organizationId ??
+        readRelationshipId(ingredient.organization)) === organizationId
+    : false;
+  const openKey = `${organizationId}:${brandId}:${assetId}`;
+  const [openedKey, setOpenedKey] = useState<string | null>(null);
 
-  const onOpenRef = useRef(onOpen);
-  // use-effect-audit: ignore keeps refs to the latest callbacks and values
+  // Once the link is gone, the same asset can be linked again.
+  useResetOnChange([assetId], () => {
+    if (!assetId) setOpenedKey(null);
+  });
+
+  // use-effect-audit: ignore opens the shared inspector store once the linked asset resolves
   useEffect(() => {
-    onOpenRef.current = onOpen;
-  }, [onOpen]);
+    if (!ingredient || !isInScope || openedKey === openKey) return;
+    openIngredientSidebar(ingredient);
+    setOpenedKey(openKey);
+    // Consume the link only after a scoped selection, keeping filters intact.
+    writeSelectedIdParam(null, LIBRARY_ASSET_QUERY_KEY);
+  }, [ingredient, isInScope, openIngredientSidebar, openKey, openedKey]);
 
-  const clearAssetDeepLink = useCallback(() => {
-    const nextSearchParams = new URLSearchParams(searchParamsString);
-    if (!nextSearchParams.has(LIBRARY_ASSET_QUERY_KEY)) {
-      return;
-    }
+  // A background refresh can find the opened asset deleted or moved out of
+  // scope: close it and report it unavailable instead of keeping it open.
+  // use-effect-audit: ignore closes the shared inspector store when the opened asset leaves scope
+  useEffect(() => {
+    if (ingredient === undefined || isInScope || openedKey !== openKey) return;
+    closeIngredientSidebar();
+    setOpenedKey(null);
+  }, [closeIngredientSidebar, ingredient, isInScope, openKey, openedKey]);
 
-    nextSearchParams.delete(LIBRARY_ASSET_QUERY_KEY);
-    const nextQuery = nextSearchParams.toString();
-
-    router.replace(`${pathname}${nextQuery ? `?${nextQuery}` : ''}`, {
-      scroll: false,
+  const lookupError = isLookupEnabled ? assetQuery.error : null;
+  // use-effect-audit: ignore reports a failed load to the logger or a notification
+  useEffect(() => {
+    if (!lookupError) return;
+    logger.warn('Could not open linked library asset', {
+      error: lookupError,
+      reportToSentry: false,
     });
-  }, [pathname, router, searchParamsString]);
+  }, [lookupError]);
 
-  const loadedIngredient = useMemo(
-    () =>
-      assetId
-        ? (ingredients.find((ingredient) => ingredient.id === assetId) ?? null)
-        : null,
-    [assetId, ingredients],
-  );
-
-  // Reset once the link is gone so the same asset can be deep-linked again.
-  // use-effect-audit: ignore keeps refs to the latest callbacks and values
-  useEffect(() => {
-    if (!assetId) {
-      handledAssetIdRef.current = null;
-    }
-  }, [assetId]);
-
-  // use-effect-audit: ignore abortable request
-  useEffect(() => {
-    if (!assetId || handledAssetIdRef.current === assetId) {
-      return;
-    }
-
-    if (loadedIngredient) {
-      handledAssetIdRef.current = assetId;
-      onOpenRef.current(loadedIngredient);
-      clearAssetDeepLink();
-      return;
-    }
-
-    // Not on this page of results — wait for the list, then fetch it directly.
-    if (isLoading) {
-      return;
-    }
-
-    const controller = new AbortController();
-    handledAssetIdRef.current = assetId;
-
-    const fetchDeepLinkedIngredient = async () => {
-      try {
-        const service = await getIngredientsService();
-        const [ingredient] = await service.findByIds([assetId]);
-
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        if (ingredient) {
-          onOpenRef.current(ingredient as IIngredient);
-        }
-      } catch (error: unknown) {
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        logger.error('Failed to resolve deep-linked ingredient', error);
-      } finally {
-        if (!controller.signal.aborted) {
-          clearAssetDeepLink();
-        }
-      }
-    };
-
-    void fetchDeepLinkedIngredient();
-
-    return () => controller.abort();
-  }, [
-    assetId,
-    clearAssetDeepLink,
-    getIngredientsService,
-    isLoading,
-    loadedIngredient,
-  ]);
-
-  return { assetId, clearAssetDeepLink };
+  if (!assetId || openedKey === openKey) return null;
+  if (
+    !isSafeId ||
+    (ingredient !== undefined && !isInScope) ||
+    (lookupError && !ingredient)
+  ) {
+    return 'unavailable';
+  }
+  return 'opening';
 }

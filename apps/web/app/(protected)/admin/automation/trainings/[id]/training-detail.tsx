@@ -14,6 +14,7 @@ import { TrainingsService } from '@services/ai/trainings.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
 import Container from '@ui/layout/container/Container';
@@ -133,9 +134,13 @@ export default function TrainingDetail({
       <>
         <Container>
           <Card padding={CardPadding.XL} isCentered>
-            <div className="mx-auto mb-4 size-12 rounded-full bg-destructive/10 flex items-center justify-center">
-              <span className="text-2xl text-destructive">!</span>
-            </div>
+            <CardIcon
+              className="mx-auto mb-4"
+              tone="destructive"
+              size="xl"
+              shape="full"
+              icon={<span className="text-2xl text-destructive">!</span>}
+            />
 
             <h3 className="text-lg font-semibold text-foreground mb-2">
               {translate('loadError')}

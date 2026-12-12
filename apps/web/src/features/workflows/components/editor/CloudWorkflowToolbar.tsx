@@ -86,7 +86,7 @@ export function CloudWorkflowToolbar({
               onBlur={() => void commitRename()}
               onChange={(event) => setEditedName(event.target.value)}
               onKeyDown={(event) => void handleNameKeyDown(event)}
-              className="cloud-workflow-title-input h-7 w-full rounded border-border bg-muted/70 px-2.5 text-sm font-medium text-foreground transition focus-visible:bg-card focus-visible:outline-hidden focus-visible:border-foreground/50"
+              className="cloud-workflow-title-input w-full font-medium"
             />
           ) : (
             <Button

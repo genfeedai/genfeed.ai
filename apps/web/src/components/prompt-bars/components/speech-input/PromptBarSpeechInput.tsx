@@ -38,10 +38,8 @@ const PromptBarSpeechInput = memo(function PromptBarSpeechInput({
         type="text"
         placeholder={placeholder}
         value={watchedSpeech ?? ''}
-        className={cn(
-          'h-11 w-full rounded-xl border border-border bg-tertiary px-3 text-sm',
-          !isAvatarRoute && 'pr-28',
-        )}
+        className={cn(!isAvatarRoute && 'pr-28')}
+        size="lg"
         isDisabled={isDisabled}
         onChange={updatePromptBarSpeechInput}
       />

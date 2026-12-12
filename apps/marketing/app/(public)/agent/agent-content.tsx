@@ -1,6 +1,7 @@
 import { AGENT_PROMPTS } from '@data/agent-prompts.data';
 import { CardGap, CardPadding } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import {
   GridFrame,
   GridFrameCell,
@@ -186,9 +187,13 @@ export default function AgentContent({
                     key={surface.title}
                     padding="lg"
                   >
-                    <div className="mb-2 flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
-                      <Icon className="size-5 text-foreground" />
-                    </div>
+                    <CardIcon
+                      className="mb-2"
+                      tone="neutral"
+                      size="lg"
+                      isBordered
+                      icon={<Icon className="size-5 text-foreground" />}
+                    />
                     <Heading as="h3" size="md">
                       {surface.title}
                     </Heading>
@@ -229,9 +234,12 @@ export default function AgentContent({
         <section className="gsap-section mx-auto max-w-4xl px-6 pb-16">
           <Card padding={CardPadding.XL}>
             <div className="flex flex-col items-center gap-8 md:flex-row">
-              <div className="flex size-16 shrink-0 items-center justify-center rounded-md border border-border bg-tertiary">
-                <Blocks className="size-5 text-foreground" />
-              </div>
+              <CardIcon
+                tone="neutral"
+                size="2xl"
+                isBordered
+                icon={<Blocks className="size-5 text-foreground" />}
+              />
               <div className="flex w-full min-w-0 flex-col gap-3">
                 <Heading as="h2" size="2xl">
                   {copy.skills.heading}

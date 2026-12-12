@@ -1,5 +1,3 @@
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { Button } from '@ui/primitives/button';
 import { ColorInput } from '@ui/primitives/color-input';
 import { Label } from '@ui/primitives/label';
 import {
@@ -10,6 +8,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Slider } from '@ui/primitives/slider';
+import { SwatchPicker } from '@ui/primitives/swatch-picker';
 import { Textarea } from '@ui/primitives/textarea';
 import { Toggle } from '@ui/primitives/toggle';
 import { useTranslations } from 'next-intl';
@@ -63,7 +62,7 @@ function EditorTextProperties({
           value={overlay.text}
           onChange={(e) => onUpdateTextOverlay({ text: e.target.value })}
           isDisabled={isReadOnly}
-          className="w-full bg-background border border-border rounded px-2 py-1 text-sm resize-none"
+          className="px-2 py-1 resize-none"
           rows={2}
         />
       </div>
@@ -133,24 +132,20 @@ function EditorTextProperties({
           {translate('color')}
         </span>
         <div className="flex flex-wrap gap-1">
-          {PRESET_COLORS.map((color) => (
-            <Button
-              withWrapper={false}
-              variant={ButtonVariant.UNSTYLED}
-              size={ButtonSize.XS}
-              key={color}
-              className={`size-6 rounded border ${
-                overlay.color === color
-                  ? 'border-primary ring-1 ring-primary'
-                  : 'border-border-strong'
-              }`}
-              style={{ backgroundColor: color }}
-              onClick={() => onUpdateTextOverlay({ color })}
-              isDisabled={isReadOnly}
-              tooltip={color}
-              ariaLabel={`Set color ${color}`}
-            />
-          ))}
+          <SwatchPicker
+            aria-label={translate('color')}
+            className="gap-1"
+            colors={PRESET_COLORS.map((color) => ({
+              label: `Set color ${color}`,
+              tooltip: color,
+              value: color,
+            }))}
+            isDisabled={isReadOnly}
+            onChange={(color) => onUpdateTextOverlay({ color })}
+            shape="rounded"
+            size="xl"
+            value={overlay.color}
+          />
           <ColorInput
             disabled={isReadOnly}
             value={overlay.color}

@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import { Badge } from '@genfeedai/ui/primitives/badge';
 import { Button } from '@genfeedai/ui/primitives/button';
 import Spinner from '@genfeedai/ui/primitives/spinner';
@@ -75,7 +75,7 @@ export function SaveIndicator({
   if (isSaving) {
     return (
       <SaveStatus
-        icon={<Spinner className="size-3.5" />}
+        icon={<Spinner size={ComponentSize.SM} />}
         isPill={isPill}
         label="Saving…"
         variant="info"

@@ -11,6 +11,7 @@ import HomePricing from '@web-components/home/_pricing';
 import HomeProduct from '@web-components/home/_product';
 import HomeProviders from '@web-components/home/_providers';
 import HomeReveal from '@web-components/home/_reveal';
+import { HOME_CAMPAIGN_EN } from '@website-src/i18n/copy/home.en';
 import {
   DEFAULT_MARKETING_LOCALE,
   type MarketingLocale,
@@ -28,10 +29,11 @@ export default function HomeContent({
   locale = DEFAULT_MARKETING_LOCALE,
   proof,
 }: HomeContentProps) {
+  const campaign = locale === 'en' ? HOME_CAMPAIGN_EN : undefined;
   return (
     <HomeReveal>
-      <HomeHero locale={locale} />
-      <HomeProduct locale={locale} />
+      {!campaign && <HomeHero locale={locale} />}
+      <HomeProduct campaign={campaign} locale={locale} />
       <HomeMarket locale={locale} />
       <HomeLoop locale={locale} />
       <HomeAgents locale={locale} />

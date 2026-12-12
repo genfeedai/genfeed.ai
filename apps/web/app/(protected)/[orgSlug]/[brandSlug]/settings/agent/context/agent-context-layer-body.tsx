@@ -1,6 +1,7 @@
 'use client';
 
 import { Badge } from '@ui/primitives/badge';
+import { ColorSwatch } from '@ui/primitives/color-swatch';
 import {
   DefinitionDetail,
   DefinitionList,
@@ -101,11 +102,7 @@ export default function AgentContextLayerBody({
                 <span className="flex flex-wrap items-center gap-2">
                   {colors.map((color) => (
                     <span className="flex items-center gap-1" key={color}>
-                      <span
-                        aria-hidden="true"
-                        className="inline-block size-3 rounded-sm border border-border"
-                        style={{ backgroundColor: color }}
-                      />
+                      <ColorSwatch color={color} isBordered shape="rounded" />
                       {color}
                     </span>
                   ))}

@@ -1,5 +1,5 @@
 import { useAuth } from '@genfeedai/auth-client/react';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
@@ -49,7 +49,7 @@ function PopupContent() {
   if (!isLoaded || authState === 'syncing') {
     return (
       <div className="flex items-center justify-center h-64">
-        <Spinner className="size-8 text-primary" />
+        <Spinner size={ComponentSize.XL} tone="primary" />
       </div>
     );
   }

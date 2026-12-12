@@ -190,7 +190,8 @@ export default function ModelBenchmarkComparisonSection({
               >
                 <SelectTrigger
                   aria-label="Select same-prompt comparison"
-                  className="h-8 w-auto min-w-[220px] gap-2 text-xs"
+                  size="sm"
+                  className="w-auto min-w-[220px]"
                   id="model-benchmark-comparison-select"
                 >
                   <SelectValue placeholder="Choose comparison" />
@@ -283,7 +284,8 @@ export default function ModelBenchmarkComparisonSection({
               >
                 <SelectTrigger
                   aria-label="Select benchmark prompt"
-                  className="h-8 w-auto min-w-[200px] gap-2 text-xs"
+                  size="sm"
+                  className="w-auto min-w-[200px]"
                   id="model-benchmark-prompt-select"
                 >
                   <SelectValue placeholder="Choose prompt" />

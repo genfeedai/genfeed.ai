@@ -109,7 +109,7 @@ export default function RichTextEditorToolbar({
             }
           }}
         >
-          <SelectTrigger className="h-8 max-w-20 px-2 text-sm">
+          <SelectTrigger className="max-w-20 px-2">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

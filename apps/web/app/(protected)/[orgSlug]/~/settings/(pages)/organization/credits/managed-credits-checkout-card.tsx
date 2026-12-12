@@ -78,7 +78,7 @@ export default function ManagedCreditsCheckoutCard() {
             onChange={(event) => setEmail(event.target.value)}
             placeholder={translate('youExampleCom')}
             aria-label={translate('provisioningEmail')}
-            className="h-9 max-w-sm flex-1"
+            className="max-w-sm flex-1"
           />
         </div>
       }

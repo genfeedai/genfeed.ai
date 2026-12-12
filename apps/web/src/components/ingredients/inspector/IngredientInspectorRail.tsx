@@ -5,6 +5,7 @@ import { ContextSidebarHeaderSlot } from '@genfeedai/contexts/ui/context-sidebar
 import {
   ButtonSize,
   ButtonVariant,
+  formatEnumLabel,
   IngredientCategory,
   IngredientLineageDirection,
   IngredientOrigin,
@@ -12,7 +13,10 @@ import {
   LIBRARY_SHELF_LABELS,
   LibraryShelf,
 } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  type LibraryTypeKey,
+} from '@genfeedai/contracts/constants';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useAuthorizedMediaPreview } from '@genfeedai/hooks/media/use-authorized-media-preview';
@@ -39,6 +43,7 @@ import {
   isModel3dIngredient,
   isVideoIngredient,
 } from '@genfeedai/utils/media/ingredient-type.util';
+import { getLibraryAssetType } from '@genfeedai/utils/media/library-asset-type.util';
 import { buildContextualRemixHref } from '@genfeedai/utils/url/contextual-remix-url.util';
 import { buildAgentPromptHref } from '@genfeedai/utils/url/desktop-loop-url.util';
 import ModelViewer from '@ui/display/model-viewer/ModelViewer';
@@ -48,13 +53,24 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import IngredientQuickActions from '@ui/quick-actions/actions/IngredientQuickActions';
 import { format } from 'date-fns';
-import { Maximize2 } from 'lucide-react';
+import {
+  Box,
+  Captions,
+  File,
+  Film,
+  ImageIcon,
+  type LucideIcon,
+  Maximize2,
+  Mic,
+  Music,
+  UserRound,
+  Video,
+} from 'lucide-react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import IngredientOriginBadge from '@/components/ingredients/ingredient-origin-badge';
-import LibraryAssetTypeBadge from '@/components/ingredients/library-asset-type-badge';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import IngredientReviewPanel from '@/features/library/review/ingredient-review-panel';
 import type { IngredientInspectorRailProps } from '@/props/content/ingredient.props';
@@ -72,14 +88,27 @@ import {
 import { requestLibraryAssetRename } from './library-asset-metadata-event';
 import { useIngredientGenerationCost } from './use-ingredient-generation-cost';
 
+const TYPE_ICONS: Record<LibraryTypeKey, LucideIcon> = {
+  audio: Music,
+  avatar: UserRound,
+  gif: Film,
+  image: ImageIcon,
+  model3d: Box,
+  text: Captions,
+  video: Video,
+  voice: Mic,
+};
+
 const CREDITS_FORMAT = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
 });
 
 function InspectorField({
+  icon: Icon,
   label,
   value,
 }: {
+  icon?: LucideIcon;
   label: string;
   value?: string | null;
 }) {
@@ -93,6 +122,12 @@ function InspectorField({
         {label}
       </dt>
       <dd className="min-w-0 truncate text-right text-xs text-foreground/80">
+        {Icon ? (
+          <Icon
+            aria-hidden="true"
+            className="mr-1.5 inline-block size-3.5 align-text-bottom text-muted-foreground"
+          />
+        ) : null}
         {value}
       </dd>
     </div>
@@ -148,6 +183,7 @@ export default function IngredientInspectorRail({
 }: IngredientInspectorRailProps) {
   const translate = useTranslations('pages.library.inspector');
   const shelf = getIngredientShelf(ingredient);
+  const assetType = getLibraryAssetType(ingredient.category);
   const grant = useAuthorizedMediaPreview(ingredient);
   const { push } = useRouter();
   const { href } = useOrgUrl();
@@ -362,14 +398,15 @@ export default function IngredientInspectorRail({
       ) : null}
 
       <dl className="flex flex-col divide-y divide-foreground/5">
-        <div className="flex items-baseline justify-between gap-3 py-1.5">
-          <dt className="shrink-0 text-2xs uppercase tracking-label text-muted-foreground">
-            {translate('type')}
-          </dt>
-          <dd className="min-w-0">
-            <LibraryAssetTypeBadge category={ingredient.category} />
-          </dd>
-        </div>
+        <InspectorField
+          icon={assetType ? TYPE_ICONS[assetType.id] : File}
+          label={translate('type')}
+          value={
+            assetType?.label ??
+            formatEnumLabel(ingredient.category) ??
+            ingredient.category
+          }
+        />
         {ingredient.origin &&
         ingredient.origin !== IngredientOrigin.GENERATED ? (
           <div className="flex items-baseline justify-between gap-3 py-1.5">

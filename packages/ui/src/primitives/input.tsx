@@ -15,8 +15,11 @@ import {
   useController,
 } from 'react-hook-form';
 import {
+  type FieldControlSize,
+  fieldControlBareClassName,
   fieldControlClassName,
   fieldControlInputClassName,
+  fieldControlSizeClassNames,
 } from './field-control';
 import { Label } from './label';
 
@@ -33,6 +36,7 @@ export interface InputProps<T extends FieldValues = FieldValues>
     | 'onChange'
     | 'readOnly'
     | 'required'
+    | 'size'
     | 'value'
   > {
   control?: Control<T>;
@@ -51,7 +55,11 @@ export interface InputProps<T extends FieldValues = FieldValues>
   onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
   ref?: Ref<HTMLInputElement>;
   required?: boolean;
+  /** A number stays the native `size` attribute (dropzone input props). */
+  size?: FieldControlSize | number;
   value?: string | number | readonly string[];
+  /** `bare` drops the chrome for a field inside a shell that draws it. */
+  variant?: 'default' | 'bare';
 }
 
 interface InputBaseProps<T extends FieldValues = FieldValues>
@@ -102,17 +110,23 @@ function renderInput<T extends FieldValues = FieldValues>({
   onChange,
   disabled,
   required,
+  size = 'md',
   type,
   value,
+  variant = 'default',
   ...props
 }: InputBaseProps<T>) {
   const inputId =
     id || label?.toLowerCase().replace(WHITESPACE_RUNS_PATTERN, '-');
   const isNativeOnly =
     type === 'checkbox' || type === 'radio' || type === 'file';
+  const isNativeSize = typeof size === 'number';
+  const nativeSize = isNativeSize ? size : undefined;
   const inputClassName = cn(
     fieldControlClassName,
     fieldControlInputClassName,
+    fieldControlSizeClassNames[isNativeSize ? 'md' : size],
+    variant === 'bare' && fieldControlBareClassName,
     hasError && 'border-destructive focus-visible:border-destructive',
     className,
   );
@@ -134,6 +148,7 @@ function renderInput<T extends FieldValues = FieldValues>({
         assignRef(inputRef, element);
       }}
       required={isRequired ?? required}
+      size={nativeSize}
       type={type}
     />
   ) : (
@@ -152,6 +167,7 @@ function renderInput<T extends FieldValues = FieldValues>({
         assignRef(inputRef, element);
       }}
       required={isRequired ?? required}
+      size={nativeSize}
       type={type}
       value={toInputText(value) ?? ''}
     />

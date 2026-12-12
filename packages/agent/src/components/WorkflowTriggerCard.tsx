@@ -1,7 +1,7 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Alert } from '@ui/primitives/alert';
@@ -159,7 +159,7 @@ export function WorkflowTriggerCard({
         {/* Triggering state */}
         {status === 'triggering' && (
           <div className="flex items-center justify-center gap-2 border border-border px-4 py-3">
-            <Spinner className="size-4 text-primary" />
+            <Spinner size={ComponentSize.SM} tone="primary" />
             <span className="text-sm text-muted-foreground">
               Starting workflow…
             </span>

@@ -14,6 +14,7 @@ import {
 import { EmptyState } from '@genfeedai/ui/primitives/empty-state';
 import FormSearchbar from '@genfeedai/ui/primitives/searchbar';
 import { SuggestionItem } from '@genfeedai/ui/primitives/suggestion-list';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { useReactFlow } from '@xyflow/react';
 import { Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -173,9 +174,11 @@ export function NodeSearch() {
                       isSelected={index === selectedIndex}
                       onClick={() => handleSelectNode(node)}
                     >
-                      <div className="flex-shrink-0 size-8 rounded bg-muted flex items-center justify-center text-xs font-medium">
-                        {nodeDef?.label?.charAt(0) || '?'}
-                      </div>
+                      <CardIcon
+                        tone="muted"
+                        size="sm"
+                        icon={nodeDef?.label?.charAt(0) || '?'}
+                      />
                       <div className="flex-1 min-w-0">
                         <div className="font-medium truncate text-sm">
                           {node.data.label}

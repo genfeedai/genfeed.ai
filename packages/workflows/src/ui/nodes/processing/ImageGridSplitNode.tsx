@@ -6,6 +6,7 @@ import {
   CardGap,
   CardPadding,
   CardVariant,
+  ComponentSize,
 } from '@genfeedai/contracts';
 import type {
   GridOutputFormat,
@@ -70,7 +71,6 @@ function GridConfiguration({
           max="10"
           value={nodeData.gridRows}
           onChange={onRowsChange}
-          className="w-full px-2 py-1.5 text-sm bg-background border border-border rounded focus-visible:outline-hidden focus-visible:border-foreground/50"
         />
       </div>
       <div>
@@ -88,7 +88,6 @@ function GridConfiguration({
           max="10"
           value={nodeData.gridCols}
           onChange={onColsChange}
-          className="w-full px-2 py-1.5 text-sm bg-background border border-border rounded focus-visible:outline-hidden focus-visible:border-foreground/50"
         />
       </div>
     </div>
@@ -175,7 +174,7 @@ function GridOutputSettings({
           <Select value={nodeData.outputFormat} onValueChange={onFormatChange}>
             <SelectTrigger
               id={`image-grid-format-${id}`}
-              className="nodrag h-8 w-full"
+              className="nodrag w-full"
             >
               <SelectValue />
             </SelectTrigger>
@@ -366,7 +365,7 @@ function SplitButton({
       {variant === 'resplit' ? (
         <RefreshCw className="size-3.5" />
       ) : isProcessing ? (
-        <Spinner className="size-4" />
+        <Spinner size={ComponentSize.SM} />
       ) : (
         <Grid3X3 className="size-4" />
       )}

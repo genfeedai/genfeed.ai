@@ -14,6 +14,7 @@ import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-ru
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { EnvironmentService } from '@services/core/environment.service';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
@@ -195,9 +196,7 @@ function SettingsCreditsContent() {
         <Card>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Gift aria-hidden="true" className="size-4" />
-              </div>
+              <CardIcon tone="primary" size="md" icon={Gift} />
               <div>
                 <Text as="p" size="sm" weight="semibold">
                   {translate('referralTitle')}

@@ -14,6 +14,7 @@ import { BrandsService } from '@services/social/brands.service';
 import { CopyButton } from '@ui/buttons/CopyButton';
 import { Button } from '@ui/primitives/button';
 import { ColorInput } from '@ui/primitives/color-input';
+import { ColorSwatch } from '@ui/primitives/color-swatch';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Plus, Trash2 } from 'lucide-react';
@@ -217,10 +218,11 @@ export default function BrandPaletteEditor({
                 }
                 onClick={() => addColor(candidate.hex)}
                 icon={
-                  <span
-                    aria-hidden="true"
-                    className="size-3.5 rounded-sm shadow-border"
-                    style={{ backgroundColor: candidate.hex }}
+                  <ColorSwatch
+                    color={candidate.hex}
+                    isBordered
+                    shape="rounded"
+                    size="md"
                   />
                 }
                 label={candidate.hex}

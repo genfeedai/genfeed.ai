@@ -132,10 +132,10 @@ export default function AiModelSelectorContent({
           <div className="grid gap-4 pb-2 sm:grid-cols-2">
             <Field label="Find a model or provider (optional)">
               <Input
-                className="min-h-11"
                 id="model-search"
                 maxLength={100}
                 placeholder="Search models"
+                size="lg"
                 onChange={(event) => {
                   setQuery(event.target.value);
                   setCopyStatus('');

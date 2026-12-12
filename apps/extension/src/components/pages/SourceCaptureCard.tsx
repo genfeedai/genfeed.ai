@@ -66,7 +66,7 @@ export function SourceCaptureCard({
           value={kind}
           onValueChange={(value) => onKindChange(value as ImportedSourceKind)}
         >
-          <SelectTrigger aria-label="Source type" className="h-8 text-xs">
+          <SelectTrigger aria-label="Source type" size="sm">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -87,7 +87,7 @@ export function SourceCaptureCard({
             onMediaChange(value === NO_MEDIA ? null : Number(value))
           }
         >
-          <SelectTrigger aria-label="Media" className="h-8 text-xs">
+          <SelectTrigger aria-label="Media" size="sm">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

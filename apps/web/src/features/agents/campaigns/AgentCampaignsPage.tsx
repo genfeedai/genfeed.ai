@@ -9,6 +9,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { AgentCampaign } from '@services/automation/agent-campaigns.service';
 import { logger } from '@services/core/logger.service';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
+import CardIcon from '@ui/card/icon/CardIcon';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import CollectionList from '@ui/collection/CollectionList';
 import CollectionSection from '@ui/collection/CollectionSection';
@@ -393,9 +394,13 @@ export default function AgentCampaignsPage() {
     >
       {isEmpty ? (
         <div className="flex flex-col items-center justify-center gap-4 py-20">
-          <div className="flex size-12 items-center justify-center rounded-full border border-border bg-foreground/5">
-            <LayoutDashboard className="size-5 text-muted-foreground" />
-          </div>
+          <CardIcon
+            tone="subtle"
+            size="xl"
+            shape="full"
+            isBordered
+            icon={<LayoutDashboard className="size-5 text-muted-foreground" />}
+          />
           <div className="text-center">
             <p className="text-sm font-medium text-foreground/60">
               {translateText('noProgramsYet')}

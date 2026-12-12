@@ -1,6 +1,7 @@
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import definitionList from './hand-built/areas/definition-list';
+import fieldControls from './hand-built/areas/field-controls';
 import loading from './hand-built/areas/loading';
 import metric from './hand-built/areas/metric';
 import table from './hand-built/areas/table';
@@ -177,5 +178,45 @@ describe('loading guard', () => {
         'packages/ui/src/primitives/skeleton.tsx',
       ),
     ).toEqual([]);
+  });
+});
+
+describe('field control guard', () => {
+  const header = [
+    "import { Input } from '@ui/primitives/input';",
+    "import { SelectTrigger } from '@genfeedai/ui/primitives/select';",
+    "import { Textarea } from '@ui/primitives/textarea';",
+    '',
+  ].join('\n');
+  const rulesFor = (element: string) =>
+    scan(fieldControls, `${header}export const A = () => ${element};`);
+
+  it.each([
+    ['<SelectTrigger className="h-8" />', 'select-trigger-restyle'],
+    ['<SelectTrigger className="rounded" />', 'select-trigger-restyle'],
+    ['<Input className="border-0 bg-transparent" />', 'input-restyle'],
+    ['<Input className="shadow-border" />', 'input-restyle'],
+    ['<Input className="text-xs" />', 'input-restyle'],
+    ['<Textarea className="bg-transparent" />', 'textarea-restyle'],
+  ])('flags a restyle: %s', (element, rule) => {
+    expect(rulesFor(element)).toEqual([rule]);
+  });
+
+  it.each([
+    '<SelectTrigger className="w-32 px-2" size="sm" />',
+    '<Input className="h-full w-full pr-28 font-mono uppercase" />',
+    '<Textarea className="min-h-24 resize-none font-mono" />',
+    '<Input size="sm" variant="bare" />',
+  ])('leaves layout, padding and font on the caller: %s', (element) => {
+    expect(rulesFor(element)).toEqual([]);
+  });
+
+  it('flags a restyle through a barrel import and a named class', () => {
+    expect(
+      scan(
+        fieldControls,
+        "import { Input } from '@genfeedai/ui';\nconst shell = 'rounded-none border';\nexport const A = () => <Input className={shell} />;",
+      ),
+    ).toEqual(['input-restyle']);
   });
 });

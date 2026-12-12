@@ -1,8 +1,12 @@
-import Spinner from '@ui/primitives/spinner';
+import Loading from '@ui/loading/default/Loading';
+
 export default function EditorLoadingState() {
   return (
-    <div className="flex h-full min-h-64 items-center justify-center">
-      <Spinner className="size-12 text-primary" />
-    </div>
+    <Loading
+      className="h-full min-h-64"
+      layout="block"
+      size="2xl"
+      tone="primary"
+    />
   );
 }

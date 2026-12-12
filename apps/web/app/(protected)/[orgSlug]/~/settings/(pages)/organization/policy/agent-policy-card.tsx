@@ -55,10 +55,7 @@ export default function AgentPolicyCard({
             )
           }
         >
-          <SelectTrigger
-            className="w-full rounded"
-            id="org-quality-tier-default"
-          >
+          <SelectTrigger className="w-full" id="org-quality-tier-default">
             <SelectValue
               placeholder={
                 isQualityTierMixed ? translateMultiOrg('mixed') : undefined
@@ -93,7 +90,7 @@ export default function AgentPolicyCard({
               onAutonomyDefaultChange(value as AgentAutonomyMode)
             }
           >
-            <SelectTrigger className="w-full rounded" id="org-autonomy-default">
+            <SelectTrigger className="w-full" id="org-autonomy-default">
               <SelectValue
                 placeholder={
                   isAutonomyMixed ? translateMultiOrg('mixed') : undefined

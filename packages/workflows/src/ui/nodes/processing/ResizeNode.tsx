@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type {
   GridPosition,
   LumaAspectRatio,
@@ -93,7 +93,7 @@ function ResizeNodeComponent(props: NodeProps) {
           <Select value={mediaType} onValueChange={handleTypeChange}>
             <SelectTrigger
               aria-labelledby={`resize-media-type-${id}`}
-              className="nodrag h-9 w-full"
+              className="nodrag w-full"
             >
               <SelectValue />
             </SelectTrigger>
@@ -126,7 +126,7 @@ function ResizeNodeComponent(props: NodeProps) {
           >
             <SelectTrigger
               aria-labelledby={`resize-aspect-ratio-${id}`}
-              className="nodrag h-9 w-full"
+              className="nodrag w-full"
             >
               <SelectValue />
             </SelectTrigger>
@@ -158,7 +158,6 @@ function ResizeNodeComponent(props: NodeProps) {
             value={nodeData.prompt}
             onChange={handlePromptChange}
             placeholder="Guide the AI outpainting..."
-            className="flex h-9 w-full border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-hidden focus-visible:border-foreground/50"
           />
         </div>
 
@@ -217,7 +216,9 @@ function ResizeNodeComponent(props: NodeProps) {
             disabled={!nodeData.inputMedia || nodeData.status === 'processing'}
             className="mt-1 w-full"
           >
-            {nodeData.status === 'processing' && <Spinner className="size-4" />}
+            {nodeData.status === 'processing' && (
+              <Spinner size={ComponentSize.SM} />
+            )}
             {nodeData.status === 'processing'
               ? 'Resizing...'
               : `Resize ${mediaType === 'video' ? 'Video' : 'Image'}`}

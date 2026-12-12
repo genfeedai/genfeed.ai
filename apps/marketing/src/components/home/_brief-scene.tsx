@@ -14,14 +14,21 @@ const RESTING_STEP = PHASES.indexOf('done');
 
 export default function HomeBriefScene({
   children,
+  playOnce = false,
 }: {
   children: React.ReactNode;
+  playOnce?: boolean;
 }): React.ReactElement {
-  const { isPlaying, sceneRef, step } = useSceneLoop(DURATIONS, RESTING_STEP);
+  const { isPlaying, sceneRef, step } = useSceneLoop(
+    DURATIONS,
+    RESTING_STEP,
+    playOnce ? 'once' : 'loop',
+  );
 
   return (
     <div
       className="group/brief"
+      data-campaign={playOnce || undefined}
       data-phase={PHASES[step] ?? 'done'}
       data-state={isPlaying ? 'play' : 'static'}
       data-testid="home-brief-scene"
