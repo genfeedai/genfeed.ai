@@ -24,6 +24,7 @@ const inviteBody = {
       },
       expiresAt: '2030-11-16T10:00:00.000Z',
       handle: 'acme-invoices',
+      isInviteSent: true,
       items: [
         {
           id: 'item-1',
@@ -44,7 +45,10 @@ const inviteBody = {
   },
 };
 
-async function mockInviteApi(page: Page): Promise<Request[]> {
+async function mockInviteApi(
+  page: Page,
+  attributes: Record<string, unknown> = {},
+): Promise<Request[]> {
   const counted: Request[] = [];
   await page.route('**/public/previews/**', async (route) => {
     const request = route.request();
@@ -54,7 +58,12 @@ async function mockInviteApi(page: Page): Promise<Request[]> {
       return;
     }
     await route.fulfill({
-      body: JSON.stringify(inviteBody),
+      body: JSON.stringify({
+        data: {
+          ...inviteBody.data,
+          attributes: { ...inviteBody.data.attributes, ...attributes },
+        },
+      }),
       contentType: 'application/json',
       status: 200,
     });
@@ -92,6 +101,19 @@ test.describe('Lead invite: locked profile', () => {
     const paths = counted.map((request) => new URL(request.url()).pathname);
     expect(paths.filter((path) => path.endsWith('/view'))).toHaveLength(1);
     expect(paths.filter((path) => path.endsWith('/claim'))).toHaveLength(1);
+  });
+
+  test('offers no unlock button while the invitation has not been sent', async ({
+    page,
+  }) => {
+    await mockInviteApi(page, { isInviteSent: false });
+
+    await page.goto(INVITE_PATH, { waitUntil: 'domcontentloaded' });
+
+    await expect(page.getByRole('status')).toContainText(
+      'Your invitation has not been sent yet',
+    );
+    await expect(page.getByRole('button', { name: UNLOCK })).toHaveCount(0);
   });
 
   test('an unknown, expired or revoked key shows one plain message', async ({
