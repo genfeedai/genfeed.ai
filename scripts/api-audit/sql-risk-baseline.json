@@ -1317,13 +1317,6 @@
     {
       "category": "unbounded-read",
       "count": 1,
-      "file": "apps/server/api/src/collections/content-previews/services/content-previews.service.ts",
-      "growth": "growing",
-      "target": "contentPreview"
-    },
-    {
-      "category": "unbounded-read",
-      "count": 1,
       "file": "apps/server/api/src/collections/content-runs/services/brand-remix-run-execution.service.ts",
       "growth": "growing",
       "target": "ingredient"

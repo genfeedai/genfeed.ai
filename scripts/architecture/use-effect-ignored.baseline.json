@@ -30,7 +30,6 @@
     "apps/marketing/app/creator-profile/[handle]/(showcase)/articles/[slug]/article-generation-block.tsx": 1,
     "apps/marketing/app/creator-profile/[handle]/(showcase)/articles/[slug]/article-outline.tsx": 1,
     "apps/marketing/app/creator-profile/[handle]/(showcase)/articles/[slug]/gated-article-body.tsx": 1,
-    "apps/marketing/app/creator-profile/[handle]/invite/[token]/invite-profile.tsx": 2,
     "apps/marketing/app/global-error.tsx": 1,
     "apps/marketing/src/components/agent-connect/AgentConnectDialog.tsx": 1,
     "apps/marketing/src/components/agent-connect/AgentConnectLauncher.tsx": 1,

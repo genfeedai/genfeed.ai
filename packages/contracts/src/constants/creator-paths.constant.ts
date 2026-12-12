@@ -58,10 +58,6 @@ export function creatorPostPath(handle: string, postId: string): string {
   return `${creatorProfilePath(handle)}/posts/${encodeURIComponent(postId)}`;
 }
 
-export function creatorInvitePath(handle: string, token: string): string {
-  return `${creatorProfilePath(handle)}/invite/${encodeURIComponent(token)}`;
-}
-
 /**
  * The handle an article is published under. Only Genfeed's own organization
  * publishes articles without a brand, and those belong to `@genfeedai`.

@@ -52,7 +52,6 @@ const SERVER_RENDERED_PAGES = [
   'app/creator-profile/[handle]/(showcase)/creator-view.tsx',
   'app/creator-profile/[handle]/(showcase)/layout.tsx',
   'app/creator-profile/[handle]/(showcase)/posts/[id]/page.tsx',
-  'app/creator-profile/[handle]/invite/[token]/layout.tsx',
   'src/components/PageLayout.tsx',
   'src/components/creator/CreatorProfileLayout.tsx',
   'src/components/creator/CreatorHeader.tsx',
@@ -122,7 +121,6 @@ describe('server-rendered marketing pages', () => {
   // `ProfileMedia.test.tsx` renders them with no providers at all.
   it.each([
     'app/creator-profile/[handle]/(showcase)/layout.tsx',
-    'app/creator-profile/[handle]/invite/[token]/layout.tsx',
   ])('keeps the public profile layout %s free of app providers', (path) => {
     expect(readSource(path)).not.toMatch(/@providers\//);
   });
