@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 /**
- * The Christmas event pages: upload flow, thank-you page and the private
+ * The Christmas film offer, photo upload flow, thank-you page and private
  * photos page. The events API is mocked: this checks the pages, not Stripe or
  * the image generation behind them.
  */
@@ -64,31 +64,79 @@ async function mockEventsApi(
 }
 
 test.describe('Website Christmas page', () => {
-  test('sells one photo turned into Christmas without overflowing a phone', async ({
-    page,
-  }) => {
-    await page.goto('/christmas', { waitUntil: 'domcontentloaded' });
+  for (const [path, film, photos, action] of [
+    [
+      '/christmas',
+      'Your own Christmas film, starring you',
+      'Your photo, Christmas ready',
+      'Make my photos',
+    ],
+    [
+      '/fr/christmas',
+      'Votre film de Noël, avec vous dans le premier rôle',
+      'Votre photo, prête pour Noël',
+      'Créer mes photos',
+    ],
+    [
+      '/de/christmas',
+      'Euer eigener Weihnachtsfilm mit euch in den Hauptrollen',
+      'Dein Foto, bereit für Weihnachten',
+      'Meine Fotos erstellen',
+    ],
+    [
+      '/es/christmas',
+      'Tu película de Navidad, contigo en el papel protagonista',
+      'Tu foto, lista para Navidad',
+      'Crear mis fotos',
+    ],
+  ] as const) {
+    test(`offers the film and photo packs on ${path} without overflowing a phone`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ height: 844, width: 390 });
+      await page.goto(path, { waitUntil: 'domcontentloaded' });
+      const heading = page.getByRole('heading', { level: 1 });
+      await expect(heading).toHaveText(film);
+      await expect(heading).toBeVisible();
+      await expect(
+        page.getByRole('heading', { level: 2, name: photos, exact: true }),
+      ).toBeVisible();
+      const pack = page
+        .getByRole('listitem')
+        .filter({ has: page.getByText(/^3 (photos|fotos)$/i) });
+      if (path === '/christmas') {
+        await expect(
+          page.getByRole('heading', {
+            name: 'Turn your photo into Christmas in one tap',
+          }),
+        ).toBeVisible();
+        await expect(
+          page.getByText('One-time payment. No subscription, no account.'),
+        ).toBeVisible();
+        await expect(pack.getByText('$4.99', { exact: true })).toBeVisible();
+      } else {
+        await expect(pack.getByText(/^4,99\s€$/)).toBeVisible();
+        await expect(page.getByText('$4.99')).toHaveCount(0);
+      }
 
-    await expect(
-      page.getByRole('heading', {
-        level: 1,
-        name: 'Your photo, Christmas ready',
-      }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('heading', {
-        name: 'Turn your photo into Christmas in one tap',
-      }),
-    ).toBeVisible();
-    await expect(
-      page.getByText('One-time payment. No subscription, no account.'),
-    ).toBeVisible();
-    // The page ships no horizontal scroll on a phone.
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
-  });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+
+      // Use the photo section's own button, even when the sticky bar is visible.
+      const start = page.locator('[data-landing-hero-cta]');
+      await expect(start).toHaveAccessibleName(action);
+      await expect(async () => {
+        await start.click();
+        await expect(
+          page.getByRole('dialog').getByTestId('christmas-photo-input'),
+        ).toBeAttached({
+          timeout: 1500,
+        });
+      }).toPass({ timeout: 10000 });
+    });
+  }
 
   test('looks like Christmas and keeps Genfeed to one quiet line', async ({
     page,
@@ -370,23 +418,5 @@ test.describe('Website Christmas page', () => {
     await expect(
       page.getByText('If we find a purchase, the link is on its way.'),
     ).toBeVisible();
-  });
-
-  test('speaks French, German and Spanish on their own URLs', async ({
-    page,
-  }) => {
-    for (const [path, heading] of [
-      ['/fr/christmas', 'Votre photo, prête pour Noël'],
-      ['/de/christmas', 'Dein Foto, bereit für Weihnachten'],
-      ['/es/christmas', 'Tu foto, lista para Navidad'],
-    ] as const) {
-      await page.goto(path, { waitUntil: 'domcontentloaded' });
-      await expect(
-        page.getByRole('heading', { level: 1, name: heading }),
-      ).toBeVisible();
-      // The same price points, in euros: never a dollar conversion.
-      await expect(page.getByText(/4,99\s€/).first()).toBeVisible();
-      await expect(page.getByText('$4.99')).toHaveCount(0);
-    }
   });
 });
