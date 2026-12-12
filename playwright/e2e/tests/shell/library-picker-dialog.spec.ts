@@ -32,7 +32,7 @@ test.describe('Library picker overlay', () => {
   }) => {
     await page.setViewportSize({ height: 900, width: 1440 });
     await page.goto(
-      `${brandPath(APP_ROUTES.LIBRARY.IMAGES)}?overlay=library-picker`,
+      `${brandPath(APP_ROUTES.WORKSPACE.ROOT)}?overlay=library-picker`,
       { waitUntil: 'domcontentloaded' },
     );
 
