@@ -40,9 +40,12 @@ test.describe('Settings modal', () => {
     await expect(menu.getByRole('button', { name: 'General' })).toBeVisible();
     // Account pages belong to the account scope, not to the organization's.
     await expect(menu.getByRole('button', { name: 'Help' })).toHaveCount(0);
+    // The bar's visible name; its screen-reader description repeats it.
     await expect(
-      authenticatedPage.getByTestId('settings-modal-header'),
-    ).toHaveText('Settings');
+      authenticatedPage
+        .getByTestId('settings-modal-header')
+        .getByRole('heading', { name: 'Settings' }),
+    ).toBeVisible();
     await expect(
       authenticatedPage.getByTestId('settings-modal-title'),
     ).toHaveText('General');

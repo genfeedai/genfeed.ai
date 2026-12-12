@@ -170,7 +170,6 @@ test('admin-enabled Christmas collection stays separate from everyday presets an
     .getByTestId('studio-playground-prompt')
     .getByRole('textbox');
   await expect(editor).toContainText('Seasonal');
-  await editor.fill('');
   const auto = page.getByRole('button', {
     exact: true,
     name: 'Setup mode: Auto',
@@ -181,6 +180,12 @@ test('admin-enabled Christmas collection stays separate from everyday presets an
     exact: true,
     name: 'Configure Presets',
   });
+  // A preset only fills an empty prompt, so clear the URL's prompt once the
+  // setup mode has settled, not before it.
+  await editor.click();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Backspace');
+  await expect(editor).toHaveText('');
   await presetsChip.press('Enter');
   const everyday = page.getByRole('menu', { name: 'Configure Presets' });
   await expect(
