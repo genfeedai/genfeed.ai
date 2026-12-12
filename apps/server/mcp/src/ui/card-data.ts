@@ -46,6 +46,11 @@ import {
   words,
 } from '@mcp/ui/card-fields';
 import {
+  postScheduleReview,
+  readScheduleReview,
+  scheduleReviewSummary,
+} from '@mcp/ui/card-schedule-review';
+import {
   buildToolDiscoveryView,
   buildToolView,
   uploadedMediaRow,
@@ -575,7 +580,56 @@ function buildOrganizationsView(data: Record<string, unknown>): McpCardView {
 }
 
 /** Scheduled release tools: the release, its status and where it goes. */
+/**
+ * The receipt of a scheduled batch (#13003): how many posts were scheduled,
+ * left out by the reviewer, or refused, with the reason for each refusal, so a
+ * partly scheduled batch never reads as fully done.
+ */
+function buildBatchReceiptView(data: Record<string, unknown>): McpCardView {
+  const scheduled = rows(data.created).length;
+  const failures = rows(data.errors);
+  const leftOut = Array.isArray(data.excludedIndexes)
+    ? data.excludedIndexes.length
+    : 0;
+  const total =
+    typeof data.total === 'number'
+      ? data.total
+      : scheduled + failures.length + leftOut;
+  const isComplete = scheduled === total;
+  const card = summaryCard(
+    isComplete
+      ? `Scheduled ${scheduled} ${scheduled === 1 ? 'post' : 'posts'}`
+      : `Scheduled ${scheduled} of ${total} posts`,
+    [
+      ...fact('Scheduled', scheduled),
+      ...(leftOut ? fact('Left out by the reviewer', leftOut) : []),
+      ...(failures.length
+        ? fact('Could not be scheduled', failures.length)
+        : []),
+      ...failures.flatMap((failure) => {
+        const index = failure.index;
+        return fact(
+          typeof index === 'number' ? `Post ${index + 1}` : 'Post',
+          text(failure, 'message'),
+        );
+      }),
+    ],
+    {
+      id: 'scheduled-batch',
+      status: failures.length ? 'Partly scheduled' : 'Scheduled',
+    },
+  );
+  return {
+    cards: [card],
+    isCountHidden: true,
+    layout: 'cards',
+    title: 'Scheduled posts',
+    total: 1,
+  };
+}
+
 function buildReleaseView(resource: Record<string, unknown>): McpCardView {
+  if (Array.isArray(resource.created)) return buildBatchReceiptView(resource);
   // The release arrives as a JSON:API resource: its fields sit under
   // `attributes`, beside the top-level `id`.
   const data = { ...resource, ...record(resource.attributes) };
@@ -641,7 +695,10 @@ function buildBatchApprovalView(
   const total = typeof batch.total === 'number' ? batch.total : posts.length;
   const omitted = Math.max(0, total - posts.length);
   const invalid = rows(batch.invalid).length;
+  const review = readScheduleReview(data);
   const postCards = posts.map((post) => {
+    const scheduleReview =
+      review && postScheduleReview(data, batch, review, post);
     return {
       ...card(
         {
@@ -663,8 +720,19 @@ function buildBatchApprovalView(
         'post',
       ),
       description: text(post, 'text'),
+      ...(scheduleReview ? { scheduleReview } : {}),
     };
   });
+  if (review) {
+    return {
+      cards: [...postCards, scheduleReviewSummary(data, batch, review)],
+      isApproval: true,
+      isCountHidden: true,
+      layout: 'cards',
+      title: 'Review before scheduling',
+      total: postCards.length + 1,
+    };
+  }
   const closing = summaryCard(
     omitted > 0
       ? `+${omitted} more ${omitted === 1 ? 'post' : 'posts'}`

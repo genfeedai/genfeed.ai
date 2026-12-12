@@ -1,11 +1,14 @@
 import { isTrustedMcpOriginProof } from '@api/action-origin/mcp-origin-proof.util';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { AttachMcpApprovalResultDto } from '@api/collections/mcp-approvals/dto/attach-mcp-approval-result.dto';
+import { ConfirmMcpApprovalDto } from '@api/collections/mcp-approvals/dto/confirm-mcp-approval.dto';
 import { CreateMcpApprovalDto } from '@api/collections/mcp-approvals/dto/create-mcp-approval.dto';
 import { McpApprovalsQueryDto } from '@api/collections/mcp-approvals/dto/mcp-approvals-query.dto';
 import { ResolveMcpApprovalDto } from '@api/collections/mcp-approvals/dto/resolve-mcp-approval.dto';
 import { McpApprovalPolicyService } from '@api/collections/mcp-approvals/services/mcp-approval-policy.service';
 import { McpApprovalsService } from '@api/collections/mcp-approvals/services/mcp-approvals.service';
+import { readConfirmExclusions } from '@api/collections/mcp-approvals/utils/mcp-approval-exclusions.util';
+import { canRequesterAnswerOwnApproval } from '@api/collections/mcp-approvals/utils/mcp-approval-self-confirm.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -35,6 +38,7 @@ import {
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
+  BadRequestException,
   Body,
   Controller,
   ForbiddenException,
@@ -118,6 +122,7 @@ export class McpApprovalsController {
       userId,
       dto.toolName,
       dto.arguments,
+      dto.isRecentRunIncluded ? { isRecentRunIncluded: true } : undefined,
     );
     return { data: await this.toScopedResponse(result) };
   }
@@ -244,7 +249,6 @@ export class McpApprovalsController {
   @RequiredScopes(...API_KEY_MCP_ACTION_SCOPES)
   @HttpCode(HttpStatus.OK)
   @UseGuards(RolesGuard)
-  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @ApiOperation({
     summary:
       "Record the requester's own answer to an MCP approval, given in their MCP client",
@@ -254,7 +258,7 @@ export class McpApprovalsController {
     @CurrentUser() user: User,
     @Req() request: Request,
     @Param('id') id: string,
-    @Body() dto: ResolveMcpApprovalDto,
+    @Body() dto: ConfirmMcpApprovalDto,
   ): Promise<{ data: McpApprovalResponse }> {
     // Only the Genfeed MCP server holds the key behind this proof, and it calls
     // this route only with the person's answer to the approval prompt their MCP
@@ -281,12 +285,36 @@ export class McpApprovalsController {
         'Only the member who asked for this action can answer it in their conversation. Use the Genfeed review inbox.',
       );
     }
+    // Owners and admins answer any of their own approvals. Any member may
+    // answer the review card of posts they asked to schedule, except on
+    // YouTube (#13003): they could already confirm those in the conversation.
+    if (
+      !canRequesterAnswerOwnApproval(approval.toolName, approval.arguments) &&
+      !(await this.isReviewer(request, user))
+    ) {
+      throw new ForbiddenException(
+        'Only an owner or admin can answer this approval. Ask one to review it in the Genfeed review inbox.',
+      );
+    }
+    // Recorded with the approve, so a later run of it schedules only the posts
+    // kept on the card, even when the run that followed the click was cut off.
+    const exclusions = readConfirmExclusions(
+      approval.toolName,
+      approval.arguments,
+      dto.decision,
+      dto.excludedIndexes,
+    );
+    if ('error' in exclusions) {
+      throw new BadRequestException(exclusions.error);
+    }
     const result = await this.service.resolve(
       id,
       user.organizationId,
       dto.decision,
       undefined,
       user,
+      undefined,
+      exclusions.indexes,
     );
     return { data: this.toResponse(result) };
   }

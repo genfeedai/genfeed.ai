@@ -7,11 +7,15 @@ import {
   ComponentSize,
   formatPlatformLabel,
 } from '@genfeedai/contracts';
+import { SCHEDULED_RELEASE_BATCH_PREVIEW_MAX } from '@genfeedai/contracts/interfaces/content/scheduled-release-batch.interface';
 import type {
+  McpApprovalDecision,
   McpCard,
   McpCardAccount,
   McpCardAction,
   McpCardMedia,
+  McpCardScheduleReview,
+  McpCardScheduleReviewChannel,
   McpCardView,
   McpOrganizationSwitcher,
 } from '@mcp/shared/interfaces/mcp-app.interface';
@@ -38,6 +42,7 @@ import {
 } from '@mcp/ui/card-calendar';
 import { CalendarSlot } from '@mcp/ui/card-calendar-slot';
 import { readComposer } from '@mcp/ui/card-composer-data';
+import { scheduleApproveLabel } from '@mcp/ui/card-fields';
 import {
   FollowUpButtons,
   OrganizationSwitcher,
@@ -45,6 +50,7 @@ import {
   ReloadPreviewButton,
   StatusText,
 } from '@mcp/ui/card-parts';
+import { ScheduleReviewDetails } from '@mcp/ui/card-schedule-review-details';
 import {
   Description,
   IconAction,
@@ -94,6 +100,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { z } from 'zod';
+
+/**
+ * Cards drawn from one result: a full scheduling review is every post of a
+ * batch the chat can approve plus the closing card that answers it (#13003),
+ * so none of the posts or the Approve is cut off.
+ */
+const CARDS_MAX = SCHEDULED_RELEASE_BATCH_PREVIEW_MAX + 1;
+/** Slides drawn on one card: the longest carousel a platform takes. */
+const CARD_MEDIA_MAX = 35;
+/** Settings and holds listed on one reviewed post, so none is hidden. */
+const REVIEW_LINES_MAX = 200;
 
 const persistedFollowUps = z
   .array(
@@ -204,7 +221,9 @@ function card(value: unknown): McpCard | undefined {
           if (
             item.kind === 'resolve_approval' &&
             text(item.approvalId) &&
-            (item.decision === 'approve' || item.decision === 'decline')
+            (item.decision === 'approve' ||
+              item.decision === 'decline' ||
+              item.decision === 'request_changes')
           )
             return [
               {
@@ -213,6 +232,11 @@ function card(value: unknown): McpCard | undefined {
                 decision: item.decision,
                 label: text(item.label) || 'Approve',
                 organization: text(row.organization) || undefined,
+                ...(typeof item.postCount === 'number' &&
+                Number.isSafeInteger(item.postCount) &&
+                item.postCount > 0
+                  ? { postCount: item.postCount }
+                  : {}),
               },
             ];
           if (
@@ -237,7 +261,7 @@ function card(value: unknown): McpCard | undefined {
       avatarUrl: safeUrl(record(row.author).avatarUrl),
     },
     media: Array.isArray(row.media)
-      ? row.media.slice(0, 10).flatMap((value, index) => {
+      ? row.media.slice(0, CARD_MEDIA_MAX).flatMap((value, index) => {
           const item = record(value);
           return ['image', 'video', 'audio'].includes(text(item.kind))
             ? [
@@ -318,6 +342,7 @@ function card(value: unknown): McpCard | undefined {
             : [];
         })
       : undefined,
+    scheduleReview: readScheduleReview(row.scheduleReview),
     isPending: row.isPending === true,
     progress:
       typeof row.progress === 'number' && Number.isFinite(row.progress)
@@ -326,10 +351,79 @@ function card(value: unknown): McpCard | undefined {
     stage: text(row.stage),
   };
 }
+function strings(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value
+        .slice(0, REVIEW_LINES_MAX)
+        .map((entry) => text(entry))
+        .filter(Boolean)
+    : [];
+}
+/** A post's lines on a scheduling review card, as the server drew them. */
+function readScheduleReview(value: unknown): McpCardScheduleReview | undefined {
+  const row = record(value);
+  if (
+    !text(row.approvalId) ||
+    typeof row.index !== 'number' ||
+    !Number.isSafeInteger(row.index)
+  )
+    return undefined;
+  return {
+    approvalId: text(row.approvalId),
+    canLeaveOut: row.canLeaveOut === true,
+    channels: (Array.isArray(row.channels) ? row.channels : []).map(
+      (entry): McpCardScheduleReviewChannel => {
+        const channel = record(entry);
+        return {
+          label: text(channel.label),
+          scheduledAt: text(channel.scheduledAt),
+          text: text(channel.text),
+          timezone: text(channel.timezone),
+        };
+      },
+    ),
+    holds: strings(row.holds),
+    index: row.index,
+    scheduledAt: text(row.scheduledAt),
+    settings: strings(row.settings),
+    timezone: text(row.timezone),
+  };
+}
+/**
+ * A review card's Approve counts only the posts still in the batch, so the
+ * person sees how many they schedule after leaving some out.
+ */
+function withLeftOutCount(
+  item: McpCard,
+  leftOut: readonly number[] | undefined,
+): McpCard {
+  if (!leftOut?.length || !item.actions) return item;
+  return {
+    ...item,
+    actions: item.actions.map((action) =>
+      action.kind === 'resolve_approval' &&
+      action.decision === 'approve' &&
+      action.postCount !== undefined
+        ? {
+            ...action,
+            label: scheduleApproveLabel(action.postCount - leftOut.length),
+          }
+        : action,
+    ),
+  };
+}
+/** What the card tells the model after the person answers a scheduling review. */
+function reviewOutcomeMessage(decision: McpApprovalDecision): string {
+  if (decision === 'approve')
+    return 'I approved the scheduling review card, and it scheduled the posts I kept. Do not schedule them again.';
+  if (decision === 'request_changes')
+    return 'I requested changes on the scheduling review card. Nothing was scheduled. Ask me what to change, revise the posts, then show a new review.';
+  return 'I rejected the scheduling review card. Nothing was scheduled. Do not schedule these posts.';
+}
 function cards(value: unknown): McpCard[] {
   return Array.isArray(value)
     ? value
-        .slice(0, 24)
+        .slice(0, CARDS_MAX)
         .map(card)
         .filter((item): item is McpCard => Boolean(item))
     : [];
@@ -657,9 +751,11 @@ function CardPreview({
   openArticle,
   selectedId,
   resolvedApprovals,
+  leftOutPosts,
   followUpState,
   isActionPending = false,
   onAction,
+  onToggleLeaveOut,
 }: CardPreviewProps) {
   const { current, isUntrackable, refresh } = usePendingCard(item, bridge);
   const {
@@ -694,19 +790,20 @@ function CardPreview({
       <ReloadPreviewButton isReloading={isReloading} onReload={onReload} />
     </div>
   );
+  const firstAction = current.actions?.[0];
+  const approvalId =
+    firstAction?.kind === 'resolve_approval' ? firstAction.approvalId : '';
   if (current.kind === 'summary')
     return (
       <SummaryCard
-        item={current}
+        item={withLeftOutCount(current, leftOutPosts?.[approvalId])}
         bridge={bridge}
         isActionPending={isActionPending}
         followUpState={followUpState}
         isSelected={Boolean(selectedId) && current.id === selectedId}
         onAction={onAction}
         resolvedDecision={
-          current.actions?.[0]?.kind === 'resolve_approval'
-            ? resolvedApprovals?.[current.actions[0].approvalId]
-            : undefined
+          approvalId ? resolvedApprovals?.[approvalId] : undefined
         }
         when={when}
       />
@@ -816,6 +913,21 @@ function CardPreview({
             )
           }
         />
+        {current.scheduleReview && (
+          <ScheduleReviewDetails
+            review={current.scheduleReview}
+            isActionPending={isActionPending}
+            isLeftOut={Boolean(
+              leftOutPosts?.[current.scheduleReview.approvalId]?.includes(
+                current.scheduleReview.index,
+              ),
+            )}
+            isResolved={Boolean(
+              resolvedApprovals?.[current.scheduleReview.approvalId],
+            )}
+            onToggleLeaveOut={onToggleLeaveOut}
+          />
+        )}
         {media
           .filter((item) => item.kind === 'audio')
           .map((item) => (
@@ -1073,8 +1185,11 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   const [selectedBrandId, setSelectedBrandId] = useState('');
   const [pendingBrandId, setPendingBrandId] = useState('');
   const [resolvedApprovals, setResolvedApprovals] = useState<
-    Record<string, 'approve' | 'decline'>
+    Record<string, McpApprovalDecision>
   >({});
+  const [leftOutPosts, setLeftOutPosts] = useState<Record<string, number[]>>(
+    {},
+  );
   const isSelectingRef = useRef(false);
   const resultView = useMemo(() => readView(result), [result]);
   const view = switched ?? resultView;
@@ -1092,6 +1207,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     setSwitchError('');
     setSelectedBrandId('');
     setResolvedApprovals({});
+    setLeftOutPosts({});
     bridge.resize();
   }, [result, bridge]);
   const days = localCalendarDays(view?.calendar?.days || []);
@@ -1142,10 +1258,40 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         bridge.resize();
       });
   }
+  /** Leave a post of a review batch out of the approval, or put it back. */
+  function toggleLeaveOut(approvalId: string, index: number) {
+    if (isSelectingRef.current || resolvedApprovals[approvalId]) return;
+    setLeftOutPosts((current) => {
+      const leftOut = current[approvalId] ?? [];
+      return {
+        ...current,
+        [approvalId]: leftOut.includes(index)
+          ? leftOut.filter((entry) => entry !== index)
+          : [...leftOut, index].sort((a, b) => a - b),
+      };
+    });
+    bridge.resize();
+  }
   function resolveApproval(
     action: Extract<McpCardAction, { kind: 'resolve_approval' }>,
   ) {
     if (isSelectingRef.current) return;
+    // A review card names how many posts it covers; other approvals do not.
+    const isScheduleReview = action.postCount !== undefined;
+    const excludedIndexes =
+      isScheduleReview && action.decision === 'approve'
+        ? (leftOutPosts[action.approvalId] ?? [])
+        : [];
+    if (
+      isScheduleReview &&
+      action.postCount !== undefined &&
+      excludedIndexes.length >= action.postCount
+    ) {
+      bridge.notify(
+        'Every post is left out. Include at least one to schedule, or reject.',
+      );
+      return;
+    }
     isSelectingRef.current = true;
     setPendingBrandId(action.approvalId);
     // With the proof from the pending result's `_meta`, both buttons answer
@@ -1161,11 +1307,14 @@ function Preview({ result, notice, bridge }: PreviewProps) {
           approvalId: action.approvalId,
           decision: action.decision,
           organization: action.organization,
+          ...(excludedIndexes.length ? { excludedIndexes } : {}),
           ...(proof ? { [CARD_APPROVAL_PROOF_ARGUMENT]: proof } : {}),
         },
       })
       .then((outcome) => {
-        if (record(outcome).isError) throw new Error('blocked');
+        const answer = record(outcome);
+        if (answer.isError)
+          throw new Error(text(record(answer.structuredContent).code));
         setResolvedApprovals((current) => ({
           ...current,
           [action.approvalId]: action.decision,
@@ -1174,12 +1323,32 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         const fresh =
           action.decision === 'approve' ? readView(outcome) : undefined;
         if (fresh?.cards.length) setSwitched(fresh);
+        // The model asked for this review: tell it the outcome, so it neither
+        // schedules the posts again nor waits on a card already answered.
+        if (isScheduleReview)
+          bridge
+            .request('ui/message', {
+              role: 'user',
+              content: [
+                {
+                  type: 'text',
+                  text: reviewOutcomeMessage(action.decision),
+                },
+              ],
+            })
+            .catch(() => undefined);
       })
-      .catch(() =>
+      .catch((error: unknown) =>
         bridge.notify(
-          action.decision === 'approve'
-            ? 'Genfeed did not approve the action. Only the member who asked for it, as an owner or admin, can approve it here. It is still waiting in Genfeed.'
-            : 'This client could not decline the action. Review it in Genfeed instead.',
+          error instanceof Error && error.message === 'approval_stale'
+            ? 'These posts changed after this card was shown, so nothing was scheduled. Ask to review them again.'
+            : error instanceof Error && error.message === 'scheduling_failed'
+              ? 'Genfeed could not schedule any of these posts, so nothing was scheduled. Ask why to see the reason for each post.'
+              : action.decision === 'approve'
+                ? isScheduleReview
+                  ? 'Genfeed did not schedule these posts. Nothing was scheduled; they are still waiting for review in Genfeed.'
+                  : 'Genfeed did not approve the action. Only the member who asked for it, as an owner or admin, can approve it here. It is still waiting in Genfeed.'
+                : 'This client could not answer the review. Review it in Genfeed instead.',
         ),
       )
       .finally(() => {
@@ -1482,9 +1651,11 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                   openArticle={openArticle}
                   selectedId={selectedBrandId}
                   resolvedApprovals={resolvedApprovals}
+                  leftOutPosts={leftOutPosts}
                   followUpState={followUps.get(item.id)}
                   isActionPending={Boolean(pendingBrandId)}
                   onAction={(action) => runAction(action, item.id)}
+                  onToggleLeaveOut={toggleLeaveOut}
                 />
               </CardBoundary>
             ))

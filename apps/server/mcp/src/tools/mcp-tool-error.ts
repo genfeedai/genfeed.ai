@@ -21,7 +21,11 @@ import {
 } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
-import type { McpApprovalResource } from '@mcp/shared/interfaces/approval.interface';
+import type {
+  McpApprovalResource,
+  McpScheduleReview,
+  McpScheduleReviewResult,
+} from '@mcp/shared/interfaces/approval.interface';
 import { HttpException } from '@nestjs/common';
 import { ZodError } from 'zod';
 
@@ -43,6 +47,9 @@ const MCP_TOOL_ERROR_CODES = [
   'rate_limited',
   'validation_failed',
   'approval_pending',
+  'approval_stale',
+  'approval_not_run',
+  'scheduling_failed',
   'confirmation_required',
   'brand_required',
   'organization_required',
@@ -50,7 +57,7 @@ const MCP_TOOL_ERROR_CODES = [
   'publishing_held',
 ] as const;
 
-type McpToolErrorCode = (typeof MCP_TOOL_ERROR_CODES)[number];
+export type McpToolErrorCode = (typeof MCP_TOOL_ERROR_CODES)[number];
 
 interface McpToolFieldError {
   field: string;
@@ -96,6 +103,8 @@ export interface McpToolError {
   policyHolds?: IReleasePolicyHold[];
   /** True when the brand Policy could not be checked, so a hold is still possible. */
   isPolicyCheckUnavailable?: true;
+  /** Posts waiting on the review card before they are scheduled (#13003). */
+  scheduleReview?: McpScheduleReviewResult;
 }
 
 /** What the first, unconfirmed call learned about the brand Policy. */
@@ -195,6 +204,7 @@ function compactToolError(error: McpToolError): McpToolError {
     ...(error.brands ? { brands: error.brands } : {}),
     ...(error.organizations ? { organizations: error.organizations } : {}),
     ...(error.batch ? { batch: error.batch } : {}),
+    ...(error.scheduleReview ? { scheduleReview: error.scheduleReview } : {}),
     ...(error.invalidReleases?.length
       ? { invalidReleases: error.invalidReleases }
       : {}),
@@ -362,12 +372,17 @@ function holdLabel(
  * their yes clears is named as the review it asks for; one it does not clear is
  * named as staying held.
  */
-function policyMessage(policy: McpPolicyPreview | undefined): string {
+function policyMessage(
+  policy: McpPolicyPreview | undefined,
+  isCardReview = false,
+): string {
   if (!policy) return '';
   if (policy.kind === 'unavailable') {
     return (
       ' The brand Policy could not be checked just now, so this may still be held for review. ' +
-      'Tell the person that when you ask them to confirm.'
+      (isCardReview
+        ? 'Tell the person that before they decide.'
+        : 'Tell the person that when you ask them to confirm.')
     );
   }
   const lines = (isCleared: boolean): string[] => [
@@ -383,12 +398,14 @@ function policyMessage(policy: McpPolicyPreview | undefined): string {
     review.length > 0
       ? '\n\nThe brand Policy asks for a review of this before it publishes:\n' +
         review.join('\n') +
-        '\nTell the person which of these apply when you ask them to confirm. Their yes in this conversation counts as that review and releases the hold.'
+        (isCardReview
+          ? '\nThe review card shows these. Approving on the card counts as that review and releases the hold.'
+          : '\nTell the person which of these apply when you ask them to confirm. Their yes in this conversation counts as that review and releases the hold.')
       : '',
     stays.length > 0
-      ? '\n\nThe brand Policy will keep this held even after they confirm, until a member approves it in the app:\n' +
+      ? `\n\nThe brand Policy will keep this held even after they ${isCardReview ? 'approve on the card' : 'confirm'}, until a member approves it in the app:\n` +
         stays.join('\n') +
-        '\nTell the person that before they confirm. Do not repeat the call expecting it to go out.'
+        '\nTell the person that before they decide. Do not repeat the call expecting it to go out.'
       : '',
   ].join('');
 }
@@ -439,6 +456,82 @@ export function approvalPendingToolResult(
   });
   // Display text of any other approval stays free of ids; the structured link
   // opens this exact approval in the Genfeed review inbox (#7340).
+  return {
+    ...result,
+    structuredContent: {
+      ...result.structuredContent,
+      nextStepUrl: approvalsUrl(approval, reviewPath),
+    },
+  };
+}
+
+/**
+ * Posts waiting on the review card before anything is scheduled (#13003). The
+ * card shows every post in full and its policy holds; the person approves,
+ * asks for changes or rejects there. The agent waits, and keeps the explicit
+ * in-conversation confirmation only for a person whose client shows no card.
+ */
+export function scheduleReviewPendingToolResult(
+  approval: McpApprovalResource,
+  review: McpScheduleReview,
+  policy: McpPolicyPreview | undefined,
+  options: {
+    canResolveApproval?: boolean;
+    /** False for YouTube: only the member's Approve counts, never a yes in chat. */
+    canConfirmInConversation?: boolean;
+  } = {},
+): McpToolErrorResult {
+  const { canConfirmInConversation = true, canResolveApproval = false } =
+    options;
+  const reviewPath = review.isBatch
+    ? createPublishingBatchRoute(approval.id)
+    : createPublishingApprovalsRoute({
+        approval: buildReviewInboxItemId({
+          approvalId: approval.id,
+          kind: 'mcp_approval',
+        }),
+      });
+  const scheduleReview: McpScheduleReviewResult = {
+    details: review.details,
+    isBatch: review.isBatch,
+    ...(policy?.kind === 'checked' && policy.holds.length > 0
+      ? { policyHolds: policy.holds }
+      : {}),
+    ...(policy?.kind === 'unavailable'
+      ? { isPolicyCheckUnavailable: true }
+      : {}),
+  };
+  const { total } = review.batch;
+  const posts = `${total} ${total === 1 ? 'post' : 'posts'}`;
+  const left = review.batch.invalid.length
+    ? ` ${review.batch.invalid.length} invalid ${review.batch.invalid.length === 1 ? 'release was' : 'releases were'} left out; see invalidReleases.`
+    : '';
+  const result = mcpToolErrorResult({
+    code: 'approval_pending',
+    approvalId: approval.id,
+    toolName: approval.toolName,
+    approvalStatus: approval.status,
+    canResolveApproval,
+    canApproveInCard: true,
+    batch: review.batch,
+    scheduleReview,
+    ...(review.batch.invalid.length
+      ? { invalidReleases: review.batch.invalid }
+      : {}),
+    message:
+      `Nothing is scheduled yet. The person now sees a review card with the ${posts} in full (media in order, caption, account, time) and decides there: Approve & schedule, Request changes or Reject. ` +
+      'Wait for their decision and do not call this again meanwhile. If they ask for changes, revise the posts with them and call again: a new card replaces this one. ' +
+      (canConfirmInConversation
+        ? 'If they say they cannot see the card, show them exactly what will go out and, only after they agree in this conversation, repeat this call with confirmed set to true. Never set confirmed on your own.'
+        : 'This goes to YouTube, so only their Approve on the card or in Genfeed at nextStepUrl schedules it; a yes in this conversation does not.') +
+      left +
+      policyMessage(policy, true),
+    // As for any approval, the display text of one release stays free of ids.
+    nextStepUrl: approvalsUrl(
+      approval,
+      review.isBatch ? reviewPath : createPublishingApprovalsRoute(),
+    ),
+  });
   return {
     ...result,
     structuredContent: {

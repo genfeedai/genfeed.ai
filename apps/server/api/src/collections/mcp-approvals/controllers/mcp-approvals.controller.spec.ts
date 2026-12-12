@@ -176,6 +176,7 @@ describe('McpApprovalsController', () => {
         'user-xyz',
         'delete_file',
         { path: '/tmp/test.txt' },
+        undefined,
       );
       expect(result).toEqual({
         data: expect.objectContaining({
@@ -187,6 +188,26 @@ describe('McpApprovalsController', () => {
           organizationSlug: 'genfeedai',
         }),
       });
+    });
+  });
+
+  describe('POST / with isRecentRunIncluded (#13003)', () => {
+    it('asks the service for a recent run of the same call', async () => {
+      mockServiceMethods.createPending.mockResolvedValue(fakeApproval);
+
+      await controller.create(mockUser as never, {
+        arguments: { release: { title: 'Launch' } },
+        isRecentRunIncluded: true,
+        toolName: 'create_scheduled_release',
+      });
+
+      expect(mockServiceMethods.createPending).toHaveBeenCalledWith(
+        'org-abc',
+        'user-xyz',
+        'create_scheduled_release',
+        { release: { title: 'Launch' } },
+        { isRecentRunIncluded: true },
+      );
     });
   });
 
@@ -499,6 +520,7 @@ describe('McpApprovalsController', () => {
       }) as never;
 
     it("approves the requester's own action when the MCP server relays the answer", async () => {
+      rolesGuard.assertRoles.mockResolvedValue(true);
       mockServiceMethods.findOne.mockResolvedValue(fakeApproval);
       mockServiceMethods.resolve.mockResolvedValue({
         ...fakeApproval,
@@ -548,6 +570,130 @@ describe('McpApprovalsController', () => {
           },
         ),
       ).rejects.toThrow(ForbiddenException);
+    });
+
+    describe('a member who is not an owner or admin (#13003)', () => {
+      const scheduling = (platform: string) => ({
+        ...fakeApproval,
+        arguments: {
+          release: {
+            scheduledDate: '2026-12-20T10:00:00.000Z',
+            targets: [{ credentialId: 'credential-1', platform }],
+          },
+        },
+        toolName: 'create_scheduled_release',
+      });
+
+      beforeEach(() => {
+        rolesGuard.assertRoles.mockRejectedValue(
+          new Error('Roles - Forbidden'),
+        );
+      });
+
+      it('answers the review card of posts they asked to schedule', async () => {
+        mockServiceMethods.findOne.mockResolvedValue(scheduling('linkedin'));
+        mockServiceMethods.resolve.mockResolvedValue({
+          ...scheduling('linkedin'),
+          resolvedAt: new Date(),
+          status: 'APPROVED',
+        });
+
+        const result = await controller.confirm(
+          mockUser as never,
+          mcpRequest(MCP_PROOF),
+          'approval-1',
+          { decision: 'approve' },
+        );
+
+        expect(result.data.status).toBe('APPROVED');
+        expect(rolesGuard.assertRoles).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['posts scheduled to YouTube', scheduling('youtube')],
+        ['any other action', fakeApproval],
+      ])('cannot answer %s', async (_label, approval) => {
+        mockServiceMethods.findOne.mockResolvedValue(approval);
+
+        await expect(
+          controller.confirm(
+            mockUser as never,
+            mcpRequest(MCP_PROOF),
+            'approval-1',
+            { decision: 'approve' },
+          ),
+        ).rejects.toThrow(ForbiddenException);
+        expect(mockServiceMethods.resolve).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('posts left out of a batch (#13003)', () => {
+      const batch = {
+        ...fakeApproval,
+        arguments: {
+          releases: [
+            { targets: [{ credentialId: 'c-1', platform: 'linkedin' }] },
+            { targets: [{ credentialId: 'c-1', platform: 'linkedin' }] },
+            { targets: [{ credentialId: 'c-1', platform: 'linkedin' }] },
+          ],
+        },
+        toolName: 'create_scheduled_release',
+      };
+      const confirmBatch = (
+        decision: 'approve' | 'decline',
+        excludedIndexes: number[],
+      ) =>
+        controller.confirm(
+          mockUser as never,
+          mcpRequest(MCP_PROOF),
+          'approval-1',
+          { decision, excludedIndexes },
+        );
+
+      beforeEach(() => {
+        mockServiceMethods.findOne.mockResolvedValue(batch);
+        mockServiceMethods.resolve.mockResolvedValue({
+          ...batch,
+          resolvedAt: new Date(),
+          status: 'APPROVED',
+        });
+      });
+
+      it('records them, sorted, with the approve', async () => {
+        await confirmBatch('approve', [2, 0]);
+
+        expect(mockServiceMethods.resolve).toHaveBeenCalledWith(
+          'approval-1',
+          mockUser.organizationId,
+          'approve',
+          undefined,
+          mockUser,
+          undefined,
+          [0, 2],
+        );
+      });
+
+      it.each([
+        ['a decline', 'decline', [1]],
+        ['a post outside the batch', 'approve', [3]],
+        ['the same post twice', 'approve', [1, 1]],
+        ['every post', 'approve', [0, 1, 2]],
+      ] as const)('refuses %s', async (_label, decision, indexes) => {
+        await expect(confirmBatch(decision, [...indexes])).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(mockServiceMethods.resolve).not.toHaveBeenCalled();
+      });
+
+      it('refuses them on an action that is not a batch', async () => {
+        rolesGuard.assertRoles.mockResolvedValue(true);
+        mockServiceMethods.findOne.mockResolvedValue(fakeApproval);
+
+        await expect(confirmBatch('approve', [0])).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(mockServiceMethods.resolve).not.toHaveBeenCalled();
+      });
     });
 
     it('reports a missing approval', async () => {

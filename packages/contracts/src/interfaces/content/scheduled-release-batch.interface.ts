@@ -17,6 +17,13 @@ export const SCHEDULED_RELEASE_BATCH_MAX = 50;
  */
 export const SCHEDULED_RELEASE_BATCH_PREVIEW_MAX = SCHEDULED_RELEASE_BATCH_MAX;
 
+/**
+ * Argument of a batch approval holding the posts the requester left out on
+ * the review card (#13003). Only the API writes it, when it records the
+ * Approve, so every later run of the approval schedules the same posts.
+ */
+export const MCP_APPROVAL_EXCLUDED_INDEXES_ARGUMENT = 'reviewExcludedIndexes';
+
 /** Days a pending MCP approval waits before it is closed as expired. */
 export const MCP_APPROVAL_EXPIRY_DAYS = 7;
 
@@ -46,6 +53,17 @@ export interface IScheduledReleaseBatchMedia {
   url: string | null;
 }
 
+/** One channel a release posts to, as the reviewer reads it. */
+export interface IScheduledReleaseBatchChannel {
+  accountHandle: string | null;
+  accountLabel: string | null;
+  platform: string;
+  /** The text this channel publishes (its caption, else the release text). */
+  text: string;
+  scheduledAt: string | null;
+  timezone: string | null;
+}
+
 export interface IScheduledReleaseBatchPost {
   accountHandle: string | null;
   accountLabel: string | null;
@@ -64,6 +82,11 @@ export interface IScheduledReleaseBatchPost {
   error: string | null;
   /** True when a reviewer removed the post before approving. */
   isRemoved: boolean;
+  /**
+   * Every channel of the release, the first included; the fields above
+   * describe the first. Absent from previews made before it existed.
+   */
+  channels?: IScheduledReleaseBatchChannel[];
 }
 
 export type ScheduledReleaseBatchStatus =

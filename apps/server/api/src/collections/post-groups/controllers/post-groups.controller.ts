@@ -2,7 +2,10 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { EnsureReleaseFromPostDto } from '@api/collections/post-groups/dto/ensure-release-from-post.dto';
 import { PostGroupsQueryDto } from '@api/collections/post-groups/dto/post-groups-query.dto';
 import { PreviewReleasePolicyDto } from '@api/collections/post-groups/dto/preview-release-policy.dto';
-import { PostGroupBatchService } from '@api/collections/post-groups/services/post-group-batch.service';
+import {
+  PostGroupBatchService,
+  readBatchIndexes,
+} from '@api/collections/post-groups/services/post-group-batch.service';
 import {
   POLICY_PREVIEW_ACTIONS,
   PostGroupPolicyPreviewService,
@@ -201,9 +204,11 @@ export class PostGroupsController {
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async createBatch(
     @CurrentUser() user: User,
-    @Body() body: { idempotencyKey?: unknown; releases?: unknown }, // body-validation-audit: ignore - each release goes through parseCreateInput (zod) in the batch service
+    @Body()
+    body: { idempotencyKey?: unknown; indexes?: unknown; releases?: unknown }, // body-validation-audit: ignore - each release goes through parseCreateInput (zod) in the batch service; indexes are checked below
   ) {
     this.postGroupBatchService.assertBatchShape(body?.releases);
+    const indexes = readBatchIndexes(body.indexes, body.releases.length);
     const keyBase =
       typeof body.idempotencyKey === 'string' && body.idempotencyKey.trim()
         ? body.idempotencyKey.trim()
@@ -226,7 +231,7 @@ export class PostGroupsController {
       user.organizationId,
       user.id,
       body.releases,
-      { apiKeyContext: user, keyBase },
+      { apiKeyContext: user, keyBase, ...(indexes ? { indexes } : {}) },
     );
   }
 

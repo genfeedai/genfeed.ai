@@ -39,6 +39,7 @@ import { ClientService } from '@mcp/services/client.service';
 import { executeAgentToolCall } from '@mcp/services/execute-agent-tool-call.util';
 import { withAccountOrganizations } from '@mcp/services/mcp-account-organizations.util';
 import {
+  ApprovalAlreadyRunError,
   attachApprovalResultSafely,
   claimRedeemableApproval,
   pendingApprovalResult,
@@ -70,13 +71,23 @@ import { firstPaymentRefusal } from '@mcp/services/mcp-first-payment-refusal.uti
 import type { McpLocalTurn } from '@mcp/services/mcp-local-turn.util';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
 import { runInNamedOrganization } from '@mcp/services/mcp-organization-call.util';
-import { unconfirmedResult } from '@mcp/services/mcp-policy-preview.util';
+import {
+  previewPolicyHolds,
+  unconfirmedResult,
+} from '@mcp/services/mcp-policy-preview.util';
 import { describeToolArguments } from '@mcp/services/mcp-request-event.util';
 import {
   agentGuideResource,
   jsonResource,
   markdownResource,
 } from '@mcp/services/mcp-resource-contents.util';
+import {
+  approvedExclusions,
+  currentReviewDigest,
+  isScheduleReviewCall,
+  scheduleReviewFor,
+  withoutApprovedExclusions,
+} from '@mcp/services/mcp-schedule-review.util';
 import {
   batchPendingFor,
   prepareToolBatch,
@@ -98,6 +109,7 @@ import type {
   McpApprovalResource,
 } from '@mcp/shared/interfaces/approval.interface';
 import type { McpResource } from '@mcp/shared/interfaces/mcp-resource.interface';
+import type { SchedulerToolOptions } from '@mcp/shared/interfaces/scheduler-tool.interface';
 import {
   accountToolText,
   dataToolResult,
@@ -121,6 +133,7 @@ import {
   isYoutubeApprovalRequired,
   McpUpstreamError,
   mcpToolErrorResult,
+  scheduleReviewPendingToolResult,
   toMcpToolErrorResult,
 } from '@mcp/tools/mcp-tool-error';
 import { handleMetaAdsTool } from '@mcp/tools/meta-ads.tool';
@@ -176,7 +189,10 @@ import {
 } from '@mcp/tools/workspace-app.tool';
 import { withCardActions } from '@mcp/ui/card-action-views';
 import { cardResource } from '@mcp/ui/card-app';
-import { CARD_APPROVAL_PROOF_META_KEY } from '@mcp/ui/card-approval-proof';
+import {
+  CARD_APPROVAL_PROOF_META_KEY,
+  SCHEDULE_REVIEW_DIGEST_META_KEY,
+} from '@mcp/ui/card-approval-proof';
 import {
   isContentCardsUri,
   MCP_CARD_RESOURCE_HASH,
@@ -392,25 +408,42 @@ export class ToolRegistryService implements OnModuleInit {
         const { confirmed: _confirmed, ...unconfirmedArgs } = args ?? {};
         args = unconfirmedArgs;
       }
+      // Scheduling posts shows a review card first where the client draws one
+      // (#13003); a client without cards keeps the in-conversation confirmation.
+      const isCardReview =
+        !isYoutubeCall &&
+        isScheduleReviewCall(name, args) &&
+        this.canAnswerInCard();
       // Publishing is confirmed with the person in the conversation, never queued on
       // the web: without `confirmed: true` nothing runs and the agent is told to ask.
       if (!isYoutubeCall && requiresMcpAgentConfirmation(name, args)) {
-        if (args?.confirmed !== true) {
+        if (args?.confirmed !== true && !isCardReview) {
           return unconfirmedResult(this.preview, name, args, prepared.invalid);
         }
-        const { confirmed: _confirmed, ...confirmedArgs } = args;
-        args = confirmedArgs;
-        isConversationConfirmed = true;
+        if (args?.confirmed === true) {
+          const { confirmed: _confirmed, ...confirmedArgs } = args;
+          args = confirmedArgs;
+          isConversationConfirmed = true;
+        }
+      }
+      if (isCardReview && isConversationConfirmed) {
+        const card = await this.supersedeReviewCard(name, args ?? {});
+        if (card) return card;
       }
 
       if (
         isYoutubeCall ||
+        (isCardReview && !isConversationConfirmed) ||
         (await requiresMcpToolApproval(this.clientService, name, args))
       ) {
-        const approval = await this.clientService.createApproval(
+        const approval = await this.queueApproval(
           name,
           args ?? {},
+          isCardReview,
         );
+        if (!approval) {
+          return unconfirmedResult(this.preview, name, args, prepared.invalid);
+        }
         const settled = settledBatchText(approval);
         if (settled) return this.textResult(settled);
         // A reviewer approved this exact call in the Genfeed review inbox
@@ -494,8 +527,14 @@ export class ToolRegistryService implements OnModuleInit {
     name: string,
     args: Record<string, unknown>,
     approvedApprovalId?: string,
+    schedulerOptions?: SchedulerToolOptions,
   ) {
-    const result = await this.dispatchTool(name, args, approvedApprovalId);
+    const result = await this.dispatchTool(
+      name,
+      args,
+      approvedApprovalId,
+      schedulerOptions,
+    );
     const kind = ToolRegistryService.classify(name);
     return finalizeMcpToolResult(
       name,
@@ -511,6 +550,7 @@ export class ToolRegistryService implements OnModuleInit {
     name: string,
     args: Record<string, unknown>,
     approvedApprovalId?: string,
+    schedulerOptions?: SchedulerToolOptions,
   ) {
     switch (ToolRegistryService.classify(name)) {
       case 'tool-discovery':
@@ -615,6 +655,7 @@ export class ToolRegistryService implements OnModuleInit {
           name,
           args,
           approvedApprovalId,
+          schedulerOptions,
         );
       case 'skills-pro':
         return handleSkillsProTool(this.clientService, name, args);
@@ -679,15 +720,42 @@ export class ToolRegistryService implements OnModuleInit {
       this.logger,
       toolName,
       answer,
+      (approval) => currentReviewDigest(this.clientService.scheduler, approval),
     );
     if (settled.kind === 'run') {
-      return await this.runApprovedApproval(settled.approval);
-    }
-    return settled.kind === 'pending'
-      ? await this.pendingResult(
+      try {
+        return await this.runApprovedApproval(
           settled.approval,
-          args ?? settled.approval.arguments ?? {},
-        )
+          settled.excludedIndexes,
+        );
+      } catch (error: unknown) {
+        // A second click or a retry lost the execution claim to the first:
+        // the posts were scheduled once, so nothing more is done.
+        if (error instanceof ApprovalAlreadyRunError) {
+          return this.textResult(
+            'This was already approved and scheduled once; nothing was scheduled again.',
+          );
+        }
+        throw error;
+      }
+    }
+    if (settled.kind === 'stale') {
+      return mcpToolErrorResult({
+        code: 'approval_stale',
+        approvalId: settled.approval.id,
+        message:
+          'The posts changed after this card was shown, so nothing was scheduled. Schedule them again to review them as they are now.',
+      });
+    }
+    if (settled.kind === 'pending') {
+      return await this.pendingResult(
+        settled.approval,
+        args ?? settled.approval.arguments ?? {},
+      );
+    }
+    // A failed answer reads as an error, so the card never shows it as done.
+    return settled.failure
+      ? mcpToolErrorResult({ code: settled.failure, message: settled.message })
       : this.textResult(settled.message);
   }
 
@@ -696,7 +764,10 @@ export class ToolRegistryService implements OnModuleInit {
    * `resolve_approval` and when the requester repeats a call a reviewer has
    * since approved in the Genfeed review inbox (#7340).
    */
-  private async runApprovedApproval(approval: McpApprovalResource) {
+  private async runApprovedApproval(
+    approval: McpApprovalResource,
+    excludedIndexes?: readonly number[],
+  ) {
     const approvalId = approval.id;
     // Defense-in-depth: only execute tools that are actually approval-gated, so
     // a stray approval row created for a non-write tool cannot be run via the
@@ -714,25 +785,34 @@ export class ToolRegistryService implements OnModuleInit {
     const apiOwnsOutcome =
       ToolRegistryService.classify(approval.toolName) === 'agent-executor';
 
+    // Posts the reviewer left out were recorded with the approve, so a run
+    // after an interrupted one still leaves them out. Read before the claim:
+    // a malformed record schedules nothing and keeps the approval redeemable.
+    const recordedArgs = approval.arguments ?? {};
+    const exclusions = approvedExclusions(recordedArgs) ?? excludedIndexes;
+
     // Direct-dispatch tools have no API-side fence, so they take the
     // execution claim here: whoever loses it must not run the tool again.
     if (
       !apiOwnsOutcome &&
       !(await this.clientService.claimApprovalExecution(approvalId))
     ) {
-      throw new Error(
-        `Approval ${approvalId} has already run or is running; not executed again.`,
-      );
+      throw new ApprovalAlreadyRunError(approvalId);
     }
 
     let result: Awaited<ReturnType<typeof this.executeTool>>;
     try {
       // The member answered Approve on this approval, so the API may run a
       // YouTube action in it. The proof names this approval only.
-      const approvedArgs = approval.arguments ?? {};
+      const approvedArgs = withoutApprovedExclusions(recordedArgs);
       const execute = () =>
         this.clientService.runYoutubeApproved(approval.id, () =>
-          this.executeTool(approval.toolName, approvedArgs, approval.id),
+          this.executeTool(
+            approval.toolName,
+            approvedArgs,
+            approval.id,
+            exclusions?.length ? { excludedIndexes: exclusions } : undefined,
+          ),
         );
       // A publish the member approved is as good as one they confirmed in the conversation.
       result = requiresMcpAgentConfirmation(approval.toolName, approvedArgs)
@@ -814,6 +894,12 @@ export class ToolRegistryService implements OnModuleInit {
     const canResolveApproval = this.getTools().some(
       (candidate) => candidate.name === 'resolve_approval',
     );
+    const review = await this.scheduleReviewResult(
+      approval,
+      invalidReleases,
+      canResolveApproval,
+    );
+    if (review) return review;
     const batch = await batchPendingFor(
       this.clientService,
       approval,
@@ -840,6 +926,149 @@ export class ToolRegistryService implements OnModuleInit {
     return proof === undefined
       ? result
       : { ...result, _meta: { [CARD_APPROVAL_PROOF_META_KEY]: proof } };
+  }
+
+  /**
+   * The review card of posts waiting to be scheduled (#13003): every post in
+   * full with its policy holds, and an Approve proof bound to a digest of
+   * exactly those posts. Undefined where the client draws no card or the
+   * posts cannot be read, which keeps the generic approval result.
+   */
+  private async scheduleReviewResult(
+    approval: McpApprovalResource,
+    invalidReleases: IScheduledReleaseBatchItemError[],
+    canResolveApproval: boolean,
+  ) {
+    if (
+      !this.canAnswerInCard() ||
+      !isScheduleReviewCall(approval.toolName, approval.arguments)
+    ) {
+      return undefined;
+    }
+    const review = await scheduleReviewFor(
+      this.clientService.scheduler,
+      approval,
+      invalidReleases,
+      this.logger,
+    );
+    const proof = review
+      ? this.cardApprovalProofs?.mint(approval.id, review.digest)
+      : undefined;
+    if (!review || proof === undefined) return undefined;
+    const policy = await previewPolicyHolds(
+      this.clientService,
+      approval.toolName,
+      approval.arguments,
+      this.logger,
+    );
+    const result = withApprovalCard(
+      scheduleReviewPendingToolResult(approval, review, policy, {
+        canConfirmInConversation: !namesYoutubeTarget(approval.arguments),
+        canResolveApproval,
+      }),
+    );
+    return {
+      ...result,
+      _meta: {
+        [CARD_APPROVAL_PROOF_META_KEY]: proof,
+        [SCHEDULE_REVIEW_DIGEST_META_KEY]: review.digest,
+      },
+    };
+  }
+
+  /** Whether this connection draws approval cards the person can answer. */
+  private canAnswerInCard(): boolean {
+    return (
+      this.cardApprovalProofs !== undefined &&
+      this.getTools().some((candidate) => candidate.name === 'answer_approval')
+    );
+  }
+
+  /**
+   * Queue an approval. A scheduling review card that cannot be queued falls
+   * back to the in-conversation confirmation (null); any other approval
+   * failure is the call's failure.
+   */
+  private async queueApproval(
+    name: string,
+    args: Record<string, unknown>,
+    isCardReview: boolean,
+  ): Promise<McpApprovalResource | null> {
+    if (!isCardReview) return this.clientService.createApproval(name, args);
+    try {
+      return await this.clientService.createApproval(name, args);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Could not queue the review card for ${name}; asking in the conversation`,
+        error,
+      );
+      return null;
+    }
+  }
+
+  /**
+   * The person confirmed in the conversation while a review card for the same
+   * posts may be open (#13003). The card is retired so the posts are scheduled
+   * once: an approve already given on it runs (or reports) that approval; a
+   * pending card is declined and the confirmed call runs directly; a card that
+   * ran in the last few minutes is reported, not run again. Undefined lets the
+   * confirmed call run. When the card cannot be looked up nothing runs, since
+   * it may have scheduled the posts already.
+   */
+  private async supersedeReviewCard(
+    name: string,
+    args: Record<string, unknown>,
+  ) {
+    let approval: McpApprovalResource | null;
+    try {
+      approval = await this.clientService.createApproval(name, args, {
+        isRecentRunIncluded: true,
+      });
+    } catch (error: unknown) {
+      this.logger.warn(`Could not look up the review card for ${name}`, error);
+      throw new Error(
+        'The review card for these posts could not be checked, so nothing was scheduled. Try again in a moment.',
+      );
+    }
+    const settled = settledBatchText(approval);
+    if (settled) return this.textResult(settled);
+    if (approval.status === 'PENDING') {
+      try {
+        await this.clientService.confirmApproval(approval.id, 'decline');
+        return undefined;
+      } catch (error: unknown) {
+        this.logger.warn(
+          `Could not retire review card ${approval.id}; re-reading it`,
+          error,
+        );
+        approval = await this.clientService
+          .getApproval(approval.id)
+          .catch(() => null);
+        if (!approval || approval.status === 'PENDING') {
+          throw new Error(
+            'The review card for these posts could not be closed, so nothing was scheduled. Ask the person to answer it on the card.',
+          );
+        }
+      }
+    }
+    if (approval.status === 'APPROVED') {
+      if (approval.result) {
+        return this.textResult(
+          'These posts were already approved and scheduled on the review card; nothing was scheduled again.',
+        );
+      }
+      try {
+        return await this.runApprovedApproval(approval);
+      } catch (error: unknown) {
+        if (error instanceof ApprovalAlreadyRunError) {
+          return this.textResult(
+            'These posts were already approved and scheduled on the review card; nothing was scheduled again.',
+          );
+        }
+        throw error;
+      }
+    }
+    return undefined;
   }
 
   private textResult(text: string) {

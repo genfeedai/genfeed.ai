@@ -1,5 +1,9 @@
 import type { McpApprovalStatus } from '@genfeedai/contracts';
-import type { AgentGenerationQuote } from '@genfeedai/contracts/interfaces';
+import type {
+  AgentGenerationQuote,
+  IReleasePolicyHold,
+  IScheduledReleaseBatchPending,
+} from '@genfeedai/contracts/interfaces';
 
 export interface McpApprovalResource {
   id: string;
@@ -18,6 +22,15 @@ export interface McpApprovalResource {
 
 export type McpApprovalDecision = 'approve' | 'decline';
 
+export interface McpApprovalCreateOptions {
+  /**
+   * Return an approval of this exact call that ran in the last few minutes
+   * instead of opening a new one (#13003): a confirmation that follows an
+   * answered review card then reports the run instead of repeating it.
+   */
+  isRecentRunIncluded?: boolean;
+}
+
 /**
  * The requester's own answer to an approval prompt their MCP client showed
  * them (#9647). It arrives as the client's elicitation response, which the
@@ -28,13 +41,81 @@ export type McpApprovalDecision = 'approve' | 'decline';
 export interface McpApprovalAnswer {
   approvalId: string;
   decision: McpApprovalDecision | 'cancel';
+  /**
+   * The person pressed Request changes on the review card (#13003): the
+   * approval is declined and the agent revises the posts before asking again.
+   */
+  isChangeRequest?: boolean;
+  /** Positions of batch posts the person left out on the review card. */
+  excludedIndexes?: number[];
+  /**
+   * Digest of the posts the review card showed (#13003). An approve runs only
+   * while the posts still read the same, so a stale review schedules nothing.
+   */
+  reviewDigest?: string;
 }
+
+/** The decisions the review card offers before scheduling (#13003). */
+export type McpCardDecision = McpApprovalDecision | 'request_changes';
 
 /**
  * What a requester's in-conversation answer settled: run the approved action,
- * keep it pending (the API refused the answer), or report a final message.
+ * keep it pending (the API refused the answer), show the review again because
+ * the posts changed since the card was drawn, or report a final message.
  */
 export type McpApprovalAnswerOutcome =
-  | { kind: 'run'; approval: McpApprovalResource }
+  | {
+      kind: 'run';
+      approval: McpApprovalResource;
+      /** Batch posts the person left out on the review card, checked. */
+      excludedIndexes?: number[];
+    }
   | { kind: 'pending'; approval: McpApprovalResource }
-  | { kind: 'message'; message: string };
+  | { kind: 'stale'; approval: McpApprovalResource }
+  | {
+      kind: 'message';
+      message: string;
+      /** Set when the answer failed, so the card does not read it as done. */
+      failure?: McpApprovalAnswerFailure;
+    };
+
+/**
+ * Why an answer ran nothing: it could not be read or matched, the posts
+ * changed after the card was shown, the posts it left out were invalid, or
+ * the approval already ran and scheduled nothing.
+ */
+export type McpApprovalAnswerFailure =
+  | 'approval_not_run'
+  | 'approval_stale'
+  | 'scheduling_failed'
+  | 'validation_failed';
+
+/** What the review card lists for one release beyond its post preview. */
+export interface McpScheduleReviewPostDetails {
+  /** Position of the release in the call. */
+  index: number;
+  /** Every channel the release posts to. */
+  channels: string[];
+  /** Channel settings, as `platform: name: value` lines. */
+  settings: string[];
+}
+
+/**
+ * The posts a scheduling review card shows before anything is scheduled
+ * (#13003), with the digest the card's Approve proof signs.
+ */
+export interface McpScheduleReview {
+  batch: IScheduledReleaseBatchPending;
+  details: McpScheduleReviewPostDetails[];
+  digest: string;
+  /** True for a `releases` batch, false for one `release`. */
+  isBatch: boolean;
+}
+
+/** The scheduling review as the pending result carries it to the card. */
+export interface McpScheduleReviewResult {
+  details: McpScheduleReviewPostDetails[];
+  isBatch: boolean;
+  isPolicyCheckUnavailable?: boolean;
+  policyHolds?: IReleasePolicyHold[];
+}

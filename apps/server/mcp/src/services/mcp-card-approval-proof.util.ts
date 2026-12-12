@@ -7,15 +7,26 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  * the proof in the pending result's `_meta`, which a host hands to the view and
  * keeps out of the model's context. It names one approval and one member, and
  * it expires, so a copied proof approves nothing else and nothing later.
+ * A scheduling review card (#13003) also signs a digest of the posts it showed,
+ * so an approve is checked against what the person actually read.
  */
 
 const CARD_APPROVAL_PROOF_TTL_MS = 10 * 60 * 1000;
+const REVIEW_DIGEST_PATTERN = /^[A-Za-z0-9_-]*$/;
+
+export interface CardApprovalProofClaim {
+  /** Digest of the posts the card showed; empty when the card showed none. */
+  reviewDigest: string;
+}
 
 export interface CardApprovalProofs {
-  /** A proof the card can send back to approve this one approval. */
-  mint(approvalId: string): string;
-  /** Whether the proof was minted for this approval, for this member, and is still fresh. */
-  verify(approvalId: string, proof: unknown): boolean;
+  /** A proof the card can send back to answer this one approval. */
+  mint(approvalId: string, reviewDigest?: string): string;
+  /**
+   * What the proof signed, when it was minted for this approval, for this
+   * member, and is still fresh; null otherwise.
+   */
+  verify(approvalId: string, proof: unknown): CardApprovalProofClaim | null;
 }
 
 /**
@@ -33,28 +44,37 @@ export function createCardApprovalProofs(
   const key = createHash('sha256')
     .update(`genfeed.mcp.card-approval:${serviceKey}`)
     .digest();
-  const sign = (approvalId: string, expiresAt: number) =>
+  const sign = (approvalId: string, reviewDigest: string, expiresAt: number) =>
     createHmac('sha256', key)
-      .update(`${memberId}\0${approvalId}\0${expiresAt}`)
+      .update(`${memberId}\0${approvalId}\0${reviewDigest}\0${expiresAt}`)
       .digest('base64url');
   return {
-    mint(approvalId) {
+    mint(approvalId, reviewDigest = '') {
+      if (!REVIEW_DIGEST_PATTERN.test(reviewDigest)) {
+        throw new Error('A review digest is base64url text.');
+      }
       const expiresAt = now() + CARD_APPROVAL_PROOF_TTL_MS;
-      return `${expiresAt}.${sign(approvalId, expiresAt)}`;
+      return `${expiresAt}.${reviewDigest}.${sign(approvalId, reviewDigest, expiresAt)}`;
     },
     verify(approvalId, proof) {
-      if (typeof proof !== 'string') return false;
-      const [expiry, signature, ...rest] = proof.split('.');
+      if (typeof proof !== 'string') return null;
+      const [expiry, reviewDigest, signature, ...rest] = proof.split('.');
       const expiresAt = Number(expiry);
-      if (rest.length > 0 || !signature || !Number.isSafeInteger(expiresAt)) {
-        return false;
+      if (
+        rest.length > 0 ||
+        reviewDigest === undefined ||
+        !signature ||
+        !Number.isSafeInteger(expiresAt)
+      ) {
+        return null;
       }
-      if (expiresAt < now()) return false;
-      const expected = Buffer.from(sign(approvalId, expiresAt));
+      if (expiresAt < now()) return null;
+      const expected = Buffer.from(sign(approvalId, reviewDigest, expiresAt));
       const given = Buffer.from(signature);
-      return (
-        given.length === expected.length && timingSafeEqual(given, expected)
-      );
+      return given.length === expected.length &&
+        timingSafeEqual(given, expected)
+        ? { reviewDigest }
+        : null;
     },
   };
 }
