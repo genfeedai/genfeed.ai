@@ -655,8 +655,9 @@ complaint, and one point of size buys more legibility here than any contrast cha
 
 `-0.011em` on body and controls, `-0.02em` on anything 18px and up, `0.18em` on
 uppercase micro-labels. `-0.02em` is the floor for negative tracking at every
-size; display type does not get tighter. `tracking-tight` is that value. The
-design-system check fails on any `tracking-[-…em]` below `-0.02em`.
+size; display type does not get tighter. `tracking-tight` is that value and
+`tracking-normal` is `-0.011em`. Use those two tokens: the design-system check
+fails on any arbitrary `tracking-[-…em]` and on `tracking-tighter`.
 
 `tracking-label` (`0.18em`, the `--tracking-label` token) is the only positive
 tracking value. Use it on uppercase micro-labels and nowhere else; lowercase text

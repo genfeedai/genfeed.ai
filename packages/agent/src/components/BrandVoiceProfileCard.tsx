@@ -4,10 +4,17 @@ import type {
   AgentUiActionOf,
 } from '@genfeedai/agent/models/agent-chat.model';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
-import { ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
+import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Text } from '@ui/typography/text';
-import { CircleCheck, Megaphone, Sparkles } from 'lucide-react';
+import { Megaphone, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useMemo } from 'react';
 
@@ -89,19 +96,14 @@ export function BrandVoiceProfileCard({
 
   if (hasSaved) {
     return (
-      <div className="my-2 border border-success/20 bg-background p-4">
-        <div className="flex items-center gap-2 text-success">
-          <CircleCheck className="size-5" />
-          <span className="text-sm font-medium">
-            Brand voice saved to this brand.
-          </span>
-        </div>
-      </div>
+      <Alert className="my-2" variant="success">
+        Brand voice saved to this brand.
+      </Alert>
     );
   }
 
   return (
-    <div className="my-2 border border-border bg-background p-4">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="mb-3 flex items-center gap-2">
         <Megaphone className="size-5 text-muted-foreground" />
         <h3 className="text-sm font-semibold text-foreground">
@@ -116,113 +118,71 @@ export function BrandVoiceProfileCard({
       ) : null}
 
       <div className="grid gap-3">
-        <div className="border border-border bg-card/40 p-3">
-          <Text as="p" variant="eyebrow">
-            Tone
-          </Text>
-          <p className="mt-1 text-sm text-foreground">
-            {profile.tone || 'Not set'}
-          </p>
-        </div>
+        {[
+          { label: 'Tone', value: profile.tone || 'Not set' },
+          { label: 'Style', value: profile.style || 'Not set' },
+          {
+            label: 'Voice Source',
+            value: profile.canonicalSource || 'Not set',
+          },
+          {
+            label: 'Audience',
+            value: profile.audience.join(', ') || 'Not set',
+          },
+          {
+            label: 'Messaging Pillars',
+            value: profile.messagingPillars.join(', ') || 'Not set',
+          },
+          {
+            label: 'Approved Hooks',
+            value: profile.approvedHooks.join(', ') || 'Not set',
+          },
+          {
+            label: 'Core Values',
+            value: profile.values.join(', ') || 'Not set',
+          },
+          {
+            label: 'Banned Phrases',
+            value: profile.bannedPhrases.join(', ') || 'Not set',
+          },
+          {
+            label: 'Avoid',
+            value: profile.doNotSoundLike.join(', ') || 'Not set',
+          },
+          {
+            label: 'Writing Rules',
+            value: profile.writingRules.join(', ') || 'Not set',
+          },
+          {
+            label: 'Exemplars',
+            value: profile.exemplarTexts.join(', ') || 'Not set',
+          },
+        ].map(({ label, value }) => (
+          <Card
+            gap={CardGap.NONE}
+            key={label}
+            padding={CardPadding.SM}
+            variant={CardVariant.INSET}
+          >
+            <Text as="p" variant="eyebrow">
+              {label}
+            </Text>
+            <p className="mt-1 text-sm text-foreground">{value}</p>
+          </Card>
+        ))}
 
-        <div className="border border-border bg-card/40 p-3">
-          <Text as="p" variant="eyebrow">
-            Style
-          </Text>
-          <p className="mt-1 text-sm text-foreground">
-            {profile.style || 'Not set'}
-          </p>
-        </div>
-
-        <div className="border border-border bg-card/40 p-3">
-          <Text as="p" variant="eyebrow">
-            Voice Source
-          </Text>
-          <p className="mt-1 text-sm text-foreground">
-            {profile.canonicalSource || 'Not set'}
-          </p>
-        </div>
-
-        <div className="border border-border bg-card/40 p-3">
-          <Text as="p" variant="eyebrow">
-            Audience
-          </Text>
-          <p className="mt-1 text-sm text-foreground">
-            {profile.audience.join(', ') || 'Not set'}
-          </p>
-        </div>
-
-        <div className="border border-border bg-card/40 p-3">
-          <Text as="p" variant="eyebrow">
-            Messaging Pillars
-          </Text>
-          <p className="mt-1 text-sm text-foreground">
-            {profile.messagingPillars.join(', ') || 'Not set'}
-          </p>
-        </div>
-
-        <div className="border border-border bg-card/40 p-3">
-          <Text as="p" variant="eyebrow">
-            Approved Hooks
-          </Text>
-          <p className="mt-1 text-sm text-foreground">
-            {profile.approvedHooks.join(', ') || 'Not set'}
-          </p>
-        </div>
-
-        <div className="border border-border bg-card/40 p-3">
-          <Text as="p" variant="eyebrow">
-            Core Values
-          </Text>
-          <p className="mt-1 text-sm text-foreground">
-            {profile.values.join(', ') || 'Not set'}
-          </p>
-        </div>
-
-        <div className="border border-border bg-card/40 p-3">
-          <Text as="p" variant="eyebrow">
-            Banned Phrases
-          </Text>
-          <p className="mt-1 text-sm text-foreground">
-            {profile.bannedPhrases.join(', ') || 'Not set'}
-          </p>
-        </div>
-
-        <div className="border border-border bg-card/40 p-3">
-          <Text as="p" variant="eyebrow">
-            Avoid
-          </Text>
-          <p className="mt-1 text-sm text-foreground">
-            {profile.doNotSoundLike.join(', ') || 'Not set'}
-          </p>
-        </div>
-
-        <div className="border border-border bg-card/40 p-3">
-          <Text as="p" variant="eyebrow">
-            Writing Rules
-          </Text>
-          <p className="mt-1 text-sm text-foreground">
-            {profile.writingRules.join(', ') || 'Not set'}
-          </p>
-        </div>
-
-        <div className="border border-border bg-card/40 p-3">
-          <Text as="p" variant="eyebrow">
-            Exemplars
-          </Text>
-          <p className="mt-1 text-sm text-foreground">
-            {profile.exemplarTexts.join(', ') || 'Not set'}
-          </p>
-        </div>
-
-        <div className="border border-border bg-card/40 p-3">
+        <Card
+          gap={CardGap.NONE}
+          padding={CardPadding.SM}
+          variant={CardVariant.INSET}
+        >
           <Text as="p" variant="eyebrow">
             Sample Output
           </Text>
           <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">
             {profile.sampleOutput || 'Not set'}
           </p>
-        </div>
+        </Card>
       </div>
 
       {approveCta?.action ? (
@@ -249,6 +209,6 @@ export function BrandVoiceProfileCard({
           {failure}
         </p>
       ) : null}
-    </div>
+    </Card>
   );
 }

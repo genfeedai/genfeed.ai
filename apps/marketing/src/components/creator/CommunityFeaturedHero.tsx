@@ -9,7 +9,13 @@ import {
 } from '@data/public-media';
 import { hydrateImage, hydrateVideo } from '@data/public-media-transport';
 import { trackRecreation } from '@data/public-views';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import {
   creatorProfilePath,
   creatorProfileTypePath,
@@ -18,6 +24,7 @@ import type { IImage, IVideo } from '@genfeedai/contracts/interfaces';
 import type { Image } from '@models/ingredients/image.model';
 import type { Video } from '@models/ingredients/video.model';
 import type { CommunityFeaturedHeroProps } from '@props/content/creator.props';
+import Card from '@ui/card/Card';
 import {
   LazyMasonryImage,
   LazyMasonryVideo,
@@ -55,9 +62,13 @@ export default function CommunityFeaturedHero({
   const { observe } = useGalleryViews();
 
   return (
-    <section
+    <Card
       aria-labelledby="community-featured"
-      className="grid gap-6 border border-border bg-card p-4 md:grid-cols-2 md:items-center md:p-6"
+      as="section"
+      bodyClassName="md:grid md:grid-cols-2 md:items-center"
+      gap={CardGap.LG}
+      padding={CardPadding.LG}
+      variant={CardVariant.BORDERED}
     >
       <div className="min-w-0" data-gallery-id={media.id} ref={observe}>
         {isVideo ? (
@@ -139,6 +150,6 @@ export default function CommunityFeaturedHero({
           </Button>
         </div>
       </div>
-    </section>
+    </Card>
   );
 }

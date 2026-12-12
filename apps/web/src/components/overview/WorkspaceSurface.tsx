@@ -100,7 +100,7 @@ export function WorkspaceSurface({
               {title ? (
                 <h2
                   className={cn(
-                    'font-semibold tracking-[-0.02em] text-foreground',
+                    'font-semibold tracking-tight text-foreground',
                     density === 'compact'
                       ? 'text-base'
                       : 'text-base sm:text-lg',

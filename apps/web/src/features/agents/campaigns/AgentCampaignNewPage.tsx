@@ -1,6 +1,12 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonVariant,
+  CardEmptySize,
+  CardGap,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import {
   AGENT_PROGRAM_TEMPLATES,
   APP_ROUTES,
@@ -18,9 +24,11 @@ import { AgentCampaignsService } from '@services/automation/agent-campaigns.serv
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
+import Card from '@ui/card/Card';
 import Container from '@ui/layout/container/Container';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
@@ -371,19 +379,27 @@ export default function AgentCampaignNewPage() {
             </p>
           </div>
           {strategies.length === 0 ? (
-            <p className="rounded border border-border p-3 text-sm text-muted-foreground">
-              {translate('agents.noneForBrand')}{' '}
-              <Link
-                className="text-foreground underline underline-offset-2"
-                href={href(`${APP_ROUTES.AUTOMATION.AGENTS}?add=library`)}
-              >
-                {translate('agents.add')}
-              </Link>
-              .
-            </p>
+            <EmptyState
+              actions={
+                <Button asChild variant={ButtonVariant.LINK}>
+                  <Link
+                    href={href(`${APP_ROUTES.AUTOMATION.AGENTS}?add=library`)}
+                  >
+                    {translate('agents.add')}
+                  </Link>
+                </Button>
+              }
+              size={CardEmptySize.SM}
+              surface="card"
+              title={translate('agents.noneForBrand')}
+            />
           ) : (
             <>
-              <div className="space-y-2 rounded border border-border p-3">
+              <Card
+                gap={CardGap.SM}
+                padding={CardPadding.SM}
+                variant={CardVariant.BORDERED}
+              >
                 {strategies.map((strategy) => {
                   const checkboxId = `agent-campaign-strategy-${strategy.id}`;
 
@@ -409,7 +425,7 @@ export default function AgentCampaignNewPage() {
                     </div>
                   );
                 })}
-              </div>
+              </Card>
               {!selectedTemplate && form.selectedAgentIds.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
                   {translate('template.selectionRequired')}

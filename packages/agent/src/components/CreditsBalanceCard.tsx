@@ -1,8 +1,10 @@
 'use client';
 
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
+import { CardGap, CardVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import Card from '@ui/card/Card';
 import MetricCard from '@ui/card/metric-card/MetricCard';
 import { Progress } from '@ui/primitives/progress';
 import { DollarSign } from 'lucide-react';
@@ -29,7 +31,7 @@ export function CreditsBalanceCard({
         : 'success';
 
   return (
-    <div className="my-2 border border-border bg-background p-4">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="mb-3 flex items-center gap-2">
         <DollarSign className="size-5 text-muted-foreground" />
         <h3 className="text-sm font-semibold">
@@ -81,6 +83,6 @@ export function CreditsBalanceCard({
           Buy Credits
         </a>
       )}
-    </div>
+    </Card>
   );
 }

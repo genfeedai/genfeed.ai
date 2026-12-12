@@ -29,7 +29,7 @@ const DENSITY = {
     card: 'min-h-[136px]',
     label:
       'text-2xs font-semibold uppercase tracking-label text-muted-foreground',
-    value: 'text-3xl font-semibold tracking-[-0.02em] text-foreground',
+    value: 'text-3xl font-semibold tracking-tight text-foreground',
   },
   compact: {
     accent: 'text-2xs text-muted-foreground',
@@ -37,7 +37,7 @@ const DENSITY = {
     card: '',
     label:
       'text-2xs font-medium uppercase tracking-label text-muted-foreground',
-    value: 'text-2xl font-semibold tracking-[-0.02em] text-foreground',
+    value: 'text-2xl font-semibold tracking-tight text-foreground',
   },
 } as const;
 

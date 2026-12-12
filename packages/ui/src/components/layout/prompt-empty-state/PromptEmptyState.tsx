@@ -56,7 +56,7 @@ export default function PromptEmptyState({
         )}
       >
         <div className="w-full text-center">
-          <h2 className="text-2xl font-semibold tracking-[-0.02em] text-foreground md:text-[1.75rem]">
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground md:text-[1.75rem]">
             {title}
           </h2>
           {description ? (

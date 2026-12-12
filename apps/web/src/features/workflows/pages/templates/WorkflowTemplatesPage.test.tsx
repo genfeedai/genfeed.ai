@@ -699,16 +699,16 @@ describe('WorkflowTemplatesPage', () => {
 
     const browse = screen.getByRole('region', { name: 'Browse by type' });
     const tiles = within(browse).getAllByTestId('workflow-template-type-tile');
-    expect(tiles.map((tile) => tile.getAttribute('aria-label'))).toEqual([
+    expect(tiles.map((tile) => tile.textContent)).toEqual([
       'Content',
       'Social Media',
     ]);
     for (const tile of tiles) {
-      expect(tile).toHaveAttribute('aria-pressed', 'false');
+      expect(tile).not.toBeChecked();
     }
 
     await user.click(
-      within(browse).getByRole('button', { name: 'Social Media' }),
+      within(browse).getByRole('radio', { name: 'Social Media' }),
     );
 
     expect(screen.queryByText('Founder thread')).toBeNull();
@@ -719,11 +719,11 @@ describe('WorkflowTemplatesPage', () => {
     expect(within(all).getByText('Social blast')).toBeInTheDocument();
     expect(within(all).queryByText('Daily digest')).not.toBeInTheDocument();
     expect(
-      within(browse).getByRole('button', { name: 'Social Media' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      within(browse).getByRole('radio', { name: 'Social Media' }),
+    ).toBeChecked();
     expect(
-      within(browse).getByRole('button', { name: 'Content' }),
-    ).toHaveAttribute('aria-pressed', 'false');
+      within(browse).getByRole('radio', { name: 'Content' }),
+    ).not.toBeChecked();
 
     await selectFilterOption(user, 'Category', 'All categories');
     expect(
@@ -732,8 +732,8 @@ describe('WorkflowTemplatesPage', () => {
 
     expect(within(all).getByText('Daily digest')).toBeInTheDocument();
     expect(
-      within(browse).getByRole('button', { name: 'Social Media' }),
-    ).toHaveAttribute('aria-pressed', 'false');
+      within(browse).getByRole('radio', { name: 'Social Media' }),
+    ).not.toBeChecked();
   });
 
   it('activates a type tile from the keyboard', async () => {
@@ -741,24 +741,23 @@ describe('WorkflowTemplatesPage', () => {
     await renderLoadedPage();
 
     const browse = screen.getByRole('region', { name: 'Browse by type' });
-    const contentTile = within(browse).getByRole('button', { name: 'Content' });
+    const contentTile = within(browse).getByRole('radio', { name: 'Content' });
     contentTile.focus();
-    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
 
-    expect(contentTile).toHaveAttribute('aria-pressed', 'true');
+    expect(contentTile).toBeChecked();
     expect(within(allSection()).getByText('Daily digest')).toBeInTheDocument();
     expect(
       within(allSection()).queryByText('Social blast'),
     ).not.toBeInTheDocument();
 
-    const socialTile = within(browse).getByRole('button', {
+    const socialTile = within(browse).getByRole('radio', {
       name: 'Social Media',
     });
-    socialTile.focus();
-    await user.keyboard(' ');
+    await user.keyboard('{ArrowRight}');
 
-    expect(socialTile).toHaveAttribute('aria-pressed', 'true');
-    expect(contentTile).toHaveAttribute('aria-pressed', 'false');
+    expect(socialTile).toBeChecked();
+    expect(contentTile).not.toBeChecked();
     expect(within(allSection()).getByText('Social blast')).toBeInTheDocument();
   });
 
@@ -1048,7 +1047,7 @@ describe('WorkflowTemplatesPage', () => {
     expect(
       within(browse)
         .getAllByTestId('workflow-template-type-tile')
-        .map((tile) => tile.getAttribute('aria-label')),
+        .map((tile) => tile.textContent),
     ).toEqual(['Contenu', 'Réseaux sociaux']);
     expect(
       within(socialRow()).getByText(
@@ -1057,11 +1056,11 @@ describe('WorkflowTemplatesPage', () => {
     ).toBeInTheDocument();
 
     await user.click(
-      within(browse).getByRole('button', { name: 'Réseaux sociaux' }),
+      within(browse).getByRole('radio', { name: 'Réseaux sociaux' }),
     );
     expect(
-      within(browse).getByRole('button', { name: 'Réseaux sociaux' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      within(browse).getByRole('radio', { name: 'Réseaux sociaux' }),
+    ).toBeChecked();
   });
 
   it('resolves category and cadence labels through the catalog', () => {
@@ -1119,7 +1118,7 @@ describe('WorkflowTemplatesPage', () => {
     expect(
       within(browse)
         .getAllByTestId('workflow-template-type-tile')
-        .map((tile) => tile.getAttribute('aria-label')),
+        .map((tile) => tile.textContent),
     ).toEqual(['Agents IA', 'Analytique', 'Opérations', 'Publicités']);
   });
 

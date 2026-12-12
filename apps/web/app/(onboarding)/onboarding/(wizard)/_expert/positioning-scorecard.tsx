@@ -1,6 +1,8 @@
 'use client';
 
+import { CardGap, CardPadding, CardVariant } from '@genfeedai/contracts';
 import { getExpertPositioningRatingLabel } from '@genfeedai/contracts/constants';
+import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
@@ -15,7 +17,12 @@ export default function PositioningScorecard({
   );
 
   return (
-    <div className="max-w-2xl space-y-5 border border-border bg-tertiary p-6">
+    <Card
+      className="max-w-2xl"
+      gap={CardGap.LG}
+      padding={CardPadding.XL}
+      variant={CardVariant.INSET}
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <Text as="p" variant="eyebrow" size="xs">
           {translate('scoreTitle')}
@@ -63,6 +70,6 @@ export default function PositioningScorecard({
           <p className="text-sm text-foreground">{weakest.followUpQuestion}</p>
         </div>
       ) : null}
-    </div>
+    </Card>
   );
 }

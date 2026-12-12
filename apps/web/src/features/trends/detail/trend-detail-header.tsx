@@ -1,7 +1,8 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type { TrendItem } from '@props/trends/trends-page.props';
+import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { Button } from '@ui/primitives/button';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
@@ -34,15 +35,11 @@ export default function TrendDetailHeader({
       />
       <div className="flex items-center gap-3">
         {platformConfig && (
-          <div
-            className="flex items-center justify-center size-10 rounded-full"
-            style={{ backgroundColor: `${platformConfig.color}20` }}
-          >
-            <platformConfig.icon
-              className="size-5"
-              style={{ color: platformConfig.color }}
-            />
-          </div>
+          <PlatformBadge
+            platform={trend.platform}
+            showLabel={false}
+            size={ComponentSize.LG}
+          />
         )}
         <div>
           <MetaLine

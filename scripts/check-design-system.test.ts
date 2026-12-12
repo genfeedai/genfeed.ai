@@ -47,12 +47,22 @@ describe('app chrome color guard', () => {
     ]);
   });
 
-  it('continues to honour the content-color escape marker', () => {
+  it('honours the content-color escape marker only with a reason', () => {
+    expect(
+      findRawChromeColorTokens(
+        'bg-black text-white // design-system-allow-content-color -- scrim over media',
+      ),
+    ).toEqual([]);
     expect(
       findRawChromeColorTokens(
         'bg-black text-white // design-system-allow-content-color',
       ),
-    ).toEqual([]);
+    ).toEqual(['bg-black', 'text-white']);
+    expect(
+      findPaletteColorTokens(
+        'text-emerald-300 /* design-system-allow-content-color */',
+      ),
+    ).toEqual(['text-emerald-300']);
   });
 
   it('guards the whole web app and shared UI packages', () => {
@@ -133,7 +143,7 @@ describe('packages/ui design-system guards', () => {
     ).toEqual(['text-[0.625rem]', 'text-[10px]']);
   });
 
-  it('flags negative tracking tighter than -0.02em and nothing else', () => {
+  it('flags arbitrary negative tracking and tracking-tighter, not the tokens', () => {
     const findings = findPackageUiGuardFindings(
       '<><h1 className="tracking-[-0.05em]" /><h2 className="md:tracking-tighter" /><h3 className="tracking-[-0.02em] tracking-tight tracking-[-0.011em] tracking-label" /></>',
       'apps/marketing/example.tsx',
@@ -141,6 +151,8 @@ describe('packages/ui design-system guards', () => {
 
     expect(findings.map((entry) => entry.token)).toEqual([
       'md:tracking-tighter',
+      'tracking-[-0.011em]',
+      'tracking-[-0.02em]',
       'tracking-[-0.05em]',
     ]);
     expect(findings.every((entry) => entry.kind === 'tight-tracking')).toBe(

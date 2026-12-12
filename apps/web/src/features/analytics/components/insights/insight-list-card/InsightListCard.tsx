@@ -55,16 +55,9 @@ const InsightListCard = memo(function InsightListCard({
 
   return (
     <Card data-testid="insight-list-card" className={className}>
-      <div className="space-y-2 max-h-96 overflow-y-auto">
+      <div className="max-h-96 divide-y divide-border overflow-y-auto">
         {insights.map((insight) => (
-          <div
-            key={insight.id}
-            className={cn(
-              'relative flex items-start gap-3 p-3 border border-border bg-background transition-[box-shadow]',
-              !insight.isRead &&
-                'ring-2 ring-offset-2 ring-offset-background ring-primary/20',
-            )}
-          >
+          <div key={insight.id} className="flex items-start gap-3 py-3">
             <Button
               tabIndex={insight.isRead ? -1 : 0}
               className="flex-1 min-w-0 text-left"

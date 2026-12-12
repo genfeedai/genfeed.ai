@@ -52,7 +52,9 @@ export default function LibrarySourcePreview({
     >
       {sourceUrl && isVideo ? (
         <VideoPlayer
-          className={'bg-black' /* design-system-allow-content-color */}
+          className={
+            'bg-black' /* design-system-allow-content-color -- video letterbox */
+          }
           src={sourceUrl}
           thumbnail={ingredient?.thumbnailUrl}
           config={{

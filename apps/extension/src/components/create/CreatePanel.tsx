@@ -1,4 +1,10 @@
-import { ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import PromptBarComposer from '@ui/components/prompt-bars/components/shell/PromptBarComposer';
 import PromptBarSendButton from '@ui/components/prompt-bars/components/toolbar/PromptBarSendButton';
 import PromptBarToolbar from '@ui/components/prompt-bars/components/toolbar/PromptBarToolbar';
@@ -162,7 +168,12 @@ function ExecutionContextSection({
   platform: string | null;
 }): ReactElement {
   return (
-    <section className="border border-border bg-card p-3">
+    <Card
+      as="section"
+      gap={CardGap.NONE}
+      padding={CardPadding.SM}
+      variant={CardVariant.BORDERED}
+    >
       <div className="mb-2 flex items-center justify-between">
         <Text as="p" variant="eyebrow" size="xs">
           Execution Context
@@ -181,7 +192,7 @@ function ExecutionContextSection({
           Composer: {canCompose ? 'Ready' : 'Unavailable'}
         </div>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -211,7 +222,12 @@ function WorkflowTemplatesSection({
   onExecuteTemplate: (template: ToolTemplate) => void;
 }): ReactElement {
   return (
-    <section className="border border-border bg-card p-3">
+    <Card
+      as="section"
+      gap={CardGap.NONE}
+      padding={CardPadding.SM}
+      variant={CardVariant.BORDERED}
+    >
       <Text as="p" variant="eyebrow" size="xs" className="mb-2">
         Workflow Templates
       </Text>
@@ -234,7 +250,7 @@ function WorkflowTemplatesSection({
           </Button>
         ))}
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -252,7 +268,12 @@ function GenerateSection({
   onPromptChange: (value: string) => void;
 }): ReactElement {
   return (
-    <section className="border border-border bg-card p-3">
+    <Card
+      as="section"
+      gap={CardGap.NONE}
+      padding={CardPadding.SM}
+      variant={CardVariant.BORDERED}
+    >
       <Text as="p" variant="eyebrow" size="xs" className="mb-2">
         1. Generate
       </Text>
@@ -280,7 +301,7 @@ function GenerateSection({
           }
         />
       </PromptBarComposer>
-    </section>
+    </Card>
   );
 }
 
@@ -296,7 +317,12 @@ function PreviewSection({
   onInsert: () => void;
 }): ReactElement {
   return (
-    <section className="border border-border bg-card p-3">
+    <Card
+      as="section"
+      gap={CardGap.NONE}
+      padding={CardPadding.SM}
+      variant={CardVariant.BORDERED}
+    >
       <Text as="p" variant="eyebrow" size="xs" className="mb-2">
         2. Preview
       </Text>
@@ -317,7 +343,7 @@ function PreviewSection({
           Insert In Composer
         </Button>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -335,7 +361,12 @@ function PostSection({
   onPost: () => void;
 }): ReactElement {
   return (
-    <section className="border border-border bg-card p-3">
+    <Card
+      as="section"
+      gap={CardGap.NONE}
+      padding={CardPadding.SM}
+      variant={CardVariant.BORDERED}
+    >
       <Text as="p" variant="eyebrow" size="xs" className="mb-2">
         3. Post Draft
       </Text>
@@ -353,7 +384,12 @@ function PostSection({
       </Button>
 
       {postResults.length > 0 ? (
-        <div className="mt-2 max-h-32 space-y-1 overflow-y-auto border border-border bg-background p-2">
+        <Card
+          className="mt-2 max-h-32 overflow-y-auto"
+          gap={CardGap.SM}
+          padding={CardPadding.SM}
+          variant={CardVariant.INSET}
+        >
           {postResults.slice(0, 5).map((result) => (
             <div
               key={
@@ -384,9 +420,9 @@ function PostSection({
               ) : null}
             </div>
           ))}
-        </div>
+        </Card>
       ) : null}
-    </section>
+    </Card>
   );
 }
 
