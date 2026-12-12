@@ -11,9 +11,15 @@ import type {
   AgentUiActionOutputVariant,
 } from '@genfeedai/agent/models/agent-chat.model';
 import { normalizeAgentAppHref } from '@genfeedai/agent/utils/normalize-agent-app-href';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import { keyListItems } from '@genfeedai/helpers/ui/list/key-list-items';
 import { cn } from '@helpers/formatting/cn/cn.util';
+import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import {
   CircleCheck,
@@ -50,7 +56,12 @@ function renderOutputPreview(
 
   if (variant.kind === 'text' && variant.textContent) {
     return (
-      <div className="flex aspect-square flex-col justify-between border border-border/60 bg-background/80 p-3">
+      <Card
+        bodyClassName="h-full justify-between"
+        className="aspect-square"
+        padding={CardPadding.SM}
+        variant={CardVariant.INSET}
+      >
         <div className="flex items-center gap-2 text-2xs font-medium uppercase tracking-label text-muted-foreground">
           <Sparkles className="size-3.5" />
           {variant.title ?? 'Text'}
@@ -58,7 +69,7 @@ function renderOutputPreview(
         <p className="line-clamp-6 whitespace-pre-wrap text-sm leading-5 text-foreground/90">
           {variant.textContent}
         </p>
-      </div>
+      </Card>
     );
   }
 

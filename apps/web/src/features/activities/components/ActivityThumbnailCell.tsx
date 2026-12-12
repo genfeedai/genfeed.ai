@@ -97,12 +97,12 @@ function ActivityAssetPreview({
       {isVideo ? (
         <div
           className={
-            'absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/50 transition-colors' /* design-system-allow-content-color */
+            'absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/50 transition-colors' /* design-system-allow-content-color -- scrim and icon over a media thumbnail */
           }
         >
           <Play
             className={cn(
-              'size-4 text-white' /* design-system-allow-content-color */,
+              'size-4 text-white' /* design-system-allow-content-color -- scrim and icon over a media thumbnail */,
               canInspect &&
                 '[@media(hover:none)]:hidden [@media(hover:hover)]:group-hover:hidden',
             )}
@@ -110,7 +110,7 @@ function ActivityAssetPreview({
           {canInspect ? (
             <Eye
               className={
-                'size-5 text-white [@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover:block' /* design-system-allow-content-color */
+                'size-5 text-white [@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover:block' /* design-system-allow-content-color -- scrim and icon over a media thumbnail */
               }
             />
           ) : null}
@@ -126,13 +126,13 @@ function ActivityAssetPreview({
             onViewIngredient?.(ingredient);
           }}
           className={cn(
-            'absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring' /* design-system-allow-content-color */,
+            'absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring' /* design-system-allow-content-color -- scrim and icon over a media thumbnail */,
             hoverRevealClassName({ focus: 'visible' }),
           )}
         >
           <Eye
             className={
-              'size-5 text-white' /* design-system-allow-content-color */
+              'size-5 text-white' /* design-system-allow-content-color -- scrim and icon over a media thumbnail */
             }
           />
         </Button>

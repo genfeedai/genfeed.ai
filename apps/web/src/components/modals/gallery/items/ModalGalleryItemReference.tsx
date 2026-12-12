@@ -1,9 +1,9 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { CardPadding } from '@genfeedai/contracts';
 import type { ModalGalleryItemReferenceProps } from '@genfeedai/props/modals/modal-gallery.props';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
-import { Button } from '@ui/primitives/button';
+import Card from '@ui/card/Card';
 import { Check } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -33,17 +33,14 @@ export default function ModalGalleryItemReference({
     }
   };
   return (
-    <Button
-      key={reference.id}
-      className="block w-full cursor-pointer group text-left"
+    <Card
+      aria-label={reference.id}
+      isPressed={isSelected}
+      isSelected={isSelected}
       onClick={activateModalGalleryItemReference}
-      type="button"
-      variant={ButtonVariant.UNSTYLED}
-      withWrapper={false}
+      padding={CardPadding.NONE}
     >
-      <div
-        className={`relative w-full pb-[100%] bg-background overflow-hidden shadow-md ${isSelected ? 'ring-4 ring-primary' : ''}`}
-      >
+      <div className="relative w-full overflow-hidden rounded-[inherit] pb-[100%]">
         <Image
           src={`${EnvironmentService.cdnUrl}/references/${reference.id}`}
           alt={reference.id}
@@ -62,6 +59,6 @@ export default function ModalGalleryItemReference({
           </div>
         )}
       </div>
-    </Button>
+    </Card>
   );
 }

@@ -13,7 +13,9 @@ describe('trends semantic theme surfaces', () => {
     // Its error states delegate their surface to `@ui/primitives/alert`.
     ['detail/trend-detail.tsx', 'border-white', null],
     ['detail/trend-detail-analysis-card.tsx', 'border-white', 'border-border'],
-    ['list/components/HookRemixModal.tsx', 'bg-white/5', 'bg-foreground/5'],
+    // Its hint and source surfaces delegate to `@ui/primitives/alert` and
+    // `@ui/primitives/definition-list`.
+    ['list/components/HookRemixModal.tsx', 'bg-white/5', null],
   ])(
     'removes fixed dark-only chrome from %s',
     (relativePath, forbiddenToken, semanticToken: string | null) => {
@@ -45,10 +47,12 @@ describe('trends semantic theme surfaces', () => {
     expect(lightTable).not.toContain('aspect-video');
   });
 
-  it('uses a semantic checkbox boundary in the follow-source picker', () => {
+  it('uses the shared option tiles for the follow-source picker', () => {
     const source = readTrends('following/FollowSourceModal.tsx');
 
-    expect(source).toContain('!border-foreground/50');
+    // Selection state and its boundary come from `@ui/primitives/option-tile`.
+    expect(source).toContain("from '@ui/primitives/option-tile'");
+    expect(source).toContain('<OptionTileGroup');
     expect(source).not.toContain('!border-white');
   });
 

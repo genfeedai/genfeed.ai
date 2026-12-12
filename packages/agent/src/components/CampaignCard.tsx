@@ -2,7 +2,13 @@ import type {
   AgentUiActionHandler,
   AgentUiActionOf,
 } from '@genfeedai/agent/models/agent-chat.model';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardVariant,
+} from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { CircleCheck, Megaphone, Pause, Play } from 'lucide-react';
 import Link from 'next/link';
@@ -43,7 +49,7 @@ export function CampaignCreateCard({
   const translate = useTranslations('agent.outreachSequence');
 
   return (
-    <div className="border border-border bg-background p-4 my-2">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="flex items-center gap-2 mb-3">
         <Megaphone className="size-5 text-muted-foreground" />
         <h3 className="font-semibold text-sm">
@@ -68,7 +74,7 @@ export function CampaignCreateCard({
           ))}
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -82,7 +88,7 @@ export function CampaignControlCard({
     CAMPAIGN_STATUS_CONFIG[status] || CAMPAIGN_STATUS_CONFIG.active;
 
   return (
-    <div className="border border-border bg-background p-4 my-2">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <Megaphone className="size-5 text-muted-foreground" />
@@ -144,6 +150,6 @@ export function CampaignControlCard({
           })}
         </div>
       )}
-    </div>
+    </Card>
   );
 }

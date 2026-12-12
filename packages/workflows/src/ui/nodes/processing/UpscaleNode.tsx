@@ -451,7 +451,7 @@ function RefreshOutputButton({
     >
       <RefreshCw
         className={
-          'size-3.5 text-white' /* design-system-allow-content-color */
+          'size-3.5 text-white' /* design-system-allow-content-color -- icon on a media overlay */
         }
       />
     </Button>

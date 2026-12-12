@@ -128,7 +128,7 @@ export function AgentChatEmptyState({
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6">
           <div className="flex flex-col gap-5">
             <div className="w-full text-left">
-              <h2 className="text-lg font-semibold tracking-[-0.02em] text-foreground">
+              <h2 className="text-lg font-semibold tracking-tight text-foreground">
                 {emptyStateTitle}
               </h2>
               <p className="mt-1 break-words text-sm leading-5 text-muted-foreground">
@@ -182,7 +182,7 @@ export function AgentChatEmptyState({
     return (
       <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 py-10">
-          <h1 className="px-4 text-center text-3xl font-semibold tracking-[-0.02em] text-foreground md:px-6">
+          <h1 className="px-4 text-center text-3xl font-semibold tracking-tight text-foreground md:px-6">
             {emptyStateTitle}
           </h1>
           {composer ? <div className="px-4 md:px-6">{composer}</div> : null}

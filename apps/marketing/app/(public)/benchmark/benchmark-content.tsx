@@ -46,7 +46,7 @@ function SeasonSignal({ data }: BenchmarkContentProps) {
             { label: 'Matches', value: data.season.matchCount },
           ].map((item) => (
             <div key={item.label}>
-              <Text className="text-4xl font-semibold tracking-[-0.02em] text-foreground sm:text-5xl">
+              <Text className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
                 {item.value}
               </Text>
               <Text className="mt-3 text-sm text-muted-foreground">
@@ -73,7 +73,7 @@ function TaskCard({ task }: { task: BenchmarkTask }) {
   return (
     <div className="border-t border-border py-10">
       <div className="flex flex-wrap items-center gap-3">
-        <Heading as="h3" className="tracking-[-0.02em]" size="2xl">
+        <Heading as="h3" className="tracking-tight" size="2xl">
           {task.title}
         </Heading>
         <Badge variant="secondary">{task.medium}</Badge>

@@ -2974,6 +2974,7 @@
         "enableScheduleFor": "Activer la planification de {name}",
         "openWorkflow": "Ouvrir {name}",
         "sectionAll": "Tous les workflows",
+        "sectionsLabel": "Sections des workflows",
         "sectionRecent": "Récents",
         "sectionFavorites": "Favoris",
         "sectionMostUsed": "Les plus utilisés par votre équipe",
@@ -3010,7 +3011,7 @@
           "save": "Échec de l'enregistrement de la planification"
         },
         "loading": "Chargement de la planification…",
-        "nextRun": "Prochaine exécution {nextRun}",
+        "nextRun": "Prochaine exécution",
         "paused": "En pause",
         "recurring": {
           "description": "Exécutez ce workflow automatiquement selon la cadence et le fuseau horaire ci-dessous.",
@@ -3483,6 +3484,25 @@
         "waiting": "En attente"
       },
       "refresh": "Actualiser"
+    },
+    "hookRemix": {
+      "brand": "Marque",
+      "cancel": "Annuler",
+      "create": "Créer le remix",
+      "createFailed": "Impossible de créer le remix de hook",
+      "ctaClip": "Clip CTA",
+      "description": "Extrayez le hook viral de cette vidéo et combinez-le avec votre clip CTA pour créer un nouveau remix.",
+      "hookDuration": "Durée du hook : {seconds}s",
+      "loadingClips": "Chargement des clips...",
+      "seconds": "{seconds}s",
+      "selectBrand": "Sélectionnez une marque",
+      "selectBrandFirst": "Sélectionnez d’abord une marque",
+      "selectCtaClip": "Sélectionnez un clip CTA",
+      "source": "Source",
+      "sourceValue": "{title} par @{handle}",
+      "title": "Remix de hook",
+      "untitled": "Sans titre",
+      "views": "Vues"
     },
     "outliers": {
       "empty": "Aucun outlier ne correspond à ces filtres",

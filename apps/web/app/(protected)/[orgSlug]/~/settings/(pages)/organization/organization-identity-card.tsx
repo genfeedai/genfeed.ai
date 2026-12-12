@@ -254,7 +254,7 @@ function OrganizationIdentityEditor({
         >
           <div
             className={cn(
-              'absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity' /* design-system-allow-content-color */,
+              'absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity' /* design-system-allow-content-color -- scrim over the uploaded logo */,
               hoverRevealClassName({ focus: 'within' }),
             )}
           >

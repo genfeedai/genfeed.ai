@@ -9,8 +9,9 @@ import type { ITag } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
+import { SelectionMark } from '@ui/primitives/selection-mark';
 import { SuggestionItem } from '@ui/primitives/suggestion-list';
-import { Check, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { RefObject } from 'react';
 import LibraryTagChip from '@/components/tags/library-tag-picker/LibraryTagChip';
 
@@ -152,16 +153,7 @@ export default function DropdownTagsPanel({
                   isSelected={selected}
                   onClick={() => tag.id && onToggleTag(tag.id)}
                 >
-                  <div
-                    className={cn(
-                      'flex-shrink-0 size-4 border-2 flex items-center justify-center',
-                      selected ? 'bg-primary border-primary' : 'border-border',
-                    )}
-                  >
-                    {selected && (
-                      <Check className="size-3.5 text-primary-foreground" />
-                    )}
-                  </div>
+                  <SelectionMark isChecked={selected} />
 
                   <span className="flex-1 text-left truncate">{tag.label}</span>
 

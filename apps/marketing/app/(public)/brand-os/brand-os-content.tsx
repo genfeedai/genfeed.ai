@@ -433,7 +433,7 @@ export default function BrandOSContent(): React.ReactElement {
                       padding="none"
                     >
                       <div
-                        className="h-16 w-full bg-gray-100 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
+                        className="h-16 w-full bg-gray-100 shadow-border"
                         style={{ borderRadius: `${step.px}px` }}
                       />
                       <div className="flex flex-row items-center justify-between gap-2">

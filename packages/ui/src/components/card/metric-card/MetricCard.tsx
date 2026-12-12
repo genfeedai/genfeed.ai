@@ -47,7 +47,7 @@ const VALUE_SKELETON: Record<MetricCardSize, string> = {
 
 const LABEL_CLASS = 'text-xs font-medium text-muted-foreground';
 
-const VALUE_CLASS = 'font-semibold tracking-[-0.02em] tabular-nums';
+const VALUE_CLASS = 'font-semibold tracking-tight tabular-nums';
 
 const VALUE_TONE: Record<MetricCardTone, string> = {
   accent: 'text-accent-foreground',

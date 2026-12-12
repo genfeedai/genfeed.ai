@@ -17,4 +17,17 @@ describe('PromptBarNotice', () => {
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  it('announces a warning as a status in the warning color', () => {
+    render(
+      <PromptBarNotice data-testid="draft" tone="warning">
+        Draft not saved
+      </PromptBarNotice>,
+    );
+
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent('Draft not saved');
+    expect(notice).toHaveClass('text-warning');
+    expect(notice).toHaveAttribute('data-testid', 'draft');
+  });
 });

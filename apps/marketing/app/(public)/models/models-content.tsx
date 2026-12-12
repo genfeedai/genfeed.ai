@@ -80,7 +80,7 @@ function CatalogSignal({ models }: ModelsContentProps) {
             { label: 'Providers', value: providerCount },
           ].map((item) => (
             <div key={item.label}>
-              <Text className="text-4xl font-semibold tracking-[-0.02em] text-foreground sm:text-5xl">
+              <Text className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
                 {item.value}
               </Text>
               <Text className="mt-3 text-sm text-muted-foreground">
@@ -226,7 +226,7 @@ export default function ModelsContent({ models }: ModelsContentProps) {
                           <div className="flex flex-wrap items-center gap-2">
                             <Heading
                               as="h3"
-                              className="tracking-[-0.02em]"
+                              className="tracking-tight"
                               size="xl"
                             >
                               <Link
