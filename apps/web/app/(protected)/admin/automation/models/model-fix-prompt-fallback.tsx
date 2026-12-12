@@ -36,7 +36,8 @@ export default function ModelFixPromptFallbackDialog({
         <DialogBody className="flex flex-col gap-4">
           <Textarea
             aria-label={fallback?.title}
-            className="max-h-96 font-mono text-xs"
+            size="sm"
+            className="max-h-96 font-mono"
             isReadOnly
             rows={14}
             value={fallback?.text ?? ''}

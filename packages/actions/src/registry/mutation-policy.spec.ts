@@ -51,8 +51,27 @@ describe('mutation policy map', () => {
   });
 
   it('preserves direct free upload and read-only channel-check semantics', () => {
-    expect(getToolByName('upload_media')?.mutationPolicy).toBe('direct');
+    for (const name of ['request_media_upload', 'complete_media_upload'])
+      expect(getToolByName(name)?.mutationPolicy).toBe('direct');
     expect(getToolByName('check_channel')?.mutationPolicy).toBeUndefined();
+  });
+  it('queues Library trash and folder deletion for approval, other Library edits run directly', () => {
+    for (const name of ['trash_assets', 'delete_library_folder'])
+      expect(isApprovalRequiredToolName(name)).toBe(true);
+    for (const name of [
+      'rename_assets',
+      'move_assets_to_folder',
+      'tag_assets',
+      'restore_assets',
+      'create_library_folder',
+      'rename_library_folder',
+    ])
+      expect(getToolByName(name)?.mutationPolicy).toBe('direct');
+    expect(toolRequiresMutationPolicy('get_library_folders')).toBe(false);
+    // The merged tool carries the strictest policy of its actions.
+    expect(getToolByName('upload_media')?.mutationPolicy).toBe(
+      'approval-required',
+    );
   });
   it('creates brands directly and reads scan status without mutation', () => {
     expect(getToolByName('create_brand_from_url')).toMatchObject({

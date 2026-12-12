@@ -207,7 +207,8 @@ function NegativePromptSelectorComponent({
               value={customText}
               onChange={(e) => handleCustomChange(e.target.value)}
               placeholder="ugly, deformed, ..."
-              className="nodrag nopan w-full h-7 border border-input bg-background px-2 text-xs shadow-sm placeholder:text-muted-foreground/50 focus-visible:outline-hidden focus-visible:border-foreground/50"
+              size="sm"
+              className="nodrag nopan w-full"
             />
           </div>
         </>

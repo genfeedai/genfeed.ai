@@ -133,10 +133,7 @@ function CastPromptNodeComponent(props: NodeProps) {
             {translate('preset')}
           </Label>
           <Select value={nodeData.presetId} onValueChange={handlePresetChange}>
-            <SelectTrigger
-              id={`cast-preset-${id}`}
-              className="nodrag h-8 w-full"
-            >
+            <SelectTrigger id={`cast-preset-${id}`} className="nodrag w-full">
               <SelectValue placeholder="Select a preset" />
             </SelectTrigger>
             <SelectContent>
@@ -183,7 +180,7 @@ function CastPromptNodeComponent(props: NodeProps) {
             >
               <SelectTrigger
                 id={`cast-camera-move-${id}`}
-                className="nodrag h-8 w-full"
+                className="nodrag w-full"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -224,7 +221,8 @@ function CastPromptNodeComponent(props: NodeProps) {
           </Label>
           <Textarea
             id={`cast-action-${id}`}
-            className="nodrag nopan min-h-12 resize-none text-xs"
+            className="nodrag nopan min-h-12 resize-none"
+            size="sm"
             placeholder="creator talking to camera"
             value={nodeData.action ?? ''}
             onChange={(event) =>
@@ -242,7 +240,8 @@ function CastPromptNodeComponent(props: NodeProps) {
           </Label>
           <Textarea
             id={`cast-subject-${id}`}
-            className="nodrag nopan min-h-12 resize-none text-xs"
+            className="nodrag nopan min-h-12 resize-none"
+            size="sm"
             placeholder="young creator in a bedroom"
             value={nodeData.subject ?? ''}
             onChange={(event) =>

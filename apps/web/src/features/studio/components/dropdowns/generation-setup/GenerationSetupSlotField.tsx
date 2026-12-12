@@ -35,7 +35,9 @@ export default function GenerationSetupSlotField({
     <GenerationSetupMenuField label={label} value={value}>
       <Input
         aria-label={translate('slotFieldAria', { field: label })}
-        className="h-9 w-64 rounded-none border-0 bg-transparent px-3 text-xs focus-visible:ring-0"
+        size="sm"
+        variant="bare"
+        className="w-64 px-3"
         maxLength={SLOT_MAX_LENGTH}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={keepTypingInField}

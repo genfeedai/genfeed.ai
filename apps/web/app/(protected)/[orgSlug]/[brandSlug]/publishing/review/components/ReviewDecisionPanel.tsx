@@ -78,7 +78,7 @@ export default function ReviewDecisionPanel({
         onChange={(event) => setFeedback(event.target.value)}
         placeholder={translate('decision.placeholder')}
         aria-label={translate('decision.notes')}
-        className="min-h-20 w-full rounded-md"
+        className="min-h-20"
       />
 
       {isReady ? (

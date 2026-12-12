@@ -163,6 +163,7 @@ export {
   MUTATION_POLICY_BY_NAME,
   toolRequiresMutationPolicy,
 } from './registry/mutation-policy';
+export { LIBRARY_ASSET_BATCH_LIMIT } from './registry/source/overlap-library.tools';
 export {
   describeAvatarVideoPricing,
   estimateToolCreditCost,

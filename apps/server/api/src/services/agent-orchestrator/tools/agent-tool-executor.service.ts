@@ -35,6 +35,10 @@ import { AgentGenerationOptionsToolHandler } from '@api/services/agent-orchestra
 import { AgentGenerationSettingsToolHandler } from '@api/services/agent-orchestrator/tools/agent-generation-settings-tool-handler.service';
 import { AgentInstagramInspirationToolHandler } from '@api/services/agent-orchestrator/tools/agent-instagram-inspiration-tool-handler.service';
 import { AgentKnowledgeToolHandler } from '@api/services/agent-orchestrator/tools/agent-knowledge-tool-handler.service';
+import {
+  AgentLibraryToolHandler,
+  isAgentLibraryTool,
+} from '@api/services/agent-orchestrator/tools/agent-library-tool-handler.service';
 import { AgentLivestreamToolHandler } from '@api/services/agent-orchestrator/tools/agent-livestream-tool-handler.service';
 import { AgentMediaGenerationToolHandler } from '@api/services/agent-orchestrator/tools/agent-media-generation-tool-handler.service';
 import { AgentMemoryGoalsToolHandler } from '@api/services/agent-orchestrator/tools/agent-memory-goals-tool-handler.service';
@@ -377,6 +381,9 @@ export class AgentToolExecutorService implements OnModuleInit {
 
   @Inject(AgentStoryboardToolHandler)
   private readonly storyboardHandler!: AgentStoryboardToolHandler;
+
+  @Inject(AgentLibraryToolHandler)
+  private readonly libraryHandler!: AgentLibraryToolHandler;
 
   constructor(
     private readonly loggerService: LoggerService,
@@ -889,6 +896,10 @@ export class AgentToolExecutorService implements OnModuleInit {
     }
     if (isAgentStoryboardTool(toolName)) {
       return this.storyboardHandler.execute(toolName, params, ctx);
+    }
+
+    if (isAgentLibraryTool(toolName)) {
+      return this.libraryHandler.execute(toolName, params, ctx);
     }
     return Object.hasOwn(VISUAL_CODE_ACTION_ALIASES, toolName)
       ? this.dispatchVisualCode(toolName, params, ctx)

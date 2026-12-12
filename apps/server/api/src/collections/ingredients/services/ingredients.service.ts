@@ -1,4 +1,4 @@
-import { HIDDEN_LIBRARY_ASSET_STATUSES } from '@api/collections/ingredients/constants/library-asset-listing.constants';
+import { LIBRARY_ASSET_SORT_ORDER } from '@api/collections/ingredients/constants/library-asset-listing.constants';
 import {
   CreateIngredientDto,
   type IngredientServerCreate,
@@ -21,6 +21,14 @@ import {
 } from '@api/collections/ingredients/utils/ingredient-generation-entry.util';
 import { ingredientPopulationForContext } from '@api/collections/ingredients/utils/ingredient-population.util';
 import { canEditAssetTags } from '@api/collections/ingredients/utils/ingredient-tag-edit-access.util';
+import {
+  buildLibraryAssetWhere,
+  buildTrashStateWhere,
+  type LibraryAssetEditor,
+  type LibraryAssetListParams,
+  partitionEditableAssetIds,
+  type ScopedLibraryAssetIds,
+} from '@api/collections/ingredients/utils/library-asset-listing.util';
 import { AssetGateService } from '@api/collections/organization-settings/services/asset-gate.service';
 import { PersonaReferencesService } from '@api/collections/personas/services/persona-references.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -42,8 +50,8 @@ import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-resu
 import {
   FleetReviewStatus,
   type IngredientCategory,
-  type IngredientOrigin,
   IngredientStatus,
+  LibraryAssetSort,
   LibraryShelf,
   MetadataExtension,
 } from '@genfeedai/contracts';
@@ -242,47 +250,23 @@ export class IngredientsService extends BaseService<
 
   /**
    * One page of an organization's Library assets of a single category, newest
-   * first. Scoped by `organizationId` and `isDeleted: false`, and by `brandId`
-   * when the caller is brand-scoped. Training ingredients and failed, archived
-   * or rejected assets are left out, like the Library list defaults.
+   * first unless `sort` says otherwise. Scoped by `organizationId` and
+   * `isDeleted: false`, and by `brandId` when the caller is brand-scoped;
+   * {@link buildLibraryAssetWhere} holds the rest of the filter.
    */
-  async listLibraryAssets(params: {
-    brandId?: string;
-    characterFilter?: Record<string, unknown>;
-    category: IngredientCategory;
-    limit: number;
-    offset: number;
-    organizationId: string;
-    origin?: IngredientOrigin;
-    shelf?: LibraryShelf;
-    tagFilter?: Record<string, unknown>;
-  }): Promise<IngredientDocument[]> {
+  async listLibraryAssets(
+    params: LibraryAssetListParams,
+  ): Promise<IngredientDocument[]> {
+    const { limit, offset, organizationId, sort, ...filters } = params;
     const rows = await this.prisma.ingredient.findMany({
       include: {
-        metadata: { select: { result: true } },
+        metadata: { select: { description: true, label: true, result: true } },
         ...IngredientFilterUtil.buildLibraryTagsInclude(),
       },
-      orderBy: { createdAt: 'desc' },
-      skip: params.offset,
-      take: params.limit,
-      where: scopedWhere(params.organizationId, {
-        ...(params.brandId ? { brandId: params.brandId } : {}),
-        category: params.category,
-        ...(params.shelf
-          ? {
-              AND: [
-                LibraryShelfUtil.buildShelfFilter(params.shelf),
-                ...(params.tagFilter ? [params.tagFilter] : []),
-              ],
-            }
-          : {
-              status: { notIn: [...HIDDEN_LIBRARY_ASSET_STATUSES] },
-              ...(params.tagFilter ?? {}),
-            }),
-        trainingId: null,
-        ...(params.origin ? { origin: params.origin } : {}),
-        ...(params.characterFilter ?? {}),
-      }),
+      orderBy: LIBRARY_ASSET_SORT_ORDER[sort ?? LibraryAssetSort.NEWEST],
+      skip: offset,
+      take: limit,
+      where: scopedWhere(organizationId, buildLibraryAssetWhere(filters)),
     });
 
     return rows.map((row) => this.normalizeDocument(row));
@@ -455,16 +439,7 @@ export class IngredientsService extends BaseService<
         throw new NotFoundException('Ingredient', id);
       }
 
-      try {
-        await this.moduleRef
-          .get(CacheService, { strict: false })
-          .invalidateByTags(['ingredients']);
-      } catch (error: unknown) {
-        this.logger.warn(
-          `${this.constructorName} could not invalidate the Library list cache`,
-          { error },
-        );
-      }
+      await this.invalidateLibraryListCache();
 
       this.logger.debug(`${this.constructorName} patch success`, { id });
 
@@ -652,7 +627,7 @@ export class IngredientsService extends BaseService<
   async softDeleteOneScoped(params: {
     id: string;
     organizationId: string;
-    editor: { brandId: string; userId: string };
+    editor: LibraryAssetEditor;
   }): Promise<IngredientDocument | null> {
     const { id, organizationId, editor } = params;
 
@@ -692,63 +667,90 @@ export class IngredientsService extends BaseService<
    * asset edit rule selects owned, same-brand, or organization-shared rows;
    * inaccessible, missing, and already-deleted ids are reported as failed.
    */
-  async bulkSoftDeleteScoped(params: {
-    ids: string[];
-    organizationId: string;
-    editor: { brandId: string; userId: string };
-  }): Promise<{ deleted: string[]; failed: string[] }> {
+  async bulkSoftDeleteScoped(
+    params: ScopedLibraryAssetIds,
+  ): Promise<{ deleted: string[]; failed: string[] }> {
+    const { changed, failed } = await this.bulkSetDeletedScoped(params, true);
+    return { deleted: changed, failed };
+  }
+
+  /**
+   * Drop the cached Library lists after a write that bypasses {@link patch},
+   * such as a metadata rename or a bulk trash. A cache outage only logs: the
+   * write itself already succeeded.
+   */
+  async invalidateLibraryListCache(): Promise<void> {
+    try {
+      await this.moduleRef
+        .get(CacheService, { strict: false })
+        .invalidateByTags(['ingredients']);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `${this.constructorName} could not invalidate the Library list cache`,
+        { error },
+      );
+    }
+  }
+
+  /**
+   * Bring trashed assets back, like {@link bulkSoftDeleteScoped}: only trashed
+   * rows whose files the trash purge has not removed qualify, under the same
+   * edit rule. Live, purged, missing and inaccessible ids are reported failed.
+   */
+  async bulkRestoreScoped(
+    params: ScopedLibraryAssetIds,
+  ): Promise<{ failed: string[]; restored: string[] }> {
+    const { changed, failed } = await this.bulkSetDeletedScoped(params, false);
+    return { failed, restored: changed };
+  }
+
+  private async bulkSetDeletedScoped(
+    params: ScopedLibraryAssetIds,
+    isDeleted: boolean,
+  ): Promise<{ changed: string[]; failed: string[] }> {
     const { ids, organizationId, editor } = params;
 
     if (!ids || ids.length === 0) {
-      return { deleted: [], failed: [] };
+      return { changed: [], failed: [] };
     }
 
-    const uniqueIds = [...new Set(ids)];
-
+    const stateWhere = buildTrashStateWhere(isDeleted);
     const permitted = await this.prisma.ingredient.findMany({
       select: { id: true, userId: true, scope: true, brandId: true },
-      where: scopedWhere(organizationId, { id: { in: uniqueIds } }),
+      where: scopedWhere(organizationId, {
+        id: { in: [...new Set(ids)] },
+        ...stateWhere,
+      }),
     });
 
-    const permittedIds = new Set(
-      permitted
-        .filter((row) =>
-          canEditAssetTags(row, {
-            brandId: editor.brandId,
-            userIds: [editor.userId],
-          }),
-        )
-        .map((row) => row.id),
+    const { changed, failed, permittedIds } = partitionEditableAssetIds(
+      ids,
+      permitted,
+      editor,
     );
-
-    const deleted: string[] = [];
-    const failed: string[] = [];
-    for (const id of ids) {
-      if (permittedIds.has(id)) {
-        deleted.push(id);
-      } else {
-        failed.push(id);
-      }
-    }
 
     if (permittedIds.size > 0) {
       // The scope predicate is repeated on the write, not just the read: it
       // closes the window between the two queries and keeps the tenant guard
       // visible at the mutation site.
       await this.prisma.ingredient.updateMany({
-        data: { isDeleted: true },
-        where: scopedWhere(organizationId, { id: { in: [...permittedIds] } }),
+        data: { isDeleted },
+        where: scopedWhere(organizationId, {
+          id: { in: [...permittedIds] },
+          ...stateWhere,
+        }),
       });
       await this.resyncCharacterReferences(organizationId, [...permittedIds]);
     }
 
-    this.logger.debug(`${this.constructorName} bulkSoftDeleteScoped success`, {
-      deleted: deleted.length,
+    this.logger.debug(`${this.constructorName} bulkSetDeletedScoped success`, {
+      changed: changed.length,
       failed: failed.length,
+      isDeleted,
       requested: ids.length,
     });
 
-    return { deleted, failed };
+    return { changed, failed };
   }
 
   /**

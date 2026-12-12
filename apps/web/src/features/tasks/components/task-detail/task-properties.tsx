@@ -94,7 +94,8 @@ export default function TaskProperties({
         >
           <SelectTrigger
             aria-label={translate('assigneeSelect')}
-            className="h-8 w-auto gap-2 border-0 bg-transparent px-1.5 shadow-none hover:bg-hover"
+            variant="ghost"
+            className="w-auto px-1.5"
           >
             <SelectValue placeholder={translate('unassigned')}>
               {() => {

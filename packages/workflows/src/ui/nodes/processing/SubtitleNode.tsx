@@ -8,7 +8,7 @@ import type {
 } from '@genfeedai/contracts/types';
 import { NodeStatusEnum } from '@genfeedai/contracts/types';
 import { Button } from '@genfeedai/ui/primitives/button';
-import { Input } from '@genfeedai/ui/primitives/input';
+import { ColorInput } from '@genfeedai/ui/primitives/color-input';
 import { Label } from '@genfeedai/ui/primitives/label';
 import {
   Select,
@@ -102,7 +102,7 @@ function SubtitleNodeComponent(props: NodeProps) {
           <Select value={nodeData.style} onValueChange={handleStyleChange}>
             <SelectTrigger
               id={`subtitle-style-${id}`}
-              className="nodrag h-8 w-full"
+              className="nodrag w-full"
             >
               <SelectValue />
             </SelectTrigger>
@@ -130,7 +130,7 @@ function SubtitleNodeComponent(props: NodeProps) {
           >
             <SelectTrigger
               id={`subtitle-position-${id}`}
-              className="nodrag h-8 w-full"
+              className="nodrag w-full"
             >
               <SelectValue />
             </SelectTrigger>
@@ -170,13 +170,12 @@ function SubtitleNodeComponent(props: NodeProps) {
           >
             Color
           </Label>
-          <Input
+          <ColorInput
             aria-label="Subtitle color"
             id={`subtitle-color-${id}`}
-            type="color"
             value={nodeData.fontColor}
             onChange={handleFontColorChange}
-            className="size-8 rounded border border-border cursor-pointer"
+            className="w-8"
           />
           <span className="text-xs text-muted-foreground">
             {nodeData.fontColor}

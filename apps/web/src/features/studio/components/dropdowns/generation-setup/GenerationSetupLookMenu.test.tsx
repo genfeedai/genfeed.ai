@@ -77,7 +77,12 @@ describe('GenerationSetupLookMenu', () => {
       key: 'ArrowRight',
     });
 
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'pop' } });
+    const search = screen.getByRole('textbox');
+    // The bare field has no border of its own, so its row shows the focus.
+    expect(search.parentElement).toHaveClass(
+      'focus-within:border-foreground/50',
+    );
+    fireEvent.change(search, { target: { value: 'pop' } });
     expect(screen.queryByRole('menuitem', { name: 'Noir' })).toBeNull();
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Pop art' }));

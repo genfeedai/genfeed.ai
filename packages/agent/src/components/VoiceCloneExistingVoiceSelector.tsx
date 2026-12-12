@@ -40,7 +40,7 @@ export function VoiceCloneExistingVoiceSelector({
         onValueChange={onValueChange}
         disabled={status === 'uploading' || status === 'cloning'}
       >
-        <SelectTrigger className="w-full text-xs">
+        <SelectTrigger size="sm" className="w-full">
           <SelectValue placeholder="Select a cloned voice" />
         </SelectTrigger>
         <SelectContent>

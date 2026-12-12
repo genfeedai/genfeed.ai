@@ -75,7 +75,7 @@ export function CommandPaletteView({
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder={placeholder}
-            className="h-12 text-lg"
+            size="lg"
           />
         </div>
 

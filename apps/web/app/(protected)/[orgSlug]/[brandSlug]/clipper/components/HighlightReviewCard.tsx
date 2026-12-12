@@ -165,7 +165,7 @@ export default function HighlightReviewCard({
           <Input
             value={highlight.title}
             onChange={(e) => onTitleEdit(e.target.value)}
-            className="w-full bg-transparent text-sm font-medium text-foreground outline-none placeholder-muted-foreground focus:border-b focus:border-primary"
+            className="w-full font-medium"
           />
 
           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -188,7 +188,8 @@ export default function HighlightReviewCard({
         value={highlight.script ?? highlight.summary}
         onChange={(e) => onScriptEdit(e.target.value)}
         rows={3}
-        className="w-full resize-none text-xs"
+        size="sm"
+        className="resize-none"
         placeholder={translate('editTheScriptOrCaption')}
       />
 
@@ -202,7 +203,7 @@ export default function HighlightReviewCard({
               dispatch({ type: 'SET_PLATFORM', platform: v })
             }
           >
-            <SelectTrigger className="h-7 w-auto px-2 py-1 text-2xs">
+            <SelectTrigger size="sm" className="w-auto">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -219,7 +220,7 @@ export default function HighlightReviewCard({
             value={tone}
             onValueChange={(v) => dispatch({ type: 'SET_TONE', tone: v })}
           >
-            <SelectTrigger className="h-7 w-auto px-2 py-1 text-2xs">
+            <SelectTrigger size="sm" className="w-auto">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

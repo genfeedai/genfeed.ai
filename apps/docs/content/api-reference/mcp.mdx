@@ -622,7 +622,7 @@ listed.
 | `save_post` | `post`, `article`, `article_update`, `campaign`, `track_link` |
 | `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `remove_post`, `remove_asset`, `move_assets` |
 | `check_channel` | `capabilities`, `validate`, `readiness`, `music`, `connection_status`, `linkedin_connection` |
-| `upload_media` | `request`, `complete`, `make_character` |
+| `upload_media` | `request`, `complete`, `make_character`; organize the Library: `rename`, `move`, `tag`, `trash`, `restore`, `folders`, `new_folder`, `rename_folder`, `delete_folder` |
 | `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok and Instagram videos that beat their creator's typical post) |
 | `get_ads` | Meta, Google and TikTok accounts, campaigns, insights, top performers, research |
 | `get_knowledge`, `manage_knowledge` | read and search; capture, assign purpose, archive, retry |
@@ -779,6 +779,35 @@ a completed image in that brand's Library, such as a character sheet or a photo.
 the name used to mention the character: 2 to 32 lowercase letters, digits, hyphens or
 underscores. The action is free and saves the character at once. Read it back with
 `get_assets` and `type: character`.
+
+## Organizing the Library
+
+`upload_media` also files and cleans up Library assets. Each asset action takes at
+most 50 ids per call and only changes assets you could edit in the app: your own,
+the organization's shared assets, and assets of the brand you are working in. Ids
+from another organization or brand are listed as `failed` and left alone.
+
+| Action | Input | Runs |
+| --- | --- | --- |
+| `rename` | `{ assets: [{ assetId, label, description? }] }` | at once |
+| `move` | `{ assetIds, folderId }`; `folderId: null` takes assets out of their folder | at once |
+| `tag` | `{ assetIds, addTagIds?, removeTagIds? }` | at once |
+| `restore` | `{ assetIds }`: brings trashed assets back | at once |
+| `trash` | `{ assetIds }`: moves assets to the Library trash | after [approval](#approvals) |
+| `folders` | `{ parentId? }`; `parentId: null` lists top-level folders | read-only |
+| `new_folder` | `{ name, description?, parentId? }` | at once |
+| `rename_folder` | `{ folderId, name }` | at once |
+| `delete_folder` | `{ folderId }`: removes the folder; its assets stay in the Library | after [approval](#approvals) |
+
+Folders follow the app: you see the organization's shared folders and those of
+your current brand. A new top-level folder belongs to your current brand; a
+subfolder takes its parent's. A brand folder only takes that brand's assets.
+
+Read the result back with `get_assets`: `folderId` lists one folder (`null` for
+assets in no folder), `q` matches asset names, and `sort` orders the list by
+`newest` (default), `oldest`, `updated` or `name`. To take an asset off every
+post at once, use `control_release(action=remove_asset)`; to move assets to
+another brand, use `control_release(action=move_assets)`.
 
 ## Interactive content cards
 

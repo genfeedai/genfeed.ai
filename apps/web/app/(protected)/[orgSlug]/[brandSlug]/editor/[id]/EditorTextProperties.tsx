@@ -63,7 +63,7 @@ function EditorTextProperties({
           value={overlay.text}
           onChange={(e) => onUpdateTextOverlay({ text: e.target.value })}
           isDisabled={isReadOnly}
-          className="w-full bg-background border border-border rounded px-2 py-1 text-sm resize-none"
+          className="px-2 py-1 resize-none"
           rows={2}
         />
       </div>

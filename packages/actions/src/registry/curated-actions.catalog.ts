@@ -68,8 +68,9 @@ export interface CuratedActionCatalogEntry {
   mcpCardKind?: ToolMcpCardKind;
   /**
    * Posting, media generation, deletion or a move to another brand. Posting and
-   * generation always wait for a reviewer on MCP; a removal or a relocation is
-   * confirmed in the conversation.
+   * generation always wait for a reviewer on MCP. A relocation is confirmed in
+   * the conversation; a removal is too when it is also `isMcpAgentConfirmed`,
+   * and otherwise waits for a reviewer.
    */
   mcpApproval?: 'generation' | 'posting' | 'relocation' | 'removal';
   /** MCP callers must pass `brandId` (#5786). */
@@ -383,6 +384,14 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'workflows',
   },
   {
+    annotationHint: 'non-destructive-write',
+    category: 'content',
+    mutationPolicy: 'direct',
+    name: 'create_library_folder',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'content',
+  },
+  {
     category: 'other',
     mutationPolicy: 'direct',
     name: 'create_livestream_bot',
@@ -475,6 +484,15 @@ export const CURATED_ACTION_CATALOG = [
     mutationPolicy: 'approval-required',
     name: 'delete_asset',
     surfaces: ['mcp'],
+    toolset: 'content',
+  },
+  {
+    annotationHint: 'destructive',
+    category: 'content',
+    mcpApproval: 'removal',
+    mutationPolicy: 'approval-required',
+    name: 'delete_library_folder',
+    surfaces: ['agent', 'mcp'],
     toolset: 'content',
   },
   {
@@ -1052,6 +1070,12 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'knowledge',
   },
   {
+    category: 'content',
+    name: 'get_library_folders',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'content',
+  },
+  {
     category: 'analytics',
     claudeAccess: 'agent',
     name: 'get_linkedin_analytics',
@@ -1548,6 +1572,14 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'social-inbox',
   },
   {
+    annotationHint: 'non-destructive-write',
+    category: 'content',
+    mutationPolicy: 'direct',
+    name: 'move_assets_to_folder',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'content',
+  },
+  {
     // Drops tag links and folder placement the target cannot see, so it is
     // announced as destructive even though the asset itself survives.
     annotationHint: 'destructive',
@@ -1743,6 +1775,13 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'social-inbox',
   },
   {
+    category: 'content',
+    mutationPolicy: 'direct',
+    name: 'rename_assets',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'content',
+  },
+  {
     actionClass: 'brand-context',
     category: 'onboarding',
     mutationPolicy: 'approval-required',
@@ -1750,6 +1789,13 @@ export const CURATED_ACTION_CATALOG = [
     surfaces: ['agent'],
     toolset: 'onboarding',
     uiActionType: 'brand_identity_confirmation_card',
+  },
+  {
+    category: 'content',
+    mutationPolicy: 'direct',
+    name: 'rename_library_folder',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'content',
   },
   {
     actionClass: 'credit-spending',
@@ -1831,6 +1877,14 @@ export const CURATED_ACTION_CATALOG = [
     name: 'resolve_handle',
     surfaces: ['agent'],
     toolset: 'onboarding',
+  },
+  {
+    annotationHint: 'non-destructive-write',
+    category: 'content',
+    mutationPolicy: 'direct',
+    name: 'restore_assets',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'content',
   },
   {
     category: 'other',
@@ -2211,6 +2265,14 @@ export const CURATED_ACTION_CATALOG = [
     uiActionType: 'next_steps_card',
   },
   {
+    annotationHint: 'non-destructive-write',
+    category: 'content',
+    mutationPolicy: 'direct',
+    name: 'tag_assets',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'content',
+  },
+  {
     category: 'social',
     mutationPolicy: 'direct',
     name: 'tag_social_conversation',
@@ -2243,6 +2305,15 @@ export const CURATED_ACTION_CATALOG = [
     surfaces: ['agent', 'mcp'],
     toolset: 'generation',
     uiActionType: 'image_transform_card',
+  },
+  {
+    annotationHint: 'destructive',
+    category: 'content',
+    mcpApproval: 'removal',
+    mutationPolicy: 'approval-required',
+    name: 'trash_assets',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'content',
   },
   {
     category: 'content',
