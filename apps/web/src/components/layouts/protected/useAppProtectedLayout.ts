@@ -137,23 +137,25 @@ export function useAppProtectedLayout(
   const isUniversalWorkspaceShell =
     Boolean(workspaceShellRoute) && !isAdminRoute;
 
-  const currentApp: AppContext = studioApp
-    ? studioApp
-    : isLibraryRoute
-      ? 'library'
-      : isDiscoveryRoute
-        ? 'discovery'
-        : isPublishingRoute
-          ? 'publishing'
-          : isAutomationRoute
-            ? 'automation'
-            : isAnalyticsRoute
-              ? 'analytics'
-              : isMessagesRoute
-                ? 'messages'
-                : isAgentRoute
-                  ? 'agent'
-                  : 'workspace';
+  const currentApp: AppContext = pathname?.startsWith('/newsletter')
+    ? 'newsletter'
+    : studioApp
+      ? studioApp
+      : isLibraryRoute
+        ? 'library'
+        : isDiscoveryRoute
+          ? 'discovery'
+          : isPublishingRoute
+            ? 'publishing'
+            : isAutomationRoute
+              ? 'automation'
+              : isAnalyticsRoute
+                ? 'analytics'
+                : isMessagesRoute
+                  ? 'messages'
+                  : isAgentRoute
+                    ? 'agent'
+                    : 'workspace';
 
   const shouldInitAgentApiService =
     isConversationRoute || isUniversalWorkspaceShell;

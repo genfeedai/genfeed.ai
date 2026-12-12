@@ -1054,6 +1054,9 @@
     "messages": "Mensajes",
     "workspace": "Espacio de trabajo",
     "connectors": "Conectores",
+    "issues": "Ediciones",
+    "write": "Escribir",
+    "subscribers": "Suscriptores",
     "forYou": "Para ti"
   },
   "appRail": {
@@ -1252,7 +1255,11 @@
     },
     "libraryBadge": "{count, plural, one {# resultado nuevo en la biblioteca} other {# resultados nuevos en la biblioteca}}",
     "onboardingLocked": "Se abre cuando termines el onboarding.",
-    "onboardingLockedLink": "{label} se abre cuando termines el onboarding."
+    "onboardingLockedLink": "{label} se abre cuando termines el onboarding.",
+    "newsletter": {
+      "label": "Newsletter",
+      "description": "Escribe ediciones, gestiona suscriptores y mide la entrega de correo."
+    }
   },
   "apps": {
     "title": "Aplicaciones",
@@ -1339,6 +1346,13 @@
         "highlightOne": "Explora e instala flujos de trabajo listos para usar",
         "highlightTwo": "Ejecuta según un calendario",
         "highlightThree": "Combina pasos de generación y publicación"
+      },
+      "newsletter": {
+        "description": "Escribe ediciones, gestiona suscriptores y mide la entrega de correo.",
+        "summary": "Escribe y guarda ediciones, gestiona los suscriptores de tu marca y revisa las ediciones aprobadas antes de enviarlas. Consulta entregas, clics y aperturas estimadas en un solo lugar.",
+        "highlightOne": "Escribe, guarda y vuelve a abrir ediciones",
+        "highlightTwo": "Gestiona suscriptores y ajustes del remitente",
+        "highlightThree": "Programa envíos y mide las entregas"
       }
     },
     "noMatches": "Ninguna aplicación coincide con tu búsqueda.",

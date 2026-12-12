@@ -10,6 +10,7 @@ export type NativeSecondaryAppId =
   | 'clipper'
   | 'editor'
   | 'automation'
-  | 'messages';
+  | 'messages'
+  | 'newsletter';
 
 export type NativeAppContextualEntry = 'edit' | 'clip';

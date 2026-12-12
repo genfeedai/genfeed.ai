@@ -1054,6 +1054,9 @@
     "messages": "Messages",
     "workspace": "Espace de travail",
     "connectors": "Connecteurs",
+    "issues": "Éditions",
+    "write": "Écrire",
+    "subscribers": "Abonnés",
     "forYou": "Pour vous"
   },
   "appRail": {
@@ -1252,7 +1255,11 @@
     },
     "libraryBadge": "{count, plural, one {# nouveau résultat dans la bibliothèque} other {# nouveaux résultats dans la bibliothèque}}",
     "onboardingLocked": "S'ouvre une fois l'onboarding terminé.",
-    "onboardingLockedLink": "{label} s'ouvre une fois l'onboarding terminé."
+    "onboardingLockedLink": "{label} s'ouvre une fois l'onboarding terminé.",
+    "newsletter": {
+      "label": "Newsletter",
+      "description": "Rédigez des éditions, gérez les abonnés et suivez la distribution des e-mails."
+    }
   },
   "apps": {
     "title": "Applications",
@@ -1339,6 +1346,13 @@
         "highlightOne": "Parcourez et installez des workflows prêts à l’emploi",
         "highlightTwo": "Exécutez selon un calendrier",
         "highlightThree": "Combinez étapes de génération et de publication"
+      },
+      "newsletter": {
+        "description": "Rédigez des éditions, gérez les abonnés et suivez la distribution des e-mails.",
+        "summary": "Rédigez et enregistrez des éditions, gérez les abonnés de votre marque et prévisualisez les éditions approuvées avant l’envoi. Suivez les livraisons, les clics et les ouvertures estimées au même endroit.",
+        "highlightOne": "Rédigez, enregistrez et rouvrez des éditions",
+        "highlightTwo": "Gérez les abonnés et les paramètres d’expédition",
+        "highlightThree": "Programmez les envois et mesurez les livraisons"
       }
     },
     "noMatches": "Aucune application ne correspond à votre recherche.",

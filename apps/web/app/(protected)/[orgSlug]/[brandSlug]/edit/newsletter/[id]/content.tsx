@@ -53,7 +53,7 @@ export default function NewsletterEditorContent({
         <PostDetailUnavailable
           description={translate('newsletterMissingDescription')}
           kind="not-found"
-          postsListHref={href(APP_ROUTES.PUBLISHING.POSTS)}
+          postsListHref={href(APP_ROUTES.NEWSLETTER.ISSUES)}
           title={translate('newsletterMissingTitle')}
         />
       </div>

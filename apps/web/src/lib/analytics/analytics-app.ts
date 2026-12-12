@@ -17,6 +17,7 @@ export const ANALYTICS_APP_PATH_ROOTS: readonly AppRailPathRoots[] = [
   { activePathRoots: ['/publishing'], id: 'publishing' },
   { activePathRoots: ['/analytics'], id: 'analytics' },
   { activePathRoots: [APP_ROUTES.STUDIO.PLAYGROUND], id: 'playground' },
+  { activePathRoots: [APP_ROUTES.NEWSLETTER.ROOT], id: 'newsletter' },
   { activePathRoots: [APP_ROUTES.STUDIO.STORYBOARD], id: 'storyboard' },
   { activePathRoots: [APP_ROUTES.STUDIO.TURBO], id: 'turbo' },
   { activePathRoots: [APP_ROUTES.STUDIO.MOTION], id: 'motion' },

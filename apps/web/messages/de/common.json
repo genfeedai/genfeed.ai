@@ -1054,6 +1054,9 @@
     "messages": "Nachrichten",
     "workspace": "Arbeitsbereich",
     "connectors": "Konnektoren",
+    "issues": "Ausgaben",
+    "write": "Schreiben",
+    "subscribers": "Abonnenten",
     "forYou": "Für dich"
   },
   "appRail": {
@@ -1252,7 +1255,11 @@
     },
     "libraryBadge": "{count, plural, one {# neues Ergebnis in der Bibliothek} other {# neue Ergebnisse in der Bibliothek}}",
     "onboardingLocked": "Öffnet sich, sobald das Onboarding abgeschlossen ist.",
-    "onboardingLockedLink": "{label} öffnet sich, sobald das Onboarding abgeschlossen ist."
+    "onboardingLockedLink": "{label} öffnet sich, sobald das Onboarding abgeschlossen ist.",
+    "newsletter": {
+      "label": "Newsletter",
+      "description": "Ausgaben schreiben, Abonnenten verwalten und E-Mail-Zustellung verfolgen."
+    }
   },
   "apps": {
     "title": "Apps",
@@ -1339,6 +1346,13 @@
         "highlightOne": "Fertige Workflows durchsuchen und installieren",
         "highlightTwo": "Nach Zeitplan ausführen",
         "highlightThree": "Erzeugungs- und Veröffentlichungsschritte kombinieren"
+      },
+      "newsletter": {
+        "description": "Ausgaben schreiben, Abonnenten verwalten und E-Mail-Zustellung verfolgen.",
+        "summary": "Schreibe und speichere Ausgaben, verwalte die Abonnenten deiner Marke und versende freigegebene Ausgaben nach einer Vorschau. Verfolge Zustellungen, Klicks und geschätzte Öffnungen an einem Ort.",
+        "highlightOne": "Newsletter-Ausgaben schreiben, speichern und wieder öffnen",
+        "highlightTwo": "Abonnenten und Absendereinstellungen verwalten",
+        "highlightThree": "Versand planen und Zustellungen messen"
       }
     },
     "noMatches": "Keine App passt zu Ihrer Suche.",

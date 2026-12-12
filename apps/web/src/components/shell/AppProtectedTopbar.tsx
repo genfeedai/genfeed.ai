@@ -37,6 +37,7 @@ const TOPBAR_BREADCRUMB_ROOT_LABELS: Record<
   library: APP_DISPLAY_LABELS.library,
   messages: APP_DISPLAY_LABELS.messages,
   motion: APP_DISPLAY_LABELS.motion,
+  newsletter: APP_DISPLAY_LABELS.newsletter,
   playground: APP_DISPLAY_LABELS.playground,
   publishing: APP_DISPLAY_LABELS.publishing,
   discovery: APP_DISPLAY_LABELS.discovery,

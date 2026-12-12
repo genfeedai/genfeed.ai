@@ -8,6 +8,7 @@ import { SIDEBAR_DEFAULT_WIDTH } from '@/components/layouts/app/app-layout.utils
 import SidebarSearchTrigger from '@/components/menus/sidebar-search-trigger/SidebarSearchTrigger';
 import AppSidebar from '@/components/shell/menus/AppSidebar';
 import { translateMenuLabel } from '@/config/menu-labels';
+import { NEWSLETTER_MENU_ITEMS } from '@/config/newsletter-menu-items.config';
 import type { SettingsScope } from '@/config/settings-menu-items.config';
 import type {
   MenuSharedProps,
@@ -123,6 +124,15 @@ export default function AppProtectedLayoutSidebar({
 
   const surface = (
     [
+      {
+        active: currentApp === 'newsletter',
+        currentApp,
+        items: NEWSLETTER_MENU_ITEMS.map((item) => ({
+          ...item,
+          label: translateMenuLabel(item.label, translateMenu),
+        })),
+        sectionLabel: APP_DISPLAY_LABELS.newsletter,
+      },
       {
         active: isLibraryRoute,
         currentApp,

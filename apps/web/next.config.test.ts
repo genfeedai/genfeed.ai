@@ -25,6 +25,34 @@ const GUARDED_ORG_SLUG = ':orgSlug((?!(?:v1|admin)(?:/|$))[^/]+)';
 
 describe('app next.config', () => {
   it.each([
+    [
+      '/acme/brand/publishing/newsletter?status=active&page=2',
+      '/acme/brand/newsletter/subscribers?status=active&page=2',
+    ],
+    [
+      '/acme/brand/publishing/newsletter/settings?tab=sender',
+      '/acme/brand/newsletter/settings?tab=sender',
+    ],
+    [
+      '/acme/brand/analytics/newsletter?from=2026-12-01',
+      '/acme/brand/newsletter/analytics?from=2026-12-01',
+    ],
+    [
+      '/acme/brand/edit/newsletter/n1?source=desk',
+      '/acme/brand/newsletter/issues/n1?source=desk',
+    ],
+  ])('preserves newsletter deep links %s', async (source, destination) => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: `https://example.com${source}`,
+      nextConfig: { redirects: config.redirects },
+    });
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe(
+      `https://example.com${destination}`,
+    );
+  });
+
+  it.each([
     { bundle: '', cloud: '1', name: 'hosted web' },
     { bundle: '', cloud: '', name: 'self-hosted web' },
     { bundle: '1', cloud: '', name: 'packaged desktop' },
@@ -68,7 +96,6 @@ describe('app next.config', () => {
 
   it.each([
     '/acme/brand/edit/article/a1',
-    '/acme/brand/edit/newsletter/n1',
     '/acme/brand/overview/activities',
     '/acme/~/agent/onboarding',
     '/acme/brand/agent/onboarding/thread-1',
