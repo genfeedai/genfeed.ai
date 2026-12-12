@@ -5,10 +5,12 @@ import {
   type PageControlUndoOutcome,
   undoPageControlChanges,
 } from '@genfeedai/agent/utils/page-controls.bridge';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, CardGap, CardVariant } from '@genfeedai/contracts';
 import type { AgentPageControlChangeStep } from '@genfeedai/contracts/interfaces';
+import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SlidersHorizontal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
@@ -122,7 +124,7 @@ export function PageControlChangeCard({
   }
 
   return (
-    <div className="my-2 border border-border bg-background p-4">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="mb-3 flex items-center gap-2">
         <SlidersHorizontal className="size-5 text-muted-foreground" />
         <h3 className="text-sm font-semibold">{action.title}</h3>
@@ -147,26 +149,24 @@ export function PageControlChangeCard({
                 {describeStep(step, translate)}
               </span>
               {outcome ? (
-                <span
-                  className={
-                    outcome.status === 'refused'
-                      ? 'text-xs text-destructive'
-                      : 'text-xs text-muted-foreground'
-                  }
+                <InlineMessage
+                  as="span"
+                  role="none"
+                  size="xs"
+                  tone={outcome.status === 'refused' ? 'error' : 'muted'}
                 >
                   {describeOutcome(outcome, translate)}
-                </span>
+                </InlineMessage>
               ) : null}
               {undo ? (
-                <span
-                  className={
-                    undo.status === 'kept'
-                      ? 'text-xs text-destructive'
-                      : 'text-xs text-muted-foreground'
-                  }
+                <InlineMessage
+                  as="span"
+                  role="none"
+                  size="xs"
+                  tone={undo.status === 'kept' ? 'error' : 'muted'}
                 >
                   {describeUndo(undo, translate)}
-                </span>
+                </InlineMessage>
               ) : null}
             </li>
           );
@@ -201,6 +201,6 @@ export function PageControlChangeCard({
           {outcomes ? translate('retry') : translate('apply')}
         </Button>
       )}
-    </div>
+    </Card>
   );
 }

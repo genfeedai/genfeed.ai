@@ -3,7 +3,12 @@
 import { clearClientProtectedBootstrapCache } from '@genfeedai/contexts/providers/protected-bootstrap/client-protected-bootstrap';
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import type { IOrganizationSetting } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
@@ -11,7 +16,13 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
+import Card from '@ui/card/Card';
+import {
+  Alert,
+  AlertActions,
+  AlertDescription,
+  AlertTitle,
+} from '@ui/primitives/alert';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import {
@@ -432,9 +443,12 @@ export function ModalOrganizationScopeProvider({
                 data-testid="multi-org-confirm-list"
               >
                 {pendingWrite.organizations.map((organization) => (
-                  <li
-                    className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm"
+                  <Card
+                    as="li"
+                    bodyClassName="flex-row items-center gap-2 text-sm"
                     key={organization.id}
+                    padding={CardPadding.SM}
+                    variant={CardVariant.BORDERED}
                   >
                     <BrandAvatar
                       alt={organization.label}
@@ -445,7 +459,7 @@ export function ModalOrganizationScopeProvider({
                     <span className="truncate font-medium">
                       {organization.label}
                     </span>
-                  </li>
+                  </Card>
                 ))}
               </ul>
             </DialogBody>
@@ -524,15 +538,15 @@ export function MultiOrgScopeBanner(): ReactElement | null {
                 </li>
               ))}
             </ul>
-            <div className="mt-2">
-              <Button
-                label={translate('dismissFailures')}
-                onClick={scope.clearWriteFailures}
-                size={ButtonSize.XS}
-                variant={ButtonVariant.SECONDARY}
-              />
-            </div>
           </AlertDescription>
+          <AlertActions>
+            <Button
+              label={translate('dismissFailures')}
+              onClick={scope.clearWriteFailures}
+              size={ButtonSize.XS}
+              variant={ButtonVariant.SECONDARY}
+            />
+          </AlertActions>
         </Alert>
       ) : null}
       {hasReadFailures ? (

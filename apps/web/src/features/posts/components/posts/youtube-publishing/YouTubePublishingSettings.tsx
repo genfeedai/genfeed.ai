@@ -22,6 +22,7 @@ import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import FormControl from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { SelectField } from '@ui/primitives/select';
 import Image from 'next/image';
@@ -298,11 +299,7 @@ export default function YouTubePublishingSettings({
       {isEmbedded ? null : (
         <h3 className="text-sm font-semibold">{translate('title')}</h3>
       )}
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
       <FormControl label={translate('privacy')}>
         <SelectField
           name="youtubePrivacy"
@@ -401,9 +398,7 @@ export default function YouTubePublishingSettings({
         </p>
       )}
       {coverError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {coverError}
-        </p>
+        <InlineMessage tone="error">{coverError}</InlineMessage>
       ) : null}
       {cover ? (
         <div className="space-y-2">

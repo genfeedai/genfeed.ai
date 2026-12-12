@@ -379,7 +379,7 @@ export default function BusinessDashboard() {
 
           {/* Comparison Cards */}
           <div>
-            <h2 className="mb-4 text-xl font-semibold tracking-[-0.02em] text-foreground">
+            <h2 className="mb-4 text-xl font-semibold tracking-tight text-foreground">
               {translate('comparisons')}
             </h2>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -418,7 +418,7 @@ export default function BusinessDashboard() {
 
           {/* Projections */}
           <div>
-            <h2 className="mb-4 text-xl font-semibold tracking-[-0.02em] text-foreground">
+            <h2 className="mb-4 text-xl font-semibold tracking-tight text-foreground">
               {translate('projections')}
             </h2>
             <ProjectionCard projections={data.projections} />
@@ -426,7 +426,7 @@ export default function BusinessDashboard() {
 
           {/* Leader Tables */}
           <div>
-            <h2 className="mb-4 text-xl font-semibold tracking-[-0.02em] text-foreground">
+            <h2 className="mb-4 text-xl font-semibold tracking-tight text-foreground">
               {translate('topOrganizations')}
             </h2>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

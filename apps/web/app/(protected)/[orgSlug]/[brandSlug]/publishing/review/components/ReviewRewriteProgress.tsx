@@ -8,6 +8,7 @@ import {
 } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Progress } from '@ui/primitives/progress';
 import { Sparkles, Square } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -35,10 +36,10 @@ export default function ReviewRewriteProgress({
       variant={CardVariant.DEFAULT}
     >
       <div className="flex flex-row flex-wrap items-center justify-between gap-2">
-        <p
-          aria-live="polite"
-          className="flex items-center gap-1.5 text-xs text-foreground/70"
-          role="status"
+        <InlineMessage
+          className="flex items-center gap-1.5"
+          size="xs"
+          tone="muted"
         >
           <Sparkles className="size-3.5" />
           {isCancelling
@@ -46,7 +47,7 @@ export default function ReviewRewriteProgress({
             : isQueued
               ? translate('queued')
               : translate('progressCount', { handled, total })}
-        </p>
+        </InlineMessage>
         <Button
           isDisabled={isCancelling}
           onClick={onCancel}

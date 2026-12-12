@@ -9,6 +9,7 @@ import type {
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Textarea } from '@ui/primitives/textarea';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -107,9 +108,9 @@ export default function StoryboardCharacterReplace({
         </p>
       ) : null}
       {lifecycle.hasSubmitFailed ? (
-        <p className="text-xs text-destructive">
+        <InlineMessage size="xs" tone="error">
           {translate('replaceCharacterFailed')}
-        </p>
+        </InlineMessage>
       ) : null}
       <div
         className="grid gap-2"
@@ -126,9 +127,9 @@ export default function StoryboardCharacterReplace({
           <p>{translate('replaceCharacterLoadingHistory')}</p>
         ) : null}
         {lifecycle.hasReadFailed ? (
-          <p className="text-xs text-destructive">
+          <InlineMessage size="xs" tone="error">
             {translate('replaceCharacterReadFailed')}
-          </p>
+          </InlineMessage>
         ) : null}
         {!isReading && !collection.operations.length && !fallback ? (
           <p>{translate('replaceCharacterEmptyHistory')}</p>

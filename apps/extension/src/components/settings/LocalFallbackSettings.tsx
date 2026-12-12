@@ -5,6 +5,7 @@ import {
   NATIVE_HOST_PROVIDER_LABELS,
 } from '@genfeedai/contracts/constants';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Label } from '@ui/primitives/label';
 import {
   Select,
@@ -119,16 +120,16 @@ export function LocalFallbackSettings(): ReactElement {
       </div>
 
       {detection.status === 'checking' ? (
-        <p role="status" className="text-2xs text-muted-foreground">
+        <InlineMessage size="xs" tone="muted">
           Checking this computer…
-        </p>
+        </InlineMessage>
       ) : null}
 
       {detection.status === 'failed' ? (
         <div className="space-y-2">
-          <p role="alert" className="text-xs text-destructive">
+          <InlineMessage size="xs" tone="error">
             {detection.message}
-          </p>
+          </InlineMessage>
           <Button
             type="button"
             size={ButtonSize.SM}
@@ -151,13 +152,13 @@ export function LocalFallbackSettings(): ReactElement {
       ) : null}
 
       {isChosenMissing ? (
-        <p role="alert" className="text-xs text-destructive">
+        <InlineMessage size="xs" tone="error">
           {providerId
             ? NATIVE_HOST_PROVIDER_LABELS[providerId]
             : 'The provider'}{' '}
           was not found on this computer. Fallback will fail until it is
           available.
-        </p>
+        </InlineMessage>
       ) : null}
 
       {detection.status === 'ready' ? (

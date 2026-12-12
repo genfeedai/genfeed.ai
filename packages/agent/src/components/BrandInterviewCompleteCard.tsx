@@ -1,4 +1,6 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
+import { CardGap, CardTone, CardVariant } from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { CircleCheck } from 'lucide-react';
 import type { ReactElement } from 'react';
@@ -15,7 +17,12 @@ export function BrandInterviewCompleteCard({
     typeof data.completenessScore === 'number' ? data.completenessScore : null;
 
   return (
-    <div className="my-2 border border-success/20 bg-background p-4">
+    <Card
+      className="my-2"
+      gap={CardGap.NONE}
+      tone={CardTone.SUCCESS}
+      variant={CardVariant.BORDERED}
+    >
       <div className="mb-2 flex items-center gap-2">
         <CircleCheck className="size-5 text-success" />
         <h3 className="text-sm font-semibold text-foreground">
@@ -35,6 +42,6 @@ export function BrandInterviewCompleteCard({
           <AlertDescription>{completenessScore}%</AlertDescription>
         </Alert>
       ) : null}
-    </div>
+    </Card>
   );
 }

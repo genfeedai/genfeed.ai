@@ -18,6 +18,7 @@ import {
   AlertTitle,
 } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Slider } from '@ui/primitives/slider';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
@@ -258,9 +259,9 @@ function PublishingCapsForm() {
         </Alert>
       ) : null}
       {isSaving ? (
-        <p role="status" className="text-xs text-muted-foreground">
+        <InlineMessage size="xs" tone="muted">
           {translate('saving')}
-        </p>
+        </InlineMessage>
       ) : null}
     </SettingsSection>
   );

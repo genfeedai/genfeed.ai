@@ -1,7 +1,5 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
-import { Button } from '@ui/primitives/button';
 import {
   Dialog,
   DialogBody,
@@ -9,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { useTranslations } from 'next-intl';
 
 export type TikTokDeliveryChoice = 'inbox' | 'direct';
@@ -36,31 +35,29 @@ export default function TikTokDeliveryDialog({
         <DialogHeader>
           <DialogTitle>{translate('title')}</DialogTitle>
         </DialogHeader>
-        <DialogBody className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <Button
-              className="w-full justify-start"
-              label={translate('inboxAction')}
-              onClick={() => onChoose('inbox')}
-              variant={ButtonVariant.SECONDARY}
-              withWrapper={false}
+        <DialogBody>
+          {/* Not a radio group: an arrow key must never start a delivery. */}
+          <OptionTileGroup<TikTokDeliveryChoice>
+            ariaLabel={translate('title')}
+            onValueChange={([choice]) => {
+              if (choice) {
+                onChoose(choice);
+              }
+            }}
+            type="multiple"
+            value={[]}
+          >
+            <OptionTile
+              description={translate('inboxDescription')}
+              title={translate('inboxAction')}
+              value="inbox"
             />
-            <p className="text-xs text-muted-foreground">
-              {translate('inboxDescription')}
-            </p>
-          </div>
-          <div className="flex flex-col gap-1">
-            <Button
-              className="w-full justify-start"
-              label={translate('directAction')}
-              onClick={() => onChoose('direct')}
-              variant={ButtonVariant.SECONDARY}
-              withWrapper={false}
+            <OptionTile
+              description={translate('directDescription')}
+              title={translate('directAction')}
+              value="direct"
             />
-            <p className="text-xs text-muted-foreground">
-              {translate('directDescription')}
-            </p>
-          </div>
+          </OptionTileGroup>
         </DialogBody>
       </DialogContent>
     </Dialog>

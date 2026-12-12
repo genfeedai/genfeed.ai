@@ -11,6 +11,7 @@ import {
 import { BaseNode } from '@genfeedai/workflows/ui/nodes';
 import { useWorkflowStore } from '@genfeedai/workflows/ui/stores';
 import FormControl from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { OptionSelect } from '@ui/primitives/option-select';
 import type { NodeProps } from '@xyflow/react';
 import { useTranslations } from 'next-intl';
@@ -133,9 +134,9 @@ function CloudGenfeedActionNodeComponent(props: NodeProps) {
             : translate('noConfigurationRequired')}
         </p>
       ) : (
-        <p className="px-0.5 text-xs text-destructive">
+        <InlineMessage className="px-0.5" role="none" size="xs" tone="error">
           {translate('unavailableDescription')}
-        </p>
+        </InlineMessage>
       )}
     </BaseNode>
   );

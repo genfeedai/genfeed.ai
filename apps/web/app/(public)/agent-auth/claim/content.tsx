@@ -5,6 +5,7 @@ import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity
 import { EnvironmentService } from '@services/core/environment.service';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { CircleCheck } from 'lucide-react';
@@ -212,9 +213,7 @@ export default function AgentAuthClaimContent() {
       ) : claimDetailsError ? (
         <div className="space-y-2 text-center">
           <h2 className="font-semibold">{translate('unavailableTitle')}</h2>
-          <p className="text-sm text-destructive" role="alert">
-            {claimDetailsError}
-          </p>
+          <InlineMessage tone="error">{claimDetailsError}</InlineMessage>
         </div>
       ) : !claimDetails ? (
         <p className="text-center text-sm text-muted-foreground">
@@ -266,9 +265,7 @@ export default function AgentAuthClaimContent() {
           </div>
 
           {claimState.error ? (
-            <p className="text-sm text-destructive" role="alert">
-              {claimState.error}
-            </p>
+            <InlineMessage tone="error">{claimState.error}</InlineMessage>
           ) : null}
 
           <Button

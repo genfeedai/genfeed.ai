@@ -1,5 +1,6 @@
 import { useAuth } from '@genfeedai/auth-client/react';
 import { ButtonVariant } from '@genfeedai/contracts';
+import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
 import Image from 'next/image';
@@ -14,6 +15,7 @@ import { initializeErrorTracking } from '~services/error-tracking.service';
 import { loadWorkspace } from '~services/workspace.service';
 import { logger } from '~utils/logger.util';
 import '~style.css';
+import { InlineMessage } from '@ui/primitives/inline-message';
 
 initializeErrorTracking('popup');
 
@@ -66,11 +68,13 @@ function PopupContent() {
             />
             <h1 className="text-xl font-semibold text-foreground">Genfeed</h1>
           </div>
-          <p role="alert">
-            {workspace.status === 'blocked'
-              ? workspace.error
-              : 'Sign in to Genfeed.'}
-          </p>
+          {workspace.status === 'blocked' ? (
+            <Alert size="sm" variant="destructive">
+              <AlertDescription>{workspace.error}</AlertDescription>
+            </Alert>
+          ) : (
+            <InlineMessage tone="muted">Sign in to Genfeed.</InlineMessage>
+          )}
           <Button
             onClick={() => {
               void loadWorkspace({ forceRefresh: true }).catch(() => undefined);

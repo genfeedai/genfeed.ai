@@ -7,6 +7,7 @@ import { GoogleColorIcon } from '@genfeedai/helpers/ui/icons/brands';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { KeyRound, Sparkles } from 'lucide-react';
 import Link from 'next/link';
@@ -302,7 +303,7 @@ export default function SignUpBetterAuth({
             </Field>
 
             {errorMessage ? (
-              <p className="text-sm text-destructive">{errorMessage}</p>
+              <InlineMessage tone="error">{errorMessage}</InlineMessage>
             ) : null}
 
             <AuthFormActions backHref={chooserHref}>
@@ -396,7 +397,7 @@ export default function SignUpBetterAuth({
             </Field>
 
             {errorMessage ? (
-              <p className="text-sm text-destructive">{errorMessage}</p>
+              <InlineMessage tone="error">{errorMessage}</InlineMessage>
             ) : null}
 
             <AuthFormActions backHref={chooserHref}>
@@ -468,9 +469,9 @@ export default function SignUpBetterAuth({
         </div>
 
         {socialErrorMessage ? (
-          <p className="text-center text-sm text-destructive">
+          <InlineMessage className="text-center" tone="error">
             {socialErrorMessage}
-          </p>
+          </InlineMessage>
         ) : null}
 
         <AuthFooterPrompt>

@@ -107,7 +107,7 @@ describe('EditorToolbar', () => {
 
       const indicator = screen.getByTestId('editor-save-status');
       expect(indicator).toHaveTextContent(label);
-      expect(indicator).toHaveAttribute('aria-live', 'polite');
+      expect(indicator).toHaveAttribute('role', 'status');
     },
   );
 });

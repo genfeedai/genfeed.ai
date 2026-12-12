@@ -14,6 +14,7 @@ import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Badge } from '@ui/primitives/badge';
 import type { BadgeVariant } from '@ui/primitives/badge.variants';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { Download, Library, Rocket, SquarePen } from 'lucide-react';
@@ -214,13 +215,15 @@ export default function ClipperResultCard({
       {clip.status === 'completed' && videoUrl && (
         <div
           className={
-            'mb-3 aspect-video overflow-hidden rounded-lg bg-black' // design-system-allow-content-color
+            'mb-3 aspect-video overflow-hidden rounded-lg bg-black' // design-system-allow-content-color -- video letterbox
           }
         >
           <VideoPlayer
             ariaLabel={t('previewClip', { title: clip.title })}
             src={videoUrl}
-            className={'bg-black' /* design-system-allow-content-color */}
+            className={
+              'bg-black' /* design-system-allow-content-color -- video letterbox */
+            }
             config={{
               autoPlay: false,
               controls: true,
@@ -331,9 +334,9 @@ export default function ClipperResultCard({
             <span>{t('retryLibraryLink')}</span>
           </Button>
           {libraryLink.error && (
-            <p className="mt-1 text-xs text-destructive/70">
+            <InlineMessage className="mt-1" size="xs" tone="error">
               {libraryLink.error}
-            </p>
+            </InlineMessage>
           )}
         </div>
       )}
@@ -341,18 +344,20 @@ export default function ClipperResultCard({
       {/* Failed state */}
       {clip.status === 'failed' && (
         <div className="mt-auto pt-2">
-          <p className="text-xs text-destructive/70">{t('generationFailed')}</p>
+          <InlineMessage role="none" size="xs" tone="error">
+            {t('generationFailed')}
+          </InlineMessage>
         </div>
       )}
       {clip.status === 'degraded' && (
         <div className="mt-auto pt-2">
-          <p className="text-xs font-medium text-warning">
+          <InlineMessage role="none" size="xs" tone="warning">
             {t('reviewRequired')}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
+          </InlineMessage>
+          <InlineMessage className="mt-1" role="none" size="xs" tone="muted">
             {clip.mediaValidation?.issues.join(' ') ??
               t('mediaReadinessFailed')}
-          </p>
+          </InlineMessage>
         </div>
       )}
     </Card>

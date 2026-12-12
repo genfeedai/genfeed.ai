@@ -9,12 +9,12 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type {
   DesktopEditingToolKey,
   IDesktopEditingTool,
-  IDesktopEditingToolsReadiness,
 } from '@genfeedai/contracts/desktop';
 import type { EditingToolsCheckState } from '@genfeedai/props/desktop/editing-tools-check.props';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { CopyButton } from '@ui/buttons/CopyButton';
+import { ListRow, ListRowFrame } from '@ui/lists/list-row/ListRow';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Code } from '@ui/primitives/code';
@@ -99,31 +99,36 @@ function MissingEditingTools({
           {translate('terminal.missingBody', { count: tools.length })}
         </AlertDescription>
       </Alert>
-      <ul className="divide-y divide-border rounded-lg border border-border">
+      <ul className="flex flex-col gap-2">
         {tools.map((tool) => (
-          <li
-            className="space-y-1 px-3 py-2.5"
-            data-testid={`skill-missing-tool-${tool.key}`}
-            key={tool.key}
-          >
-            <p className="text-sm font-medium text-foreground">
-              {tool.label}
-              <span className="ml-2 font-normal text-muted-foreground">
-                {tool.status === 'too-old' && tool.version
-                  ? translate('terminal.tooOld', {
-                      minimum: tool.minimumVersion ?? '',
-                      version: tool.version,
-                    })
-                  : translate('terminal.notInstalled')}
-              </span>
-            </p>
-            <span className="flex items-center gap-1">
-              <Code>{tool.installCommand}</Code>
-              <CopyButton
-                label={translate('terminal.copyCommand', { label: tool.label })}
-                value={tool.installCommand}
+          <li key={tool.key}>
+            <ListRowFrame data-testid={`skill-missing-tool-${tool.key}`}>
+              <ListRow
+                density="compact"
+                meta={
+                  <>
+                    <span className="w-full">
+                      {tool.status === 'too-old' && tool.version
+                        ? translate('terminal.tooOld', {
+                            minimum: tool.minimumVersion ?? '',
+                            version: tool.version,
+                          })
+                        : translate('terminal.notInstalled')}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Code>{tool.installCommand}</Code>
+                      <CopyButton
+                        label={translate('terminal.copyCommand', {
+                          label: tool.label,
+                        })}
+                        value={tool.installCommand}
+                      />
+                    </span>
+                  </>
+                }
+                title={tool.label}
               />
-            </span>
+            </ListRowFrame>
           </li>
         ))}
       </ul>
@@ -245,7 +250,7 @@ export default function SkillTerminalDialog({
       }}
       open={skill !== null}
     >
-      <DialogContent className="max-w-4xl" data-testid="skill-terminal-dialog">
+      <DialogContent data-testid="skill-terminal-dialog" size="xl">
         <DialogHeader>
           <DialogTitle>
             {translate('terminal.title', { name: skill?.name ?? '' })}

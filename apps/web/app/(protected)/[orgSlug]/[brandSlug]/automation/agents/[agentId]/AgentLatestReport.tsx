@@ -3,6 +3,7 @@
 import { CardGap, CardPadding } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import CollectionSection from '@ui/collection/CollectionSection';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import DateText from '@ui/time/DateText';
 import { useTranslations } from 'next-intl';
 import type { AgentLatestReportProps } from '@/features/automation/props/agent-latest-report.props';
@@ -32,9 +33,7 @@ export default function AgentLatestReport({ agentId }: AgentLatestReportProps) {
       title={detail('latestReport')}
     >
       {isReportsLoading ? (
-        <p className="text-sm text-muted-foreground" role="status">
-          {detail('loadingReport')}
-        </p>
+        <InlineMessage tone="muted">{detail('loadingReport')}</InlineMessage>
       ) : report ? (
         <Card padding={CardPadding.SM} gap={CardGap.SM}>
           <p className="text-xs text-muted-foreground">

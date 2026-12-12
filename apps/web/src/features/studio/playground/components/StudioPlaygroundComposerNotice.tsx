@@ -4,6 +4,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { validateReferenceMentions } from '@genfeedai/helpers/content/reference-mention.util';
 import type { AttachmentItem } from '@genfeedai/props/ui/attachments.props';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Label } from '@ui/primitives/label';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
@@ -38,38 +39,38 @@ export default function StudioPlaygroundComposerNotice({
   return (
     <div className="flex flex-wrap items-center gap-2 px-3.5 py-2">
       {referenceValidation.errors.map((error) => (
-        <p
+        <InlineMessage
           key={error}
-          role="alert"
-          className="text-xs text-destructive"
           data-testid="studio-reference-mention-error"
+          size="xs"
+          tone="error"
         >
           {error}
-        </p>
+        </InlineMessage>
       ))}
       {prompt.trim() && referenceValidation.unusedTokens.length > 0 ? (
-        <p
-          role="status"
-          className="text-xs text-muted-foreground"
+        <InlineMessage
           data-testid="studio-reference-mention-notice"
+          size="xs"
+          tone="muted"
         >
           {translate('referenceMentionNotice', {
             tokens: referenceValidation.unusedTokens.join(', '),
           })}
-        </p>
+        </InlineMessage>
       ) : null}
       {draftSaveStatus === 'error' || draftSaveStatus === 'failed' ? (
-        <p
-          aria-live="polite"
-          className="text-xs text-destructive"
+        <InlineMessage
           data-draft-status={draftSaveStatus}
           data-testid="studio-draft-status"
           role="status"
+          size="xs"
+          tone="error"
         >
           {draftSaveStatus === 'error'
             ? translate('draft.saveFailed')
             : translate('draft.saveRejected')}
-        </p>
+        </InlineMessage>
       ) : null}
       {crunRestoreStatus === 'failed' ? (
         <Label role="alert">{translate('crun.referenceUnavailable')}</Label>

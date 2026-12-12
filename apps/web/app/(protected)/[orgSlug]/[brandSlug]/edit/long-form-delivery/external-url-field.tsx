@@ -1,6 +1,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { useDraft } from '@hooks/utils/use-draft/use-draft';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { useTranslations } from 'next-intl';
@@ -60,9 +61,9 @@ export default function ExternalUrlField({
         }}
       />
       {isInvalid ? (
-        <p role="alert" className="text-xs text-destructive">
+        <InlineMessage size="xs" tone="error">
           {translate('externalUrlInvalid')}
-        </p>
+        </InlineMessage>
       ) : null}
       <div className="flex flex-wrap gap-2">
         <Button

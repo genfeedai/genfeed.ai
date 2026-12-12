@@ -72,6 +72,13 @@ export default defineConfig({
         replacement: path.resolve(__dirname, '../props/$1'),
       },
       {
+        // `Card` reads its surface classes from `ui/src/styles`, which the
+        // tsconfig `@ui/*` path reaches but the components catch-all below
+        // does not; `packages/agent` maps it the same way.
+        find: /^@ui\/styles\/(.*)$/,
+        replacement: path.resolve(__dirname, '../ui/src/styles/$1'),
+      },
+      {
         // The video and media players are not part of the published `ui`
         // package, so the workflow nodes reach them through the same `@ui/*`
         // alias `packages/agent` and `apps/web` use.

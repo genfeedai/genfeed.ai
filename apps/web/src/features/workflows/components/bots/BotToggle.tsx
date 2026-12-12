@@ -6,6 +6,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { usePrefetchOnIntent } from '@hooks/navigation/use-prefetch-on-intent/use-prefetch-on-intent';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { StatusDot } from '@ui/primitives/status-dot';
 import { Switch } from '@ui/primitives/switch';
 import { ArrowLeft, Settings } from 'lucide-react';
@@ -122,14 +123,13 @@ export default function BotToggle({
         >
           <div className="flex items-center gap-2">
             <StatusDot tone={isEnabled ? 'success' : 'muted'} />
-            <span
-              className={cn(
-                'text-sm font-medium',
-                isEnabled ? 'text-success' : 'text-muted-foreground',
-              )}
+            <InlineMessage
+              as="span"
+              role="none"
+              tone={isEnabled ? 'success' : 'muted'}
             >
               {isEnabled ? 'Online' : 'Offline'}
-            </span>
+            </InlineMessage>
           </div>
         </div>
       </Card>

@@ -3,8 +3,8 @@ import { closeModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import type { ModalConfirmProps } from '@genfeedai/props/modals/modal.props';
 import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
+import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
-import { TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useModalAutoOpen } from '@/hooks/ui/use-modal-auto-open/use-modal-auto-open';
 
@@ -88,21 +88,15 @@ export default function ModalConfirm({
   return (
     <Modal
       id={ModalEnum.CONFIRM}
+      title={label || undefined}
       accessibleTitle={label}
-      isError={isError}
       onClose={handleDismiss}
     >
-      <div className="text-center">
-        {isError && (
-          <div className="mx-auto flex items-center justify-center size-12 mb-4 bg-destructive/10 rounded-full">
-            <TriangleAlert className="size-5 text-destructive" />
-          </div>
-        )}
-
-        {label && <h3 className="text-lg font-semibold mb-2">{label}</h3>}
-
+      {isError ? (
+        <Alert variant="destructive">{message}</Alert>
+      ) : (
         <p>{message}</p>
-      </div>
+      )}
 
       {children}
 

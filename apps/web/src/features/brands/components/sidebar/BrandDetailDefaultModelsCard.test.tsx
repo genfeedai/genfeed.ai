@@ -113,7 +113,7 @@ describe('BrandDetailDefaultModelsCard', () => {
     expect(screen.getByText('Old Video was retired')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Pick a new model' }));
-    fireEvent.click(screen.getByRole('button', { name: /New Video/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /New Video/ }));
 
     await waitFor(() =>
       expect(mocks.patch).toHaveBeenCalledWith('brand-1', {

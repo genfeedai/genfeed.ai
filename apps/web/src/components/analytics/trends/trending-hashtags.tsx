@@ -1,9 +1,14 @@
 'use client';
 
-import { ButtonVariant, CardVariant } from '@genfeedai/contracts';
+import {
+  ButtonVariant,
+  CardVariant,
+  ComponentSize,
+} from '@genfeedai/contracts';
 import { formatCompactNumber } from '@genfeedai/helpers/formatting/format/format.helper';
 import Card from '@ui/card/Card';
 import CollectionGrid from '@ui/collection/CollectionGrid';
+import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Skeleton } from '@ui/primitives/skeleton';
@@ -64,7 +69,6 @@ export function TrendingHashtags({
           >
             {sortedHashtags.slice(0, 12).map((hashtag) => {
               const config = PLATFORM_CONFIGS[hashtag.platform];
-              const Icon = config?.icon;
 
               return (
                 <Card
@@ -83,16 +87,15 @@ export function TrendingHashtags({
                     />
                   ) : null}
                   <div className="flex items-start justify-between mb-2">
-                    <span
-                      className="text-lg font-semibold truncate"
-                      style={{ color: config?.color }}
-                    >
+                    <span className="truncate text-lg font-semibold">
                       #{hashtag.hashtag}
                     </span>
-                    {Icon && (
-                      <Icon
-                        className="size-4 flex-shrink-0 ml-2"
-                        style={{ color: config?.color }}
+                    {config && (
+                      <PlatformBadge
+                        className="ml-2"
+                        platform={hashtag.platform}
+                        showLabel={false}
+                        size={ComponentSize.SM}
                       />
                     )}
                   </div>

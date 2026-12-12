@@ -2,6 +2,7 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Label } from '@ui/primitives/label';
 import { RadioGroup, RadioGroupItem } from '@ui/primitives/radio-group';
 import { useTranslations } from 'next-intl';
@@ -104,9 +105,9 @@ export default function StoryboardConflictReview({
         </div>
       )}
       {error ? (
-        <p role="alert" className="mt-3 text-sm text-destructive">
+        <InlineMessage className="mt-3" tone="error">
           {error}
-        </p>
+        </InlineMessage>
       ) : null}
     </Card>
   );

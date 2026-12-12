@@ -13,6 +13,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { BrandedGenerationReceiptsService } from '@services/ai/branded-generation-receipts.service';
 import Container from '@ui/layout/container/Container';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -253,7 +254,9 @@ function ReceiptHistory(
           >
             {t('latest')}
           </Link>
-          {visible.error ? <p role="alert">{t('loadFailed')}</p> : null}
+          {visible.error ? (
+            <InlineMessage tone="error">{t('loadFailed')}</InlineMessage>
+          ) : null}
           <ul className="space-y-2 text-sm">
             {visible.items.map((item) => (
               <li key={item.id}>
@@ -321,11 +324,13 @@ export default function GenerationReceiptsContent() {
           {t('refresh')}
         </Button>
         {detail.isLoading || state.loading ? (
-          <p role="status">{t('loading')}</p>
+          <InlineMessage tone="muted">{t('loading')}</InlineMessage>
         ) : null}
-        {state.error ? <p role="alert">{t('loadFailed')}</p> : null}
+        {state.error ? (
+          <InlineMessage tone="error">{t('loadFailed')}</InlineMessage>
+        ) : null}
         {!detail.isLoading && !matched ? (
-          <p role="alert">{t('unavailable')}</p>
+          <InlineMessage tone="error">{t('unavailable')}</InlineMessage>
         ) : null}
         {!state.loading && brandId && !state.items.length && !state.error ? (
           <div className="space-y-1 text-sm text-muted-foreground">
@@ -359,7 +364,7 @@ export default function GenerationReceiptsContent() {
           </Button>
         ) : null}
         {selected.invalid ? (
-          <p role="alert">{t('invalidSelection')}</p>
+          <InlineMessage tone="error">{t('invalidSelection')}</InlineMessage>
         ) : selected.receiptId && brandId && organizationId ? (
           <>
             <ReceiptHistory

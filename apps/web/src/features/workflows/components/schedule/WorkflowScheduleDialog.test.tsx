@@ -141,6 +141,36 @@ describe('WorkflowScheduleDialog', () => {
     ).toBeInTheDocument();
   });
 
+  it('lists the stored cadence, timezone and next run with shared parts', async () => {
+    mocks.get.mockReturnValue(new Promise(() => {}));
+    const pending = renderDialog(createTestQueryClient());
+    expect(
+      screen.getByRole('status', { name: 'Loading schedule…' }),
+    ).toBeInTheDocument();
+    pending.unmount();
+
+    mocks.get.mockResolvedValue({
+      id: 'workflow-1',
+      isScheduleEnabled: true,
+      label: 'Daily digest',
+      nextRunAt: '2026-01-05T09:00:00.000Z',
+      schedule: '0 9 * * *',
+      timezone: 'UTC',
+    });
+    renderDialog(createTestQueryClient());
+
+    expect(await screen.findByText('Runs')).toHaveAttribute(
+      'data-slot',
+      'badge',
+    );
+    expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual(
+      ['Cadence', 'Timezone', 'Next run'],
+    );
+    expect(
+      screen.getAllByRole('definition').map((detail) => detail.textContent),
+    ).toEqual(['Every day at 9:00 AM', 'UTC', '9:00 AM UTC']);
+  });
+
   it('seeds the form from a schedule paused elsewhere and saves only after re-reading it', async () => {
     const schedule = {
       id: 'workflow-1',

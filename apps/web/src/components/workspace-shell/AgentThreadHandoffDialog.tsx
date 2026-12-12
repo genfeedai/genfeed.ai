@@ -1,7 +1,8 @@
 'use client';
 
 import type { AgentThread } from '@genfeedai/agent';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, CardEmptySize } from '@genfeedai/contracts';
+import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -12,7 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
-import { Label } from '@ui/primitives/label';
+import { EmptyState } from '@ui/primitives/empty-state';
+import Field from '@ui/primitives/field';
 import {
   Select,
   SelectContent,
@@ -114,15 +116,16 @@ export default function AgentThreadHandoffDialog({
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4">
           {teammates.length === 0 ? (
-            <p className="text-sm text-muted-foreground" role="status">
-              {translate('noTeammates')}
-            </p>
+            <EmptyState
+              description={translate('noTeammates')}
+              size={CardEmptySize.SM}
+            />
           ) : (
             <>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="agent-handoff-teammate">
-                  {translate('teammate')}
-                </Label>
+              <Field
+                htmlFor="agent-handoff-teammate"
+                label={translate('teammate')}
+              >
                 <Select
                   onValueChange={setPickedUserId}
                   value={teammate?.userId}
@@ -143,11 +146,11 @@ export default function AgentThreadHandoffDialog({
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="agent-handoff-request">
-                  {translate('request')}
-                </Label>
+              </Field>
+              <Field
+                htmlFor="agent-handoff-request"
+                label={translate('request')}
+              >
                 <Textarea
                   id="agent-handoff-request"
                   maxLength={12000}
@@ -155,13 +158,11 @@ export default function AgentThreadHandoffDialog({
                   placeholder={translate('requestPlaceholder')}
                   value={request}
                 />
-              </div>
+              </Field>
             </>
           )}
           {hasFailed ? (
-            <p className="text-sm text-destructive" role="alert">
-              {translate('failed')}
-            </p>
+            <Alert variant="destructive">{translate('failed')}</Alert>
           ) : null}
         </DialogBody>
         <DialogFooter>

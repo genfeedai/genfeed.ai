@@ -58,11 +58,7 @@ export default function ModalBrandCreate({
         }
       }}
     >
-      <DialogContent
-        size="md"
-        className="border-border bg-muted"
-        aria-describedby="brand-create-description"
-      >
+      <DialogContent size="md" aria-describedby="brand-create-description">
         <DialogHeader>
           <DialogTitle>{translate('title')}</DialogTitle>
           <DialogDescription id="brand-create-description">

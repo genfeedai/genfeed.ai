@@ -5,6 +5,7 @@ import type { BrandFontAssetReadV1 } from '@genfeedai/contracts/api-types/contra
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { BrandFontAssetsService } from '@services/social/brand-font-assets.service';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import SettingsSection from '@ui/settings/SettingsSection';
@@ -105,9 +106,9 @@ export default function BrandFontsCard({
           <p className="text-xs text-muted-foreground">{t('description')}</p>
         </div>
         {hasError ? (
-          <p role="alert" className="text-xs text-destructive">
+          <InlineMessage size="xs" tone="error">
             {t('loadFailed')}
-          </p>
+          </InlineMessage>
         ) : null}
         {!isLoading && !hasError && fonts.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t('empty')}</p>
@@ -170,16 +171,9 @@ export default function BrandFontsCard({
         ) : null}
         <p className="text-2xs text-muted-foreground">{t('formatHelp')}</p>
         {status ? (
-          <p
-            role={isProblem ? 'alert' : 'status'}
-            className={
-              isProblem
-                ? 'text-xs text-destructive'
-                : 'text-xs text-muted-foreground'
-            }
-          >
+          <InlineMessage size="xs" tone={isProblem ? 'error' : 'muted'}>
             {t(status)}
-          </p>
+          </InlineMessage>
         ) : null}
       </div>
     </SettingsSection>

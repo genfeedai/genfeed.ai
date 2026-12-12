@@ -5,6 +5,7 @@ import type { StudioPlaygroundJob } from '@genfeedai/contracts/interfaces/studio
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { RotateCcw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement, RefObject } from 'react';
@@ -149,20 +150,16 @@ export default function StudioPlaygroundGallery({
               </Alert>
             ) : null}
             {galleryError && isLoadingGallery ? (
-              <p
-                aria-live="polite"
-                className="text-sm text-muted-foreground"
-                role="status"
-              >
+              <InlineMessage tone="muted">
                 {translate('history.retrying')}
-              </p>
+              </InlineMessage>
             ) : null}
             {!isLoadingGallery && !showEmptyState && !galleryError ? (
-              <p role="status" className="text-sm text-muted-foreground">
+              <InlineMessage tone="muted">
                 {translate('filters.resultCount', {
                   count: visibleJobs.length,
                 })}
-              </p>
+              </InlineMessage>
             ) : null}
             {!isLoadingGallery &&
             !showEmptyState &&

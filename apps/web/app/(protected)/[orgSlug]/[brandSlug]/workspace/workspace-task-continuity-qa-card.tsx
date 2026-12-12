@@ -1,5 +1,6 @@
 import { CardTone } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -84,9 +85,13 @@ export function WorkspaceTaskContinuityQaCard({
               })}
             </p>
             {clip.errors.map((error) => (
-              <p key={`${clip.clipId}-${error.code}`} className="text-warning">
+              <InlineMessage
+                key={`${clip.clipId}-${error.code}`}
+                role="none"
+                tone="warning"
+              >
                 {error.message}
-              </p>
+              </InlineMessage>
             ))}
             {clip.evidenceFrames.map((frame, index) => (
               <Link

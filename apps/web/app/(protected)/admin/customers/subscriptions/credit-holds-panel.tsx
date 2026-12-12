@@ -14,6 +14,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Card from '@ui/card/Card';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
@@ -85,7 +86,9 @@ export default function CreditHoldsPanel({
           showImage={false}
         />
       )}
-      {report.error && <p role="alert">{t('loadError')}</p>}
+      {report.error && (
+        <InlineMessage tone="error">{t('loadError')}</InlineMessage>
+      )}
       {report.data?.rows.length === 0 && <p>{t('empty')}</p>}
       {report.data?.rows.map((hold) => (
         <Card
@@ -161,7 +164,9 @@ export default function CreditHoldsPanel({
               {t('cancel')}
             </Button>
           </div>
-          {mutation.error && <p role="alert">{t('recoveryFailed')}</p>}
+          {mutation.error && (
+            <InlineMessage tone="error">{t('recoveryFailed')}</InlineMessage>
+          )}
         </Card>
       )}
       <Button
