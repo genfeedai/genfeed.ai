@@ -35,7 +35,7 @@ export function dispatchLibraryAssetsRefresh(
   );
 }
 
-/** True unless the sender already reloaded the asset list. */
+/** True unless the sender already updated the asset list. */
 export function libraryAssetsRefreshIncludesList(event: Event): boolean {
   return readLibraryAssetsRefreshDetail(event)?.isListRefresh !== false;
 }

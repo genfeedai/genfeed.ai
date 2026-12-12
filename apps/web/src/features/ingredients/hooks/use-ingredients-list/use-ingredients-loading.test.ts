@@ -650,6 +650,36 @@ describe('useIngredientsLoading', () => {
     expect(result.current.hasMoreIngredients).toBe(false);
   });
 
+  it('keeps older pages when the inspector selection changes in the URL', async () => {
+    ingredientsFindAllMock
+      .mockResolvedValueOnce([{ id: 'newer' } as IIngredient])
+      .mockResolvedValueOnce([{ id: 'older' } as IIngredient]);
+    mockGetIngredientsService.mockResolvedValue({
+      findAllPage: pageOf(ingredientsFindAllMock, {
+        hasNext: true,
+        nextCursor: 'cursor-1',
+      }),
+    });
+    const { result, rerender } = renderHook(
+      (search: string) =>
+        useIngredientsLoading({
+          ...baseProps,
+          query: { ...baseProps.query },
+          parsedSearchParams: new URLSearchParams(search),
+        }),
+      { initialProps: '', wrapper: queryClientWrapper() },
+    );
+    await waitFor(() => expect(result.current.hasMoreIngredients).toBe(true));
+    await act(async () => {
+      await result.current.loadMoreIngredients();
+    });
+    await waitFor(() => expect(result.current.ingredients).toHaveLength(2));
+    const loaded = result.current.ingredients;
+    rerender('selected=older');
+    expect(result.current.ingredients).toBe(loaded);
+    expect(result.current.isLoading).toBe(false);
+  });
+
   it('asks for the next page number when the API answers with page links', async () => {
     const findAllPage = pageOf(async () => [{ id: 'a' }] as IIngredient[], {
       hasNext: true,
