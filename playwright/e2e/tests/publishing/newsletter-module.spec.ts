@@ -150,6 +150,9 @@ test.describe('newsletter module @core', () => {
       'newsletter',
     );
     await sidebar.getByRole('link', { name: 'Issues', exact: true }).click();
+    await expect(
+      page.getByRole('link', { name: /Browser acceptance issue/ }),
+    ).toBeVisible();
     await page.getByRole('link', { name: /Browser acceptance issue/ }).click();
     await expect(
       page.getByLabel('Newsletter content', { exact: true }),
