@@ -1111,6 +1111,13 @@ export async function mockAnalyticsData(page: Page): Promise<void> {
     });
   });
   await routeApiPattern(page, '/analytics/**', async (route) => {
+    // The reporting filters need the account list from the shared interceptor.
+    if (
+      /\/analytics\/accounts\/?$/.test(new URL(route.request().url()).pathname)
+    ) {
+      await route.fallback();
+      return;
+    }
     await route.fulfill({
       body: JSON.stringify({
         data: {
