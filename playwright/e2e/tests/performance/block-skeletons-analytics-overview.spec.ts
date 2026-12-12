@@ -121,6 +121,9 @@ test.describe('Analytics overview — block skeletons', () => {
       reporting.getByRole('button', { name: /Filters/ }),
     ).toBeVisible();
     await expect(page.getByTestId('metric-card').first()).toBeVisible();
+    await expect(
+      page.getByTestId('metric-card').first().locator('[data-slot="skeleton"]'),
+    ).toHaveCount(0);
     const whileLoading = await measureBlock(reporting);
     const choicesLoaded = page.waitForResponse((response) =>
       new URL(response.url()).pathname.endsWith('/analytics/accounts'),
@@ -128,7 +131,7 @@ test.describe('Analytics overview — block skeletons', () => {
     held.release();
     await choicesLoaded;
     await reporting.getByRole('button', { name: /Filters/ }).click();
-    await page.getByRole('menuitem', { name: 'Account', exact: true }).hover();
+    await page.getByRole('menuitem', { name: /^Account/ }).hover();
     await expect(
       page.getByRole('menuitemradio', {
         name: 'Brand instagram · instagram',
