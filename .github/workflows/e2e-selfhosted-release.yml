@@ -428,8 +428,9 @@ jobs:
             });
             core.info(JSON.stringify(result));
 
-  # Auto-close open release-e2e trackers when the suite is green so stale P0s
-  # cannot sit in Backlog after the public contract recovers.
+  # Auto-close open release-e2e trackers when the suite is green on the latest
+  # release so stale P0s cannot sit in Backlog after the public contract
+  # recovers. A green re-test of an older tag leaves them open.
   report-success:
     name: Resolve tracking issue
     runs-on: ubuntu-latest
@@ -484,6 +485,7 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               body,
+              releaseTag: process.env.RELEASE_TAG,
               core,
             });
             core.info(JSON.stringify(result));
