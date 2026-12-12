@@ -214,6 +214,11 @@ describe('SettingsWebhooksPage', () => {
     mocks.locale = 'de';
     mocks.getSettings.mockResolvedValue(savedSettings);
 
+    mocks.patchSettings.mockResolvedValue({
+      ...savedSettings,
+      webhookEventTypes: ['release.published', 'target.failed'],
+    });
+
     render(<SettingsWebhooksPage />, { wrapper: queryClientWrapper() });
 
     fireEvent.click(
@@ -226,9 +231,20 @@ describe('SettingsWebhooksPage', () => {
         name: 'Veröffentlichungen: Veröffentlicht',
       }),
     ).toBeChecked();
-    expect(
-      within(page).getByRole('checkbox', { name: 'Ziele: Fehlgeschlagen' }),
-    ).not.toBeChecked();
+    const failed = within(page).getByRole('checkbox', {
+      name: 'Ziele: Fehlgeschlagen',
+    });
+    expect(failed).not.toBeChecked();
+    fireEvent.click(failed);
+    fireEvent.click(within(page).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() =>
+      expect(mocks.patchSettings).toHaveBeenCalledWith(
+        'org-1',
+        expect.objectContaining({
+          webhookEventTypes: ['release.published', 'target.failed'],
+        }),
+      ),
+    );
   });
 
   it('keeps an organization closed until its settings have loaded', async () => {

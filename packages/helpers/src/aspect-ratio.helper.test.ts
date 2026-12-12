@@ -254,6 +254,23 @@ describe('normalizeAspectRatioForModel', () => {
 });
 
 describe('calculateAspectRatio', () => {
+  it.each([
+    [1024, 1280, '4:5'],
+    [1250, 1000, '5:4'],
+    [500, 1000, '1:2'],
+    [800, 1200, '2:3'],
+    [790, 1000, '4:5'],
+    [1290, 1000, '5:4'],
+    [3000, 1000, '16:9'],
+    [300, 1000, '9:16'],
+  ] as const)('maps %i × %i to %s', (width, height, expected) => {
+    expect(calculateAspectRatio(width, height)).toBe(expected);
+  });
+
+  it('keeps 4:5 portrait when a model uses orientation', () => {
+    expect(convertRatioToOrientation('4:5')).toBe('portrait');
+  });
+
   it('should return 16:9 for 1920x1080', () => {
     expect(calculateAspectRatio(1920, 1080)).toBe('16:9');
   });

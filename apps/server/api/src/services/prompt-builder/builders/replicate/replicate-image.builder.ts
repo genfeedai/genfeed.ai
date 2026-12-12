@@ -134,6 +134,19 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
     return this.buildGenericImagePrompt(model, params, promptText);
   }
 
+  private resolveReferenceAspectRatio(
+    model: string,
+    params: PromptBuilderParams,
+    canMatchInput = true,
+  ): string {
+    if (params.width && params.height) {
+      return calculateAspectRatio(params.width, params.height);
+    }
+    return canMatchInput && params.references?.length
+      ? 'match_input_image'
+      : getDefaultAspectRatio(model);
+  }
+
   private buildDedicatedPrompt(
     model: string,
     params: PromptBuilderParams,
@@ -254,15 +267,14 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
   ): GenericImageInput {
     const schema = resolveModelSchema(params.modelInputSchema);
 
-    const calculatedAspectRatio = calculateAspectRatio(
-      params.width,
-      params.height,
-    );
     const references = params.references ?? [];
     const hasImageInput = references.length > 0;
-    const aspectRatio =
-      calculatedAspectRatio ||
-      (hasImageInput ? 'match_input_image' : getDefaultAspectRatio(model));
+    const ratios = schema?.properties?.aspect_ratio?.enum;
+    const aspectRatio = this.resolveReferenceAspectRatio(
+      model,
+      params,
+      !ratios || ratios.includes('match_input_image'),
+    );
 
     const input: GenericImageInput = {
       aspect_ratio: aspectRatio,
@@ -363,14 +375,8 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
     params: PromptBuilderParams,
     promptText: string,
   ): NanoBananaInput {
-    const calculatedAspectRatio = calculateAspectRatio(
-      params.width,
-      params.height,
-    );
-    const hasImageInput = params.references && params.references.length > 0;
-    const aspectRatio =
-      calculatedAspectRatio ||
-      (hasImageInput ? 'match_input_image' : getDefaultAspectRatio(model));
+    const hasImageInput = Boolean(params.references?.length);
+    const aspectRatio = this.resolveReferenceAspectRatio(model, params);
 
     const input: NanoBananaInput = {
       aspect_ratio: aspectRatio,
@@ -390,14 +396,8 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
     params: PromptBuilderParams,
     promptText: string,
   ): NanoBananaProInput {
-    const calculatedAspectRatio = calculateAspectRatio(
-      params.width,
-      params.height,
-    );
-    const hasImageInput = params.references && params.references.length > 0;
-    const aspectRatio =
-      calculatedAspectRatio ||
-      (hasImageInput ? 'match_input_image' : getDefaultAspectRatio(model));
+    const hasImageInput = Boolean(params.references?.length);
+    const aspectRatio = this.resolveReferenceAspectRatio(model, params);
 
     const input: NanoBananaProInput = {
       aspect_ratio: aspectRatio,
@@ -448,14 +448,8 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
     params: PromptBuilderParams,
     promptText: string,
   ): NanoBanana2Input {
-    const calculatedAspectRatio = calculateAspectRatio(
-      params.width,
-      params.height,
-    );
-    const hasImageInput = params.references && params.references.length > 0;
-    const aspectRatio =
-      calculatedAspectRatio ||
-      (hasImageInput ? 'match_input_image' : getDefaultAspectRatio(model));
+    const hasImageInput = Boolean(params.references?.length);
+    const aspectRatio = this.resolveReferenceAspectRatio(model, params);
 
     const input: NanoBanana2Input = {
       aspect_ratio: aspectRatio,
@@ -482,14 +476,8 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
     params: PromptBuilderParams,
     promptText: string,
   ): NanoBanana2LiteInput {
-    const calculatedAspectRatio = calculateAspectRatio(
-      params.width,
-      params.height,
-    );
     const hasImageInput = Boolean(params.references?.length);
-    const aspectRatio =
-      calculatedAspectRatio ||
-      (hasImageInput ? 'match_input_image' : getDefaultAspectRatio(model));
+    const aspectRatio = this.resolveReferenceAspectRatio(model, params);
 
     const input: NanoBanana2LiteInput = {
       aspect_ratio: aspectRatio,
@@ -578,14 +566,8 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
     params: PromptBuilderParams,
     promptText: string,
   ): SeeDream4Input {
-    const calculatedAspectRatio = calculateAspectRatio(
-      params.width,
-      params.height,
-    );
-    const hasImageInput = params.references && params.references.length > 0;
-    const aspectRatio =
-      calculatedAspectRatio ||
-      (hasImageInput ? 'match_input_image' : getDefaultAspectRatio(model));
+    const hasImageInput = Boolean(params.references?.length);
+    const aspectRatio = this.resolveReferenceAspectRatio(model, params);
 
     const input: SeeDream4Input = {
       aspect_ratio: aspectRatio,
@@ -605,14 +587,8 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
     params: PromptBuilderParams,
     promptText: string,
   ): SeeDream45Input {
-    const calculatedAspectRatio = calculateAspectRatio(
-      params.width,
-      params.height,
-    );
-    const hasImageInput = params.references && params.references.length > 0;
-    const aspectRatio =
-      calculatedAspectRatio ||
-      (hasImageInput ? 'match_input_image' : getDefaultAspectRatio(model));
+    const hasImageInput = Boolean(params.references?.length);
+    const aspectRatio = this.resolveReferenceAspectRatio(model, params);
 
     const input: SeeDream45Input = {
       aspect_ratio: aspectRatio,
@@ -632,14 +608,8 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
     params: PromptBuilderParams,
     promptText: string,
   ): SeeDream5ProInput {
-    const calculatedAspectRatio = calculateAspectRatio(
-      params.width,
-      params.height,
-    );
-    const hasImageInput = params.references && params.references.length > 0;
-    const aspectRatio =
-      calculatedAspectRatio ||
-      (hasImageInput ? 'match_input_image' : getDefaultAspectRatio(model));
+    const hasImageInput = Boolean(params.references?.length);
+    const aspectRatio = this.resolveReferenceAspectRatio(model, params);
 
     // Default 2K — matches seed price ($0.09/img). Callers can pass 1K via resolution.
     const size =
@@ -706,14 +676,8 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
     params: PromptBuilderParams,
     promptText: string,
   ): Flux2DevInput {
-    const calculatedAspectRatio = calculateAspectRatio(
-      params.width,
-      params.height,
-    );
-    const hasImageInput = params.references && params.references.length > 0;
-    const aspectRatio =
-      calculatedAspectRatio ||
-      (hasImageInput ? 'match_input_image' : getDefaultAspectRatio(model));
+    const hasImageInput = Boolean(params.references?.length);
+    const aspectRatio = this.resolveReferenceAspectRatio(model, params);
 
     const input: Flux2DevInput = {
       aspect_ratio: aspectRatio,
@@ -745,14 +709,8 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
     params: PromptBuilderParams,
     promptText: string,
   ): Flux2ProInput {
-    const calculatedAspectRatio = calculateAspectRatio(
-      params.width,
-      params.height,
-    );
-    const hasImageInput = params.references && params.references.length > 0;
-    const aspectRatio =
-      calculatedAspectRatio ||
-      (hasImageInput ? 'match_input_image' : getDefaultAspectRatio(model));
+    const hasImageInput = Boolean(params.references?.length);
+    const aspectRatio = this.resolveReferenceAspectRatio(model, params);
 
     const input: Flux2ProInput = {
       aspect_ratio: aspectRatio,
@@ -789,14 +747,8 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
     params: PromptBuilderParams,
     promptText: string,
   ): Flux2FlexInput {
-    const calculatedAspectRatio = calculateAspectRatio(
-      params.width,
-      params.height,
-    );
-    const hasImageInput = params.references && params.references.length > 0;
-    const aspectRatio =
-      calculatedAspectRatio ||
-      (hasImageInput ? 'match_input_image' : getDefaultAspectRatio(model));
+    const hasImageInput = Boolean(params.references?.length);
+    const aspectRatio = this.resolveReferenceAspectRatio(model, params);
 
     const input: Flux2FlexInput = {
       aspect_ratio: aspectRatio,
@@ -836,14 +788,8 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
     params: PromptBuilderParams,
     promptText: string,
   ): FluxKontextProInput {
-    const calculatedAspectRatio = calculateAspectRatio(
-      params.width,
-      params.height,
-    );
-    const hasImageInput = params.references && params.references.length > 0;
-    const aspectRatio =
-      calculatedAspectRatio ||
-      (hasImageInput ? 'match_input_image' : getDefaultAspectRatio(model));
+    const hasImageInput = Boolean(params.references?.length);
+    const aspectRatio = this.resolveReferenceAspectRatio(model, params);
 
     const input: FluxKontextProInput = {
       aspect_ratio: aspectRatio,
