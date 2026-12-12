@@ -313,7 +313,10 @@ export default function IngredientInspectorRail({
         />
       ) : null}
       {!isAudio && (previewUrl || videoUrl || modelUrl) ? (
-        <div className="relative h-[clamp(12rem,35dvh,24rem)] w-full shrink-0 overflow-hidden rounded-lg bg-foreground/5">
+        <div
+          data-library-media-id={ingredient.id}
+          className="relative h-[clamp(12rem,35dvh,24rem)] w-full shrink-0 overflow-hidden rounded-lg bg-foreground/5"
+        >
           {modelUrl ? (
             <ModelViewer
               key={ingredient.id}

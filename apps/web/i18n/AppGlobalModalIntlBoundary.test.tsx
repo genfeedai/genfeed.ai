@@ -27,6 +27,11 @@ vi.mock('next/navigation', () => ({ usePathname: () => navigation.pathname }));
 
 const CASES = [
   {
+    pathname: '/acme/brand/newsletter/issues/saved-issue',
+    id: 'publishing.newsletter.send.approveFirst',
+    value: pages.publishing.newsletter.send.approveFirst,
+  },
+  {
     pathname: '/',
     id: 'posts.list.loadError',
     value: pages.posts.list.loadError,

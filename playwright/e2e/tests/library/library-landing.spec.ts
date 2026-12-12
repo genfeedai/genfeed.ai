@@ -42,6 +42,15 @@ test.describe('Library', () => {
     );
 
     await expect(
+      authenticatedPage.getByRole('heading', {
+        name: 'Recent assets',
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Storage', { exact: true }),
+    ).toHaveCount(0);
+    await expect(
       authenticatedPage.getByRole('link', { name: 'Review assets' }),
     ).toBeVisible();
     await expect(

@@ -15,6 +15,12 @@ import { describe, expect, it, vi } from 'vitest';
 import PostDetailSidebar from '@/features/posts/components/posts/post-detail-sidebar/PostDetailSidebar';
 import type { PostDetailSidebarProps } from '@/props/components/post-detail-sidebar.props';
 
+vi.mock('@/features/posts/detail/components/PublishedPostPerformance', () => ({
+  default: ({ postId }: { postId: string }) => (
+    <section aria-label="Performance">Measured {postId}</section>
+  ),
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
 
@@ -348,8 +354,8 @@ describe('PostDetailSidebar', () => {
 
     await user.click(screen.getByRole('radio', { name: 'Performance' }));
 
-    expect(screen.getByText('1.2K')).toBeVisible();
-    expect(screen.getByText('Views')).toBeVisible();
+    expect(screen.getByText('Measured post-1')).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Performance' })).toBeVisible();
     expect(screen.queryByText('Estimated Engagement')).toBeNull();
   });
 

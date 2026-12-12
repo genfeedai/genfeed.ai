@@ -47,6 +47,7 @@ const CATALOGS = {
     () => import('./page-scopes/personal-settings'),
   ),
   platforms: createModalCatalog(() => import('./page-scopes/platforms')),
+  newsletter: createModalCatalog(() => import('./page-scopes/publishing')),
   publishing: createModalCatalog(() => import('./page-scopes/publishing')),
   studio: createModalCatalog(() => import('./page-scopes/studio')),
   support: createModalCatalog(() => import('./page-scopes/creator-payments')),

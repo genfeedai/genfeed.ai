@@ -5,6 +5,7 @@ import {
   promptForApproval,
   readApprovalPromptRound,
 } from '@mcp/services/mcp-approval-prompt.util';
+import { SCHEDULE_REVIEW_DIGEST_META_KEY } from '@mcp/ui/card-approval-proof';
 import {
   CLIENT_CAPABILITIES_META_KEY,
   PROTOCOL_VERSION_META_KEY,
@@ -86,6 +87,34 @@ describe('readApprovalPromptRound', () => {
       answer: { approvalId: 'apr-1', decision },
       wasPrompted: true,
     });
+  });
+
+  it('carries the digest of the reviewed posts into the answer (#13003)', () => {
+    const round = readApprovalPromptRound(
+      context({
+        inputResponses: { approval: { action: 'accept' } },
+        state: { ...state, reviewDigest: 'digest-1' },
+      }),
+      'generate',
+    );
+
+    expect(round.answer).toEqual({
+      approvalId: 'apr-1',
+      decision: 'approve',
+      reviewDigest: 'digest-1',
+    });
+  });
+
+  it('ignores state whose review digest is not a string', () => {
+    expect(
+      readApprovalPromptRound(
+        context({
+          inputResponses: { approval: { action: 'accept' } },
+          state: { ...state, reviewDigest: 7 },
+        }),
+        'generate',
+      ),
+    ).toEqual({ wasPrompted: false });
   });
 
   it.each([
@@ -265,6 +294,32 @@ describe('promptForApproval', () => {
     await expect(
       codec.verify(prompt?.requestState ?? '', ctx),
     ).resolves.toEqual({ approvalId: 'apr-1', toolName: 'generate' });
+  });
+
+  it('signs the digest of the posts a scheduling review showed (#13003)', async () => {
+    const codec = createApprovalPromptCodec(SERVICE_KEY, 'caller-token');
+    if (!codec) throw new Error('codec expected');
+
+    const prompt = await promptForApproval(
+      codec,
+      ctx,
+      {
+        args: { model: 'nano-banana-pro', type: 'image' },
+        toolName: 'generate',
+      },
+      {
+        ...pendingResult,
+        _meta: { [SCHEDULE_REVIEW_DIGEST_META_KEY]: 'digest-1' },
+      },
+    );
+
+    await expect(
+      codec.verify(prompt?.requestState ?? '', ctx),
+    ).resolves.toEqual({
+      approvalId: 'apr-1',
+      reviewDigest: 'digest-1',
+      toolName: 'generate',
+    });
   });
 
   it('signs state that another caller cannot replay', async () => {

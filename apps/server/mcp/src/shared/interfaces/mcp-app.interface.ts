@@ -91,14 +91,23 @@ interface McpSelectBrandAction {
   label: string;
 }
 
+/** How a person answers an approval card; `request_changes` only on a scheduling review. */
+export type McpApprovalDecision = 'approve' | 'decline' | 'request_changes';
+
 /** Approves or declines a queued write; the view calls `resolve_approval`. */
 interface McpResolveApprovalAction {
   kind: 'resolve_approval';
   approvalId: string;
-  decision: 'approve' | 'decline';
+  decision: McpApprovalDecision;
   label: string;
   /** The organization the approval was queued in; the view names it on the call. */
   organization?: string;
+  /**
+   * The posts a scheduling review's Approve schedules (#13003). Set only on a
+   * review card, whose view counts the posts left out and tells the
+   * conversation what was decided.
+   */
+  postCount?: number;
 }
 
 /** Sends a follow-up in the conversation about this result: vary it, animate it, schedule it. */
@@ -139,6 +148,36 @@ export interface McpCardComposer {
   models: McpCardComposerChoice[];
 }
 
+/**
+ * What a post on a scheduling review card shows beyond its preview (#13003):
+ * when it goes out, every channel and setting, and the policy holds on it.
+ */
+/** One channel a reviewed post goes to, with its own account, time and text. */
+export interface McpCardScheduleReviewChannel {
+  /** Platform and account, as `linkedin · @acme`. */
+  label: string;
+  /** ISO time this channel publishes. */
+  scheduledAt: string;
+  timezone: string;
+  /** The channel's own text; empty when it publishes the post's text. */
+  text: string;
+}
+
+export interface McpCardScheduleReview {
+  approvalId: string;
+  /** Position of the post in the batch, the value `excludedIndexes` names. */
+  index: number;
+  channels: McpCardScheduleReviewChannel[];
+  settings: string[];
+  holds: string[];
+  /** ISO time the post goes out. */
+  scheduledAt: string;
+  /** The IANA timezone the post was planned in. */
+  timezone: string;
+  /** Whether the person may leave this post out of the batch they approve. */
+  canLeaveOut: boolean;
+}
+
 export interface McpCard {
   id: string;
   title: string;
@@ -177,6 +216,8 @@ export interface McpCard {
   /** First attached media with a URL, for a post preview player. */
   mediaKind?: McpMediaKind;
   mediaUrl?: string;
+  /** A post waiting on a scheduling review card. */
+  scheduleReview?: McpCardScheduleReview;
   /** A media job that has not produced its output yet; the view polls it. */
   isPending?: boolean;
   /** 0–100 when the generation reports progress. */

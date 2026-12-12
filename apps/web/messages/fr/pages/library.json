@@ -124,6 +124,23 @@
     "saveFailed": "Impossible d’enregistrer votre relecture. Réessayez."
   },
   "otherAssets": "Autres éléments",
+  "brandMove": {
+    "action": "Déplacer vers une marque",
+    "cancel": "Annuler",
+    "confirm": "Déplacer",
+    "confirmDetail": "Un dossier ou un tag que la marque ne voit pas est retiré. Un asset utilisé par une publication, ou encore en cours, reste où il est.",
+    "confirmTitle": "Déplacer {count, plural, one {# asset} other {# assets}} vers {destination} ?",
+    "failed": "Rien n'a été déplacé. Réessayez.",
+    "loadFailed": "Impossible de charger les marques. Fermez et réessayez.",
+    "loading": "Chargement des marques…",
+    "moveSelected": "{count, plural, one {Déplacer # asset sélectionné vers une autre marque} other {Déplacer # assets sélectionnés vers une autre marque}}",
+    "moved": "{count, plural, one {# asset déplacé} other {# assets déplacés}} vers {destination}",
+    "noMatch": "Aucune marque correspondante.",
+    "overLimit": "Sélectionnez jusqu'à {limit} assets pour les déplacer ensemble vers une autre marque",
+    "partial": "{moved} déplacés vers {destination}. {refused} sont restés en place : une publication les utilise, ils sont encore en cours, ou vous ne pouvez pas les modifier.",
+    "searchLabel": "Rechercher des marques",
+    "searchPlaceholder": "Rechercher des marques"
+  },
   "folders": {
     "allAssets": "Tous les assets",
     "loading": "Chargement des dossiers…",
@@ -440,7 +457,14 @@
       "storage": "Stockage",
       "total": "Éléments"
     },
-    "title": "Vue d’ensemble"
+    "title": "Vue d’ensemble",
+    "recentTitle": "Ressources récentes",
+    "recentDescription": "Derniers ajouts à cette bibliothèque. Ouvrez une ressource pour la vérifier ou la récupérer.",
+    "recentError": "Impossible de charger les ressources récentes.",
+    "recentLoading": "Chargement des ressources récentes…",
+    "recentEmpty": "Aucune ressource. Importez ou générez votre première ressource.",
+    "retry": "Réessayer",
+    "untitled": "Ressource sans titre"
   },
   "recovery": {
     "actions": {
@@ -762,5 +786,18 @@
       "dismiss": "Pas maintenant",
       "sendFailed": "Impossible d’envoyer le message. Réessayez."
     }
+  },
+  "preview": {
+    "untitled": "Ressource sans titre",
+    "position": "{current} sur {total}",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "prompt": "Prompt",
+    "download": "Télécharger",
+    "share": "Copier le lien",
+    "thumbnails": "Miniatures",
+    "showAsset": "Voir {name}",
+    "video": "Vidéo",
+    "navigation": "Aperçu du média. Utilisez les flèches gauche et droite pour naviguer."
   }
 }

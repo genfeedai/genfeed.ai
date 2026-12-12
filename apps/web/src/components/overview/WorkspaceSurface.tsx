@@ -43,6 +43,8 @@ const CONTENT_GAP_CLASSES: Record<WorkspaceSurfaceDensity, string> = {
 export interface WorkspaceSurfaceProps
   extends Omit<HTMLAttributes<HTMLElement>, 'children' | 'title'> {
   actions?: ReactNode;
+  /** Controls inside the frame that remain available while the rows load. */
+  toolbar?: ReactNode;
   isLoading?: boolean;
   loadingLabel?: string;
   /**
@@ -82,6 +84,7 @@ export function WorkspaceSurface({
   loadingLabel = 'Loading card',
   loadingRows,
   title,
+  toolbar,
   tone = 'default',
   ...props
 }: WorkspaceSurfaceProps): ReactElement {
@@ -135,6 +138,7 @@ export function WorkspaceSurface({
         aria-busy={isLoading || undefined}
         data-slot="workspace-surface-body"
       >
+        {toolbar}
         {isLoading && loadingRows ? (
           <>
             <span className="sr-only" role="status">

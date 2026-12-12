@@ -3,12 +3,16 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { testMcpApprovalPricing } from '@api/collections/mcp-approvals/schemas/mcp-approval-pricing.fixture';
 import type { McpApprovalPricingService } from '@api/collections/mcp-approvals/services/mcp-approval-pricing.service';
-import { McpApprovalsService } from '@api/collections/mcp-approvals/services/mcp-approvals.service';
+import {
+  MCP_APPROVAL_RECENT_RUN_WINDOW_MS,
+  McpApprovalsService,
+} from '@api/collections/mcp-approvals/services/mcp-approvals.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { runWithTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActionOrigin, ActivityKey, ApiKeyScope } from '@genfeedai/contracts';
+import { MCP_APPROVAL_EXCLUDED_INDEXES_ARGUMENT } from '@genfeedai/contracts/interfaces';
 import { type McpApproval, Prisma } from '@genfeedai/prisma';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
@@ -377,6 +381,20 @@ describe('McpApprovalsService', () => {
       expect(result).toEqual(fakeApproval);
     });
 
+    it('drops posts a call names as left out: only an approve records them (#13003)', async () => {
+      mcpApproval.findFirst.mockResolvedValue(null);
+      mcpApproval.create.mockResolvedValue({ id: 'approval-2' });
+
+      await service.createPending('org-1', 'user-1', 'delete_file', {
+        releases: [{ a: 1 }, { b: 2 }],
+        [MCP_APPROVAL_EXCLUDED_INDEXES_ARGUMENT]: [1],
+      });
+
+      expect(mcpApproval.create.mock.calls[0]?.[0]?.data.arguments).toEqual({
+        releases: [{ a: 1 }, { b: 2 }],
+      });
+    });
+
     it('creates fresh approval identities for the same arguments after a context switch', async () => {
       mcpApproval.findFirst.mockResolvedValue(null);
       mcpApproval.create.mockImplementation(async ({ data }) => ({
@@ -426,6 +444,61 @@ describe('McpApprovalsService', () => {
 
       expect(result).toEqual(existing);
       expect(mcpApproval.create).not.toHaveBeenCalled();
+    });
+
+    it('returns an approval of the same call that ran recently when asked (#13003)', async () => {
+      const ran = {
+        executedAt: new Date(),
+        id: 'approval-ran',
+        organizationId: 'org-1',
+        status: 'APPROVED',
+        toolName: 'create_scheduled_release',
+      };
+      mcpApproval.findFirst.mockResolvedValueOnce(ran);
+      const before = Date.now();
+
+      const result = await service.createPending(
+        'org-1',
+        'user-1',
+        'create_scheduled_release',
+        { release: { title: 'Launch' } },
+        { isRecentRunIncluded: true },
+      );
+
+      expect(result).toEqual(ran);
+      expect(mcpApproval.create).not.toHaveBeenCalled();
+      const { where } = mcpApproval.findFirst.mock.calls[0][0] as {
+        where: {
+          executedAt: { gte: Date };
+          idempotencyKey: string;
+          status: string;
+        };
+      };
+      expect(where.status).toBe('APPROVED');
+      expect(typeof where.idempotencyKey).toBe('string');
+      expect(where.executedAt.gte.getTime()).toBeGreaterThanOrEqual(
+        before - MCP_APPROVAL_RECENT_RUN_WINDOW_MS,
+      );
+      expect(where.executedAt.gte.getTime()).toBeLessThanOrEqual(
+        Date.now() - MCP_APPROVAL_RECENT_RUN_WINDOW_MS,
+      );
+    });
+
+    it('never looks for a recent run unless asked', async () => {
+      mcpApproval.findFirst.mockResolvedValue(null);
+      mcpApproval.create.mockImplementation(async ({ data }) => ({
+        ...data,
+        id: 'approval-new',
+      }));
+
+      await service.createPending('org-1', 'user-1', 'delete_file', {
+        path: '/tmp/file.txt',
+      });
+
+      expect(mcpApproval.findFirst).toHaveBeenCalledTimes(1);
+      expect(mcpApproval.findFirst.mock.calls[0][0]).toMatchObject({
+        where: { executedAt: null },
+      });
     });
 
     it('treats an executed approval as finished and opens a new one for the same call', async () => {
@@ -671,6 +744,48 @@ describe('McpApprovalsService', () => {
         }),
       });
       expect(result).toEqual(updated);
+    });
+
+    it('records the posts left out of a batch with the approve (#13003)', async () => {
+      mcpApproval.findFirst.mockResolvedValue({
+        arguments: { releases: [{ a: 1 }, { b: 2 }, { c: 3 }] },
+        id: 'approval-5',
+        status: 'PENDING',
+        toolName: 'create_scheduled_release',
+      });
+      mcpApproval.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.resolve(
+        'approval-5',
+        'org-1',
+        'approve',
+        undefined,
+        undefined,
+        undefined,
+        [2, 0],
+      );
+
+      expect(mcpApproval.updateMany.mock.calls[0]?.[0]).toMatchObject({
+        data: {
+          arguments: {
+            releases: [{ a: 1 }, { b: 2 }, { c: 3 }],
+            [MCP_APPROVAL_EXCLUDED_INDEXES_ARGUMENT]: [0, 2],
+          },
+          status: 'APPROVED',
+        },
+        where: { status: 'PENDING' },
+      });
+    });
+
+    it('leaves the arguments alone on an approve that keeps every post', async () => {
+      mcpApproval.findFirst.mockResolvedValue({ id: 'approval-6' });
+      mcpApproval.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.resolve('approval-6', 'org-1', 'approve');
+
+      expect(
+        mcpApproval.updateMany.mock.calls[0]?.[0]?.data,
+      ).not.toHaveProperty('arguments');
     });
 
     it.each([

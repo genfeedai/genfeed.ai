@@ -124,6 +124,23 @@
     "saveFailed": "Ihre Prüfung konnte nicht gespeichert werden. Versuchen Sie es erneut."
   },
   "otherAssets": "Weitere Assets",
+  "brandMove": {
+    "action": "Zu Marke verschieben",
+    "cancel": "Abbrechen",
+    "confirm": "Verschieben",
+    "confirmDetail": "Ein Ordner oder Tag, den die Marke nicht sieht, wird entfernt. Ein Asset, das ein Beitrag nutzt oder das noch in Bearbeitung ist, bleibt, wo es ist.",
+    "confirmTitle": "{count, plural, one {# Asset} other {# Assets}} zu {destination} verschieben?",
+    "failed": "Nichts wurde verschoben. Versuche es erneut.",
+    "loadFailed": "Marken konnten nicht geladen werden. Schließen und erneut versuchen.",
+    "loading": "Marken werden geladen…",
+    "moveSelected": "{count, plural, one {# ausgewähltes Asset zu einer anderen Marke verschieben} other {# ausgewählte Assets zu einer anderen Marke verschieben}}",
+    "moved": "{count, plural, one {# Asset} other {# Assets}} zu {destination} verschoben",
+    "noMatch": "Keine passende Marke.",
+    "overLimit": "Wähle bis zu {limit} Assets aus, um sie gemeinsam zu einer anderen Marke zu verschieben",
+    "partial": "{moved} zu {destination} verschoben. {refused} sind geblieben: Ein Beitrag nutzt sie, sie sind noch in Bearbeitung oder du kannst sie nicht bearbeiten.",
+    "searchLabel": "Marken suchen",
+    "searchPlaceholder": "Marken suchen"
+  },
   "folders": {
     "allAssets": "Alle Assets",
     "loading": "Ordner werden geladen…",
@@ -440,7 +457,14 @@
       "storage": "Speicher",
       "total": "Assets"
     },
-    "title": "Übersicht"
+    "title": "Übersicht",
+    "recentTitle": "Neueste Assets",
+    "recentDescription": "Neueste Ergänzungen dieser Bibliothek. Ein Asset öffnen, um es zu prüfen oder wiederherzustellen.",
+    "recentError": "Die neuesten Assets konnten nicht geladen werden.",
+    "recentLoading": "Neueste Assets werden geladen…",
+    "recentEmpty": "Noch keine Assets. Lade ein Asset hoch oder generiere eines.",
+    "retry": "Erneut versuchen",
+    "untitled": "Unbenanntes Asset"
   },
   "recovery": {
     "actions": {
@@ -762,5 +786,18 @@
       "dismiss": "Nicht jetzt",
       "sendFailed": "Die Nachricht konnte nicht gesendet werden. Versuchen Sie es erneut."
     }
+  },
+  "preview": {
+    "untitled": "Unbenanntes Asset",
+    "position": "{current} von {total}",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "prompt": "Prompt",
+    "download": "Herunterladen",
+    "share": "Link kopieren",
+    "thumbnails": "Vorschaubilder",
+    "showAsset": "{name} ansehen",
+    "video": "Video",
+    "navigation": "Medienvorschau. Mit den Pfeiltasten links und rechts blättern."
   }
 }

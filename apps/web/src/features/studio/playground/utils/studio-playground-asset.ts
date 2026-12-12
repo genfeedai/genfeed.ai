@@ -426,16 +426,12 @@ export function mergeStudioPlaygroundJobs(
 
 export function filterStudioPlaygroundJobs(
   jobs: readonly StudioPlaygroundJob[],
-  filters: { search?: string; type?: StudioPlaygroundType | 'all' },
+  filters: { type?: StudioPlaygroundType | 'all' },
 ): StudioPlaygroundJob[] {
-  const search = filters.search?.trim().toLowerCase() ?? '';
   const type = filters.type ?? 'all';
 
   return jobs.filter((job) => {
     if (type !== 'all' && job.type !== type) {
-      return false;
-    }
-    if (search && !job.prompt.toLowerCase().includes(search)) {
       return false;
     }
     return true;

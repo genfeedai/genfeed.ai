@@ -918,6 +918,35 @@
       "approveFirst": "Approve the issue before sending.",
       "noSubscribers": "Add subscribers before sending.",
       "failed": "That did not work. Try again."
+    },
+    "module": {
+      "title": "Newsletter",
+      "loading": "Loading newsletter…",
+      "issues": "Issues",
+      "write": "Write",
+      "writeIssue": "Write issue",
+      "loadingIssues": "Loading issues…",
+      "loadError": "Could not load newsletter issues.",
+      "retry": "Try again",
+      "firstIssue": "Write your first issue",
+      "firstIssueDescription": "Start with a blank page. Save your draft, then preview and approve it before sending.",
+      "writeDescription": "Save a draft to preview, approve, schedule or send it to this brand’s subscribers.",
+      "subject": "Subject",
+      "body": "Body",
+      "save": "Save draft",
+      "saveError": "Could not save this issue. Your draft is still here. Try again.",
+      "reports": "Newsletter Analytics",
+      "noSends": "No issues sent in this period",
+      "noSendsDescription": "Delivery, clicks and estimated opens appear after a send. Change the date range to find earlier sends.",
+      "issuesLabel": "issues",
+      "status": {
+        "proposed": "Proposed",
+        "draft": "Draft",
+        "ready_for_review": "Ready for review",
+        "approved": "Approved",
+        "published": "Published",
+        "archived": "Archived"
+      }
     }
   },
   "batch": {

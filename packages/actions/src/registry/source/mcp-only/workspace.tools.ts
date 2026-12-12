@@ -15,7 +15,7 @@ export const MCP_WORKSPACE_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      "Approval card buttons only; never call this yourself. Records the person's Approve or Decline click on an approval card. It does nothing without the proof only the card holds.",
+      "Approval card buttons only; never call this yourself. Records the person's Approve, Request changes or Decline click on an approval card. It does nothing without the proof only the card holds.",
     name: 'answer_approval',
     parameters: {
       additionalProperties: false,
@@ -30,8 +30,14 @@ export const MCP_WORKSPACE_TOOLS: SourceTool[] = [
         },
         decision: {
           description: 'The button the person pressed',
-          enum: ['approve', 'decline'],
+          enum: ['approve', 'request_changes', 'decline'],
           type: 'string',
+        },
+        excludedIndexes: {
+          description:
+            'Positions of the batch posts the person left out before approving; they are not scheduled',
+          items: { minimum: 0, type: 'integer' },
+          type: 'array',
         },
       },
       required: ['approvalId', 'decision', 'cardProof'],

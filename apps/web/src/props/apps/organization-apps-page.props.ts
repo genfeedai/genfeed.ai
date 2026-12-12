@@ -55,7 +55,7 @@ export interface AppCatalogPresentation {
 }
 
 export interface AppCatalogThumbnailProps {
-  appId: OrganizationModuleId;
+  appId: OrganizationModuleId | NativeSecondaryAppId;
   icon: IconComponent;
   label: string;
   size: PluginThumbnailSize;

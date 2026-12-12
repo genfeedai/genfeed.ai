@@ -259,8 +259,8 @@ describe('runCheckProductRouteInventory', () => {
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
-      protectedPageCount: 238,
-      protectedRouteCount: 261,
+      protectedPageCount: 246,
+      protectedRouteCount: 275,
       publicRouteCount: 148,
       websitePublicRouteCount: 123,
     });

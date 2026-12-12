@@ -358,7 +358,7 @@ describe('OperationalHomeContent', () => {
     ).toBeInTheDocument();
     expect(
       screen.queryByTestId('operational-home-upcoming'),
-    ).not.toBeInTheDocument();
+    ).toBeInTheDocument();
     expect(
       screen.getByTestId('operational-home-credentials'),
     ).toBeInTheDocument();
@@ -435,12 +435,7 @@ describe('OperationalHomeContent', () => {
       '/acme/~/settings/brands',
     );
 
-    for (const name of [
-      'Attention queue',
-      'Publishing',
-      'Accounts',
-      'Recent activity',
-    ]) {
+    for (const name of ['Attention queue', 'Publishing', 'Accounts']) {
       expect(screen.getByRole('link', { name })).toHaveAttribute(
         'href',
         '/acme/~/settings/brands',
@@ -463,7 +458,7 @@ describe('OperationalHomeContent', () => {
 
     expect(mocks.overviewRefresh).toHaveBeenCalledTimes(1);
     expect(mocks.activityRefresh).toHaveBeenCalledTimes(1);
-    expect(mocks.brandRefresh).toHaveBeenCalledTimes(1);
+    expect(mocks.brandRefresh).toHaveBeenCalledTimes(2);
   });
 
   it('isolates overview failure from credential and activity summaries', () => {
@@ -526,6 +521,7 @@ describe('OperationalHomeContent', () => {
             credential: {
               externalHandle: 'acme_x',
               id: 'cred_x',
+              brandId: 'brand_1',
               platform: 'twitter',
             },
             id: 'post_1',
@@ -685,7 +681,12 @@ describe('OperationalHomeContent', () => {
     expect(
       screen.getByText(/Credential health is temporarily unavailable/),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(
+      within(screen.getByTestId('operational-home-credentials')).getByRole(
+        'button',
+        { name: 'Retry' },
+      ),
+    );
     expect(mocks.brandRefresh).toHaveBeenCalledOnce();
     expect(
       screen.queryByText('No accounts are connected yet.'),
@@ -704,28 +705,16 @@ describe('OperationalHomeContent', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders one skeleton inside each loading KPI card', () => {
-    mocks.overviewIsLoading = true;
-
+  it('leads with actionable work instead of repeating counters', () => {
     render(<OperationalHomeContent />);
-
-    const metrics = screen.getByTestId('operational-home-metrics');
-    expect(metrics).toHaveTextContent('Ready to review');
-    expect(metrics).toHaveTextContent('Pending posts');
     expect(
-      metrics.querySelectorAll('[data-testid="metric-card"]'),
-    ).toHaveLength(5);
-    expect(metrics.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(2);
-    expect(
-      within(screen.getByTestId('operational-home-publishing')).queryByRole(
-        'status',
-      ),
+      screen.queryByTestId('operational-home-metrics'),
     ).not.toBeInTheDocument();
-    expect(
-      within(screen.getByTestId('operational-home-credentials')).queryByRole(
-        'status',
-      ),
-    ).not.toBeInTheDocument();
+    const sections = screen.getByTestId('operational-home-sections');
+    expect(sections.firstElementChild).toHaveAttribute(
+      'data-testid',
+      'operational-home-needs-you',
+    );
   });
 
   it('keeps decided review items out of the attention queue', () => {
@@ -909,6 +898,7 @@ describe('OperationalHomeContent', () => {
     mocks.brandState.credentials = [
       {
         id: 'cred_1',
+        brandId: 'brand_1',
         platform: CredentialPlatform.TWITTER,
         externalName: 'Vincent',
         externalHandle: '@VincentShipsIt',
@@ -929,11 +919,13 @@ describe('OperationalHomeContent', () => {
     mocks.brandState.credentials = [
       {
         id: 'cred_abandoned',
+        brandId: 'brand_1',
         platform: CredentialPlatform.FACEBOOK,
         isConnected: false,
       } as ICredential,
       {
         id: 'cred_lapsed',
+        brandId: 'brand_1',
         platform: CredentialPlatform.TWITTER,
         externalName: 'Lapsed Account',
         externalId: 'profile_2',
@@ -943,7 +935,12 @@ describe('OperationalHomeContent', () => {
     render(<OperationalHomeContent />);
 
     const accounts = within(screen.getByTestId('operational-home-credentials'));
-    expect(accounts.getByText('Lapsed Account')).toBeInTheDocument();
+    expect(accounts.queryByText('Lapsed Account')).not.toBeInTheDocument();
+    expect(
+      accounts.getByText(
+        'Account problems are listed in the attention queue above.',
+      ),
+    ).toBeInTheDocument();
     expect(accounts.queryByText('Facebook')).not.toBeInTheDocument();
 
     const queue = within(screen.getByTestId('operational-home-needs-you'));
@@ -1070,5 +1067,21 @@ describe('OperationalHomeContent', () => {
       'Approve review item failed',
       expect.any(Error),
     );
+  });
+  it('excludes credentials belonging to another brand from both account and attention surfaces', () => {
+    mocks.brandState.credentials = [
+      {
+        id: 'foreign-credential',
+        brandId: 'other-brand',
+        isConnected: false,
+        externalName: 'Private other brand account',
+        externalId: 'external',
+        platform: CredentialPlatform.TWITTER,
+      } as ICredential,
+    ];
+    render(<OperationalHomeContent />);
+    expect(
+      screen.queryByText('Private other brand account'),
+    ).not.toBeInTheDocument();
   });
 });

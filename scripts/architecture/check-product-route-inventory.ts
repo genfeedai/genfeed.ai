@@ -88,9 +88,17 @@ export const ORGANIZATION_CATCH_ALL_PAGE = '/:orgSlug/~/:orgRootApp/*segments?';
 export const ORGANIZATION_APP_CATCH_ALL_PAGES = Object.freeze([
   '/:orgSlug/~/library/*segments?',
   '/:orgSlug/~/publishing/*segments?',
+  '/:orgSlug/~/newsletter/*segments?',
 ] as const);
 
 export const ORGANIZATION_CATCH_ALL_EXPANSIONS = Object.freeze([
+  '/:orgSlug/~/newsletter',
+  '/:orgSlug/~/newsletter/issues',
+  '/:orgSlug/~/newsletter/issues/:id',
+  '/:orgSlug/~/newsletter/write',
+  '/:orgSlug/~/newsletter/subscribers',
+  '/:orgSlug/~/newsletter/analytics',
+  '/:orgSlug/~/newsletter/settings',
   '/:orgSlug/~/library',
   '/:orgSlug/~/library/voices/record',
   '/:orgSlug/~/library/:type',

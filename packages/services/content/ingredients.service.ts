@@ -17,6 +17,8 @@ import type {
   IIngredientLineagePage,
   IIngredientMetadataPatch,
   IIngredientVersionHistory,
+  ILibraryAssetMoveResult,
+  ILibraryAssetMoveTargets,
   IPaginatedResponse,
   IPost,
   MediaDeliveryGrant,
@@ -544,6 +546,32 @@ export class IngredientsService<
     return await this.instance
       .patch<JsonApiResponseDocument>(encodeURIComponent(id), { folderId })
       .then((res) => this.mapOne(res.data));
+  }
+
+  /**
+   * The brands the member can move assets to, grouped by each organization
+   * they belong to (#13016).
+   */
+  public async findMoveTargets(): Promise<ILibraryAssetMoveTargets> {
+    const response =
+      await this.instance.get<ILibraryAssetMoveTargets>('moves/targets');
+    return response.data;
+  }
+
+  /**
+   * Move up to 100 assets to a brand of this organization or of another one
+   * the member belongs to (#13016). Each asset is reported as moved, or
+   * refused with its reason; a refused asset is left as it was.
+   */
+  public async moveToBrand(
+    ids: string[],
+    targetBrandId: string,
+  ): Promise<ILibraryAssetMoveResult> {
+    const response = await this.instance.post<ILibraryAssetMoveResult>(
+      'moves',
+      { ids, targetBrandId },
+    );
+    return response.data;
   }
 
   public async bulkDelete(

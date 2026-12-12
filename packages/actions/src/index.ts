@@ -56,6 +56,7 @@ export {
   getVisualGenerationReviewType,
   isMcpAgentConfirmedTool,
   isMcpApprovalSkippable,
+  isMcpRelocationTool,
   isMcpRemovalTool,
   resolveEffectiveMutationPolicy,
 } from './registry/agent-action-class';

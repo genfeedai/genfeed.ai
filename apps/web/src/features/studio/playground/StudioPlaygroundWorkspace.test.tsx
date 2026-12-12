@@ -1266,33 +1266,65 @@ describe('StudioPlaygroundWorkspace', () => {
     render(<StudioPlaygroundWorkspace />);
 
     const leading = screen.getByTestId('section-topbar-leading');
-    const search = screen.getByPlaceholderText('searchPlaceholder');
-    expect(leading).toContainElement(search);
-    // Type and sort live in the Filters menu inside the search field, not as
-    // loose dropdowns on the bar.
-    expect(screen.queryByRole('combobox')).toBeNull();
-    const field = search.closest('div')?.parentElement as HTMLElement;
-    await userEvent.click(
-      within(field).getByRole('button', { name: /filters|menu/i }),
-    );
     expect(
-      await screen.findByRole('menuitem', { name: /filters\.type/ }),
-    ).toBeVisible();
+      screen.queryByPlaceholderText('searchPlaceholder'),
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('menuitem', { name: /filters\.sort/ }),
-    ).toBeVisible();
+      within(leading).getByRole('combobox', { name: 'filters.type' }),
+    ).toHaveTextContent('filters.allTypes');
+    expect(
+      within(leading).getByRole('combobox', { name: 'filters.sort' }),
+    ).toHaveTextContent('filters.newest');
     expect(screen.queryByTestId('section-topbar-tabs')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
     expect(mocks.gallery).toHaveBeenCalledWith({
       brandId: 'brand-1',
       filter: 'all',
     });
-    expect(screen.getByTestId('studio-results')).not.toContainElement(
-      screen.getByPlaceholderText('searchPlaceholder'),
-    );
     // The suggestion cards belong to the empty state only; they never dock
     // over the gallery once the brand has generations.
     expect(screen.queryByTestId('studio-playground-empty-state')).toBeNull();
+  });
+
+  it('clears a filtered gallery without changing the prompt draft', async () => {
+    mocks.gallery.mockReturnValue({
+      isLoadingGallery: false,
+      refresh: vi.fn(),
+      storedJobs: [
+        {
+          createdAt: 1,
+          id: 'saved-image',
+          prompt: 'A portrait',
+          status: 'GENERATED',
+          type: 'image',
+        },
+      ],
+    });
+    render(<StudioPlaygroundWorkspace />);
+    const composer = mocks.composer.mock.calls.at(-1)?.[0];
+    act(() => composer.onPromptChange('Keep this draft'));
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'filters.type' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Avatar' }),
+    );
+    expect(
+      screen.getByRole('heading', { name: 'filters.noMatch' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByTestId('studio-playground-empty-state'),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getAllByRole('button', { name: 'filters.clear' })[0],
+    );
+    expect(
+      screen.getByRole('combobox', { name: 'filters.type' }),
+    ).toHaveTextContent('filters.allTypes');
+    expect(mocks.composer.mock.calls.at(-1)?.[0].prompt).toBe(
+      'Keep this draft',
+    );
+    expect(screen.getByTestId('studio-results')).toBeInTheDocument();
   });
 
   it('removes a deleted asset from the current-session job queue', () => {

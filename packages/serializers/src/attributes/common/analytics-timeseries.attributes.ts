@@ -13,15 +13,4 @@ export const analyticsTimeSeriesAttributes = createEntityAttributes([
 ]);
 
 export const analyticsTimeSeriesWithPlatformsAttributes =
-  createEntityAttributes([
-    'date',
-    Platform.INSTAGRAM,
-    Platform.TIKTOK,
-    Platform.YOUTUBE,
-    Platform.FACEBOOK,
-    Platform.TWITTER,
-    Platform.LINKEDIN,
-    Platform.REDDIT,
-    Platform.PINTEREST,
-    Platform.MEDIUM,
-  ]);
+  createEntityAttributes(['date', ...Object.values(Platform)]);

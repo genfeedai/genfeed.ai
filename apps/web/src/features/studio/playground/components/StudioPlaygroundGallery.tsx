@@ -14,10 +14,13 @@ import type { UseStudioAssetActionsReturn } from '@/features/studio/playground/h
 import type { UseStudioGalleryViewReturn } from '@/features/studio/playground/hooks/useStudioGalleryView';
 import type { UseStudioGenerationReturn } from '@/features/studio/playground/hooks/useStudioGeneration';
 import type { UseStudioPlaygroundGalleryReturn } from '@/features/studio/playground/hooks/useStudioPlaygroundGallery';
+import { getStudioPlaygroundTypeConfig } from '@/features/studio/playground/utils/studio-playground-types';
 
 export interface StudioPlaygroundGalleryProps
   extends Pick<
     UseStudioGalleryViewReturn,
+    | 'clearFilters'
+    | 'resultType'
     | 'previewRevisions'
     | 'recoverPreview'
     | 'recoveredJobs'
@@ -52,6 +55,8 @@ export interface StudioPlaygroundGalleryProps
  */
 export default function StudioPlaygroundGallery({
   assetActions,
+  clearFilters,
+  resultType,
   cancelJob,
   canUseGeneratedReference,
   composerHeight,
@@ -151,7 +156,36 @@ export default function StudioPlaygroundGallery({
                 {translate('history.retrying')}
               </p>
             ) : null}
-            {!showEmptyState && (!galleryError || visibleJobs.length > 0) ? (
+            {!isLoadingGallery && !showEmptyState && !galleryError ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {translate('filters.resultCount', {
+                  count: visibleJobs.length,
+                })}
+              </p>
+            ) : null}
+            {!isLoadingGallery &&
+            !showEmptyState &&
+            !galleryError &&
+            visibleJobs.length === 0 ? (
+              <div className="rounded-xl border p-8 text-center">
+                <h2 className="font-medium">
+                  {translate('filters.noMatch', {
+                    type:
+                      resultType === 'all'
+                        ? translate('filters.allTypes')
+                        : getStudioPlaygroundTypeConfig(resultType).label,
+                  })}
+                </h2>
+                <Button
+                  className="mt-3"
+                  variant={ButtonVariant.SECONDARY}
+                  onClick={clearFilters}
+                >
+                  {translate('filters.clear')}
+                </Button>
+              </div>
+            ) : null}
+            {!showEmptyState && (isLoadingGallery || visibleJobs.length > 0) ? (
               <StudioPlaygroundResults
                 assetActions={{
                   ...assetActions,

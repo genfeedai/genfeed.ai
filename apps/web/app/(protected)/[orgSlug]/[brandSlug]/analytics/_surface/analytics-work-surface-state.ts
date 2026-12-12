@@ -35,6 +35,7 @@ export const ANALYTICS_DATE_SEARCH_KEYS = Object.freeze({
 });
 
 export const ANALYTICS_FILTER_SEARCH_KEYS = Object.freeze({
+  credentialId: 'credentialId',
   patternType: 'patternType',
   metric: 'metric',
   platform: 'platform',
@@ -50,7 +51,7 @@ export const ANALYTICS_FILTER_SEARCH_KEYS = Object.freeze({
 
 const DEFAULT_DESCRIPTOR = Object.freeze({
   cacheMinutes: 15,
-  filterKeys: [],
+  filterKeys: ['platform', 'credentialId'],
   label: 'Analytics',
   maxVisibleResults: 100,
   metrics: ['views', 'engagement', 'engagementRate', 'posts'],
@@ -75,7 +76,15 @@ function resolveDescriptor(route: string): AnalyticsSurfaceDescriptor {
       cacheMinutes: 15,
       defaultFilters: { metric: 'views' },
       exportKind: 'published-posts',
-      filterKeys: ['metric', 'platform', 'postId', 'query', 'show', 'source'],
+      filterKeys: [
+        'metric',
+        'platform',
+        'credentialId',
+        'postId',
+        'query',
+        'show',
+        'source',
+      ],
       label: 'Post analytics',
       maxVisibleResults: 50,
       metrics: ['views', 'engagement', 'likes'],
@@ -180,6 +189,8 @@ function normalizeFilterValue(
   if (!normalized) {
     return undefined;
   }
+  // An invalid account must reach API validation; dropping it would broaden the report.
+  if (key === 'credentialId') return normalized;
   if (key === 'platform') {
     return PLATFORM_PATTERN.test(normalized) ? normalized : undefined;
   }

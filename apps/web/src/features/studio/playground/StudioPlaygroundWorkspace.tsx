@@ -321,14 +321,12 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     recoveredJobs,
     resultSort,
     resultType,
-    search,
     selectedJob,
     selectedJobId,
     selectedParentJob,
     selectedRunJobs,
     setResultSort,
     setResultType,
-    setSearch,
     setSelectedJobId,
     showEmptyState,
     visibleJobs,
@@ -667,15 +665,15 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
         refresh={refresh}
         resultSort={resultSort}
         resultType={resultType}
-        search={search}
         setResultSort={setResultSort}
         setResultType={setResultType}
-        setSearch={setSearch}
       />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
           <StudioPlaygroundGallery
+            clearFilters={clearFilters}
+            resultType={resultType}
             assetActions={assetActions}
             cancelJob={cancelJob}
             canUseGeneratedReference={canUseGeneratedReference}
