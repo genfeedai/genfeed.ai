@@ -244,6 +244,9 @@ export class EventFilmFulfilmentService
         .filter((s) => s.motionPrompt),
       musicUrl: '',
     };
+    if (film.addons.includes('song')) await run('story-credits-song', values);
+    if (film.addons.includes('book')) await run('story-picture-book', values);
+    if (film.addons.includes('radio')) await run('story-radio-play', values);
     const song = film.items.find((row) => row.kind === 'song')?.storageKey;
     await run('story-film-render', {
       ...values,
