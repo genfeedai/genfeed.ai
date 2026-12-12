@@ -109,9 +109,9 @@ export {
   DrawerTrigger,
 } from './drawer';
 export {
-  type DropzoneFieldProps,
-  default as DropzoneField,
-} from './dropzone-field';
+  DropzoneSurface,
+  type DropzoneSurfaceProps,
+} from './dropzone-surface';
 export { EditableText, type EditableTextProps } from './editable-text';
 export { EmptyState } from './empty-state';
 export {
