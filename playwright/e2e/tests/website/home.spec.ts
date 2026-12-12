@@ -108,12 +108,16 @@ test.describe('Homepage: schedule and publish', () => {
 
 /** The price strip lists every plan the pricing page sells, Creator included. */
 test.describe('Homepage: price strip', () => {
-  test('shows the Creator plan at $19', async ({ page }) => {
+  test('shows Creator and the introductory and renewal prices for Pro', async ({
+    page,
+  }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const pricing = page.locator('#pricing');
     await pricing.scrollIntoViewIfNeeded();
     await expect(pricing.getByText('Creator', { exact: true })).toBeVisible();
     await expect(pricing.getByText('$19')).toBeVisible();
+    await expect(pricing.getByText('$39/mo', { exact: true })).toBeVisible();
+    await expect(pricing.getByText('12 months at $39, then $49')).toBeVisible();
   });
 });
 
