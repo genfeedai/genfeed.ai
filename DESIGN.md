@@ -15,7 +15,7 @@ colors:
   #   100 1.09/1.04 · 200 1.20/1.12 · 300 1.38/1.23 · 400 1.57/1.35
   #   500 2.23/1.71 · 600 3.45/2.42 · 700 5.01/3.10 · 800 6.53/4.54
   #   900 7.66/7.49 · 1000 16.91/17.18
-  gray-100: "#0A0A0A"   # subtle fill · app chrome (rail, topbar, sidebar)
+  gray-100: "#0A0A0A"   # subtle fill · app chrome (rail, topbar)
   gray-200: "#1F1F1F"   # nested fill · hover on a raised surface
   gray-300: "#2A2A2A"   # active / selected fill
   gray-400: "#333333"   # border step for hand-built edges
@@ -29,13 +29,12 @@ colors:
   # ── Surfaces (semantic aliases onto the ladder) ───────────────────────────
   # Four planes, one step apart: canvas -> card -> nested fill -> hover. Each
   # name is the Tailwind colour it ships as (bg-background, bg-card, ...).
-  # Dark is Codex/Vercel: a pure-black page, near-black app chrome (gray-100)
-  # and a card plane one clear step up. Type stays capped at #EDEDED so it does
-  # not bloom on black.
+  # Cards and the page menu share one near-black fill over a black canvas.
+  # Hairlines define their edges.
   background: "#000000"
-  card: "#121212"
+  card: "#060606"
   tertiary: "#1A1A1A"
-  menu: "#050505"
+  menu: "#060606"
   elevated: "#1A1A1A"
   hover: "#2A2A2A"
 
@@ -290,7 +289,7 @@ components:
     rounded: "{rounded.md}"
     height: 32px
   sidebar:
-    backgroundColor: "{colors.gray-100}"
+    backgroundColor: "{colors.menu}"
     textColor: "{colors.muted-foreground}"
   page-menu:
     backgroundColor: "{colors.menu}"
@@ -446,18 +445,15 @@ choose System, Light, or Dark; System is the default and stays stored as System 
 later OS changes keep applying.
 
 One idea holds the whole system together: **a single ten-step neutral ladder, where
-step N does the same job in both themes.** A card is `gray-100` in Dark and
-`gray-100` in Light. A border is the `border` token in both. Because the *roles* are
+step N does the same job in both themes.** Cards use `card` in both themes.
+A border is the `border` token in both. Because the *roles* are
 parallel, a component is authored once and never branches on theme — and the light
 theme is not a second design to maintain, it is the same design with the ladder
 turned over.
 
-The dark canvas is pure black (`#000000`) with a near-black `#0A0A0A` plane for
-the app chrome and a `#121212` card plane for cards and panels — the
-Codex/Vercel look, where elevation comes from those steps plus hairline borders.
-A `#0A0A0A` card measured 1.06:1 on black and read as no surface at all. The
-primary text is deliberately not pure white: `#EDEDED` keeps glyph edges from
-blooming on black at 14px. Maximum contrast and maximum readability are not the same target.
+The dark canvas is pure black (`#000000`). Cards and the page menu share
+`#060606` with hairline borders defining their edges. Primary text stays at
+`#EDEDED` to keep glyph edges from blooming on black at 14px.
 
 The YAML block above records the **Dark reference**. Light values live in the same
 token source, at the same step names.
@@ -507,10 +503,10 @@ solid step everywhere else. They are interchangeable by design.
 
 Four planes, one step apart, and no fifth:
 
-1. `bg-background` — the page canvas, and the topbar. The app rail and the
-   menu sit one step off it on `gray-100` — see Shell Layout.
+1. `bg-background` — the page canvas, and the topbar. The page menu uses
+   `bg-menu` — see Shell Layout.
 2. `bg-card` / `bg-elevated` — the raised content plane: cards and panels on
-   `bg-card` (`#121212` in Dark, white in Light). Overlays
+   `bg-card` (`#060606` in Dark, white in Light). Overlays
    (dropdowns, dialogs, tooltips) sit on `bg-elevated` (`popover`): `#1A1A1A`
    in Dark so they lift off the card plane, white in Light.
 3. `bg-tertiary` / `accent` — one step above the card: fills nested *inside* a
@@ -523,9 +519,8 @@ Four planes, one step apart, and no fifth:
 4. `bg-hover` — the hover step (`gray-300`). It is a step above `bg-tertiary`
    specifically so hover stays visible on all three planes beneath it.
 
-The page menu band sits outside those four planes: `bg-menu` is `#050505` in
-Dark and `#F2F2F2` in Light. It is neutral on purpose, so the menu reads as a
-quiet step off the canvas and not as a gray fill.
+The page menu has its own token. `bg-menu` is `#060606` in
+Dark and `#F2F2F2` in Light. Only the dark menu shares its fill with cards.
 
 The general rule behind those names: **hover is `+1` step, selected is `+2`.**
 Reach for the relative move before reaching for a named token.
@@ -978,7 +973,7 @@ breadcrumb follows the switchers.
 
 The page menu runs the full window height beside the rail, like the rail and
 the panel, so the topbar and the page start at its right edge. The menu is
-`gray-100`, one step off the page, with `border-r border-border` while expanded.
+`bg-menu`, one step off the page, with `border-r border-border` while expanded.
 Its first row is 48px with the same bottom line as the topbar (empty on web, the
 window controls on macOS desktop); the items start under it. The page owns
 scrolling, so `sticky top-0` inside a page sticks under the topbar.
@@ -1004,7 +999,7 @@ stays for buttons, links and other non-field controls in content.
 
 ### Sidebar
 
-Beside the rail and under the topbar (see Shell Layout), on `gray-100`, with
+Beside the rail (see Shell Layout), on `bg-menu`, with
 `border-r` against the page. Menu items use ghost semantics: transparent,
 `hover:bg-hover`, active is `bg-hover text-foreground`.
 Section labels are `caption` type, uppercase, `text-gray-800`.

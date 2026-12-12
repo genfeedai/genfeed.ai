@@ -125,10 +125,10 @@
       --agent: 198 93% 60%;
       --background: 0 0% 0%;
       --tertiary: 0 0% 10%;
-      --menu: 0 0% 2%;
+      --menu: 0 0% 2.5%;
       --border: 0 0% 15%;
       --border-strong: 0 0% 24%;
-      --card: 0 0% 4.5%;
+      --card: 0 0% 2.5%;
       --card-foreground: 0 0% 93%;
       --destructive: 358 100% 69%;
       --destructive-foreground: 0 0% 4%;
@@ -193,10 +193,10 @@
     --agent: 198 93% 60%;
     --background: 0 0% 0%;
     --tertiary: 0 0% 10%;
-    --menu: 0 0% 2%;
+    --menu: 0 0% 2.5%;
     --border: 0 0% 15%;
     --border-strong: 0 0% 24%;
-    --card: 0 0% 4.5%;
+    --card: 0 0% 2.5%;
     --card-foreground: 0 0% 93%;
     --destructive: 358 100% 69%;
     --destructive-foreground: 0 0% 4%;
