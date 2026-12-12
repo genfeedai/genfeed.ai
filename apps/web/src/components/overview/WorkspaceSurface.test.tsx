@@ -130,6 +130,21 @@ describe('WorkspaceSurface', () => {
     expect(section).not.toHaveClass('shadow-border');
   });
 
+  it('frames waiting work in a warning tint so it stands apart from plain cards', () => {
+    const { container } = render(
+      <WorkspaceSurface tone="attention">Body</WorkspaceSurface>,
+    );
+
+    const section = body(container);
+    expect(section).toHaveClass(
+      'rounded-card',
+      'border',
+      'border-warning/40',
+      'bg-warning/5',
+    );
+    expect(section).not.toHaveClass('bg-card');
+  });
+
   it('does not render legacy rounded treatment for any tone', () => {
     for (const tone of ['default', 'muted', 'elevated'] as const) {
       const { container, unmount } = render(

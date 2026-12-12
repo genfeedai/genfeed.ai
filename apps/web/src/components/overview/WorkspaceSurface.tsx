@@ -6,6 +6,7 @@ import type { HTMLAttributes, ReactElement, ReactNode } from 'react';
 
 type WorkspaceSurfaceDensity = 'compact' | 'comfortable';
 export type WorkspaceSurfaceTone =
+  | 'attention'
   | 'default'
   | 'muted'
   | 'elevated'
@@ -13,6 +14,9 @@ export type WorkspaceSurfaceTone =
   | 'outlined';
 
 const FRAME_TONE_CLASSES: Record<WorkspaceSurfaceTone, string> = {
+  // Work waiting on the user: a warning frame so it never reads as one more card.
+  attention:
+    'rounded-card border border-warning/40 bg-warning/5 text-card-foreground shadow-none',
   card: 'rounded-card bg-card text-card-foreground shadow-border',
   default: 'rounded-card bg-card text-card-foreground shadow-border',
   elevated: 'rounded-card bg-card text-card-foreground shadow-border-strong',

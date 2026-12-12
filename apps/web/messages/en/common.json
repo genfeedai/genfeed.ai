@@ -1868,6 +1868,7 @@
       "open": "Open queue",
       "openItem": "Open",
       "overflow": "{count} more waiting",
+      "count": "{count, plural, one {# item needs attention} other {# items need attention}}",
       "readyToReview": "Ready to review",
       "viewAll": "View all",
       "title": "Attention queue",

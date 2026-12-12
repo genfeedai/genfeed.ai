@@ -2322,6 +2322,7 @@
       "open": "Abrir la cola",
       "openItem": "Abrir",
       "overflow": "{count} más en espera",
+      "count": "{count, plural, one {# elemento requiere atención} other {# elementos requieren atención}}",
       "readyToReview": "Listo para revisar",
       "viewAll": "Ver todo",
       "title": "Cola de atención",

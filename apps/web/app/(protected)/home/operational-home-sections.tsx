@@ -21,6 +21,7 @@ import type {
   IWorkflowExecution,
 } from '@genfeedai/contracts/interfaces';
 import { getWorkflowExecutionLabel } from '@genfeedai/helpers/automation/workflow-execution.helper';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import {
   getPublishingPostHref,
   getPublishingReleaseHref,
@@ -169,7 +170,7 @@ function buildNeedsYouItems({
   credentials: ICredential[];
   failedExecutions: IWorkflowExecution[];
   reviewInbox: OverviewBootstrapPayload['reviewInbox'];
-}): NeedsYouItem[] {
+}): { hasBlockingItem: boolean; items: NeedsYouItem[]; total: number } {
   const reviewItems: NeedsYouItem[] = reviewInbox.recentItems
     .filter(isAwaitingReview)
     .map((item) => ({
@@ -190,10 +191,21 @@ function buildNeedsYouItems({
       type: 'credential',
     }));
   const allItems = [...reviewItems, ...failedItems, ...credentialItems];
-  const items = allItems.slice(0, NEEDS_YOU_LIMIT);
 
-  return items;
+  return {
+    hasBlockingItem: failedItems.length + credentialItems.length > 0,
+    items: allItems.slice(0, NEEDS_YOU_LIMIT),
+    total: allItems.length,
+  };
 }
+
+// A left rail per row: red for broken work (failed runs, lost accounts), amber
+// for work that only waits on a decision (reviews).
+const NEEDS_YOU_RAIL_CLASSES: Record<NeedsYouItem['type'], string> = {
+  credential: 'border-l-2 border-l-destructive',
+  failed: 'border-l-2 border-l-destructive',
+  review: 'border-l-2 border-l-warning',
+};
 
 function getExecutionTimestamp(execution: IWorkflowExecution): string {
   return (
@@ -264,11 +276,17 @@ function NeedsYouSurface({
   const credentialsHref = brandSlug
     ? createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.SETTINGS.PROFILE)
     : brandSetupHref;
-  const needsYouItems = buildNeedsYouItems({
+  const {
+    hasBlockingItem,
+    items: needsYouItems,
+    total: needsYouTotal,
+  } = buildNeedsYouItems({
     credentials,
     failedExecutions,
     reviewInbox,
   });
+  const hasAttention =
+    !isLoading && !isError && Boolean(brandSlug) && needsYouTotal > 0;
 
   const handleApprove = async (item: ReviewInboxItem) => {
     setApprovingItemId(item.id);
@@ -285,10 +303,36 @@ function NeedsYouSurface({
       isLoading={isLoading}
       density="compact"
       flush
+      tone={hasAttention ? 'attention' : 'default'}
       title={
-        <SurfaceTitleLink href={reviewHref}>
-          {translate('home.approvals.title')}
-        </SurfaceTitleLink>
+        <span className="flex items-center gap-2">
+          {hasAttention ? (
+            <TriangleAlert
+              aria-hidden="true"
+              className={cn(
+                'size-4 shrink-0',
+                hasBlockingItem ? 'text-destructive' : 'text-warning',
+              )}
+              data-testid="operational-home-needs-you-alert"
+            />
+          ) : null}
+          <SurfaceTitleLink href={reviewHref}>
+            {translate('home.approvals.title')}
+          </SurfaceTitleLink>
+          {hasAttention ? (
+            <Badge
+              aria-label={translate('home.approvals.count', {
+                count: needsYouTotal,
+              })}
+              data-testid="operational-home-needs-you-count"
+              isSolid
+              shape="pill"
+              size="sm"
+              value={needsYouTotal}
+              variant={hasBlockingItem ? 'destructive' : 'warning'}
+            />
+          ) : null}
+        </span>
       }
     >
       {isError ? (
@@ -332,7 +376,7 @@ function NeedsYouSurface({
                   }}
                 >
                   <ListRow
-                    className="border-b-0"
+                    className={cn('border-b-0', NEEDS_YOU_RAIL_CLASSES.review)}
                     data-testid="operational-home-needs-you-row"
                     density="compact"
                     leading={
@@ -416,6 +460,7 @@ function NeedsYouSurface({
 
               return (
                 <ListRow
+                  className={NEEDS_YOU_RAIL_CLASSES.failed}
                   data-testid="operational-home-needs-you-row"
                   density="compact"
                   description={
@@ -448,6 +493,7 @@ function NeedsYouSurface({
 
             return (
               <ListRow
+                className={NEEDS_YOU_RAIL_CLASSES.credential}
                 data-testid="operational-home-needs-you-row"
                 density="compact"
                 key={needsYouItem.key}
