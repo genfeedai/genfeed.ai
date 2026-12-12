@@ -176,7 +176,7 @@ Package model (routed services): package **`dev`** is the Portless entry;
 **`dev:process`** is the child process Portless runs (`run-service.ts`);
 **`dev:debug`** is the same child on fixed ports without Portless. Linked
 worktrees receive branch-prefixed routes automatically. Details:
-[docs/local-development-host-migration.md](docs/local-development-host-migration.md).
+[docs/local-development-hosts.md](docs/local-development-hosts.md).
 
 The self-hosted distribution has a separate container-image path that does not
 require local Node.js or Bun. See [docs/self-hosting.md](docs/self-hosting.md).

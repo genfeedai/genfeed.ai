@@ -4,9 +4,8 @@ This document maps Genfeed's delivery rules to the mechanism that enforces
 them. It distinguishes repository code, which changes through pull requests,
 from GitHub settings, which a repository administrator must maintain.
 
-Last audited: 2026-09-01 against `master`, repository rulesets, Actions policy,
-deployment environments, recent workflow runs, and the current workflow test
-suite.
+The workflow inventory and throughput figures below are historical snapshots.
+The PR workflow and GitHub settings sections were checked on 2026-12-12.
 
 ## Optimization target
 
@@ -18,79 +17,34 @@ hand-maintained path approximation, and cancels only superseded pull-request
 runs. Release, deployment, full E2E, and broad coverage remain separate because
 they have different permissions, secrets, and runtime budgets.
 
-## Combined PR validation graph — 2026-10-22
+## Pull request checks
 
-The CI entrypoint admits all-base ordinary pull requests on opened,
-synchronize, reopened and ready-for-review, plus the original four metadata
-pull_request_target actions (opened, edited, synchronize, reopened). It keeps
-merge-group checks and existing reusable callers; it adds no direct push or
-manual entrypoint. Overlapping ordinary and metadata events still create two
-natural runs. This change does not promise one workflow run per push.
+[CI](../.github/workflows/ci.yml) runs for pull requests targeting `master`
+when opened, synchronized, reopened or marked ready for review. It also handles
+merge groups and reusable workflow calls. Editing a PR title or body triggers
+separate metadata checks without rerunning source validation.
 
-| Domain | Applicable events | Required leaf / execution |
-| --- | --- | --- |
-| Title | Original four metadata actions, every base/draft/fork | PR Title; pinned semantic-title action only, no checkout/local action/source secrets |
-| Text | Same four metadata actions, every base/draft/fork | PR Text Gate; scanner checked out from the default branch, read-only token, no pull request code. Not yet a required check: an administrator adds `PR Text Gate` to ruleset `17728734` |
-| Image | Ordinary opened/synchronize/reopened, every base/draft, normal fork approval | Build Server Image; independent scope guard and complete image build |
-| Core | Master ordinary PR including ready, merge groups, existing reusable origins | _ci-validation.yml; unchanged eleven-job trust/planner/workload graph and inner Validation Verdict |
-| Frontend | Same selected source origins, independent of Core | _ci-frontend.yml and existing Bundle graph; original applicable workloads, cheap false detector witness otherwise |
-| Source bridge | Selected PR/merge-group or dormant called-push source cases | Direct Tests Gate, qualifying the exact genuine current-attempt inner job |
+| Check | How it runs |
+| --- | --- |
+| [PR Title](../.github/workflows/pr-title.yml) | Validates the title without checking out code. |
+| [PR Text Gate](../.github/workflows/pr-text-gate.yml) | Scans the title, body and commit messages using the default branch's scanner and a read-only token. |
+| Build Server Image | CI builds the image when an image input changes, including CI itself. Only an explicit negative scope result skips the build. |
+| Tests Gate | CI requires the current run's Core Validation verdict. Frontend Validation runs independently. |
+| [Review lockfile diff and Audit lockfile (critical)](../.github/workflows/dependency-review.yml) | Dependency Review checks new dependencies and runs the full critical audit for manifest or lockfile changes. |
 
-Off-event leaves use Not selected - PR title, Not selected - server image and
-Not selected - source gate, never a required name. Nightly/manual/release Full Suite
-retains its existing master verdict and Final Connected Acceptance; historical
-recovery profiles remain unchanged. Ordinary worker contexts gain actual
-reusable prefixes.
+The title and text workflows use `pull_request_target` on opened, edited,
+synchronize and reopened events across all base branches, including drafts.
+Neither executes pull request code.
 
-Root permissions are empty and root has no workflow environment. Only Core
-receives the optional Turbo, gitleaks and API auth secrets; Frontend and its
-Bundle caller receive only optional Turbo. No new forwarding edge inherits
-secrets. Title has only pull-request read permission, image only contents read,
-and the source bridge only contents/Actions read. Existing source overrides,
-Bundle's comment permission ceiling and normal fork downgrades remain intact.
-Source selectors explicitly refuse metadata events even with reusable inputs.
+CI calls [Core Validation](../.github/workflows/_ci-validation.yml) and
+[Frontend Validation](../.github/workflows/_ci-frontend.yml) with separate
+permissions and concurrency groups. A newer PR run can cancel superseded work.
+For PRs and merge groups, [Tests Gate](../scripts/ci/ci-job-verdict.mjs)
+checks the source SHA, workflow and current run attempt through the Actions API.
+An earlier attempt or a similarly named job cannot satisfy the gate. Scheduled
+and manually dispatched suites that call CI require the core result directly.
 
-Cancellation belongs to separate title/image/Core/Frontend domains. Title keeps
-the literal PR Title-PRnumber group and never cancels running work; its default
-single pending slot can still replace an older pending run. Image keeps
-server-image-pr-PRnumber and is unaffected by ready/metadata events. Core keeps
-ci-workflow-ref; Frontend uses ci-frontend-workflow-ref. Source callers cancel
-only originating ordinary PRs. Helpers add no self-cancelling group. A superseded
-bridge may finish its own verdict within five minutes; it cannot transfer a
-verdict to another head/run/attempt. This is an accepted scheduling difference,
-not a terminal-status parity claim. Reopen, ready and retarget on the same head
-retain the existing strict=false protection policy; no new freshness guarantee
-is asserted.
-
-The bridge reads only fixed GitHub Actions metadata GET routes for its own run
-and exact attempt, with complete bounded pagination and a final identity reread.
-It distinguishes PR head from tested merge/source SHA and requires exact
-referenced helper source plus one completed-success actual inner job. Outputs,
-overall workflow conclusion, lookalike names and earlier attempts cannot grant
-green. Unknown callers, permanent identity/conclusion errors and API
-unavailability fail closed. At most three snapshots, two/five-second retry waits,
-ten-second HTTP limits and a 240-second monotonic deadline fit within the
-existing five-minute gate. This introduces an explicit Actions API availability
-dependency, not a replacement status producer.
-
-Image detection requires a successful detector and exact true/false output.
-Missing, skipped, cancelled, failed or malformed scope fails before either
-branch; only explicit false is cheap success. Its outer 46-minute ceiling
-contains bootstrap/filter steps capped at three minutes each and the original
-complete forty-minute build. All original filters remain, including the deleted
-entrypoint path, plus ci.yml and the new composite. Consequently any shared CI
-hunk selects the full image build, even if unrelated to Docker. There is no
-structural hunk parser.
-
-Core's original timeouts and commands remain intact, including the optional
-fifteen-minute warm/cold Setup Benchmark. That benchmark is nongating, but the
-bridge waits for the helper and can inherit that delay. Complete build,
-API/runtime and twenty-minute website workloads retain their inline exceptions
-rather than being truncated at ten minutes. Frontend's otherwise-empty cases
-now occupy one cheap witness runner without checkout/source validation.
-Reachable runnable definitions remain twenty: before Core 11 + Frontend 3 +
-Bundle 3 + image 2 + title 1; after root 3 + Core 11 + Frontend 3 + Bundle 3.
-Reusable caller jobs are not runners; matrix legs are measured separately.
+### Performance measurement
 
 Budget acceptance still needs fifty distinct successful latest heads, median
 <=10 minutes and p95<=20 minutes, with all applicable benchmark, witness and
@@ -163,7 +117,7 @@ The changes:
    Build; packages, server-service, and web/mobile tests share one matrix job
    (a leg per group); full and changed app/API shards share one matrix job
    each.
-4. Draft pull requests run no CI.
+4. At the time of this audit, drafts skipped CI. See [current draft behavior](#studio-remediation-contract).
 5. The merge queue and its plumbing (merge-group triggers, the external-status
    republisher, and the zombie-run janitor) are gone.
 6. The observation-only changed-code coverage was removed after two months
@@ -177,9 +131,9 @@ The changes:
 
 ## Workflow inventory audit — 2026-09-01
 
-The repository contains 32 workflow files: 29 have a direct event or manual
-entry point, 12 are reusable, and three of those are reusable-only cores with
-checked-in callers. No checked-in workflow is orphaned. Manual release,
+The September audit counted 32 workflow files. Of those, 29 had a direct event
+or manual entry point and 12 were reusable. All three reusable-only workflows
+had checked-in callers. Manual release,
 extension, mobile, desktop, and recovery workflows remain intentionally
 infrequent; no recent run is not evidence that those entry points are dead.
 
@@ -237,18 +191,15 @@ The alternatives considered for this audit were:
 These controls are not stored in the repository and must be checked after
 organization or repository policy changes:
 
-- Active master ruleset `17728734` requires `PR Title`, `license/cla`,
-  `Socket Security: Project Report`, and the exact aggregate context
-  `Tests Gate`, and `Build Server Image`, with no merge queue. Every other check (gitleaks, format,
-  lint, typecheck, spec typecheck, tests, build) is held by `Tests Gate`.
-- Repository Actions currently default `GITHUB_TOKEN` to write. Workflows
-  override that default, but administrators should change the repository
-  default to read-only so a newly added workflow fails safe.
-- Repository Actions currently allow all actions and do not require full-SHA
-  pins at the settings layer. Repository tests enforce immutable pins after
-  checkout; administrators should also enable the full-length SHA policy and,
-  if operationally practical, replace `allowed_actions: all` with a reviewed
-  allowlist.
+- [Master ruleset 17728734](https://github.com/genfeedai/genfeed.ai/rules/17728734)
+  requires eight checks. They are `PR Title`, `PR Text Gate`, `license/cla`,
+  `Socket Security: Project Report`, `Tests Gate`, `Build Server Image`,
+  `Review lockfile diff` and `Audit lockfile (critical)`.
+- The default `GITHUB_TOKEN` permissions are read-only. Check each workflow
+  and job for explicit permission grants.
+- Actions from all sources are allowed. GitHub requires actions to be pinned
+  to a full commit SHA.
+
 - Fork workflow approval is set to all external contributors. Keep it aligned
   with the documented `run-ci` maintainer review flow.
 - The `production` environment allowlists `master`, but administrator bypass is
@@ -262,7 +213,7 @@ organization or repository policy changes:
   degrades only the organization-level writes. This hardening does not
   introduce `PROJECT_BOARD_TOKEN`.
 
-## Runtime and cost tradeoffs
+## Historical runtime and cost tradeoffs — 2026-09-01
 
 This hardening adds no runner job and no pull-request critical-path work. SHA
 validation runs inside the existing executable-contract suite. The weekly
@@ -287,9 +238,7 @@ workflow or new critical-path job.
 
 Seven obsolete merge-group runs still had to be cancelled after their PRs were
 merged or their bases were superseded. Four zero-job runs from 2026-08-07 return
-GitHub API 500 when cancellation is attempted. Issue #1850 owns the separate
-merge-group cancellation and runner-waste follow-up; this change deliberately
-does not add cancellation behavior.
+GitHub API 500 when cancellation is attempted. Issue #1850 tracked validation latency and runner waste.
 
 ## Intentionally deferred
 
@@ -303,5 +252,3 @@ does not add cancellation behavior.
 - No repository-settings mutation from CI. Required checks, default token
   permissions, Action allowlists, SHA policy, and environment reviewers remain
   deliberate administrator controls.
-- No merge-group cancellation automation. Issue #1850 owns the measured
-  runner-waste follow-up, including the GitHub-hosted zero-job failures.

@@ -1,13 +1,11 @@
 # OAuth provider provisioning runbook
 
-This runbook covers the provider-side applications behind Genfeed's Connect
-menu: X, Instagram, Facebook and Meta Ads, LinkedIn, Threads, YouTube, TikTok,
-Restream, Fanvue, Google Ads, and YouTube Ads. Reddit is documented separately
-because it remains hidden until Genfeed has approved Data API access.
+This runbook covers provider application setup for the integrations listed
+below. The [Connect catalog](../../packages/helpers/src/oauth/oauth-connect-platforms.ts)
+lists all tiles and their connection methods. One Google Ads connection also
+covers YouTube campaigns. Reddit remains hidden pending Data API approval.
 
-The current Connect catalog is defined in
-`packages/ui/src/components/constants/oauth-connect-platforms.ts`. Runtime
-environment keys are defined by `packages/config/src/schemas/social.schema.ts`
+Runtime environment keys are defined by `packages/config/src/schemas/social.schema.ts`
 and `packages/config/src/schemas/google-oauth.schema.ts`, then copied from the
 root environment by `scripts/env-spec.ts`. Check those files before changing a
 provider's products, scopes, or callback.
