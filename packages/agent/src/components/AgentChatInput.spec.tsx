@@ -156,13 +156,13 @@ describe('AgentChatInput', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('keeps the prompt shell opaque when disabled', () => {
+  it('keeps the composer contents undimmed when disabled', () => {
     render(<AgentChatInput disabled onSend={vi.fn()} />);
 
     const shell = screen.getByTestId('agent-chat-input-shell');
 
-    expect(shell).toHaveClass('bg-accent');
-    expect(shell).not.toHaveClass('opacity-50');
+    expect(shell).toHaveClass('bg-composer');
+    expect(shell.className).not.toMatch(/(^|\s)opacity-/);
   });
 
   it('uses the shared composer plane with no outer shadow', () => {
@@ -170,7 +170,7 @@ describe('AgentChatInput', () => {
 
     const shell = screen.getByTestId('agent-chat-input-shell');
 
-    expect(shell).toHaveClass('bg-accent');
+    expect(shell).toHaveClass('bg-composer');
     expect(shell).toHaveClass('border', 'border-border');
     expect(shell.className).not.toMatch(/(^|\s)shadow-/);
   });
