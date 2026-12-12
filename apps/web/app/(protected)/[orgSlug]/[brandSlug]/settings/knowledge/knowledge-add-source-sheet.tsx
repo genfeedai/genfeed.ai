@@ -214,19 +214,25 @@ export default function KnowledgeAddSourceSheet({
                   value={transcriptUrl}
                 />
               </Field>
-              <Field label={translate('generateTranscript')}>
+              <Field
+                helpText={translate('generateTranscriptHint')}
+                label={translate('generateTranscript')}
+              >
                 <Switch
                   aria-label={translate('generateTranscript')}
                   checked={isTranscriptGenerationAllowed}
                   onCheckedChange={setIsTranscriptGenerationAllowed}
                 />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {translate('generateTranscriptHint')}
-                </p>
               </Field>
             </>
           ) : null}
-          <Field label={translate('purposeLabel')}>
+          <Field
+            helpText={translatePurpose(
+              PURPOSE_OPTIONS.find((option) => option.value === purpose)
+                ?.hintKey ?? 'inspirationHint',
+            )}
+            label={translate('purposeLabel')}
+          >
             <Select
               onValueChange={(value) =>
                 setPurpose(value as KnowledgeSourcePurpose)
@@ -244,12 +250,6 @@ export default function KnowledgeAddSourceSheet({
                 ))}
               </SelectContent>
             </Select>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {translatePurpose(
-                PURPOSE_OPTIONS.find((option) => option.value === purpose)
-                  ?.hintKey ?? 'inspirationHint',
-              )}
-            </p>
           </Field>
         </DialogBody>
         <DialogFooter>
