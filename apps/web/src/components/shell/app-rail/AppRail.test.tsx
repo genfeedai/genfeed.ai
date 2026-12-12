@@ -63,7 +63,7 @@ vi.mock('@services/core/environment.service', () => ({
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
   return {
-    useTranslations: (namespace?: string) => {
+    useTranslations: (namespace = '') => {
       const translate = translateFromCatalog(namespace);
       return (key: string, values?: Record<string, string | number>) =>
         namespace === 'common.appRail' && key === 'newsletter.label'
