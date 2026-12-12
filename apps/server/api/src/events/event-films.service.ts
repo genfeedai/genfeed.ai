@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { FilmPreviewDto } from '@api/events/dto/event-film.dto';
 import { normalizeEventEmail } from '@api/events/event-email.util';
 import { EventFilmFulfilmentService } from '@api/events/event-film-fulfilment.service';
+import { filmEdition } from '@api/events/event-film-render';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
 import { EventUploadsService } from '@api/events/event-uploads.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -153,7 +154,11 @@ export class EventFilmsService {
     const sign = (key: string) =>
       this.files.getPresignedDownloadUrlForObjectKey(key, 3600);
     const file = async (kind: string) => {
-      const item = film.items.find((row) => row.kind === kind);
+      const position =
+        kind === 'render' || kind === 'tv' ? filmEdition(film.addons) : 0;
+      const item = film.items.find(
+        (row) => row.kind === kind && row.position === position,
+      );
       return item?.storageKey ? sign(item.storageKey) : undefined;
     };
     const paid = Boolean(order.paidAt);

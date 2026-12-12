@@ -2,15 +2,34 @@ import { randomUUID } from 'node:crypto';
 import { EventCheckoutService } from '@api/events/event-checkout.service';
 import { EventFilmCheckpointService } from '@api/events/event-film-checkpoint.service';
 import { EventFilmFulfilmentService } from '@api/events/event-film-fulfilment.service';
-import type { FilmOrder } from '@api/events/event-film-media.service';
+import {
+  EventFilmMediaService,
+  type FilmOrder,
+} from '@api/events/event-film-media.service';
 import { EventFilmsService } from '@api/events/event-films.service';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { CHRISTMAS_FILM, FILM_TIERS } from '@genfeedai/contracts/constants';
+import { EDITOR_RENDERER_VERSION } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
 import { PrismaPg } from '@prisma/adapter-pg';
+import sharp from 'sharp';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
+const mediaStore = new Map<string, Buffer>();
+vi.mock('@libs/security/bounded-download', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@libs/security/bounded-download')>()),
+  downloadBounded: async (url: string) => ({
+    data: mediaStore.get(new URL(url).pathname.slice(1)),
+  }),
+}));
+vi.mock('@api/collections/workflows/utils/story-audio', () => ({
+  generateSong: async () => Buffer.from('song'),
+  radioMix: async (voice: Buffer, music: Buffer) =>
+    Buffer.concat([voice, music.subarray(0, 4)]),
+}));
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
 const connectionString = process.env.BILLING_ACCOUNT_SCOPE_TEST_DATABASE_URL;
@@ -177,6 +196,168 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     ).rejects.toMatchObject({ status: 409 });
   });
 
+  it.each(FILM_TIERS)(
+    'resumes the %s workflow through review, approved extras and both exports',
+    async (tier) => {
+      const kids = tier === 'classic';
+      const { token } = await service.preview({
+        ...dto,
+        tier,
+        email: tier + email,
+        names: ['Lou', 'Noa', 'Ari'],
+        descriptions: ['short', 'tall', 'curly'],
+        answers: ['toy'],
+        filmType: kids ? 'kids' : tier === 'extended' ? 'two-adults' : 'couple',
+        letter: kids ? undefined : 'Dear Lou',
+      });
+      const { id } = await prisma.eventOrder.findFirstOrThrow({
+        where: { tokenHash: links.hashToken(token) },
+      });
+      const image = await sharp({
+        create: { width: 50, height: 60, channels: 3, background: 'blue' },
+      })
+        .jpeg()
+        .toBuffer();
+      const seen: string[] = [];
+      const count = CHRISTMAS_FILM.tiers[tier].scenes;
+      const script = JSON.stringify({
+        scenes: Array.from({ length: count }, (_, i) => ({
+          narration: 'Snow falls.',
+          imagePrompt: 'snow',
+          motionPrompt: i % 3 === 0 ? 'Snowing' : null,
+        })),
+      });
+      const storage = {
+        ...files,
+        ...fakeFilesClient,
+        uploadToS3: async (
+          key: string,
+          type: string,
+          { data }: { data: Buffer },
+        ) => {
+          const s3Key = `ingredients/${type}/${key}`;
+          mediaStore.set(s3Key, data);
+          return { s3Key };
+        },
+      };
+      const media = new EventFilmMediaService(
+        new EventFilmCheckpointService(db),
+        {
+          generate: async () => ({ data: image }),
+          animate: async () => Buffer.from('clip'),
+        } as never,
+        storage as never,
+        {
+          chatCompletion: async ({
+            response_format,
+          }: {
+            response_format: unknown;
+          }) => ({
+            choices: [
+              {
+                message: {
+                  content: response_format ? script : 'The story of Lou.',
+                },
+              },
+            ],
+          }),
+        } as never,
+        {
+          textToSpeech: async (_voice: string, text: string) => {
+            seen.push(text);
+            return { audioBase64: Buffer.alloc(32000).toString('base64') };
+          },
+        } as never,
+        { getApiKey: () => '' } as never,
+        {
+          processVideo: async ({ id }: { id: string }) => ({ jobId: id }),
+          waitForJob: async (id: string) => ({
+            s3Key: `ingredients/videos/${id}.mp4`,
+            fps: 24,
+            width: 1080,
+            height: 1920,
+            durationFrames: 2160,
+            durationSeconds: 90,
+            size: 100,
+            url: 'https://test.invalid/video',
+            rendererVersion: EDITOR_RENDERER_VERSION,
+          }),
+        } as never,
+        { ingredientsEndpoint: 'https://test.invalid' } as never,
+        {} as never,
+      );
+      const sent: string[] = [];
+      const worker = () =>
+        new EventFilmFulfilmentService(
+          db,
+          media,
+          {
+            send: async (_order: unknown, phase: string) => sent.push(phase),
+          } as never,
+          storage as never,
+          {
+            error: (_msg: string, err: unknown) => {
+              throw err;
+            },
+          } as never,
+        );
+      const advance = () => worker().advance(id);
+      await advance();
+      expect((await service.view(token)).posterUrl).toContain('.jpg');
+      await advance();
+      const addons = [
+        'extraPerson',
+        ...(kids ? ['radio', 'book', 'song'] : ['letter']),
+      ];
+      await prisma.eventOrder.update({
+        where: { id },
+        data: {
+          paidAt: new Date(),
+          status: 'generating',
+          film: { update: { addons, phase: 'script', nextRunAt: new Date() } },
+        },
+      });
+      await advance();
+      await advance();
+      await advance();
+      const review = await service.view(token);
+      expect(review.scenes).toHaveLength(count);
+      expect(review.videoUrl).toBeUndefined();
+      await service.review(token, {
+        lines: Array.from({ length: count }, (_, i) => `Edited line ${i}`),
+      });
+      await advance();
+      await advance();
+      const ready = await service.view(token);
+      expect(ready.phase).toBe('ready');
+      expect(ready.videoUrl).toContain('.mp4');
+      expect(ready.files.tv).toContain('.mp4');
+      expect(ready.files.tv).not.toEqual(ready.videoUrl);
+      expect(seen).toContain('Edited line 0');
+      expect(sent).toEqual(['preview', 'review', 'ready']);
+      if (kids) {
+        expect(ready.files.book).toContain('.pdf');
+        expect(ready.files.radio).toContain('.mp3');
+        expect(ready.files.song).toContain('.mp3');
+        expect(seen).toContain('The story of Lou.');
+      } else {
+        expect(seen).toContain('Dear Lou');
+        expect(ready.files.song).toBeUndefined();
+      }
+      const rows = await prisma.eventFilmItem.findMany({
+        where: { orderId: id },
+      });
+      expect(rows.filter((row) => row.kind === 'clip')).toHaveLength(
+        Math.ceil(count / 3),
+      );
+      expect(
+        (await prisma.eventOrder.findUniqueOrThrow({ where: { id } }))
+          .costCents,
+      ).toBe(rows.reduce((total, row) => total + row.costCents, 0));
+    },
+    60000,
+  );
+
   it('fulfils only the Stripe-confirmed SKU once and disables the film page after a refund', async () => {
     const { token } = await preview(`payment${email}`);
     const order = await prisma.eventOrder.findFirstOrThrow({
@@ -263,6 +444,35 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       addons: ['book'],
       phase: 'script',
     });
+    const extraId = randomUUID();
+    await prisma.eventFilm.update({
+      where: { orderId: order.id },
+      data: { phase: 'ready', approvedAt: new Date(), nextRunAt: null },
+    });
+    const extra = await prisma.eventOrderCheckout.create({
+      data: {
+        orderId: order.id,
+        amountCents: 2390,
+        filmTier: 'keepsake',
+        filmAddons: ['song'],
+        stripeSessionId: extraId,
+      },
+    });
+    await worker.handleCheckoutCompleted({
+      ...session,
+      id: extraId,
+      metadata: { orderId: order.id, checkoutId: extra.id },
+      payment_intent: randomUUID(),
+      amount_total: 2390,
+    } as never);
+    expect(await service.view(token)).toMatchObject({
+      phase: 'render',
+      addons: ['book', 'song'],
+      amountCents: 9870,
+    });
+    expect(purchases).toEqual([
+      { checkoutId: row.id, orderId: order.id, amountCents: 7480 },
+    ]);
     await worker.revokeFilm({ payment_intent, refunded: true } as never);
     await expect(service.view(token)).rejects.toMatchObject({ status: 404 });
   });
