@@ -14,6 +14,21 @@ const UNSORTED_STATUSES: readonly IngredientStatus[] = [
   IngredientStatus.GENERATED,
 ] as const;
 
+/** The badge tone each shelf wears wherever one asset is shown. */
+export const LIBRARY_SHELF_BADGE_VARIANTS: Record<
+  LibraryShelf,
+  'info' | 'warning' | 'success' | 'destructive' | 'secondary'
+> = {
+  [LibraryShelf.REFERENCES]: 'secondary',
+  [LibraryShelf.GENERATING]: 'info',
+  [LibraryShelf.UNSORTED]: 'secondary',
+  [LibraryShelf.NEEDS_REVIEW]: 'warning',
+  [LibraryShelf.APPROVED]: 'success',
+  [LibraryShelf.REJECTED]: 'destructive',
+  [LibraryShelf.FAILED]: 'destructive',
+  [LibraryShelf.ARCHIVED]: 'secondary',
+};
+
 const REVIEW_PENDING_STATUSES: readonly string[] = [
   FleetReviewStatus.PENDING,
   FleetReviewStatus.NEEDS_REVISION,

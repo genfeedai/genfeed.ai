@@ -373,6 +373,7 @@ export function FilmStart({
             <Input
               type="email"
               autoComplete="email"
+              className="h-11 md:h-8"
               aria-label={t('email')}
               placeholder="name@example.com"
               value={email}

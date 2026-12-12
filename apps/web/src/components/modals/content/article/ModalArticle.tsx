@@ -5,13 +5,8 @@ import {
 import {
   ArticleCategory,
   ButtonVariant,
-  ComponentSize,
   ModalEnum,
 } from '@genfeedai/contracts';
-import {
-  hasFormErrors,
-  parseFormErrors,
-} from '@genfeedai/helpers/ui/form-error/form-error.helper';
 import { closeModal as closeModalHelper } from '@genfeedai/helpers/ui/modal/modal.helper';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
 import type { Article } from '@genfeedai/models/content/article.model';
@@ -21,13 +16,12 @@ import { logger } from '@genfeedai/services/core/logger.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema';
 import ModalActions from '@ui/modals/actions/ModalActions';
+import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
 import Modal from '@ui/modals/modal/Modal';
-import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
-import Spinner from '@ui/primitives/spinner';
 import { Switch } from '@ui/primitives/switch';
 import { Textarea } from '@ui/primitives/textarea';
 import PromptBarComposer from '@ui/prompt-bars/components/shell/PromptBarComposer';
@@ -259,15 +253,7 @@ export default function ModalArticle({
         />
       ) : null}
       <Form ref={formRef} onSubmit={onSubmit}>
-        {hasFormErrors(form.formState.errors) && (
-          <Alert variant="destructive">
-            <div className="space-y-1">
-              {parseFormErrors(form.formState.errors).map((error) => (
-                <div key={error}>{error}</div>
-              ))}
-            </div>
-          </Alert>
-        )}
+        <ModalFormErrors errors={form.formState.errors} />
 
         {useAI ? (
           <>
@@ -350,16 +336,12 @@ export default function ModalArticle({
           </>
         )}
 
-        <div className="flex items-center justify-start gap-3">
-          <Switch
-            checked={useAI}
-            onCheckedChange={handleToggleAI}
-            isDisabled={isSubmitting}
-          />
-          <span className="flex items-center gap-2 text-sm">
-            {translate('enhance')}
-          </span>
-        </div>
+        <Switch
+          label={translate('enhance')}
+          checked={useAI}
+          onCheckedChange={handleToggleAI}
+          isDisabled={isSubmitting}
+        />
 
         <ModalActions>
           <Button
@@ -372,16 +354,7 @@ export default function ModalArticle({
           {useAI ? null : (
             <Button
               type="submit"
-              label={
-                isSubmitting ? (
-                  <span className="inline-flex items-center gap-2">
-                    <Spinner size={ComponentSize.XS} />
-                    <span>{translate('creating')}</span>
-                  </span>
-                ) : (
-                  'Create'
-                )
-              }
+              label={isSubmitting ? translate('creating') : 'Create'}
               variant={ButtonVariant.DEFAULT}
               isLoading={isSubmitting}
               isDisabled={isSubmitDisabled}

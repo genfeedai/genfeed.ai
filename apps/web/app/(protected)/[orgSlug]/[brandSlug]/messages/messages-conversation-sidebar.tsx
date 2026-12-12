@@ -22,6 +22,7 @@ import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { MessageSquare, RefreshCw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { memo, useMemo } from 'react';
 import type {
   MessagesBrandFilterOption,
   MessagesConversationSidebarProps,
@@ -68,17 +69,20 @@ export function groupMessageConversations(
   return { inbox, needsYou };
 }
 
-function ConversationRow({
+// Memoized: a selection switch re-renders only the two rows it changes.
+const ConversationRow = memo(function ConversationRow({
   brandLabel,
   conversation,
   isDisabled,
   isSelected,
+  onPrefetch,
   onSelect,
 }: {
   brandLabel?: string;
   conversation: SocialConversationModel;
   isDisabled: boolean;
   isSelected: boolean;
+  onPrefetch: (conversationId: string | null) => void;
   onSelect: (conversationId: string) => void;
 }) {
   const translate = useTranslations('common.messages');
@@ -102,7 +106,11 @@ function ConversationRow({
         conversationSidebarRowClassName({ isSelected }),
         'flex min-h-[4.5rem] items-start gap-2.5 px-2.5 py-2 text-left',
       )}
+      onBlur={() => onPrefetch(null)}
       onClick={() => onSelect(conversation.id)}
+      onFocus={() => onPrefetch(conversation.id)}
+      onPointerEnter={() => onPrefetch(conversation.id)}
+      onPointerLeave={() => onPrefetch(null)}
     >
       <Avatar
         alt={`${participantLabel} profile picture`}
@@ -193,7 +201,7 @@ function ConversationRow({
       </span>
     </Button>
   );
-}
+});
 
 export type { MessagesBrandFilterOption, PaginationState };
 
@@ -219,6 +227,7 @@ export function MessagesConversationSidebar({
   onNextPage,
   onOAuthConnect,
   onPlatformChange,
+  onPrefetch,
   onPreviousPage,
   onSearchChange,
   onSelect,
@@ -232,10 +241,32 @@ export function MessagesConversationSidebar({
   writeBlockedReason,
 }: MessagesConversationSidebarProps) {
   const translate = useTranslations('common.messages');
-  const groups = groupMessageConversations(conversations);
-  const brandLabels = new Map(
-    brandOptions.map((option) => [option.id, option.label]),
+  const groups = useMemo(
+    () => groupMessageConversations(conversations),
+    [conversations],
   );
+  const brandLabels = useMemo(
+    () => new Map(brandOptions.map((option) => [option.id, option.label])),
+    [brandOptions],
+  );
+  const isBusy = Boolean(busyAction);
+  const renderRow = (conversation: SocialConversationModel) => (
+    <ConversationRow
+      brandLabel={
+        conversation.brandId ? brandLabels.get(conversation.brandId) : undefined
+      }
+      conversation={conversation}
+      isDisabled={isBusy}
+      isSelected={conversation.id === selectedId}
+      key={conversation.id}
+      onPrefetch={onPrefetch}
+      onSelect={onSelect}
+    />
+  );
+  // A reload keeps the rows on screen; the skeleton is only for a list that
+  // has nothing to show yet.
+  const isListPending =
+    conversations.length === 0 && (isLoading || isAccountsLoading);
   const isDmSurface = conversationType === SocialConversationType.DM;
   const syncLabel =
     conversationType === 'all'
@@ -339,8 +370,14 @@ export function MessagesConversationSidebar({
         value={search}
         onChange={onSearchChange}
       />
-      <div className="min-h-0 flex-1 overflow-y-auto pb-3 scrollbar-thin">
-        {isLoading || (isAccountsLoading && conversations.length === 0) ? (
+      <div
+        aria-busy={isLoading}
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto pb-3 scrollbar-thin transition-opacity',
+          isLoading && conversations.length > 0 && 'opacity-60',
+        )}
+      >
+        {isListPending ? (
           <div className="p-4">
             <LazyLoadingFallback variant="minimal" />
           </div>
@@ -404,20 +441,7 @@ export function MessagesConversationSidebar({
             count={conversations.length}
             label={singleSectionLabel}
           >
-            {conversations.map((conversation) => (
-              <ConversationRow
-                brandLabel={
-                  conversation.brandId
-                    ? brandLabels.get(conversation.brandId)
-                    : undefined
-                }
-                conversation={conversation}
-                isDisabled={Boolean(busyAction)}
-                isSelected={conversation.id === selectedId}
-                key={conversation.id}
-                onSelect={onSelect}
-              />
-            ))}
+            {conversations.map(renderRow)}
           </ConversationSidebarSection>
         ) : (
           <div className="flex flex-col gap-2">
@@ -426,20 +450,7 @@ export function MessagesConversationSidebar({
                 count={groups.needsYou.length}
                 label={translate('sidebar.needsYou')}
               >
-                {groups.needsYou.map((conversation) => (
-                  <ConversationRow
-                    brandLabel={
-                      conversation.brandId
-                        ? brandLabels.get(conversation.brandId)
-                        : undefined
-                    }
-                    conversation={conversation}
-                    isDisabled={Boolean(busyAction)}
-                    isSelected={conversation.id === selectedId}
-                    key={conversation.id}
-                    onSelect={onSelect}
-                  />
-                ))}
+                {groups.needsYou.map(renderRow)}
               </ConversationSidebarSection>
             ) : null}
             {groups.inbox.length > 0 ? (
@@ -451,20 +462,7 @@ export function MessagesConversationSidebar({
                     : translate('sidebar.views.inbox')
                 }
               >
-                {groups.inbox.map((conversation) => (
-                  <ConversationRow
-                    brandLabel={
-                      conversation.brandId
-                        ? brandLabels.get(conversation.brandId)
-                        : undefined
-                    }
-                    conversation={conversation}
-                    isDisabled={Boolean(busyAction)}
-                    isSelected={conversation.id === selectedId}
-                    key={conversation.id}
-                    onSelect={onSelect}
-                  />
-                ))}
+                {groups.inbox.map(renderRow)}
               </ConversationSidebarSection>
             ) : null}
           </div>

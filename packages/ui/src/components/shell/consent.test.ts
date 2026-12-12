@@ -112,9 +112,32 @@ describe('updateGoogleConsent', () => {
     window.gtag = undefined;
   });
 
+  it('pushes a consent_update event after the consent command', () => {
+    const calls: string[] = [];
+    window.gtag = vi.fn(() => calls.push('consent'));
+    window.dataLayer = [];
+    const push = window.dataLayer.push.bind(window.dataLayer);
+    window.dataLayer.push = (...items) => {
+      calls.push('event');
+      return push(...items);
+    };
+
+    updateGoogleConsent('granted');
+
+    expect(calls).toEqual(['consent', 'event']);
+    expect(window.dataLayer).toContainEqual({
+      consent: 'granted',
+      event: 'consent_update',
+    });
+    window.gtag = undefined;
+    window.dataLayer = undefined;
+  });
+
   it('does nothing where the container is not loaded', () => {
     window.gtag = undefined;
+    window.dataLayer = undefined;
 
     expect(() => updateGoogleConsent('denied')).not.toThrow();
+    expect(window.dataLayer).toBeUndefined();
   });
 });

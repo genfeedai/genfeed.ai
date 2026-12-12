@@ -20,6 +20,8 @@ import { EnvironmentService } from '@genfeedai/services/core/environment.service
 import Card from '@ui/card/Card';
 import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
+import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
+import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { ArrowRight, Check, Coins, Minus, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -112,17 +114,10 @@ function CreditsRequiredPrompt({
   return (
     <Modal id={modalId} title={translate('title')}>
       <div className="space-y-6 py-2">
-        <div className="flex items-start gap-3 p-4 bg-primary/5 shadow-border">
-          <Coins className="size-5 text-primary flex-shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm font-medium text-foreground">
-              {translate('heading')}
-            </p>
-            <p className="text-xs text-foreground/50 mt-1">
-              {translate('body')}
-            </p>
-          </div>
-        </div>
+        <Alert icon={<Coins />} variant="info">
+          <AlertTitle>{translate('heading')}</AlertTitle>
+          <AlertDescription>{translate('body')}</AlertDescription>
+        </Alert>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Button
@@ -235,20 +230,16 @@ function PlanUpgradePrompt({
             isSelected={isRecommended}
           >
             <div>
-              <div
-                className={cn(
-                  'flex items-center gap-1 text-xs',
-                  isRecommended ? 'text-primary' : 'text-muted-foreground',
-                )}
-              >
-                {isRecommended ? (
-                  <Sparkles aria-hidden="true" className="size-3.5" />
-                ) : null}
-                {isRecommended
-                  ? translate('recommended')
-                  : translate('yourPlan')}
+              {isRecommended ? (
+                <Badge icon={<Sparkles aria-hidden="true" />} variant="default">
+                  {translate('recommended')}
+                </Badge>
+              ) : (
+                <Badge variant="secondary">{translate('yourPlan')}</Badge>
+              )}
+              <div className="mt-1 text-sm font-semibold">
+                {TIER_LABELS[tier]}
               </div>
-              <div className="text-sm font-semibold">{TIER_LABELS[tier]}</div>
               <div className="mt-2 text-2xl font-semibold">
                 {TIER_PRICES[tier]}
                 {tier === SubscriptionTier.ENTERPRISE ? null : (

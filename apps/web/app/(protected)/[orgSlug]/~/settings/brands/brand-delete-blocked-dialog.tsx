@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createBrandAppRoute,
@@ -37,7 +37,7 @@ export default function BrandDeleteBlockedDialog({
         }
       }}
     >
-      <DialogContent aria-describedby={undefined} className="max-w-lg">
+      <DialogContent aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{translate('title')}</DialogTitle>
           <DialogDescription>
@@ -70,16 +70,22 @@ export default function BrandDeleteBlockedDialog({
             variant={ButtonVariant.GHOST}
           />
           {orgSlug && brandSlug ? (
-            <Link
-              className="text-sm underline underline-offset-4"
-              href={createBrandAppRoute(
-                orgSlug,
-                brandSlug,
-                APP_ROUTES.LIBRARY.REFERENCES,
-              )}
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.LINK}
+              withWrapper={false}
             >
-              {translate('manage')}
-            </Link>
+              <Link
+                href={createBrandAppRoute(
+                  orgSlug,
+                  brandSlug,
+                  APP_ROUTES.LIBRARY.REFERENCES,
+                )}
+              >
+                {translate('manage')}
+              </Link>
+            </Button>
           ) : null}
         </DialogFooter>
       </DialogContent>

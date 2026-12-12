@@ -34,7 +34,7 @@ describe('ModalConfirm', () => {
     render(<ModalConfirm {...defaultProps} />);
     expect(screen.getByRole('dialog', { name: 'Confirm' })).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Confirm', level: 3 }),
+      screen.getByRole('heading', { name: 'Confirm', level: 2 }),
     ).toBeInTheDocument();
     expect(screen.getByText('Are you sure?')).toBeInTheDocument();
     expect(screen.getByText('Yes')).toBeInTheDocument();
@@ -55,7 +55,7 @@ describe('ModalConfirm', () => {
       screen.getByRole('dialog', { name: 'Delete Item' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Delete Item', level: 3 }),
+      screen.getByRole('heading', { name: 'Delete Item', level: 2 }),
     ).toBeInTheDocument();
     expect(
       screen.getByText('This action cannot be undone'),
@@ -122,7 +122,16 @@ describe('ModalConfirm', () => {
   });
 
   it('renders error state when isError is true', () => {
-    render(<ModalConfirm {...defaultProps} isError={true} />);
+    render(
+      <ModalConfirm
+        {...defaultProps}
+        isError={true}
+        message="This post will be removed"
+      />,
+    );
     expect(screen.getByRole('dialog', { name: 'Confirm' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'This post will be removed',
+    );
   });
 });
