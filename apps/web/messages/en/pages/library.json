@@ -440,7 +440,14 @@
       "storage": "Storage",
       "total": "Assets"
     },
-    "title": "Overview"
+    "title": "Overview",
+    "recentTitle": "Recent assets",
+    "recentDescription": "Latest additions in this Library scope. Open an asset to inspect, review or recover it.",
+    "recentError": "Recent assets could not be loaded.",
+    "recentLoading": "Loading recent assets…",
+    "recentEmpty": "No assets yet. Upload or generate your first asset to see it here.",
+    "retry": "Try again",
+    "untitled": "Untitled asset"
   },
   "recovery": {
     "actions": {
@@ -762,5 +769,18 @@
       "dismiss": "Not now",
       "sendFailed": "Could not send the message. Try again."
     }
+  },
+  "preview": {
+    "untitled": "Untitled asset",
+    "position": "{current} of {total}",
+    "previous": "Previous",
+    "next": "Next",
+    "prompt": "Prompt",
+    "download": "Download",
+    "share": "Copy link",
+    "thumbnails": "Preview thumbnails",
+    "showAsset": "Preview {name}",
+    "video": "Video",
+    "navigation": "Media preview. Use left and right arrow keys to browse."
   }
 }

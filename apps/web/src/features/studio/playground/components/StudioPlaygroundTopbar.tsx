@@ -1,11 +1,19 @@
 'use client';
 
+import { ButtonVariant } from '@genfeedai/contracts';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
-import SearchField from '@ui/content/search-field/SearchField';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
-import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
+import { Button } from '@ui/primitives/button';
+import { Label } from '@ui/primitives/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@ui/primitives/select';
 import { useTranslations } from 'next-intl';
-import type { ReactElement } from 'react';
+import { type ReactElement, useRef } from 'react';
 import type { UseStudioResultsFiltersReturn } from '@/features/studio/playground/hooks/useStudioResultsFilters';
 import {
   isStudioPlaygroundType,
@@ -18,27 +26,24 @@ export interface StudioPlaygroundTopbarProps
     | 'clearFilters'
     | 'resultSort'
     | 'resultType'
-    | 'search'
     | 'setResultSort'
     | 'setResultType'
-    | 'setSearch'
   > {
   isLoadingGallery: boolean;
   refresh: () => Promise<void>;
 }
 
-/** Refresh, search and filters of the playground. */
+/** Visible result filters, independent of the prompt composer. */
 export default function StudioPlaygroundTopbar({
   clearFilters,
   isLoadingGallery,
   refresh,
   resultSort,
   resultType,
-  search,
   setResultSort,
   setResultType,
-  setSearch,
 }: StudioPlaygroundTopbarProps): ReactElement {
+  const typeTriggerRef = useRef<HTMLButtonElement>(null);
   const translate = useTranslations('pages.studioPlayground');
 
   return (
@@ -47,55 +52,77 @@ export default function StudioPlaygroundTopbar({
         <ButtonRefresh isRefreshing={isLoadingGallery} onClick={refresh} />
       }
       leading={
-        <SearchField
-          ariaLabel={translate('searchPlaceholder')}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={translate('searchPlaceholder')}
-          value={search}
-        >
-          <FilterMenu
-            facets={[
-              {
-                defaultValue: 'all',
-                key: 'type',
-                label: translate('filters.type'),
-                onChange: (value) => {
-                  if (value === 'all' || isStudioPlaygroundType(value)) {
-                    setResultType(value);
-                  }
-                },
-                options: [
-                  { label: translate('filters.allTypes'), value: 'all' },
-                  ...listStudioPlaygroundTypeConfigs().map((config) => ({
-                    label: config.label,
-                    value: config.type,
-                  })),
-                ],
-                selection: 'single',
-                value: resultType,
-              },
-              {
-                defaultValue: 'newest',
-                isCounted: false,
-                key: 'sort',
-                label: translate('filters.sort'),
-                onChange: (value) => {
-                  if (value === 'newest' || value === 'oldest') {
-                    setResultSort(value);
-                  }
-                },
-                options: [
-                  { label: translate('filters.newest'), value: 'newest' },
-                  { label: translate('filters.oldest'), value: 'oldest' },
-                ],
-                selection: 'single',
-                value: resultSort,
-              },
-            ]}
-            isAttached
-            onClear={clearFilters}
-          />
-        </SearchField>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <Label htmlFor="playground-result-type">
+              {translate('filters.type')}
+            </Label>
+            <Select
+              value={resultType}
+              onValueChange={(value) => {
+                if (value === 'all' || isStudioPlaygroundType(value))
+                  setResultType(value);
+              }}
+            >
+              <SelectTrigger
+                ref={typeTriggerRef}
+                id="playground-result-type"
+                aria-label={translate('filters.type')}
+                className="w-36"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">
+                  {translate('filters.allTypes')}
+                </SelectItem>
+                {listStudioPlaygroundTypeConfigs().map((config) => (
+                  <SelectItem key={config.type} value={config.type}>
+                    {config.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="playground-result-sort">
+              {translate('filters.sort')}
+            </Label>
+            <Select
+              value={resultSort}
+              onValueChange={(value) => {
+                if (value === 'newest' || value === 'oldest')
+                  setResultSort(value);
+              }}
+            >
+              <SelectTrigger
+                id="playground-result-sort"
+                aria-label={translate('filters.sort')}
+                className="w-36"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="newest">
+                  {translate('filters.newest')}
+                </SelectItem>
+                <SelectItem value="oldest">
+                  {translate('filters.oldest')}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <Button
+            variant={ButtonVariant.GHOST}
+            onClick={() => {
+              clearFilters();
+              typeTriggerRef.current?.focus();
+            }}
+            disabled={resultType === 'all' && resultSort === 'newest'}
+          >
+            {translate('filters.clear')}
+          </Button>
+        </div>
       }
       title={translate('title')}
     />

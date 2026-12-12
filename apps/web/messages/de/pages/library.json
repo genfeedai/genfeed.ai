@@ -440,7 +440,14 @@
       "storage": "Speicher",
       "total": "Assets"
     },
-    "title": "Übersicht"
+    "title": "Übersicht",
+    "recentTitle": "Neueste Assets",
+    "recentDescription": "Neueste Ergänzungen dieser Bibliothek. Ein Asset öffnen, um es zu prüfen oder wiederherzustellen.",
+    "recentError": "Die neuesten Assets konnten nicht geladen werden.",
+    "recentLoading": "Neueste Assets werden geladen…",
+    "recentEmpty": "Noch keine Assets. Lade ein Asset hoch oder generiere eines.",
+    "retry": "Erneut versuchen",
+    "untitled": "Unbenanntes Asset"
   },
   "recovery": {
     "actions": {
@@ -762,5 +769,18 @@
       "dismiss": "Nicht jetzt",
       "sendFailed": "Die Nachricht konnte nicht gesendet werden. Versuchen Sie es erneut."
     }
+  },
+  "preview": {
+    "untitled": "Unbenanntes Asset",
+    "position": "{current} von {total}",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "prompt": "Prompt",
+    "download": "Herunterladen",
+    "share": "Link kopieren",
+    "thumbnails": "Vorschaubilder",
+    "showAsset": "{name} ansehen",
+    "video": "Video",
+    "navigation": "Medienvorschau. Mit den Pfeiltasten links und rechts blättern."
   }
 }

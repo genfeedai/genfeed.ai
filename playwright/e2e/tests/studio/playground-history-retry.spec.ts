@@ -245,6 +245,29 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(composer).toHaveText(
         'Composer remains usable after history recovery',
       );
+      await expect(page.getByPlaceholder('Search generations')).toHaveCount(0);
+      const typeFilter = page.getByRole('combobox', {
+        name: 'Type',
+        exact: true,
+      });
+      await expect(typeFilter).toHaveText('All types');
+      await typeFilter.click();
+      await page.getByRole('option', { name: 'Avatar', exact: true }).click();
+      await expect(
+        page.getByRole('heading', { name: /No .* generations match/ }),
+      ).toBeVisible();
+      await expect(composer).toHaveText(
+        'Composer remains usable after history recovery',
+      );
+      await page
+        .getByRole('button', { name: 'Clear filters', exact: true })
+        .first()
+        .click();
+      await expect(typeFilter).toHaveText('All types');
+      await expect(restoredCard).toBeVisible();
+      await expect(composer).toHaveText(
+        'Composer remains usable after history recovery',
+      );
       await page.screenshot({
         path: testInfo.outputPath('after-retry.png'),
         fullPage: true,
