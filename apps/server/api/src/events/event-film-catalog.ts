@@ -18,6 +18,11 @@ function preset(key: string) {
   return presetSchema.parse(group.find((entry) => entry.key === key));
 }
 
+/** The style a new film of this type is created with; the film keeps it for every later render. */
+export function filmStyleKey(filmType: string) {
+  return z.string().parse(preset(`christmas-film-${filmType}`).values.styleKey);
+}
+
 const NARRATORS = {
   en: 'JBFqnCBsd6RMkjVDRZzb',
   de: 'onwK4e9ZLuTAKqWW03F9',
@@ -32,7 +37,7 @@ export function filmInputs(
   const locale = eventEmailLocale(language);
   const seasonal = preset(`christmas-film-${film.filmType}`);
   const narrator = preset(`story-film-narrator-${locale}`);
-  const style = preset(String(seasonal.values.styleKey));
+  const style = preset(film.styleKey);
   const title = z.string().parse(readRecord(seasonal.values.title)[locale]);
   const questions = z
     .array(z.object({ key: z.string() }))

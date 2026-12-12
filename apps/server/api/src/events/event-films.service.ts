@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FilmPreviewDto } from '@api/events/dto/event-film.dto';
 import { normalizeEventEmail } from '@api/events/event-email.util';
+import { filmStyleKey } from '@api/events/event-film-catalog';
 import { EventFilmFulfilmentService } from '@api/events/event-film-fulfilment.service';
 import { filmEdition } from '@api/events/event-film-render';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
@@ -117,6 +118,7 @@ export class EventFilmsService {
               catalogCommit: WORKFLOW_CATALOG_SOURCE.commit,
               names: dto.names.map((name) => name.trim()),
               filmType: dto.filmType,
+              styleKey: filmStyleKey(dto.filmType),
               recipient: dto.recipient,
               letter: dto.letter?.trim(),
               sourceKeys,

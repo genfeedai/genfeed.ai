@@ -146,7 +146,7 @@
     },
     {
       "path": "story-film-illustration/workflow.json",
-      "sha256": "7804780920655d4067920f174d99b61cb79ff89cf346b60955195a4fe1b36353"
+      "sha256": "3015e96e20f62a0e89ae4b6c32b6a9afdfc1f34ea45aee4591cb94f120d9736a"
     },
     {
       "path": "story-film-motion/workflow.json",
@@ -154,7 +154,7 @@
     },
     {
       "path": "story-film-poster/workflow.json",
-      "sha256": "bbbb258c0b1866b3e298bd565e84afb43923888ad8e63f8e5a099d3c6e2c30f2"
+      "sha256": "8d3cfac4016fa821f09280c4c066954c87625b43a5170cf9329eee8f37a53a87"
     },
     {
       "path": "story-film-render/workflow.json",
@@ -222,7 +222,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "c782b436d6cec1740ee140271d96c8049d137deb",
-  "sourceCommittedAt": "2026-12-12T10:13:10.000Z",
+  "sourceCommit": "724a33be79d38b98e043fb788fc9ca701e094e86",
+  "sourceCommittedAt": "2026-12-12T14:19:47.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

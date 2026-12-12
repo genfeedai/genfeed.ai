@@ -116,6 +116,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       where: { tokenHash: links.hashToken(token) },
       include: { film: { include: { items: true } } },
     })) as FilmOrder;
+    expect(order.film.styleKey).toBe('story-film-style-animated');
     const step = {
       workflowKey: 'story-film-motion',
       runId: randomUUID(),

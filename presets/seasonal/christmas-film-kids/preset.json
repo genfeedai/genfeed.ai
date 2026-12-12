@@ -9,7 +9,7 @@
     "filmType": "kids",
     "questionsKey": "story-film-questions-kids",
     "scenesKey": "story-film-scenes-kids",
-    "styleKey": "story-film-style-paper-cut",
+    "styleKey": "story-film-style-animated",
     "title": {
       "en": "A Christmas film for {{names}}",
       "de": "Ein Weihnachtsfilm für {{names}}",
