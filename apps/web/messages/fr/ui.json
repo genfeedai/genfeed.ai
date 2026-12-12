@@ -1742,8 +1742,7 @@
     "enterPostCaption": "Saisissez la légende de la publication",
     "visibility": "Visibilité",
     "viewDetails": "Voir les détails",
-    "cancel": "Annuler",
-    "characterCount": "{count}/{limit} caractères"
+    "cancel": "Annuler"
   },
   "modalAvatar": {
     "generateVideo": "Générer une vidéo",
