@@ -22,7 +22,7 @@ describe('pinned story workflows', () => {
             descriptions: ['red hair', 'blue eyes'],
           },
         },
-      } as FilmOrder;
+      } as unknown as FilmOrder;
       const base = filmInputs(order);
       const scenes = Array.from({ length: base.sceneCount }, (_, i) => ({
         imagePrompt: `snow ${i}`,
