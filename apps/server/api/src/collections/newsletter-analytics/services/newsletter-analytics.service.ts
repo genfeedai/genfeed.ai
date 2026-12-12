@@ -342,8 +342,8 @@ export class NewsletterAnalyticsService {
           send: sendScope,
         }),
       }),
-      // Clicks have no Prisma relation to sends. Join to scope the issue and
-      // read its subject without loading every historical send into memory.
+      // Clicks have no Prisma relation to sends. Filter by brand before taking the latest clicks.
+      // sql-risk-audit: ignore raw-sql-review -- Bound parameters scope both tables to one organization, restrict sends to one brand and clicks to at most 366 days, and return at most 20 timestamps and subjects.
       this.prisma.$queryRaw<{ occurredAt: Date; subject: string }[]>`
         SELECT c."occurredAt", s."subject"
         FROM "newsletter_link_clicks" AS c
