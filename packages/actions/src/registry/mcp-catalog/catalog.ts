@@ -37,10 +37,19 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'upload_media',
     description:
-      'Upload existing media for the selected brand. request reserves a pending asset and returns uploadUrl, assetId, method and constraints. PUT sends bytes with returned headers; POST_JSON sends localUpload with base64 bytes in localUpload.source.data. Then complete finalizes the upload and returns assetId and any hosted URL; complete with publicImage true also returns a permanent publicUrl for an image that an article uses as its cover or inline image. Does not attach media to anything; publicImage makes that one image publicly readable. To delete Library media use control_release(action=remove_asset).',
+      'Upload and organize Library media for the selected brand. request reserves a pending asset and returns uploadUrl, assetId, method and constraints. PUT sends bytes with returned headers; POST_JSON sends localUpload with base64 bytes in localUpload.source.data. Then complete finalizes the upload and returns assetId and any hosted URL; complete with publicImage true also returns a permanent publicUrl for an image that an article uses as its cover or inline image. Uploading does not attach media to anything; publicImage makes that one image publicly readable. rename, move, tag, trash and restore change up to 50 assets from get_assets per call; folders, new_folder, rename_folder and delete_folder keep the Library folders. trash and delete_folder wait for approval in the Genfeed review inbox; repeat the same call once it is approved. Ids outside your organization or brand fail and are never changed. Read back with get_assets (folderId, sort, q). To delete an asset from every post at once use control_release(action=remove_asset).',
     operations: [
       { action: 'request', executes: 'request_media_upload' },
       { action: 'complete', executes: 'complete_media_upload' },
+      { action: 'rename', executes: 'rename_assets' },
+      { action: 'move', executes: 'move_assets' },
+      { action: 'tag', executes: 'tag_assets' },
+      { action: 'trash', executes: 'trash_assets' },
+      { action: 'restore', executes: 'restore_assets' },
+      { action: 'folders', executes: 'get_library_folders' },
+      { action: 'new_folder', executes: 'create_library_folder' },
+      { action: 'rename_folder', executes: 'rename_library_folder' },
+      { action: 'delete_folder', executes: 'delete_library_folder' },
     ],
   },
   {

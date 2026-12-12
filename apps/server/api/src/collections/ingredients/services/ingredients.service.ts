@@ -1,4 +1,7 @@
-import { HIDDEN_LIBRARY_ASSET_STATUSES } from '@api/collections/ingredients/constants/library-asset-listing.constants';
+import {
+  HIDDEN_LIBRARY_ASSET_STATUSES,
+  LIBRARY_ASSET_SORT_ORDER,
+} from '@api/collections/ingredients/constants/library-asset-listing.constants';
 import {
   CreateIngredientDto,
   type IngredientServerCreate,
@@ -44,6 +47,7 @@ import {
   type IngredientCategory,
   type IngredientOrigin,
   IngredientStatus,
+  LibraryAssetSort,
   LibraryShelf,
   MetadataExtension,
 } from '@genfeedai/contracts';
@@ -242,32 +246,48 @@ export class IngredientsService extends BaseService<
 
   /**
    * One page of an organization's Library assets of a single category, newest
-   * first. Scoped by `organizationId` and `isDeleted: false`, and by `brandId`
-   * when the caller is brand-scoped. Training ingredients and failed, archived
-   * or rejected assets are left out, like the Library list defaults.
+   * first unless `sort` says otherwise. Scoped by `organizationId` and
+   * `isDeleted: false`, and by `brandId` when the caller is brand-scoped.
+   * Training ingredients and failed, archived or rejected assets are left out,
+   * like the Library list defaults. `labelQuery` matches the label anywhere,
+   * ignoring case; `folderId` keeps one folder's assets (`null`: unfiled ones).
    */
   async listLibraryAssets(params: {
     brandId?: string;
     characterFilter?: Record<string, unknown>;
     category: IngredientCategory;
+    folderId?: string | null;
+    labelQuery?: string;
     limit: number;
     offset: number;
     organizationId: string;
     origin?: IngredientOrigin;
     shelf?: LibraryShelf;
+    sort?: LibraryAssetSort;
     tagFilter?: Record<string, unknown>;
   }): Promise<IngredientDocument[]> {
     const rows = await this.prisma.ingredient.findMany({
       include: {
-        metadata: { select: { result: true } },
+        metadata: { select: { description: true, label: true, result: true } },
         ...IngredientFilterUtil.buildLibraryTagsInclude(),
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: LIBRARY_ASSET_SORT_ORDER[params.sort ?? LibraryAssetSort.NEWEST],
       skip: params.offset,
       take: params.limit,
       where: scopedWhere(params.organizationId, {
         ...(params.brandId ? { brandId: params.brandId } : {}),
         category: params.category,
+        ...(params.folderId !== undefined ? { folderId: params.folderId } : {}),
+        ...(params.labelQuery
+          ? {
+              metadata: {
+                label: {
+                  contains: params.labelQuery,
+                  mode: 'insensitive' as const,
+                },
+              },
+            }
+          : {}),
         ...(params.shelf
           ? {
               AND: [
@@ -455,16 +475,7 @@ export class IngredientsService extends BaseService<
         throw new NotFoundException('Ingredient', id);
       }
 
-      try {
-        await this.moduleRef
-          .get(CacheService, { strict: false })
-          .invalidateByTags(['ingredients']);
-      } catch (error: unknown) {
-        this.logger.warn(
-          `${this.constructorName} could not invalidate the Library list cache`,
-          { error },
-        );
-      }
+      await this.invalidateLibraryListCache();
 
       this.logger.debug(`${this.constructorName} patch success`, { id });
 
@@ -652,7 +663,7 @@ export class IngredientsService extends BaseService<
   async softDeleteOneScoped(params: {
     id: string;
     organizationId: string;
-    editor: { brandId: string; userId: string };
+    editor: { brandId?: string; userId: string };
   }): Promise<IngredientDocument | null> {
     const { id, organizationId, editor } = params;
 
@@ -695,19 +706,73 @@ export class IngredientsService extends BaseService<
   async bulkSoftDeleteScoped(params: {
     ids: string[];
     organizationId: string;
-    editor: { brandId: string; userId: string };
+    editor: { brandId?: string; userId: string };
   }): Promise<{ deleted: string[]; failed: string[] }> {
+    const { changed, failed } = await this.bulkSetDeletedScoped(params, true);
+    return { deleted: changed, failed };
+  }
+
+  /**
+   * Drop the cached Library lists after a write that bypasses {@link patch},
+   * such as a metadata rename or a bulk trash. A cache outage only logs: the
+   * write itself already succeeded.
+   */
+  async invalidateLibraryListCache(): Promise<void> {
+    try {
+      await this.moduleRef
+        .get(CacheService, { strict: false })
+        .invalidateByTags(['ingredients']);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `${this.constructorName} could not invalidate the Library list cache`,
+        { error },
+      );
+    }
+  }
+
+  /**
+   * Bring trashed assets back to the Library, in two queries like
+   * {@link bulkSoftDeleteScoped}. Only trashed rows of the active organization
+   * whose files the 30-day trash purge has not removed qualify, under the same
+   * edit rule; live, purged, missing and inaccessible ids are reported as
+   * failed.
+   */
+  async bulkRestoreScoped(params: {
+    ids: string[];
+    organizationId: string;
+    editor: { brandId?: string; userId: string };
+  }): Promise<{ failed: string[]; restored: string[] }> {
+    const { changed, failed } = await this.bulkSetDeletedScoped(params, false);
+    return { failed, restored: changed };
+  }
+
+  private async bulkSetDeletedScoped(
+    params: {
+      ids: string[];
+      organizationId: string;
+      editor: { brandId?: string; userId: string };
+    },
+    isDeleted: boolean,
+  ): Promise<{ changed: string[]; failed: string[] }> {
     const { ids, organizationId, editor } = params;
 
     if (!ids || ids.length === 0) {
-      return { deleted: [], failed: [] };
+      return { changed: [], failed: [] };
     }
 
+    // Trashing reads live rows; restoring reads trashed rows whose storage
+    // still exists. `scopedWhere` keeps the organization bound either way.
+    const stateWhere = isDeleted
+      ? {}
+      : { isDeleted: true, storagePurgedAt: null };
     const uniqueIds = [...new Set(ids)];
 
     const permitted = await this.prisma.ingredient.findMany({
       select: { id: true, userId: true, scope: true, brandId: true },
-      where: scopedWhere(organizationId, { id: { in: uniqueIds } }),
+      where: scopedWhere(organizationId, {
+        id: { in: uniqueIds },
+        ...stateWhere,
+      }),
     });
 
     const permittedIds = new Set(
@@ -721,11 +786,11 @@ export class IngredientsService extends BaseService<
         .map((row) => row.id),
     );
 
-    const deleted: string[] = [];
+    const changed: string[] = [];
     const failed: string[] = [];
     for (const id of ids) {
       if (permittedIds.has(id)) {
-        deleted.push(id);
+        changed.push(id);
       } else {
         failed.push(id);
       }
@@ -736,19 +801,23 @@ export class IngredientsService extends BaseService<
       // closes the window between the two queries and keeps the tenant guard
       // visible at the mutation site.
       await this.prisma.ingredient.updateMany({
-        data: { isDeleted: true },
-        where: scopedWhere(organizationId, { id: { in: [...permittedIds] } }),
+        data: { isDeleted },
+        where: scopedWhere(organizationId, {
+          id: { in: [...permittedIds] },
+          ...stateWhere,
+        }),
       });
       await this.resyncCharacterReferences(organizationId, [...permittedIds]);
     }
 
-    this.logger.debug(`${this.constructorName} bulkSoftDeleteScoped success`, {
-      deleted: deleted.length,
+    this.logger.debug(`${this.constructorName} bulkSetDeletedScoped success`, {
+      changed: changed.length,
       failed: failed.length,
+      isDeleted,
       requested: ids.length,
     });
 
-    return { deleted, failed };
+    return { changed, failed };
   }
 
   /**

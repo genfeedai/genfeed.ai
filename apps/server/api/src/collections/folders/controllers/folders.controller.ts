@@ -3,6 +3,10 @@ import { CreateFolderDto } from '@api/collections/folders/dto/create-folder.dto'
 import { UpdateFolderDto } from '@api/collections/folders/dto/update-folder.dto';
 import { type FolderDocument } from '@api/collections/folders/schemas/folder.schema';
 import { FoldersService } from '@api/collections/folders/services/folders.service';
+import {
+  buildFolderScope,
+  isFolderInScope,
+} from '@api/collections/folders/utils/folder-scope.util';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -94,7 +98,7 @@ export class FoldersController extends BaseCRUDController<
 
     if (
       !data ||
-      (!isSuperAdmin && !this.isFolderInScope(data, organizationId, brandId))
+      (!isSuperAdmin && !isFolderInScope(data, organizationId, brandId))
     ) {
       ErrorResponse.notFound(this.entityName, folderId);
     }
@@ -192,7 +196,7 @@ export class FoldersController extends BaseCRUDController<
     } else if (isSuperAdmin && query.organizationId && !tenant.brandId) {
       matchStage.organizationId = tenant.organizationId;
     } else {
-      matchStage.OR = this.buildFolderScope(
+      matchStage.OR = buildFolderScope(
         tenant.organizationId,
         tenant.brandId ?? user.brandId,
       );
@@ -257,7 +261,7 @@ export class FoldersController extends BaseCRUDController<
   ): boolean {
     const brandId = user.brandId;
     const organizationId = user.organizationId;
-    return this.isFolderInScope(entity, organizationId, brandId);
+    return isFolderInScope(entity, organizationId, brandId);
   }
 
   protected override assertPatchAllowed(
@@ -314,7 +318,7 @@ export class FoldersController extends BaseCRUDController<
     if (
       !parent ||
       (!getIsSuperAdmin(user) &&
-        !this.isFolderInScope(parent, user.organizationId, user.brandId))
+        !isFolderInScope(parent, user.organizationId, user.brandId))
     ) {
       ErrorResponse.notFound(this.entityName, parentId);
     }
@@ -365,33 +369,5 @@ export class FoldersController extends BaseCRUDController<
         `Folder nesting is limited to ${FoldersController.MAX_FOLDER_DEPTH} levels`,
       );
     }
-  }
-
-  private buildFolderScope(
-    organizationId: string,
-    brandId?: string,
-  ): Array<Record<string, unknown>> {
-    const scope: Array<Record<string, unknown>> = [
-      { brandId: null, organizationId },
-    ];
-    if (brandId) {
-      scope.push({ brandId, organizationId });
-    }
-    return scope;
-  }
-
-  private isFolderInScope(
-    folder: FolderDocument,
-    organizationId: string,
-    brandId?: string,
-  ): boolean {
-    const folderBrandId = folder.brandId?.toString();
-
-    return (
-      folder.isDeleted !== true &&
-      Boolean(organizationId) &&
-      folder.organizationId === organizationId &&
-      (!folderBrandId || folderBrandId === brandId)
-    );
   }
 }

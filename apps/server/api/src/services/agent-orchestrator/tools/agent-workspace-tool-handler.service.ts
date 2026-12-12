@@ -297,10 +297,12 @@ export class AgentWorkspaceToolHandler {
     if (type === 'character') {
       const misused = [
         'characterIds',
+        'folderId',
         'limit',
         'offset',
         'origin',
         'shelf',
+        'sort',
         'tagMatch',
         'tags',
       ].filter((key) => params[key] !== undefined && params[key] !== null);
@@ -317,10 +319,6 @@ export class AgentWorkspaceToolHandler {
       });
     }
 
-    if (params.q !== undefined && params.q !== null) {
-      return toolFailure('q applies only to type character.');
-    }
-
     const characterIds = readCharacterIds(params.characterIds);
     if (typeof characterIds === 'string') {
       return toolFailure(characterIds);
@@ -328,7 +326,7 @@ export class AgentWorkspaceToolHandler {
 
     const filters = readAgentLibraryFilters(params);
     if ('error' in filters) return toolFailure(filters.error);
-    const { origin, shelf, tagMatch } = filters;
+    const { folderId, labelQuery, origin, shelf, sort, tagMatch } = filters;
 
     const tagIds = readTagIds(params.tags);
     if (typeof tagIds === 'string') {
@@ -349,11 +347,14 @@ export class AgentWorkspaceToolHandler {
       ...(brandId ? { brandId } : {}),
       ...(characterIds ? { characterFilter } : {}),
       category: ASSET_TYPE_CATEGORY[type],
+      ...(folderId !== undefined ? { folderId } : {}),
+      ...(labelQuery ? { labelQuery } : {}),
       limit: clampInteger(params.limit, 10, 1, 50),
       offset: clampInteger(params.offset, 0, 0, Number.MAX_SAFE_INTEGER),
       organizationId: ctx.organizationId,
       origin,
       ...(shelf ? { shelf } : {}),
+      ...(sort ? { sort } : {}),
       ...(tagIds
         ? { tagFilter: IngredientFilterUtil.buildTagFilter(tagIds, tagMatch) }
         : {}),
@@ -816,7 +817,10 @@ function toListedAsset(asset: IngredientDocument): Record<string, unknown> {
     // uploaded image unrecognised, unsigned and without a URL.
     cdnUrl: url,
     createdAt: asset.createdAt ?? null,
+    description: asset.metadata?.description ?? null,
+    folderId: asset.folderId ?? null,
     id: String(asset.id),
+    label: asset.metadata?.label ?? null,
     origin: asset.origin ?? null,
     prompt: asset.generationPrompt ?? null,
     status: asset.status,

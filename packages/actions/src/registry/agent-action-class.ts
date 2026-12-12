@@ -171,8 +171,9 @@ const MCP_APPROVAL_GENERATION_TOOL_NAMES = curatedActionNames(
 );
 
 /**
- * Tools that delete a person's content. An MCP call never runs until the agent
- * has confirmed this exact deletion with the person in the conversation.
+ * Tools that delete a person's content. An MCP call never runs until this
+ * exact deletion is confirmed: in the conversation for agent-confirmed tools,
+ * by a reviewer in the approvals queue for the rest.
  */
 const MCP_APPROVAL_REMOVAL_TOOL_NAMES = curatedActionNames(
   (entry) => entry.mcpApproval === 'removal',

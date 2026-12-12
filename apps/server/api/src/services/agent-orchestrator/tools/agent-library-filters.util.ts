@@ -1,17 +1,14 @@
+import type { AgentLibraryFilters } from '@api/services/agent-orchestrator/interfaces/agent-library-tools.interface';
 import {
-  type IngredientOrigin,
-  type LibraryShelf,
   parseIngredientOrigin,
+  parseLibraryAssetSort,
   parseLibraryShelf,
   parseTagMatchMode,
-  type TagMatchMode,
 } from '@genfeedai/contracts';
 
 export function readAgentLibraryFilters(
   params: Record<string, unknown>,
-):
-  | { origin?: IngredientOrigin; shelf?: LibraryShelf; tagMatch?: TagMatchMode }
-  | { error: string } {
+): AgentLibraryFilters | { error: string } {
   const rawOrigin = params.origin;
   const hasOrigin =
     rawOrigin !== undefined && rawOrigin !== null && rawOrigin !== '';
@@ -37,5 +34,37 @@ export function readAgentLibraryFilters(
     return { error: 'tagMatch must be any or all.' };
   }
 
-  return { origin, shelf, tagMatch };
+  const hasSort =
+    params.sort !== undefined && params.sort !== null && params.sort !== '';
+  const sort = hasSort ? parseLibraryAssetSort(params.sort) : undefined;
+  if (hasSort && !sort) {
+    return { error: 'sort must be newest, oldest, updated or name.' };
+  }
+
+  // `folderId: null` asks for unfiled assets, so null is a value here.
+  const rawFolderId = params.folderId;
+  if (
+    rawFolderId !== undefined &&
+    rawFolderId !== null &&
+    (typeof rawFolderId !== 'string' || rawFolderId.trim() === '')
+  ) {
+    return { error: 'folderId must be a folder id or null.' };
+  }
+  const folderId =
+    typeof rawFolderId === 'string' ? rawFolderId.trim() : rawFolderId;
+
+  const rawQuery = params.q;
+  if (
+    rawQuery !== undefined &&
+    rawQuery !== null &&
+    typeof rawQuery !== 'string'
+  ) {
+    return { error: 'q must be text.' };
+  }
+  const labelQuery =
+    typeof rawQuery === 'string' && rawQuery.trim()
+      ? rawQuery.trim()
+      : undefined;
+
+  return { folderId, labelQuery, origin, shelf, sort, tagMatch };
 }
