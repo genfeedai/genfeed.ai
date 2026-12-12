@@ -1,5 +1,6 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import type { FirstDraftsUnderstoodLineProps } from '@/features/onboarding/props/first-drafts.props';
 
@@ -17,13 +18,13 @@ export default function UnderstoodLine({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       {offer || audience ? (
-        <p role="status" className="text-sm">
+        <InlineMessage tone="default">
           {offer && audience
             ? t('review.understood.both', { audience, offer })
             : offer
               ? t('review.understood.offer', { offer })
               : t('review.understood.audience', { audience: audience ?? '' })}
-        </p>
+        </InlineMessage>
       ) : (
         <span />
       )}

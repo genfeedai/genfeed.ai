@@ -19,6 +19,7 @@ import CollectionView from '@ui/collection/CollectionView';
 import SearchField from '@ui/content/search-field/SearchField';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Puzzle } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -223,9 +224,7 @@ function OrganizationAppsCatalog() {
       }
     >
       {installedApps.status === 'error' ? (
-        <p className="text-sm text-destructive" role="alert">
-          {translate('loadFailed')}
-        </p>
+        <InlineMessage tone="error">{translate('loadFailed')}</InlineMessage>
       ) : isLoading ? (
         <div
           role="status"
@@ -245,18 +244,14 @@ function OrganizationAppsCatalog() {
       ) : visibleApps.length > 0 ? (
         <div className="flex flex-col gap-8" data-testid="apps-browser">
           {failedApps.map((app) => (
-            <p
-              className="text-sm text-destructive"
-              key={app.appId}
-              role="alert"
-            >
+            <InlineMessage key={app.appId} tone="error">
               {translate(
                 failedActions[app.appId] === 'install'
                   ? 'installFailed'
                   : 'uninstallFailed',
                 { app: app.label },
               )}
-            </p>
+            </InlineMessage>
           ))}
           {sections.map((section) => (
             <CollectionSection

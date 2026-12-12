@@ -1,6 +1,7 @@
 'use client';
 
 import DateRangePicker from '@ui/primitives/date-range-picker';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import {
   SYSTEM_EMAIL_DEFAULT_PRESET,
@@ -18,9 +19,7 @@ export default function SystemEmailRangeFilter({
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       {!range.isValidRange && (
-        <p role="alert" className="text-sm text-destructive">
-          {translate('invalidRange')}
-        </p>
+        <InlineMessage tone="error">{translate('invalidRange')}</InlineMessage>
       )}
       <DateRangePicker
         onChange={range.setRange}

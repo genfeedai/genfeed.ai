@@ -77,6 +77,7 @@ export function useUnitEconomicsColumns(
         header: translate('columns.grossMargin'),
         key: 'grossMarginUsd',
         render: (row) => (
+          // ui-guard-allow:inline-message-hand-built -- tinted margin figure, not a message
           <span
             className={cn(
               'tabular-nums',

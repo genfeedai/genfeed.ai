@@ -10,6 +10,7 @@ import { useOAuthConnectPlatforms } from '@hooks/auth/use-oauth-connect-platform
 import type { BrandDetailSocialConnection } from '@props/pages/brand-detail.props';
 import { CredentialsService } from '@services/organization/credentials.service';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Link2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -90,14 +91,12 @@ export default function ConnectLink({
           withWrapper={false}
         />
         {count > 0 && (
-          <p role="status" className="text-sm text-muted-foreground">
+          <InlineMessage tone="muted">
             {t('url.connect.connected', { count })}
-          </p>
+          </InlineMessage>
         )}
         {hasError && (
-          <p role="alert" className="text-sm text-destructive">
-            {t('errors.connect')}
-          </p>
+          <InlineMessage tone="error">{t('errors.connect')}</InlineMessage>
         )}
       </div>
       <ConnectAccountModal

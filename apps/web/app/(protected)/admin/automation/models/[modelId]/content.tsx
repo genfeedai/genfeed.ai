@@ -18,6 +18,7 @@ import Table from '@ui/display/table/Table';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import {
@@ -133,14 +134,14 @@ export default function ModelDetailContent() {
   const busy = update.isPending || providerUpdate.isPending;
   if (isPending)
     return (
-      <p className="p-6 text-muted-foreground" role="status">
+      <InlineMessage className="p-6" tone="muted">
         {t('loading')}
-      </p>
+      </InlineMessage>
     );
   if (isError || !model)
     return (
       <div className="p-6 space-y-3">
-        <p role="alert">{t('loadError')}</p>
+        <InlineMessage tone="error">{t('loadError')}</InlineMessage>
         <Button onClick={() => void refetch()}>{t('retry')}</Button>
       </div>
     );
@@ -464,9 +465,7 @@ export default function ModelDetailContent() {
         </Form>
       </section>
       {(update.isError || providerUpdate.isError) && (
-        <p role="alert" className="text-destructive">
-          {t('saveError')}
-        </p>
+        <InlineMessage tone="error">{t('saveError')}</InlineMessage>
       )}
       <section className="space-y-4" aria-labelledby="model-routing">
         <div className="flex flex-wrap items-center justify-between gap-4">
