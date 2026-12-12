@@ -7,6 +7,7 @@ import {
 } from '@genfeedai/contracts';
 import type { ModalGalleryFooterProps } from '@genfeedai/props/modals/modal-gallery.props';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
+import ModalActions from '@ui/modals/actions/ModalActions';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Button } from '@ui/primitives/button';
 import { useTranslations } from 'next-intl';
@@ -52,7 +53,7 @@ export default function ModalGalleryFooter({
   };
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border pt-4">
+    <ModalActions className="flex-wrap justify-start border-t border-border pt-4">
       {isPaged && !isLoading ? (
         <Pagination
           currentPage={currentPage}
@@ -121,6 +122,6 @@ export default function ModalGalleryFooter({
           </>
         )}
       </div>
-    </div>
+    </ModalActions>
   );
 }

@@ -89,4 +89,10 @@ describe('ModalArticle', () => {
     );
     expect(screen.getByText('Create New Article')).toBeInTheDocument();
   });
+
+  it('names the enhance switch with its own label', () => {
+    render(<ModalArticle {...defaultProps} />);
+
+    expect(screen.getByRole('switch', { name: 'Enhance' })).toBeInTheDocument();
+  });
 });

@@ -84,6 +84,12 @@ describe('ModalPreset', () => {
       brandId: 'current-brand',
     });
   });
+  it('describes the key field with its help text', () => {
+    renderPreset(<ModalPreset onConfirm={vi.fn()} />);
+    expect(
+      screen.getByRole('textbox', { name: 'Key' }),
+    ).toHaveAccessibleDescription();
+  });
   it('fills the generation prompt, duration and activation using the shared controls', () => {
     renderPreset(<ModalPreset onConfirm={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Generation prompt'), {

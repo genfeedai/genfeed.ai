@@ -5,7 +5,7 @@ import { IngredientCategory, ModalEnum } from '@genfeedai/contracts';
 import type { ModalImageToVideoProps } from '@genfeedai/props/modals/modal.props';
 import PromptBarContainer from '@ui/layout/prompt-bar-container/PromptBarContainer';
 import Modal from '@ui/modals/modal/Modal';
-import { Label } from '@ui/primitives/label';
+import { Alert } from '@ui/primitives/alert';
 import { useTranslations } from 'next-intl';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
 import PromptBar from '@/components/prompt-bars/base/PromptBar';
@@ -62,9 +62,9 @@ export default function ModalImageToVideo({
                 />
               </div>
 
-              <div className="bg-muted/70 shadow-border p-4 text-sm leading-relaxed text-foreground/70">
-                <p>{translateText('theSelectedImageWillBe')}</p>
-              </div>
+              <Alert variant="note">
+                {translateText('theSelectedImageWillBe')}
+              </Alert>
             </div>
 
             <div className="space-y-4">
@@ -75,7 +75,9 @@ export default function ModalImageToVideo({
               >
                 <div data-testid="image-to-video-composer">
                   {isVeoConversion ? (
-                    <Label role="alert">{translate('textOnlyMode')}</Label>
+                    <Alert className="mb-3" variant="warning">
+                      {translate('textOnlyMode')}
+                    </Alert>
                   ) : null}
                   <PromptBar
                     crunVideoBinding={imageToVideoCrunBinding}

@@ -1,21 +1,16 @@
-import ModalActions from '@components/modals/actions/ModalActions';
-import Modal from '@components/modals/modal/Modal';
 import { type RoleSchema, roleSchema } from '@genfeedai/client/schemas';
 import { ButtonVariant, ModalEnum } from '@genfeedai/contracts';
 import type { IRole } from '@genfeedai/contracts/interfaces';
-import {
-  hasFormErrors,
-  parseFormErrors,
-} from '@helpers/ui/form-error/form-error.helper';
 import type { ModalRoleProps } from '@props/modals/modal.props';
 import { RolesService } from '@services/organization/roles.service';
 import { normalizeElementKey } from '@ui/display/element-scope-badge/element-row-sidebar';
 import FormControl from '@ui/forms/base/form-control/FormControl';
-import { Alert } from '@ui/primitives/alert';
+import ModalActions from '@ui/modals/actions/ModalActions';
+import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
+import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
-import Spinner from '@ui/primitives/spinner';
 import { useTranslations } from 'next-intl';
 import type { ChangeEvent } from 'react';
 import { useCrudModal } from '@/hooks/ui/use-crud-modal/use-crud-modal';
@@ -58,15 +53,7 @@ export default function ModalRole({ onConfirm }: ModalRoleProps) {
       onClose={() => closeModal(false)}
     >
       <Form ref={formRef} onSubmit={onSubmit}>
-        {hasFormErrors(form.formState.errors) && (
-          <Alert variant="destructive">
-            <div className="space-y-1">
-              {parseFormErrors(form.formState.errors).map((error) => (
-                <div key={error}>{error}</div>
-              ))}
-            </div>
-          </Alert>
-        )}
+        <ModalFormErrors errors={form.formState.errors} />
 
         <FormControl label={fieldsT('label')}>
           <Input
@@ -80,7 +67,7 @@ export default function ModalRole({ onConfirm }: ModalRoleProps) {
           />
         </FormControl>
 
-        <FormControl label={fieldsT('key')}>
+        <FormControl label={fieldsT('key')} helpText={fieldsT('keyHint')}>
           <Input
             type="text"
             {...form.register('key')}
@@ -90,12 +77,12 @@ export default function ModalRole({ onConfirm }: ModalRoleProps) {
             required
             disabled={isSubmitting}
           />
-          <p className="text-xs text-foreground/70 mt-1">
-            {fieldsT('keyHint')}
-          </p>
         </FormControl>
 
-        <FormControl label={fieldsT('primaryColor')}>
+        <FormControl
+          label={fieldsT('primaryColor')}
+          helpText={fieldsT('primaryColorHint')}
+        >
           <Input
             type="text"
             {...form.register('primaryColor')}
@@ -105,9 +92,6 @@ export default function ModalRole({ onConfirm }: ModalRoleProps) {
             required
             disabled={isSubmitting}
           />
-          <p className="text-xs text-foreground/70 mt-1">
-            {fieldsT('primaryColorHint')}
-          </p>
         </FormControl>
 
         <ModalActions>
@@ -115,20 +99,17 @@ export default function ModalRole({ onConfirm }: ModalRoleProps) {
             variant={ButtonVariant.SECONDARY}
             type="button"
             onClick={() => closeModal()}
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? <Spinner /> : null}
-            {t('cancel')}
-          </Button>
+            isLoading={isSubmitting}
+            label={t('cancel')}
+          />
 
           <Button
             type="submit"
             variant={ButtonVariant.DEFAULT}
-            disabled={isSubmitting || !form.formState.isValid}
-          >
-            {isSubmitting ? <Spinner /> : null}
-            {t('create')}
-          </Button>
+            isLoading={isSubmitting}
+            isDisabled={!form.formState.isValid}
+            label={t('create')}
+          />
         </ModalActions>
       </Form>
     </Modal>

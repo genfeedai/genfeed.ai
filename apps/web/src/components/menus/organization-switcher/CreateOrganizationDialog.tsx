@@ -7,6 +7,7 @@ import {
   ORGANIZATION_NAME_MAX_LENGTH,
   ORGANIZATION_WEBSITE_MAX_LENGTH,
 } from '@genfeedai/contracts/constants';
+import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -149,9 +150,7 @@ export default function CreateOrganizationDialog({
               />
             </Field>
             {createModal.createError && (
-              <p role="alert" className="text-sm text-destructive">
-                {createModal.createError}
-              </p>
+              <Alert variant="destructive">{createModal.createError}</Alert>
             )}
           </Form>
         </DialogBody>

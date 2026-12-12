@@ -1,6 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import ModalStyle from '@/components/modals/elements/style/ModalStyle';
+
+const [firstModel, secondModel] = Object.values(MODEL_KEYS) as string[];
+const { mockSetValue } = vi.hoisted(() => ({ mockSetValue: vi.fn() }));
 
 // Mock dependencies
 vi.mock('next-intl', async () => {
@@ -26,9 +30,9 @@ vi.mock('@/hooks/ui/use-crud-modal/use-crud-modal', () => ({
       handleSubmit: vi.fn((fn: (...args: never[]) => unknown) => fn),
       register: vi.fn(),
       reset: vi.fn(),
-      setValue: vi.fn(),
+      setValue: mockSetValue,
       trigger: vi.fn(),
-      watch: vi.fn(() => ''),
+      watch: vi.fn((name: string) => (name === 'models' ? [firstModel] : '')),
     },
     formRef: { current: null },
     handleDelete: vi.fn(),
@@ -84,5 +88,25 @@ describe('ModalStyle', () => {
   it('renders style form', () => {
     render(<ModalStyle {...defaultProps} />);
     expect(screen.getByTestId('modal')).toBeInTheDocument();
+  });
+
+  it('offers the models as a multiple-choice tile group', () => {
+    render(<ModalStyle {...defaultProps} />);
+
+    expect(
+      screen.getByRole('group', { name: 'ui.modalStyle.models' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: firstModel })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: secondModel }));
+
+    expect(mockSetValue).toHaveBeenCalledWith(
+      'models',
+      [firstModel, secondModel],
+      { shouldValidate: true },
+    );
   });
 });

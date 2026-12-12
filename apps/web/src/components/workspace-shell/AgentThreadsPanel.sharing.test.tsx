@@ -576,7 +576,7 @@ describe('AgentThreadsPanel sharing', () => {
     ).toBeVisible();
     expect(
       within(dialog).getByRole('radio', { name: /Only me/ }),
-    ).toHaveAttribute('aria-disabled', 'true');
+    ).toBeDisabled();
     expect(
       within(dialog).getByRole('radio', { name: /Only me/ }),
     ).not.toBeChecked();
@@ -688,7 +688,7 @@ describe('AgentThreadsPanel sharing', () => {
     await waitFor(() =>
       expect(
         within(dialog).getByRole('radio', { name: /Only me/ }),
-      ).toHaveAttribute('aria-disabled', 'true'),
+      ).toBeDisabled(),
     );
     finishMarco();
 
@@ -755,7 +755,7 @@ describe('AgentThreadsPanel sharing', () => {
     expect(scopeButton).toHaveTextContent('Access unverified');
     expect(
       within(dialog).getByRole('radio', { name: /Only me/ }),
-    ).toHaveAttribute('aria-disabled', 'true');
+    ).toBeDisabled();
   });
 
   it('tells a failed roster lookup from an empty one, and recovers on retry', async () => {
@@ -972,6 +972,35 @@ describe('AgentThreadsPanel sharing', () => {
         'Handed off to Ana Costa. Waiting for them to accept.',
       ),
     ).toBeVisible();
+  });
+
+  it('alerts when a hand-off cannot be sent', async () => {
+    const user = userEvent.setup();
+    apiService.createAgentHandoff.mockRejectedValueOnce(new Error('down'));
+    renderPanel();
+
+    await user.click(
+      screen.getByRole('link', { name: /Serum launch captions/ }),
+    );
+    await user.click(await screen.findByTestId('agent-thread-more'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Hand Off' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Hand off to a teammate',
+    });
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Teammate' }),
+    ).toBeVisible();
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Request' }),
+      'Review the queued post',
+    );
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Send hand-off' }),
+    );
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Could not send the hand-off. Try again.',
+    );
   });
 
   it('offers no hand-off on a thread the viewer does not own', async () => {
