@@ -159,6 +159,23 @@ export class AnthropicService {
   /**
    * Convert OpenRouter tool format to Anthropic tool format.
    */
+  /**
+   * A declined request comes back as HTTP 200 with `stop_reason: refusal` and
+   * no text. Throw with Claude's category so callers report the decline
+   * instead of an empty answer.
+   */
+  private assertNotDeclined(response: Message): void {
+    if (response.stop_reason !== 'refusal') {
+      return;
+    }
+    const details = response.stop_details;
+    throw new Error(
+      `Claude declined the request (category: ${details?.category ?? 'none'})${
+        details?.explanation ? `: ${details.explanation}` : ''
+      }`,
+    );
+  }
+
   /** OpenAI-compatible finish reason, so a cut-off answer reads as `length`. */
   private toFinishReason(stopReason: Message['stop_reason']): string {
     if (stopReason === 'tool_use') {
@@ -325,6 +342,7 @@ export class AnthropicService {
       }
 
       const response = await client.messages.create(requestParams);
+      this.assertNotDeclined(response as Message);
       return this.convertResponse(
         response as Message,
         this.toRegistryKey(params.model),
