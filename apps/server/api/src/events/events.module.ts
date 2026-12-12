@@ -15,6 +15,7 @@ import { EventImageGeneratorService } from '@api/events/event-image-generator.se
 import { EventLibraryImportService } from '@api/events/event-library-import.service';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
 import { EventOrdersService } from '@api/events/event-orders.service';
+import { EventPurchaseQueueService } from '@api/events/event-purchase-queue.service';
 import { EventTurnstileService } from '@api/events/event-turnstile.service';
 import { EventUploadsService } from '@api/events/event-uploads.service';
 import { PublicEventsController } from '@api/events/public-events.controller';
@@ -27,7 +28,9 @@ import { OpenRouterModule } from '@api/services/integrations/openrouter/openrout
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { StripeModule } from '@api/services/integrations/stripe/stripe.module';
 import { NotificationsModule } from '@api/services/notifications/notifications.module';
+import { EVENT_PURCHASE_QUEUE } from '@genfeedai/contracts/queue';
 import { HttpModule } from '@nestjs/axios';
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 
 /**
@@ -38,6 +41,7 @@ import { Module } from '@nestjs/common';
   controllers: [PublicEventsController],
   exports: [EventFulfilmentService],
   imports: [
+    BullModule.registerQueue({ name: EVENT_PURCHASE_QUEUE }),
     FileQueueModule,
     ElevenLabsModule,
     OpenRouterModule,
@@ -52,6 +56,7 @@ import { Module } from '@nestjs/common';
     UserSetupModule,
   ],
   providers: [
+    EventPurchaseQueueService,
     EventFilmEmailService,
     EventFilmFulfilmentService,
     EventFilmCheckpointService,

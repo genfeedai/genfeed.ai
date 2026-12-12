@@ -207,7 +207,11 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       {} as never,
       log,
     );
-    await checkout.filmCheckout(token, { tier: 'keepsake', addons: ['book'] });
+    await checkout.filmCheckout(
+      token,
+      { tier: 'keepsake', addons: ['book'] },
+      { granted: true },
+    );
     expect(create.mock.calls[0][0]).toMatchObject({
       line_items: [
         { price_data: { unit_amount: 5990, currency: 'eur' } },
@@ -226,6 +230,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       amount_total: 7480,
       metadata: { orderId: order.id, checkoutId: row.id },
     };
+    const purchases: unknown[] = [];
     const worker = new EventFulfilmentService(
       db,
       files as never,
@@ -234,14 +239,23 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       {} as never,
       { capture: vi.fn() } as never,
       log,
+      {
+        enqueue: async (job: unknown) => {
+          purchases.push(job);
+        },
+      } as never,
     );
     await worker.handleCheckoutCompleted({
       ...session,
       payment_status: 'unpaid',
     } as never);
     expect((await service.view(token)).paid).toBe(false);
+    expect(purchases).toEqual([]);
     await worker.handleCheckoutCompleted(session as never);
     await worker.handleCheckoutCompleted(session as never);
+    expect(purchases).toEqual([
+      { checkoutId: row.id, orderId: order.id, amountCents: 7480 },
+    ]);
     expect(await service.view(token)).toMatchObject({
       paid: true,
       amountCents: 7480,

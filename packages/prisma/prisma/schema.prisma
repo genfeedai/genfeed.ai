@@ -8541,6 +8541,8 @@ model EventOrderCheckout {
   orderId         String
   order           EventOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   stripeSessionId String?    @unique
+  /// Ad matching data captured only on explicit consent at checkout.
+  metaConsent     Json?
   filmTier        String?
   filmAddons      String[]   @default([])
   paymentIntentId String?    @unique
