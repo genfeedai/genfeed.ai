@@ -34,7 +34,7 @@ export interface ConversationComposerShellContextValue {
   isConsequentiallyBlocked?: boolean;
   isComposerVisible?: boolean;
   onSendMessage?: () => void;
-  placement?: 'dock' | 'overlay' | 'surface';
+  placement?: 'dock' | 'surface';
   portalTarget: HTMLElement | null;
   references?: readonly ConversationComposerContextReference[];
   scopeControls?: ReactNode;

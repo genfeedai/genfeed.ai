@@ -1197,20 +1197,13 @@ describe('UniversalWorkspaceShell', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText('Studio')).toBeInTheDocument();
     expect(screen.getByText('Authorized workflow picker')).toBeInTheDocument();
+    // The prompt bar stays in the dock behind the dialog; the dialog holds none.
     expect(
-      screen.getByTestId('workspace-overlay-composer-slot'),
-    ).toBeInTheDocument();
-    // The dialog portals out of the shell, so the composer shell is found from
-    // the shell's own parent.
+      screen.queryByTestId('workspace-overlay-composer-slot'),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByTestId('universal-workspace-shell').parentElement,
     ).toHaveAttribute('data-composer-visible', 'true');
-    expect(
-      screen.getByTestId('universal-workspace-shell').parentElement,
-    ).toHaveAttribute(
-      'data-composer-target',
-      'workspace-overlay-composer-slot',
-    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
