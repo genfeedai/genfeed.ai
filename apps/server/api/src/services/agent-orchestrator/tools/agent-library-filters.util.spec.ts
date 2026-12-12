@@ -1,4 +1,7 @@
-import { readAgentLibraryFilters } from '@api/services/agent-orchestrator/tools/agent-library-filters.util';
+import {
+  readAgentLibraryFilters,
+  readCharacterFilterMisuse,
+} from '@api/services/agent-orchestrator/tools/agent-library-filters.util';
 import { LibraryAssetSort } from '@genfeedai/contracts';
 
 describe('readAgentLibraryFilters', () => {
@@ -38,5 +41,20 @@ describe('readAgentLibraryFilters', () => {
     expect(readAgentLibraryFilters({ q: 42 })).toEqual({
       error: 'q must be text.',
     });
+  });
+});
+
+describe('readCharacterFilterMisuse', () => {
+  it('names each Library filter sent with type character', () => {
+    expect(
+      readCharacterFilterMisuse({ folderId: null, q: 'Ava', sort: 'name' }),
+    ).toBe('sort do not apply to type character.');
+    expect(
+      readCharacterFilterMisuse({ folderId: 'f1', limit: 5, tags: ['t1'] }),
+    ).toBe('folderId, limit, tags do not apply to type character.');
+  });
+
+  it('accepts a character listing with only a name search', () => {
+    expect(readCharacterFilterMisuse({ q: 'Ava' })).toBeUndefined();
   });
 });
