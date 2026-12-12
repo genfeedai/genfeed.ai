@@ -189,13 +189,7 @@ function AppProtectedTopbarContent({
           </div>
           {!isAdminChrome ? <GenerationToasts /> : null}
 
-          {/* Status only: it yields its slot to the agent toggle on phones.
-              A box of its own, so the breadcrumb fit measures its width. */}
-          {!isAdminChrome ? (
-            <span className="hidden sm:inline-flex">
-              <CloudSyncIndicator />
-            </span>
-          ) : null}
+          {!isAdminChrome ? <CloudSyncIndicator /> : null}
 
           {/* The side panel's Notifications, Chat and Context toggles (⌘J opens Chat). */}
           <TopbarPanelToggles isAdminChrome={isAdminChrome} />
