@@ -72,27 +72,6 @@ export class CronStreaksService implements OnModuleInit {
           this.unwrapBranch(input.evaluation),
         ),
     );
-    this.systemWorkflowRunner.registerAction(
-      STREAK_MAINTENANCE_ACTION_IDS.NOTIFY_AT_RISK,
-      ({ input }) =>
-        this.streaksService.notifyMaintenanceAtRisk(
-          this.unwrapBranch(input.evaluation),
-        ),
-    );
-    this.systemWorkflowRunner.registerAction(
-      STREAK_MAINTENANCE_ACTION_IDS.NOTIFY_FREEZE,
-      ({ input }) =>
-        this.streaksService.notifyMaintenanceFreeze(
-          input.evaluation as StreakMaintenanceEvaluation,
-        ),
-    );
-    this.systemWorkflowRunner.registerAction(
-      STREAK_MAINTENANCE_ACTION_IDS.NOTIFY_BROKEN,
-      ({ input }) =>
-        this.streaksService.notifyMaintenanceBroken(
-          input.evaluation as StreakMaintenanceEvaluation,
-        ),
-    );
     this.systemWorkflowRunner.registerWorkflow(
       buildStreakSweepWorkflowDefinition(),
     );
@@ -104,12 +83,7 @@ export class CronStreaksService implements OnModuleInit {
     );
   }
 
-  /**
-   * Processes daily streak state per organization: at-risk reminders,
-   * streak freezes, and broken streaks. Fired at 00:30 UTC by the
-   * platform BullMQ schedule. Each
-   * organization's run is recorded as a system workflow execution.
-   */
+  /** Applies streak freezes and breaks per organization at 00:30 UTC. */
   async processStreaks(): Promise<void> {
     const referenceDate = new Date();
     const definition = buildStreakSweepWorkflowDefinition();

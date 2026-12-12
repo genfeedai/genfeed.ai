@@ -18,7 +18,6 @@ function makeDispatcher() {
     sendPostPublishedNotification: vi.fn().mockResolvedValue(true),
     sendRevenueNotification: vi.fn().mockResolvedValue(true),
     sendAlertNotification: vi.fn().mockResolvedValue(true),
-    sendStreakNotification: vi.fn().mockResolvedValue(true),
     sendUserCreatedNotification: vi.fn().mockResolvedValue(true),
     sendVercelNotification: vi.fn().mockResolvedValue(true),
   };
@@ -60,7 +59,6 @@ describe('ChannelMessageDispatcherService', () => {
       ),
     ).resolves.toEqual({ messageId: 'delivery/key', status: 'delivered' });
     expect(discord.sendAlertNotification).toHaveBeenCalledWith(card);
-    expect(discord.sendStreakNotification).not.toHaveBeenCalled();
   });
 
   it('delivers a published-post card to the posts channel service', async () => {
@@ -219,7 +217,7 @@ describe('ChannelMessageDispatcherService', () => {
     });
   });
 
-  it('renders ingredient and streak cards', async () => {
+  it('renders ingredient cards', async () => {
     const { discord, dispatcher } = makeDispatcher();
 
     await dispatcher.dispatch(
@@ -242,29 +240,24 @@ describe('ChannelMessageDispatcherService', () => {
       }),
       undefined,
     );
+  });
 
-    await dispatcher.dispatch(
-      request({
-        action: 'streak_milestone',
-        payload: {
-          card: { description: 'A 7-day streak', title: 'Streak' },
-          organizationId: 'org-1',
-          organizationLabel: 'Acme',
-          userId: 'user-1',
-          userLabel: 'Dana',
-        },
-        type: 'discord',
-      }),
-    );
-    expect(discord.sendStreakNotification).toHaveBeenCalledWith({
-      color: 0xf97316,
-      description: 'A 7-day streak',
-      organizationId: 'org-1',
-      organizationLabel: 'Acme',
-      title: 'Streak',
-      userId: 'user-1',
-      userLabel: 'Dana',
-    });
+  it.each([
+    'streak_at_risk',
+    'streak_broken',
+    'streak_freeze_used',
+    'streak_milestone',
+  ])('rejects retired Discord action %s without delivery', async (action) => {
+    const { dispatcher } = makeDispatcher();
+    await expect(
+      dispatcher.dispatch(
+        request({
+          action,
+          payload: { card: { title: 'Streak', description: 'A 7-day streak' } },
+          type: 'discord',
+        }),
+      ),
+    ).rejects.toBeInstanceOf(InvalidChannelMessageError);
   });
 
   it('passes the account behind an ingredient to the Discord service', async () => {

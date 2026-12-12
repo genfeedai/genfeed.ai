@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { CreditsUtilsService as CreditsUtilsServiceToken } from '@api/collections/credits/services/credits.utils.service';
 import type {
   StreakDocument,
@@ -6,7 +5,6 @@ import type {
 } from '@api/collections/streaks/schemas/streak.schema';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
-import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivityKey } from '@genfeedai/contracts';
 import {
@@ -126,7 +124,6 @@ export class StreaksService {
     private readonly logger: LoggerService,
     @Inject(forwardRef(() => CreditsUtilsServiceToken))
     private readonly creditsUtilsService: CreditsUtilsServiceContract,
-    private readonly activityRecorder: ActivityRecorderService,
   ) {}
 
   private normalizeStreakRecord(
@@ -363,42 +360,6 @@ export class StreaksService {
     return evaluation;
   }
 
-  async notifyMaintenanceAtRisk(
-    evaluation: StreakMaintenanceEvaluation,
-  ): Promise<StreakMaintenanceEvaluation> {
-    await this.sendDiscordNotification(
-      'streak_at_risk',
-      `A ${evaluation.currentStreak}-day streak is at risk. No qualifying content yet today.`,
-      evaluation.organizationId,
-      evaluation.userId,
-    );
-    return evaluation;
-  }
-
-  async notifyMaintenanceFreeze(
-    evaluation: StreakMaintenanceEvaluation,
-  ): Promise<StreakMaintenanceEvaluation> {
-    await this.sendDiscordNotification(
-      'streak_freeze_used',
-      `A streak freeze protected a ${evaluation.currentStreak}-day streak.`,
-      evaluation.organizationId,
-      evaluation.userId,
-    );
-    return evaluation;
-  }
-
-  async notifyMaintenanceBroken(
-    evaluation: StreakMaintenanceEvaluation,
-  ): Promise<StreakMaintenanceEvaluation> {
-    await this.sendDiscordNotification(
-      'streak_broken',
-      `A ${evaluation.currentStreak}-day streak was broken.`,
-      evaluation.organizationId,
-      evaluation.userId,
-    );
-    return evaluation;
-  }
-
   isQualifyingActivityKey(key?: string | null): key is ActivityKey {
     return QUALIFYING_ACTIVITY_KEYS.has(key as ActivityKey);
   }
@@ -562,12 +523,7 @@ export class StreaksService {
 
       const newMilestones = newMilestonesLocal;
 
-      await this.handleMilestoneRewards(
-        streak,
-        organizationId,
-        userId,
-        newMilestones,
-      );
+      await this.handleMilestoneRewards(organizationId, userId, newMilestones);
 
       return {
         newMilestones: newMilestones.map((milestone) => milestone.days),
@@ -581,12 +537,7 @@ export class StreaksService {
         !((streakData.milestones as number[]) ?? []).includes(milestone.days),
     );
 
-    await this.handleMilestoneRewards(
-      streak,
-      organizationId,
-      userId,
-      newMilestones,
-    );
+    await this.handleMilestoneRewards(organizationId, userId, newMilestones);
 
     return {
       newMilestones: newMilestones.map((milestone) => milestone.days),
@@ -598,7 +549,7 @@ export class StreaksService {
     userId: string,
     organizationId: string,
   ): Promise<StreakDocument> {
-    let streak = await this.getStreak(userId, organizationId);
+    const streak = await this.getStreak(userId, organizationId);
 
     if (!streak) {
       throw new NotFoundException('Streak');
@@ -611,16 +562,7 @@ export class StreaksService {
     streak.lastActivityDate = startOfUtcDay(new Date());
     streak.lastFreezeUsedAt = new Date();
     streak.streakFreezes -= 1;
-    streak = await this.persistStreak(streak);
-
-    await this.sendDiscordNotification(
-      'streak_freeze_used',
-      `A streak freeze was used to protect a ${streak.currentStreak}-day streak.`,
-      organizationId,
-      userId,
-    );
-
-    return streak;
+    return this.persistStreak(streak);
   }
 
   private async requireMaintenanceStreak(
@@ -752,7 +694,6 @@ export class StreaksService {
   }
 
   private async handleMilestoneRewards(
-    streak: StreakDocument,
     organizationId: string,
     userId: string,
     milestones: IStreakMilestoneDefinition[],
@@ -768,13 +709,6 @@ export class StreaksService {
             addUtcDays(new Date(), BONUS_EXPIRATION_DAYS),
           );
         }
-
-        await this.sendDiscordNotification(
-          'streak_milestone',
-          this.buildMilestoneMessage(streak.currentStreak, milestone),
-          organizationId,
-          userId,
-        );
       } catch (error) {
         this.logger.error('Failed to process streak milestone reward', {
           error,
@@ -784,88 +718,5 @@ export class StreaksService {
         });
       }
     }
-  }
-
-  private buildMilestoneMessage(
-    currentStreak: number,
-    milestone: IStreakMilestoneDefinition,
-  ): string {
-    if (milestone.days === 7) {
-      return `A ${currentStreak}-day streak unlocked a streak freeze.`;
-    }
-
-    if (milestone.rewardCredits > 0) {
-      return `A ${milestone.days}-day streak earned ${milestone.rewardCredits} credits.`;
-    }
-
-    return `A ${milestone.days}-day content streak milestone was reached.`;
-  }
-
-  private lookupFailed(subject: string, error: unknown): null {
-    this.logger.warn('Streak card label lookup failed', {
-      error: error instanceof Error ? error.message : error,
-      subject,
-    });
-    return null;
-  }
-
-  /**
-   * Operator Discord streak card, delivered through the durable outbox to the
-   * alerts channel. One card per user, action, message and UTC day, so a
-   * retried job sends once. The card names the organization and user it is
-   * about, so two cards with the same text are told apart.
-   */
-  private async sendDiscordNotification(
-    action: string,
-    description: string,
-    organizationId: string,
-    userId: string,
-  ): Promise<void> {
-    const day = new Date().toISOString().slice(0, 10);
-    const fingerprint = createHash('sha256')
-      .update(description)
-      .digest('hex')
-      .slice(0, 16);
-    // The labels are display data: a failed lookup sends the card with ids.
-    const [organization, user] = await Promise.all([
-      this.prisma.organization
-        .findFirst({
-          select: { label: true },
-          where: { id: organizationId, isDeleted: false },
-        })
-        .catch((error: unknown) => this.lookupFailed('organization', error)),
-      this.prisma.user
-        .findFirst({
-          select: { handle: true, name: true },
-          where: { id: userId, isDeleted: false },
-        })
-        .catch((error: unknown) => this.lookupFailed('user', error)),
-    ]);
-    await this.activityRecorder.dispatch({
-      deduplicationKey: `message.${action}/${organizationId}/${userId}/${day}/${fingerprint}`,
-      messages: [
-        {
-          destination: null,
-          message: {
-            action,
-            payload: {
-              card: {
-                color: 0xf97316,
-                description,
-                title: 'Genfeed streak',
-              },
-              organizationId,
-              organizationLabel: organization?.label || undefined,
-              userId,
-              userLabel: user?.name || user?.handle || undefined,
-            },
-            type: 'discord',
-          },
-        },
-      ],
-      organizationId,
-      source: { id: userId, type: 'streak' },
-      topic: 'operator.alerts',
-    });
   }
 }
