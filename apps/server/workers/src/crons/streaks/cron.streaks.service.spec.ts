@@ -16,11 +16,17 @@ describe('streak maintenance workflows', () => {
     ).toBe('workflow.for-each');
   });
 
-  it('models state transitions with executable conditions', () => {
+  it('ends maintenance at the freeze or break without dispatching cards', () => {
+    const { nodes, edges } = buildStreakRecordWorkflowDefinition().definition;
+    expect(nodes.flatMap((node) => node.data.config.actionId ?? [])).toEqual([
+      'streak.record.evaluate',
+      'streak.record.apply-freeze',
+      'streak.record.break',
+    ]);
     expect(
-      buildStreakRecordWorkflowDefinition().definition.nodes.filter(
-        (node) => node.type === 'condition',
-      ),
-    ).toHaveLength(3);
+      edges
+        .filter((edge) => edge.sourceHandle === 'true')
+        .map((edge) => edge.target),
+    ).toEqual(['apply-freeze', 'break-streak']);
   });
 });

@@ -11,9 +11,6 @@ export const STREAK_MAINTENANCE_ACTION_IDS = {
   DISCOVER_ORGANIZATIONS: 'streak.sweep.discover-organizations',
   DISCOVER_RECORDS: 'streak.organization.discover-records',
   EVALUATE: 'streak.record.evaluate',
-  NOTIFY_AT_RISK: 'streak.record.notify-at-risk',
-  NOTIFY_BROKEN: 'streak.record.notify-broken',
-  NOTIFY_FREEZE: 'streak.record.notify-freeze',
 } as const;
 
 const STREAK_MAINTENANCE_WORKFLOW_IDS = {
@@ -124,19 +121,6 @@ export function buildStreakRecordWorkflowDefinition(): SystemWorkflowGraphDefini
     definition: {
       edges: [
         {
-          id: 'evaluate-at-risk',
-          source: 'evaluate',
-          target: 'is-at-risk',
-          targetHandle: 'value',
-        },
-        {
-          id: 'notify-at-risk',
-          source: 'is-at-risk',
-          sourceHandle: 'true',
-          target: 'notify-at-risk',
-          targetHandle: 'evaluation',
-        },
-        {
           id: 'evaluate-freeze',
           source: 'evaluate',
           target: 'should-freeze',
@@ -147,12 +131,6 @@ export function buildStreakRecordWorkflowDefinition(): SystemWorkflowGraphDefini
           source: 'should-freeze',
           sourceHandle: 'true',
           target: 'apply-freeze',
-          targetHandle: 'evaluation',
-        },
-        {
-          id: 'freeze-notification',
-          source: 'apply-freeze',
-          target: 'notify-freeze',
           targetHandle: 'evaluation',
         },
         {
@@ -168,12 +146,6 @@ export function buildStreakRecordWorkflowDefinition(): SystemWorkflowGraphDefini
           target: 'break-streak',
           targetHandle: 'evaluation',
         },
-        {
-          id: 'broken-notification',
-          source: 'break-streak',
-          target: 'notify-broken',
-          targetHandle: 'evaluation',
-        },
       ],
       inputVariables: [
         {
@@ -187,12 +159,6 @@ export function buildStreakRecordWorkflowDefinition(): SystemWorkflowGraphDefini
         actionNode(STREAK_MAINTENANCE_ACTION_IDS.EVALUATE, 'evaluate', 0, [
           'request',
         ]),
-        conditionNode('is-at-risk', 'At risk?', 'isAtRisk', 120),
-        actionNode(
-          STREAK_MAINTENANCE_ACTION_IDS.NOTIFY_AT_RISK,
-          'notify-at-risk',
-          240,
-        ),
         conditionNode(
           'should-freeze',
           'Use streak freeze?',
@@ -204,25 +170,15 @@ export function buildStreakRecordWorkflowDefinition(): SystemWorkflowGraphDefini
           'apply-freeze',
           240,
         ),
-        actionNode(
-          STREAK_MAINTENANCE_ACTION_IDS.NOTIFY_FREEZE,
-          'notify-freeze',
-          360,
-        ),
         conditionNode('should-break', 'Break streak?', 'shouldBreak', 120),
         actionNode(STREAK_MAINTENANCE_ACTION_IDS.BREAK, 'break-streak', 240),
-        actionNode(
-          STREAK_MAINTENANCE_ACTION_IDS.NOTIFY_BROKEN,
-          'notify-broken',
-          360,
-        ),
       ],
     },
     description:
-      'Evaluates one streak record, applies its state transition, and sends its notification.',
+      'Evaluates one streak record and applies a freeze or break when due.',
     label: 'Process Streak Record',
     resultNodeId: 'evaluate',
     retention: SystemWorkflowRetention.BACKGROUND,
-    version: 1,
+    version: 2,
   };
 }
