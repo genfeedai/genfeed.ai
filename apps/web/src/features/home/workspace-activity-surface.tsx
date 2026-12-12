@@ -72,30 +72,32 @@ export default function WorkspaceActivitySurface({
           {translate('home.activity.title')}
         </SurfaceTitleLink>
       }
+      toolbar={
+        <fieldset
+          className="flex flex-wrap gap-2 px-4 py-2"
+          aria-label={translate('home.activity.modulesLabel')}
+        >
+          {['all', 'library', 'publishing', 'automation', 'discovery'].map(
+            (value) => (
+              <Button
+                key={value}
+                aria-pressed={module === value}
+                size={ButtonSize.SM}
+                variant={ButtonVariant.GHOST}
+                onClick={() => setModule(value)}
+              >
+                {translate(`home.activity.modules.${value}`)}
+              </Button>
+            ),
+          )}
+          <Button asChild size={ButtonSize.SM} variant={ButtonVariant.GHOST}>
+            <Link href={activityHref}>
+              {translate('home.activity.fullHistory')}
+            </Link>
+          </Button>
+        </fieldset>
+      }
     >
-      <fieldset
-        className="flex flex-wrap gap-2 px-4 py-2"
-        aria-label={translate('home.activity.modulesLabel')}
-      >
-        {['all', 'library', 'publishing', 'automation', 'discovery'].map(
-          (value) => (
-            <Button
-              key={value}
-              aria-pressed={module === value}
-              size={ButtonSize.SM}
-              variant={ButtonVariant.GHOST}
-              onClick={() => setModule(value)}
-            >
-              {translate(`home.activity.modules.${value}`)}
-            </Button>
-          ),
-        )}
-        <Button asChild size={ButtonSize.SM} variant={ButtonVariant.GHOST}>
-          <Link href={activityHref}>
-            {translate('home.activity.fullHistory')}
-          </Link>
-        </Button>
-      </fieldset>
       {isError ? (
         <ErrorLine
           description={translate('home.activity.unavailable')}
