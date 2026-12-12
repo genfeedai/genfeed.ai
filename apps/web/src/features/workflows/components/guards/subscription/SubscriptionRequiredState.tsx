@@ -1,7 +1,10 @@
 'use client';
 
+import { ButtonSize, ButtonVariant, CardEmptySize } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { Lock } from 'lucide-react';
 import Link from 'next/link';
 import type { SubscriptionRequiredStateProps } from '@/features/workflows/props/subscription-guard.props';
 
@@ -12,13 +15,21 @@ export default function SubscriptionRequiredState({
   manageLabel,
 }: SubscriptionRequiredStateProps) {
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-      <InlineMessage className="max-w-lg" role="alert" tone="muted">
-        {message}
-      </InlineMessage>
-      <Button asChild>
-        <Link href={manageHref}>{manageLabel}</Link>
-      </Button>
-    </div>
+    <EmptyState
+      actions={
+        <Button asChild size={ButtonSize.SM} variant={ButtonVariant.DEFAULT}>
+          <Link href={manageHref}>{manageLabel}</Link>
+        </Button>
+      }
+      className="mx-auto max-w-2xl"
+      description={
+        <InlineMessage as="span" role="alert" size="xs" tone="muted">
+          {message}
+        </InlineMessage>
+      }
+      icon={Lock}
+      preview="tiles"
+      size={CardEmptySize.LG}
+    />
   );
 }

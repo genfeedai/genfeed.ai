@@ -5,6 +5,7 @@ import { creatorProfilePath, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { isPublicAssetScope } from '@genfeedai/helpers';
 import { useElements } from '@hooks/data/elements/use-elements/use-elements';
 import { EnvironmentService } from '@services/core/environment.service';
+import BrandProfileHeader from '@ui/components/brand/BrandProfileHeader';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import Container from '@ui/layout/container/Container';
 import { Alert } from '@ui/primitives/alert';
@@ -20,7 +21,8 @@ import { IdCard } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { LazyModalBrandGenerate } from '@/components/lazy/modal/LazyModal';
-import BrandProfileHeader from '@/features/brands/components/overview/BrandProfileHeader';
+import BrandDetailBanner from '@/features/brands/components/banner/BrandDetailBanner';
+import BrandLogoField from '@/features/brands/components/overview/BrandLogoField';
 import BrandProfileVisibility from '@/features/brands/components/visibility/BrandProfileVisibility';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 
@@ -154,13 +156,25 @@ export default function BrandDetail() {
         data-testid="brand-profile-settings"
       >
         <BrandProfileHeader
-          brand={brand}
-          isGeneratingBanner={isGeneratingBanner}
-          isGeneratingLogo={isGeneratingLogo}
-          onGenerateBanner={handleGenerateBanner}
-          onGenerateLogo={handleGenerateLogo}
-          onUploadBanner={() => handleOpenUploadModal(AssetCategory.BANNER)}
-          onUploadLogo={() => handleOpenUploadModal(AssetCategory.LOGO)}
+          bannerSlot={
+            <BrandDetailBanner
+              brand={brand}
+              isGeneratingBanner={isGeneratingBanner}
+              onGenerateBanner={handleGenerateBanner}
+              onUploadBanner={() => handleOpenUploadModal(AssetCategory.BANNER)}
+            />
+          }
+          hasFade
+          label={brand.label}
+          logoSlot={
+            <BrandLogoField
+              isGenerating={isGeneratingLogo}
+              logoUrl={brand.logoUrl}
+              name={brand.label}
+              onGenerate={handleGenerateLogo}
+              onUpload={() => handleOpenUploadModal(AssetCategory.LOGO)}
+            />
+          }
         />
 
         <SettingsSection>
