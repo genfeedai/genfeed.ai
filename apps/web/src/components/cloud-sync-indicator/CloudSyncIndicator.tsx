@@ -56,7 +56,10 @@ export default function CloudSyncIndicator() {
           type="button"
           variant={ButtonVariant.GHOST}
           size={ButtonSize.ICON}
-          className={cn('relative', TOPBAR_ICON_BUTTON_CLASS)}
+          className={cn(
+            'relative hidden sm:inline-flex',
+            TOPBAR_ICON_BUTTON_CLASS,
+          )}
           withWrapper={false}
           ariaLabel={isConnected ? 'Cloud connected' : 'Cloud disconnected'}
           icon={
