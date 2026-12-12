@@ -3,6 +3,7 @@ import type { AgentSocketConnectionState } from '@genfeedai/agent/stores/agent-c
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { Badge } from '@ui/primitives/badge';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Text } from '@ui/typography/text';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -100,9 +101,9 @@ export function AgentRunsList({
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="agent-runs-list">
       {isProjectionStale ? (
-        <p className="px-3 py-2 text-xs text-warning" role="status">
+        <InlineMessage size="xs" tone="warning" className="px-3 py-2">
           {translate('stale')}
-        </p>
+        </InlineMessage>
       ) : null}
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {runs.length === 0 ? (

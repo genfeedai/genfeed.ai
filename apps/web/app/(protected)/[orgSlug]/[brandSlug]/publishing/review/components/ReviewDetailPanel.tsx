@@ -4,6 +4,7 @@ import {
   formatDateInTimezone,
   getBrowserTimezone,
 } from '@helpers/formatting/timezone/timezone.helper';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Text } from '@ui/typography/text';
 import { ImageIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -81,7 +82,14 @@ export default function ReviewDetailPanel({
           </Text>
           {targetPreview ? <TargetPreview {...targetPreview} /> : null}
           {item.status === TurboRunItemStatus.FAILED && item.error ? (
-            <p className="text-xs leading-5 text-destructive">{item.error}</p>
+            <InlineMessage
+              className="leading-5"
+              role="none"
+              size="xs"
+              tone="error"
+            >
+              {item.error}
+            </InlineMessage>
           ) : null}
 
           {!item.mediaUrl ? (

@@ -15,6 +15,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
 import {
   Select,
@@ -138,7 +139,9 @@ function Report({
           {t('connect')}
         </Link>
       </div>
-      {query.isPending ? <p role="status">{t('loading')}</p> : null}
+      {query.isPending ? (
+        <InlineMessage tone="muted">{t('loading')}</InlineMessage>
+      ) : null}
       {query.isError ? (
         <div role="alert">
           {t('failed')}{' '}

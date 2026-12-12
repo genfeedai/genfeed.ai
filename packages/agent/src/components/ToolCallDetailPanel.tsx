@@ -5,6 +5,7 @@ import { Pre } from '@genfeedai/ui';
 import { summarizeAgentToolResult } from '@genfeedai/utils/agent/summarize-agent-tool-result';
 import type { StructuredProgressDebugPayload } from '@genfeedai/utils/progress/structured-progress-event.util';
 import { CopyButton } from '@ui/buttons/CopyButton';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
@@ -42,7 +43,11 @@ export function ToolCallDetailPanel({
 
   return (
     <div className="border-t border-border px-2.5 py-2 space-y-2">
-      {error && <p className="text-destructive text-xs">{error}</p>}
+      {error && (
+        <InlineMessage size="xs" tone="error">
+          {error}
+        </InlineMessage>
+      )}
       {resolvedParameters && Object.keys(resolvedParameters).length > 0 && (
         <div>
           <Text variant="eyebrow" className="mb-0.5 block">

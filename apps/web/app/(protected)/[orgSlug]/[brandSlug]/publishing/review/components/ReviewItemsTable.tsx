@@ -10,6 +10,7 @@ import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
 import { Badge } from '@ui/primitives/badge';
 import { Checkbox } from '@ui/primitives/checkbox';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import { ArrowUpRight, ExternalLink, PanelRightOpen } from 'lucide-react';
 import Image from 'next/image';
@@ -149,7 +150,7 @@ export default function ReviewItemsTable({
           const title = getReviewItemTitle(item, translateReview);
           const isRewriting = Boolean(rewritingIds?.has(item.id));
           const titleContent = isRewriting ? (
-            <span role="status">{translate('progress')}</span>
+            <InlineMessage as="span">{translate('progress')}</InlineMessage>
           ) : item.postId ? (
             <Link
               className="hover:underline"

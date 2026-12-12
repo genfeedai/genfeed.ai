@@ -13,6 +13,8 @@ import {
   DialogFooter,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import Spinner from '@ui/primitives/spinner';
 import { MetaLine } from '@ui/typography/meta-line';
@@ -353,9 +355,9 @@ export function ChristmasFlowProvider({
                   </div>
                 )}
                 {uploadError ? (
-                  <p className="mt-3 text-sm text-destructive" role="alert">
+                  <InlineMessage className="mt-3" tone="error">
                     {uploadError}
-                  </p>
+                  </InlineMessage>
                 ) : null}
                 <ul className="mt-5 flex flex-col gap-2.5 text-sm text-muted-foreground">
                   {copy.upload.tips.map((tip) => (
@@ -440,8 +442,9 @@ export function ChristmasFlowProvider({
           ) : null}
 
           {step === 'checkout' ? (
-            <form
+            <Form
               className="flex min-h-0 flex-1 flex-col"
+              spacing="none"
               noValidate
               onSubmit={(event) => void handlePay(event)}
             >
@@ -478,9 +481,9 @@ export function ChristmasFlowProvider({
                   />
                 </div>
                 {checkoutError ? (
-                  <p className="mt-2 text-sm text-destructive" role="alert">
+                  <InlineMessage className="mt-2" tone="error">
                     {checkoutError}
-                  </p>
+                  </InlineMessage>
                 ) : null}
                 <p className="mt-4 text-xs text-muted-foreground">
                   {copy.checkout.note}
@@ -503,7 +506,7 @@ export function ChristmasFlowProvider({
                   )}
                 </Button>
               </DialogFooter>
-            </form>
+            </Form>
           ) : null}
         </DialogContent>
       </Dialog>

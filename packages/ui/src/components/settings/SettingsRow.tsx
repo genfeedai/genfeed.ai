@@ -1,4 +1,5 @@
 import { cn } from '@genfeedai/helpers';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Label } from '@ui/primitives/label';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
@@ -81,9 +82,9 @@ export default function SettingsRow({
       >
         {children}
         {error ? (
-          <p className="text-xs text-destructive" role="alert">
+          <InlineMessage size="xs" tone="error">
             {error}
-          </p>
+          </InlineMessage>
         ) : null}
       </div>
     </div>

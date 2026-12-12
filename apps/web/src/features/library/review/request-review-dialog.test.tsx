@@ -9,6 +9,7 @@ import RequestReviewDialog from './request-review-dialog';
 const mocks = vi.hoisted(() => ({
   listCandidates: vi.fn(),
   request: vi.fn(),
+  viewerOnly: false,
 }));
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
@@ -58,7 +59,7 @@ vi.mock('@/components/workspace-shell/use-agent-thread-members', () => ({
         roleLabel: 'Analytics',
         userId: 'user-4',
       },
-    ],
+    ].slice(0, mocks.viewerOnly ? 1 : undefined),
     membersById: new Map(),
   }),
 }));
@@ -79,6 +80,7 @@ const ASSETS = [
 describe('RequestReviewDialog (#9948)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.viewerOnly = false;
     // The server says who reaches the brand: Ana and Marco, not Lena.
     mocks.listCandidates.mockResolvedValue(['user-2', 'user-3']);
     mocks.request.mockResolvedValue([]);
@@ -105,6 +107,22 @@ describe('RequestReviewDialog (#9948)', () => {
       screen.getByText('Analytics · no access to this brand'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send request' })).toBeDisabled();
+  });
+
+  it('says there is nobody to ask when the viewer is the only member', async () => {
+    mocks.viewerOnly = true;
+
+    render(
+      <RequestReviewDialog
+        ingredients={ASSETS.slice(0, 1)}
+        isOpen
+        onOpenChange={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByTestId('empty-state')).toHaveTextContent(
+      'No teammates to ask',
+    );
   });
 
   it('asks one request per asset for the chosen people, with the note', async () => {

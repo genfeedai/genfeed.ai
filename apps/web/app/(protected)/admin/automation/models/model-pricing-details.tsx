@@ -14,6 +14,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import { ClipboardCopy, Download } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -230,11 +231,11 @@ function ApproveRatesControl({ row }: { row: AdminModelPricingRow }) {
         </div>
       ) : null}
       {mutation.error ? (
-        <p role="alert">
+        <InlineMessage tone="error">
           {isRatesChanged(mutation.error)
             ? t('approveRatesChanged')
             : t('approveRatesFailed')}
-        </p>
+        </InlineMessage>
       ) : null}
     </div>
   );

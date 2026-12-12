@@ -1,6 +1,7 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import type { ReactElement } from 'react';
 import type { ImportedSourceCardProps } from '~models/imported-source.model';
@@ -41,25 +42,25 @@ function MediaBlock({
         {availabilityLabel(selected.availability, selected.kind)}
       </p>
       {isPreparable && state === 'processing' ? (
-        <p className="text-xs text-muted-foreground" role="status">
+        <InlineMessage size="xs" tone="muted">
           Copying media to your Library…
-        </p>
+        </InlineMessage>
       ) : null}
       {isPreparable && state === 'ready' ? (
-        <p className="text-xs text-muted-foreground" role="status">
+        <InlineMessage size="xs" tone="muted">
           Copied to your Library. The original is unchanged.
-        </p>
+        </InlineMessage>
       ) : null}
       {isPreparable && (state === 'failed' || state === 'unavailable') ? (
-        <p className="text-xs text-destructive" role="alert">
+        <InlineMessage size="xs" tone="error">
           {`Media could not be copied. ${media ? mediaErrorLabel(media) : ''}`.trim()}
-        </p>
+        </InlineMessage>
       ) : null}
       {isPreparable && state === 'uncertain' ? (
-        <p className="text-xs text-muted-foreground" role="status">
+        <InlineMessage size="xs" tone="muted">
           Genfeed could not confirm whether the copy finished. Check again
           before retrying; a retry may copy the file twice.
-        </p>
+        </InlineMessage>
       ) : null}
       <div className="flex flex-wrap gap-2">
         {isPreparable && state === 'not_requested' ? (

@@ -3,8 +3,6 @@
 import {
   AgentType,
   ButtonVariant,
-  CardGap,
-  CardPadding,
   formatEnumLabel,
 } from '@genfeedai/contracts';
 import type { ScheduledConversation } from '@genfeedai/services/automation/scheduled-conversations.service';
@@ -12,7 +10,6 @@ import { getBrowserTimezone } from '@helpers/formatting/timezone/timezone.helper
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { ScheduledConversationsService } from '@services/automation/scheduled-conversations.service';
 import { logger } from '@services/core/logger.service';
-import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
@@ -24,8 +21,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import Field from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
-import { Label } from '@ui/primitives/label';
 import {
   Select,
   SelectContent,
@@ -35,6 +32,7 @@ import {
 } from '@ui/primitives/select';
 import { Switch } from '@ui/primitives/switch';
 import { Textarea } from '@ui/primitives/textarea';
+import SettingsRow from '@ui/settings/SettingsRow';
 import { MessageSquare } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
@@ -160,7 +158,7 @@ export function ScheduledConversationDialog({
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <MessageSquare className="size-4" />
@@ -176,10 +174,10 @@ export function ScheduledConversationDialog({
             </Alert>
           ) : null}
 
-          <div className="space-y-1.5">
-            <Label className="text-foreground" htmlFor="scheduled-conv-label">
-              {translate('label.label')}
-            </Label>
+          <Field
+            htmlFor="scheduled-conv-label"
+            label={translate('label.label')}
+          >
             <Input
               disabled={isSaving}
               id="scheduled-conv-label"
@@ -188,12 +186,12 @@ export function ScheduledConversationDialog({
               value={form.label}
               onChange={(event) => update({ label: event.target.value })}
             />
-          </div>
+          </Field>
 
-          <div className="space-y-1.5">
-            <Label className="text-foreground" htmlFor="scheduled-conv-agent">
-              {translate('agent.label')}
-            </Label>
+          <Field
+            htmlFor="scheduled-conv-agent"
+            label={translate('agent.label')}
+          >
             <Select
               disabled={isSaving}
               value={form.agentType}
@@ -213,12 +211,13 @@ export function ScheduledConversationDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </Field>
 
-          <div className="space-y-1.5">
-            <Label className="text-foreground" htmlFor="scheduled-conv-prompt">
-              {translate('prompt.label')}
-            </Label>
+          <Field
+            helpText={translate('prompt.description')}
+            htmlFor="scheduled-conv-prompt"
+            label={translate('prompt.label')}
+          >
             <Textarea
               disabled={isSaving}
               id="scheduled-conv-prompt"
@@ -228,10 +227,7 @@ export function ScheduledConversationDialog({
               value={form.prompt}
               onChange={(event) => update({ prompt: event.target.value })}
             />
-            <p className="text-xs leading-5 text-muted-foreground">
-              {translate('prompt.description')}
-            </p>
-          </div>
+          </Field>
 
           <ScheduleCadenceFields
             idPrefix="scheduled-conv"
@@ -240,26 +236,17 @@ export function ScheduledConversationDialog({
             value={form}
           />
 
-          <Card
-            padding={CardPadding.SM}
-            gap={CardGap.LG}
-            bodyClassName="flex-row items-start justify-between"
+          <SettingsRow
+            className="sm:grid-cols-[minmax(0,1fr)_auto]"
+            description={translate('enabled.description')}
+            label={translate('enabled.title')}
           >
-            <div className="min-w-0 space-y-1">
-              <p className="text-sm font-medium text-foreground">
-                {translate('enabled.title')}
-              </p>
-              <p className="text-xs leading-5 text-muted-foreground">
-                {translate('enabled.description')}
-              </p>
-            </div>
             <Switch
               aria-label={translate('enabled.title')}
               checked={form.isEnabled}
-              className="mt-0.5 shrink-0"
               onCheckedChange={(checked) => update({ isEnabled: checked })}
             />
-          </Card>
+          </SettingsRow>
         </DialogBody>
 
         <DialogFooter>

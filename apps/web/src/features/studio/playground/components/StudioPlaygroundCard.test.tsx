@@ -595,6 +595,11 @@ describe('StudioPlaygroundCard', () => {
     expect(within(dialog).getByText('Generation failed')).toBeInTheDocument();
     expect(within(dialog).getByText(rawError)).toBeInTheDocument();
     expect(within(dialog).getByText(job.prompt)).toBeInTheDocument();
+    expect(
+      within(dialog)
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toEqual(['What happened', 'Prompt', 'Provider error details']);
   });
 
   it('renders Inspect, Remove and Reprompt with one shared button style', () => {

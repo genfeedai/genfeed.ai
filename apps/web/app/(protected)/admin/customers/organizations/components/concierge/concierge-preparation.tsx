@@ -18,6 +18,7 @@ import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { RadioGroup, RadioGroupItem } from '@ui/primitives/radio-group';
@@ -74,9 +75,9 @@ export default function ConciergePreparation({
   return (
     <section aria-busy={isDisabled} aria-label={translate('title')}>
       {error ? (
-        <p role="alert" className="pb-3 text-sm text-destructive">
+        <InlineMessage className="pb-3" tone="error">
           {error}
-        </p>
+        </InlineMessage>
       ) : null}
       <Accordion type="single" collapsible>
         <AccordionItem value="context">
@@ -273,11 +274,11 @@ export default function ConciergePreparation({
                 </p>
               )}
               {preparation?.generation ? (
-                <p role="status" className="text-sm text-muted-foreground">
+                <InlineMessage tone="muted">
                   {translate('generationStatus', {
                     status: preparation.generation.status,
                   })}
-                </p>
+                </InlineMessage>
               ) : null}
               <fieldset className="space-y-3">
                 <legend className="text-sm font-semibold">

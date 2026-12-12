@@ -1,15 +1,15 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant } from '@genfeedai/contracts';
 import type { IFacebookLiveVideo } from '@genfeedai/contracts/interfaces';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import type { FacebookLiveDialogProps } from '@props/pages/brand-integrations.props';
-import { ClipboardService } from '@services/core/clipboard.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { ServicesService } from '@services/external/services.service';
-import { Alert } from '@ui/primitives/alert';
+import { CopyButton } from '@ui/buttons/CopyButton';
+import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -23,10 +23,28 @@ import {
 } from '@ui/primitives/dialog';
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
+import { Input, type InputProps } from '@ui/primitives/input';
 import { Textarea } from '@ui/primitives/textarea';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useRef, useState } from 'react';
+
+/**
+ * A read-only value with its copy button. `Field` hands its id and help text
+ * to this component, and they belong to the input.
+ */
+function CopyableInput({
+  copiedLabel,
+  copyLabel,
+  value,
+  ...inputProps
+}: InputProps & { copiedLabel: string; copyLabel: string; value: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <Input {...inputProps} isReadOnly value={value} />
+      <CopyButton copiedLabel={copiedLabel} label={copyLabel} value={value} />
+    </div>
+  );
+}
 
 /**
  * Go live on a connected Facebook Page. Starting creates the live video and
@@ -146,12 +164,6 @@ export default function FacebookLiveDialog({
     }
   };
 
-  const handleCopy = async (value: string) => {
-    await ClipboardService.getInstance().copyToClipboard(value, {
-      successMessage: translate('copied'),
-    });
-  };
-
   // Always a modal of its own, even on a Connectors page that renders its
   // other dialogs in place: the stream key belongs over the account table.
   return (
@@ -225,40 +237,33 @@ export default function FacebookLiveDialog({
               <div className="flex flex-col gap-4">
                 {live.streamUrl && live.streamKey ? (
                   <>
-                    <p className="text-sm text-muted-foreground">
-                      {translate('encoderHelp')}
-                    </p>
+                    <Alert variant="note">
+                      <AlertDescription>
+                        {translate('encoderHelp')}
+                      </AlertDescription>
+                    </Alert>
                     <Field
                       htmlFor="facebook-live-stream-url"
                       label={translate('streamUrlLabel')}
                     >
-                      <Input isReadOnly value={live.streamUrl} />
+                      <CopyableInput
+                        copiedLabel={translate('copied')}
+                        copyLabel={translate('copyUrl')}
+                        value={live.streamUrl}
+                      />
                     </Field>
-                    <Button
-                      onClick={() => void handleCopy(live.streamUrl ?? '')}
-                      size={ButtonSize.SM}
-                      variant={ButtonVariant.SECONDARY}
-                    >
-                      {translate('copyUrl')}
-                    </Button>
                     <Field
                       helpText={translate('streamKeyHelp')}
                       htmlFor="facebook-live-stream-key"
                       label={translate('streamKeyLabel')}
                     >
-                      <Input
-                        isReadOnly
+                      <CopyableInput
+                        copiedLabel={translate('copied')}
+                        copyLabel={translate('copyKey')}
                         type="password"
                         value={live.streamKey}
                       />
                     </Field>
-                    <Button
-                      onClick={() => void handleCopy(live.streamKey ?? '')}
-                      size={ButtonSize.SM}
-                      variant={ButtonVariant.SECONDARY}
-                    >
-                      {translate('copyKey')}
-                    </Button>
                   </>
                 ) : null}
                 {hasError ? (
@@ -277,16 +282,26 @@ export default function FacebookLiveDialog({
               </div>
             ) : (
               <div className="flex flex-col gap-4">
-                <p className="text-sm">{translate('endedDescription')}</p>
+                <Alert variant="info">
+                  <AlertDescription>
+                    {translate('endedDescription')}
+                  </AlertDescription>
+                </Alert>
                 {live.permalinkUrl ? (
-                  <a
-                    className="text-sm underline"
-                    href={live.permalinkUrl}
-                    rel="noopener noreferrer"
-                    target="_blank"
+                  <Button
+                    asChild
+                    className="self-start"
+                    variant={ButtonVariant.LINK}
+                    withWrapper={false}
                   >
-                    {translate('viewVideo')}
-                  </a>
+                    <a
+                      href={live.permalinkUrl}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      {translate('viewVideo')}
+                    </a>
+                  </Button>
                 ) : null}
               </div>
             )}

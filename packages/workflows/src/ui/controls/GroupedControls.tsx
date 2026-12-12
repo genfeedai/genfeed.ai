@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@genfeedai/ui/primitives/button';
 import Field from '@genfeedai/ui/primitives/field';
+import { InlineMessage } from '@genfeedai/ui/primitives/inline-message';
 import { Label } from '@genfeedai/ui/primitives/label';
 import { OptionSelect } from '@genfeedai/ui/primitives/option-select';
 import { Slider } from '@genfeedai/ui/primitives/slider';
@@ -193,13 +194,9 @@ function ControlFieldView({
           </p>
         ) : null}
         {field.error ? (
-          <p
-            className="text-sm text-destructive"
-            id={`${fieldId}-error`}
-            role="alert"
-          >
+          <InlineMessage id={`${fieldId}-error`} tone="error">
             {field.error}
-          </p>
+          </InlineMessage>
         ) : null}
       </div>
     );
@@ -215,13 +212,9 @@ function ControlFieldView({
           onCheckedChange={onChange}
         />
         {field.error ? (
-          <p
-            className="text-sm text-destructive"
-            id={`${fieldId}-error`}
-            role="alert"
-          >
+          <InlineMessage id={`${fieldId}-error`} tone="error">
             {field.error}
-          </p>
+          </InlineMessage>
         ) : null}
       </div>
     );
@@ -243,13 +236,9 @@ function ControlFieldView({
         </p>
       ) : null}
       {field.error ? (
-        <p
-          className="text-sm text-destructive"
-          id={`${fieldId}-error`}
-          role="alert"
-        >
+        <InlineMessage id={`${fieldId}-error`} tone="error">
           {field.error}
-        </p>
+        </InlineMessage>
       ) : null}
       <FieldActions actions={field.actions} />
     </div>

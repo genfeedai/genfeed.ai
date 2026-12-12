@@ -2,6 +2,7 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@genfeedai/ui/primitives/button';
+import { InlineMessage } from '@genfeedai/ui/primitives/inline-message';
 import { RefreshCw, TriangleAlert } from 'lucide-react';
 import { Component, type ReactNode } from 'react';
 import { getWorkflowLogger } from '../stores/executionLogger';
@@ -51,7 +52,9 @@ export class NodeErrorBoundary extends Component<
         <div className="flex flex-col items-center justify-center gap-3 p-4 text-center min-h-[100px]">
           <TriangleAlert className="size-8 text-destructive" />
           <div className="space-y-1">
-            <p className="text-sm font-medium text-destructive">Node Error</p>
+            <InlineMessage className="font-medium" tone="error">
+              Node Error
+            </InlineMessage>
             <p className="text-xs text-muted-foreground max-w-[200px] truncate">
               {this.state.error?.message ?? 'An unexpected error occurred'}
             </p>

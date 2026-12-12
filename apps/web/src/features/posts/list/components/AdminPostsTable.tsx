@@ -11,6 +11,7 @@ import type { TableAction, TableColumn } from '@props/ui/display/table.props';
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
 import { Badge } from '@ui/primitives/badge';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { MetaLine } from '@ui/typography/meta-line';
 import { ExternalLink, FileText } from 'lucide-react';
@@ -151,9 +152,14 @@ export default function AdminPostsTable({
               {post.status === PostStatus.FAILED &&
               post.targetError?.message ? (
                 <SimpleTooltip label={post.targetError.message}>
-                  <p className="truncate text-xs text-destructive">
+                  <InlineMessage
+                    className="truncate"
+                    role="none"
+                    size="xs"
+                    tone="error"
+                  >
                     {post.targetError.message}
-                  </p>
+                  </InlineMessage>
                 </SimpleTooltip>
               ) : null}
             </div>

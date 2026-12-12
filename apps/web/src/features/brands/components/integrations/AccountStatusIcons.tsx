@@ -40,6 +40,7 @@ interface StatusIconProps {
 function StatusIcon({ icon: Icon, label, tone }: StatusIconProps) {
   return (
     <SimpleTooltip label={label}>
+      {/* ui-guard-allow:inline-message-hand-built -- coloured icon wrapper, not a message */}
       <span
         aria-label={label}
         className={cn(

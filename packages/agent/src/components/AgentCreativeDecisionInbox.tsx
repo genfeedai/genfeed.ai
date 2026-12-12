@@ -9,6 +9,7 @@ import type {
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Text } from '@ui/typography/text';
@@ -329,9 +330,9 @@ export function AgentCreativeDecisionInbox({
       ) : null}
 
       {errorMessage ? (
-        <p className="mt-1.5 text-2xs text-destructive" role="alert">
+        <InlineMessage size="xs" tone="error" className="mt-1.5">
           {errorMessage}
-        </p>
+        </InlineMessage>
       ) : null}
 
       <div className="mt-3 flex items-center justify-between gap-2">

@@ -18,6 +18,7 @@ import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -192,13 +193,12 @@ export function AgentTransferProvenanceCard({
           {headerTitle}
         </div>
       </div>
-      <span
-        aria-live="polite"
-        className={cn(
-          'inline-flex items-center gap-1 text-xs capitalize',
-          isFailed ? 'text-destructive' : 'text-muted-foreground',
-        )}
+      <InlineMessage
+        as="span"
+        className="inline-flex items-center gap-1 capitalize"
         role="status"
+        size="xs"
+        tone={isFailed ? 'error' : 'muted'}
       >
         {/* ui-guard-allow:loading-spinner -- status glyph rotates while the transfer is active */}
         <StatusIcon
@@ -206,7 +206,7 @@ export function AgentTransferProvenanceCard({
           className={cn('size-3.5', ACTIVE.has(status) && 'animate-spin')}
         />
         {statusLabel}
-      </span>
+      </InlineMessage>
       {isResolved ? (
         <Badge
           data-testid="agent-transfer-resolved"
@@ -306,9 +306,9 @@ export function AgentTransferProvenanceCard({
         </p>
       ) : null}
       {transfer?.failureReason || localError ? (
-        <p className="text-sm text-destructive" role="alert">
+        <InlineMessage tone="error">
           {localError ?? transfer?.failureReason}
-        </p>
+        </InlineMessage>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <Button

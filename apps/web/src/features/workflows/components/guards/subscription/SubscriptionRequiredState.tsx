@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
 import type { SubscriptionRequiredStateProps } from '@/features/workflows/props/subscription-guard.props';
 
@@ -12,9 +13,9 @@ export default function SubscriptionRequiredState({
 }: SubscriptionRequiredStateProps) {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-      <p role="alert" className="max-w-lg text-sm text-muted-foreground">
+      <InlineMessage className="max-w-lg" role="alert" tone="muted">
         {message}
-      </p>
+      </InlineMessage>
       <Button asChild>
         <Link href={manageHref}>{manageLabel}</Link>
       </Button>

@@ -12,6 +12,7 @@ import Card from '@ui/card/Card';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Textarea } from '@ui/primitives/textarea';
 import { MetaLine } from '@ui/typography/meta-line';
 import Image from 'next/image';
@@ -92,11 +93,7 @@ export default function TurboProjectItemCard({
           {item.idea.visualPrompt}
         </p>
       )}
-      {item.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {item.error}
-        </p>
-      )}
+      {item.error && <InlineMessage tone="error">{item.error}</InlineMessage>}
       <Textarea
         aria-label={t('caption')}
         value={item.caption ?? item.idea?.caption ?? ''}
@@ -165,9 +162,14 @@ export default function TurboProjectItemCard({
       {item.scheduledTargets
         .filter((target) => target.status === 'failed')
         .map((target) => (
-          <p key={target.credentialId} className="text-xs text-destructive">
+          <InlineMessage
+            key={target.credentialId}
+            role="none"
+            size="xs"
+            tone="error"
+          >
             {t('targetFailed', { id: target.credentialId })}
-          </p>
+          </InlineMessage>
         ))}
     </Card>
   );

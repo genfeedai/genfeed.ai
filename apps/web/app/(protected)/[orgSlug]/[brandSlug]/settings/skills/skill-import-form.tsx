@@ -9,6 +9,7 @@ export type {
 
 import { Button } from '@ui/primitives/button';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -219,9 +220,9 @@ export default function SkillImportForm({
         />
       </div>
       {message ? (
-        <p id={errorId} role="alert" className="text-sm text-destructive">
+        <InlineMessage id={errorId} tone="error">
           {message}
-        </p>
+        </InlineMessage>
       ) : null}
       <Button
         type="submit"

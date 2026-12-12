@@ -12,6 +12,7 @@ import { Alert } from '@ui/primitives/alert';
 import type { BadgeProps } from '@ui/primitives/badge';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Progress } from '@ui/primitives/progress';
 import {
@@ -163,7 +164,9 @@ function CampaignRow({
       </div>
 
       {campaign.lastError ? (
-        <p className="text-xs text-destructive">{campaign.lastError}</p>
+        <InlineMessage size="xs" tone="error">
+          {campaign.lastError}
+        </InlineMessage>
       ) : null}
 
       {transitions.length > 0 ? (

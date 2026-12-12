@@ -6,6 +6,7 @@ import {
   type EventPageConfig,
 } from '@genfeedai/contracts/constants';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Progress } from '@ui/primitives/progress';
 import { fillCopy } from '@website-src/i18n/copy/christmas';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
@@ -92,13 +93,13 @@ export default function ChristmasThanks({
           <h1 className="text-4xl font-semibold leading-tight tracking-tight">
             {isReady ? copy.thanks.readyHeading : copy.thanks.makingHeading}
           </h1>
-          <p className="mt-3 text-foreground/70" role="status">
+          <InlineMessage className="mt-3" tone="muted">
             {isFailed
               ? copy.thanks.failed
               : fillCopy(isReady ? copy.thanks.readyBody : copy.thanks.body, {
                   email,
                 })}
-          </p>
+          </InlineMessage>
           {photos.length > 0 && !isFailed ? (
             <div className="mt-5">
               <Progress

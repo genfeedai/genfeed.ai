@@ -9,6 +9,7 @@ import {
 import type { ViewOption } from '@genfeedai/props/ui/navigation/view-option.props';
 import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { PanelTabs } from '@ui/primitives/panel-tabs';
 import { FileText, History, Link2, Maximize2, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -107,9 +108,9 @@ export default function StudioPlaygroundInspector({
 
   if (isSourceUnavailable) {
     return (
-      <p role="status" className="px-4 py-3 text-xs text-muted-foreground">
+      <InlineMessage className="px-4 py-3" size="xs" tone="muted">
         {translate('inspector.assetUnavailable')}
-      </p>
+      </InlineMessage>
     );
   }
 

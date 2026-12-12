@@ -1,6 +1,7 @@
 import { CardPadding, CardVariant } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Checkbox } from '@ui/primitives/checkbox';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Label } from '@ui/primitives/label';
 import {
   Select,
@@ -103,7 +104,11 @@ export function WorkspaceTaskFacecamPanel({
         onCheckedChange={(checked) => onSaveAsDefaultChange(checked === true)}
       />
 
-      {error ? <p className="text-2xs text-destructive">{error}</p> : null}
+      {error ? (
+        <InlineMessage size="xs" tone="error">
+          {error}
+        </InlineMessage>
+      ) : null}
     </Card>
   );
 }

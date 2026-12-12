@@ -19,6 +19,7 @@ import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { MessageSquare, RefreshCw } from 'lucide-react';
@@ -178,13 +179,27 @@ const ConversationRow = memo(function ConversationRow({
               </span>
             ) : null,
             isReadOnly ? (
-              <span className="shrink-0 text-warning" key="read-only">
+              <InlineMessage
+                as="span"
+                className="shrink-0"
+                key="read-only"
+                role="none"
+                size="xs"
+                tone="warning"
+              >
                 {translate('conversation.readOnly')}
-              </span>
+              </InlineMessage>
             ) : needsReview ? (
-              <span className="shrink-0 text-warning" key="review">
+              <InlineMessage
+                as="span"
+                className="shrink-0"
+                key="review"
+                role="none"
+                size="xs"
+                tone="warning"
+              >
                 {translate('conversation.needsReviewCompact')}
-              </span>
+              </InlineMessage>
             ) : null,
           ]}
           size="2xs"
@@ -414,9 +429,14 @@ export function MessagesConversationSidebar({
                 />
               ) : null}
               {!hasConnectedAccounts && !onOAuthConnect ? (
-                <p className="text-2xs leading-4 text-warning">
+                <InlineMessage
+                  className="leading-4"
+                  role="none"
+                  size="xs"
+                  tone="warning"
+                >
                   {translate('sidebar.chooseBrandToConnect')}
-                </p>
+                </InlineMessage>
               ) : null}
             </div>
           </div>

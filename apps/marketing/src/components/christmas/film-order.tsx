@@ -17,6 +17,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Label } from '@ui/primitives/label';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Textarea } from '@ui/primitives/textarea';
@@ -214,7 +215,7 @@ function Offer({ data, token, locale }: OrderProps) {
           ))}
         </OptionTileGroup>
       </fieldset>
-      {error && <p role="alert">{t('error')}</p>}
+      {error && <InlineMessage tone="error">{t('error')}</InlineMessage>}
       <Button
         type="button"
         className="h-auto min-h-12 w-full whitespace-normal"
@@ -318,7 +319,7 @@ function Review({
           </div>
         </div>
       ))}
-      {error && <p role="alert">{t('error')}</p>}
+      {error && <InlineMessage tone="error">{t('error')}</InlineMessage>}
       <Button
         className="w-full"
         disabled={busy || lines.some((line) => !line.trim())}
@@ -384,15 +385,15 @@ export function FilmOrderPage({ token, locale }: Props) {
   const [failed, setFailed] = useState(false);
   if (status === 'gone' || status === 'error')
     return (
-      <p role="alert" className="mx-auto max-w-lg p-12">
+      <InlineMessage className="mx-auto max-w-lg p-12" tone="error">
         {t('failed')}
-      </p>
+      </InlineMessage>
     );
   if (!data)
     return (
-      <p role="status" className="p-16 text-center">
+      <InlineMessage className="p-16 text-center" tone="muted">
         {t('busy')}
-      </p>
+      </InlineMessage>
     );
   const props = { token, locale, data, refresh: store.refresh };
   const { phase, files } = data;
@@ -426,12 +427,12 @@ export function FilmOrderPage({ token, locale }: Props) {
         )
       )}
       {phase === 'failed' ? (
-        <p role="alert">
+        <InlineMessage tone="error">
           {t(data.failureKind === 'photo' ? 'refused' : 'failed')}
-        </p>
+        </InlineMessage>
       ) : (
         !['preview', 'review', 'ready'].includes(phase) && (
-          <p role="status">
+          <InlineMessage tone="muted">
             {t(
               phase === 'poster'
                 ? 'poster'
@@ -439,7 +440,7 @@ export function FilmOrderPage({ token, locale }: Props) {
                   ? 'render'
                   : 'writing',
             )}
-          </p>
+          </InlineMessage>
         )
       )}
       <div className="flex flex-wrap gap-3">
@@ -485,7 +486,7 @@ export function FilmOrderPage({ token, locale }: Props) {
           >
             {t(data.unsubscribed ? 'stopped' : 'unsubscribe')}
           </Button>
-          {failed && <p role="alert">{t('error')}</p>}
+          {failed && <InlineMessage tone="error">{t('error')}</InlineMessage>}
         </div>
       )}
     </main>

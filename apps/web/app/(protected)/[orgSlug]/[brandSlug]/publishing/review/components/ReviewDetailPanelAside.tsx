@@ -4,10 +4,10 @@ import {
   DefinitionList,
   DefinitionTerm,
 } from '@genfeedai/ui';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { ReviewDetailPanelAsideProps } from '@/features/posts/props/review-detail-panel-aside.props';
-
 import ReviewAssignmentPanel from './ReviewAssignmentPanel';
 import ReviewDecisionPanel from './ReviewDecisionPanel';
 import ReviewHistoryPanel from './ReviewHistoryPanel';
@@ -155,9 +155,9 @@ export default function ReviewDetailPanelAside({
           </div>
         </DefinitionList>
         {item.publishApproval?.invalidationReason ? (
-          <p className="mt-2 text-xs text-warning">
+          <InlineMessage className="mt-2" role="none" size="xs" tone="warning">
             {item.publishApproval.invalidationReason}
-          </p>
+          </InlineMessage>
         ) : null}
       </Section>
 
@@ -209,7 +209,9 @@ export default function ReviewDetailPanelAside({
 
       {item.status === TurboRunItemStatus.FAILED && item.error ? (
         <Section title={translate('detail.failure')}>
-          <p className="text-sm leading-6 text-destructive">{item.error}</p>
+          <InlineMessage className="leading-6" role="none" tone="error">
+            {item.error}
+          </InlineMessage>
         </Section>
       ) : null}
     </aside>

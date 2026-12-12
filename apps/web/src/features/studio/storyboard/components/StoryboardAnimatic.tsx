@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import NextImage from 'next/image';
@@ -245,19 +246,19 @@ export default function StoryboardAnimatic({
           }}
         />
       ) : null}
-      <MetaLine
-        as="p"
-        role="status"
-        aria-live="polite"
-        items={[
-          current
-            ? translate('shotStatus', { ordinal: current.shot.ordinal })
-            : translate('noShots'),
-          current
-            ? `${formatStoryboardTimecode(current.start)}–${formatStoryboardTimecode(current.end)}`
-            : null,
-        ]}
-      />
+      <InlineMessage size="xs" tone="muted">
+        <MetaLine
+          isInline
+          items={[
+            current
+              ? translate('shotStatus', { ordinal: current.shot.ordinal })
+              : translate('noShots'),
+            current
+              ? `${formatStoryboardTimecode(current.start)}–${formatStoryboardTimecode(current.end)}`
+              : null,
+          ]}
+        />
+      </InlineMessage>
       <p className="whitespace-pre-wrap break-words text-sm">
         {current?.shot.dialogue || translate('noDialogue')}
       </p>
@@ -321,11 +322,11 @@ export default function StoryboardAnimatic({
             />
             {mediaStatus(range.shot.id) === 'failed' ? (
               <div className="space-y-1">
-                <p role="status" className="text-xs text-muted-foreground">
+                <InlineMessage size="xs" tone="muted">
                   {translate('shotStillUnavailable', {
                     ordinal: range.shot.ordinal,
                   })}
-                </p>
+                </InlineMessage>
                 <Button
                   label={translate('retryShotStill', {
                     ordinal: range.shot.ordinal,

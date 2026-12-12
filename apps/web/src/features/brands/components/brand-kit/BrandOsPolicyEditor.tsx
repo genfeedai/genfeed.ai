@@ -18,6 +18,7 @@ import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import Field from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import {
   Select,
@@ -311,7 +312,7 @@ export default function BrandOsPolicyEditor({
         </Field>
       </div>
       {timezoneDraft !== null && (
-        <p className="text-sm text-destructive">{t('invalidTimezone')}</p>
+        <InlineMessage tone="error">{t('invalidTimezone')}</InlineMessage>
       )}
 
       <div className="space-y-2">
@@ -414,11 +415,11 @@ export default function BrandOsPolicyEditor({
       </div>
 
       {!validation.success && (
-        <p role="alert" className="text-sm text-destructive">
+        <InlineMessage tone="error">
           {t('invalid', {
             error: validation.error.issues[0]?.message ?? '',
           })}
-        </p>
+        </InlineMessage>
       )}
       <Button
         label={t('remove')}

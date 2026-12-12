@@ -17,6 +17,7 @@ import AccountPicker from '@ui/display/connected-account/AccountPicker';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import {
@@ -570,12 +571,14 @@ export function SchedulePostCard({
       ) : null}
 
       {validationError ? (
-        <p className="mb-3 text-xs text-destructive">{validationError}</p>
+        <InlineMessage size="xs" tone="error" className="mb-3">
+          {validationError}
+        </InlineMessage>
       ) : null}
       {hasUnhealthySelectedTarget ? (
-        <p className="mb-3 text-xs text-warning">
+        <InlineMessage size="xs" tone="warning" className="mb-3">
           {postingSetsTranslate('disconnected')}
-        </p>
+        </InlineMessage>
       ) : null}
 
       <Button
@@ -591,9 +594,9 @@ export function SchedulePostCard({
         {isSubmitting ? translate('scheduling') : translate('confirmSchedule')}
       </Button>
       {phase === 'awaiting' ? (
-        <p className="mt-2 text-xs text-muted-foreground" role="status">
+        <InlineMessage size="xs" tone="muted" className="mt-2">
           {translate('awaitingResult')}
-        </p>
+        </InlineMessage>
       ) : null}
     </Card>
   );

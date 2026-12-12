@@ -6,6 +6,7 @@ import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity
 import { CredentialsService } from '@services/organization/credentials.service';
 import ListRow from '@ui/lists/list-row/ListRow';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
 import { Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -117,9 +118,9 @@ export default function ConnectPlatforms({
         })}
       </div>
       {hasError && (
-        <p role="alert" className="mt-4 text-sm text-destructive">
+        <InlineMessage className="mt-4" tone="error">
           {t('errors.connect')}
-        </p>
+        </InlineMessage>
       )}
     </div>
   );

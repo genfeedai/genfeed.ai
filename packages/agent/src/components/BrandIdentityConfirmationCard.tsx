@@ -6,6 +6,7 @@ import type {
 import { ButtonVariant } from '@genfeedai/contracts';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
@@ -248,9 +249,9 @@ export function BrandIdentityConfirmationCard({
       </div>
 
       {error ? (
-        <p className="mt-3 text-xs text-destructive" role="alert">
+        <InlineMessage size="xs" tone="error" className="mt-3">
           {error}
-        </p>
+        </InlineMessage>
       ) : null}
 
       {confirmationCta?.action ? (

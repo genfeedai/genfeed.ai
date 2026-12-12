@@ -8,6 +8,7 @@ import { useSyncedState } from '@hooks/utils/use-synced-state/use-synced-state';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -92,9 +93,7 @@ export default function ReleaseRescheduleField({
         withWrapper={false}
       />
       {isSaved ? (
-        <p className="text-sm text-muted-foreground" role="status">
-          {translate('saved')}
-        </p>
+        <InlineMessage tone="muted">{translate('saved')}</InlineMessage>
       ) : null}
     </Form>
   );

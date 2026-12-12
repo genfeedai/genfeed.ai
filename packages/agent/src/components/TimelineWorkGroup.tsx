@@ -12,6 +12,7 @@ import { formatWorkDuration } from '@genfeedai/agent/utils/format-work-duration.
 import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import { ChevronDown, CircleAlert, CircleCheck, Clock } from 'lucide-react';
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react';
@@ -182,14 +183,13 @@ function TimelineWorkGroupInner({
               {durationPhrase}
             </span>,
             isTerminal ? (
-              <span
-                className={cn(
-                  'inline-flex shrink-0 items-center gap-1 text-2xs',
-                  terminalStatus === 'failed'
-                    ? 'font-medium text-destructive'
-                    : 'text-gray-900',
-                )}
+              <InlineMessage
+                as="span"
+                className="inline-flex shrink-0 items-center gap-1"
                 key="status"
+                role="none"
+                size="xs"
+                tone={terminalStatus === 'failed' ? 'error' : 'default'}
               >
                 {terminalStatus === 'failed' ? (
                   <CircleAlert className="size-3.5 text-destructive" />
@@ -197,7 +197,7 @@ function TimelineWorkGroupInner({
                   <CircleCheck className="size-3.5 text-success" />
                 )}
                 {statusLabel}
-              </span>
+              </InlineMessage>
             ) : null,
             stepCount > 0 ? (
               <span className="shrink-0 text-2xs text-gray-800" key="steps">

@@ -9,7 +9,7 @@ import SearchField from '@ui/content/search-field/SearchField';
 import Masonry from '@ui/display/masonry/Masonry';
 import Modal from '@ui/modals/modal/Modal';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
-import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import PromptGalleryDetail from './PromptGalleryDetail';
@@ -86,12 +86,15 @@ function PromptGalleryBody({
         <FilterMenu facets={facets} isAttached onClear={clearFilters} />
       </SearchField>
       {visible.length === 0 ? (
-        <div className="flex min-h-[240px] flex-col items-center justify-center gap-2 text-center">
-          <p className="text-sm text-foreground/50">{translate('empty')}</p>
-          <Button onClick={clearFilters} variant={ButtonVariant.SECONDARY}>
-            {translate('clearFilters')}
-          </Button>
-        </div>
+        <EmptyState
+          action={{
+            label: translate('clearFilters'),
+            onClick: clearFilters,
+            variant: ButtonVariant.SECONDARY,
+          }}
+          className="min-h-60"
+          title={translate('empty')}
+        />
       ) : (
         <Masonry>
           {visible.map((prompt) => (

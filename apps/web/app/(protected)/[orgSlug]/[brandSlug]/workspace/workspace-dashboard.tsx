@@ -23,6 +23,7 @@ import { ListRow } from '@ui/lists/list-row/ListRow';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -135,9 +136,14 @@ function WorkflowExecutionCard({
       </div>
 
       {failureMessage ? (
-        <p className="line-clamp-1 text-xs text-destructive">
+        <InlineMessage
+          className="line-clamp-1"
+          role="none"
+          size="xs"
+          tone="error"
+        >
           {failureMessage}
-        </p>
+        </InlineMessage>
       ) : null}
 
       <MetaLine as="p" isTruncated items={facts} />

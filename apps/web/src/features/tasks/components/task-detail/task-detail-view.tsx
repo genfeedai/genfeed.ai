@@ -14,6 +14,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Text } from '@ui/typography/text';
 import { CheckCheck, ChevronDown, MessageSquarePlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -166,12 +167,16 @@ export default function TaskDetailView({ layout, model }: TaskDetailViewProps) {
       ) : null}
       {task.failureReason ? (
         <Section title={translate('failure')}>
-          <p className="text-sm text-destructive">{task.failureReason}</p>
+          <InlineMessage role="none" tone="error">
+            {task.failureReason}
+          </InlineMessage>
         </Section>
       ) : null}
       {task.requestedChangesReason ? (
         <Section title={translate('needsChanges')}>
-          <p className="text-sm text-warning">{task.requestedChangesReason}</p>
+          <InlineMessage role="none" tone="warning">
+            {task.requestedChangesReason}
+          </InlineMessage>
         </Section>
       ) : null}
       {continuityQa ? (

@@ -110,6 +110,7 @@ export default function VideoTrimTimeline({
         </div>
         <div>
           <span className="text-foreground/60">Duration:</span>
+          {/* ui-guard-allow:inline-message-hand-built -- tinted duration value, not a message */}
           <span
             className={`ml-2 font-mono font-semibold tabular-nums ${
               trimDuration < 2 || trimDuration > 15

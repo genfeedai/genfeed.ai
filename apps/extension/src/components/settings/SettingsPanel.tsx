@@ -1,3 +1,4 @@
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Text } from '@ui/typography/text';
 import type { ReactElement } from 'react';
 import { AutoFillToggle } from '~components/settings/AutoFillToggle';
@@ -53,9 +54,9 @@ export function SettingsPanel(): ReactElement {
               <LocalFallbackSettings />
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground" role="status">
+            <InlineMessage size="xs" tone="muted">
               Loading preferences…
-            </p>
+            </InlineMessage>
           )}
         </section>
       </div>

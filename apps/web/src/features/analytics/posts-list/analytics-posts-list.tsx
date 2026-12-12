@@ -20,6 +20,7 @@ import SearchField from '@ui/content/search-field/SearchField';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -315,26 +316,27 @@ export default function AnalyticsPostsList() {
         />
       ) : null}
       {trackingResult ? (
-        <MetaLine
-          as="p"
-          role="status"
-          size="sm"
-          items={[
-            !trackingResult.created
-              ? translateTrack('alreadyImported')
-              : translateTrack('imported'),
-            translateTrack(
-              trackingResult.analyticsAvailability === 'eligible'
-                ? 'tracking'
-                : trackingResult.analyticsAvailability === 'api-access-required'
-                  ? 'linkedInNotice'
+        <InlineMessage tone="muted">
+          <MetaLine
+            isInline
+            items={[
+              !trackingResult.created
+                ? translateTrack('alreadyImported')
+                : translateTrack('imported'),
+              translateTrack(
+                trackingResult.analyticsAvailability === 'eligible'
+                  ? 'tracking'
                   : trackingResult.analyticsAvailability ===
-                      'missing-credential'
-                    ? 'connectAccount'
-                    : 'unavailable',
-            ),
-          ]}
-        />
+                      'api-access-required'
+                    ? 'linkedInNotice'
+                    : trackingResult.analyticsAvailability ===
+                        'missing-credential'
+                      ? 'connectAccount'
+                      : 'unavailable',
+              ),
+            ]}
+          />
+        </InlineMessage>
       ) : null}
       {isWinnersView ? (
         <AnalyticsWinnersTable

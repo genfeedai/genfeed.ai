@@ -3,6 +3,7 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import type { ArticleResourceProps } from '@props/content/public-article.props';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { copyText } from '@web-components/creator/copy-text';
 import { WEBSITE_ANALYTICS_EVENTS } from '@website-src/analytics/analytics-events';
 import { captureWebsiteAnalyticsEvent } from '@website-src/analytics/posthog-client';
@@ -85,11 +86,11 @@ export default function ArticleResource({
           Connect through MCP
         </a>
       </p>
-      <p className="text-xs text-foreground/50" role="status">
+      <InlineMessage size="xs" tone="muted">
         {isCopied
           ? 'Run the copied command in your terminal to install this skill.'
           : 'Already connected? Use the skill in your existing agent.'}
-      </p>
+      </InlineMessage>
     </section>
   );
 }

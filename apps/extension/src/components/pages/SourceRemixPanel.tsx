@@ -1,6 +1,7 @@
 import { ButtonVariant, CardPadding, CardVariant } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
 import { MetaLine } from '@ui/typography/meta-line';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
@@ -223,9 +224,9 @@ export function SourceRemixPanel({
         </Button>
       </div>
       {error ? (
-        <p className="text-xs text-destructive" role="alert">
+        <InlineMessage size="xs" tone="error">
           {error}
-        </p>
+        </InlineMessage>
       ) : null}
       {isOpening ? (
         <div className="flex items-center gap-2" role="status">
@@ -312,9 +313,9 @@ export function SourceRemixPanel({
       ) : null}
       {run && stage === 'failed' ? (
         <div className="space-y-2">
-          <p className="text-xs text-destructive" role="alert">
+          <InlineMessage size="xs" tone="error">
             {`Generation failed. ${failureReason(run)}`}
-          </p>
+          </InlineMessage>
           <p className="text-xs text-muted-foreground">
             Trying again needs a new price and your approval.
           </p>

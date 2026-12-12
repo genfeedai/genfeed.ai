@@ -8,6 +8,7 @@ import { heyGenAvatarValue } from '@helpers/voice/heygen-identity.helper';
 import { SHELL_CONTROL_HEIGHT_CLASS } from '@ui/constants/shell-chrome.constant';
 import { Avatar } from '@ui/primitives/avatar';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import {
@@ -327,15 +328,16 @@ export default function StudioIdentityFields({
         </p>
       ) : null}
       {!compatibleVoices.length ? (
-        <p
-          className="text-xs text-muted-foreground"
-          role={voiceUnavailableMessage ? 'status' : undefined}
+        <InlineMessage
+          role={voiceUnavailableMessage ? 'status' : 'none'}
+          size="xs"
+          tone="muted"
         >
           {voiceUnavailableMessage ??
             translate(
               isLoadingIdentities ? 'identityLoading' : 'identityNoVoices',
             )}
-        </p>
+        </InlineMessage>
       ) : null}
     </section>
   );
@@ -409,9 +411,9 @@ export default function StudioIdentityFields({
 
   const errorNotice = error ? (
     <div className="flex items-center gap-3 pb-3">
-      <p className="flex-1 text-xs text-muted-foreground" role="alert">
+      <InlineMessage className="flex-1" role="alert" size="xs" tone="muted">
         {error}
-      </p>
+      </InlineMessage>
       <Button
         ariaLabel={translate('identityRetryAria')}
         label={translateAction('retry')}
@@ -499,6 +501,7 @@ export default function StudioIdentityFields({
         {value ? <Check className="size-3.5 text-success" /> : null}
       </span>
       {preview}
+      {/* ui-guard-allow:inline-message-hand-built -- button label, tinted only while the identity value is missing */}
       <span
         className={cn(
           'truncate text-xs',
@@ -536,6 +539,7 @@ export default function StudioIdentityFields({
               ) : (
                 <UserRound className="size-3.5 shrink-0 text-warning" />
               )}
+              {/* ui-guard-allow:inline-message-hand-built -- tab trigger label, tinted only while the avatar is missing */}
               <span
                 className={cn(
                   'max-w-32 truncate',
@@ -551,6 +555,7 @@ export default function StudioIdentityFields({
             <Mic
               className={cn('size-3.5 shrink-0', !hasVoice && 'text-warning')}
             />
+            {/* ui-guard-allow:inline-message-hand-built -- tab trigger label, tinted only while the voice is missing */}
             <span
               className={cn('max-w-32 truncate', !hasVoice && 'text-warning')}
             >
@@ -634,11 +639,11 @@ export default function StudioIdentityFields({
           </div>
         )}
         <div className="flex shrink-0 items-center gap-3 border-t border-border px-3 py-2.5">
-          <p
-            className={cn(
-              'min-w-0 flex-1 truncate text-xs',
-              isComplete ? 'text-muted-foreground' : 'text-warning',
-            )}
+          <InlineMessage
+            className="min-w-0 flex-1 truncate"
+            role="none"
+            size="xs"
+            tone={isComplete ? 'muted' : 'warning'}
           >
             {missingMessage ??
               (isAvatarType
@@ -647,7 +652,7 @@ export default function StudioIdentityFields({
                     voice: voiceName ?? '',
                   })
                 : voiceName)}
-          </p>
+          </InlineMessage>
           <Button
             isDisabled={!isComplete}
             label={translate('identityDone')}

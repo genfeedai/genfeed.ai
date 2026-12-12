@@ -145,6 +145,14 @@ describe('ScheduledConversationDialog', () => {
     expect(closed.count).toBe(1);
   });
 
+  it('ties the message help text to the message field', () => {
+    renderDialog();
+
+    expect(screen.getByLabelText('Message')).toHaveAccessibleDescription(
+      'Sent to the agent on every run.',
+    );
+  });
+
   it('asks for a name and a message before saving anything', async () => {
     renderDialog();
 

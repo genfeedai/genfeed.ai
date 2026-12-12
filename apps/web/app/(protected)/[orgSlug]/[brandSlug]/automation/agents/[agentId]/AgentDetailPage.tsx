@@ -39,6 +39,7 @@ import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { MetaLine } from '@ui/typography/meta-line';
 import { ArrowLeft, CirclePlay, Cpu, Pencil, Workflow } from 'lucide-react';
@@ -339,9 +340,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
   if (isStrategyError) {
     return (
       <Container label={detail('title')} icon={Cpu}>
-        <p role="alert" className="text-destructive">
-          {detail('loadError')}
-        </p>
+        <InlineMessage tone="error">{detail('loadError')}</InlineMessage>
       </Container>
     );
   }
@@ -498,9 +497,9 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           </div>
         )}
         {cadenceEnabled && isCadenceError && (
-          <p className="text-sm text-muted-foreground" role="status">
+          <InlineMessage tone="muted">
             {cadenceLabels('unavailable')}
-          </p>
+          </InlineMessage>
         )}
 
         <KPISection

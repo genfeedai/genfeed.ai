@@ -28,6 +28,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import {
@@ -308,9 +309,9 @@ export default function BrandRssSources() {
               ]}
             />
             {source.lastError ? (
-              <span className="text-xs text-destructive">
+              <InlineMessage as="span" role="none" size="xs" tone="error">
                 {source.lastError}
-              </span>
+              </InlineMessage>
             ) : null}
           </span>
         ),

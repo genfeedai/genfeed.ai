@@ -25,6 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { UserRound, UserRoundPlus } from 'lucide-react';
 import Image from 'next/image';
@@ -294,11 +295,7 @@ export default function SaveAsCharacter({
                 {translate('saveExisting.inspectionUnavailable')}
               </p>
             ) : null}
-            {error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            ) : null}
+            {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
           </DialogBody>
           <DialogFooter>
             {loadError ? (
