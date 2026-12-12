@@ -711,6 +711,9 @@ describe('WorkflowTemplatesPage', () => {
     );
 
     expect(screen.queryByText('Founder thread')).toBeNull();
+    expect(
+      screen.getByTestId('workflow-template-result-count'),
+    ).toHaveTextContent('1 template');
     const all = allSection();
     expect(within(all).getByText('Social blast')).toBeInTheDocument();
     expect(within(all).queryByText('Daily digest')).not.toBeInTheDocument();
@@ -722,6 +725,9 @@ describe('WorkflowTemplatesPage', () => {
     ).toHaveAttribute('aria-pressed', 'false');
 
     await selectFilterOption(user, 'Category', 'All categories');
+    expect(
+      screen.getByTestId('workflow-template-result-count'),
+    ).toHaveTextContent('3 templates');
 
     expect(within(all).getByText('Daily digest')).toBeInTheDocument();
     expect(

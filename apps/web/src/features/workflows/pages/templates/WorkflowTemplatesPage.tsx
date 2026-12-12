@@ -277,6 +277,18 @@ function WorkflowTemplatesPageContent() {
         className="flex min-w-0 flex-col gap-4"
         data-testid="templates-content"
       >
+        <span
+          className="sr-only"
+          aria-live="polite"
+          aria-atomic="true"
+          data-testid="workflow-template-result-count"
+        >
+          {!isAllLoading && !isFeaturedLoading && !hasLoadFailure
+            ? translate('templateCount', {
+                count: visibleItems.length + featuredItems.length,
+              })
+            : null}
+        </span>
         {!isBootstrapping && typeTiles.length >= MIN_TYPE_TILES ? (
           <section
             aria-label={translate('sections.browseByType')}
