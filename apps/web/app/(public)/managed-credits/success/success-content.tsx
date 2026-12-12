@@ -14,6 +14,7 @@ import {
 import { ClipboardService } from '@services/core/clipboard.service';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
 import {
   CircleCheck,
@@ -268,7 +269,7 @@ function ManagedCreditsSuccessContentInner() {
               />
 
               {state.copyError ? (
-                <p className="text-sm text-warning">{state.copyError}</p>
+                <InlineMessage tone="warning">{state.copyError}</InlineMessage>
               ) : null}
             </div>
           ) : null}

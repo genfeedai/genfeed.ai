@@ -5,7 +5,6 @@ import {
   type ChannelValidationIssue,
   getCaptionCeiling,
 } from '@genfeedai/contracts/api-types/contracts';
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type {
   PlatformPreviewCaptionProps,
   PlatformPreviewCharacterCounterProps,
@@ -15,6 +14,7 @@ import Card from '@ui/card/Card';
 import { PreviewPresentation } from '@ui/posts/platform-preview/PlatformPreview.context';
 import { getCaptionPreviewState } from '@ui/posts/platform-preview/PlatformPreview.data';
 import { extractFirstUrl } from '@ui/posts/platform-preview/platform-preview.helpers';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useContext } from 'react';
@@ -69,14 +69,15 @@ export function CharacterCounter({
     return null;
   }
   return (
-    <span
-      className={cn(
-        'text-xs tabular-nums',
-        state.isOverLimit ? 'text-destructive' : 'text-muted-foreground',
-      )}
+    <InlineMessage
+      as="span"
+      className="tabular-nums"
+      role="none"
+      size="xs"
+      tone={state.isOverLimit ? 'error' : 'muted'}
     >
       {state.maxLength ? `${state.count}/${state.maxLength}` : state.count}
-    </span>
+    </InlineMessage>
   );
 }
 

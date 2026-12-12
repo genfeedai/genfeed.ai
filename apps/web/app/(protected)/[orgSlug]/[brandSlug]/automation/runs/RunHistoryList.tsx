@@ -9,6 +9,7 @@ import AppTable from '@ui/display/table/Table';
 import TableRowSummary from '@ui/display/table/TableRowSummary';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Badge } from '@ui/primitives/badge';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo } from 'react';
@@ -54,10 +55,15 @@ export default function RunHistoryList({
             </p>
             {execution.error ? (
               <SimpleTooltip label={execution.error}>
-                <p className="truncate text-xs text-destructive">
+                <InlineMessage
+                  className="truncate"
+                  role="none"
+                  size="xs"
+                  tone="error"
+                >
                   {execution.failedNodeId ? `${execution.failedNodeId}: ` : ''}
                   {execution.error}
-                </p>
+                </InlineMessage>
               </SimpleTooltip>
             ) : null}
           </div>

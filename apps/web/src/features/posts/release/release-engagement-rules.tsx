@@ -18,6 +18,7 @@ import { NotificationsService } from '@services/core/notifications.service';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import {
   Select,
@@ -220,7 +221,9 @@ export default function ReleaseEngagementRules({
             })}
           </p>
           {rule.lastError ? (
-            <p className="text-xs text-destructive">{rule.lastError}</p>
+            <InlineMessage role="none" size="xs" tone="error">
+              {rule.lastError}
+            </InlineMessage>
           ) : null}
           <div className="space-y-1 text-xs text-muted-foreground">
             <p className="font-medium text-foreground">

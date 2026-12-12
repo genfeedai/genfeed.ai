@@ -31,6 +31,7 @@ import {
   DialogTitle,
 } from '@ui/primitives/dialog';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { InputGroup } from '@ui/primitives/input-group';
 import Spinner from '@ui/primitives/spinner';
@@ -655,12 +656,9 @@ export default function FirstDraftsOnboarding() {
                   !result.imageUrl &&
                   result.drafts.length > 0 && (
                     <div className="flex flex-wrap items-center gap-3">
-                      <p
-                        role="status"
-                        className="text-sm text-muted-foreground"
-                      >
+                      <InlineMessage tone="muted">
                         {t('review.imageFailed')}
-                      </p>
+                      </InlineMessage>
                       {state.canRetryMedia && (
                         <Button
                           size={ButtonSize.SM}
@@ -674,13 +672,13 @@ export default function FirstDraftsOnboarding() {
                 {result &&
                   !state.isGenerating &&
                   result.drafts.length < ONBOARDING_DRAFT_PLATFORMS.length && (
-                    <p role="status" className="text-sm text-muted-foreground">
+                    <InlineMessage tone="muted">
                       {t(
                         result.status === 'unavailable'
                           ? 'review.unavailable'
                           : 'review.partial',
                       )}
-                    </p>
+                    </InlineMessage>
                   )}
               </div>
             ) : (
@@ -744,20 +742,14 @@ export default function FirstDraftsOnboarding() {
               </div>
             )}
             {state.error && (
-              <p
-                role="alert"
-                className="mx-auto mt-4 max-w-5xl text-sm text-destructive"
-              >
+              <InlineMessage className="mx-auto mt-4 max-w-5xl" tone="error">
                 {t(`errors.${state.error}`)}
-              </p>
+              </InlineMessage>
             )}
             {checkoutFailed && phase === 'trial' && (
-              <p
-                role="alert"
-                className="mx-auto mt-4 max-w-2xl text-sm text-destructive"
-              >
+              <InlineMessage className="mx-auto mt-4 max-w-2xl" tone="error">
                 {t('errors.checkout')}
-              </p>
+              </InlineMessage>
             )}
             {phase !== 'desktop' && toolbar && !agentStep && (
               <div className={`mx-auto mt-6 ${contentWidth}`}>{toolbar}</div>

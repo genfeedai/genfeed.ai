@@ -5,6 +5,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -100,7 +101,7 @@ export default function ForgotPasswordContent() {
           </Field>
 
           {errorMessage ? (
-            <p className="text-sm text-destructive">{errorMessage}</p>
+            <InlineMessage tone="error">{errorMessage}</InlineMessage>
           ) : null}
 
           <AuthFormActions backHref={loginHref}>

@@ -19,6 +19,7 @@ import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import {
@@ -134,9 +135,9 @@ export default function ModelDetailContent() {
   const busy = update.isPending || providerUpdate.isPending;
   if (isPending)
     return (
-      <p className="p-6 text-muted-foreground" role="status">
+      <InlineMessage className="p-6" tone="muted">
         {t('loading')}
-      </p>
+      </InlineMessage>
     );
   if (isError || !model)
     return (

@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import BrandIdentitySnapshotView from '@/components/generation-receipts/BrandIdentitySnapshotView';
@@ -99,8 +100,12 @@ export default function BrandOsIdentityPreview({
               {t('close')}
             </Button>
           </div>
-          {state.isLoading && <p role="status">{t('loading')}</p>}
-          {state.error && <p role="alert">{t(errors[state.error])}</p>}
+          {state.isLoading && (
+            <InlineMessage tone="muted">{t('loading')}</InlineMessage>
+          )}
+          {state.error && (
+            <InlineMessage tone="error">{t(errors[state.error])}</InlineMessage>
+          )}
           {state.result && (
             <BrandIdentitySnapshotView
               snapshot={state.result.snapshot}

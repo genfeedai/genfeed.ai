@@ -8,6 +8,7 @@ import TableRowSummary from '@ui/display/table/TableRowSummary';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   Select,
   SelectContent,
@@ -128,15 +129,13 @@ export default function MemberDetails({
                   </SelectContent>
                 </Select>
                 {isLoadingRoles ? (
-                  <p role="status" className="text-sm text-muted-foreground">
+                  <InlineMessage tone="muted">
                     {t('loadingRoles')}
-                  </p>
+                  </InlineMessage>
                 ) : null}
                 {rolesError ? (
                   <>
-                    <p role="alert" className="text-sm text-destructive">
-                      {rolesError}
-                    </p>
+                    <InlineMessage tone="error">{rolesError}</InlineMessage>
                     <Button
                       label={t('retryRoles')}
                       variant={ButtonVariant.SECONDARY}
@@ -210,11 +209,7 @@ export default function MemberDetails({
       >
         {isEditing ? (
           <>
-            {error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            ) : null}
+            {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
             <div className="flex flex-wrap gap-2">
               <Button
                 type="submit"
@@ -241,9 +236,7 @@ export default function MemberDetails({
         ) : (
           <>
             {notice ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                {notice}
-              </p>
+              <InlineMessage tone="muted">{notice}</InlineMessage>
             ) : null}
             {canEdit ? (
               <Button

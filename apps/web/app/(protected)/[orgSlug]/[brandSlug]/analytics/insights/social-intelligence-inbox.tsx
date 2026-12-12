@@ -20,6 +20,7 @@ import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { RadioGroup, RadioGroupItem } from '@ui/primitives/radio-group';
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
@@ -124,9 +125,7 @@ function StateCard({
   return (
     <Card variant={CardVariant.BORDERED}>
       <div className="flex items-center justify-between gap-4">
-        <p className="text-sm text-muted-foreground" role="status">
-          {message}
-        </p>
+        <InlineMessage tone="muted">{message}</InlineMessage>
         {onRetry ? (
           <Button
             icon={<RefreshCw className="size-3.5" />}
@@ -411,16 +410,16 @@ export default function SocialIntelligenceInbox({
                         })}
                       </p>
                       {coverage.missing.length > 0 ? (
-                        <p className="text-xs text-warning">
+                        <InlineMessage role="none" size="xs" tone="warning">
                           {translate('excludedSources', {
                             sources: coverage.missing.join(', '),
                           })}
-                        </p>
+                        </InlineMessage>
                       ) : null}
                       {coverage.reason ? (
-                        <p className="text-xs text-warning">
+                        <InlineMessage role="none" size="xs" tone="warning">
                           {coverage.reason}
-                        </p>
+                        </InlineMessage>
                       ) : null}
                     </div>
 
@@ -483,9 +482,9 @@ export default function SocialIntelligenceInbox({
 
                     {!hasResponseEvidence ||
                     (selected && !selected.sourcePostId) ? (
-                      <p className="text-xs text-warning">
+                      <InlineMessage role="none" size="xs" tone="warning">
                         {translate('responseUnavailable')}
-                      </p>
+                      </InlineMessage>
                     ) : null}
 
                     {coverage.partial ? (
@@ -554,12 +553,9 @@ export default function SocialIntelligenceInbox({
                       />
                     </div>
                     {actionMessages[theme.id] ? (
-                      <p
-                        className="text-xs text-muted-foreground"
-                        role="status"
-                      >
+                      <InlineMessage size="xs" tone="muted">
                         {actionMessages[theme.id]}
-                      </p>
+                      </InlineMessage>
                     ) : null}
                   </Card>
                 );

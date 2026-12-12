@@ -8,6 +8,7 @@ import type { TableColumn } from '@props/ui/display/table.props';
 import Table from '@ui/display/table/Table';
 import { Badge } from '@ui/primitives/badge';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import type { ReleaseAnalyticsTableProps } from '@/props/publisher/release-calendar.props';
 
@@ -98,9 +99,9 @@ export default function ReleaseAnalyticsTable({
             </time>
           ) : null}
           {target.collection.error ? (
-            <span className="text-destructive">
+            <InlineMessage as="span" role="none" size="xs" tone="error">
               {target.collection.error.message}
-            </span>
+            </InlineMessage>
           ) : null}
         </div>
       ),

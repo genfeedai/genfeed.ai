@@ -11,6 +11,7 @@ import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-
 import { logger } from '@services/core/logger.service';
 import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Label } from '@ui/primitives/label';
 import { Progress } from '@ui/primitives/progress';
 import { RadioGroup, RadioGroupItem } from '@ui/primitives/radio-group';
@@ -133,9 +134,9 @@ export default function AvatarTwinProgress({
         ) : null}
         <div className="flex min-w-0 flex-col gap-1">
           <p className="font-medium">{twin.name}</p>
-          <p className="text-muted-foreground text-sm" role="status">
+          <InlineMessage tone="muted">
             {translate(`status.${twin.status}`)}
-          </p>
+          </InlineMessage>
           {twin.failureMessage &&
           (twin.status === AvatarTwinStatus.FAILED ||
             twin.status === AvatarTwinStatus.CONSENT_REJECTED) ? (
@@ -197,9 +198,9 @@ export default function AvatarTwinProgress({
           className="flex flex-col gap-3"
         >
           {brandUsage.isUsingTwin ? (
-            <p className="text-sm" role="status">
+            <InlineMessage tone="muted">
               {translate('brand.using')}
-            </p>
+            </InlineMessage>
           ) : (
             <>
               <p className="text-sm">{translate('brand.body')}</p>

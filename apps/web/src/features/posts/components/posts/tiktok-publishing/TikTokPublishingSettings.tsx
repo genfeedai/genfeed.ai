@@ -23,6 +23,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import FormControl from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SelectField } from '@ui/primitives/select';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -207,15 +208,9 @@ export default function TikTokPublishingSettings({
         <h3 className="text-sm font-semibold">{translate('title')}</h3>
       )}
       {isLoading ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {translate('loading')}
-        </p>
+        <InlineMessage tone="muted">{translate('loading')}</InlineMessage>
       ) : null}
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
       {!isLoading && !capabilities ? (
         <Button
           label={translate('refresh')}
@@ -237,13 +232,15 @@ export default function TikTokPublishingSettings({
             })}
           </p>
           {!hasVideo ? (
-            <p className="text-sm text-warning">{translate('addVideo')}</p>
+            <InlineMessage role="none" tone="warning">
+              {translate('addVideo')}
+            </InlineMessage>
           ) : !isDurationValid ? (
-            <p role="alert" className="text-sm text-destructive">
+            <InlineMessage tone="error">
               {isDurationKnown
                 ? translate('durationExceeded')
                 : translate('durationUnavailable')}
-            </p>
+            </InlineMessage>
           ) : null}
           <FormControl label={translate('privacy')}>
             <SelectField

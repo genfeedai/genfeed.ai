@@ -9,6 +9,7 @@ import { isPublicAssetScope } from '@genfeedai/helpers';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import TableRowSummary from '@ui/display/table/TableRowSummary';
 import { Badge } from '@ui/primitives/badge';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import {
   LazyModalBrandGenerate,
@@ -48,9 +49,9 @@ export default function BrandSidebarPanel(props: BrandSidebarPanelProps) {
 
   if (!activeBrand) {
     return (
-      <p role="status" className="p-4 text-sm text-foreground/60">
+      <InlineMessage tone="muted" className="p-4">
         {isLoadingBrand ? translate('loading') : translate('unavailable')}
-      </p>
+      </InlineMessage>
     );
   }
 

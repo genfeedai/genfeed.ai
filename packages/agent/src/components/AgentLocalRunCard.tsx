@@ -8,6 +8,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
@@ -112,7 +113,9 @@ export function AgentLocalRunCard({
         </div>
       ) : null}
       {revealError ? (
-        <p className="px-3 pb-2 text-2xs text-warning">{revealError}</p>
+        <InlineMessage size="xs" tone="warning" className="px-3 pb-2">
+          {revealError}
+        </InlineMessage>
       ) : null}
     </div>
   );

@@ -200,7 +200,7 @@ describe('YouTube publishing settings', () => {
     );
     expect(notifySuccess).toHaveBeenCalledWith('YouTube settings saved');
     expect(updateTarget).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('Refresh unavailable')).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Save YouTube settings' }),
     ).toBeEnabled();
@@ -253,8 +253,9 @@ describe('YouTube publishing settings', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Save YouTube settings' }),
     );
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Save unavailable',
+    expect(await screen.findByText('Save unavailable')).toHaveAttribute(
+      'role',
+      'alert',
     );
     expect(onSaved).not.toHaveBeenCalled();
     expect(notifySuccess).not.toHaveBeenCalled();
@@ -439,9 +440,9 @@ describe('YouTube publishing settings', () => {
       getCover.mockRejectedValueOnce(new Error('render failed'));
       render(<YouTubePublishingSettings post={postWithVideo} />);
       fireEvent.click(screen.getByRole('button', { name: 'Preview cover' }));
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Could not render the cover.',
-      );
+      expect(
+        await screen.findByText('Could not render the cover.'),
+      ).toHaveAttribute('role', 'alert');
     });
 
     it('saves the cover title and frame with the other settings', async () => {

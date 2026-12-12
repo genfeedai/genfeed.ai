@@ -4,6 +4,7 @@ import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-
 import CollectionSection from '@ui/collection/CollectionSection';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
@@ -179,9 +180,9 @@ export default function ReviewInboxApprovalsSection({
   return (
     <section className="mb-6" data-testid="review-inbox-approvals">
       {approvals.isHighlightedItemMissing ? (
-        <p className="mb-3 text-xs text-muted-foreground" role="status">
+        <InlineMessage className="mb-3" size="xs" tone="muted">
           {translate('highlightMissing')}
-        </p>
+        </InlineMessage>
       ) : null}
       {title ? (
         <CollectionSection itemCount={items.length} title={title}>

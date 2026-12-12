@@ -1,6 +1,7 @@
 'use client';
 
 import { Checkbox } from '@genfeedai/ui/primitives/checkbox';
+import { InlineMessage } from '@genfeedai/ui/primitives/inline-message';
 import { Input } from '@genfeedai/ui/primitives/input';
 import { Label } from '@genfeedai/ui/primitives/label';
 import {
@@ -95,7 +96,11 @@ function JsonField({
         onBlur={commit}
         onChange={(event) => setDraft(event.target.value)}
       />
-      {error ? <p className="text-xs text-destructive">{error}</p> : null}
+      {error ? (
+        <InlineMessage size="xs" tone="error">
+          {error}
+        </InlineMessage>
+      ) : null}
     </>
   );
 }

@@ -7,6 +7,7 @@ import {
 import { formatPrice } from '@genfeedai/pricing';
 import { EnvironmentService } from '@services/core/environment.service';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Skeleton } from '@ui/primitives/skeleton';
 import Spinner from '@ui/primitives/spinner';
 import { Check } from 'lucide-react';
@@ -78,9 +79,9 @@ export default function TrialStep({
           pickedChoice={pickedChoice}
         />
         {checkout === 'cancelled' && (
-          <p role="status" className="text-xs text-muted-foreground">
+          <InlineMessage size="xs" tone="muted">
             {t('cancelled')}
-          </p>
+          </InlineMessage>
         )}
         <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
           <span>{plans('stripeNote')}</span>
@@ -99,9 +100,11 @@ export default function TrialStep({
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-medium">{t('kitLabel')}</h2>
-            <span
-              role="status"
-              className="flex items-center gap-2 text-xs text-muted-foreground"
+            <InlineMessage
+              as="span"
+              className="flex items-center gap-2"
+              size="xs"
+              tone="muted"
             >
               {isReady ? (
                 <Check aria-hidden="true" className="size-3.5 text-success" />
@@ -109,7 +112,7 @@ export default function TrialStep({
                 <Spinner />
               )}
               {kitLine}
-            </span>
+            </InlineMessage>
           </div>
           {isReady && summary ? (
             <BrandKitCard brandName={brandName} link={link} summary={summary} />

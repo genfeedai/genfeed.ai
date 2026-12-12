@@ -10,6 +10,7 @@ import {
   DefinitionRow,
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
@@ -117,9 +118,9 @@ export default function StudioInspectorRecipePanel({
         />
       ) : null}
       {receiptError ? (
-        <p role="status" className="text-xs text-muted-foreground">
+        <InlineMessage size="xs" tone="muted">
           {translate('inspector.receiptLoadError')}
-        </p>
+        </InlineMessage>
       ) : null}
       {!hasCanonicalStructuredPrompt ? (
         promptText ? (

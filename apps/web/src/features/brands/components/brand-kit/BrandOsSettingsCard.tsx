@@ -32,6 +32,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   Select,
   SelectContent,
@@ -623,14 +624,14 @@ export default function BrandOsSettingsCard({
   const status = (
     <>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <InlineMessage tone="error">
           {t('errorPreserved', { error })}
-        </p>
+        </InlineMessage>
       )}
       {(notice || pending) && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <InlineMessage tone="muted">
           {pending ? t('progress', { action: pending }) : notice}
-        </p>
+        </InlineMessage>
       )}
     </>
   );
@@ -706,9 +707,9 @@ export default function BrandOsSettingsCard({
         (!parsedRules?.success ||
           (selected.status === BrandOsRevisionStatus.DRAFT &&
             !hasCandidate)) && (
-          <p role="alert" className="text-sm text-destructive">
+          <InlineMessage tone="error">
             {t('generationRulesReview.unavailable')}
-          </p>
+          </InlineMessage>
         )}
       {selected && parsedRules?.success && (
         <BrandOsGenerationRulesReview
@@ -800,11 +801,7 @@ export default function BrandOsSettingsCard({
           )}
         </div>
       )}
-      {dirty && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t('unsaved')}
-        </p>
-      )}
+      {dirty && <InlineMessage tone="muted">{t('unsaved')}</InlineMessage>}
     </>
   );
   const identityPreview = (
@@ -863,7 +860,7 @@ export default function BrandOsSettingsCard({
       >
         {status}
         {loading ? (
-          <p role="status">{t('loading')}</p>
+          <InlineMessage tone="muted">{t('loading')}</InlineMessage>
         ) : (
           <>
             {historyPicker}
@@ -929,7 +926,7 @@ export default function BrandOsSettingsCard({
       >
         {status}
         {loading ? (
-          <p role="status">{t('loading')}</p>
+          <InlineMessage tone="muted">{t('loading')}</InlineMessage>
         ) : (
           <>
             {revisionDetails}
@@ -944,7 +941,7 @@ export default function BrandOsSettingsCard({
       </div>
     ),
     history: loading ? (
-      <p role="status">{t('loading')}</p>
+      <InlineMessage tone="muted">{t('loading')}</InlineMessage>
     ) : (
       <div className="space-y-4">
         {historyPicker}

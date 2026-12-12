@@ -25,6 +25,7 @@ import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { Clapperboard, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -743,11 +744,7 @@ export default function StoryboardPlanEditor({
               />
             </div>
           ) : null}
-          {error ? (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          ) : null}
+          {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
           {isDrafting ? (
             <div aria-busy="true" className="flex flex-col gap-3">
               <p role="status" className="sr-only">
@@ -878,9 +875,9 @@ export default function StoryboardPlanEditor({
                 </div>
               ) : null}
               {!supportedDurations.length ? (
-                <p role="status" className="text-xs text-muted-foreground">
+                <InlineMessage size="xs" tone="muted">
                   {translate('durationUntilResolved')}
-                </p>
+                </InlineMessage>
               ) : null}
               {canRender ? (
                 <div className="flex flex-wrap items-center gap-2">

@@ -5,6 +5,7 @@ import type {
 } from '@genfeedai/contracts/interfaces/extension/extension-publication-observer.interface';
 import type { PublicationCaptureEntryProps } from '@genfeedai/props/extension/extension-publication-observer.props';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Switch } from '@ui/primitives/switch';
 import {
   type ReactElement,
@@ -29,7 +30,14 @@ function PublicationCaptureEntry({
       </p>
       <p className="text-muted-foreground">{entry.publicationDate}</p>
       {entry.error && (
-        <p className="break-words text-destructive">{entry.error}</p>
+        <InlineMessage
+          className="break-words"
+          role="none"
+          size="xs"
+          tone="error"
+        >
+          {entry.error}
+        </InlineMessage>
       )}
       <div className="flex gap-2">
         <Button
@@ -152,13 +160,9 @@ export function PublicationRecordingSettings(): ReactElement {
         Only text Genfeed inserted into the X composer is saved when you publish
         it, from the home composer, the Post dialog or a reply.
       </p>
-      <p
-        role="status"
-        aria-live="polite"
-        className="break-words text-xs text-muted-foreground"
-      >
+      <InlineMessage className="break-words" size="xs" tone="muted">
         {message}
-      </p>
+      </InlineMessage>
       {entries.map((entry) => (
         <PublicationCaptureEntry
           key={entry.id}
