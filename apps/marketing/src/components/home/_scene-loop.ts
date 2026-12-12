@@ -24,11 +24,16 @@ interface SceneLoop extends SceneSnapshot {
  * it, a timer moves it a step at a time, and React reads it through
  * `useSyncExternalStore`, so no effect owns the observer or the timer.
  */
-function createSceneStore(durations: readonly number[], restingStep: number) {
+function createSceneStore(
+  durations: readonly number[],
+  restingStep: number,
+  playback: 'loop' | 'once',
+) {
   const stepCount = durations.length;
   const resting: SceneSnapshot = { isPlaying: false, step: restingStep };
   const listeners = new Set<() => void>();
   let snapshot = resting;
+  let started = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function publish(next: SceneSnapshot): void {
@@ -43,19 +48,32 @@ function createSceneStore(durations: readonly number[], restingStep: number) {
     timer = undefined;
     if (!snapshot.isPlaying) return;
     timer = setTimeout(() => {
-      publish({ isPlaying: true, step: (snapshot.step + 1) % stepCount });
+      const step = (snapshot.step + 1) % stepCount;
+      publish(
+        playback === 'once' && step === restingStep
+          ? resting
+          : { isPlaying: true, step },
+      );
       schedule();
     }, durations[snapshot.step] ?? 0);
   }
 
   return {
     attach(element: HTMLElement): () => void {
-      if (window.matchMedia(REDUCED_MOTION_QUERY).matches) {
+      if (
+        (playback === 'once' && started) ||
+        window.matchMedia(REDUCED_MOTION_QUERY).matches
+      ) {
         return () => undefined;
       }
       const observer = new IntersectionObserver(
         ([entry]) => {
           if (!entry) return;
+          if (playback === 'once') {
+            if (!entry.isIntersecting || started) return;
+            started = true;
+            observer.disconnect();
+          }
           publish(
             entry.isIntersecting ? { isPlaying: true, step: 0 } : resting,
           );
@@ -68,6 +86,7 @@ function createSceneStore(durations: readonly number[], restingStep: number) {
         observer.disconnect();
         clearTimeout(timer);
         timer = undefined;
+        if (playback === 'once' && started) snapshot = resting;
       };
     },
     getServerSnapshot: (): SceneSnapshot => resting,
@@ -85,7 +104,8 @@ function createSceneStore(durations: readonly number[], restingStep: number) {
 }
 
 /**
- * Plays a homepage scene as a loop of steps while it is on screen.
+ * Loops while visible by default. A one-shot scene runs through to its
+ * resting step on first entry, even if the visitor scrolls away.
  *
  * Before the page runs any script, for anyone who asks for less motion, and
  * once the scene leaves the screen, it shows `restingStep`: the finished
@@ -96,8 +116,11 @@ function createSceneStore(durations: readonly number[], restingStep: number) {
 export function useSceneLoop(
   durations: readonly number[],
   restingStep: number,
+  playback: 'loop' | 'once' = 'loop',
 ): SceneLoop {
-  const [store] = useState(() => createSceneStore(durations, restingStep));
+  const [store] = useState(() =>
+    createSceneStore(durations, restingStep, playback),
+  );
   const { isPlaying, step } = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,

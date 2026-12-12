@@ -1,3 +1,4 @@
+import { FIRST_PAYMENT_PRICE } from '@data/first-payment';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers';
 import type {
@@ -21,6 +22,7 @@ import {
   localizeOutputAssets,
 } from '@web-components/home/_assets';
 import { getHomeCopy } from '@website-src/i18n/copy/home';
+import type { HOME_CAMPAIGN_EN } from '@website-src/i18n/copy/home.en';
 import type { HomeCopy } from '@website-src/i18n/copy/home-types';
 import {
   DEFAULT_MARKETING_LOCALE,
@@ -29,6 +31,9 @@ import {
 import { Play } from 'lucide-react';
 import Image from 'next/image';
 import HomeBriefScene from './_brief-scene';
+import DraftPreview from './_draft-preview';
+import HomePriceLine from './_price-line';
+import HomeStartAction from './_start-action';
 
 /** The board draws the rail's own assets, so the two can never disagree. */
 function assetFor(
@@ -59,13 +64,14 @@ const TILE_REVEAL_CLASS = [
   'group-data-[phase=out]/brief:[&>li>*]:opacity-0 group-data-[phase=out]/brief:[&>li>*]:duration-300',
   'group-data-[phase=blank]/brief:[&>li>*]:opacity-0',
   'group-data-[phase=ask]/brief:[&>li>*]:opacity-0',
-  'group-data-[phase=make]/brief:[&>li:nth-child(2)>*]:delay-150',
-  'group-data-[phase=make]/brief:[&>li:nth-child(3)>*]:delay-300',
-  'group-data-[phase=make]/brief:[&>li:nth-child(4)>*]:delay-[450ms]',
-  'group-data-[phase=make]/brief:[&>li:nth-child(5)>*]:delay-[600ms]',
-  'group-data-[phase=make]/brief:[&>li:nth-child(6)>*]:delay-[750ms]',
-  'group-data-[phase=make]/brief:[&>li:nth-child(7)>*]:delay-[900ms]',
-  'group-data-[phase=make]/brief:[&>li:nth-child(8)>*]:delay-[1050ms]',
+  'group-data-[phase=make]/brief:[&>li>*]:delay-[var(--draft-delay,0ms)]',
+  '[&>li:nth-child(2)]:[--draft-delay:150ms]',
+  '[&>li:nth-child(3)]:[--draft-delay:300ms]',
+  '[&>li:nth-child(4)]:[--draft-delay:450ms]',
+  '[&>li:nth-child(5)]:[--draft-delay:600ms]',
+  '[&>li:nth-child(6)]:[--draft-delay:750ms]',
+  '[&>li:nth-child(7)]:[--draft-delay:900ms]',
+  '[&>li:nth-child(8)]:[--draft-delay:1050ms]',
 ].join(' ');
 
 /** "Ready for review" shows once every draft is back. */
@@ -171,8 +177,10 @@ function PostDraft({
  * hold it.
  */
 function AdsPiece({
+  prompt,
   copy,
 }: {
+  prompt?: string;
   copy: HomeCopy['product']['ads'];
 }): React.ReactElement {
   const frame = 'relative overflow-hidden rounded-md bg-tertiary outline-media';
@@ -247,18 +255,20 @@ function AdsPiece({
         isOverMedia={false}
         label={copy.label}
       />
+      {prompt && <DraftPreview label={copy.label} prompt={prompt} />}
     </GridFrameCell>
   );
 }
 
 function MediaPiece({
+  prompt,
   asset,
   className = '',
   destination,
   detail,
   isPlayable = false,
   label,
-}: HomeBoardMediaProps): React.ReactElement {
+}: HomeBoardMediaProps & { prompt?: string }): React.ReactElement {
   return (
     <GridFrameCell
       as="li"
@@ -301,16 +311,24 @@ function MediaPiece({
       <div className="absolute inset-x-0 bottom-0 p-4">
         <PieceCaption destination={destination} isOverMedia label={label} />
       </div>
+      {prompt && (
+        <DraftPreview
+          label={label}
+          video={isPlayable ? asset.mp4 : undefined}
+          prompt={prompt}
+        />
+      )}
     </GridFrameCell>
   );
 }
 
 function TextPiece({
+  prompt,
   children,
   className = '',
   destination,
   label,
-}: HomeBoardTextProps): React.ReactElement {
+}: HomeBoardTextProps & { prompt?: string }): React.ReactElement {
   return (
     <GridFrameCell
       as="li"
@@ -324,6 +342,7 @@ function TextPiece({
         isOverMedia={false}
         label={label}
       />
+      {prompt && <DraftPreview label={label} prompt={prompt} />}
     </GridFrameCell>
   );
 }
@@ -384,37 +403,66 @@ function Waveform(): React.ReactElement {
  * a waveform), says the same thing as a result the reader can picture.
  */
 export default function HomeProduct({
+  campaign,
   locale = DEFAULT_MARKETING_LOCALE,
 }: {
   locale?: MarketingLocale;
+  campaign?: typeof HOME_CAMPAIGN_EN;
 }): React.ReactElement {
-  const { product } = getHomeCopy(locale);
-  const assets = localizeOutputAssets(getHomeCopy(locale).outputs);
+  const { hero, product, outputs } = getHomeCopy(locale);
+  const assets = localizeOutputAssets(outputs);
+  const prompts = campaign?.prompts;
 
   return (
     <section
       id="everything"
-      className="gen-section-spacing-lg border-b border-border"
+      className={cn(
+        'border-b border-border',
+        campaign ? 'pt-10 pb-20 md:pt-16 md:pb-32' : 'gen-section-spacing-lg',
+      )}
     >
       <div className="container mx-auto px-6">
-        <div className="flex max-w-3xl flex-col gap-5" data-reveal="up">
-          <Text
-            as="p"
-            data-testid="home-product-eyebrow"
-            variant="eyebrow"
-            color="gray-800"
-          >
-            {product.eyebrow}
-          </Text>
-          <Heading as="h2" data-testid="home-product-heading" size="section">
-            {product.title}
-          </Heading>
-          <Text className="max-w-2xl" variant="lede">
-            {product.body}
-          </Text>
-        </div>
+        {campaign ? (
+          <div className="flex flex-col items-center gap-6 text-center">
+            <Heading as="h1" className="max-[360px]:text-3xl" size="display">
+              {campaign.lead} <br />
+              {campaign.outcome}
+            </Heading>
+            <Text as="p" className="max-w-xl text-balance" variant="lede">
+              {campaign.body}
+            </Text>
+            <div
+              data-hero-cta
+              data-testid="home-hero-actions"
+              className="flex flex-col items-center"
+            >
+              <HomeStartAction
+                label={hero.start(FIRST_PAYMENT_PRICE)}
+                trackingName="home_hero_click"
+              />
+              <HomePriceLine className="mt-3" locale={locale} />
+            </div>
+          </div>
+        ) : (
+          <div className="flex max-w-3xl flex-col gap-5" data-reveal="up">
+            <Text
+              as="p"
+              data-testid="home-product-eyebrow"
+              variant="eyebrow"
+              color="gray-800"
+            >
+              {product.eyebrow}
+            </Text>
+            <Heading as="h2" data-testid="home-product-heading" size="section">
+              {product.title}
+            </Heading>
+            <Text className="max-w-2xl" variant="lede">
+              {product.body}
+            </Text>
+          </div>
+        )}
 
-        <HomeBriefScene>
+        <HomeBriefScene playOnce={Boolean(campaign)}>
           <GridFrame
             className="mt-14"
             data-reveal="up"
@@ -423,7 +471,10 @@ export default function HomeProduct({
           >
             <GridFrameRow>
               <GridFrameCell
-                className="flex flex-wrap items-center justify-between gap-3 bg-gray-100 px-5 py-4"
+                className={cn(
+                  'flex flex-wrap items-center justify-between gap-3 bg-gray-100 px-5 py-4',
+                  campaign && 'max-[360px]:px-3',
+                )}
                 padding="none"
               >
                 <div className="flex min-w-0 flex-col gap-1">
@@ -457,6 +508,7 @@ export default function HomeProduct({
               <MediaPiece
                 asset={assetFor(assets, 'Short-form video')}
                 className="row-span-2"
+                prompt={prompts?.video}
                 destination={product.video.destination}
                 detail="0:24"
                 isPlayable
@@ -464,6 +516,7 @@ export default function HomeProduct({
               />
 
               <TextPiece
+                prompt={prompts?.posts}
                 destination={product.posts.destination}
                 label={product.posts.label}
               >
@@ -484,6 +537,7 @@ export default function HomeProduct({
 
               <MediaPiece
                 asset={assetFor(assets, 'Images')}
+                prompt={prompts?.images}
                 destination={product.images.destination}
                 detail="4:5"
                 label={product.images.label}
@@ -492,6 +546,7 @@ export default function HomeProduct({
               <MediaPiece
                 asset={assetFor(assets, 'Presenter video')}
                 className="row-span-2"
+                prompt={prompts?.presenter}
                 destination={product.presenter.destination}
                 detail="0:38"
                 isPlayable
@@ -499,6 +554,7 @@ export default function HomeProduct({
               />
 
               <TextPiece
+                prompt={prompts?.articles}
                 destination={product.articles.destination}
                 label={product.articles.label}
               >
@@ -524,6 +580,7 @@ export default function HomeProduct({
               </TextPiece>
 
               <TextPiece
+                prompt={prompts?.newsletters}
                 destination={product.newsletters.destination}
                 label={product.newsletters.label}
               >
@@ -556,10 +613,11 @@ export default function HomeProduct({
                 </span>
               </TextPiece>
 
-              <AdsPiece copy={product.ads} />
+              <AdsPiece copy={product.ads} prompt={prompts?.ads} />
 
               <TextPiece
                 className="col-span-2"
+                prompt={prompts?.voice}
                 destination={product.voice.destination}
                 label={product.voice.label}
               >

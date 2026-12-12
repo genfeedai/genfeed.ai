@@ -65,6 +65,22 @@ describe('homepage metadata', () => {
   });
 });
 
+describe('homepage campaign', () => {
+  it('leads with a single brief, one signup action and one board', () => {
+    render(<PageModule.default />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(
+      'One brief. A week of content.',
+    );
+    expect(screen.getByTestId('home-hero-actions')).toHaveTextContent(
+      'Start for $5',
+    );
+    expect(screen.getAllByTestId('home-brief-scene')).toHaveLength(1);
+    expect(
+      screen.getAllByRole('button', { name: /^Example prompt for / }),
+    ).toHaveLength(8);
+  });
+});
+
 describe('homepage streaming boundary', () => {
   it('streams HomeProof inside a Suspense boundary so the hero renders immediately with a fallback', () => {
     render(<PageModule.default />);

@@ -25,20 +25,31 @@ test.describe('Website Homepage', () => {
     );
   });
 
-  test('hero names the agents under the button, each linking to its page', async ({
+  test('one brief reveals eight drafts with inspectable prompts', async ({
     page,
   }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    const agents = page.getByTestId('home-hero-agents');
-    await expect(agents.getByRole('link')).toHaveCount(8);
-    await expect(agents.getByRole('link', { name: 'Claude' })).toHaveAttribute(
-      'href',
-      '/claude',
-    );
-    await expect(agents.getByText('Codex')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName(
-      'Your content studio, run by agents',
+      'One brief. A week of content.',
     );
+    const board = page.getByTestId('home-brief-scene');
+    await expect(board).toHaveAttribute('data-phase', 'done');
+    await expect(
+      board.getByRole('button', { name: /^Example prompt for / }),
+    ).toHaveCount(8);
+    const posts = board.getByRole('button', {
+      name: 'Example prompt for Posts',
+    });
+    await posts.hover();
+    await expect(posts).toHaveAccessibleDescription(
+      'Example prompt Write a launch post for X and LinkedIn.',
+    );
+    await page.mouse.move(0, 0);
+    await expect(posts).toHaveAttribute('aria-expanded', 'false');
+    await posts.focus();
+    await posts.press('Escape');
+    await expect(posts).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('navigation bar is visible', async ({ page }) => {

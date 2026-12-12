@@ -53,57 +53,42 @@ vi.mock('@web-components/home/_footer', () => ({
 }));
 
 describe('HomeContent', () => {
-  it('wraps every section in the scroll reveal container', () => {
+  it('opens the default page with the campaign alone before the market', () => {
     render(<HomeContent />);
-
-    expect(screen.getByTestId('home-reveal')).toContainElement(
-      screen.getByTestId('home-hero'),
-    );
-    expect(screen.getByTestId('home-reveal')).toContainElement(
-      screen.getByTestId('home-cta'),
-    );
+    const reveal = screen.getByTestId('home-reveal');
+    expect(screen.queryByTestId('home-hero')).not.toBeInTheDocument();
+    expect(reveal.firstElementChild).toBe(screen.getByTestId('home-product'));
+    expect(reveal.children[1]).toBe(screen.getByTestId('home-market'));
+    expect(reveal).toContainElement(screen.getByTestId('home-cta'));
   });
 
-  it('shows output first, then what it makes, then what is working, then what it manages', () => {
-    render(<HomeContent />);
-    const sections = Array.from(screen.getByTestId('home-reveal').children);
-
-    expect(sections[0]).toBe(screen.getByTestId('home-hero'));
-    expect(sections[1]).toBe(screen.getByTestId('home-product'));
-    expect(sections[2]).toBe(screen.getByTestId('home-market'));
-    expect(sections[3]).toBe(screen.getByTestId('home-loop'));
-  });
-
-  it('puts the agent entry and how it works before the examples', () => {
-    render(<HomeContent />);
-    const sections = Array.from(screen.getByTestId('home-reveal').children);
-
-    expect(sections[4]).toBe(screen.getByTestId('home-agents'));
-    expect(sections[5]).toBe(screen.getByTestId('home-how'));
-    expect(sections[6]).toBe(screen.getByTestId('home-asks'));
-  });
-
-  it('shows the real posts after the examples', () => {
-    render(
-      <HomeContent proof={<section data-testid="home-proof">Proof</section>} />,
-    );
-    const sections = Array.from(screen.getByTestId('home-reveal').children);
-
-    expect(sections[7]).toBe(screen.getByTestId('home-proof'));
-  });
-
-  // The providers wall is supporting depth, not part of the opening claim.
-  it('places the providers wall, the price strip and the questions after the proof, then the close', () => {
-    render(
-      <HomeContent proof={<section data-testid="home-proof">Proof</section>} />,
-    );
-    const sections = Array.from(screen.getByTestId('home-reveal').children);
-
-    expect(sections[8]).toBe(screen.getByTestId('home-providers'));
-    expect(sections[9]).toBe(screen.getByTestId('home-pricing'));
-    expect(sections[10]).toBe(screen.getByTestId('home-faq'));
-    expect(sections[11]).toBe(screen.getByTestId('home-cta'));
-  });
+  it.each(['en', 'fr', 'de', 'es'] as const)(
+    'orders the opening, examples, real posts and closing sections for %s',
+    (locale) => {
+      render(
+        <HomeContent
+          locale={locale}
+          proof={<section data-testid="home-proof">Proof</section>}
+        />,
+      );
+      const sections = Array.from(screen.getByTestId('home-reveal').children);
+      expect(sections).toEqual([
+        ...(locale === 'en' ? [] : [screen.getByTestId('home-hero')]),
+        screen.getByTestId('home-product'),
+        screen.getByTestId('home-market'),
+        screen.getByTestId('home-loop'),
+        screen.getByTestId('home-agents'),
+        screen.getByTestId('home-how'),
+        screen.getByTestId('home-asks'),
+        screen.getByTestId('home-proof'),
+        screen.getByTestId('home-providers'),
+        screen.getByTestId('home-pricing'),
+        screen.getByTestId('home-faq'),
+        screen.getByTestId('home-cta'),
+        screen.getByRole('contentinfo'),
+      ]);
+    },
+  );
 
   it('keeps the newsletter in the footer, not as a page section', () => {
     render(<HomeContent />);
