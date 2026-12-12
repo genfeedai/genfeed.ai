@@ -119,10 +119,10 @@ describe('server-rendered marketing pages', () => {
   // The app's context providers bring its API service layer, pino and the
   // Sentry SDK with them. Profile tiles are read-only and read neither;
   // `ProfileMedia.test.tsx` renders them with no providers at all.
-  it.each([
-    'app/creator-profile/[handle]/(showcase)/layout.tsx',
-  ])('keeps the public profile layout %s free of app providers', (path) => {
-    expect(readSource(path)).not.toMatch(/@providers\//);
+  it('keeps the public profile layout free of app providers', () => {
+    expect(
+      readSource('app/creator-profile/[handle]/(showcase)/layout.tsx'),
+    ).not.toMatch(/@providers\//);
   });
 
   it.each(DEFERRED_IMPORTS)(
