@@ -208,7 +208,7 @@
     "apps/web/src/components/modals/content/post/ModalPostPlatformsTab.tsx": 2,
     "apps/web/src/components/modals/content/post/PostDraftGenerator.tsx": 1,
     "apps/web/src/components/modals/elements/preset/ModalPreset.tsx": 1,
-    "apps/web/src/components/modals/gallery/hooks/useGalleryLibrary.ts": 2,
+    "apps/web/src/components/modals/gallery/hooks/useGalleryLibrary.ts": 1,
     "apps/web/src/components/modals/gallery/hooks/useModalGallery.ts": 1,
     "apps/web/src/components/modals/ingredients/avatar/ModalAvatar.tsx": 1,
     "apps/web/src/components/modals/ingredients/upload/UploadFileList.tsx": 1,
