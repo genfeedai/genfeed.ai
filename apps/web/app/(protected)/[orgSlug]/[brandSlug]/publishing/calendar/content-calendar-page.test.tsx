@@ -38,7 +38,7 @@ import {
   type AppRouterInstance,
 } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeQueryClient } from '@/components/providers/query-client';
 import { usePostsLayoutSlots } from '@/features/posts/hooks/use-posts-layout-slots/use-posts-layout-slots';
 import type {
@@ -543,7 +543,13 @@ async function renderLoaded() {
 }
 
 describe('ContentCalendarPage', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   beforeEach(() => {
+    // The scheduled release must still be editable when the drag begins.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-03-13T12:00:00Z'));
     vi.clearAllMocks();
     calendarRenderProps.length = 0;
     findArticlesMock.mockResolvedValue([]);

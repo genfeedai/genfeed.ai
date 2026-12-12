@@ -1,6 +1,7 @@
 import { filmQuote } from '@api/events/event-film-pricing';
 import { type FilmWithItems, filmRender } from '@api/events/event-film-render';
 import { renderFilmPoster, storySchema } from '@api/events/event-film-story';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import {
   CHRISTMAS_FILM,
   FILM_TIERS,
@@ -56,7 +57,7 @@ describe('story film contracts', () => {
     })
       .jpeg()
       .toBuffer();
-    const data = await renderFilmPoster(raw, 'A & B <title>');
+    const data = await renderFilmPoster(fakeFilesClient, raw, 'A & B <title>');
     expect(await sharp(data).metadata()).toMatchObject({
       width: 900,
       height: 1600,

@@ -7,10 +7,12 @@ import type { FilmAction } from '@api/events/event-film-workflow';
 import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { EventFilmItem } from '@genfeedai/prisma';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 export type FilmStep = Parameters<FilmAction>[0];
 
+@Traced()
 @Injectable()
 export class EventFilmCheckpointService {
   constructor(private readonly prisma: PrismaService) {}

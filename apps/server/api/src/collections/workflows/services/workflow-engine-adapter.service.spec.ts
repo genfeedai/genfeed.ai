@@ -16,6 +16,7 @@ import { WorkflowMediaGenerationExecutorRegistrarService } from '@api/collection
 import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-processing-executor-registrar.service';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
 import { WorkflowSocialExecutorRegistrarService } from '@api/collections/workflows/services/workflow-social-executor-registrar.service';
+import { WorkflowStoryExecutorRegistrarService } from '@api/collections/workflows/services/workflow-story-executor-registrar.service';
 import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/workflows/services/workflow-trend-publish-executor-registrar.service';
 import { WorkflowVideoEffectExecutorRegistrarService } from '@api/collections/workflows/services/workflow-video-effect-executor-registrar.service';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
@@ -164,6 +165,14 @@ function createWorkflowEngineAdapterForTest(
     lipSync,
     new WorkflowAgentEventExecutorRegistrarService(dependency(1)),
     new WorkflowVideoEffectExecutorRegistrarService(
+      dependency(1),
+      dependency(1),
+      dependency(1),
+    ),
+    new WorkflowStoryExecutorRegistrarService(
+      dependency(1),
+      dependency(1),
+      dependency(1),
       dependency(1),
       dependency(1),
       dependency(1),

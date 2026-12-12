@@ -1,8 +1,15 @@
 import { randomUUID } from 'node:crypto';
+import { exportStory } from '@api/collections/workflows/utils/story-export';
 import { eventEmailLocale } from '@api/events/event-email.copy';
 import { musicBox } from '@api/events/event-film-music';
-import { type FilmWithItems, filmRender } from '@api/events/event-film-render';
-import { renderFilmPoster, storySchema } from '@api/events/event-film-story';
+import { type FilmWithItems } from '@api/events/event-film-render';
+import {
+  embeddedImage,
+  pageSvg,
+  renderFilmPoster,
+  storyImage,
+  storySchema,
+} from '@api/events/event-film-story';
 import {
   EVENT_IMAGE_COST_CENTS,
   EventImageGeneratorService,
@@ -25,9 +32,9 @@ import {
   getAgentChatModel,
   MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
-import { parseEditorRenderOutputMetadata } from '@genfeedai/contracts/interfaces';
 import type { EventFilmItem, EventOrder } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 export type FilmOrder = EventOrder & { film: FilmWithItems };
@@ -38,7 +45,7 @@ import {
 } from '@api/events/event-film-checkpoint.service';
 import type { OpenRouterChatCompletionParams } from '@api/services/integrations/openrouter/dto/openrouter.dto';
 import { downloadBounded } from '@libs/security/bounded-download';
-import sharp from 'sharp';
+
 import { z } from 'zod';
 
 type Submitted = (id: string) => Promise<void>;
@@ -49,6 +56,7 @@ export interface FilmResult {
   narration?: string;
 }
 
+@Traced()
 @Injectable()
 export class EventFilmMediaService {
   constructor(
@@ -78,27 +86,24 @@ export class EventFilmMediaService {
       const tiles = [];
       for (const [index, key] of keys.entries()) {
         const raw = await this.read(key);
-        tiles.push({
-          left: (index % 2) * 768,
-          top: Math.floor(index / 2) * 768,
-          input: await sharp(raw)
-            .rotate()
-            .resize(768, 768, { fit: 'contain' })
-            .jpeg()
-            .toBuffer(),
-        });
+        const tile = await storyImage(this.files, raw, 768, 768);
+        tiles.push(
+          embeddedImage(
+            tile,
+            (index % 2) * 768,
+            Math.floor(index / 2) * 768,
+            768,
+            768,
+          ),
+        );
       }
-      const data = await sharp({
-        create: {
-          width: 1536,
-          height: Math.ceil(keys.length / 2) * 768,
-          channels: 3,
-          background: 'white',
-        },
-      })
-        .composite(tiles)
-        .jpeg()
-        .toBuffer();
+      const height = Math.ceil(keys.length / 2) * 768;
+      const data = await storyImage(
+        this.files,
+        pageSvg(1536, height, tiles.join('')),
+        1536,
+        height,
+      );
       return {
         storageKey: await this.store(data, 'images', 'image/jpeg', 'jpg'),
         costCents: 0,
@@ -107,79 +112,82 @@ export class EventFilmMediaService {
     return this.url(sheet);
   }
 
-  async execute(order: FilmOrder, step: FilmStep) {
-    const { input, position, action } = step;
-    const { film, locale } = order;
+  private async writeStory(order: FilmOrder, step: FilmStep) {
+    const { film } = order;
+    const { input } = step;
     const checkpoint = this.checkpoints.run.bind(this.checkpoints, order, step);
-    switch (action) {
-      case 'llm': {
-        const script = step.workflowKey === 'story-film-script';
-        const model = z.string().parse(input.model);
-        const prompt = z
-          .string()
-          .min(1)
-          .parse(input.prompt ?? input.text);
-        const result = await checkpoint(
-          script ? 'script' : step.workflowKey,
-          async () => {
-            const pricing = getAgentChatModel(model)?.pricing;
-            let cost = 0;
-            const complete = async (
-              messages: OpenRouterChatCompletionParams['messages'],
-              response_format?: OpenRouterChatCompletionParams['response_format'],
-            ) => {
-              const response = await this.llm.chatCompletion({
-                model,
-                max_tokens: Number(input.maxTokens),
-                temperature: Number(input.temperature),
-                messages,
-                response_format,
-              });
-              if (response.usage?.cost !== undefined)
-                cost += response.usage.cost;
-              else if (pricing)
-                cost += calculateAgentProviderCostUsd(pricing, {
-                  promptTokens: response.usage?.prompt_tokens ?? 0,
-                  completionTokens: response.usage?.completion_tokens ?? 0,
-                });
-              return response.choices[0]?.message.content ?? '';
-            };
-            const messages = [{ role: 'user' as const, content: prompt }];
-            const schema = storySchema(
-              CHRISTMAS_FILM.tiers[filmTier(film.tier)].scenes,
-            );
-            const schemaName = 'christmas_story';
-            const narration = script
-              ? JSON.stringify(
-                  await runStructuredCompletion({
-                    schema,
-                    schemaName,
-                    attempt: (repair) =>
-                      complete(
-                        repair
-                          ? [
-                              ...messages,
-                              {
-                                role: 'assistant',
-                                content: repair.previousRaw,
-                              },
-                              { role: 'user', content: repair.instruction },
-                            ]
-                          : messages,
-                        buildStructuredResponseFormat(
-                          schemaName,
-                          toStructuredJsonSchema(schema),
-                        ),
-                      ),
-                  }),
-                )
-              : await complete(messages);
-            if (!narration) throw new Error('Empty story');
-            return { narration, costCents: Math.ceil(cost * 100) };
-          },
+    const script = step.workflowKey === 'story-film-script';
+    const model = z.string().parse(input.model);
+    const prompt = z
+      .string()
+      .min(1)
+      .parse(input.prompt ?? input.text);
+    const result = await checkpoint(
+      script ? 'script' : step.workflowKey,
+      async () => {
+        const pricing = getAgentChatModel(model)?.pricing;
+        let cost = 0;
+        const complete = async (
+          messages: OpenRouterChatCompletionParams['messages'],
+          response_format?: OpenRouterChatCompletionParams['response_format'],
+        ) => {
+          const response = await this.llm.chatCompletion({
+            model,
+            max_tokens: Number(input.maxTokens),
+            temperature: Number(input.temperature),
+            messages,
+            response_format,
+          });
+          if (response.usage?.cost !== undefined) cost += response.usage.cost;
+          else if (pricing)
+            cost += calculateAgentProviderCostUsd(pricing, {
+              promptTokens: response.usage?.prompt_tokens ?? 0,
+              completionTokens: response.usage?.completion_tokens ?? 0,
+            });
+          return response.choices[0]?.message.content ?? '';
+        };
+        const messages = [{ role: 'user' as const, content: prompt }];
+        const schema = storySchema(
+          CHRISTMAS_FILM.tiers[filmTier(film.tier)].scenes,
         );
-        return { content: result.narration, text: result.narration, model };
-      }
+        const schemaName = 'christmas_story';
+        const narration = script
+          ? JSON.stringify(
+              await runStructuredCompletion({
+                schema,
+                schemaName,
+                attempt: (repair) =>
+                  complete(
+                    repair
+                      ? [
+                          ...messages,
+                          {
+                            role: 'assistant',
+                            content: repair.previousRaw,
+                          },
+                          { role: 'user', content: repair.instruction },
+                        ]
+                      : messages,
+                    buildStructuredResponseFormat(
+                      schemaName,
+                      toStructuredJsonSchema(schema),
+                    ),
+                  ),
+              }),
+            )
+          : await complete(messages);
+        if (!narration) throw new Error('Empty story');
+        return { narration, costCents: Math.ceil(cost * 100) };
+      },
+    );
+    return { content: result.narration, text: result.narration, model };
+  }
+
+  private async illustrate(order: FilmOrder, step: FilmStep) {
+    const { film } = order;
+    const { input, position } = step;
+    const checkpoint = this.checkpoints.run.bind(this.checkpoints, order, step);
+    switch (step.action) {
       case 'imageGen': {
         const scene =
           film.phase === 'scenes' ? this.scene(order, position) : null;
@@ -225,6 +233,7 @@ export class EventFilmMediaService {
           async () => {
             const data = await this.read(this.stored(order, 'cover'));
             const jpg = await renderFilmPoster(
+              this.files,
               data,
               z.string().parse(input.title),
               printable,
@@ -237,6 +246,21 @@ export class EventFilmMediaService {
         );
         return { posterUrl: await this.url(poster) };
       }
+      default:
+        throw new Error('Unsupported illustration');
+    }
+  }
+
+  async execute(order: FilmOrder, step: FilmStep) {
+    const { input, position, action } = step;
+    const { film, locale } = order;
+    const checkpoint = this.checkpoints.run.bind(this.checkpoints, order, step);
+    switch (action) {
+      case 'llm':
+        return this.writeStory(order, step);
+      case 'imageGen':
+      case 'story.poster-overlay':
+        return this.illustrate(order, step);
       case 'videoGen': {
         const still = film.items
           .filter((i) => i.kind === 'still' && i.motionPrompt)
@@ -382,45 +406,16 @@ export class EventFilmMediaService {
     onSubmitted: Submitted,
     title: string,
   ) {
-    const id = item.predictionId ?? `event-film-${item.id}-${item.attempts}`;
-    if (!item.predictionId || !(await this.queue.findJobStatus(id))) {
-      const { sourceStorageKeys, ...params } = filmRender(
-        film,
-        title,
-        this.config.ingredientsEndpoint,
-        item.kind === 'tv',
-      );
-      const ingredientId = randomUUID();
-      const job = await this.queue.processVideo({
-        id,
-        type: 'render-editor-composition',
-        ingredientId,
-        organizationId: '',
-        userId: '',
-        params: {
-          ...params,
-          editorSourceStorageKeys: sourceStorageKeys,
-          isPersistedOutputOnly: true,
-          editorRender: {
-            jobId: id,
-            projectId: film.orderId,
-            ingredientId,
-            room: '',
-            userId: '',
-            metadataId: item.id,
-          },
-        },
-      });
-      if (job.jobId !== id) throw new Error('Unexpected film job');
-      await onSubmitted(id);
-    }
-    const result = await this.queue.waitForJob(id, 40 * 60_000);
-    return {
-      storageKey: parseEditorRenderOutputMetadata(result).s3Key,
-      costCents: 0,
-    };
+    return exportStory(
+      this.queue,
+      this.config.ingredientsEndpoint,
+      { organizationId: '', userId: '' },
+      film,
+      item,
+      onSubmitted,
+      title,
+    );
   }
-
   private sign(key: string) {
     return this.files.getPresignedDownloadUrlForObjectKey(key, 3600);
   }

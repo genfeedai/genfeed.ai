@@ -13,7 +13,9 @@ test.describe('Admin credit holds', () => {
     adminPage: page,
   }) => {
     await page.route(
-      createPlaywrightMockApiRoutePattern('admin/billing(?:\\?.*)?$'),
+      createPlaywrightMockApiRoutePattern(
+        'subscriptions/admin/billing(?:\\?.*)?$',
+      ),
       async (route) => {
         await route.fulfill({
           json: {
