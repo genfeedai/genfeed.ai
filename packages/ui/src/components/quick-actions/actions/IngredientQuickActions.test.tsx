@@ -209,7 +209,7 @@ describe('IngredientQuickActions', () => {
       screen.queryByTestId('primary-actions-group'),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('masonry-compact-actions')).toHaveClass(
-      'bg-background/90',
+      'bg-black',
     );
     const more = screen.getByRole('button', { name: 'More' });
     expect(more).toHaveClass('size-7');

@@ -8,6 +8,10 @@ import type {
 } from '@genfeedai/props/ui/content/library-picker.props';
 import Masonry from '@ui/display/masonry/Masonry';
 import { Button } from '@ui/primitives/button';
+import {
+  MEDIA_PLAYBACK_BUTTON,
+  MEDIA_SELECTION,
+} from '@ui/styles/media-actions';
 import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
 import { Check, FileText, ImageIcon, Play } from 'lucide-react';
 import Image from 'next/image';
@@ -89,12 +93,17 @@ function LibraryTile({
             </div>
           ))}
         {isVideoKind(item.kind) ? (
-          <span className="pointer-events-none absolute right-2 bottom-2 flex size-6 items-center justify-center rounded-full bg-background/90 text-foreground shadow-border">
+          <span
+            className={cn(
+              MEDIA_PLAYBACK_BUTTON,
+              'pointer-events-none absolute right-2 bottom-2 size-6',
+            )}
+          >
             <Play aria-hidden="true" className="size-3.5 fill-current" />
           </span>
         ) : null}
         {isSelected ? (
-          <span className="absolute top-2 left-2 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-border">
+          <span className={cn(MEDIA_SELECTION, 'absolute top-2 left-2')}>
             <Check aria-hidden="true" className="size-3.5" strokeWidth={3} />
           </span>
         ) : null}
