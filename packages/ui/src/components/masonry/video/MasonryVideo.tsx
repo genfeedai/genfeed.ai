@@ -12,9 +12,10 @@ import DropZoneIngredient from '@ui/drag-drop/zone-ingredient/DropZoneIngredient
 import MasonryBrandLogo from '@ui/masonry/shared/MasonryBrandLogo';
 import MasonryConfirmBridge from '@ui/masonry/shared/MasonryConfirmBridge';
 import MasonrySelectionToggle from '@ui/masonry/shared/MasonrySelectionToggle';
-import VideoSoundToggle from '@ui/masonry/shared/VideoSoundToggle';
+import VideoPreviewControls from '@ui/masonry/shared/VideoPreviewControls';
 import { SCROLL_FOCUS_SURFACE_CLASS } from '@ui/styles/scroll-focus';
 import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
+import { useState } from 'react';
 import MasonryVideoActionsBar from './MasonryVideoActionsBar';
 import MasonryVideoMediaArea from './MasonryVideoMediaArea';
 import { useMasonryVideo } from './useMasonryVideo';
@@ -156,10 +157,20 @@ function MasonryVideoTile({
     previewRetryRevision,
   });
 
+  const [isFocused, setIsFocused] = useState(false);
   const failureReason = getIngredientFailureReason(video);
 
   const content = (
     <div
+      onFocusCapture={(event) =>
+        setIsFocused(!isHovered || event.target.matches(':focus-visible'))
+      }
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setIsFocused(false);
+          if (!isHovered) handleMouseHover(false);
+        }
+      }}
       onMouseEnter={() => !isInteractionBlocked && handleMouseHover(true)}
       onMouseLeave={(e) => !isInteractionBlocked && handleMouseHover(false, e)}
       data-masonry-item="true"
@@ -208,12 +219,12 @@ function MasonryVideoTile({
         />
       </div>
 
-      {isHovered &&
+      {(isHovered || isFocused) &&
       !isUnavailable &&
       !isExpired &&
       !isFleetNsfwLocked &&
       ingredientUrl ? (
-        <VideoSoundToggle videoRef={videoRef} />
+        <VideoPreviewControls videoRef={videoRef} />
       ) : null}
 
       {isActionsEnabled && !isUnavailable && onToggleSelection && (

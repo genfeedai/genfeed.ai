@@ -27,6 +27,10 @@ async function mockLibrary(page: Page): Promise<void> {
 
   await page.route('**/v1/ingredients**', async (route: Route) => {
     const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith('/review-requests')) {
+      await route.fulfill({ json: { data: [] } });
+      return;
+    }
     if (
       route.request().method() !== 'GET' ||
       /\/(summary|posts|children)$/.test(pathname)
@@ -75,9 +79,10 @@ test.describe('Library video — detail panel preview', () => {
       waitUntil: 'domcontentloaded',
     });
 
-    const tile = page.locator('[data-masonry-item]').first();
+    const tile = page.getByTestId(`masonry-ingredient-${VIDEO_ID}`);
     await expect(tile).toBeVisible();
-    await tile.click();
+    // Click the media clear of the centered play/pause button.
+    await tile.click({ position: { x: 50, y: 70 } });
 
     const panel = page.getByRole('complementary', { name: 'Asset details' });
     const player = panel.getByLabel('Video player');

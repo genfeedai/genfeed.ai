@@ -5,6 +5,7 @@ import type { IIngredient, IMetadata } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { formatDuration } from '@genfeedai/helpers/video-duration.helper';
 import { isFailedIngredient } from '@genfeedai/utils/media/ingredient-ledger.util';
+import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import IngredientReviewActions from '@/components/ingredients/IngredientReviewActions';
 import IngredientOriginBadge from '@/components/ingredients/ingredient-origin-badge';
@@ -18,7 +19,7 @@ import type { IngredientTileOverlaysProps } from '@/props/content/ingredient.pro
  * duration and its origin. A gradient, not a box, so the media stays readable.
  */
 const CAPTION_CLASS = cn(
-  'pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end gap-2 rounded-b-card bg-gradient-to-t from-black/80 via-black/40 to-transparent px-2.5 pb-2 pt-10 text-xs text-white transition-opacity' /* design-system-allow-content-color -- media overlay */,
+  'pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center gap-2 rounded-b-card bg-gradient-to-t from-black/80 via-black/40 to-transparent px-2.5 pb-4 pt-10 text-xs text-white transition-opacity' /* design-system-allow-content-color -- media overlay */,
   hoverRevealClassName({ isInteractive: false }),
 );
 
@@ -77,7 +78,7 @@ const ORIGIN_BADGE_CLASS = cn(
 
 /** Tags sit just above the caption and never intercept a click either. */
 const TAG_CHIPS_CLASS =
-  'pointer-events-none absolute bottom-8 left-1.5 right-1.5 z-10';
+  'pointer-events-none absolute bottom-11 left-1.5 right-1.5 z-10';
 
 /** A carousel cover's image count, always visible in the top-left corner. */
 const STACK_BADGE_CLASS = 'pointer-events-none absolute left-2 top-2 z-10';
@@ -86,7 +87,7 @@ const STACK_BADGE_CLASS = 'pointer-events-none absolute left-2 top-2 z-10';
 const REVIEW_BADGE_CLASS = 'pointer-events-none absolute right-2 top-2 z-10';
 
 const REVIEW_ACTIONS_CLASS = cn(
-  'absolute bottom-1.5 right-1.5 z-20 transition-opacity',
+  'absolute bottom-2 right-2 z-20 transition-opacity',
   hoverRevealClassName(),
 );
 
@@ -116,7 +117,11 @@ export default function IngredientTileOverlays({
     <>
       {caption ? (
         <div
-          className={cn(CAPTION_CLASS, isReviewEnabled && !isFailed && 'pr-24')}
+          className={cn(
+            CAPTION_CLASS,
+            isVideoIngredient(ingredient) && 'pl-12',
+            isReviewEnabled && !isFailed && 'pr-20',
+          )}
           data-testid="ingredient-tile-caption"
         >
           <IngredientOriginBadge

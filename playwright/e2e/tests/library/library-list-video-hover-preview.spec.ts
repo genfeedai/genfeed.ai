@@ -9,8 +9,7 @@ import { expect, test } from '../../fixtures/auth.fixture';
 /**
  * Hover play in the Library. A list row's thumbnail is a 40px still frame, so
  * hovering it plays the video in a larger card; a grid tile plays in place.
- * Both start muted and carry a round sound button, because a browser will not
- * start sound from a hover alone.
+ * Both start muted and expose separate playback and sound controls.
  *
  * @module library-list-video-hover-preview.spec
  */
@@ -134,10 +133,10 @@ test.describe('Library list — video hover preview', () => {
   });
 });
 
-test.describe('Library grid — sound button', () => {
+test.describe('Library grid — preview controls', () => {
   test.setTimeout(90_000);
 
-  test('plays muted on hover and turns sound on from the round button', async ({
+  test('pauses, resumes and unmutes without opening the inspector', async ({
     authenticatedPage: page,
   }) => {
     await page.setViewportSize({ height: 900, width: 1440 });
@@ -162,7 +161,14 @@ test.describe('Library grid — sound button', () => {
       )
       .toBe(true);
 
-    // The button sits on the tile, so reaching it keeps the clip playing.
+    const pause = tile.getByRole('button', { name: 'Pause preview' });
+    await expect(pause).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await pause.click();
+    await expect(video).toHaveJSProperty('paused', true);
+    await tile.getByRole('button', { name: 'Play preview' }).click();
+    await expect(video).toHaveJSProperty('paused', false);
+    await expect(video).toHaveJSProperty('muted', true);
+
     await tile.getByRole('button', { name: 'Turn sound on' }).click();
     await expect
       .poll(() =>
@@ -173,9 +179,15 @@ test.describe('Library grid — sound button', () => {
       tile.getByRole('button', { name: 'Turn sound off' }),
     ).toBeVisible();
 
+    await expect(page).not.toHaveURL(/[?&]selected=/);
+    await expect(
+      page.getByRole('complementary', { name: 'Asset details' }),
+    ).toHaveCount(0);
+
     // Empty page area: the corner holds a tooltip trigger, which a tile treats
     // as a menu and stays hovered for.
     await page.mouse.move(1000, 600);
+    await expect(video).toHaveJSProperty('paused', true);
     await expect(page.getByTestId('video-sound-toggle')).toHaveCount(0);
   });
 });
