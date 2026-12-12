@@ -1,3 +1,4 @@
+import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockAnalyticsData } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import {
@@ -6,7 +7,8 @@ import {
   measureBlock,
 } from '../../utils/block-skeleton-helpers';
 
-const ROUTE = '/test-org/brand-1/analytics/overview';
+const ROUTE =
+  '/test-org/brand-1/analytics/overview?startDate=2026-01-02&endDate=2026-01-04';
 
 // Account choices load independently of the visible reporting scope.
 function topAccountRows() {
@@ -37,6 +39,8 @@ function topAccountRows() {
   }));
 }
 
+test.use({ navigateOnSetup: false });
+
 test.describe('Analytics overview — block skeletons', () => {
   test.setTimeout(90_000);
 
@@ -44,6 +48,30 @@ test.describe('Analytics overview — block skeletons', () => {
     authenticatedPage: page,
   }) => {
     await mockAnalyticsData(page);
+    await page.route(
+      createPlaywrightMockApiRoutePattern('analytics/overview(?:\\?.*)?$'),
+      (route) =>
+        route.fulfill({
+          json: {
+            data: {
+              id: 'period',
+              type: 'analytics',
+              attributes: {
+                totalViews: 1200,
+                totalEngagement: 640,
+                totalPosts: 12,
+                avgEngagementRate: 3.2,
+                viewDestinations: 3,
+                eligibleDestinations: 3,
+                coveredDestinations: 3,
+                publishedDestinations: 3,
+                totalImpressions: 2000,
+                growth: { views: 0, posts: 0, engagement: 0 },
+              },
+            },
+          },
+        }),
+    );
     await page.route(
       (url) => url.pathname.endsWith('/brands/brand-1/analytics'),
       (route) =>
@@ -94,7 +122,11 @@ test.describe('Analytics overview — block skeletons', () => {
     ).toBeVisible();
     await expect(page.getByTestId('metric-card').first()).toBeVisible();
     const whileLoading = await measureBlock(reporting);
+    const choicesLoaded = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith('/analytics/accounts'),
+    );
     held.release();
+    await choicesLoaded;
     await reporting.getByRole('button', { name: /Filters/ }).click();
     await page.getByRole('menuitem', { name: 'Account', exact: true }).hover();
     await expect(
