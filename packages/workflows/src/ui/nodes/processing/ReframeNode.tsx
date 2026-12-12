@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type {
   GridPosition,
   LumaAspectRatio,
@@ -258,7 +258,9 @@ function ReframeNodeComponent(props: NodeProps) {
             disabled={!hasInput || nodeData.status === 'processing'}
             className="mt-1 w-full"
           >
-            {nodeData.status === 'processing' && <Spinner className="size-4" />}
+            {nodeData.status === 'processing' && (
+              <Spinner size={ComponentSize.SM} />
+            )}
             {nodeData.status === 'processing'
               ? 'Reframing...'
               : `Reframe ${inputType === 'video' ? 'Video' : inputType === 'image' ? 'Image' : 'Media'}`}

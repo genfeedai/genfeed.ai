@@ -5,6 +5,7 @@ import {
   ButtonVariant,
   CardPadding,
   CardVariant,
+  ComponentSize,
 } from '@genfeedai/contracts';
 import type {
   AnimationNodeData,
@@ -260,7 +261,7 @@ function AnimationNodeComponent(props: NodeProps) {
             className="w-full"
           >
             {nodeData.status === 'processing' ? (
-              <Spinner className="size-4" />
+              <Spinner size={ComponentSize.SM} />
             ) : (
               <WandSparkles className="size-4" />
             )}

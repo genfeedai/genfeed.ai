@@ -1,4 +1,4 @@
-import { CardPadding, CardVariant } from '@genfeedai/contracts';
+import { CardPadding, CardVariant, ComponentSize } from '@genfeedai/contracts';
 import type {
   AgentArtifactReference,
   LibraryAsset,
@@ -143,7 +143,7 @@ export function ChatContainer({
             ))}
             {isGenerating ? (
               <div role="status" className="flex items-center gap-2 py-3">
-                <Spinner className="size-4" />
+                <Spinner size={ComponentSize.SM} />
                 <span className="text-xs text-muted-foreground">Creating…</span>
               </div>
             ) : null}

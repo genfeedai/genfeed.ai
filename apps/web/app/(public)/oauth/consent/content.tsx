@@ -20,6 +20,7 @@ import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity
 import { EnvironmentService } from '@services/core/environment.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { SelectField } from '@ui/primitives/select';
@@ -742,16 +743,14 @@ export default function OAuthConsentContent() {
                         padding={CardPadding.SM}
                         variant={CardVariant.BORDERED}
                       >
-                        <span
-                          className={cn(
-                            'flex size-6 shrink-0 items-center justify-center rounded-md',
-                            isDisabled
-                              ? 'bg-muted text-muted-foreground'
-                              : 'bg-primary/10 text-primary',
-                          )}
-                        >
-                          <Icon aria-hidden="true" className="size-3.5" />
-                        </span>
+                        <CardIcon
+                          as="span"
+                          tone={isDisabled ? 'muted' : 'primary'}
+                          size="xs"
+                          icon={
+                            <Icon aria-hidden="true" className="size-3.5" />
+                          }
+                        />
                         <span className="text-sm">{translateTiles(key)}</span>
                       </Card>
                     ))}
@@ -785,9 +784,12 @@ export default function OAuthConsentContent() {
 
                 {isClaude && connectorOrganization && (
                   <div className="flex items-center gap-3 rounded-lg border border-dashed border-border px-3 py-2.5 text-sm">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                      <Sparkles aria-hidden="true" className="size-4" />
-                    </span>
+                    <CardIcon
+                      as="span"
+                      tone="primary"
+                      size="sm"
+                      icon={Sparkles}
+                    />
                     <span className="min-w-0 flex-1">
                       {translate('request.mediaInvite')}
                     </span>

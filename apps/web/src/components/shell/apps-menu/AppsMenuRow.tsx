@@ -1,3 +1,4 @@
+import CardIcon from '@ui/card/icon/CardIcon';
 import type { AppsMenuRowProps } from '@/props/ui/apps-menu.props';
 
 /**
@@ -16,9 +17,7 @@ export default function AppsMenuRow({
   return (
     <div className="flex flex-col gap-3 p-3" data-testid={testId}>
       <div className="flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-tertiary">
-          <Icon aria-hidden="true" className="size-4" />
-        </span>
+        <CardIcon as="span" tone="neutral" size="md" icon={Icon} />
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-sm font-medium">
             {title}

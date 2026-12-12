@@ -56,7 +56,7 @@ export default function LoadingOverlay({
         />
       ) : tone === 'media' ? (
         <>
-          <Spinner ariaLabel={label} className="size-8 text-primary" />
+          <Spinner ariaLabel={label} size={ComponentSize.XL} tone="primary" />
           {message ? (
             <span
               className={

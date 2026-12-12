@@ -9,10 +9,11 @@ function readAgents(relativePath: string): string {
 }
 
 describe('agents semantic theme surfaces', () => {
-  it('themes the campaigns loading indicator', () => {
+  it('themes the campaigns empty-state icon through the shared icon tile', () => {
     const campaigns = readAgents('campaigns/AgentCampaignsPage.tsx');
 
-    expect(campaigns).toContain('bg-foreground/5');
+    expect(campaigns).toContain('<CardIcon');
+    expect(campaigns).not.toContain('bg-foreground/5');
     expect(campaigns).not.toContain('border-white');
     expect(campaigns).not.toContain('bg-white');
   });

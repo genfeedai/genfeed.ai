@@ -2,6 +2,7 @@
 import { AnalyticsMetric } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { ChartEmptyState } from '@ui/primitives/chart-empty-state';
+import { ColorSwatch } from '@ui/primitives/color-swatch';
 import LoadingOverlay from '@ui/primitives/loading-overlay';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import dynamic from 'next/dynamic';
@@ -94,12 +95,7 @@ export function BrandPerformanceChart({
               (metricKey) => (
                 <OptionTile
                   className="w-auto"
-                  icon={
-                    <span
-                      className="inline-block size-3 rounded-full"
-                      style={{ backgroundColor: METRIC_COLORS[metricKey] }}
-                    />
-                  }
+                  icon={<ColorSwatch color={METRIC_COLORS[metricKey]} />}
                   key={metricKey}
                   size="sm"
                   title={METRIC_LABELS[metricKey]}

@@ -10,6 +10,7 @@ import {
 } from '@helpers/security/sanitize-html.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import HtmlContent from '@ui/display/html-content/HtmlContent';
 import { Alert } from '@ui/primitives/alert';
 import FormControl from '@ui/primitives/field';
@@ -87,15 +88,13 @@ export default function PostDetailCardBody({
       <div className="flex items-start gap-3 p-4">
         {isThread ? (
           <div className="flex flex-col items-center">
-            <div
-              className={`flex size-8 items-center justify-center rounded-full text-sm font-medium transition-colors duration-200 ${
-                focusedPostId === post.id
-                  ? 'bg-foreground text-background'
-                  : 'bg-muted text-foreground'
-              }`}
-            >
-              {index + 1}
-            </div>
+            <CardIcon
+              className="transition-colors duration-200"
+              tone={focusedPostId === post.id ? 'inverse' : 'neutral'}
+              size="sm"
+              shape="full"
+              icon={index + 1}
+            />
           </div>
         ) : null}
 

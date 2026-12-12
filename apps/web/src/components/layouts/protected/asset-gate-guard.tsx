@@ -11,6 +11,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import type { LayoutProps } from '@genfeedai/props/layout/layout.props';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
 import { ArrowRight, Lock, Sparkles } from 'lucide-react';
 import Link from 'next/link';
@@ -67,9 +68,7 @@ export default function AssetGateGuard({ children }: LayoutProps) {
         gap={CardGap.LG}
         isCentered
       >
-        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Lock className="size-5" aria-hidden="true" />
-        </span>
+        <CardIcon as="span" tone="primary" size="xl" shape="full" icon={Lock} />
 
         <div className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold text-foreground">

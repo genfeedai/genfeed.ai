@@ -12,6 +12,7 @@ import type {
 import { parseArenaData } from '@public/benchmark/benchmark-loader';
 import { ClipboardService } from '@services/core/clipboard.service';
 import { EnvironmentService } from '@services/core/environment.service';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
@@ -790,9 +791,13 @@ export default function BenchmarkStandingsAndArena({
               className="mt-4 flex items-center gap-3"
               size="section"
             >
-              <span className="flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
-                <Trophy className="size-5 text-muted-foreground" />
-              </span>
+              <CardIcon
+                as="span"
+                tone="neutral"
+                size="lg"
+                isBordered
+                icon={<Trophy className="size-5 text-muted-foreground" />}
+              />
               Blind Arena
             </Heading>
           </div>

@@ -4,6 +4,7 @@ import { getSession, signIn } from '@genfeedai/auth-client';
 import { resolveAuthContinuation } from '@genfeedai/auth-client/callback';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { GoogleColorIcon } from '@genfeedai/helpers/ui/icons/brands';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
@@ -540,9 +541,14 @@ export default function LoginBetterAuth({
         logoSize="compact"
         title={translate('loginForm.checkEmail')}
         headingIcon={
-          <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-border bg-muted text-foreground">
-            <Mail className="size-5" aria-hidden="true" />
-          </div>
+          <CardIcon
+            tone="muted"
+            size="xl"
+            isBordered
+            icon={
+              <Mail aria-hidden="true" className="size-5 text-foreground" />
+            }
+          />
         }
       >
         <AuthBackLink

@@ -5,6 +5,7 @@ import {
   ButtonVariant,
   CardPadding,
   CardVariant,
+  ComponentSize,
 } from '@genfeedai/contracts';
 import type { VideoTrimNodeData } from '@genfeedai/contracts/types';
 import { NodeStatusEnum } from '@genfeedai/contracts/types';
@@ -213,7 +214,7 @@ function VideoTrimNodeComponent(props: NodeProps) {
             className="w-full"
           >
             {nodeData.status === 'processing' ? (
-              <Spinner className="size-4" />
+              <Spinner size={ComponentSize.SM} />
             ) : (
               <Scissors className="size-4" />
             )}

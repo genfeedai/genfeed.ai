@@ -21,6 +21,7 @@ import type { ContentRunRecord } from '@services/content/content-runs.service';
 import { ContentRunsService } from '@services/content/content-runs.service';
 import { useQueryClient } from '@tanstack/react-query';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import MetricCard from '@ui/card/metric-card/MetricCard';
 import { MetricCardGrid } from '@ui/dashboard/MetricCardGrid';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
@@ -224,9 +225,7 @@ function Section({
     <section>
       <Card padding={CardPadding.LG} gap={CardGap.NONE}>
         <div className="mb-4 flex items-center gap-2">
-          <span className="flex size-8 items-center justify-center rounded-md bg-tertiary text-foreground/80 shadow-border">
-            {icon}
-          </span>
+          <CardIcon as="span" tone="neutral" size="sm" isBordered icon={icon} />
           <h2 className="text-sm font-semibold">{title}</h2>
         </div>
         {children}

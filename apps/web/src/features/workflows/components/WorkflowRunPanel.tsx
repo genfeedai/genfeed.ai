@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import {
   useWorkflowInputForm,
   WorkflowInputFields,
@@ -87,7 +87,7 @@ export function WorkflowRunPanel({
             className="w-full"
             icon={
               isRunning ? (
-                <Spinner className="size-4" />
+                <Spinner size={ComponentSize.SM} />
               ) : (
                 <Play className="size-4" />
               )

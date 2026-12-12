@@ -3,7 +3,7 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { hasOrganizationBillingHint } from '@genfeedai/config/license';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { IByokProviderStatus } from '@genfeedai/contracts/interfaces';
 import { hasByokAccess } from '@genfeedai/pricing';
@@ -15,9 +15,9 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { ListRowFrame } from '@ui/lists/list-row/ListRow';
+import Loading from '@ui/loading/default/Loading';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
-import Spinner from '@ui/primitives/spinner';
 import { Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -372,9 +372,12 @@ export default function SettingsIntegrationsPage() {
       {desktop ? <DesktopServerSettings /> : null}
 
       {!desktop && (!isReady || isLoading) ? (
-        <div className="flex min-h-40 items-center justify-center">
-          <Spinner className="size-6 text-primary" />
-        </div>
+        <Loading
+          className="min-h-40"
+          layout="block"
+          size={ComponentSize.LG}
+          tone="primary"
+        />
       ) : null}
 
       {isReady && !canAddKey ? (

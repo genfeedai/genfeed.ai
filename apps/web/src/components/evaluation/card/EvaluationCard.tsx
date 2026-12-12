@@ -437,7 +437,7 @@ function EvaluationCardContent({
   if (evaluationData?.status === Status.PROCESSING || isEvaluating) {
     return (
       <div className="flex items-center gap-3">
-        <Spinner className="size-5 text-primary" />
+        <Spinner tone="primary" />
         <div>
           <p className="text-sm font-medium">
             {evaluationData?.scores

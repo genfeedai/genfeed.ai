@@ -239,12 +239,7 @@ export default function HighlightReviewCard({
             onClick={handleViralRewrite}
             disabled={isRewriting}
           >
-            {isRewriting ? (
-              <Spinner
-                size={ComponentSize.XS}
-                className="text-primary-foreground"
-              />
-            ) : null}
+            {isRewriting ? <Spinner size={ComponentSize.XS} /> : null}
             <span>
               {isRewriting ? translate('rewriting') : translate('makeItViral')}
             </span>

@@ -4,11 +4,12 @@ import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { getBrandOrganizationAccountType } from '@contexts/user/brand-context/brand-context.helpers';
 import { useCurrentUser } from '@contexts/user/user-context/user-context';
 import { hasSingleStepOnboarding } from '@genfeedai/config/deployment';
+import { ComponentSize } from '@genfeedai/contracts';
 import {
   ONBOARDING_STEPS,
   resolveForcedOnboardingHref,
 } from '@genfeedai/contracts/constants';
-import Spinner from '@ui/primitives/spinner';
+import Loading from '@ui/loading/default/Loading';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
@@ -57,8 +58,11 @@ export default function OnboardingRootPage() {
   ]);
 
   return (
-    <div className="flex items-center justify-center min-h-[60vh]">
-      <Spinner className="size-6 text-foreground" />
-    </div>
+    <Loading
+      className="min-h-[60vh]"
+      layout="block"
+      size={ComponentSize.LG}
+      tone="foreground"
+    />
   );
 }

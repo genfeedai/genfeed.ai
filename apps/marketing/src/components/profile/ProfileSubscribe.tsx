@@ -3,6 +3,7 @@
 import { getFollowSignUpHref } from '@data/app-links';
 import { ButtonVariant } from '@genfeedai/contracts';
 import type { ProfileSubscribeProps } from '@props/content/creator.props';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
 import { ButtonGroup, ButtonGroupText } from '@ui/primitives/button-group';
 import {
@@ -147,9 +148,12 @@ export default function ProfileSubscribe({
             <ul className="flex flex-col gap-4">
               {subscribePoints.map((point) => (
                 <li className="flex items-start gap-3" key={point.title}>
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-tertiary">
-                    <point.icon aria-hidden="true" className="size-4" />
-                  </span>
+                  <CardIcon
+                    as="span"
+                    tone="neutral"
+                    size="sm"
+                    icon={<point.icon aria-hidden="true" className="size-4" />}
+                  />
                   <div>
                     <p className="text-sm font-medium">{point.title}</p>
                     <p className="text-sm text-muted-foreground">

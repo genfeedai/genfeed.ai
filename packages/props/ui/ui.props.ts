@@ -66,11 +66,29 @@ export interface CardProps
   'data-testid'?: string;
 }
 
-export interface CardIconProps {
+export interface CardIconProps
+  extends Omit<HTMLAttributes<HTMLElement>, 'children' | 'className'> {
   icon: IconComponent | ReactNode;
+  /** `span` inside a button, link or other inline content. */
+  as?: 'div' | 'span';
+  /** Layout only once a tile prop is set. */
   className?: string;
   iconClassName?: string;
   label?: string;
+  /** Tile props: passing any of them turns the wrapper into an icon tile. */
+  tone?:
+    | 'destructive'
+    | 'info'
+    | 'inverse'
+    | 'muted'
+    | 'neutral'
+    | 'primary'
+    | 'subtle'
+    | 'success'
+    | 'warning';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
+  shape?: 'rounded' | 'full';
+  isBordered?: boolean;
 }
 
 interface ContainerBaseProps {

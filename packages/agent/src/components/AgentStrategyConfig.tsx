@@ -195,7 +195,7 @@ export function AgentStrategyConfig({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center p-12">
-        <Spinner className="size-5 text-primary" />
+        <Spinner tone="primary" />
       </div>
     );
   }

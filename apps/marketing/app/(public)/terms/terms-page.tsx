@@ -1,4 +1,5 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
 import {
   GridFrame,
@@ -150,9 +151,15 @@ export default function TermsPage() {
                         isInteractive
                         key={info.title}
                       >
-                        <div className="mb-4 flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
-                          <Icon className="size-5 text-muted-foreground transition-colors group-hover:text-foreground" />
-                        </div>
+                        <CardIcon
+                          className="mb-4"
+                          tone="neutral"
+                          size="lg"
+                          isBordered
+                          icon={
+                            <Icon className="size-5 text-muted-foreground transition-colors group-hover:text-foreground" />
+                          }
+                        />
                         <Heading as="h3" className="mb-3" size="lg">
                           {info.title}
                         </Heading>
@@ -177,9 +184,13 @@ export default function TermsPage() {
         <section className="py-20 md:py-40 gsap-section">
           <div className="container mx-auto px-6">
             <div className="text-center max-w-3xl mx-auto">
-              <div className="mx-auto mb-8 flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
-                <Mail className="size-5 text-muted-foreground" />
-              </div>
+              <CardIcon
+                className="mx-auto mb-8"
+                tone="neutral"
+                size="lg"
+                isBordered
+                icon={<Mail className="size-5 text-muted-foreground" />}
+              />
               <Heading as="h2" className="mb-10" size="section">
                 Questions?
               </Heading>

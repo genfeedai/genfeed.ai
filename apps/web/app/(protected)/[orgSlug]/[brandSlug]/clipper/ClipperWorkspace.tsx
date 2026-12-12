@@ -14,6 +14,7 @@ import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
 import Container from '@ui/layout/container/Container';
 import CreativeAppWorkspace from '@ui/layout/creative-app-workspace/CreativeAppWorkspace';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
+import Loading from '@ui/loading/default/Loading';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -236,9 +237,12 @@ function ClipperProjectControls({
     useState<ClipperAvatarQualityChoice>('auto');
   if (isHydrating) {
     return (
-      <div className="flex min-h-64 items-center justify-center">
-        <Spinner size={ComponentSize.LG} className="text-primary" />
-      </div>
+      <Loading
+        className="min-h-64"
+        layout="block"
+        size={ComponentSize.LG}
+        tone="primary"
+      />
     );
   }
 
@@ -321,7 +325,7 @@ function ClipperProjectControls({
 
         {isAnalyzing ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-20">
-            <Spinner size={ComponentSize.LG} className="mb-4 text-primary" />
+            <Spinner className="mb-4" size={ComponentSize.LG} tone="primary" />
             <InlineMessage tone="muted">
               {project.source?.status === 'downloading'
                 ? t('downloadingSource')
@@ -505,10 +509,7 @@ function ClipperProjectControls({
                 size={ButtonSize.LG}
                 icon={
                   isSubmitting ? (
-                    <Spinner
-                      size={ComponentSize.SM}
-                      className="text-primary-foreground"
-                    />
+                    <Spinner size={ComponentSize.SM} />
                   ) : (
                     <Sparkles className="size-4" />
                   )

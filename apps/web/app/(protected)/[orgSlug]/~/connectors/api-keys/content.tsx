@@ -4,7 +4,7 @@ import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { isBetterAuthEnabled } from '@genfeedai/auth-client';
 import { isSelfHostedDeployment } from '@genfeedai/config/deployment';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import {
   applyApiKeyPermissionLevel,
   MAX_ACTIVE_API_KEYS_PER_USER,
@@ -34,10 +34,10 @@ import SearchField from '@ui/content/search-field/SearchField';
 import AppTable from '@ui/display/table/Table';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
+import Loading from '@ui/loading/default/Loading';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import Spinner from '@ui/primitives/spinner';
 import { Brush, Key, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -553,9 +553,12 @@ function AuthorizedApiKeysContent({
 
   if (!isReady) {
     return (
-      <div className="flex min-h-40 items-center justify-center">
-        <Spinner className="size-6 text-primary" />
-      </div>
+      <Loading
+        className="min-h-40"
+        layout="block"
+        size={ComponentSize.LG}
+        tone="primary"
+      />
     );
   }
 

@@ -118,8 +118,8 @@ export default function StoryboardInspector({
                 {shot.stillFreshness === 'generating' ? (
                   <Spinner
                     ariaLabel={translate('stillGenerating')}
-                    className="text-muted-foreground"
                     size={ComponentSize.SM}
+                    tone="muted"
                   />
                 ) : shot.isStillFresh ? null : (
                   <TriangleAlert

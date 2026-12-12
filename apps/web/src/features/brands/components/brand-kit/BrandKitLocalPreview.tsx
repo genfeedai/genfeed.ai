@@ -10,6 +10,7 @@ import type { BrandKitFieldKey } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import Card from '@ui/card/Card';
+import { ColorSwatch } from '@ui/primitives/color-swatch';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import Image from 'next/image';
@@ -158,9 +159,12 @@ export function BrandPreviewSurface({
             {colors.map((color) => (
               <li key={color.key}>
                 <SimpleTooltip label={color.value}>
-                  <span
-                    className="block size-4 rounded-sm border border-border"
-                    style={{ backgroundColor: color.value }}
+                  <ColorSwatch
+                    className="block"
+                    color={color.value}
+                    isBordered
+                    shape="rounded"
+                    size="md"
                   />
                 </SimpleTooltip>
               </li>

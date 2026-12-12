@@ -21,6 +21,7 @@ import AppTable from '@ui/display/table/Table';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Button } from '@ui/primitives/button';
+import { ColorSwatch } from '@ui/primitives/color-swatch';
 import { Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -87,10 +88,7 @@ export default function RolesList() {
       render: (role: IRole) =>
         role.primaryColor ? (
           <div className="flex items-center gap-2">
-            <div
-              className="size-4 rounded-full border border-border"
-              style={{ backgroundColor: role.primaryColor }}
-            />
+            <ColorSwatch color={role.primaryColor} isBordered size="md" />
             <span className="text-sm font-mono">{role.primaryColor}</span>
           </div>
         ) : (

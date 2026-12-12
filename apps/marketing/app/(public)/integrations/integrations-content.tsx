@@ -22,6 +22,7 @@ import {
   XTwitterIcon,
   YoutubeIcon,
 } from '@genfeedai/helpers/ui/icons/brands';
+import CardIcon from '@ui/card/icon/CardIcon';
 import {
   GridFrame,
   GridFrameCell,
@@ -132,11 +133,17 @@ export default function IntegrationsContent() {
                       href={`/integrations/${integration.slug}`}
                       className="group flex h-full flex-col p-8"
                     >
-                      <div className="mb-5 flex size-10 items-center justify-center rounded-md border border-border bg-tertiary transition-colors group-hover:border-border-strong">
-                        {Icon && (
-                          <Icon className="size-5 text-muted-foreground transition-colors group-hover:text-foreground" />
-                        )}
-                      </div>
+                      <CardIcon
+                        className="mb-5 transition-colors group-hover:border-border-strong"
+                        tone="neutral"
+                        size="lg"
+                        isBordered
+                        icon={
+                          Icon && (
+                            <Icon className="size-5 text-muted-foreground transition-colors group-hover:text-foreground" />
+                          )
+                        }
+                      />
                       <Heading as="h3" className="mb-2" size="lg">
                         {integration.name}
                       </Heading>
@@ -165,9 +172,12 @@ export default function IntegrationsContent() {
           <GridFrame>
             <GridFrameRow>
               <GridFrameCell className="flex flex-col items-center gap-6 text-center sm:p-12">
-                <div className="flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
-                  <Sparkles className="size-5 text-foreground" />
-                </div>
+                <CardIcon
+                  tone="neutral"
+                  size="lg"
+                  isBordered
+                  icon={<Sparkles className="size-5 text-foreground" />}
+                />
                 <div>
                   <Heading as="h3" className="mb-2" size="2xl">
                     Your agent, every channel

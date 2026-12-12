@@ -9,6 +9,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { ColorSwatch } from '@ui/primitives/color-swatch';
 import { Label } from '@ui/primitives/label';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
 import {
@@ -461,13 +462,9 @@ export default function ModelPricingExplorer({
           <div className="mb-4 flex flex-wrap gap-4 text-xs text-muted-foreground">
             {chartData.providerKeys.map((provider, index) => (
               <span className="inline-flex items-center gap-2" key={provider}>
-                <span
-                  aria-hidden="true"
-                  className="inline-block size-2 shrink-0 rounded-full"
-                  style={{
-                    backgroundColor:
-                      SERIES_COLORS[index % SERIES_COLORS.length],
-                  }}
+                <ColorSwatch
+                  color={SERIES_COLORS[index % SERIES_COLORS.length]}
+                  size="2xs"
                 />
                 {providerLabel(provider)}
               </span>
@@ -571,15 +568,16 @@ export default function ModelPricingExplorer({
                     if (value === undefined) return null;
                     const isHovered = hoveredDate === bucket.date;
                     return (
-                      <span
-                        aria-hidden="true"
-                        className={`pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-background transition-transform ${
+                      <ColorSwatch
+                        className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-transform ${
                           isHovered ? 'scale-125' : ''
                         }`}
+                        color={color}
                         data-chart-dot={provider}
+                        isRinged
                         key={`${provider}-${bucket.date}`}
+                        size="xs"
                         style={{
-                          backgroundColor: color,
                           left: `${xPct(index)}%`,
                           top: `${yPct(value)}%`,
                         }}

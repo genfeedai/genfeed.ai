@@ -4,6 +4,7 @@ import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers';
 import type { BrandDetailSocialConnection } from '@props/pages/brand-detail.props';
 import type { ConnectAccountPlatform } from '@props/pages/brand-integrations.props';
+import CardIcon from '@ui/card/icon/CardIcon';
 import ConnectedAccountStack from '@ui/display/connected-account/ConnectedAccountStack';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
@@ -81,9 +82,12 @@ export default function ConnectTile({
       variant={ButtonVariant.UNSTYLED}
       withWrapper={false}
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-tertiary">
-        <Icon className={cn('size-4', item.iconClassName)} />
-      </span>
+      <CardIcon
+        as="span"
+        tone="neutral"
+        size="sm"
+        icon={<Icon className={cn('size-4', item.iconClassName)} />}
+      />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium leading-4 text-foreground">
           {item.label}

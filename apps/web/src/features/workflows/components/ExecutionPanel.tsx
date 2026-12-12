@@ -3,7 +3,6 @@
 import {
   ButtonSize,
   ButtonVariant,
-  ComponentSize,
   isTerminalWorkflowExecutionStatus,
   WorkflowExecutionStatus,
 } from '@genfeedai/contracts';
@@ -14,12 +13,12 @@ import {
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { EnvironmentService } from '@services/core/environment.service';
 import { logger } from '@services/core/logger.service';
+import Loading from '@ui/loading/default/Loading';
 import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Progress } from '@ui/primitives/progress';
-import Spinner from '@ui/primitives/spinner';
 import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -179,12 +178,11 @@ export function ExecutionPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {isLoading ? (
-          <div className="flex items-center justify-center py-8">
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Spinner aria-hidden="true" size={ComponentSize.SM} />
-              Loading…
-            </div>
-          </div>
+          <Loading
+            className="justify-center py-8"
+            layout="inline"
+            message="Loading…"
+          />
         ) : error ? (
           <div className="space-y-3">
             <InlineMessage tone="error">{error}</InlineMessage>

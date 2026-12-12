@@ -10,7 +10,7 @@ import {
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Button } from '@ui/primitives/button';
-import Spinner from '@ui/primitives/spinner';
+import LoadingOverlay from '@ui/primitives/loading-overlay';
 import { ExternalLink, Play } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -152,13 +152,7 @@ export default function SocialMediaPlayer({
               />
             ) : null}
             {phase === 'preparing' ? (
-              <div
-                className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/70 text-sm"
-                role="status"
-              >
-                <Spinner />
-                <span>{translate('preparingVideo')}</span>
-              </div>
+              <LoadingOverlay message={translate('preparingVideo')} />
             ) : phase === 'upgrade' ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/80 p-4 text-center text-sm">
                 <p>{translate('playbackUpgrade')}</p>

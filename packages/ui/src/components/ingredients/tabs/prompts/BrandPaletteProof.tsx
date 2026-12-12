@@ -2,6 +2,7 @@
 
 import type { GenerationBrandPaletteProofProps } from '@genfeedai/props/ui/generation-setup/generation-harness.props';
 import { Badge } from '@ui/primitives/badge';
+import { ColorSwatch } from '@ui/primitives/color-swatch';
 import { useTranslations } from 'next-intl';
 
 const KNOWN_REASONS: ReadonlySet<string> = new Set([
@@ -69,10 +70,11 @@ export default function BrandPaletteProof({
       <ul className="space-y-1.5">
         {colors.map((color) => (
           <li key={color.id} className="flex items-center gap-3 text-sm">
-            <span
-              aria-hidden="true"
-              className="size-5 shrink-0 rounded-sm border border-border"
-              style={{ backgroundColor: color.hex }}
+            <ColorSwatch
+              color={color.hex}
+              isBordered
+              shape="rounded"
+              size="lg"
             />
             <span className="min-w-0 flex-1">
               <span className="font-mono text-xs">{color.hex}</span>

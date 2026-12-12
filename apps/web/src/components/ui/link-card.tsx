@@ -1,4 +1,5 @@
 import { cn } from '@genfeedai/helpers';
+import CardIcon from '@ui/card/icon/CardIcon';
 import type { ReactNode } from 'react';
 
 export interface LinkCardProps {
@@ -34,9 +35,11 @@ export function LinkCard({
       )}
     >
       {prominent ? (
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10">
-          <Icon className="size-5 text-primary" />
-        </div>
+        <CardIcon
+          tone="primary"
+          size="lg"
+          icon={<Icon className="size-5 text-primary" />}
+        />
       ) : (
         <Icon className="size-5 shrink-0 text-muted-foreground" />
       )}

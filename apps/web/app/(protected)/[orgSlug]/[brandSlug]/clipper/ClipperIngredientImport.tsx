@@ -7,9 +7,9 @@ import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-aut
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { logger } from '@services/core/logger.service';
+import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import Spinner from '@ui/primitives/spinner';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -141,12 +141,12 @@ export default function ClipperIngredientImport({
   }
 
   return (
-    <div
-      className="flex h-screen items-center justify-center"
-      role="status"
-      aria-label={t('creatingProject')}
-    >
-      <Spinner className="size-12 text-primary" />
-    </div>
+    <Loading
+      ariaLabel={t('creatingProject')}
+      className="h-screen"
+      layout="block"
+      size="2xl"
+      tone="primary"
+    />
   );
 }
