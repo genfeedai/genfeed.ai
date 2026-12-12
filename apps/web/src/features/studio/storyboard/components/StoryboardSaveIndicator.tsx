@@ -2,6 +2,7 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Check, CircleAlert, LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { StoryboardSaveIndicatorProps } from '@/features/studio/props/storyboard.props';
@@ -14,10 +15,11 @@ export default function StoryboardSaveIndicator({
   const translate = useTranslations('pages.studioStoryboard.save');
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
-      <span
-        role="status"
-        aria-live="polite"
-        className="flex items-center gap-1.5 text-muted-foreground"
+      <InlineMessage
+        as="span"
+        className="flex items-center gap-1.5"
+        size="xs"
+        tone="muted"
       >
         {status === 'saved' ? (
           <Check className="size-3.5" />
@@ -27,12 +29,17 @@ export default function StoryboardSaveIndicator({
           <LoaderCircle className="size-3.5" />
         ) : null}
         {translate(status)}
-      </span>
+      </InlineMessage>
       {status === 'failed' ? (
         <>
-          <span role="alert" className="break-words text-destructive">
+          <InlineMessage
+            as="span"
+            className="break-words"
+            size="xs"
+            tone="error"
+          >
             {error || translate('keptLocally')}
-          </span>
+          </InlineMessage>
           <Button
             label={translate('retry')}
             size={ButtonSize.SM}

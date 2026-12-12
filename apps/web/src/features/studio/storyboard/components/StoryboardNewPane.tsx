@@ -14,6 +14,7 @@ import { SHELL_ICON_CLASS } from '@ui/constants/shell-chrome.constant';
 import CreativeAppNewPane from '@ui/layout/creative-app-new-pane/CreativeAppNewPane';
 import CreativeAppPromptBar from '@ui/layout/creative-app-prompt-bar/CreativeAppPromptBar';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import PromptBarNotice from '@ui/prompt-bars/components/shell/PromptBarNotice';
 import PromptBarCompactSelect from '@ui/prompt-bars/components/toolbar/PromptBarCompactSelect';
 import PromptBarIconButton from '@ui/prompt-bars/components/toolbar/PromptBarIconButton';
@@ -406,15 +407,14 @@ export default function StoryboardNewPane() {
       />
       {mode !== 'video' &&
       brief.length >= maxBriefLength * COUNTER_THRESHOLD ? (
-        <p
-          className={
-            brief.length > maxBriefLength
-              ? 'mt-2 text-xs text-destructive'
-              : 'mt-2 text-xs text-muted-foreground'
-          }
+        <InlineMessage
+          className="mt-2"
+          role="none"
+          size="xs"
+          tone={brief.length > maxBriefLength ? 'error' : 'muted'}
         >
           {translate('characterCount', { count: brief.length })}
-        </p>
+        </InlineMessage>
       ) : null}
     </CreativeAppPromptBar>
   );
@@ -425,9 +425,9 @@ export default function StoryboardNewPane() {
       : translate('heroDescription');
   const guidance =
     mode === 'video' ? (
-      <p role="status" className="text-sm">
+      <InlineMessage>
         {video?.title || translate('chooseOwnedVideo')}
-      </p>
+      </InlineMessage>
     ) : isLongForm || isSlideshow ? (
       <StoryboardPitchCards
         isDisabled={isCreating}

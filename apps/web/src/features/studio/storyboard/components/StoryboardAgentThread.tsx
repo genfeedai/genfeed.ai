@@ -3,6 +3,7 @@
 import { AgentChatSuggestionsBar } from '@genfeedai/agent/components/AgentChatSuggestionsBar';
 import type { SuggestedAction } from '@genfeedai/agent/models/agent-suggested-action.model';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type {
@@ -100,14 +101,11 @@ export default function StoryboardAgentThread({
             <p className="ml-auto max-w-[85%] rounded-2xl bg-muted px-3.5 py-2 text-sm text-foreground">
               {request.text}
             </p>
-            <p
-              className={
-                request.state === 'failed'
-                  ? 'max-w-[92%] text-sm text-destructive'
-                  : 'max-w-[92%] text-sm text-foreground'
-              }
+            <InlineMessage
+              className="max-w-[92%]"
               data-state={request.state}
               role="status"
+              tone={request.state === 'failed' ? 'error' : 'default'}
             >
               {request.state === 'working'
                 ? translate('working')
@@ -116,7 +114,7 @@ export default function StoryboardAgentThread({
                   : request.kind === 'brief'
                     ? translate('briefDone')
                     : translate('changeDone')}
-            </p>
+            </InlineMessage>
           </div>
         ))}
       </div>

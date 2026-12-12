@@ -1,6 +1,7 @@
 'use client';
 
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import type { StoryboardPreviewPanelProps } from '@/features/studio/props/storyboard.props';
 import StoryboardAnimatic from '@/features/studio/storyboard/components/StoryboardAnimatic';
@@ -32,9 +33,9 @@ export default function StoryboardPreviewPanel({
         <StoryboardAnimatic scope={animatic.scope} shots={animatic.shots} />
       ) : null}
       {finalVideo ? null : (
-        <p role="status" className="text-xs text-muted-foreground">
+        <InlineMessage size="xs" tone="muted">
           {animatic ? translate('finalPending') : translate('noAnimatic')}
-        </p>
+        </InlineMessage>
       )}
     </div>
   );
