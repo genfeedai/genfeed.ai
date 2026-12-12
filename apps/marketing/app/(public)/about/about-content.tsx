@@ -10,6 +10,7 @@ import {
   DefinitionList,
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import FaqGrid from '@web-components/content/FaqGrid';
 import {
@@ -367,11 +368,22 @@ export default function AboutContent() {
                 {FOUNDED_YEAR} and builds it remotely and in public, working
                 with AI agents across code and content.
               </Text>
-              <Text as="p" className="mt-4" color="muted" size="sm">
-                <ExternalLink href={FOUNDER.x}>X</ExternalLink> ·{' '}
-                <ExternalLink href={FOUNDER.linkedin}>LinkedIn</ExternalLink> ·{' '}
-                <ExternalLink href={FOUNDER.github}>GitHub</ExternalLink>
-              </Text>
+              <MetaLine
+                as="p"
+                className="mt-4"
+                size="sm"
+                items={[
+                  <ExternalLink href={FOUNDER.x} key="x">
+                    X
+                  </ExternalLink>,
+                  <ExternalLink href={FOUNDER.linkedin} key="linkedin">
+                    LinkedIn
+                  </ExternalLink>,
+                  <ExternalLink href={FOUNDER.github} key="github">
+                    GitHub
+                  </ExternalLink>,
+                ]}
+              />
             </NeuralGridItem>
 
             <NeuralGridItem title="Why Genfeed exists" padding="lg">

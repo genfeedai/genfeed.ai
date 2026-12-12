@@ -2,6 +2,7 @@
 
 import { CardVariant } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
+import { Text } from '@ui/typography/text';
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 import AuthFormLayout from '@/components/layouts/auth/AuthFormLayout';
@@ -43,9 +44,9 @@ export function OAuthClientCard({
         )}
       </div>
       <div className="min-w-0">
-        <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text as="p" variant="eyebrow">
           {label}
-        </p>
+        </Text>
         <h2 className="truncate text-base font-semibold">{name}</h2>
         <p className="truncate text-xs text-muted-foreground">{detail}</p>
       </div>

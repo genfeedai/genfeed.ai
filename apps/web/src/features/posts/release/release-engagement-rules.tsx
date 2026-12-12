@@ -28,6 +28,7 @@ import {
 } from '@ui/primitives/select';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { Switch } from '@ui/primitives/switch';
+import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useCallback, useState } from 'react';
@@ -227,22 +228,25 @@ export default function ReleaseEngagementRules({
               {translate('engagement.triggerHistory')}
             </p>
             {rule.triggeredAt ? (
-              <p>
-                {formatInstant(rule.triggeredAt)} · {formatSnapshot(rule)}
-                {rule.resultingReleaseId ? (
-                  <>
-                    {' · '}
+              <MetaLine
+                as="p"
+                isInline
+                items={[
+                  formatInstant(rule.triggeredAt),
+                  formatSnapshot(rule),
+                  rule.resultingReleaseId ? (
                     <Link
                       className="text-foreground underline"
+                      key="release"
                       href={href(
                         `${APP_ROUTES.PUBLISHING.CALENDAR}?release=${encodeURIComponent(rule.resultingReleaseId)}`,
                       )}
                     >
                       {rule.resultingReleaseId}
                     </Link>
-                  </>
-                ) : null}
-              </p>
+                  ) : null,
+                ]}
+              />
             ) : (
               <p>{translate('engagement.notTriggered')}</p>
             )}

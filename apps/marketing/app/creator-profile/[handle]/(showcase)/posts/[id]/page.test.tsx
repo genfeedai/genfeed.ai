@@ -1,6 +1,7 @@
 import type { Post } from '@models/content/post.model';
 import type { Brand } from '@models/organization/brand.model';
 import { render, screen, within } from '@testing-library/react';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getCreatorPost = vi.hoisted(() => vi.fn());
@@ -119,7 +120,7 @@ describe('CreatorPostPage', () => {
       postUrl: 'https://dev.to/x/a-title',
     } as Partial<Post>);
 
-    expect(screen.getByText('Post · DEV')).toBeTruthy();
+    expect(screen.getByText(metaLineText('Post · DEV'))).toBeTruthy();
     expect(
       screen.getByRole('link', { name: /view on dev/i }).getAttribute('href'),
     ).toBe('https://dev.to/x/a-title');

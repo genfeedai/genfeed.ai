@@ -9,6 +9,7 @@ import type { TableAction, TableColumn } from '@props/ui/display/table.props';
 import Table from '@ui/display/table/Table';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -70,11 +71,13 @@ export default function AnalyticsWinnersTable({
             <span className="font-medium line-clamp-1">
               {winner.label || winner.description || translate('untitled')}
             </span>
-            <span className="text-xs text-foreground/60">
-              {winner.brandName
-                ? `${winner.brandName} · ${winner.platform}`
-                : winner.platform}
-            </span>
+            <MetaLine
+              items={[
+                ...(winner.brandName
+                  ? [winner.brandName, winner.platform]
+                  : [winner.platform]),
+              ]}
+            />
           </div>
         ),
       },

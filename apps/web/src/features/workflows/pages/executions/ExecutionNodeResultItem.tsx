@@ -8,6 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import DateText from '@ui/time/DateText';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { getStatusBorderColor } from '@/features/workflows/utils/status-helpers';
@@ -80,29 +81,55 @@ export default function ExecutionNodeResultItem({
         <div className="border-t border-border bg-background/50 px-4 py-3">
           {accounting && (
             <div className="mb-3 space-y-1 text-sm">
-              <div>
-                {translate('accounting.model')}{' '}
-                {accounting.model ?? translate('accounting.unavailable')} ·{' '}
-                {translate('accounting.provider')}{' '}
-                {accounting.provider ?? translate('accounting.unavailable')}
-              </div>
-              <div>
-                {translate('accounting.estimatedcredits')}{' '}
-                {accounting.estimatedCredits ??
-                  translate('accounting.unavailable')}{' '}
-                · {translate('accounting.actualcredits')}{' '}
-                {accounting.actualCredits ??
-                  translate('accounting.unavailable')}{' '}
-                · {translate('accounting.variance')}{' '}
-                {accounting.varianceCredits ??
-                  translate('accounting.unavailable')}
-              </div>
-              <div>
-                {translate('accounting.refundedcredits')}{' '}
-                {accounting.refundedCredits} ·{' '}
-                {translate('accounting.reservedcredits')}{' '}
-                {accounting.reservedCredits}
-              </div>
+              <MetaLine
+                as="div"
+                isInline
+                items={[
+                  <>
+                    {translate('accounting.model')}{' '}
+                    {accounting.model ?? translate('accounting.unavailable')}
+                  </>,
+                  <>
+                    {translate('accounting.provider')}{' '}
+                    {accounting.provider ?? translate('accounting.unavailable')}
+                  </>,
+                ]}
+              />
+              <MetaLine
+                as="div"
+                isInline
+                items={[
+                  <>
+                    {translate('accounting.estimatedcredits')}{' '}
+                    {accounting.estimatedCredits ??
+                      translate('accounting.unavailable')}
+                  </>,
+                  <>
+                    {translate('accounting.actualcredits')}{' '}
+                    {accounting.actualCredits ??
+                      translate('accounting.unavailable')}
+                  </>,
+                  <>
+                    {translate('accounting.variance')}{' '}
+                    {accounting.varianceCredits ??
+                      translate('accounting.unavailable')}
+                  </>,
+                ]}
+              />
+              <MetaLine
+                as="div"
+                isInline
+                items={[
+                  <>
+                    {translate('accounting.refundedcredits')}{' '}
+                    {accounting.refundedCredits}
+                  </>,
+                  <>
+                    {translate('accounting.reservedcredits')}{' '}
+                    {accounting.reservedCredits}
+                  </>,
+                ]}
+              />
               <div>
                 {translate('accounting.providercostUSD')}{' '}
                 {accounting.actualProviderCostMicros === null
@@ -121,11 +148,13 @@ export default function ExecutionNodeResultItem({
                 {translate('accounting.accounting')} {accounting.state}
               </div>
               {accounting.unresolvedReasons.length > 0 && (
-                <div>
-                  {accounting.unresolvedReasons
-                    .map((reason) => reason.replaceAll('_', ' '))
-                    .join(' · ')}
-                </div>
+                <MetaLine
+                  as="div"
+                  isInline
+                  items={accounting.unresolvedReasons.map((reason) =>
+                    reason.replaceAll('_', ' '),
+                  )}
+                />
               )}
             </div>
           )}

@@ -2,6 +2,7 @@ import { useAuth } from '@genfeedai/auth-client/react';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
+import { MetaLine } from '@ui/typography/meta-line';
 import Image from 'next/image';
 import { useEffect } from 'react';
 import LoginPage from '~components/pages/LoginPage';
@@ -116,9 +117,18 @@ function PopupContent() {
 
         <div className="flex flex-col items-center gap-4 py-8">
           <p className="text-sm text-muted-foreground text-center">
-            {workspace.status === 'ready'
-              ? `${workspace.snapshot.organizationLabel} · ${workspace.snapshot.brands.find((brand) => brand.id === workspace.snapshot.brandId)?.label ?? 'Select a brand'} · ${workspace.snapshot.userId}`
-              : ''}
+            {workspace.status === 'ready' ? (
+              <MetaLine
+                isInline
+                items={[
+                  workspace.snapshot.organizationLabel,
+                  workspace.snapshot.brands.find(
+                    (brand) => brand.id === workspace.snapshot.brandId,
+                  )?.label ?? 'Select a brand',
+                  workspace.snapshot.userId,
+                ]}
+              />
+            ) : null}
             Open the side panel to chat with your AI content assistant.
           </p>
           <Button

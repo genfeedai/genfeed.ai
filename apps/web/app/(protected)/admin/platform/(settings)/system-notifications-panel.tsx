@@ -33,6 +33,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Switch } from '@ui/primitives/switch';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Ellipsis } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -480,10 +481,13 @@ export default function SystemNotificationsPanel() {
                           )?.label ?? t('removedDestination'))
                     }`}
                     meta={
-                      <span>
-                        {delivery.occurredAt} ·{' '}
-                        {t('attempts', { count: delivery.attempts })}
-                      </span>
+                      <MetaLine
+                        isInline
+                        items={[
+                          delivery.occurredAt,
+                          t('attempts', { count: delivery.attempts }),
+                        ]}
+                      />
                     }
                     trailing={
                       <div className="flex items-center gap-2">

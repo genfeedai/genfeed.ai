@@ -209,7 +209,7 @@ describe('mounted saved receipt customer read flow', () => {
   it('lists, selects, explicitly loads history, pins a revision and reveals through the actual shared inspector/client', async () => {
     const view = render(<GenerationReceiptsContent />);
     const row = await screen.findByRole('link', {
-      name: /Text draft · receipt$/,
+      name: /Text draft receipt$/,
     });
     expect(row).toHaveAttribute(
       'href',
@@ -340,7 +340,7 @@ describe('mounted saved receipt customer read flow', () => {
     render(<GenerationReceiptsContent />);
 
     const row = await screen.findByRole('link', {
-      name: /^Image · image-receipt$/,
+      name: /^Image image-receipt$/,
     });
     expect(row).toHaveAttribute(
       'href',
@@ -352,7 +352,7 @@ describe('mounted saved receipt customer read flow', () => {
     expect(item).toHaveTextContent('Model: replicate/flux');
     expect(item).toHaveTextContent('4 credits');
     // The text draft beside it keeps its own pending state and cost.
-    const text = screen.getByRole('link', { name: /^Text draft · receipt$/ });
+    const text = screen.getByRole('link', { name: /^Text draft receipt$/ });
     expect(text.closest('li')).toHaveTextContent('Pending');
     expect(text.closest('li')).toHaveTextContent('Cost pending');
     // Only the media receipt asks for its Library output.
@@ -449,9 +449,9 @@ describe('mounted saved receipt customer read flow', () => {
       },
     );
     const view = render(<GenerationReceiptsContent />);
-    await screen.findByRole('link', { name: /Text draft · receipt$/ });
+    await screen.findByRole('link', { name: /Text draft receipt$/ });
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
-    await screen.findByRole('link', { name: /Text draft · second$/ });
+    await screen.findByRole('link', { name: /Text draft second$/ });
     expect(http.get).toHaveBeenCalledWith('brand/generation-receipts', {
       params: { limit: 10, cursor: 'next' },
       signal: expect.any(AbortSignal),
@@ -523,7 +523,7 @@ describe('mounted saved receipt customer read flow', () => {
     );
     await waitFor(() =>
       expect(
-        screen.queryByRole('link', { name: /Text draft · receipt$/ }),
+        screen.queryByRole('link', { name: /Text draft receipt$/ }),
       ).toBeNull(),
     );
   });
@@ -588,7 +588,7 @@ describe('mounted saved receipt customer read flow', () => {
     if (kind === 'history')
       mocks.query = new URLSearchParams('receiptId=receipt&revision=1');
     const view = render(<GenerationReceiptsContent />);
-    await screen.findByRole('link', { name: /Text draft · receipt$/ });
+    await screen.findByRole('link', { name: /Text draft receipt$/ });
     if (kind === 'history') {
       await screen.findByRole('button', {
         name: 'Show saved prompt · original',
@@ -597,7 +597,7 @@ describe('mounted saved receipt customer read flow', () => {
         screen.getByRole('button', { name: 'Show revision history' }),
       );
       await screen.findByRole('link', {
-        name: new RegExp(`Receipt revision ${firstRevision} ·`),
+        name: new RegExp(`Receipt revision ${firstRevision}\\b`),
       });
     }
     return view;
@@ -612,8 +612,8 @@ describe('mounted saved receipt customer read flow', () => {
       await mountedPage(kind, firstRevision);
       const initialName =
         kind === 'history'
-          ? new RegExp(`Receipt revision ${firstRevision} ·`)
-          : /Text draft · receipt$/;
+          ? new RegExp(`Receipt revision ${firstRevision}\\b`)
+          : /Text draft receipt$/;
       http.get.mockRejectedValueOnce({
         isAxiosError: true,
         response: { status: 500 },
@@ -626,8 +626,8 @@ describe('mounted saved receipt customer read flow', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
       const secondName =
         kind === 'history'
-          ? new RegExp(`Receipt revision ${firstRevision + 1} ·`)
-          : /Text draft · second$/;
+          ? new RegExp(`Receipt revision ${firstRevision + 1}\\b`)
+          : /Text draft second$/;
       await screen.findByRole('link', { name: secondName });
       expect(screen.getAllByRole('link', { name: initialName })).toHaveLength(
         1,
@@ -678,9 +678,7 @@ describe('mounted saved receipt customer read flow', () => {
       expect(
         screen.getByRole('link', {
           name:
-            kind === 'history'
-              ? /Receipt revision 1 ·/
-              : /Text draft · receipt$/,
+            kind === 'history' ? /Receipt revision 1\b/ : /Text draft receipt$/,
         }),
       ).toBeVisible();
       expect(screen.getByRole('button', { name: 'Load more' })).toBeEnabled();
@@ -707,7 +705,7 @@ describe('mounted saved receipt customer read flow', () => {
         'Could not load saved generation details. Try again.',
       );
       expect(
-        screen.queryByRole('link', { name: /Text draft · receipt$/ }),
+        screen.queryByRole('link', { name: /Text draft receipt$/ }),
       ).toBeNull();
       expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
       list.unmount();
@@ -719,7 +717,7 @@ describe('mounted saved receipt customer read flow', () => {
         'Could not load saved generation details. Try again.',
       );
       expect(
-        screen.queryByRole('link', { name: /Receipt revision 0 ·/ }),
+        screen.queryByRole('link', { name: /Receipt revision 0\b/ }),
       ).toBeNull();
       expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
       expect(
@@ -737,7 +735,7 @@ describe('mounted saved receipt customer read flow', () => {
       'Could not load saved generation details. Try again.',
     );
     expect(
-      screen.queryByRole('link', { name: /Receipt revision 1 ·/ }),
+      screen.queryByRole('link', { name: /Receipt revision 1\b/ }),
     ).toBeNull();
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
@@ -791,18 +789,18 @@ describe('mounted saved receipt customer read flow', () => {
       // The next scope has its own successful page and cursor; the pending request cannot clear either.
       view.rerender(<GenerationReceiptsContent />);
       if (kind === 'list') {
-        await screen.findByRole('link', { name: /Text draft · new-scope$/ });
+        await screen.findByRole('link', { name: /Text draft new-scope$/ });
         expect(
-          screen.queryByRole('link', { name: /Text draft · receipt$/ }),
+          screen.queryByRole('link', { name: /Text draft receipt$/ }),
         ).toBeNull();
       } else {
         expect(
-          screen.queryByRole('link', { name: /Receipt revision 0 ·/ }),
+          screen.queryByRole('link', { name: /Receipt revision 0\b/ }),
         ).toBeNull();
         fireEvent.click(
           screen.getByRole('button', { name: 'Show revision history' }),
         );
-        await screen.findByRole('link', { name: /Receipt revision 3 ·/ });
+        await screen.findByRole('link', { name: /Receipt revision 3\b/ });
       }
       await act(async () => {
         reject({ isAuthError: true });
@@ -816,14 +814,14 @@ describe('mounted saved receipt customer read flow', () => {
         expect(screen.getByRole('button', { name: 'Load more' })).toBeEnabled();
         if (kind === 'history') {
           expect(
-            screen.queryByRole('link', { name: /Receipt revision 0 ·/ }),
+            screen.queryByRole('link', { name: /Receipt revision 0\b/ }),
           ).toBeNull();
           expect(
-            screen.getByRole('link', { name: /Receipt revision 3 ·/ }),
+            screen.getByRole('link', { name: /Receipt revision 3\b/ }),
           ).toBeVisible();
         } else
           expect(
-            screen.getByRole('link', { name: /Text draft · new-scope$/ }),
+            screen.getByRole('link', { name: /Text draft new-scope$/ }),
           ).toBeVisible();
       });
       fireEvent.click(screen.getByRole('button', { name: 'Load more' }));

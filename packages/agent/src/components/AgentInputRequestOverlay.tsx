@@ -23,6 +23,7 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Kbd } from '@ui/primitives/kbd';
 import { Textarea } from '@ui/primitives/textarea';
+import { Text } from '@ui/typography/text';
 import { Check, ChevronDown, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -546,6 +547,7 @@ export function AgentInputRequestOverlay({
                     aria-hidden="true"
                     className="shrink-0 text-muted-foreground/50"
                   >
+                    {/* ui-guard-allow:meta-line-separator -- the dot sits between two flex cells that truncate on their own */}
                     ·
                   </span>
                   <span className="min-w-0 flex-1 truncate text-xs text-foreground/80">
@@ -631,11 +633,11 @@ export function AgentInputRequestOverlay({
       >
         <div className="mb-3 flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="mb-1 text-2xs font-medium uppercase tracking-label text-muted-foreground">
+            <Text as="p" variant="eyebrow" className="mb-1">
               {translate(
                 activeQuestion.isMultiSelect ? 'chooseMultiple' : 'interaction',
               )}
-            </p>
+            </Text>
             <h3 className="text-sm font-semibold text-foreground">
               {activeQuestion.header}
             </h3>
@@ -655,9 +657,9 @@ export function AgentInputRequestOverlay({
 
         {hasInlineFreeTextField ? (
           <div className="mt-3">
-            <p className="mb-1 text-2xs font-medium uppercase tracking-label text-muted-foreground">
+            <Text as="p" variant="eyebrow" className="mb-1">
               {translate('other')}
-            </p>
+            </Text>
             <Textarea
               disabled={isSubmitting}
               aria-label={translate('other')}

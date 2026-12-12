@@ -54,7 +54,7 @@ interface RowSidebarItem {
   href?: string;
   /** Leading mark, e.g. a platform icon. */
   icon?: ReactNode;
-  meta?: string;
+  meta?: ReactNode;
   title: string;
 }
 

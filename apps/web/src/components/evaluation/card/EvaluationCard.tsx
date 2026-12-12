@@ -16,6 +16,7 @@ import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
 import Spinner from '@ui/primitives/spinner';
 import DateText from '@ui/time/DateText';
+import { Text } from '@ui/typography/text';
 import { ArrowUp, ChevronDown, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -109,9 +110,9 @@ function ScoreSection({
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between">
-        <h4 className="text-xs font-medium text-foreground/70 uppercase tracking-label">
+        <Text as="h4" variant="eyebrow" size="xs">
           {title}
-        </h4>
+        </Text>
         {overallScore !== undefined && (
           <span
             className={cn(
@@ -533,9 +534,9 @@ function EvaluationCardContent({
           variant={ButtonVariant.UNSTYLED}
           className="flex items-center justify-between w-full text-left"
         >
-          <h4 className="text-xs font-medium text-foreground/70 uppercase tracking-label">
+          <Text as="h4" variant="eyebrow" size="xs">
             Category Scores
-          </h4>
+          </Text>
           <ChevronDown
             className={cn(
               'size-4 text-foreground/50 transition-transform',
@@ -577,9 +578,9 @@ function EvaluationCardContent({
           variant={ButtonVariant.UNSTYLED}
           className="flex items-center justify-between w-full text-left"
         >
-          <h4 className="text-xs font-medium text-foreground/70 uppercase tracking-label">
+          <Text as="h4" variant="eyebrow" size="xs">
             Strengths & Weaknesses
-          </h4>
+          </Text>
           <ChevronDown
             className={cn(
               'size-4 text-foreground/50 transition-transform',
@@ -636,9 +637,9 @@ function EvaluationCardContent({
             variant={ButtonVariant.UNSTYLED}
             className="flex items-center justify-between w-full text-left"
           >
-            <h4 className="text-xs font-medium text-foreground/70 uppercase tracking-label">
+            <Text as="h4" variant="eyebrow" size="xs">
               AI Suggestions
-            </h4>
+            </Text>
             <ChevronDown
               className={cn(
                 'size-4 text-foreground/50 transition-transform',

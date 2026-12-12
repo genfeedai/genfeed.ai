@@ -16,9 +16,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@ui/primitives/popover';
+import { Text } from '@ui/typography/text';
 import { ChevronDown, Link } from 'lucide-react';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
-
 import { AgentErrorMessage } from './AgentErrorMessage';
 
 interface AgentOAuthConnectMenuProps {
@@ -138,9 +138,9 @@ export function AgentOAuthConnectMenu({
         className="w-[20rem] rounded-md p-2"
       >
         <div className="px-2.5 py-2">
-          <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Connect a channel
-          </p>
+          </Text>
           <p className="mt-1 text-xs text-foreground/60">
             Add a publishing destination without leaving your current work.
           </p>
@@ -153,9 +153,9 @@ export function AgentOAuthConnectMenu({
         <div className="max-h-72 space-y-3 overflow-y-auto px-1 pb-1">
           {groups.map((group) => (
             <div key={group.id} className="space-y-1">
-              <p className="px-2 text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+              <Text as="p" variant="eyebrow" className="px-2">
                 {group.label}
-              </p>
+              </Text>
               <div className="grid grid-cols-2 gap-1">
                 {group.platforms.map((item) => {
                   const connectKey = item.connectId ?? item.platform;

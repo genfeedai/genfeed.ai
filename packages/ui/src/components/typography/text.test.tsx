@@ -165,11 +165,28 @@ describe('Text', () => {
         'font-medium',
         'uppercase',
         'tracking-label',
-        'text-gray-800',
+        'text-muted-foreground',
       );
       expect(text).not.toHaveClass('text-base');
       expect(text).not.toHaveClass('text-foreground');
       expect(text).not.toHaveClass('font-normal');
+    });
+
+    it.each([
+      ['primary', 'text-primary'],
+      ['gray-800', 'text-gray-800'],
+      ['inherit', 'text-inherit'],
+      ['success', 'text-success'],
+      ['warning', 'text-warning'],
+    ] as const)('eyebrow takes the %s tone', (color, className) => {
+      render(
+        <Text color={color} variant="eyebrow">
+          Toned
+        </Text>,
+      );
+      const text = screen.getByText('Toned');
+      expect(text).toHaveClass(className, 'uppercase', 'text-2xs');
+      expect(text).not.toHaveClass('text-muted-foreground');
     });
 
     it('lede renders a paragraph with the reading scale', () => {
@@ -209,7 +226,6 @@ describe('Text', () => {
         'uppercase',
         'tracking-label',
       );
-      expect(text).not.toHaveClass('text-gray-800');
       expect(text).not.toHaveClass('text-2xs');
       expect(text).not.toHaveClass('font-medium');
     });

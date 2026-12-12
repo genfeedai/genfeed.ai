@@ -35,6 +35,7 @@ import { Input } from '@ui/primitives/input';
 import { InputGroup } from '@ui/primitives/input-group';
 import Spinner from '@ui/primitives/spinner';
 import { Stepper } from '@ui/primitives/stepper';
+import { MetaLine } from '@ui/typography/meta-line';
 import {
   SHELL_CHROME_FOCUS_CLASS,
   TOPBAR_ICON_BUTTON_CLASS,
@@ -283,13 +284,20 @@ export default function FirstDraftsOnboarding() {
         ) : (
           <nav aria-label={t('progress')} className="min-w-0">
             {stepLabel && (
-              <p className="truncate text-center text-xs text-muted-foreground md:hidden">
-                {t('stepOf', {
-                  current: state.stepIndex + 1,
-                  total: labels.length,
-                })}{' '}
-                · <span className="text-foreground">{stepLabel}</span>
-              </p>
+              <MetaLine
+                as="p"
+                className="text-center md:hidden"
+                isTruncated
+                items={[
+                  t('stepOf', {
+                    current: state.stepIndex + 1,
+                    total: labels.length,
+                  }),
+                  <span className="text-foreground" key="step">
+                    {stepLabel}
+                  </span>,
+                ]}
+              />
             )}
             <div className="hidden md:block">
               <Stepper

@@ -3,6 +3,7 @@
 import { ButtonVariant, DesktopOs } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { NeuralGridItem } from '@web-components/content/NeuralGrid';
 import { Apple } from 'lucide-react';
@@ -101,7 +102,10 @@ export default function DesktopMacDownloadCard({
         <Button asChild variant={ButtonVariant.SECONDARY}>
           {/* Direct release-asset link: one hop, real filename. */}
           <a href={downloadUrl}>
-            Download .dmg{fileSize ? ` · ${fileSize}` : ''}
+            <MetaLine
+              isInline
+              items={['Download .dmg', fileSize ? fileSize : null]}
+            />
           </a>
         </Button>
       </div>

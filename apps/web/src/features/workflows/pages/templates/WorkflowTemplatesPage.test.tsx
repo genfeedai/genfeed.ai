@@ -2,6 +2,7 @@ import {
   ContextSidebarOutlet,
   ContextSidebarProvider,
 } from '@contexts/ui/context-sidebar-context';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import '@testing-library/jest-dom/vitest';
 import { selectFilterOption } from '@app-tests/filter-menu.helpers';
 import { translateFromCatalog } from '@app-tests/next-intl.stub';
@@ -1029,7 +1030,7 @@ describe('WorkflowTemplatesPage', () => {
         .find((row) => within(row).queryByText('Social blast')) as HTMLElement;
     expect(
       within(socialRow()).getByText(
-        'Available · Social Media · Weekdays at 9:00 AM',
+        metaLineText('Available · Social Media · Weekdays at 9:00 AM'),
       ),
     ).toBeInTheDocument();
 
@@ -1051,7 +1052,7 @@ describe('WorkflowTemplatesPage', () => {
     ).toEqual(['Contenu', 'Réseaux sociaux']);
     expect(
       within(socialRow()).getByText(
-        'Available · Réseaux sociaux · En semaine à 9 h',
+        metaLineText('Available · Réseaux sociaux · En semaine à 9 h'),
       ),
     ).toBeInTheDocument();
 

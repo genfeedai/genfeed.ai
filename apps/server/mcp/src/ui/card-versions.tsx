@@ -22,6 +22,7 @@ import {
 import { Progress } from '@ui/primitives/progress';
 import { Toggle } from '@ui/primitives/toggle';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { useCallback, useState } from 'react';
 
@@ -204,11 +205,17 @@ export function VersionsReview({
                 pressed={version === selected}
                 onPressedChange={() => setSelectedIndex(index)}
               >
-                {current.isPending
-                  ? `${version.title} · Generating`
-                  : FAILED_STATUSES.includes(current.status.toLowerCase())
-                    ? `${version.title} · Failed`
-                    : version.title}
+                <MetaLine
+                  isInline
+                  items={[
+                    version.title,
+                    current.isPending
+                      ? 'Generating'
+                      : FAILED_STATUSES.includes(current.status.toLowerCase())
+                        ? 'Failed'
+                        : null,
+                  ]}
+                />
               </Toggle>
             );
           })}

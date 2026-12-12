@@ -31,13 +31,7 @@ export default function AgentClientSetup({
     >
       <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
         <div>
-          <Text
-            as="p"
-            className="mb-4 uppercase tracking-label"
-            color="muted"
-            size="xs"
-            weight="semibold"
-          >
+          <Text as="p" variant="eyebrow" size="xs" className="mb-4">
             01 / {installation.method}
           </Text>
           <Heading as="h2" className="tracking-tight sm:text-4xl" size="3xl">

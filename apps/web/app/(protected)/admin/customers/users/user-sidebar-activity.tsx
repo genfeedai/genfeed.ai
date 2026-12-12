@@ -9,6 +9,7 @@ import { logger } from '@services/core/logger.service';
 import RowSidebarBreakdown from '@ui/display/row-sidebar/RowSidebarBreakdown';
 import RowSidebarItemList from '@ui/display/row-sidebar/RowSidebarItemList';
 import RowSidebarSection from '@ui/display/row-sidebar/RowSidebarSection';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { getActivityDescription } from '@/features/activities/activities-list.utils';
@@ -51,13 +52,15 @@ export default function UserSidebarActivity({
     () =>
       activities.slice(0, RECENT_ACTIVITIES_SHOWN).map((activity) => ({
         id: activity.id,
-        meta:
-          [
-            activity.organizationLabel,
-            activity.createdAt ? getRelativeTime(activity.createdAt) : '',
-          ]
-            .filter(Boolean)
-            .join(' · ') || undefined,
+        meta: (
+          <MetaLine
+            isInline
+            items={[
+              activity.organizationLabel,
+              activity.createdAt ? getRelativeTime(activity.createdAt) : '',
+            ]}
+          />
+        ),
         title: getActivityDescription(activity),
       })),
     [activities],

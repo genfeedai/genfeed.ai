@@ -20,6 +20,7 @@ import { Button } from '@ui/primitives/button';
 import { Label } from '@ui/primitives/label';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Textarea } from '@ui/primitives/textarea';
+import { MetaLine } from '@ui/typography/meta-line';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import Image from 'next/image';
 import { useMemo, useState, useSyncExternalStore } from 'react';
@@ -175,13 +176,22 @@ function Offer({ data, token, locale }: OrderProps) {
       <fieldset>
         <legend className="text-xl font-semibold">{t('extras')}</legend>
         {!paid && extraPeople > 0 && (
-          <p className="my-3">
-            {extraPeople} × {t('extraPerson')} ·{' '}
-            {formatPrice(
-              CHRISTMAS_FILM.addons.extraPerson[currency] * extraPeople,
-              locale,
-            )}
-          </p>
+          <MetaLine
+            as="p"
+            className="my-3"
+            isInline
+            items={[
+              <>
+                {extraPeople}
+                {' × '}
+                {t('extraPerson')}
+              </>,
+              formatPrice(
+                CHRISTMAS_FILM.addons.extraPerson[currency] * extraPeople,
+                locale,
+              ),
+            ]}
+          />
         )}
         <OptionTileGroup<FilmAddon>
           ariaLabel={t('extras')}
@@ -211,8 +221,13 @@ function Offer({ data, token, locale }: OrderProps) {
         disabled={busy || !total}
         onClick={pay}
       >
-        {busy ? t('busy') : t(paid ? 'more' : 'buy')} ·{' '}
-        {formatPrice(total, locale)}
+        <MetaLine
+          isInline
+          items={[
+            busy ? t('busy') : t(paid ? 'more' : 'buy'),
+            formatPrice(total, locale),
+          ]}
+        />
       </Button>
       <p className="text-sm text-foreground/70">{t('guarantee')}</p>
     </Card>
@@ -252,9 +267,14 @@ function Review({
     <section className="space-y-5">
       <h2 className="text-2xl font-semibold">{t('review')}</h2>
       {data.reviewUntil && (
-        <p>
-          {t('until')} · {new Date(data.reviewUntil).toLocaleString(locale)}
-        </p>
+        <MetaLine
+          as="p"
+          isInline
+          items={[
+            t('until'),
+            new Date(data.reviewUntil).toLocaleString(locale),
+          ]}
+        />
       )}
       {data.scenes?.map((s, i) => (
         <div
@@ -290,7 +310,10 @@ function Review({
               disabled={busy || data.regenerations >= 3}
               onClick={() => submit(i)}
             >
-              {t('redo')} · {3 - data.regenerations}/3
+              <MetaLine
+                isInline
+                items={[t('redo'), <>{3 - data.regenerations}/3</>]}
+              />
             </Button>
           </div>
         </div>

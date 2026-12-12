@@ -1,5 +1,6 @@
 import { EmptyState } from '@ui/primitives/empty-state';
 import Spinner from '@ui/primitives/spinner';
+import { Text } from '@ui/typography/text';
 import { type ReactElement, useEffect, useState } from 'react';
 import { ThreadItem } from '~components/history/ThreadItem';
 import type { Thread } from '~models/chat.model';
@@ -74,9 +75,7 @@ export function ThreadList({ onOpenThread }: ThreadListProps): ReactElement {
         {grouped.map(({ label, items }) => (
           <div key={label}>
             <div className="sticky top-0 bg-background px-4 py-1.5">
-              <span className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
-                {label}
-              </span>
+              <Text variant="eyebrow">{label}</Text>
             </div>
             {items.map((conv) => (
               <ThreadItem

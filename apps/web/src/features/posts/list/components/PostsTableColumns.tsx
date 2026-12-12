@@ -20,6 +20,7 @@ import DropdownStatus from '@ui/dropdowns/status/DropdownStatus';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { MetaLine } from '@ui/typography/meta-line';
 import Image from 'next/image';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
 import ReleaseTargetStateBadge from '@/features/posts/shared/ReleaseTargetStateBadge';
@@ -130,23 +131,21 @@ export function buildPostsTableColumns({
               )}
             </div>
 
-            <div className="text-xs text-foreground/60 flex items-center gap-2 mt-1">
-              <span>{formatEnumLabel(post.category)}</span>
-              {getDimensions(ingredient) && (
-                <>
-                  <span>•</span>
-                  <span>{getDimensions(ingredient)}</span>
-                </>
-              )}
-              {isVideo && ingredient?.metadataDuration && (
-                <>
-                  <span>•</span>
-                  <span>
+            <MetaLine
+              as="div"
+              className="mt-1 flex items-center gap-2"
+              items={[
+                <span key="category">{formatEnumLabel(post.category)}</span>,
+                getDimensions(ingredient) ? (
+                  <span key="dimensions">{getDimensions(ingredient)}</span>
+                ) : null,
+                isVideo && ingredient?.metadataDuration ? (
+                  <span key="duration">
                     {formatMinutesSeconds(ingredient.metadataDuration)}
                   </span>
-                </>
-              )}
-            </div>
+                ) : null,
+              ]}
+            />
           </div>
         );
       },

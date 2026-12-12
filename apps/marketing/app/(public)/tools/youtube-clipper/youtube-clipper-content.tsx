@@ -17,6 +17,7 @@ import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import { Progress } from '@ui/primitives/progress';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import {
   WEBSITE_ANALYTICS_EVENTS,
@@ -71,8 +72,17 @@ function RecommendationCard({
     <article className="grid gap-4 bg-background p-5 shadow-border">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <Text className="text-xs font-semibold uppercase tracking-label text-muted-foreground">
-            Clip {index + 1} · {recommendation.clipType}
+          <Text variant="eyebrow" size="xs">
+            <MetaLine
+              isInline
+              items={[
+                <>
+                  {'Clip '}
+                  {index + 1}
+                </>,
+                recommendation.clipType,
+              ]}
+            />
           </Text>
           <Heading as="h3" className="mt-2" size="lg">
             {recommendation.title}

@@ -1,0 +1,33 @@
+{
+  "files": {
+    "apps/marketing/src/components/christmas/christmas-add-looks-dialog.tsx": {
+      "meta-line-separator": 1
+    },
+    "apps/web/src/components/modals/content/batch/ModalPostBatchIngredientPreview.tsx": {
+      "meta-line-join": 1
+    },
+    "apps/web/src/components/modals/ingredients/upload/UploadRequirements.tsx": {
+      "meta-line-join": 1
+    },
+    "apps/web/src/components/modals/models/ModelProviderContractDetails.tsx": {
+      "meta-line-join": 2,
+      "meta-line-separator": 1
+    },
+    "apps/web/src/components/workspace-shell/AgentThreadHandoffDialog.tsx": {
+      "meta-line-separator": 1
+    },
+    "apps/web/src/features/library/components/tags/library-tag-picker/LibraryTagManagerDialog.tsx": {
+      "meta-line-separator": 1
+    },
+    "apps/web/src/features/posts/release/release-detail-drawer.tsx": {
+      "meta-line-separator": 1
+    },
+    "apps/web/src/features/trends/following/FollowSourceModal.tsx": {
+      "meta-line-separator": 1
+    },
+    "apps/web/src/features/workflows/components/schedule/WorkflowScheduleDialog.tsx": {
+      "meta-line-separator": 3
+    }
+  },
+  "version": 1
+}

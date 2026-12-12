@@ -25,6 +25,7 @@ import KPISection from '@ui/kpi/kpi-section/KPISection';
 import { Alert, AlertActions, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ClipboardCheck, Library, ScanFace, TriangleAlert } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -235,14 +236,17 @@ export default function LibraryOverview({
                     <p className="truncate text-sm font-medium">
                       {item.metadataLabel || translate('untitled')}
                     </p>
-                    <p className="text-xs text-muted-foreground">
-                      {item.category} ·{' '}
-                      <time dateTime={String(item.createdAt)}>
-                        {new Date(item.createdAt).toLocaleDateString(locale, {
-                          timeZone: 'UTC',
-                        })}
-                      </time>
-                    </p>
+                    <MetaLine
+                      as="p"
+                      items={[
+                        item.category,
+                        <time dateTime={String(item.createdAt)} key="created">
+                          {new Date(item.createdAt).toLocaleDateString(locale, {
+                            timeZone: 'UTC',
+                          })}
+                        </time>,
+                      ]}
+                    />
                   </div>
                 </Card>
               </Link>

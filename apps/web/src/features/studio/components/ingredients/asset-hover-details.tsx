@@ -1,5 +1,7 @@
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import type { ReactNode } from 'react';
 
 interface AssetHoverDetailsProps {
@@ -23,7 +25,7 @@ export default function AssetHoverDetails({
   metadata,
   typeLabel,
 }: AssetHoverDetailsProps) {
-  const eyebrow = [typeLabel, metadata].filter(Boolean).join(' · ');
+  const hasEyebrow = Boolean(typeLabel || metadata);
 
   return (
     <div
@@ -34,12 +36,12 @@ export default function AssetHoverDetails({
       )}
       data-asset-hover-details
     >
-      {eyebrow || badge ? (
+      {hasEyebrow || badge ? (
         <div className="flex min-w-0 items-center gap-2">
-          {eyebrow ? (
-            <p className="truncate text-2xs font-medium uppercase tracking-label text-muted-foreground">
-              {eyebrow}
-            </p>
+          {hasEyebrow ? (
+            <Text as="p" variant="eyebrow" className="truncate">
+              <MetaLine isInline items={[typeLabel, metadata]} />
+            </Text>
           ) : null}
           {badge}
         </div>

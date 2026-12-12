@@ -21,6 +21,7 @@ import {
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { MetaLine } from '@ui/typography/meta-line';
 import {
   CircleAlert,
   CircleHelp,
@@ -129,12 +130,17 @@ function FailedIngredientRow({
             <SimpleTooltip label={label}>
               <span className="truncate text-sm font-medium">{label}</span>
             </SimpleTooltip>
-            <span className="text-xs text-muted-foreground">
-              {typeof source === 'object' ? t('reference') : t('savedRequest')}
-              {createdAt && !Number.isNaN(createdAt.getTime())
-                ? ` · ${formatter.dateTime(createdAt, { day: 'numeric', month: 'short' })}`
-                : ''}
-            </span>
+            <MetaLine
+              items={[
+                typeof source === 'object' ? t('reference') : t('savedRequest'),
+                createdAt && !Number.isNaN(createdAt.getTime())
+                  ? formatter.dateTime(createdAt, {
+                      day: 'numeric',
+                      month: 'short',
+                    })
+                  : null,
+              ]}
+            />
           </span>
         </Button>
       </div>
@@ -269,10 +275,18 @@ export default function FailedIngredientsRecovery({
                 )}
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">
-                    {t(`groups.${group}.title`)}{' '}
-                    <span className="font-normal text-muted-foreground">
-                      · {items.length}
-                    </span>
+                    <MetaLine
+                      isInline
+                      items={[
+                        t(`groups.${group}.title`),
+                        <span
+                          className="font-normal text-muted-foreground"
+                          key="count"
+                        >
+                          {items.length}
+                        </span>,
+                      ]}
+                    />
                   </span>
                   <span className="block text-xs font-normal text-muted-foreground">
                     {t(`groups.${group}.description`)}

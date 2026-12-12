@@ -10,6 +10,7 @@ import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
 import { Badge } from '@ui/primitives/badge';
 import { Checkbox } from '@ui/primitives/checkbox';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ArrowUpRight, ExternalLink, PanelRightOpen } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -173,12 +174,19 @@ export default function ReviewItemsTable({
                 }}
               >
                 <span className="line-clamp-1 text-xs text-muted-foreground">
-                  {[
-                    item.format ? String(item.format) : null,
-                    item.postId ? translateReview('detail.draftLinked') : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ') || translateReview('detail.postDraft')}
+                  <MetaLine
+                    isInline
+                    items={
+                      item.format || item.postId
+                        ? [
+                            item.format ? String(item.format) : null,
+                            item.postId
+                              ? translateReview('detail.draftLinked')
+                              : null,
+                          ]
+                        : [translateReview('detail.postDraft')]
+                    }
+                  />
                 </span>
               </ReviewPostHoverPreview>
             </span>

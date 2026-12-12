@@ -3,6 +3,7 @@ import type { AgentSocketConnectionState } from '@genfeedai/agent/stores/agent-c
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { Badge } from '@ui/primitives/badge';
+import { Text } from '@ui/typography/text';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useMemo } from 'react';
@@ -112,9 +113,9 @@ export function AgentRunsList({
           sections.map((section) =>
             section.items.length === 0 ? null : (
               <section key={section.label} className="mt-3">
-                <h3 className="px-1 pb-1 text-2xs font-medium uppercase tracking-label text-muted-foreground">
+                <Text as="h3" variant="eyebrow" className="px-1 pb-1">
                   {section.label}
-                </h3>
+                </Text>
                 <div className="space-y-0.5">
                   {section.items.map((run) => (
                     <RunRow

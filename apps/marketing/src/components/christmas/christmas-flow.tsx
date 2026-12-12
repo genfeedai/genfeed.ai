@@ -15,6 +15,7 @@ import {
 } from '@ui/primitives/dialog';
 import { Input } from '@ui/primitives/input';
 import Spinner from '@ui/primitives/spinner';
+import { MetaLine } from '@ui/typography/meta-line';
 import { WEBSITE_ANALYTICS_EVENTS } from '@website-src/analytics/analytics-events';
 import { countLabel, fillCopy } from '@website-src/i18n/copy/christmas';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
@@ -426,8 +427,13 @@ export function ChristmasFlowProvider({
                   onClick={() => setStep('checkout')}
                   size={ButtonSize.PUBLIC}
                 >
-                  {copy.looksStep.continue}
-                  {selected.length > 0 ? ` · ${price}` : ''}
+                  <MetaLine
+                    isInline
+                    items={[
+                      copy.looksStep.continue,
+                      selected.length > 0 ? price : null,
+                    ]}
+                  />
                 </Button>
               </DialogFooter>
             </>

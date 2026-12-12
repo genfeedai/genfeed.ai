@@ -5,6 +5,7 @@ import { Pre } from '@genfeedai/ui';
 import { summarizeAgentToolResult } from '@genfeedai/utils/agent/summarize-agent-tool-result';
 import type { StructuredProgressDebugPayload } from '@genfeedai/utils/progress/structured-progress-event.util';
 import { CopyButton } from '@ui/buttons/CopyButton';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import { useMemo } from 'react';
@@ -44,9 +45,9 @@ export function ToolCallDetailPanel({
       {error && <p className="text-destructive text-xs">{error}</p>}
       {resolvedParameters && Object.keys(resolvedParameters).length > 0 && (
         <div>
-          <span className="mb-0.5 block text-2xs font-semibold uppercase tracking-label text-muted-foreground/60">
+          <Text variant="eyebrow" className="mb-0.5 block">
             Parameters
-          </span>
+          </Text>
           <Pre variant="ghost" size="xs">
             {JSON.stringify(resolvedParameters, null, 2)}
           </Pre>
@@ -54,9 +55,9 @@ export function ToolCallDetailPanel({
       )}
       {readableResult && (
         <div>
-          <span className="mb-0.5 block text-2xs font-semibold uppercase tracking-label text-muted-foreground/60">
+          <Text variant="eyebrow" className="mb-0.5 block">
             Result
-          </span>
+          </Text>
           <Pre variant="ghost" size="xs">
             {readableResult}
           </Pre>
@@ -64,9 +65,9 @@ export function ToolCallDetailPanel({
       )}
       {rawOutput && (
         <div>
-          <span className="mb-0.5 block text-2xs font-semibold uppercase tracking-label text-muted-foreground/60">
+          <Text variant="eyebrow" className="mb-0.5 block">
             Debug Output
-          </span>
+          </Text>
           <Pre variant="ghost" size="xs">
             {rawOutput}
           </Pre>

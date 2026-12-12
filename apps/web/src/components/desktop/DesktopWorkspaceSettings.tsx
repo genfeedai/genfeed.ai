@@ -19,6 +19,8 @@ import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import { Folder, FolderOpen, FolderPlus, Trash2 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
@@ -237,9 +239,9 @@ export default function DesktopWorkspaceSettings() {
 
       {state.workspaces.length > 0 ? (
         <div>
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="h3" variant="eyebrow" size="xs" className="mb-2">
             {translate('recent')}
-          </h3>
+          </Text>
           <div className="overflow-hidden rounded-lg border border-border">
             {state.workspaces.map((entry) => (
               <ListRow
@@ -255,11 +257,10 @@ export default function DesktopWorkspaceSettings() {
                   />
                 }
                 meta={
-                  <>
-                    <span>{openedAt(entry)}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{libraryLabel(entry)}</span>
-                  </>
+                  <MetaLine
+                    isInline
+                    items={[openedAt(entry), libraryLabel(entry)]}
+                  />
                 }
                 title={entry.name}
                 trailing={

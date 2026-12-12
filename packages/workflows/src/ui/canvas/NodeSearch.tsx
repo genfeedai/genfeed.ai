@@ -14,6 +14,7 @@ import {
 import { EmptyState } from '@genfeedai/ui/primitives/empty-state';
 import FormSearchbar from '@genfeedai/ui/primitives/searchbar';
 import { SuggestionItem } from '@genfeedai/ui/primitives/suggestion-list';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useReactFlow } from '@xyflow/react';
 import { Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -180,10 +181,14 @@ export function NodeSearch() {
                         <div className="font-medium truncate text-sm">
                           {node.data.label}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
-                          {nodeDef?.label || node.type}
-                          {comment && ` · ${comment}`}
-                        </div>
+                        <MetaLine
+                          as="div"
+                          isTruncated
+                          items={[
+                            nodeDef?.label || node.type,
+                            comment ? comment : null,
+                          ]}
+                        />
                       </div>
                     </SuggestionItem>
                   );

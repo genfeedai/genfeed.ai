@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import NextImage from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -244,18 +245,19 @@ export default function StoryboardAnimatic({
           }}
         />
       ) : null}
-      <p
+      <MetaLine
+        as="p"
         role="status"
         aria-live="polite"
-        className="text-xs text-muted-foreground"
-      >
-        {current
-          ? translate('shotStatus', { ordinal: current.shot.ordinal })
-          : translate('noShots')}
-        {current
-          ? ` · ${formatStoryboardTimecode(current.start)}–${formatStoryboardTimecode(current.end)}`
-          : ''}
-      </p>
+        items={[
+          current
+            ? translate('shotStatus', { ordinal: current.shot.ordinal })
+            : translate('noShots'),
+          current
+            ? `${formatStoryboardTimecode(current.start)}–${formatStoryboardTimecode(current.end)}`
+            : null,
+        ]}
+      />
       <p className="whitespace-pre-wrap break-words text-sm">
         {current?.shot.dialogue || translate('noDialogue')}
       </p>

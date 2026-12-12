@@ -22,7 +22,7 @@ export default function SectionHeader({
   return (
     <div className={cn('mb-16 text-center', className)}>
       {eyebrow ? (
-        <Text as="p" className="mb-4" variant="eyebrow">
+        <Text as="p" className="mb-4" variant="eyebrow" color="gray-800">
           {eyebrow}
         </Text>
       ) : null}

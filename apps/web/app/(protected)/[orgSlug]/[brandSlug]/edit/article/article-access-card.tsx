@@ -68,9 +68,9 @@ export default function ArticleAccessCard({
   return (
     <Card gap={CardGap.LG}>
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold uppercase tracking-label text-foreground/60">
+        <Text as="h3" variant="eyebrow" size="sm">
           {translate('title')}
-        </h3>
+        </Text>
         <Text as="p" size="sm" color="muted">
           {isPaid ? translate('paidIntro') : translate('publicIntro')}
         </Text>

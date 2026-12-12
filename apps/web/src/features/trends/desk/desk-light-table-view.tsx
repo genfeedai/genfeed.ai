@@ -32,6 +32,8 @@ import {
 } from '@ui/styles/hover-reveal';
 import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
 import DateText from '@ui/time/DateText';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import { ExternalLink, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
@@ -188,13 +190,14 @@ function DeskLightCard({
               <span className="flex min-w-0 items-center gap-1.5 text-xs">
                 {author}
                 <span className="truncate font-medium">{handle}</span>
-                <span
+                <Text
+                  variant="eyebrow"
                   className={
-                    'ml-auto text-2xs font-semibold tracking-label text-white/70 uppercase' /* design-system-allow-content-color -- media overlay */
+                    'ml-auto text-white/70' /* design-system-allow-content-color -- media overlay */
                   }
                 >
                   {item.source}
-                </span>
+                </Text>
               </span>
             </span>
           </span>
@@ -225,33 +228,40 @@ function DeskLightCard({
         {isMediaTile ? (
           <p className="line-clamp-2 font-medium">{label}</p>
         ) : null}
-        <p className="text-xs text-muted-foreground">
-          {handle} · {reason}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {translateCard('published')}{' '}
-          <DateText
-            value={item.publishedAt}
-            emptyLabel={translateCard('dateUnavailable')}
-          />
-          {' · '}
-          {translateCard('observed')}{' '}
-          <DateText
-            value={item.observedAt}
-            emptyLabel={translateCard('timeUnavailable')}
-          />
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {Object.entries(item.metrics)
-            .flatMap(([unit, value]) =>
-              value === undefined
-                ? []
-                : [
-                    `${formatCompactNumber(value)} ${metricLabels[unit as keyof typeof metricLabels]}`,
-                  ],
-            )
-            .join(' · ') || translateCard('metricsUnavailable')}
-        </p>
+        <MetaLine as="p" items={[handle, reason]} />
+        <MetaLine
+          as="p"
+          items={[
+            <>
+              {translateCard('published')}{' '}
+              <DateText
+                value={item.publishedAt}
+                emptyLabel={translateCard('dateUnavailable')}
+              />
+            </>,
+            <>
+              {translateCard('observed')}{' '}
+              <DateText
+                value={item.observedAt}
+                emptyLabel={translateCard('timeUnavailable')}
+              />
+            </>,
+          ]}
+        />
+        <MetaLine
+          as="p"
+          items={
+            Object.keys(item.metrics).length
+              ? Object.entries(item.metrics).flatMap(([unit, value]) =>
+                  value === undefined
+                    ? []
+                    : [
+                        `${formatCompactNumber(value)} ${metricLabels[unit as keyof typeof metricLabels]}`,
+                      ],
+                )
+              : [translateCard('metricsUnavailable')]
+          }
+        />
       </div>
       <div
         className={cn(

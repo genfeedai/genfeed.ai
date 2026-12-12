@@ -11,6 +11,7 @@ import { getBenchmarkData } from '@public/benchmark/benchmark-loader';
 import { getPublicModels } from '@public/models/models-loader';
 import AiModelSelectorContent from '@public/tools/ai-model-selector/ai-model-selector-content';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import RelatedLinks from '@web-components/content/RelatedLinks';
 import { SiteFooter } from '@web-components/footers';
@@ -51,9 +52,12 @@ export default async function AiModelSelectorPage(): Promise<React.ReactElement>
           <span aria-current="page">AI model selector</span>
         </nav>
         <header className="mb-6 max-w-3xl">
-          <Text as="p" className="mb-3" color="muted" size="sm">
-            Free tool · No signup · Instant matches
-          </Text>
+          <MetaLine
+            as="p"
+            className="mb-3"
+            size="sm"
+            items={['Free tool', 'No signup', 'Instant matches']}
+          />
           <Heading as="h1" className="tracking-tight sm:text-5xl" size="3xl">
             Free AI model selector
           </Heading>

@@ -92,7 +92,12 @@ export default function ProductsHubContent() {
                       >
                         {product.tagline}
                       </Text>
-                      <Text as="p" className="mt-4" variant="eyebrow">
+                      <Text
+                        as="p"
+                        className="mt-4"
+                        variant="eyebrow"
+                        color="gray-800"
+                      >
                         {APP_PRODUCT_ACCESS_LABELS[product.access]}
                       </Text>
                       <Text

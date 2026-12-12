@@ -10,6 +10,7 @@ import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { Button } from '@ui/primitives/button';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { Text } from '@ui/typography/text';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo } from 'react';
@@ -103,9 +104,9 @@ export function OverviewTrendsPanel({
                 </span>
               </SimpleTooltip>
 
-              <span className="shrink-0 text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+              <Text variant="eyebrow" className="shrink-0">
                 {formatViralityScore(trend.viralityScore)}
-              </span>
+              </Text>
             </Card>
           ))}
         </div>

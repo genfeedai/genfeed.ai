@@ -20,6 +20,7 @@ import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
 import { Textarea } from '@ui/primitives/textarea';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import type { KeyboardEvent } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -279,9 +280,9 @@ export default function IngredientTabsInfo({
 
       {isImageLike && onUpdate ? (
         <div className="border-t border-border pt-5">
-          <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Avatar Actions
-          </p>
+          </Text>
           {actionDescription ? (
             <p className="mt-1 text-sm text-muted-foreground">
               {actionDescription}

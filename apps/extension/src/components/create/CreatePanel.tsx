@@ -6,6 +6,8 @@ import PromptEditorView from '@ui/components/prompt-editor/PromptEditorView';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Textarea } from '@ui/primitives/textarea';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import { type ReactElement, useMemo, useState } from 'react';
 import {
   extractGeneratedPreview,
@@ -162,9 +164,9 @@ function ExecutionContextSection({
   return (
     <section className="border border-border bg-card p-3">
       <div className="mb-2 flex items-center justify-between">
-        <p className="text-xs font-semibold uppercase tracking-label text-muted-foreground">
+        <Text as="p" variant="eyebrow" size="xs">
           Execution Context
-        </p>
+        </Text>
         <span className="text-2xs text-muted-foreground">
           {activeBrandLabel
             ? `Brand: ${activeBrandLabel}`
@@ -210,9 +212,9 @@ function WorkflowTemplatesSection({
 }): ReactElement {
   return (
     <section className="border border-border bg-card p-3">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-label text-muted-foreground">
+      <Text as="p" variant="eyebrow" size="xs" className="mb-2">
         Workflow Templates
-      </p>
+      </Text>
       <div className="grid grid-cols-2 gap-2">
         {TOOL_TEMPLATES.map((template) => (
           <Button
@@ -251,9 +253,9 @@ function GenerateSection({
 }): ReactElement {
   return (
     <section className="border border-border bg-card p-3">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-label text-muted-foreground">
+      <Text as="p" variant="eyebrow" size="xs" className="mb-2">
         1. Generate
-      </p>
+      </Text>
       <PromptBarComposer density="compact">
         <PromptEditorView
           ariaLabel="Generation prompt"
@@ -295,9 +297,9 @@ function PreviewSection({
 }): ReactElement {
   return (
     <section className="border border-border bg-card p-3">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-label text-muted-foreground">
+      <Text as="p" variant="eyebrow" size="xs" className="mb-2">
         2. Preview
-      </p>
+      </Text>
       <Textarea
         value={previewContent}
         onChange={(event) => onPreviewChange(event.target.value)}
@@ -334,9 +336,9 @@ function PostSection({
 }): ReactElement {
   return (
     <section className="border border-border bg-card p-3">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-label text-muted-foreground">
+      <Text as="p" variant="eyebrow" size="xs" className="mb-2">
         3. Post Draft
-      </p>
+      </Text>
 
       <Button
         type="button"
@@ -362,7 +364,10 @@ function PostSection({
               className="text-2xs"
             >
               <p className="font-medium text-foreground">
-                {result.platform || 'platform'} · {result.status}
+                <MetaLine
+                  isInline
+                  items={[result.platform || 'platform', result.status]}
+                />
               </p>
               {result.publishedUrl ? (
                 <a
@@ -392,9 +397,9 @@ function ChatTemplatesSection({
 }): ReactElement {
   return (
     <section>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-label text-muted-foreground">
+      <Text as="p" variant="eyebrow" size="xs" className="mb-2">
         Chat Templates
-      </p>
+      </Text>
       <div className="grid grid-cols-2 gap-2">
         {CHAT_TEMPLATES.map((template) => (
           <TemplateCard

@@ -1,5 +1,6 @@
 import { EMPTY_PAGE_TOTALS } from '@genfeedai/contracts/constants';
 import type { AutoPaginationProps } from '@props/ui/navigation/pagination.props';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import '@testing-library/jest-dom/vitest';
 import {
   createTestQueryClient,
@@ -488,7 +489,9 @@ describe('ContentPlansSection', () => {
 
     expect(screen.getByText('Grounded')).toBeVisible();
     expect(
-      screen.getByText('3 advertisers · 1 creator · patterns · own history'),
+      screen.getByText(
+        metaLineText('3 advertisers · 1 creator · patterns · own history'),
+      ),
     ).toBeVisible();
   });
 

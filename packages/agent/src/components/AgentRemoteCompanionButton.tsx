@@ -29,6 +29,7 @@ import {
   type OptionSelectOption,
 } from '@ui/primitives/option-select';
 import { StatusDot } from '@ui/primitives/status-dot';
+import { Text } from '@ui/typography/text';
 import { Check, Copy, KeyRound, Smartphone, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useMemo, useState } from 'react';
@@ -175,9 +176,9 @@ export function AgentRemoteCompanionButton({
             <div className="space-y-4">
               {status ? (
                 <div className="rounded-card border border-border bg-secondary/40 px-3 py-2">
-                  <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+                  <Text as="p" variant="eyebrow">
                     {translate('endpointLabel')}
-                  </p>
+                  </Text>
                   <p
                     className="mt-0.5 font-mono text-xs text-foreground"
                     data-testid="remote-companion-endpoint"
@@ -220,9 +221,9 @@ export function AgentRemoteCompanionButton({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+                      <Text as="p" variant="eyebrow">
                         {translate('oneTimeCode')}
-                      </p>
+                      </Text>
                       <p
                         className="mt-1 font-mono text-lg font-semibold tracking-label text-foreground"
                         data-testid="remote-companion-pairing-code"
@@ -258,9 +259,9 @@ export function AgentRemoteCompanionButton({
               ) : null}
 
               <div>
-                <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+                <Text as="p" variant="eyebrow">
                   {translate('pairedDevices', { count: activeSessions.length })}
-                </p>
+                </Text>
                 {activeSessions.length === 0 ? (
                   <p className="mt-1.5 text-xs text-muted-foreground">
                     {translate('noPairedDevices')}

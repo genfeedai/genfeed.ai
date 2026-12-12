@@ -203,6 +203,7 @@ export default function ArticleContent({
                 as="div"
                 className="mb-2 flex items-center gap-2"
                 variant="eyebrow"
+                color="gray-800"
               >
                 <ListTree className="size-3.5" aria-hidden="true" />
                 Explore this article

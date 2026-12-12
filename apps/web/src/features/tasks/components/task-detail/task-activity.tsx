@@ -4,6 +4,7 @@ import { CommentItem } from '@app/(protected)/[orgSlug]/[brandSlug]/tasks/[id]/c
 import { getRelativeTime } from '@helpers/formatting/date/date.helper';
 import type { TaskComment } from '@services/management/task-comments.service';
 import type { TaskEvent } from '@services/management/tasks.service';
+import { Text } from '@ui/typography/text';
 import { CircleDot } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -45,9 +46,9 @@ export default function TaskActivity({ comments, events }: TaskActivityProps) {
 
   return (
     <section className="space-y-2" data-testid="task-activity">
-      <h3 className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+      <Text as="h3" variant="eyebrow" size="xs">
         {translate('activity')}
-      </h3>
+      </Text>
       {entries.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {translate('noActivity')}

@@ -4,6 +4,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import { ArrowLeft } from 'lucide-react';
 import { Fragment, useCallback } from 'react';
@@ -90,9 +91,9 @@ export default function SidebarNested({
                 {isFirstDynamic && (
                   <li className="my-2">
                     <div className="border-t border-foreground/5" />
-                    <span className="px-3 pt-2 text-2xs uppercase tracking-label text-muted-foreground block">
+                    <Text variant="eyebrow" className="px-3 pt-2 block">
                       Accounts
-                    </span>
+                    </Text>
                   </li>
                 )}
                 <MenuItem

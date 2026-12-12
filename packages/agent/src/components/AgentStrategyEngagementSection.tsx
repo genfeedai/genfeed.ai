@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Switch } from '@ui/primitives/switch';
+import { Text } from '@ui/typography/text';
 import { type ReactElement, useId } from 'react';
 
 const TONE_OPTIONS = [
@@ -62,9 +63,9 @@ export function AgentStrategyEngagementSection({
         onClick={() => setIsEngagementOpen(!isEngagementOpen)}
         className="flex w-full items-center justify-between p-4"
       >
-        <h3 className="text-xs font-semibold uppercase tracking-label text-muted-foreground">
+        <Text as="h3" variant="eyebrow" size="xs">
           Engagement
-        </h3>
+        </Text>
         <svg
           aria-hidden="true"
           width="14"

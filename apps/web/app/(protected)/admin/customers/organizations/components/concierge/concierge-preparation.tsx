@@ -21,6 +21,7 @@ import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { RadioGroup, RadioGroupItem } from '@ui/primitives/radio-group';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { ConciergePreparationProps } from '@/features/admin/props/concierge.props';
@@ -201,10 +202,15 @@ export default function ConciergePreparation({
                 />
                 <div className="space-y-1 text-xs text-muted-foreground">
                   {preparation.context.evidence.map((evidence) => (
-                    <p key={`${evidence.url}-${evidence.label}`}>
-                      {evidence.label}
-                      {evidence.url ? ` · ${evidence.url}` : ''}
-                    </p>
+                    <MetaLine
+                      as="p"
+                      key={`${evidence.url}-${evidence.label}`}
+                      isInline
+                      items={[
+                        evidence.label,
+                        evidence.url ? evidence.url : null,
+                      ]}
+                    />
                   ))}
                 </div>
               </fieldset>

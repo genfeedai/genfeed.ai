@@ -8,6 +8,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { AnalyticsService } from '@services/analytics/analytics.service';
 import { Button } from '@ui/primitives/button';
 import { Skeleton } from '@ui/primitives/skeleton';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Eye, Heart } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -80,13 +81,16 @@ export default function PublishedPostPerformance({
       <h2 className="text-sm font-medium text-muted-foreground">
         {translate('title')}
       </h2>
-      <p className="text-xs text-muted-foreground">
-        {translate('period', { startDate, endDate })} ·{' '}
-        {translate('selection', {
-          network: selection.platform ?? translate('allNetworks'),
-          account: selection.credentialId ?? translate('allAccounts'),
-        })}
-      </p>
+      <MetaLine
+        as="p"
+        items={[
+          translate('period', { startDate, endDate }),
+          translate('selection', {
+            network: selection.platform ?? translate('allNetworks'),
+            account: selection.credentialId ?? translate('allAccounts'),
+          }),
+        ]}
+      />
       {validSelection && query.isPending ? (
         <Skeleton height={80} width="100%" />
       ) : null}
@@ -138,13 +142,22 @@ export default function PublishedPostPerformance({
           <ul className="space-y-1 text-sm">
             {query.data?.destinations.map((destination) => (
               <li key={analyticsDestinationKey(destination)}>
-                {destination.platform} ·{' '}
-                {destination.totalViews == null
-                  ? translate('viewsUnavailable')
-                  : translate('viewCount', { count: destination.totalViews })}
-                {destination.measuredAt
-                  ? ` · ${translate('observed', { date: destination.measuredAt.slice(0, 10) })}`
-                  : ''}
+                <MetaLine
+                  isInline
+                  items={[
+                    destination.platform,
+                    destination.totalViews == null
+                      ? translate('viewsUnavailable')
+                      : translate('viewCount', {
+                          count: destination.totalViews,
+                        }),
+                    destination.measuredAt
+                      ? translate('observed', {
+                          date: destination.measuredAt.slice(0, 10),
+                        })
+                      : null,
+                  ]}
+                />
               </li>
             ))}
           </ul>

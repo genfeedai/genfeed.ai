@@ -141,6 +141,7 @@ function TopbarCreditsStatusContent({
           aria-hidden="true"
           className="text-muted-foreground max-sm:hidden"
         >
+          {/* ui-guard-allow:meta-line-separator -- divides a button's label from its action */}
           ·
         </span>
         <span className="font-semibold">{copy.action}</span>

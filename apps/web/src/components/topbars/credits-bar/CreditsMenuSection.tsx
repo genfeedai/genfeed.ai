@@ -9,6 +9,8 @@ import { EnvironmentService } from '@genfeedai/services/core/environment.service
 import { Button } from '@ui/primitives/button';
 import { DropdownMenuSeparator } from '@ui/primitives/dropdown-menu';
 import { Progress } from '@ui/primitives/progress';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 
@@ -87,14 +89,13 @@ export default function CreditsMenuSection({
           )}
         >
           <span className="tabular-nums">{fullBalance}</span>
-          <span
-            className={cn(
-              'ml-1 text-2xs font-medium uppercase tracking-label',
-              isCritical ? 'text-destructive/80' : 'text-muted-foreground',
-            )}
+          <Text
+            variant="eyebrow"
+            color={isCritical ? 'destructive' : undefined}
+            className="ml-1"
           >
             {unit}
-          </span>
+          </Text>
         </p>
         {isLoadingState ? (
           <p className="text-xs leading-none text-muted-foreground">
@@ -105,13 +106,19 @@ export default function CreditsMenuSection({
             {BALANCE_UNAVAILABLE_LABEL}
           </p>
         ) : planLimit > 0 ? (
-          <p className="text-xs leading-none text-muted-foreground">
-            {formatCreditBalance(planUsed)} / {formatCreditBalance(planLimit)}{' '}
-            plan used
-            {extraBalance > 0
-              ? ` · ${formatCreditBalance(extraBalance)} extra`
-              : ''}
-          </p>
+          <MetaLine
+            as="p"
+            items={[
+              <>
+                {formatCreditBalance(planUsed)}
+                {' / '}
+                {formatCreditBalance(planLimit)} plan used
+              </>,
+              extraBalance > 0
+                ? `${formatCreditBalance(extraBalance)} extra`
+                : null,
+            ]}
+          />
         ) : (
           <p className="text-xs leading-none text-muted-foreground">
             {isCritical
@@ -135,9 +142,9 @@ export default function CreditsMenuSection({
         <>
           <DropdownMenuSeparator />
           <div className="px-2 py-1.5">
-            <p className="mb-1.5 text-2xs font-medium uppercase tracking-label text-muted-foreground">
+            <Text as="p" variant="eyebrow" className="mb-1.5">
               Providers
-            </p>
+            </Text>
             <div className="flex flex-col gap-1">
               {visibleProviderSegments.map((segment) => (
                 <div

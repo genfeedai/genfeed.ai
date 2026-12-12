@@ -6,6 +6,7 @@ import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import { Label } from '@ui/primitives/label';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Check, ClipboardList, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -15,7 +16,6 @@ import {
   useRef,
   useState,
 } from 'react';
-
 import { AgentErrorMessage } from './AgentErrorMessage';
 
 interface ReviewGateCardProps {
@@ -158,9 +158,7 @@ export function ReviewGateCard({
                 {item.title}
               </span>
               {(item.type || item.platform) && (
-                <span className="text-xs text-muted-foreground">
-                  {[item.type, item.platform].filter(Boolean).join(' · ')}
-                </span>
+                <MetaLine items={[item.type, item.platform]} />
               )}
             </div>
           </Label>

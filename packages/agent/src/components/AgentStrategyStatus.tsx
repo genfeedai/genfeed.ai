@@ -13,6 +13,7 @@ import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Progress } from '@ui/primitives/progress';
 import { Switch } from '@ui/primitives/switch';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useId, useRef, useState } from 'react';
 
@@ -123,9 +124,9 @@ export function AgentStrategyStatus({
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-label text-muted-foreground">
+          <Text as="h3" variant="eyebrow" size="xs">
             Status
-          </h3>
+          </Text>
           {!strategy.isEnabled && <Badge variant="secondary">Paused</Badge>}
         </div>
         <div className="flex items-center gap-2">

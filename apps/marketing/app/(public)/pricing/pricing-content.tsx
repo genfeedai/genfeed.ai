@@ -31,6 +31,7 @@ import {
 } from '@ui/primitives/table';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import AgentFirstActions from '@web-components/buttons/agent-first-actions/AgentFirstActions';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
@@ -274,10 +275,15 @@ export default function PricingContent({
                   <Heading as="h2" size="lg">
                     {copy.plans.paygName}
                   </Heading>
-                  <Text as="p" className="mt-1" color="muted" size="sm">
-                    {getPriceQualifier(getPlanByTier('payg'), copy.plans)} ·{' '}
-                    {copy.plans.topUpFrom}
-                  </Text>
+                  <MetaLine
+                    as="p"
+                    className="mt-1"
+                    size="sm"
+                    items={[
+                      getPriceQualifier(getPlanByTier('payg'), copy.plans),
+                      copy.plans.topUpFrom,
+                    ]}
+                  />
                   <Text as="p" className="mt-1" color="muted" size="sm">
                     {copy.trialOffer}
                   </Text>

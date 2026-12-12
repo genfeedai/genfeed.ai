@@ -26,6 +26,7 @@ import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Textarea } from '@ui/primitives/textarea';
+import { Text } from '@ui/typography/text';
 import { FileText, LayoutDashboard, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -401,9 +402,9 @@ export default function AgentCampaignNewPage() {
                         <span className="text-sm font-medium">
                           {strategy.label}
                         </span>
-                        <span className="ml-2 text-xs uppercase tracking-label text-muted-foreground">
+                        <Text variant="eyebrow" size="xs" className="ml-2">
                           {strategy.agentType}
-                        </span>
+                        </Text>
                       </Label>
                     </div>
                   );

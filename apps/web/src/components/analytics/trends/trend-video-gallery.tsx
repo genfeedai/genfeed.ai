@@ -12,6 +12,7 @@ import CollectionGrid from '@ui/collection/CollectionGrid';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { Button } from '@ui/primitives/button';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import SocialMediaPlayer from '@/components/analytics/trends/social-media-player';
 import type { TrendVideoGalleryProps } from '@/props/analytics/trends.props';
@@ -33,8 +34,13 @@ export default function TrendVideoGallery({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">
-            {translate('content')}
-            {selectedHashtag ? ` · #${selectedHashtag}` : ''}
+            <MetaLine
+              isInline
+              items={[
+                translate('content'),
+                selectedHashtag ? `#${selectedHashtag}` : null,
+              ]}
+            />
           </h2>
           <p className="text-sm text-muted-foreground">
             {translate('contentDescription')}
@@ -95,12 +101,19 @@ export default function TrendVideoGallery({
                   />
                   <span>@{video.creatorHandle}</span>
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  {formatCompactNumber(video.viewCount ?? video.views ?? 0)}{' '}
-                  {translate('views')} ·{' '}
-                  {formatCompactNumber(video.likeCount ?? video.likes ?? 0)}{' '}
-                  {translate('likes')}
-                </p>
+                <MetaLine
+                  as="p"
+                  items={[
+                    <>
+                      {formatCompactNumber(video.viewCount ?? video.views ?? 0)}{' '}
+                      {translate('views')}
+                    </>,
+                    <>
+                      {formatCompactNumber(video.likeCount ?? video.likes ?? 0)}{' '}
+                      {translate('likes')}
+                    </>,
+                  ]}
+                />
               </div>
               {onVideoClick && video.id ? (
                 <Button

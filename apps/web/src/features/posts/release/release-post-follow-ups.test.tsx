@@ -11,6 +11,7 @@ import type {
   IPostFollowUp,
 } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
@@ -189,10 +190,12 @@ describe('ReleasePostFollowUps', () => {
     ];
     renderPanel();
     expect(
-      screen.getByText('Account that posts it · @brand · twitter'),
+      screen.getByText(
+        metaLineText('Account that posts it · @brand · twitter'),
+      ),
     ).toBeVisible();
     expect(
-      screen.getByText('Send late for up to (minutes) · 45'),
+      screen.getByText(metaLineText('Send late for up to (minutes) · 45')),
     ).toBeVisible();
   });
 

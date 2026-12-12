@@ -7,6 +7,7 @@ import { Pre } from '@genfeedai/ui';
 import { Badge } from '@genfeedai/ui/primitives/badge';
 import { Button } from '@genfeedai/ui/primitives/button';
 import { EmptyState } from '@genfeedai/ui/primitives/empty-state';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Bug, ChevronDown, ChevronRight, Copy, Trash2, X } from 'lucide-react';
 import { memo, useCallback, useState } from 'react';
 import { useExecutionStore } from '../stores/execution';
@@ -59,9 +60,12 @@ function PayloadCard({ payload }: PayloadCardProps) {
               {payload.nodeType}
             </Badge>
           </div>
-          <div className="text-2xs text-muted-foreground mt-0.5">
-            {payload.model} &bull; {formatShortDate(payload.timestamp)}
-          </div>
+          <MetaLine
+            as="div"
+            className="mt-0.5"
+            size="2xs"
+            items={[payload.model, formatShortDate(payload.timestamp)]}
+          />
         </div>
       </Button>
 

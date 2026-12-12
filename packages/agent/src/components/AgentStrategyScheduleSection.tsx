@@ -7,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import { Text } from '@ui/typography/text';
 import type { ReactElement } from 'react';
 
 const RUN_FREQUENCY_OPTIONS = [
@@ -47,9 +48,9 @@ export function AgentStrategyScheduleSection({
 }: Props): ReactElement {
   return (
     <section className="space-y-4 border border-border p-4">
-      <h3 className="text-xs font-semibold uppercase tracking-label text-muted-foreground">
+      <Text as="h3" variant="eyebrow" size="xs">
         Schedule
-      </h3>
+      </Text>
 
       <div className="grid grid-cols-3 gap-4">
         <div className="space-y-1">

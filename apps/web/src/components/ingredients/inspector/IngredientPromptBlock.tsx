@@ -5,6 +5,7 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
 import InsetSurface from '@ui/display/inset-surface/InsetSurface';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { ChevronDown, Copy } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -45,9 +46,9 @@ export default function IngredientPromptBlock({
       className={cn('flex min-w-0 flex-col gap-2', className)}
     >
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-2xs uppercase tracking-label text-muted-foreground">
+        <Text as="h4" variant="eyebrow">
           {translate('prompt')}
-        </h4>
+        </Text>
         <Button
           ariaLabel={translate('copyPrompt')}
           className="size-6"

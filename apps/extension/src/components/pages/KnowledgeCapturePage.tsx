@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BrandSelector } from '~components/settings/BrandSelector';
 import type {
@@ -413,13 +414,15 @@ export function KnowledgeCapturePage({
             <div key={row.id} className="border border-border p-3 space-y-2">
               <p className="text-sm font-medium">{row.title}</p>
               <p role="status" className="text-xs text-muted-foreground">
-                {row.state === 'ready'
-                  ? 'Ready in Knowledge'
-                  : row.state === 'queued' || row.state === 'processing'
-                    ? 'Saved · processing'
-                    : row.state === 'failed'
-                      ? row.error
-                      : 'Waiting to save'}
+                {row.state === 'ready' ? (
+                  'Ready in Knowledge'
+                ) : row.state === 'queued' || row.state === 'processing' ? (
+                  <MetaLine isInline items={['Saved', 'processing']} />
+                ) : row.state === 'failed' ? (
+                  row.error
+                ) : (
+                  'Waiting to save'
+                )}
               </p>
               {row.state === 'failed' && (
                 <Button

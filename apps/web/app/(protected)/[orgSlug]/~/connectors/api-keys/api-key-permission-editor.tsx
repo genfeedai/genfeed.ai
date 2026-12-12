@@ -6,6 +6,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { ApiKeyPermissionLevel } from '@genfeedai/contracts/interfaces';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import type { ApiKeyPermissionEditorProps } from '@/features/settings/props/api-keys-content.props';
 
@@ -30,12 +31,15 @@ export default function ApiKeyPermissionEditor({
     <div className="space-y-4">
       {groups.map((group) => (
         <section aria-labelledby={`api-key-group-${group.id}`} key={group.id}>
-          <h3
-            className="mb-2 text-xs font-medium uppercase tracking-label text-muted-foreground"
+          <Text
+            as="h3"
+            variant="eyebrow"
+            size="xs"
+            className="mb-2"
             id={`api-key-group-${group.id}`}
           >
             {translate(`groups.${group.id}`)}
-          </h3>
+          </Text>
           <div className="space-y-2">
             {group.resources.map((resource) => {
               const resourceLabel = translate(`resources.${resource.id}`);

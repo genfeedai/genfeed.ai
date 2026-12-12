@@ -28,6 +28,8 @@ import {
   DialogPortal,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import { Clipboard, Expand, Mail } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
@@ -84,10 +86,10 @@ function NewsletterPreview({
       className="overflow-hidden rounded-lg bg-card shadow-border"
     >
       <header className="space-y-2 border-b border-border px-4 py-3">
-        <div className="flex items-center gap-2 text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+        <Text as="div" variant="eyebrow" className="flex items-center gap-2">
           <Mail className="size-3.5" />
           Newsletter preview
-        </div>
+        </Text>
         <h3 className="text-base font-semibold tracking-[-0.02em] text-foreground">
           {subject}
         </h3>
@@ -220,7 +222,13 @@ export function AgentTextArtifactPreview({
             <DialogHeader className="border-b border-border px-5 py-4">
               <DialogTitle>{data.title || 'Content preview'}</DialogTitle>
               <DialogDescription>
-                Format-aware preview · content remains editable until publish
+                <MetaLine
+                  isInline
+                  items={[
+                    'Format-aware preview',
+                    'content remains editable until publish',
+                  ]}
+                />
               </DialogDescription>
             </DialogHeader>
             <DialogBody className="p-5">

@@ -19,7 +19,7 @@ export default function HomeHow({
     <section className="gen-section-spacing border-b border-border" id="how">
       <div className="container mx-auto px-6">
         <div className="mb-10 flex max-w-3xl flex-col gap-4" data-reveal="up">
-          <Text as="p" variant="eyebrow">
+          <Text as="p" variant="eyebrow" color="gray-800">
             {copy.eyebrow}
           </Text>
           <Heading as="h2" id="home-workflow-heading" size="section">

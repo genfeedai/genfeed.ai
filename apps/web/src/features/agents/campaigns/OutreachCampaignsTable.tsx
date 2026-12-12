@@ -15,6 +15,7 @@ import { createSummaryRowSidebar } from '@ui/display/table/summary-row-sidebar';
 import AppTable from '@ui/display/table/Table';
 import { Badge } from '@ui/primitives/badge';
 import { Progress } from '@ui/primitives/progress';
+import { Text } from '@ui/typography/text';
 import { Check, Pause, Play, RefreshCw, Settings, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -66,9 +67,9 @@ export default function OutreachCampaignsTable({
         render: (campaign: OutreachCampaign) => (
           <div className="flex flex-col">
             <span className="font-medium">{campaign.label}</span>
-            <span className="text-xs uppercase tracking-label text-foreground/50">
+            <Text variant="eyebrow" size="xs">
               {typeLabels[campaign.campaignType]}
-            </span>
+            </Text>
             {campaign.description && (
               <span className="text-sm text-foreground/60">
                 {campaign.description}

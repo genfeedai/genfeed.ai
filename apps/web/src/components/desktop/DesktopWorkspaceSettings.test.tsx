@@ -106,7 +106,7 @@ describe('DesktopWorkspaceSettings', () => {
     expect(screen.getAllByText('Library: Shipshitdev').length).toBeGreaterThan(
       0,
     );
-    expect(screen.getByText('Not paired with a brand')).toBeInTheDocument();
+    expect(screen.getByText(/Not paired with a brand/)).toBeInTheDocument();
   });
 
   it('renders nothing outside the Desktop app', () => {

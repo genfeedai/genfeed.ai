@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useIsHrefAvailable } from '@/components/shell/use-available-rail-apps';
@@ -45,9 +46,9 @@ export function WorkspaceTaskCard({
           {task.progress?.message ? <span>{task.progress.message}</span> : null}
           <span>{timestamp}</span>
           {task.executionPathUsed ? (
-            <span className="uppercase tracking-label">
+            <Text variant="eyebrow" color="inherit">
               {task.executionPathUsed.replaceAll('_', ' ')}
-            </span>
+            </Text>
           ) : null}
         </div>
         {task.resultPreview ? (

@@ -14,6 +14,7 @@ import {
   hoverRevealClassName,
 } from '@ui/styles/hover-reveal';
 import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
+import { Text } from '@ui/typography/text';
 import Image from 'next/image';
 import { type ReactNode, useState } from 'react';
 
@@ -38,7 +39,7 @@ export interface AdsMediaTileProps {
   /** Caption's second line on hover; the stat when omitted. */
   detail?: string;
   /** Short text that sits on the media, bottom left: a score, a run length. */
-  stat?: string;
+  stat?: ReactNode;
   /** Small tags under the title of a text tile and beside it on the caption. */
   tags?: string[];
   testId: string;
@@ -131,13 +132,14 @@ export default function AdsMediaTile({
             hoverRevealClassName({ isInteractive: false }),
           )}
         >
-          <span
+          <Text
+            variant="eyebrow"
             className={
-              'truncate text-2xs font-semibold tracking-label text-white/70 uppercase' /* design-system-allow-content-color -- media overlay */
+              'truncate text-white/70' /* design-system-allow-content-color -- media overlay */
             }
           >
             {eyebrow}
-          </span>
+          </Text>
           <span className="line-clamp-2 text-sm font-medium">{title}</span>
           {detail || stat ? (
             <span

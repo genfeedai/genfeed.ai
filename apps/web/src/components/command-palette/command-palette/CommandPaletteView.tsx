@@ -10,6 +10,7 @@ import { Kbd } from '@genfeedai/ui';
 import Modal from '@ui/modals/modal/Modal';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Input } from '@ui/primitives/input';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import type { ReactElement, ReactNode, RefObject } from 'react';
 import { CommandPaletteItem } from '@/components/command-palette/command-palette-item/CommandPaletteItem';
@@ -32,9 +33,9 @@ function CommandGroupHeading({
   children: ReactNode;
 }): ReactElement {
   return (
-    <div className="px-3 py-2 text-xs font-semibold uppercase tracking-label text-foreground/60">
+    <Text as="div" variant="eyebrow" size="xs" className="px-3 py-2">
       {children}
-    </div>
+    </Text>
   );
 }
 

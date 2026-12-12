@@ -3,10 +3,10 @@
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { ListRow } from '@ui/lists/list-row/ListRow';
 import { Badge } from '@ui/primitives/badge';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ExternalLink } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { WorkspaceTaskRowProps } from '@/features/workspace/props/workspace-task-row.props';
-
 import {
   getTaskBadgeStatus,
   getTaskStateDotClass,
@@ -49,9 +49,10 @@ export function WorkspaceTaskRow({ onOpen, task }: WorkspaceTaskRowProps) {
         <span className="flex flex-wrap gap-x-3 gap-y-1">
           {task.routingSummary ? <span>{task.routingSummary}</span> : null}
           {task.progress?.stage ? (
-            <span>
-              {task.progress.stage} · {task.progress.percent ?? 0}%
-            </span>
+            <MetaLine
+              isInline
+              items={[task.progress.stage, <>{task.progress.percent ?? 0}%</>]}
+            />
           ) : null}
           {task.executionPathUsed ? (
             <span>{task.executionPathUsed.replaceAll('_', ' ')}</span>

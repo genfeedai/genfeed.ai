@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { ArrowRight, Check, Copy, ExternalLink, Share2 } from 'lucide-react';
 import Link from 'next/link';
@@ -39,7 +40,7 @@ function buildComparisonShareUrl(
   return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
 }
 
-function formatSettingsSummary(answer: ModelBenchmarkAnswer): string {
+function formatSettingsSummary(answer: ModelBenchmarkAnswer): string[] {
   const entries: string[] = [];
   if (answer.seed !== null) {
     entries.push(`seed ${answer.seed}`);
@@ -47,7 +48,7 @@ function formatSettingsSummary(answer: ModelBenchmarkAnswer): string {
   for (const [key, value] of Object.entries(answer.settings).slice(0, 3)) {
     entries.push(`${key}: ${String(value)}`);
   }
-  return entries.join(' · ');
+  return entries;
 }
 
 function MediaOutputFrame({
@@ -111,7 +112,11 @@ function MediaOutputFrame({
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-muted-foreground">
         <span>{answer.provider}</span>
-        <span className="font-mono">{settingsLine || '-'}</span>
+        <MetaLine
+          className="font-mono"
+          isInline
+          items={settingsLine.length ? settingsLine : ['-']}
+        />
       </div>
     </div>
   );
@@ -154,9 +159,17 @@ export default function ModelBenchmarkComparisonSection({
           </Heading>
           {benchmark.standing ? (
             <Badge variant="secondary">
-              #{benchmark.standing.rank} ·{' '}
-              {Math.round(benchmark.standing.rating)} Elo (
-              {benchmark.standing.wins}-{benchmark.standing.losses})
+              <MetaLine
+                isInline
+                items={[
+                  <>#{benchmark.standing.rank}</>,
+                  <>
+                    {Math.round(benchmark.standing.rating)}
+                    {' Elo ('}
+                    {benchmark.standing.wins}-{benchmark.standing.losses})
+                  </>,
+                ]}
+              />
             </Badge>
           ) : benchmark.isEntered ? (
             <Badge variant="outline">Entered in benchmark</Badge>
@@ -186,11 +199,8 @@ export default function ModelBenchmarkComparisonSection({
         <div className="space-y-4 rounded-lg border border-border p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <Label
-                className="text-2xs font-medium uppercase tracking-label text-muted-foreground"
-                htmlFor="model-benchmark-comparison-select"
-              >
-                Comparison
+              <Label htmlFor="model-benchmark-comparison-select">
+                <Text variant="eyebrow">Comparison</Text>
               </Label>
               <Select
                 onValueChange={setSelectedMatchId}
@@ -206,7 +216,16 @@ export default function ModelBenchmarkComparisonSection({
                 <SelectContent>
                   {benchmark.comparisons.map((comparison) => (
                     <SelectItem key={comparison.id} value={comparison.id}>
-                      {comparison.taskTitle} · vs {comparison.opponent.label}
+                      <MetaLine
+                        isInline
+                        items={[
+                          comparison.taskTitle,
+                          <>
+                            {'vs '}
+                            {comparison.opponent.label}
+                          </>,
+                        ]}
+                      />
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -252,9 +271,12 @@ export default function ModelBenchmarkComparisonSection({
           </div>
 
           <div className="rounded-md border border-border bg-gray-100 p-4">
-            <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
-              Shared prompt · {activeComparison.taskTitle}
-            </div>
+            <Text as="div" variant="eyebrow">
+              <MetaLine
+                isInline
+                items={['Shared prompt', activeComparison.taskTitle]}
+              />
+            </Text>
             <Text as="p" className="mt-2 leading-relaxed" size="sm">
               {activeComparison.prompt}
             </Text>
@@ -290,11 +312,8 @@ export default function ModelBenchmarkComparisonSection({
         <div className="space-y-4 rounded-lg border border-border bg-gray-100 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <Label
-                className="text-2xs font-medium uppercase tracking-label text-muted-foreground"
-                htmlFor="model-benchmark-prompt-select"
-              >
-                Benchmark task
+              <Label htmlFor="model-benchmark-prompt-select">
+                <Text variant="eyebrow">Benchmark task</Text>
               </Label>
               <Select
                 onValueChange={setSelectedPromptId}
@@ -359,14 +378,16 @@ export default function ModelBenchmarkComparisonSection({
           </Text>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-            <span>
-              {activePrompt.aspectRatio}
-              {activePrompt.durationSeconds
-                ? ` · ${activePrompt.durationSeconds}s`
-                : ''}
-              {' · '}
-              {activePrompt.rationale}
-            </span>
+            <MetaLine
+              isInline
+              items={[
+                activePrompt.aspectRatio,
+                activePrompt.durationSeconds
+                  ? `${activePrompt.durationSeconds}s`
+                  : null,
+                activePrompt.rationale,
+              ]}
+            />
             <span>
               No match recorded yet in {benchmark.seasonTitle ?? 'benchmark'} —
               outputs appear here automatically once judged.

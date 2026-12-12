@@ -6,6 +6,7 @@ import type {
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { CircleCheck, Megaphone, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useMemo } from 'react';
@@ -116,108 +117,108 @@ export function BrandVoiceProfileCard({
 
       <div className="grid gap-3">
         <div className="border border-border bg-card/40 p-3">
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Tone
-          </p>
+          </Text>
           <p className="mt-1 text-sm text-foreground">
             {profile.tone || 'Not set'}
           </p>
         </div>
 
         <div className="border border-border bg-card/40 p-3">
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Style
-          </p>
+          </Text>
           <p className="mt-1 text-sm text-foreground">
             {profile.style || 'Not set'}
           </p>
         </div>
 
         <div className="border border-border bg-card/40 p-3">
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Voice Source
-          </p>
+          </Text>
           <p className="mt-1 text-sm text-foreground">
             {profile.canonicalSource || 'Not set'}
           </p>
         </div>
 
         <div className="border border-border bg-card/40 p-3">
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Audience
-          </p>
+          </Text>
           <p className="mt-1 text-sm text-foreground">
             {profile.audience.join(', ') || 'Not set'}
           </p>
         </div>
 
         <div className="border border-border bg-card/40 p-3">
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Messaging Pillars
-          </p>
+          </Text>
           <p className="mt-1 text-sm text-foreground">
             {profile.messagingPillars.join(', ') || 'Not set'}
           </p>
         </div>
 
         <div className="border border-border bg-card/40 p-3">
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Approved Hooks
-          </p>
+          </Text>
           <p className="mt-1 text-sm text-foreground">
             {profile.approvedHooks.join(', ') || 'Not set'}
           </p>
         </div>
 
         <div className="border border-border bg-card/40 p-3">
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Core Values
-          </p>
+          </Text>
           <p className="mt-1 text-sm text-foreground">
             {profile.values.join(', ') || 'Not set'}
           </p>
         </div>
 
         <div className="border border-border bg-card/40 p-3">
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Banned Phrases
-          </p>
+          </Text>
           <p className="mt-1 text-sm text-foreground">
             {profile.bannedPhrases.join(', ') || 'Not set'}
           </p>
         </div>
 
         <div className="border border-border bg-card/40 p-3">
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Avoid
-          </p>
+          </Text>
           <p className="mt-1 text-sm text-foreground">
             {profile.doNotSoundLike.join(', ') || 'Not set'}
           </p>
         </div>
 
         <div className="border border-border bg-card/40 p-3">
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Writing Rules
-          </p>
+          </Text>
           <p className="mt-1 text-sm text-foreground">
             {profile.writingRules.join(', ') || 'Not set'}
           </p>
         </div>
 
         <div className="border border-border bg-card/40 p-3">
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Exemplars
-          </p>
+          </Text>
           <p className="mt-1 text-sm text-foreground">
             {profile.exemplarTexts.join(', ') || 'Not set'}
           </p>
         </div>
 
         <div className="border border-border bg-card/40 p-3">
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Sample Output
-          </p>
+          </Text>
           <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">
             {profile.sampleOutput || 'Not set'}
           </p>

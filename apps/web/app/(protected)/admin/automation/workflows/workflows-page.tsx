@@ -30,6 +30,7 @@ import Pagination from '@ui/navigation/pagination/Pagination';
 import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import {
   ChevronDown,
   ChevronUp,
@@ -401,7 +402,9 @@ export default function WorkflowsPage() {
         </span>
       ),
       subtext: (row) =>
-        [row.family, row.description].filter(Boolean).join(' · ') || undefined,
+        row.family || row.description ? (
+          <MetaLine isInline items={[row.family, row.description]} />
+        ) : undefined,
     },
     {
       header: translate('columns.type'),

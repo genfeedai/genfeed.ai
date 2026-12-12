@@ -22,6 +22,7 @@ import {
 } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
+import { MetaLine } from '@ui/typography/meta-line';
 import {
   Check,
   ChevronDown,
@@ -692,10 +693,15 @@ export function AgentComposerStatusStack({
                             : 'text-foreground/80',
                         )}
                       >
-                        {task.label}
-                        {task.status === 'active' && task.detail
-                          ? ` · ${task.detail}`
-                          : null}
+                        <MetaLine
+                          isInline
+                          items={[
+                            task.label,
+                            task.status === 'active' && task.detail
+                              ? task.detail
+                              : null,
+                          ]}
+                        />
                       </span>
                       {task.status === 'active' &&
                       task.progress !== undefined ? (

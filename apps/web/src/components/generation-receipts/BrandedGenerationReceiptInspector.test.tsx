@@ -2,6 +2,7 @@ import {
   createTestQueryClient,
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 
 const hash = `sha256:${'a'.repeat(64)}`;
 const time = '2026-10-01T00:00:00.000Z';
@@ -145,9 +146,11 @@ describe('shared saved receipt inspector', () => {
   it('shows recorded raw/nonapproved state, unknown cost, layers and distinct prompt slots', async () => {
     render(<BrandedGenerationReceiptInspector {...input} />);
     await screen.findAllByText(/actual-pack/);
-    expect(screen.getByText(/created · raw · not_claimed/)).toBeInTheDocument();
     expect(
-      screen.getByText(/generation · pending · unknown/),
+      screen.getByText(metaLineText(/created · raw · not_claimed/)),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(metaLineText(/generation · pending · unknown/)),
     ).toBeInTheDocument();
     expect(screen.getByText('noValidation')).toBeInTheDocument();
     expect(screen.getByText('promptPending')).toBeInTheDocument();
@@ -352,9 +355,11 @@ describe('shared saved receipt inspector', () => {
       budget: { ...publicReceipt().budget, generationAttemptsUsed: 1 },
     });
     const view = render(<BrandedGenerationReceiptInspector {...input} />);
-    await screen.findByText('needs_review · provisional_brand · unverified');
+    await screen.findByText(
+      metaLineText('needs_review · provisional_brand · unverified'),
+    );
     expect(
-      screen.getByText('saved-fact · fact · hard · unknown'),
+      screen.getByText(metaLineText('saved-fact · fact · hard · unknown')),
     ).toBeInTheDocument();
     expect(screen.getByText('proof.palette')).toBeInTheDocument();
     expect(screen.getByText('proof.fact')).toBeInTheDocument();
@@ -496,7 +501,7 @@ describe('shared saved receipt inspector', () => {
         },
       });
       render(<BrandedGenerationReceiptInspector {...input} />);
-      await screen.findByText(/created · raw · not_claimed/);
+      await screen.findByText(metaLineText(/created · raw · not_claimed/));
       expect(screen.queryByText('Foreign identity')).not.toBeInTheDocument();
       expect(screen.getByText('unavailable')).toBeInTheDocument();
       expect(mocks.service.getIdentityPreview).not.toHaveBeenCalled();

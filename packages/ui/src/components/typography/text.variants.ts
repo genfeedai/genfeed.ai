@@ -10,11 +10,15 @@ export const textVariants = cva('', {
     color: {
       default: 'text-foreground',
       destructive: 'text-destructive',
+      'gray-800': 'text-gray-800',
+      inherit: 'text-inherit',
       muted: 'text-muted-foreground',
       primary: 'text-primary',
       'subtle-50': 'text-foreground/50',
       'subtle-60': 'text-foreground/60',
       'subtle-70': 'text-foreground/70',
+      success: 'text-success',
+      warning: 'text-warning',
     },
     size: {
       '2xs': 'text-2xs',
@@ -32,7 +36,8 @@ export const textVariants = cva('', {
      */
     variant: {
       body: '',
-      eyebrow: 'text-2xs font-medium uppercase tracking-label text-gray-800',
+      eyebrow:
+        'text-2xs font-medium uppercase tracking-label text-muted-foreground',
       lede: 'text-base leading-7 text-muted-foreground text-pretty md:text-lg',
       meta: 'text-xs leading-4 text-gray-800',
     },

@@ -341,9 +341,7 @@ function EvidencePreview({ draft }: { draft: IBrandKitDraft }) {
                     />
                   )}
                   <div className="flex flex-col gap-0.5">
-                    <Text className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
-                      {diagnostic.severity}
-                    </Text>
+                    <Text variant="eyebrow">{diagnostic.severity}</Text>
                     <Text className="text-xs leading-5 text-muted-foreground">
                       {diagnostic.message}
                     </Text>

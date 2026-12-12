@@ -23,6 +23,7 @@ import { ListRow } from '@ui/lists/list-row/ListRow';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -98,9 +99,7 @@ function WorkflowExecutionCard({
           credits: execution.creditsUsed.toLocaleString('en-US'),
         })
       : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ];
 
   return (
     <Card
@@ -141,7 +140,7 @@ function WorkflowExecutionCard({
         </p>
       ) : null}
 
-      <p className="truncate text-xs text-muted-foreground">{facts}</p>
+      <MetaLine as="p" isTruncated items={facts} />
     </Card>
   );
 }

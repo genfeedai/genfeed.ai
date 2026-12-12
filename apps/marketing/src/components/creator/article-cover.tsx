@@ -88,6 +88,7 @@ export default function ArticleCover({
       {!isCompact && (
         <div className="absolute inset-0 flex items-end justify-between p-4 md:p-6">
           {category && (
+            // ui-guard-allow:eyebrow-hand-built -- cover art lettering, below the UI type floor
             <span
               className="gen-label-sm uppercase tracking-label"
               style={{ color: palette.accent }}
@@ -96,6 +97,7 @@ export default function ArticleCover({
             </span>
           )}
 
+          {/* ui-guard-allow:eyebrow-hand-built -- cover art lettering, below the UI type floor */}
           <span className="gen-label-sm uppercase tracking-label text-foreground/50">
             genfeed.ai
           </span>

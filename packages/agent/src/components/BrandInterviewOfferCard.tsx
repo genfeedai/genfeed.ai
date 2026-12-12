@@ -5,6 +5,7 @@ import type {
 } from '@genfeedai/agent/models/agent-chat.model';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { CircleCheck, Sparkles } from 'lucide-react';
 import { type ReactElement, useCallback } from 'react';
 
@@ -79,9 +80,9 @@ export function BrandInterviewOfferCard({
 
       {completenessScore !== null ? (
         <div className="mb-3 border border-border bg-card/40 p-3">
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Current completeness
-          </p>
+          </Text>
           <p className="mt-1 text-sm font-semibold text-foreground">
             {completenessScore}%
           </p>
@@ -90,9 +91,9 @@ export function BrandInterviewOfferCard({
 
       {currentQuestion ? (
         <div className="mb-3 border border-border bg-card/40 p-3">
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             First question
-          </p>
+          </Text>
           <p className="mt-1 text-sm text-foreground">
             {currentQuestion.questionText}
           </p>

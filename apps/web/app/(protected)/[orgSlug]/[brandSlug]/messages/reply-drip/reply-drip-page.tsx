@@ -380,6 +380,7 @@ function ReplyCampaignsContent({
         >
           {translate('rosterSummary', {
             count: enrolledIds.length,
+            // ui-guard-allow:meta-line-separator -- part of one interpolated translation sentence
             platform: selectedPlatform ? ` · ${selectedPlatform}` : '',
             scope: translate(
               pageScope === 'org' ? 'scopeOrganization' : 'scopeBrand',

@@ -1,5 +1,6 @@
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -224,10 +225,10 @@ describe('WorkflowSurfaceInspector', () => {
     expect(screen.getByText('60%')).toBeInTheDocument();
     expect(screen.getByText('Provided for this run')).toBeInTheDocument();
     expect(screen.getByText('conversation')).toBeInTheDocument();
-    expect(screen.getByText('v4 · agent')).toBeInTheDocument();
+    expect(screen.getByText(metaLineText('v4 · agent'))).toBeInTheDocument();
     expect(screen.getByText('Review required')).toBeInTheDocument();
     expect(
-      screen.getByText(/Enabled · Every day at 9:00 AM/),
+      screen.getByText(metaLineText(/Enabled · Every day at 9:00 AM/)),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));

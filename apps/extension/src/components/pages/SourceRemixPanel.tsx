@@ -2,6 +2,7 @@ import { ButtonVariant, CardPadding, CardVariant } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
+import { MetaLine } from '@ui/typography/meta-line';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import {
   SourceRemixDraftView,
@@ -208,9 +209,14 @@ export function SourceRemixPanel({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <h3 className="text-sm font-semibold">Remix now</h3>
-          <p className="truncate text-xs text-muted-foreground">
-            {`From "${source.snapshot.title}" · the original stays unchanged`}
-          </p>
+          <MetaLine
+            as="p"
+            isTruncated
+            items={[
+              `From "${source.snapshot.title}"`,
+              'the original stays unchanged',
+            ]}
+          />
         </div>
         <Button onClick={onClose} type="button" variant={ButtonVariant.GHOST}>
           Close

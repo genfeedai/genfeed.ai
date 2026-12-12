@@ -10,6 +10,7 @@ import type {
 import { BENCHMARK_REPO_URL } from '@public/benchmark/benchmark-loader';
 import { Badge } from '@ui/primitives/badge';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
 import RelatedLinks from '@web-components/content/RelatedLinks';
@@ -92,15 +93,24 @@ function TaskCard({ task }: { task: BenchmarkTask }) {
       <Text className="mt-3 max-w-2xl whitespace-pre-line border-l border-border-strong pl-5 font-mono text-sm leading-6 text-muted-foreground">
         {task.prompt}
       </Text>
-      <Text className="mt-5 text-sm text-muted-foreground">
-        {task.outputSpec.count}{' '}
-        {task.outputSpec.count === 1 ? 'output' : 'outputs'} ·{' '}
-        {task.outputSpec.aspectRatio}
-        {task.outputSpec.durationSeconds
-          ? ` · ${task.outputSpec.durationSeconds}s`
-          : ''}{' '}
-        · references: {task.referenceRoles.join(', ')}
-      </Text>
+      <MetaLine
+        className="mt-5"
+        size="sm"
+        items={[
+          <>
+            {task.outputSpec.count}{' '}
+            {task.outputSpec.count === 1 ? 'output' : 'outputs'}
+          </>,
+          task.outputSpec.aspectRatio,
+          task.outputSpec.durationSeconds
+            ? `${task.outputSpec.durationSeconds}s`
+            : null,
+          <>
+            {'references: '}
+            {task.referenceRoles.join(', ')}
+          </>,
+        ]}
+      />
     </div>
   );
 }

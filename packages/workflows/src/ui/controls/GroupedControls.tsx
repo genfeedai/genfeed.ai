@@ -7,6 +7,7 @@ import { Label } from '@genfeedai/ui/primitives/label';
 import { OptionSelect } from '@genfeedai/ui/primitives/option-select';
 import { Slider } from '@genfeedai/ui/primitives/slider';
 import { Switch } from '@genfeedai/ui/primitives/switch';
+import { Text } from '@ui/typography/text';
 import { useId } from 'react';
 import type { ControlAction, ControlField, ControlGroup } from './types';
 
@@ -83,12 +84,9 @@ function ControlGroupSection({
       role="group"
     >
       <div className="flex flex-col gap-0.5 border-b border-border pb-1.5">
-        <h3
-          className="text-xs font-semibold uppercase tracking-label text-muted-foreground"
-          id={headingId}
-        >
+        <Text as="h3" variant="eyebrow" size="xs" id={headingId}>
           {group.label}
-        </h3>
+        </Text>
         {group.description ? (
           <p className="text-xs text-muted-foreground">{group.description}</p>
         ) : null}

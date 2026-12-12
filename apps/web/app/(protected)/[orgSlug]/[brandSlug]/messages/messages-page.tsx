@@ -34,6 +34,7 @@ import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import {
   Check,
   CircleCheck,
@@ -127,11 +128,15 @@ function MessageBubble({
             : 'border-border bg-tertiary text-foreground',
         )}
       >
-        <div className="mb-1 flex items-center gap-2 text-2xs uppercase tracking-label text-muted-foreground">
+        <Text
+          as="div"
+          variant="eyebrow"
+          className="mb-1 flex items-center gap-2"
+        >
           <span>{isOutbound ? 'Manager' : message.senderName || 'Sender'}</span>
           <span>{formatMessageTime(message.createdAt)}</span>
           {showStatus ? <span>{message.status}</span> : null}
-        </div>
+        </Text>
         <p className="whitespace-pre-wrap text-sm leading-relaxed">
           {message.body}
         </p>

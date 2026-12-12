@@ -40,6 +40,7 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Skeleton } from '@ui/primitives/skeleton';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ArrowLeft, CirclePlay, Cpu, Pencil, Workflow } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -413,12 +414,15 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           </span>
           <div>
             <p className="font-semibold">{strategy.label}</p>
-            <p className="text-sm text-foreground/50">
-              {typeLabel}
-              {strategy.brand ? ` · ${strategy.brand.label}` : ''}
-              {' · '}
-              {autonomyLabel}
-            </p>
+            <MetaLine
+              as="p"
+              size="sm"
+              items={[
+                typeLabel,
+                strategy.brand ? strategy.brand.label : null,
+                autonomyLabel,
+              ]}
+            />
           </div>
         </div>
 

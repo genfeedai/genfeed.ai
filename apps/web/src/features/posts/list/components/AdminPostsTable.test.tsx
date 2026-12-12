@@ -1,3 +1,4 @@
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import '@testing-library/jest-dom/vitest';
 import { Platform, PostStatus } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
@@ -44,7 +45,9 @@ describe('AdminPostsTable', () => {
 
     expect(screen.getByText('Launch teaser, cut 2')).toBeInTheDocument();
     expect(
-      screen.getByText('Genfeed.ai · Demo brand · vincent@genfeed.ai'),
+      screen.getByText(
+        metaLineText('Genfeed.ai · Demo brand · vincent@genfeed.ai'),
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText('Instagram')).toBeInTheDocument();
     expect(screen.getByText('Scheduled')).toBeInTheDocument();

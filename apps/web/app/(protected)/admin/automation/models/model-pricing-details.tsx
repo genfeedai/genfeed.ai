@@ -14,6 +14,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ClipboardCopy, Download } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -47,7 +48,7 @@ function usd(value: number | null, t: PricingTranslate): string {
     : `$${value.toLocaleString('en-US', { maximumFractionDigits: 8 })} USD`;
 }
 
-function dimensions(row: AdminModelPricingRow, t: PricingTranslate): string {
+function dimensions(row: AdminModelPricingRow, t: PricingTranslate): string[] {
   const values = row.dimensions;
   const durations = Array.isArray(values.durations) ? values.durations : [];
   const selectors =
@@ -72,9 +73,7 @@ function dimensions(row: AdminModelPricingRow, t: PricingTranslate): string {
     values.minDimensions
       ? t('minDimensions', { value: JSON.stringify(values.minDimensions) })
       : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ].filter((value): value is string => Boolean(value));
 }
 
 function PricingEvidence({
@@ -252,10 +251,15 @@ function pricingColumns(
         <div>
           <span className="font-medium">{row.key}</span>{' '}
           <AttentionBadge row={row} />
-          <p className="text-xs text-muted-foreground">
-            {row.provider} · {row.category} ·{' '}
-            {row.isActive ? t('enabled') : t('disabled')} · {row.lifecycle}
-          </p>
+          <MetaLine
+            as="p"
+            items={[
+              row.provider,
+              row.category,
+              row.isActive ? t('enabled') : t('disabled'),
+              row.lifecycle,
+            ]}
+          />
         </div>
       ),
     },
@@ -306,7 +310,14 @@ function pricingColumns(
     {
       header: t('billedDimensions'),
       key: 'dimensions',
-      render: (row) => <p className="max-w-sm text-xs">{dimensions(row, t)}</p>,
+      render: (row) => (
+        <MetaLine
+          as="p"
+          className="max-w-sm"
+          color="inherit"
+          items={dimensions(row, t)}
+        />
+      ),
     },
     {
       header: t('providerEvidence'),
@@ -326,9 +337,13 @@ function pricingColumns(
       render: (row) => (
         <div className="text-xs">
           <Badge status={row.status} />
-          <p className="max-w-sm text-muted-foreground">
-            {row.reasons.join(' · ')}
-          </p>
+          <MetaLine
+            as="p"
+            className="max-w-sm"
+            isInline
+            color="muted"
+            items={row.reasons}
+          />
           <ApproveRatesControl row={row} />
         </div>
       ),
@@ -368,14 +383,19 @@ export default function ModelPricingDetails({
       <h3 className="flex items-center gap-2 text-sm font-semibold">
         {row.key} <AttentionBadge row={row} />
       </h3>
-      <p className="text-xs text-muted-foreground">
-        {report?.isConversionPolicyConfigured
-          ? t('policyLoaded', {
-              margin: report.marginMultiplierGeneration ?? t('unresolved'),
-            })
-          : t('policyUnresolved')}{' '}
-        · {t('retrieved')} {report?.retrievedAt}
-      </p>
+      <MetaLine
+        as="p"
+        items={[
+          report?.isConversionPolicyConfigured
+            ? t('policyLoaded', {
+                margin: report.marginMultiplierGeneration ?? t('unresolved'),
+              })
+            : t('policyUnresolved'),
+          <>
+            {t('retrieved')} {report?.retrievedAt}
+          </>,
+        ]}
+      />
       <dl className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {pricingColumns(t)
           .filter((column) => column.key !== 'key')

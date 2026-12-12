@@ -76,6 +76,7 @@ export default function BrandVideoFramePreview({
             <>
               <div className="absolute inset-x-6 top-1/3 h-1/4 rounded-lg bg-foreground/10" />
               {captions && captions.style !== 'none' ? (
+                // ui-guard-allow:eyebrow-hand-built -- previews the brand's burned-in caption style
                 <div
                   className={`absolute inset-x-4 text-center text-sm font-semibold ${CAPTION_CLASS[captions.position]} ${
                     captions.style === 'boxed'

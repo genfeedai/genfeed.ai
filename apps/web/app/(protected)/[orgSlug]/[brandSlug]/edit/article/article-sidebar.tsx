@@ -1,4 +1,5 @@
 import { ArticleStatus, formatEnumLabel } from '@genfeedai/contracts';
+import { MetaLine } from '@ui/typography/meta-line';
 import SeoScorecard from '@/components/evaluation/seo-scorecard/SeoScorecard';
 import InspectorSection from '@/components/posts/post-detail-sidebar/InspectorSection';
 import type { ArticleSidebarProps } from '@/features/studio/props/article-sidebar.props';
@@ -30,12 +31,12 @@ export default function ArticleSidebar({
   return (
     <div className="space-y-4">
       {article && (
-        <p
-          className="text-xs capitalize text-muted-foreground"
+        <MetaLine
+          as="p"
           data-testid="article-facts"
-        >
-          {facts.join(' · ')}
-        </p>
+          className="capitalize"
+          items={facts}
+        />
       )}
 
       {article && (

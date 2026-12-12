@@ -3,6 +3,7 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import type { StoryboardRuntimeRailProps } from '@/features/studio/props/storyboard.props';
 
@@ -77,7 +78,12 @@ export default function StoryboardRuntimeRail({
         </div>
       ) : null}
       <span className="hidden whitespace-nowrap text-muted-foreground md:inline">
-        {formatLabel ? `${shotCountLabel} · ${formatLabel}` : shotCountLabel}
+        <MetaLine
+          isInline
+          items={[
+            ...(formatLabel ? [shotCountLabel, formatLabel] : [shotCountLabel]),
+          ]}
+        />
       </span>
       {isOverBudget ? (
         <p role="alert" className="sr-only">

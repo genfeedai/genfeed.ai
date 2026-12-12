@@ -1,0 +1,14 @@
+{
+  "files": {
+    "apps/web/src/components/modals/content/post/ModalPostDestinations.tsx": {
+      "eyebrow-hand-built": 1
+    },
+    "apps/web/src/components/modals/models/ModelProviderContractDetails.tsx": {
+      "eyebrow-hand-built": 1
+    },
+    "apps/web/src/features/studio/playground/components/StudioPlaygroundFailureDetailsDialog.tsx": {
+      "eyebrow-hand-built": 3
+    }
+  },
+  "version": 1
+}

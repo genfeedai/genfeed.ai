@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import type { ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HomeProduct from './_product';
@@ -119,7 +120,9 @@ describe('HomeProduct', () => {
       screen.getAllByText('Eight hours of hydration. One step.'),
     ).toHaveLength(2);
     expect(screen.getByText('Shop now')).toBeInTheDocument();
-    expect(screen.getByText('9:16 · 1:1 · 16:9')).toBeInTheDocument();
+    expect(
+      screen.getByText(metaLineText('9:16 · 1:1 · 16:9')),
+    ).toBeInTheDocument();
   });
 
   it('rests on the finished brief, with every draft on the board', () => {

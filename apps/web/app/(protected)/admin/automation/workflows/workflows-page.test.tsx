@@ -1,3 +1,4 @@
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import '@testing-library/jest-dom/vitest';
 import { translateFromCatalog } from '@app-tests/next-intl.stub';
 import {
@@ -593,7 +594,7 @@ describe('Admin workflows page Featured pins (#5511)', () => {
     expect(within(row).getByText('Not installed')).toBeVisible();
     expect(within(row).getByText('v1')).toBeVisible();
     expect(
-      within(row).getByText('ad automation · Tunes ad spend'),
+      within(row).getByText(metaLineText('ad automation · Tunes ad spend')),
     ).toBeVisible();
   });
 

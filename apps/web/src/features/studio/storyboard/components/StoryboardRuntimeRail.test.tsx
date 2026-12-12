@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import { describe, expect, it, vi } from 'vitest';
 import StoryboardRuntimeRail from './StoryboardRuntimeRail';
 
@@ -23,7 +24,9 @@ describe('storyboard runtime meter', () => {
       />,
     );
     expect(screen.getByText('5s / 10s')).toBeInTheDocument();
-    expect(screen.getByText('2 shots · 9:16')).toBeInTheDocument();
+    expect(
+      screen.getByText(metaLineText('2 shots · 9:16')),
+    ).toBeInTheDocument();
   });
   it('asks for a runtime when none is chosen', () => {
     render(

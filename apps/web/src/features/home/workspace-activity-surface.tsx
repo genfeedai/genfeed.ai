@@ -8,6 +8,7 @@ import { ListRow } from '@ui/lists/list-row/ListRow';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import DateText from '@ui/time/DateText';
+import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -125,9 +126,7 @@ export default function WorkspaceActivitySurface({
                   `notificationInbox.generationFailureReasons.${reason}`,
                 ),
               ),
-            ]
-              .filter(Boolean)
-              .join(' · ');
+            ].filter(Boolean);
             return (
               <ListRow
                 data-testid="operational-home-activity-row"
@@ -148,7 +147,11 @@ export default function WorkspaceActivitySurface({
                     </Link>
                   ) : undefined
                 }
-                description={detail || undefined}
+                description={
+                  detail.length ? (
+                    <MetaLine isInline items={detail} />
+                  ) : undefined
+                }
                 meta={
                   <DateText
                     emptyLabel={translate('home.timeUnavailable')}

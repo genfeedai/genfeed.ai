@@ -19,6 +19,7 @@ import { getConnectedAccountText } from '@ui/display/connected-account/connected
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
+import { Text } from '@ui/typography/text';
 import { Clipboard, PlugZap } from 'lucide-react';
 import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -153,9 +154,9 @@ export default function ArticleDeliveryCard({
   return (
     <Card gap={CardGap.LG}>
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold uppercase tracking-label text-foreground/60">
+        <Text as="h3" variant="eyebrow" size="sm">
           {translate('title')}
-        </h3>
+        </Text>
         <p className="text-sm text-foreground/70">
           {accounts.length > 0
             ? translate('articleIntro')

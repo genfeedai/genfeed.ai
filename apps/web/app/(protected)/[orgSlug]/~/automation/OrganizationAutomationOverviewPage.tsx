@@ -16,6 +16,7 @@ import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ChartLine, Cpu, MessageSquare, Workflow } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -176,9 +177,7 @@ function OrganizationAutomationBrandCard({
           <h3 className="truncate text-sm font-semibold text-foreground">
             {brand.label}
           </h3>
-          <p className="truncate text-xs text-muted-foreground">
-            {facts.join(' · ')}
-          </p>
+          <MetaLine as="p" isTruncated items={facts} />
         </div>
       </div>
 

@@ -29,6 +29,8 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
 import Spinner from '@ui/primitives/spinner';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import {
   Check,
   Clock,
@@ -41,7 +43,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-
 import {
   describeCadence,
   formatNextRunAt,
@@ -456,9 +457,9 @@ export function WorkflowSurfaceInspector({
         padding={CardPadding.SM}
         gap={CardGap.NONE}
       >
-        <p className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text as="p" variant="eyebrow" size="xs">
           Required input
-        </p>
+        </Text>
         {requiredInputs.length === 0 ? (
           <p className="mt-2 text-xs text-muted-foreground">
             No required inputs.
@@ -486,9 +487,9 @@ export function WorkflowSurfaceInspector({
         padding={CardPadding.SM}
         gap={CardGap.NONE}
       >
-        <p className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text as="p" variant="eyebrow" size="xs">
           Provenance
-        </p>
+        </Text>
         <dl className="mt-2 space-y-2 text-xs">
           <div className="flex items-center justify-between gap-3">
             <dt className="text-muted-foreground">Trigger</dt>
@@ -506,8 +507,13 @@ export function WorkflowSurfaceInspector({
             <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">Thread context</dt>
               <dd className="text-right text-foreground">
-                v{metadata.agentScope.contextVersion ?? '—'} ·{' '}
-                {metadata.agentScope.source ?? 'validated'}
+                <MetaLine
+                  isInline
+                  items={[
+                    <>v{metadata.agentScope.contextVersion ?? '—'}</>,
+                    metadata.agentScope.source ?? 'validated',
+                  ]}
+                />
               </dd>
             </div>
           ) : null}
@@ -521,19 +527,27 @@ export function WorkflowSurfaceInspector({
       >
         <div className="flex items-center gap-2">
           <ShieldCheck className="size-4 text-muted-foreground" />
-          <p className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow" size="xs">
             Approvals
-          </p>
+          </Text>
         </div>
         {pendingApproval?.nodeId ? (
           <div className="mt-3 space-y-3">
             <Alert size="sm" variant="warning">
               <AlertTitle>Review required</AlertTitle>
               <AlertDescription>
-                Node {pendingApproval.nodeId}
-                {formatTimestamp(pendingApproval.requestedAt)
-                  ? ` · ${formatTimestamp(pendingApproval.requestedAt)}`
-                  : ''}
+                <MetaLine
+                  isInline
+                  items={[
+                    <>
+                      {'Node '}
+                      {pendingApproval.nodeId}
+                    </>,
+                    formatTimestamp(pendingApproval.requestedAt)
+                      ? formatTimestamp(pendingApproval.requestedAt)
+                      : null,
+                  ]}
+                />
               </AlertDescription>
             </Alert>
             <div className="grid grid-cols-2 gap-2">
@@ -560,13 +574,19 @@ export function WorkflowSurfaceInspector({
             </div>
           </div>
         ) : metadata.lastApproval ? (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Last decision:{' '}
-            {metadata.lastApproval.approved ? 'approved' : 'rejected'}
-            {formatTimestamp(metadata.lastApproval.approvedAt)
-              ? ` · ${formatTimestamp(metadata.lastApproval.approvedAt)}`
-              : ''}
-          </p>
+          <MetaLine
+            as="p"
+            className="mt-2"
+            items={[
+              <>
+                Last decision:{' '}
+                {metadata.lastApproval.approved ? 'approved' : 'rejected'}
+              </>,
+              formatTimestamp(metadata.lastApproval.approvedAt)
+                ? formatTimestamp(metadata.lastApproval.approvedAt)
+                : null,
+            ]}
+          />
         ) : (
           <p className="mt-2 text-xs text-muted-foreground">
             No approval is currently required.
@@ -582,19 +602,24 @@ export function WorkflowSurfaceInspector({
         >
           <div className="flex items-center gap-2">
             <Clock className="size-4 text-muted-foreground" />
-            <p className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+            <Text as="p" variant="eyebrow" size="xs">
               Schedule
-            </p>
+            </Text>
           </div>
-          <p className="mt-2 text-xs text-foreground">
-            {workflow.isScheduleEnabled ? 'Enabled' : 'Disabled'} ·{' '}
-            {describeCadence(workflow.schedule) ?? workflow.schedule} ·{' '}
-            {workflow.timezone ?? 'UTC'}
-            {workflow.isScheduleEnabled &&
-            formatNextRunAt(workflow.nextRunAt, workflow.timezone)
-              ? ` · Next run ${formatNextRunAt(workflow.nextRunAt, workflow.timezone)}`
-              : ''}
-          </p>
+          <MetaLine
+            as="p"
+            className="mt-2"
+            color="default"
+            items={[
+              workflow.isScheduleEnabled ? 'Enabled' : 'Disabled',
+              describeCadence(workflow.schedule) ?? workflow.schedule,
+              workflow.timezone ?? 'UTC',
+              workflow.isScheduleEnabled &&
+              formatNextRunAt(workflow.nextRunAt, workflow.timezone)
+                ? `Next run ${formatNextRunAt(workflow.nextRunAt, workflow.timezone)}`
+                : null,
+            ]}
+          />
         </Card>
       ) : null}
 

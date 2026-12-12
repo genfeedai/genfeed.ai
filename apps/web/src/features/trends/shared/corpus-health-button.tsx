@@ -17,6 +17,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import { CircleCheck, CircleDashed, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -134,15 +136,18 @@ export default function CorpusHealthButton({
             ) : (
               <div className="min-w-0 overflow-x-auto">
                 <div className="min-w-[640px]">
-                  <div
-                    className={`${TABLE_COLUMNS} border-b border-border pb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground`}
+                  <Text
+                    as="div"
+                    variant="eyebrow"
+                    size="xs"
+                    className={`${TABLE_COLUMNS} border-b border-border pb-2`}
                   >
                     <span>{translate('platform')}</span>
                     <span>{translate('dataset')}</span>
                     <span>{translate('provider')}</span>
                     <span>{translate('lastAttempt')}</span>
                     <span>{translate('lastSuccess')}</span>
-                  </div>
+                  </Text>
                   <ul className="divide-y divide-border">
                     {receipts.map((receipt) => (
                       <li
@@ -156,12 +161,15 @@ export default function CorpusHealthButton({
                             platform={receipt.platform}
                             state={receiptState(receipt)}
                           />
-                          <span>
-                            {receipt.dataset} ·{' '}
-                            {receipt.scope === 'global'
-                              ? translate('publicMarketTitle')
-                              : translate('connectedAccount')}
-                          </span>
+                          <MetaLine
+                            isInline
+                            items={[
+                              receipt.dataset,
+                              receipt.scope === 'global'
+                                ? translate('publicMarketTitle')
+                                : translate('connectedAccount'),
+                            ]}
+                          />
                           <span>
                             {receipt.outcome.startsWith('fallback')
                               ? translate('fallbackProvider')

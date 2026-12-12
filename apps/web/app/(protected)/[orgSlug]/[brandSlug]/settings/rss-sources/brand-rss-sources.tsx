@@ -38,6 +38,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Switch } from '@ui/primitives/switch';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Plus, RefreshCw, Rss, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
@@ -295,14 +296,17 @@ export default function BrandRssSources() {
         key: 'lastPolledAt',
         render: (source: IRssSource) => (
           <span className="flex flex-col leading-tight">
-            <span className="text-sm text-muted-foreground">
-              {source.lastPolledAt
-                ? formatShortDate(source.lastPolledAt) || source.lastPolledAt
-                : t('neverPolled')}
-              {source.importedCount > 0
-                ? ` · ${t('importedCount', { count: source.importedCount })}`
-                : ''}
-            </span>
+            <MetaLine
+              size="sm"
+              items={[
+                source.lastPolledAt
+                  ? formatShortDate(source.lastPolledAt) || source.lastPolledAt
+                  : t('neverPolled'),
+                source.importedCount > 0
+                  ? t('importedCount', { count: source.importedCount })
+                  : null,
+              ]}
+            />
             {source.lastError ? (
               <span className="text-xs text-destructive">
                 {source.lastError}

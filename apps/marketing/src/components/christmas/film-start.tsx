@@ -21,6 +21,7 @@ import {
 import { Input } from '@ui/primitives/input';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Textarea } from '@ui/primitives/textarea';
+import { MetaLine } from '@ui/typography/meta-line';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { localizedPath } from '@website-src/i18n/locale-pages';
 import { useState } from 'react';
@@ -253,13 +254,17 @@ export function FilmStart({
           {current?.type === 'people' && (
             <>
               {key === 'extraPeople' && (
-                <p>
-                  {t('extraPerson')} ·{' '}
-                  {formatPrice(
-                    CHRISTMAS_FILM.addons.extraPerson[currency],
-                    locale,
-                  )}
-                </p>
+                <MetaLine
+                  as="p"
+                  isInline
+                  items={[
+                    t('extraPerson'),
+                    formatPrice(
+                      CHRISTMAS_FILM.addons.extraPerson[currency],
+                      locale,
+                    ),
+                  ]}
+                />
               )}
               {section.map((p, i) => (
                 <fieldset
@@ -316,29 +321,37 @@ export function FilmStart({
           {current?.type === 'photos' &&
             subjects.map((p, i) => (
               <label className="block" key={p.id}>
-                {key === 'groupPhoto'
-                  ? people.map((x) => x.name).join(' & ')
-                  : p.name}{' '}
-                · JPG, PNG, WebP · 10 MB
-                <Input
-                  type="file"
-                  accept={PHOTO_TYPES.join(',')}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    const next = { ...photos };
-                    delete next[i];
-                    if (
-                      file &&
-                      file.size <= PHOTO_MAX_BYTES &&
-                      PHOTO_TYPES.some((x) => x === file.type)
-                    ) {
-                      next[i] = file;
-                      setError('');
-                    } else setError(t('error'));
-                    setPhotos(next);
-                  }}
+                <MetaLine
+                  isInline
+                  items={[
+                    key === 'groupPhoto'
+                      ? people.map((x) => x.name).join(' & ')
+                      : p.name,
+                    'JPG, PNG, WebP',
+                    <>
+                      10 MB
+                      <Input
+                        type="file"
+                        accept={PHOTO_TYPES.join(',')}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          const next = { ...photos };
+                          delete next[i];
+                          if (
+                            file &&
+                            file.size <= PHOTO_MAX_BYTES &&
+                            PHOTO_TYPES.some((x) => x === file.type)
+                          ) {
+                            next[i] = file;
+                            setError('');
+                          } else setError(t('error'));
+                          setPhotos(next);
+                        }}
+                      />
+                      {photos[i]?.name}
+                    </>,
+                  ]}
                 />
-                {photos[i]?.name}
               </label>
             ))}
           {current?.type === 'descriptions' &&
@@ -355,10 +368,14 @@ export function FilmStart({
           {(current?.type === 'text' || current?.type === 'pets') && (
             <>
               {key === 'letter' && (
-                <p>
-                  {t('letter')} ·{' '}
-                  {formatPrice(CHRISTMAS_FILM.addons.letter[currency], locale)}
-                </p>
+                <MetaLine
+                  as="p"
+                  isInline
+                  items={[
+                    t('letter'),
+                    formatPrice(CHRISTMAS_FILM.addons.letter[currency], locale),
+                  ]}
+                />
               )}
               <Textarea
                 aria-label={current.label[locale]}

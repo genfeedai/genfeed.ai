@@ -15,6 +15,7 @@ import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Button } from '@ui/primitives/button';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { Text } from '@ui/typography/text';
 import { Film, ImageOff } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -141,9 +142,9 @@ export default function IngredientLineageStrip({
       aria-label={translate(SECTION_LABEL_KEYS[direction])}
       className={cn('flex min-w-0 flex-col gap-2', className)}
     >
-      <h4 className="text-2xs uppercase tracking-label text-muted-foreground">
+      <Text as="h4" variant="eyebrow">
         {translate(SECTION_LABEL_KEYS[direction])}
-      </h4>
+      </Text>
 
       {hasError && items.length === 0 ? (
         <p className="text-xs text-muted-foreground" role="alert">

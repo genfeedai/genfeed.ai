@@ -11,6 +11,7 @@ import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Textarea } from '@ui/primitives/textarea';
+import { MetaLine } from '@ui/typography/meta-line';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -94,9 +95,13 @@ function MotionProjectViewBody({
           <section className="space-y-3" aria-label={t('history')}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="gen-heading-sm">{project.label}</h2>
-              <span role="status" aria-live="polite" className="text-sm">
-                {current?.status} · {current?.progress ?? 0}%
-              </span>
+              <MetaLine
+                role="status"
+                aria-live="polite"
+                size="sm"
+                color="inherit"
+                items={[current?.status, <>{current?.progress ?? 0}%</>]}
+              />
             </div>
             <OptionTileGroup
               ariaLabel={t('history')}

@@ -1,4 +1,5 @@
 import { Badge } from '@ui/primitives/badge';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import type {
   EvidenceLabelProps,
@@ -56,9 +57,14 @@ export default function SourceEvidenceRows({
               ) : null}
             </div>
             <span className="font-mono text-2xs uppercase text-muted-foreground">
-              {confidenceLabel
-                ? `${source.sourceType} · ${confidenceLabel}`
-                : source.sourceType}
+              <MetaLine
+                isInline
+                items={[
+                  ...(confidenceLabel
+                    ? [source.sourceType, confidenceLabel]
+                    : [source.sourceType]),
+                ]}
+              />
             </span>
           </li>
         );

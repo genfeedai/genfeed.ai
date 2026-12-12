@@ -2,6 +2,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { ScheduleReviewDetailsProps } from '@mcp/shared/interfaces/mcp-preview.interface';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 
 /**
@@ -82,9 +83,7 @@ export function ScheduleReviewDetails({
         </ul>
       ) : null}
       {review.settings.length ? (
-        <Text as="p" size="xs" color="muted">
-          {review.settings.join(' · ')}
-        </Text>
+        <MetaLine as="p" items={review.settings} />
       ) : null}
       {review.holds.length ? (
         <ul className="flex flex-col gap-1">

@@ -25,11 +25,11 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
+import { Text } from '@ui/typography/text';
 import { Bookmark, ExternalLink, Rocket, Sparkles, Wrench } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
-
 import { formatMetric } from './ads-metric.helpers';
 
 type SelectedAdRef = {
@@ -70,9 +70,9 @@ function AdPackPanel({ adPack }: AdPackPanelProps) {
       </div>
 
       <div>
-        <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
+        <Text as="div" variant="eyebrow" className="mb-2">
           {translate('headlines')}
-        </div>
+        </Text>
         <div className="space-y-2">
           {adPack.headlines.map((headline) => (
             <Card
@@ -87,9 +87,9 @@ function AdPackPanel({ adPack }: AdPackPanelProps) {
       </div>
 
       <div>
-        <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
+        <Text as="div" variant="eyebrow" className="mb-2">
           {translate('primaryText')}
-        </div>
+        </Text>
         <p className="whitespace-pre-wrap text-sm text-foreground/90">
           {adPack.primaryText}
         </p>
@@ -97,15 +97,15 @@ function AdPackPanel({ adPack }: AdPackPanelProps) {
 
       <div className="grid gap-4 md:grid-cols-2">
         <div>
-          <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
+          <Text as="div" variant="eyebrow" className="mb-2">
             {translate('cta')}
-          </div>
+          </Text>
           <p className="text-sm text-foreground/90">{adPack.cta}</p>
         </div>
         <div>
-          <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
+          <Text as="div" variant="eyebrow" className="mb-2">
             {translate('channel')}
-          </div>
+          </Text>
           <p className="text-sm text-foreground/90">
             {adPack.campaignRecipe.platform === AdsPlatform.META
               ? 'Meta Ads'
@@ -120,25 +120,25 @@ function AdPackPanel({ adPack }: AdPackPanelProps) {
       </div>
 
       <div>
-        <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
+        <Text as="div" variant="eyebrow" className="mb-2">
           {translate('creativeBrief')}
-        </div>
+        </Text>
         <p className="text-sm text-foreground/90">
           {adPack.assetCreativeBrief}
         </p>
       </div>
 
       <div>
-        <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
+        <Text as="div" variant="eyebrow" className="mb-2">
           {translate('targetingNotes')}
-        </div>
+        </Text>
         <p className="text-sm text-foreground/90">{adPack.targetingNotes}</p>
       </div>
 
       <div>
-        <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
+        <Text as="div" variant="eyebrow" className="mb-2">
           {translate('campaignRecipe')}
-        </div>
+        </Text>
         <p className="text-sm text-foreground/90">
           {adPack.campaignRecipe.budgetStrategy}
         </p>
@@ -191,17 +191,17 @@ function LaunchPrepPanel({ prep }: LaunchPrepPanelProps) {
 
       <div className="grid gap-4 md:grid-cols-2">
         <div>
-          <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
+          <Text as="div" variant="eyebrow" className="mb-2">
             {translate('objective')}
-          </div>
+          </Text>
           <p className="text-sm text-foreground/90">
             {prep.campaign.objective}
           </p>
         </div>
         <div>
-          <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
+          <Text as="div" variant="eyebrow" className="mb-2">
             {translate('optimizationGoal')}
-          </div>
+          </Text>
           <p className="text-sm text-foreground/90">
             {prep.adSet.optimizationGoal}
           </p>
@@ -209,9 +209,9 @@ function LaunchPrepPanel({ prep }: LaunchPrepPanelProps) {
       </div>
 
       <div>
-        <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
+        <Text as="div" variant="eyebrow" className="mb-2">
           {translate('planNotes')}
-        </div>
+        </Text>
         <ul className="space-y-2 text-sm text-foreground/90">
           {prep.notes.map((note) => (
             <Card
@@ -330,9 +330,9 @@ export function DetailSidebar({
 
             {detail.creative.headline && (
               <div>
-                <div className="mb-1 text-2xs uppercase tracking-label text-muted-foreground">
+                <Text as="div" variant="eyebrow" className="mb-1">
                   {translateText('headline')}
-                </div>
+                </Text>
                 <p className="text-sm text-foreground/90">
                   {detail.creative.headline}
                 </p>
@@ -341,9 +341,9 @@ export function DetailSidebar({
 
             {detail.creative.body && (
               <div>
-                <div className="mb-1 text-2xs uppercase tracking-label text-muted-foreground">
+                <Text as="div" variant="eyebrow" className="mb-1">
                   {translateText('primaryText')}
-                </div>
+                </Text>
                 <p className="whitespace-pre-wrap text-sm text-foreground/90">
                   {detail.creative.body}
                 </p>
@@ -362,9 +362,9 @@ export function DetailSidebar({
             </div>
 
             <div>
-              <div className="mb-2 text-2xs uppercase tracking-label text-muted-foreground">
+              <Text as="div" variant="eyebrow" className="mb-2">
                 {translateText('detectedPatterns')}
-              </div>
+              </Text>
               {detail.patternSummary && detail.patternSummary.length > 0 ? (
                 <div className="space-y-2">
                   {detail.patternSummary.map((pattern) => (

@@ -19,6 +19,8 @@ import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import { MessageSquare, RefreshCw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type {
@@ -149,34 +151,36 @@ function ConversationRow({
             </Badge>
           ) : null}
         </span>
-        <span className="mt-1 flex min-w-0 items-center gap-1.5 text-2xs font-medium text-muted-foreground">
-          <span className="shrink-0 uppercase tracking-label">
-            {conversation.conversationType === SocialConversationType.DM
-              ? 'DM'
-              : 'Comment'}
-          </span>
-          {brandLabel ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="min-w-0 truncate">{brandLabel}</span>
-            </>
-          ) : null}
-          {isReadOnly ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="shrink-0 text-warning">
+        <MetaLine
+          className="mt-1 flex min-w-0 items-center gap-1.5 font-medium"
+          items={[
+            <Text
+              key="type"
+              variant="eyebrow"
+              color="inherit"
+              className="shrink-0"
+            >
+              {conversation.conversationType === SocialConversationType.DM
+                ? 'DM'
+                : 'Comment'}
+            </Text>,
+            brandLabel ? (
+              <span className="min-w-0 truncate" key="brand">
+                {brandLabel}
+              </span>
+            ) : null,
+            isReadOnly ? (
+              <span className="shrink-0 text-warning" key="read-only">
                 {translate('conversation.readOnly')}
               </span>
-            </>
-          ) : needsReview ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="shrink-0 text-warning">
+            ) : needsReview ? (
+              <span className="shrink-0 text-warning" key="review">
                 {translate('conversation.needsReviewCompact')}
               </span>
-            </>
-          ) : null}
-        </span>
+            ) : null,
+          ]}
+          size="2xs"
+        />
       </span>
     </Button>
   );
@@ -310,9 +314,7 @@ export function MessagesConversationSidebar({
       className="flex h-full min-h-0 flex-col pt-1"
     >
       <div className="flex items-center justify-between px-3 py-1.5">
-        <span className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
-          {translate('title')}
-        </span>
+        <Text variant="eyebrow">{translate('title')}</Text>
         {pagination.total > 0 ? (
           <span className="text-2xs tabular-nums text-muted-foreground">
             {pagination.total}

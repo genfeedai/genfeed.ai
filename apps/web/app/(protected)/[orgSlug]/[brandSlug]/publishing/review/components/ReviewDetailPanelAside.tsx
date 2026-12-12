@@ -180,6 +180,7 @@ export default function ReviewDetailPanelAside({
             <ul className="mt-3 space-y-1.5 text-sm text-foreground/80">
               {item.gateReasons?.map((reason) => (
                 <li key={`${item.id}-${reason}`} className="leading-5">
+                  {/* ui-guard-allow:meta-line-separator -- a list bullet, not a meta line */}
                   · {reason}
                 </li>
               ))}

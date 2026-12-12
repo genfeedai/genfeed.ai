@@ -8,6 +8,7 @@ import {
 } from '@genfeedai/contracts/types';
 import { Button } from '@genfeedai/ui/primitives/button';
 import FormSearchbar from '@genfeedai/ui/primitives/searchbar';
+import { Text } from '@ui/typography/text';
 import {
   ArrowLeftFromLine,
   ArrowRightToLine,
@@ -308,9 +309,9 @@ function CategorySection({
         ) : (
           <ChevronRight className="size-4 text-muted-foreground" />
         )}
-        <span className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text variant="eyebrow" size="xs">
           {CATEGORY_LABELS[category]}
-        </span>
+        </Text>
         <span className="ml-auto text-xs tabular-nums text-muted-foreground">
           {nodes.length}
         </span>

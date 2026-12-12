@@ -1,4 +1,5 @@
 import type { NewsletterIssueMetaProps } from '@props/content/newsletter.props';
+import { MetaLine } from '@ui/typography/meta-line';
 
 const ISSUE_DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
@@ -20,18 +21,16 @@ export default function NewsletterIssueMeta({
   const accessLabel = ACCESS_LABELS[issue.accessLevel];
 
   return (
-    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-      <time dateTime={issue.publishedAt}>
-        {ISSUE_DATE_FORMAT.format(new Date(issue.publishedAt))}
-      </time>
-      <span aria-hidden="true">·</span>
-      <span>{issue.readingMinutes} min read</span>
-      {accessLabel ? (
-        <>
-          <span aria-hidden="true">·</span>
-          <span>{accessLabel}</span>
-        </>
-      ) : null}
-    </p>
+    <MetaLine
+      as="p"
+      size="sm"
+      items={[
+        <time dateTime={issue.publishedAt} key="published">
+          {ISSUE_DATE_FORMAT.format(new Date(issue.publishedAt))}
+        </time>,
+        `${issue.readingMinutes} min read`,
+        accessLabel,
+      ]}
+    />
   );
 }

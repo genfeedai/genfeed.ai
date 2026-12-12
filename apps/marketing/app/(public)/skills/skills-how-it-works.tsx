@@ -11,7 +11,7 @@ export default function SkillsHowItWorks(): React.ReactElement {
   return (
     <WebSection maxWidth="lg" bg="bordered" className="gsap-section">
       <div className="text-center mb-16">
-        <Text as="div" className="mb-6" variant="eyebrow">
+        <Text as="div" className="mb-6" variant="eyebrow" color="gray-800">
           How it works
         </Text>
         <Heading as="h2" className="mb-6" size="section">

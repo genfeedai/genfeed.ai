@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -144,10 +145,23 @@ function Report({
       ) : null}
       {report ? (
         <>
-          <p className="text-muted-foreground">
-            {report.startDate} – {report.endDate} · {t('prior')}{' '}
-            {report.previousStartDate} – {report.previousEndDate}
-          </p>
+          <MetaLine
+            as="p"
+            isInline
+            color="muted"
+            items={[
+              <>
+                {report.startDate}
+                {' – '}
+                {report.endDate}
+              </>,
+              <>
+                {t('prior')} {report.previousStartDate}
+                {' – '}
+                {report.previousEndDate}
+              </>,
+            ]}
+          />
           {!onBrief ? <SearchMetricsTable report={report} /> : null}
           <h3 className="font-semibold">{t('briefs')}</h3>
           {weeklyReview ? (
@@ -168,21 +182,38 @@ function Report({
               className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3"
             >
               <div className="min-w-0 flex-1 break-words">
-                <strong>{item.query}</strong> ·{' '}
-                {t(item.reason === 'ctr' ? 'lowCtr' : item.reason)}
+                <MetaLine
+                  isInline
+                  items={[
+                    <strong key="query">{item.query}</strong>,
+                    t(item.reason === 'ctr' ? 'lowCtr' : item.reason),
+                  ]}
+                />
                 <p className="text-xs text-muted-foreground">{item.page}</p>
                 {item.competingPage ? (
                   <p className="text-xs text-muted-foreground">
                     {item.competingPage}
                   </p>
                 ) : null}
-                <p>
-                  {t('impressions')} {item.impressions} · {t('clicks')}{' '}
-                  {item.previousClicks !== undefined
-                    ? `${item.previousClicks} → `
-                    : ''}
-                  {item.clicks} · {t('position')} {item.position.toFixed(1)}
-                </p>
+                <MetaLine
+                  as="p"
+                  isInline
+                  items={[
+                    <>
+                      {t('impressions')} {item.impressions}
+                    </>,
+                    <>
+                      {t('clicks')}{' '}
+                      {item.previousClicks !== undefined
+                        ? `${item.previousClicks} → `
+                        : ''}
+                      {item.clicks}
+                    </>,
+                    <>
+                      {t('position')} {item.position.toFixed(1)}
+                    </>,
+                  ]}
+                />
               </div>
               {onBrief ? (
                 <Button label={t('use')} onClick={() => onBrief(item.brief)} />
@@ -200,8 +231,18 @@ function Report({
                 ) : (
                   report.sitemaps.map((map) => (
                     <p className="break-all py-2" key={map.path}>
-                      {map.path} · {t('errors')} {map.errors} · {t('warnings')}{' '}
-                      {map.warnings}
+                      <MetaLine
+                        isInline
+                        items={[
+                          map.path,
+                          <>
+                            {t('errors')} {map.errors}
+                          </>,
+                          <>
+                            {t('warnings')} {map.warnings}
+                          </>,
+                        ]}
+                      />
                     </p>
                   ))
                 )}
@@ -209,7 +250,14 @@ function Report({
                   <div className="border-t border-border py-2" key={audit.page}>
                     <p className="break-all">{audit.page}</p>
                     <p>{audit.indexing ?? t('unavailable')}</p>
-                    <p>{audit.issues.join(' · ') || t('passed')}</p>
+                    <p>
+                      <MetaLine
+                        isInline
+                        items={
+                          audit.issues.length ? audit.issues : [t('passed')]
+                        }
+                      />
+                    </p>
                   </div>
                 ))}
               </CollapsibleContent>

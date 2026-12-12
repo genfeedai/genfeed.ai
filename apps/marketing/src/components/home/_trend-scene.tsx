@@ -116,7 +116,7 @@ export default function HomeTrendScene({
           data-testid="home-trend-page"
           inert={isAdsPage}
         >
-          <Text as="p" variant="eyebrow">
+          <Text as="p" variant="eyebrow" color="gray-800">
             {copy.trendsLabel}
           </Text>
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
@@ -271,7 +271,7 @@ export default function HomeTrendScene({
                   />
                 </span>
                 <span className="flex min-w-0 flex-col gap-1">
-                  <Text as="span" variant="eyebrow">
+                  <Text as="span" variant="eyebrow" color="gray-800">
                     {copy.remixedFrom}
                   </Text>
                   <span className="flex items-center gap-2">

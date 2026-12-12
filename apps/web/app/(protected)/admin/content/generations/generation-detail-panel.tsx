@@ -8,6 +8,7 @@ import {
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
 import DateText from '@ui/time/DateText';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { GenerationDetailPanelProps } from '@/features/admin/props/generations.props';
@@ -39,9 +40,9 @@ function PromptSection({
       open={isOpen}
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-label text-muted-foreground">
+        <Text as="h3" variant="eyebrow" size="xs">
           {label}
-        </h3>
+        </Text>
         {isLong ? (
           <CollapsibleTrigger className="cursor-pointer text-xs font-medium text-primary underline-offset-2 hover:underline">
             {isOpen ? hideLabel : showLabel}
@@ -139,9 +140,9 @@ export default function GenerationDetailPanel({
 
         {generation.directives.length > 0 ? (
           <section className="flex flex-col gap-1.5">
-            <h3 className="text-xs font-semibold uppercase tracking-label text-muted-foreground">
+            <Text as="h3" variant="eyebrow" size="xs">
               {t('directives')}
-            </h3>
+            </Text>
             <ul className="flex flex-col gap-1 text-sm">
               {generation.directives.map((line) => (
                 <li key={line.kind}>

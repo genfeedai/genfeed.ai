@@ -14,6 +14,7 @@ import {
   GridFrameRow,
 } from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import {
   HOME_AD_RATIOS,
@@ -202,7 +203,7 @@ function AdsPiece({
     >
       <span className="absolute right-3 top-3 z-10">
         <Badge isMono variant="outline">
-          9:16 · 1:1 · 16:9
+          <MetaLine isInline items={['9:16', '1:1', '16:9']} />
         </Badge>
       </span>
       <div className="flex items-end gap-2 pt-7">
@@ -397,7 +398,12 @@ export default function HomeProduct({
     >
       <div className="container mx-auto px-6">
         <div className="flex max-w-3xl flex-col gap-5" data-reveal="up">
-          <Text as="p" data-testid="home-product-eyebrow" variant="eyebrow">
+          <Text
+            as="p"
+            data-testid="home-product-eyebrow"
+            variant="eyebrow"
+            color="gray-800"
+          >
             {product.eyebrow}
           </Text>
           <Heading as="h2" data-testid="home-product-heading" size="section">
@@ -421,7 +427,7 @@ export default function HomeProduct({
                 padding="none"
               >
                 <div className="flex min-w-0 flex-col gap-1">
-                  <Text as="p" variant="eyebrow">
+                  <Text as="p" variant="eyebrow" color="gray-800">
                     {product.youAsked}
                   </Text>
                   {/* Typed in while the brief plays. */}
@@ -522,7 +528,7 @@ export default function HomeProduct({
                 label={product.newsletters.label}
               >
                 <div className="flex flex-col gap-0.5 border-b border-border pb-2">
-                  <Text as="p" variant="eyebrow">
+                  <Text as="p" variant="eyebrow" color="gray-800">
                     {product.newsletters.subjectLabel}
                   </Text>
                   <Text as="p" size="base" weight="semibold">

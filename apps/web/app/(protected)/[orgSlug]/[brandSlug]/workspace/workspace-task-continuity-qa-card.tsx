@@ -1,5 +1,6 @@
 import { CardTone } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
+import { MetaLine } from '@ui/typography/meta-line';
 import { AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -34,13 +35,20 @@ export function WorkspaceTaskContinuityQaCard({
     >
       <div className="flex flex-col gap-3 text-sm text-foreground/80">
         <p className="flex items-center gap-2 font-semibold">
-          {continuityQa.summary.driftClipCount > 0 ? (
-            <AlertTriangle className="size-4 text-warning" />
-          ) : null}
-          {continuityQa.status.replace('_', ' ')} ·{' '}
-          {translate('inspector.driftFindings', {
-            count: continuityQa.summary.driftClipCount,
-          })}
+          <MetaLine
+            isInline
+            items={[
+              <>
+                {continuityQa.summary.driftClipCount > 0 ? (
+                  <AlertTriangle className="size-4 text-warning" />
+                ) : null}
+                {continuityQa.status.replace('_', ' ')}
+              </>,
+              translate('inspector.driftFindings', {
+                count: continuityQa.summary.driftClipCount,
+              }),
+            ]}
+          />
         </p>
         {continuityQa.skipReason ? (
           <p className="text-foreground/60">

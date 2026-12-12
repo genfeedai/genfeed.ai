@@ -13,6 +13,7 @@ import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Button } from '@ui/primitives/button';
 import { Textarea } from '@ui/primitives/textarea';
+import { MetaLine } from '@ui/typography/meta-line';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -79,10 +80,13 @@ export default function TurboProjectItemCard({
       <h3 className="text-sm font-medium">
         {item.idea?.hook || ingredientId || t('output')}
       </h3>
-      <p className="text-xs text-muted-foreground">
-        {formatEnumLabel(item.status)}
-        {item.scheduledAt ? ` · ${t('scheduled')}` : ''}
-      </p>
+      <MetaLine
+        as="p"
+        items={[
+          formatEnumLabel(item.status),
+          item.scheduledAt ? t('scheduled') : null,
+        ]}
+      />
       {item.idea?.visualPrompt && (
         <p className="text-sm text-muted-foreground">
           {item.idea.visualPrompt}

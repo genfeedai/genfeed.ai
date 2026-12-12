@@ -7,6 +7,7 @@ import { toConnectedAccount } from '@helpers/publisher/connected-account.helper'
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { ExternalLink } from 'lucide-react';
 import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -21,9 +22,9 @@ export default function LongFormDeliveryHistory({
 
   return (
     <div className="space-y-2">
-      <p className="text-xs font-medium uppercase tracking-label text-foreground/60">
+      <Text as="p" variant="eyebrow" size="xs">
         {translate('history')}
-      </p>
+      </Text>
       {targets.length === 0 ? (
         <p className="text-sm text-foreground/60">
           {translate('historyEmpty')}

@@ -11,6 +11,7 @@ import {
   sidebarRowStateClassName,
 } from '@ui/primitives/sidebar-active-highlight';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { Text } from '@ui/typography/text';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
@@ -147,14 +148,13 @@ export default function MenuItem({
       </div>
     ) : isCollapsed ? null : ( // Collapsed: no label
       // Vertical card layout: uppercase small label
-      <span
-        className={cn(
-          'text-2xs font-semibold uppercase tracking-label text-foreground/60 transition-colors duration-200',
-          isActive && 'text-foreground',
-        )}
+      <Text
+        variant="eyebrow"
+        color={isActive ? 'default' : undefined}
+        className="transition-colors duration-200"
       >
         {label}
-      </span>
+      </Text>
     )
   ) : (
     label

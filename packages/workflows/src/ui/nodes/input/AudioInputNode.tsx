@@ -6,6 +6,7 @@ import { formatMinutesSeconds } from '@genfeedai/helpers/formatting/duration/dur
 import { Button } from '@genfeedai/ui/primitives/button';
 import { Input } from '@genfeedai/ui/primitives/input';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
+import { MetaLine } from '@ui/typography/meta-line';
 import type { NodeProps } from '@xyflow/react';
 import { Expand, Link, Music, Upload, X } from 'lucide-react';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
@@ -193,11 +194,17 @@ function AudioInputNodeComponent(props: NodeProps) {
               <X className="size-3.5" />
             </Button>
           </div>
-          <div className="text-2xs text-muted-foreground truncate">
-            {nodeData.filename}
-            {nodeData.duration &&
-              ` • ${formatMinutesSeconds(nodeData.duration)}`}
-          </div>
+          <MetaLine
+            as="div"
+            size="2xs"
+            isTruncated
+            items={[
+              nodeData.filename,
+              nodeData.duration
+                ? formatMinutesSeconds(nodeData.duration)
+                : null,
+            ]}
+          />
         </div>
       ) : (
         <Button

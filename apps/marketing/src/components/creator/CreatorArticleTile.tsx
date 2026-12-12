@@ -4,6 +4,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { CreatorArticleTileProps } from '@props/content/creator.props';
 import { Badge } from '@ui/primitives/badge';
+import { MetaLine } from '@ui/typography/meta-line';
 import { FileText } from 'lucide-react';
 import Link from 'next/link';
 import ArticleCover from './article-cover';
@@ -58,9 +59,13 @@ export default function CreatorArticleTile({
             {article.label}
           </span>
           <span className="text-xs opacity-80">
-            {isBylineVisible ? `@${handle}` : null}
-            {isBylineVisible && article.readingTime ? ' · ' : null}
-            {article.readingTime ? `${article.readingTime} min read` : null}
+            <MetaLine
+              isInline
+              items={[
+                isBylineVisible ? `@${handle}` : null,
+                article.readingTime ? `${article.readingTime} min read` : null,
+              ]}
+            />
           </span>
         </span>
       </span>

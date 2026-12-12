@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useState } from 'react';
 import { usePublicationInsights } from '~hooks/use-publication-insights';
 import { appDomain } from '~services/environment.service';
@@ -232,22 +233,40 @@ export function PublicationInsightsPanel() {
                 <SelectContent>
                   {data.items.map((item) => (
                     <SelectItem key={item.id} value={item.id}>
-                      {item.publicationKind === 'post'
-                        ? 'Post'
-                        : item.publicationKind === 'reply'
-                          ? 'Reply'
-                          : 'Publication'}{' '}
-                      · {item.description.slice(0, 80)}
-                      {item.publicationDate
-                        ? ` · ${formatShortDate(item.publicationDate)}`
-                        : ''}
+                      <MetaLine
+                        isInline
+                        items={[
+                          item.publicationKind === 'post'
+                            ? 'Post'
+                            : item.publicationKind === 'reply'
+                              ? 'Reply'
+                              : 'Publication',
+                          item.description.slice(0, 80),
+                          item.publicationDate
+                            ? formatShortDate(item.publicationDate)
+                            : null,
+                        ]}
+                      />
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs">
-                Page {state.page} / {data.pages} · {data.total} publications
-              </p>
+              <MetaLine
+                as="p"
+                color="inherit"
+                items={[
+                  <>
+                    {'Page '}
+                    {state.page}
+                    {' / '}
+                    {data.pages}
+                  </>,
+                  <>
+                    {data.total}
+                    {' publications'}
+                  </>,
+                ]}
+              />
               <div className="flex gap-2">
                 <Button
                   withWrapper={false}

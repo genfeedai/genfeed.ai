@@ -34,6 +34,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import {
   Suspense,
@@ -495,9 +496,9 @@ export default function BrandDetailSocialMediaCard({
     healthRows.length > 0 || selectedHasWarmup ? (
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-xs font-semibold uppercase tracking-label text-muted-foreground">
+          <Text as="h3" variant="eyebrow" size="xs">
             {translate('accountHealth')}
-          </h3>
+          </Text>
           {isHealthLoading ? (
             <span className="text-xs text-muted-foreground">
               {translate('checking')}
@@ -841,9 +842,9 @@ export default function BrandDetailSocialMediaCard({
                   </p>
                   {allPlatformGroups.map((group) => (
                     <div key={group.id} className="space-y-2">
-                      <p className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+                      <Text as="p" variant="eyebrow" size="xs">
                         {group.label}
-                      </p>
+                      </Text>
                       <div className="flex flex-wrap gap-2">
                         {group.platforms.map(renderConnectButton)}
                       </div>
@@ -858,9 +859,9 @@ export default function BrandDetailSocialMediaCard({
                 </p>
                 {allPlatformGroups.map((group) => (
                   <div key={group.id} className="space-y-2">
-                    <p className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+                    <Text as="p" variant="eyebrow" size="xs">
                       {group.label}
-                    </p>
+                    </Text>
                     <div className="flex flex-wrap gap-2">
                       {group.platforms.map(renderConnectButton)}
                     </div>
