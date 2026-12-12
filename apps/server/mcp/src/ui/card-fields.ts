@@ -197,3 +197,41 @@ export function approvalButtons(
     ],
   };
 }
+
+/**
+ * A scheduling review card's buttons (#13003): Approve & schedule when the
+ * card can show every post and holds a proof, then Request changes and
+ * Reject, which the proof lets the card answer either way.
+ */
+export function scheduleReviewButtons(
+  approvalId: string,
+  canApprove: boolean,
+  postCount: number,
+): { actions: McpCardAction[] } {
+  const button = (
+    decision: 'approve' | 'decline' | 'request_changes',
+    label: string,
+  ) => ({
+    approvalId,
+    decision,
+    kind: 'resolve_approval' as const,
+    label,
+    postCount,
+  });
+  return {
+    actions: [
+      ...(canApprove
+        ? [button('approve', scheduleApproveLabel(postCount))]
+        : []),
+      button('request_changes', 'Request changes'),
+      button('decline', 'Reject'),
+    ],
+  };
+}
+
+/** The Approve label for the posts that stay in the batch. */
+export function scheduleApproveLabel(postCount: number): string {
+  return postCount > 1
+    ? `Approve & schedule ${postCount}`
+    : 'Approve & schedule';
+}

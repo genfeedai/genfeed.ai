@@ -289,10 +289,9 @@ export class ClientService {
   }
 
   createApproval(
-    toolName: string,
-    args: Record<string, unknown>,
+    ...args: Parameters<AgentClient['createApproval']>
   ): Promise<McpApprovalResource> {
-    return this.agent.createApproval(toolName, args);
+    return this.agent.createApproval(...args);
   }
 
   isApprovalRequired(): Promise<boolean> {
@@ -311,8 +310,8 @@ export class ClientService {
     return this.agent.resolveApproval(approvalId, decision, result);
   }
 
-  confirmApproval(approvalId: string, decision: McpApprovalDecision) {
-    return this.agent.confirmApproval(approvalId, decision);
+  confirmApproval(...args: Parameters<AgentClient['confirmApproval']>) {
+    return this.agent.confirmApproval(...args);
   }
 
   claimApprovalExecution(approvalId: string): Promise<boolean> {
