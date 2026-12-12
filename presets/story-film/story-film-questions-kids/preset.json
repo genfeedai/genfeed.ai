@@ -1,0 +1,422 @@
+{
+  "key": "story-film-questions-kids",
+  "label": "Children story questions",
+  "type": "video",
+  "description": "Collect the cast, story details and drawing references one step at a time.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/story-film-questions-kids.webp",
+  "prompt": "Use the supplied child’s interests, strength and chosen world to shape a family-friendly illustrated story. Skip unanswered details.",
+  "values": {
+    "filmType": "kids",
+    "questions": [
+      {
+        "key": "recipient",
+        "type": "choice",
+        "label": {
+          "en": "Who will open this gift?",
+          "de": "Wer packt dieses Geschenk aus?",
+          "fr": "Qui va ouvrir ce cadeau ?",
+          "es": "¿Quién abrirá este regalo?"
+        },
+        "required": true,
+        "options": [
+          {
+            "value": "partner",
+            "label": {
+              "en": "My partner",
+              "de": "Mein Lieblingsmensch",
+              "fr": "Ma moitié",
+              "es": "Mi pareja"
+            }
+          },
+          {
+            "value": "kids",
+            "label": {
+              "en": "Children",
+              "de": "Kinder",
+              "fr": "Des enfants",
+              "es": "Niños"
+            }
+          },
+          {
+            "value": "mum",
+            "label": {
+              "en": "My mum",
+              "de": "Meine Mama",
+              "fr": "Ma mère",
+              "es": "Mi madre"
+            }
+          },
+          {
+            "value": "parents",
+            "label": {
+              "en": "My parents",
+              "de": "Meine Eltern",
+              "fr": "Mes parents",
+              "es": "Mis padres"
+            }
+          },
+          {
+            "value": "grandparents",
+            "label": {
+              "en": "My grandparents",
+              "de": "Meine Großeltern",
+              "fr": "Mes grands-parents",
+              "es": "Mis abuelos"
+            }
+          },
+          {
+            "value": "friend",
+            "label": {
+              "en": "A friend",
+              "de": "Eine Freundin oder ein Freund",
+              "fr": "Un ami ou une amie",
+              "es": "Una amiga o un amigo"
+            }
+          },
+          {
+            "value": "other",
+            "label": {
+              "en": "Someone else",
+              "de": "Jemand anderes",
+              "fr": "Une autre personne",
+              "es": "Otra persona"
+            }
+          }
+        ]
+      },
+      {
+        "key": "filmType",
+        "type": "choice",
+        "label": {
+          "en": "Whose story shall we tell?",
+          "de": "Wessen Geschichte erzählen wir?",
+          "fr": "Quelle histoire allons-nous raconter ?",
+          "es": "¿Qué historia contamos?"
+        },
+        "required": true,
+        "options": [
+          {
+            "value": "couple",
+            "label": {
+              "en": "A couple",
+              "de": "Ein Paar",
+              "fr": "Un couple",
+              "es": "Una pareja"
+            }
+          },
+          {
+            "value": "two-adults",
+            "label": {
+              "en": "Two adults",
+              "de": "Zwei Erwachsene",
+              "fr": "Deux adultes",
+              "es": "Dos adultos"
+            }
+          },
+          {
+            "value": "kids",
+            "label": {
+              "en": "A children’s adventure",
+              "de": "Ein Kinderabenteuer",
+              "fr": "Une aventure pour enfants",
+              "es": "Una aventura infantil"
+            }
+          }
+        ]
+      },
+      {
+        "key": "people",
+        "type": "people",
+        "label": {
+          "en": "Who stars in the film? Add first names, ages and roles.",
+          "de": "Wer spielt die Hauptrollen? Nenne Vornamen, Alter und Rollen.",
+          "fr": "Qui tient les premiers rôles ? Indique les prénoms, les âges et les rôles.",
+          "es": "¿Quién protagoniza la película? Indica nombres de pila, edades y papeles."
+        },
+        "required": true
+      },
+      {
+        "key": "extraPeople",
+        "type": "people",
+        "label": {
+          "en": "Who else should appear? Include first names, ages and roles.",
+          "de": "Wer spielt noch mit? Nenne Vornamen, Alter und Rollen.",
+          "fr": "Qui d’autre aimerais-tu voir ? Ajoute les prénoms, les âges et les rôles.",
+          "es": "¿Quién más aparece? Añade nombres de pila, edades y papeles."
+        },
+        "required": false
+      },
+      {
+        "key": "pets",
+        "type": "pets",
+        "label": {
+          "en": "Any pets? Tell us their names and what makes them easy to spot.",
+          "de": "Sind Haustiere dabei? Wie heißen sie und woran erkennt man sie?",
+          "fr": "Des animaux à inclure ? Donne leurs noms et un signe distinctif.",
+          "es": "¿Hay mascotas? Cuéntanos sus nombres y cómo reconocerlas."
+        },
+        "required": false
+      },
+      {
+        "key": "world",
+        "type": "choice",
+        "label": {
+          "en": "Where should the adventure begin?",
+          "de": "Wo soll das Abenteuer beginnen?",
+          "fr": "Où commence l’aventure ?",
+          "es": "¿Dónde empieza la aventura?"
+        },
+        "required": true,
+        "options": [
+          {
+            "value": "dragon-castle",
+            "label": {
+              "en": "A castle of gentle dragons",
+              "de": "Eine Burg voller freundlicher Drachen",
+              "fr": "Un château de gentils dragons",
+              "es": "Un castillo de dragones amistosos"
+            }
+          },
+          {
+            "value": "pirates",
+            "label": {
+              "en": "A pirate treasure island",
+              "de": "Eine Pirateninsel mit einem Schatz",
+              "fr": "Une île au trésor de pirates",
+              "es": "Una isla del tesoro pirata"
+            }
+          },
+          {
+            "value": "animal-forest",
+            "label": {
+              "en": "A forest of talking animals",
+              "de": "Ein Wald voller sprechender Tiere",
+              "fr": "Une forêt d’animaux qui parlent",
+              "es": "Un bosque de animales que hablan"
+            }
+          },
+          {
+            "value": "space",
+            "label": {
+              "en": "A trip among the stars",
+              "de": "Eine Reise zu den Sternen",
+              "fr": "Un voyage dans les étoiles",
+              "es": "Un viaje por el espacio"
+            }
+          }
+        ]
+      },
+      {
+        "key": "interests",
+        "type": "text",
+        "label": {
+          "en": "What could the child talk about for hours?",
+          "de": "Wovon könnte das Kind stundenlang erzählen?",
+          "fr": "De quoi l’enfant pourrait-il parler pendant des heures ?",
+          "es": "¿De qué podría hablar durante horas?"
+        },
+        "required": true
+      },
+      {
+        "key": "favourite",
+        "type": "text",
+        "label": {
+          "en": "Which toy or treasured object comes along?",
+          "de": "Welches Spielzeug oder Lieblingsstück kommt mit?",
+          "fr": "Quel jouet ou objet précieux emporter ?",
+          "es": "¿Qué juguete u objeto especial se lleva?"
+        },
+        "required": false
+      },
+      {
+        "key": "strength",
+        "type": "text",
+        "label": {
+          "en": "What does the child do especially well?",
+          "de": "Was kann das Kind besonders gut?",
+          "fr": "Quel est le talent de l’enfant ?",
+          "es": "¿Qué se le da especialmente bien?"
+        },
+        "required": false
+      },
+      {
+        "key": "heroDream",
+        "type": "text",
+        "label": {
+          "en": "What heroic deed does the child dream of doing?",
+          "de": "Von welcher Heldentat träumt das Kind?",
+          "fr": "Quel exploit l’enfant rêve-t-il d’accomplir ?",
+          "es": "¿Qué hazaña sueña con hacer?"
+        },
+        "required": false
+      },
+      {
+        "key": "companion",
+        "type": "text",
+        "label": {
+          "en": "Who should join the child on the journey?",
+          "de": "Wer soll das Kind begleiten?",
+          "fr": "Qui accompagnera l’enfant ?",
+          "es": "¿Quién le acompaña en el viaje?"
+        },
+        "required": false
+      },
+      {
+        "key": "tradition",
+        "type": "text",
+        "label": {
+          "en": "Which tradition belongs in this story?",
+          "de": "Welche Tradition gehört in diese Geschichte?",
+          "fr": "Quelle tradition faut-il raconter ?",
+          "es": "¿Qué tradición forma parte de esta historia?"
+        },
+        "required": false
+      },
+      {
+        "key": "tone",
+        "type": "choice",
+        "label": {
+          "en": "How should the film feel?",
+          "de": "Welche Stimmung passt zum Film?",
+          "fr": "Quelle ambiance souhaites-tu ?",
+          "es": "¿Qué tono quieres para la película?"
+        },
+        "required": true,
+        "options": [
+          {
+            "value": "tender",
+            "label": {
+              "en": "Tender",
+              "de": "Liebevoll",
+              "fr": "Tendre",
+              "es": "Tierno"
+            }
+          },
+          {
+            "value": "playful",
+            "label": {
+              "en": "Playful",
+              "de": "Verspielt",
+              "fr": "Enjouée",
+              "es": "Divertido"
+            }
+          },
+          {
+            "value": "adventurous",
+            "label": {
+              "en": "Adventurous",
+              "de": "Abenteuerlich",
+              "fr": "Pleine d’aventure",
+              "es": "Aventurero"
+            }
+          },
+          {
+            "value": "quiet",
+            "label": {
+              "en": "Peaceful",
+              "de": "Ruhig",
+              "fr": "Paisible",
+              "es": "Tranquilo"
+            }
+          }
+        ]
+      },
+      {
+        "key": "dedication",
+        "type": "text",
+        "label": {
+          "en": "What should they remember after the last scene?",
+          "de": "Was soll nach der letzten Szene in Erinnerung bleiben?",
+          "fr": "Quel message garder après la dernière scène ?",
+          "es": "¿Qué mensaje quieres que recuerden al final?"
+        },
+        "required": false
+      },
+      {
+        "key": "photoMode",
+        "type": "choice",
+        "label": {
+          "en": "How should we draw the cast?",
+          "de": "Wie sollen wir die Figuren zeichnen?",
+          "fr": "Comment dessiner les personnages ?",
+          "es": "¿Cómo dibujamos a los personajes?"
+        },
+        "required": true,
+        "options": [
+          {
+            "value": "together",
+            "label": {
+              "en": "Use one group photo",
+              "de": "Mit einem Gruppenfoto",
+              "fr": "Avec une photo de groupe",
+              "es": "Con una foto de grupo"
+            }
+          },
+          {
+            "value": "separate",
+            "label": {
+              "en": "Use one photo each",
+              "de": "Mit einem Foto pro Person",
+              "fr": "Avec une photo par personne",
+              "es": "Con una foto por persona"
+            }
+          },
+          {
+            "value": "describe",
+            "label": {
+              "en": "Use descriptions only",
+              "de": "Nur mit Beschreibungen",
+              "fr": "Avec des descriptions uniquement",
+              "es": "Solo con descripciones"
+            }
+          }
+        ]
+      },
+      {
+        "key": "groupPhoto",
+        "type": "photos",
+        "label": {
+          "en": "Add a photo of everyone together.",
+          "de": "Füge ein gemeinsames Foto hinzu.",
+          "fr": "Ajoute une photo de groupe.",
+          "es": "Añade una foto de grupo."
+        },
+        "required": true,
+        "when": {
+          "key": "photoMode",
+          "equals": "together"
+        }
+      },
+      {
+        "key": "portraits",
+        "type": "photos",
+        "label": {
+          "en": "Add one portrait per person.",
+          "de": "Füge für jede Person ein Porträt hinzu.",
+          "fr": "Ajoute un portrait par personne.",
+          "es": "Añade un retrato por persona."
+        },
+        "required": true,
+        "when": {
+          "key": "photoMode",
+          "equals": "separate"
+        }
+      },
+      {
+        "key": "descriptions",
+        "type": "descriptions",
+        "label": {
+          "en": "Describe each person’s age, hair, glasses and favourite clothes.",
+          "de": "Beschreibe für jede Person Alter, Haare, Brille und Lieblingskleidung.",
+          "fr": "Pour chaque personne, décris son âge, ses cheveux, ses lunettes et ses vêtements préférés.",
+          "es": "Indica la edad, el pelo, las gafas y la ropa favorita de cada persona."
+        },
+        "required": true,
+        "when": {
+          "key": "photoMode",
+          "equals": "describe"
+        }
+      }
+    ]
+  }
+}

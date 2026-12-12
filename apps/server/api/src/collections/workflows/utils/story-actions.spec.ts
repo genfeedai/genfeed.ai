@@ -1,0 +1,95 @@
+import { Readable } from 'node:stream';
+import { registerStoryActions } from '@api/collections/workflows/utils/story-actions';
+import {
+  radioMix,
+  storyEncoder,
+} from '@api/collections/workflows/utils/story-audio';
+import { pictureBook } from '@api/collections/workflows/utils/story-book';
+import { musicBox } from '@api/events/event-film-music';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
+import { WorkflowEngine } from '@genfeedai/workflows/engine';
+import sharp from 'sharp';
+import { describe, expect, it, vi } from 'vitest';
+
+describe('reusable story actions', () => {
+  it('embeds every scene in a flattened twelve-page book with a valid cross-reference table', async () => {
+    const art = await sharp({
+      create: { width: 54, height: 96, channels: 3, background: 'red' },
+    })
+      .jpeg()
+      .toBuffer();
+    const pages = Array.from({ length: 24 }, (_, i) => ({
+      read: async () => art,
+      narration: `Noël & <${i}> in the snow.`,
+    }));
+    const pdf = await pictureBook(fakeFilesClient, 'Noël & Friends', pages, 12);
+    const bytes = pdf.toString('latin1');
+    expect(bytes.startsWith('%PDF-1.4')).toBe(true);
+    expect(bytes.match(/\/Type \/Page /g)).toHaveLength(12);
+    const index = Number(bytes.split('startxref\n')[1].split('\n')[0]);
+    expect(bytes.slice(index, index + 4)).toBe('xref');
+    for (const [i, row] of bytes
+      .slice(index)
+      .split('\n')
+      .slice(3, 41)
+      .entries()) {
+      const start = Number(row.slice(0, 10));
+      expect(bytes.startsWith(`${i + 1} 0 obj`, start)).toBe(true);
+    }
+    const first = bytes.indexOf('stream\n') + 7;
+    const image = pdf.subarray(first, bytes.indexOf('\nendstream', first));
+    const color = await sharp(image)
+      .extract({ left: 140, top: 460, width: 6, height: 6 })
+      .stats();
+    expect(color.channels[0].mean).toBeGreaterThan(color.channels[1].mean);
+  }, 30000);
+  it('validates encoder availability and mixes real MP3 with a repeating score when installed', async () => {
+    if (!(await storyEncoder())) {
+      await expect(radioMix(musicBox(2), musicBox(1), 5)).rejects.toThrow(
+        'Story audio requires FFmpeg',
+      );
+      return;
+    }
+    const mp3 = await radioMix(musicBox(2), musicBox(1), 5);
+    expect(mp3.toString('ascii', 0, 3)).toBe('ID3');
+    expect(mp3.byteLength).toBeGreaterThan(75000);
+  }, 20000);
+  it('rejects a tenant poster before reading another brand’s source', async () => {
+    const engine = new WorkflowEngine();
+    const read = vi.fn(async () => Readable.from([]));
+    registerStoryActions(engine, {
+      helper: {
+        requireMediaAsset: async () => ({ brandId: 'other' }),
+      } as never,
+      files: { getFileFromS3: read } as never,
+      base: 'https://test.invalid',
+      queue: {} as never,
+    });
+    const result = await engine.execute(
+      {
+        id: 'workflow',
+        versionId: 'v1',
+        userId: 'owner',
+        organizationId: 'org',
+        brandId: 'brand',
+        lockedNodeIds: [],
+        edges: [],
+        nodes: [
+          {
+            id: 'p',
+            label: 'poster',
+            type: 'genfeedAction',
+            inputs: [],
+            config: {
+              actionId: 'story.poster-overlay',
+              parameters: { title: 'Title', imageUrl: 'asset' },
+            },
+          },
+        ],
+      },
+      { maxRetries: 0 },
+    );
+    expect(result.status).toBe('failed');
+    expect(read).not.toHaveBeenCalled();
+  });
+});

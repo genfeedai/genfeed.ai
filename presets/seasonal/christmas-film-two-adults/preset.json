@@ -1,0 +1,26 @@
+{
+  "key": "christmas-film-two-adults",
+  "label": "Christmas film · Two adults",
+  "type": "video",
+  "description": "A narrated Christmas story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/christmas-film-two-adults.webp",
+  "prompt": "On Christmas Eve an empty place on a branch prompts a shared memory. Let the two adults make an ornament from a familiar object together. Close on their hands hanging it beside a soft light.",
+  "values": {
+    "filmType": "two-adults",
+    "questionsKey": "story-film-questions-two-adults",
+    "scenesKey": "story-film-scenes-two-adults",
+    "styleKey": "story-film-style-watercolor",
+    "title": {
+      "en": "A Christmas film for {{names}}",
+      "de": "Ein Weihnachtsfilm für {{names}}",
+      "fr": "Un film de Noël pour {{names}}",
+      "es": "Una película de Navidad para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}, one branch stood empty. What memory would hang there by morning?",
+      "de": "Für {{names}} blieb ein Zweig frei. Welche Erinnerung würde morgen daran hängen?",
+      "fr": "Pour {{names}}, une branche restait libre. Quel souvenir y serait accroché demain ?",
+      "es": "Para {{names}} quedaba una rama vacía. ¿Qué recuerdo colgaría de ella al amanecer?"
+    }
+  }
+}

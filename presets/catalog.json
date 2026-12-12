@@ -34,7 +34,24 @@
       "christmas-santa-hat-selfie",
       "christmas-snow-globe",
       "christmas-ugly-sweater",
-      "christmas-winter-walk"
+      "christmas-winter-walk",
+      "christmas-film-couple",
+      "christmas-film-two-adults",
+      "christmas-film-kids"
+    ],
+    "story-film": [
+      "story-film-style-watercolor",
+      "story-film-style-paper-cut",
+      "story-film-questions-couple",
+      "story-film-scenes-couple",
+      "story-film-questions-two-adults",
+      "story-film-scenes-two-adults",
+      "story-film-questions-kids",
+      "story-film-scenes-kids",
+      "story-film-narrator-en",
+      "story-film-narrator-de",
+      "story-film-narrator-fr",
+      "story-film-narrator-es"
     ]
   }
 }
