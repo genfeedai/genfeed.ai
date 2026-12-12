@@ -1,7 +1,9 @@
 'use client';
 
 import { ButtonVariant } from '@genfeedai/contracts';
+import { cn } from '@genfeedai/helpers';
 import { Button } from '@ui/primitives/button';
+import { focusRingInsetClassName } from '@ui/primitives/focus-ring';
 import { useId, useState } from 'react';
 
 /** Sample instructions only. Inspecting a draft never submits a generation. */
@@ -36,7 +38,10 @@ export default function DraftPreview({
       ariaLabel={`Example prompt for ${label}`}
       aria-expanded={open}
       aria-describedby={open ? id : undefined}
-      className="group/draft absolute inset-0 z-20 overflow-hidden text-left normal-case focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+      className={cn(
+        'group/draft absolute inset-0 z-20 overflow-hidden text-left normal-case',
+        focusRingInsetClassName,
+      )}
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse') show();
       }}
