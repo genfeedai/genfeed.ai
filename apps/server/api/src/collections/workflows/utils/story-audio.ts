@@ -10,6 +10,24 @@ import ffmpegPath from 'ffmpeg-static';
 import { z } from 'zod';
 
 const execute = promisify(execFile);
+// The package binary may be disabled during dependency installation.
+// Use the system encoder if the packaged one cannot actually start.
+let encoder: Promise<string | null> | undefined;
+export function storyEncoder() {
+  encoder ??= (async () => {
+    for (const candidate of [ffmpegPath, 'ffmpeg']) {
+      if (!candidate) continue;
+      try {
+        await execute(candidate, ['-version'], { timeout: 5000 });
+        return candidate;
+      } catch {
+        /* The optional package may have skipped its binary install. */
+      }
+    }
+    return null;
+  })();
+  return encoder;
+}
 const songSchema = z.object({
   lyrics: z.string().trim().min(1).max(4000),
   durationSeconds: z.literal(30),
@@ -50,6 +68,8 @@ export const radioMix = traced(
   async (voice: Buffer, music: Buffer, seconds = 600) => {
     if (!Number.isInteger(seconds) || seconds < 5 || seconds > 600)
       throw new Error('Invalid radio play length');
+    const binary = await storyEncoder();
+    if (!binary) throw new Error('Story audio requires FFmpeg');
     const dir = await mkdtemp(join(tmpdir(), 'story-'));
     try {
       await Promise.all([
@@ -90,7 +110,7 @@ export const radioMix = traced(
         'libmp3lame',
         'play.mp3',
       ];
-      await execute(ffmpegPath || 'ffmpeg', args, {
+      await execute(binary, args, {
         cwd: dir,
         timeout: 180000,
         maxBuffer: 1024 * 1024,
