@@ -42,21 +42,6 @@ vi.mock('@services/core/environment.service', () => ({
 vi.mock('@/lib/desktop/runtime', () => ({
   getDesktopBridge: vi.fn(() => null),
 }));
-vi.mock('@ui/primitives/button', () => ({
-  Button: ({
-    children,
-    onClick,
-    isDisabled,
-  }: {
-    children: React.ReactNode;
-    onClick: () => void;
-    isDisabled?: boolean;
-  }) => (
-    <button type="button" disabled={isDisabled} onClick={onClick}>
-      {children}
-    </button>
-  ),
-}));
 
 import { getClientSurface, getDeployment } from '@genfeedai/config/deployment';
 import { getDesktopBridge } from '@/lib/desktop/runtime';

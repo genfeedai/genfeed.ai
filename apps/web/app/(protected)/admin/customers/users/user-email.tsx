@@ -1,10 +1,7 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { ClipboardService } from '@services/core/clipboard.service';
-import { Button } from '@ui/primitives/button';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
-import { Copy } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { AdminUserEmailProps } from '@/features/admin/props/admin-user.props';
 import { EMPTY_VALUE } from './user-display.helpers';
@@ -27,15 +24,11 @@ export default function UserEmail({ email }: AdminUserEmailProps) {
           {email}
         </a>
       </SimpleTooltip>
-      <Button
+      <CopyButton
         ariaLabel={translate('copyEmail', { email })}
-        icon={<Copy />}
-        onClick={() => {
-          void ClipboardService.getInstance().copyToClipboard(email);
-        }}
-        size={ButtonSize.ICON}
-        tooltip={translate('copyEmailTooltip')}
-        variant={ButtonVariant.GHOST}
+        copiedLabel={translate('copyEmailTooltip')}
+        label={translate('copyEmailTooltip')}
+        value={email}
       />
     </span>
   );

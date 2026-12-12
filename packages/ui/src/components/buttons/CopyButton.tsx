@@ -10,17 +10,26 @@ import { useRef, useState } from 'react';
 const COPIED_RESET_MS = 2000;
 
 /**
- * The one copy-to-clipboard control: an icon button that writes through
+ * The one copy-to-clipboard control: a button that writes through
  * `ClipboardService` (Clipboard API, `execCommand` fallback, toast) and shows
- * a check for two seconds after a successful copy. The click does not reach a
- * clickable row or node around it.
+ * a check for two seconds after a successful copy. Icon-only unless
+ * `showLabel` is set. The click does not reach a clickable row or node around
+ * it.
  */
 export function CopyButton({
   value,
   label,
   copiedLabel = 'Copied',
+  ariaLabel,
+  showLabel = false,
+  isDisabled,
+  isSilent,
+  successMessage,
+  errorMessage,
+  withWrapper,
+  'data-testid': testId,
   className,
-  size = ButtonSize.ICON,
+  size = showLabel ? ButtonSize.DEFAULT : ButtonSize.ICON,
   tooltipPosition,
   variant = ButtonVariant.GHOST,
   onCopied,
@@ -34,7 +43,15 @@ export function CopyButton({
   async function handleCopy(event: React.MouseEvent): Promise<void> {
     event.stopPropagation();
     const text = typeof value === 'function' ? value() : value;
-    const didCopy = await ClipboardService.getInstance().copyToClipboard(text);
+    const clipboard = ClipboardService.getInstance();
+    const didCopy =
+      isSilent || successMessage || errorMessage
+        ? await clipboard.copyToClipboard(text, {
+            errorMessage,
+            isSilent,
+            successMessage,
+          })
+        : await clipboard.copyToClipboard(text);
 
     clearTimeout(resetTimer.current);
     setIsCopied(didCopy);
@@ -49,24 +66,38 @@ export function CopyButton({
   }
 
   const name = isCopied ? copiedLabel : label;
+  const accessibleName = isCopied ? copiedLabel : (ariaLabel ?? label);
   const iconClass = size === ButtonSize.XS ? 'size-3.5' : 'size-4';
+  const icon = isCopied ? (
+    <Check aria-hidden="true" className={`${iconClass} text-success`} />
+  ) : (
+    <Copy aria-hidden="true" className={iconClass} />
+  );
+  // Visible text already names the button; an icon needs a name and a tooltip.
+  const content = showLabel
+    ? {
+        'aria-label': ariaLabel ? accessibleName : undefined,
+        icon,
+        label: name,
+      }
+    : {
+        'aria-label': accessibleName,
+        children: icon,
+        tooltip: name,
+        tooltipPosition,
+      };
 
   return (
     <Button
-      aria-label={name}
+      {...content}
       className={className}
+      data-testid={testId}
+      isDisabled={isDisabled}
       onClick={handleCopy}
       size={size}
-      tooltip={name}
-      tooltipPosition={tooltipPosition}
       type="button"
       variant={variant}
-    >
-      {isCopied ? (
-        <Check aria-hidden="true" className={`${iconClass} text-success`} />
-      ) : (
-        <Copy aria-hidden="true" className={iconClass} />
-      )}
-    </Button>
+      withWrapper={withWrapper}
+    />
   );
 }

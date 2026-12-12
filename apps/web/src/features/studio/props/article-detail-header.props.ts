@@ -1,5 +1,4 @@
 import type { GlobalModalsContextValue } from '@props/modals/global-modals.props';
-import type { ClipboardService } from '@services/core/clipboard.service';
 import type { ArticlePublishDestination } from '@/props/edit/article-public-page.props';
 
 type ArticleDetailHeaderState = {
@@ -26,5 +25,4 @@ export type ArticleDetailHeaderProps = {
   onDelete: () => void;
   onSave: () => void;
   onCopyFullArticle: () => void;
-  clipboardService: ClipboardService;
 };

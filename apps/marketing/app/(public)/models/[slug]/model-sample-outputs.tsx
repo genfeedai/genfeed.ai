@@ -2,12 +2,9 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { PublicModelSampleOutput } from '@genfeedai/contracts/interfaces';
-import { ClipboardService } from '@services/core/clipboard.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import { Badge } from '@ui/primitives/badge';
-import { Button } from '@ui/primitives/button';
 import { MetaLine } from '@ui/typography/meta-line';
-import { Check, Copy } from 'lucide-react';
-import { useState } from 'react';
 
 interface ModelSampleOutputsSectionProps {
   modelLabel: string;
@@ -29,7 +26,6 @@ export default function ModelSampleOutputsSection({
   modelLabel,
   outputs,
 }: ModelSampleOutputsSectionProps) {
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const renderable = outputs.filter(
     (item): item is PublicModelSampleOutput & { cdnUrl: string } =>
       typeof item.cdnUrl === 'string' && item.cdnUrl.length > 0,
@@ -37,13 +33,6 @@ export default function ModelSampleOutputsSection({
 
   if (renderable.length === 0) {
     return null;
-  }
-
-  async function handleCopyPrompt(id: string, prompt: string) {
-    const ok = await ClipboardService.getInstance().copyToClipboard(prompt);
-    if (!ok) return;
-    setCopiedId(id);
-    setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2000);
   }
 
   return (
@@ -119,24 +108,13 @@ export default function ModelSampleOutputsSection({
                     />
                   </div>
                   {promptText ? (
-                    <Button
-                      onClick={() => handleCopyPrompt(item.id, promptText)}
+                    <CopyButton
+                      label="Prompt"
+                      showLabel
                       size={ButtonSize.SM}
-                      type="button"
+                      value={promptText}
                       variant={ButtonVariant.GHOST}
-                    >
-                      {copiedId === item.id ? (
-                        <>
-                          <Check className="size-3.5" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="size-3.5" />
-                          Prompt
-                        </>
-                      )}
-                    </Button>
+                    />
                   ) : null}
                 </div>
               </div>

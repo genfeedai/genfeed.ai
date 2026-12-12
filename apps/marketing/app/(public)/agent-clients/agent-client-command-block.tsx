@@ -2,12 +2,10 @@
 
 import type { AgentClientCommandBlock } from '@data/agent-clients.data';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { ClipboardService } from '@services/core/clipboard.service';
-import { Button } from '@ui/primitives/button';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import { Code } from '@ui/primitives/code';
 import { Pre } from '@ui/primitives/pre';
 import { Text } from '@ui/typography/text';
-import { Copy } from 'lucide-react';
 
 /**
  * The words come in as strings. This component reaches the browser on every page
@@ -28,16 +26,17 @@ export default function CommandBlock({
         <Text as="p" size="xs" weight="semibold">
           {label}
         </Text>
-        <Button
+        <CopyButton
           ariaLabel={copyAriaLabel ?? `Copy ${label}`}
-          onClick={() => ClipboardService.getInstance().copyToClipboard(value)}
+          // The localised copy has no "Copied" word; the check icon says it.
+          copiedLabel={copyText}
+          label={copyText}
+          showLabel
           size={ButtonSize.SM}
+          value={value}
           variant={ButtonVariant.GHOST}
           withWrapper={false}
-        >
-          <Copy aria-hidden className="mr-2 size-3.5" />
-          {copyText}
-        </Button>
+        />
       </div>
       <Pre className="max-h-80 overflow-auto bg-tertiary p-5 text-sm leading-6">
         <Code className="whitespace-pre-wrap bg-transparent text-foreground [overflow-wrap:anywhere]">

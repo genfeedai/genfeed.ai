@@ -6,7 +6,7 @@ import type {
   IPublicYoutubeLongFormToolResult,
   PublicYoutubeLongFormOutputType,
 } from '@genfeedai/contracts/interfaces';
-import { ClipboardService } from '@services/core/clipboard.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
@@ -75,7 +75,6 @@ export default function YoutubeLongFormContent(): React.ReactElement {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSavingSource, setIsSavingSource] = useState(false);
   const [savedSourceId, setSavedSourceId] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const viewedRef = useRef(false);
 
@@ -98,7 +97,6 @@ export default function YoutubeLongFormContent(): React.ReactElement {
     setIsSubmitting(true);
     setError(null);
     setResult(null);
-    setCopied(false);
     setSavedSourceId(null);
     captureLongFormEvent(WEBSITE_ANALYTICS_EVENTS.YOUTUBE_LONG_FORM_SUBMITTED, {
       outputType,
@@ -123,18 +121,6 @@ export default function YoutubeLongFormContent(): React.ReactElement {
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const copyResult = async () => {
-    if (!result) {
-      return;
-    }
-    setCopied(
-      await ClipboardService.getInstance().copyToClipboard(
-        `# ${result.title}\n\n${result.summary}\n\n${result.content}`,
-        { isSilent: true },
-      ),
-    );
   };
 
   const saveSourceToLibrary = async () => {
@@ -246,11 +232,13 @@ export default function YoutubeLongFormContent(): React.ReactElement {
             <pre className="whitespace-pre-wrap font-sans text-sm leading-7 text-foreground">
               {result.content}
             </pre>
-            <Button
+            <CopyButton
               ariaLabel="Copy generated long-form text"
-              label={copied ? 'Copied' : 'Copy text'}
-              onClick={() => void copyResult()}
+              isSilent
+              label="Copy text"
+              showLabel
               size={ButtonSize.PUBLIC}
+              value={`# ${result.title}\n\n${result.summary}\n\n${result.content}`}
               variant={ButtonVariant.SECONDARY}
               withWrapper={false}
             />

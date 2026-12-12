@@ -10,9 +10,9 @@ import { toConnectedAccount } from '@helpers/publisher/connected-account.helper'
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { ArticlesService } from '@services/content/articles.service';
-import { ClipboardService } from '@services/core/clipboard.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import Card from '@ui/card/Card';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import { getConnectedAccountText } from '@ui/display/connected-account/connected-account.util';
@@ -20,7 +20,7 @@ import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Text } from '@ui/typography/text';
-import { Clipboard, PlugZap } from 'lucide-react';
+import { PlugZap } from 'lucide-react';
 import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
@@ -51,7 +51,6 @@ export default function ArticleDeliveryCard({
     string | null
   >(null);
   const [scheduledAt, setScheduledAt] = useState('');
-  const clipboardService = useMemo(() => ClipboardService.getInstance(), []);
   const notificationsService = useMemo(
     () => NotificationsService.getInstance(),
     [],
@@ -243,13 +242,14 @@ export default function ArticleDeliveryCard({
               {translate('connectAccounts')}
             </NextLink>
           </Button>
-          <Button
-            label={translate('copyHtml')}
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-            icon={<Clipboard className="size-4" />}
+          <CopyButton
+            copiedLabel={translate('copyHtml')}
             isDisabled={!hasContent}
-            onClick={() => void clipboardService.copyToClipboard(content)}
+            label={translate('copyHtml')}
+            showLabel
+            size={ButtonSize.SM}
+            value={content}
+            variant={ButtonVariant.SECONDARY}
           />
         </div>
       )}
