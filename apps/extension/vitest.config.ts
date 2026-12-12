@@ -43,7 +43,8 @@ export default defineConfig({
         '@hooks': path.resolve(extensionAppDir, './src/hooks'),
         // The editor and prompt bars import each other through `@ui/prompt-*`,
         // the search field its top bar form through `@ui/layout`, and the
-        // shell constants through `@ui/constants`, which tsconfig
+        // shell constants through `@ui/constants`, and the extension's own labels
+        // and meta lines through `@ui/typography`, which tsconfig
         // resolves via its `components/*` fallback.
         '@ui/card': path.resolve(
           extensionAppDir,
@@ -76,6 +77,10 @@ export default defineConfig({
         '@ui/prompt-editor': path.resolve(
           extensionAppDir,
           '../../packages/ui/src/components/prompt-editor',
+        ),
+        '@ui/typography': path.resolve(
+          extensionAppDir,
+          '../../packages/ui/src/components/typography',
         ),
         '@ui-constants': path.resolve(
           extensionAppDir,

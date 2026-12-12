@@ -3,6 +3,9 @@
     "apps/marketing/src/components/christmas/christmas-add-looks-dialog.tsx": {
       "meta-line-separator": 1
     },
+    "apps/web/app/(protected)/[orgSlug]/~/connectors/api-keys/api-key-cleanup-dialog.tsx": {
+      "meta-line-separator": 1
+    },
     "apps/web/src/components/modals/content/batch/ModalPostBatchIngredientPreview.tsx": {
       "meta-line-join": 1
     },

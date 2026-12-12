@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImportedSourcesPage } from '~components/pages/ImportedSourcesPage';
 import type { RawSourceCapture } from '~models/imported-source.model';
@@ -111,7 +112,7 @@ describe('Imported sources panel', () => {
     render(<ImportedSourcesPage {...handlers} />);
     expect(await screen.findByText('Saved post')).toBeInTheDocument();
     expect(
-      screen.getByText(/Social post · x\.com · Author @author/),
+      screen.getByText(metaLineText(/Social post · x\.com · Author @author/)),
     ).toBeInTheDocument();
     expect(screen.getByText('Saved post text')).toBeInTheDocument();
     const events = vi
@@ -136,7 +137,7 @@ describe('Imported sources panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Capture this page' }));
     expect(await screen.findByText('Launch notes')).toBeInTheDocument();
     expect(
-      screen.getByText(/blog\.example\.com · Jane Writer/),
+      screen.getByText(metaLineText(/blog\.example\.com · Jane Writer/)),
     ).toBeInTheDocument();
     expect(screen.getByText('Visible page text')).toBeInTheDocument();
 
