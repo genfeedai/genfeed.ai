@@ -1,4 +1,5 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { HOME_CAMPAIGN_EN } from '@website-src/i18n/copy/home.en';
 import type { ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HomeProduct from './_product';
@@ -139,6 +140,42 @@ describe('HomeProduct', () => {
     afterEach(() => {
       vi.useRealTimers();
       vi.unstubAllGlobals();
+    });
+
+    it('keeps the campaign hero complete after a full cycle and re-entry', () => {
+      render(<HomeProduct campaign={HOME_CAMPAIGN_EN} />);
+      const scene = screen.getByTestId('home-brief-scene');
+      act(() => notify(true));
+      act(() => vi.advanceTimersByTime(1200));
+      expect(scene).toHaveAttribute('data-phase', 'make');
+      act(() => notify(true));
+      expect(scene).toHaveAttribute('data-phase', 'make');
+      act(() => vi.advanceTimersByTime(7000));
+      expect(scene).toHaveAttribute('data-phase', 'done');
+      expect(scene).toHaveAttribute('data-state', 'static');
+      act(() => notify(false));
+      act(() => notify(true));
+      expect(scene).toHaveAttribute('data-phase', 'done');
+      expect(scene).toHaveAttribute('data-state', 'static');
+    });
+
+    it('lets visitors inspect a sample prompt even with reduced motion', () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      render(<HomeProduct campaign={HOME_CAMPAIGN_EN} />);
+      const button = screen.getByRole('button', {
+        name: 'Example prompt for Posts',
+      });
+      fireEvent.click(button);
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      expect(button).toHaveTextContent(
+        'Write a launch post for X and LinkedIn.',
+      );
+      fireEvent.keyDown(button, { key: 'Escape' });
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByTestId('home-brief-scene')).toHaveAttribute(
+        'data-phase',
+        'done',
+      );
     });
 
     it('fades the board out, types the ask, makes the drafts, then rests', () => {

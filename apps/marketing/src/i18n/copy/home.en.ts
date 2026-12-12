@@ -287,3 +287,19 @@ export const HOME_COPY_EN: HomeCopy = {
     title: 'Every model, no choosing',
   },
 };
+
+export const HOME_CAMPAIGN_EN = {
+  lead: 'One brief.',
+  outcome: 'A week of content.',
+  body: 'Tell Genfeed what you’re launching. Get product shots, short videos and captions you can edit and schedule.',
+  prompts: {
+    video: 'Cut a vertical reel from my product shots.',
+    posts: 'Write a launch post for X and LinkedIn.',
+    images: 'Frame the serum in warm light for Instagram.',
+    presenter: 'Have a presenter introduce the serum.',
+    articles: 'Explain why serum goes on before moisturizer.',
+    newsletters: 'Email my list about Friday’s launch.',
+    ads: 'Adapt the launch ad to three sizes.',
+    voice: 'Read the launch script in a calm voice.',
+  },
+};
