@@ -14,6 +14,7 @@ function setup() {
     conversationType: SocialConversationType.DM,
     getMessagesService: async () =>
       ({ suggestedReply }) as unknown as SocialMessagesService,
+    isRealtimeConnected: false,
     loadConversations: vi.fn(),
     refreshSelectedThread: vi.fn(),
     selectedConversation: null,
