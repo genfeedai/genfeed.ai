@@ -9,6 +9,7 @@ import {
   buildSystemEmailHtml,
   buildSystemEmailParagraph,
 } from '@helpers/email/system-email.helper';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const COPY = {
@@ -48,6 +49,7 @@ const COPY = {
       'No pudimos terminar tu película. Visita tu página privada para recibir ayuda.',
   },
 };
+@Traced()
 @Injectable()
 export class EventFilmEmailService {
   constructor(

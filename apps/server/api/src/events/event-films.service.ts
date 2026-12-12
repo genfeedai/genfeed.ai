@@ -16,6 +16,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import { WORKFLOW_CATALOG_SOURCE } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import { toPrismaJson } from '@genfeedai/prisma';
+import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
   ConflictException,
@@ -24,6 +25,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 
+@Traced()
 @Injectable()
 export class EventFilmsService {
   constructor(
@@ -77,6 +79,7 @@ export class EventFilmsService {
     expiresAt.setUTCFullYear(expiresAt.getUTCFullYear() + 1);
     // Serialize the budget check and insert, including concurrent requests on different hosts.
     await this.prisma.$transaction(async (tx) => {
+      // sql-risk-audit: ignore raw-sql-review -- One parameterized transaction lock per normalized address, no rows scanned.
       await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${`film:${email}`}))`;
       // tenant-scope-ignore: count only preview requests by this normalized email.
       const count = await tx.eventOrder.count({
@@ -253,7 +256,7 @@ export class EventFilmsService {
     const { email } = await this.find(token);
     // sql-risk-audit: ignore bulk-write-tenant-review -- Stop only film reminders belonging to the token owner's address.
     await this.prisma.eventFilm.updateMany({
-      where: { order: { email } },
+      where: { order: { is: { email } } },
       data: { unsubscribedAt: new Date(), reminderAt: null },
     });
   }

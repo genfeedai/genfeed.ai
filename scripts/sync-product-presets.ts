@@ -167,6 +167,10 @@ export function renderGenerated(
       if (typeof cover === 'string') covers[key] = cover;
       return preset;
     });
+    if (group === 'story-film') {
+      // Keep each long questionnaire on one generated line, like workflow graphs.
+      return `export const ${GROUP_EXPORTS[group]} = [\n${items.map((item) => `  ${JSON.stringify(item)},`).join('\n')}\n] as const;\n`;
+    }
     if (group === 'seasonal') {
       // Keep the existing photo collection stable when a season also offers films.
       const photos = items.filter((item) => item.type !== 'video');

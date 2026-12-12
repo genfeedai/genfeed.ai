@@ -13,10 +13,26 @@ const TITLE = 3 * FPS;
 const SLATE = 2 * FPS;
 
 export type FilmWithItems = EventFilm & { items: EventFilmItem[] };
+type StoryAsset = Pick<
+  EventFilmItem,
+  'id' | 'kind' | 'storageKey' | 'position' | 'durationMs'
+>;
+export interface RenderStory {
+  items: StoryAsset[];
+  tier: string;
+  names: string[];
+  addons: string[];
+  letter: string | null;
+  orderId: string;
+}
 
-function track(type: EditorTrackType, volume: number): IEditorTrack {
+function track(
+  type: EditorTrackType,
+  volume: number,
+  id: string = type,
+): IEditorTrack {
   return {
-    id: type,
+    id,
     name: type,
     type,
     volume,
@@ -43,7 +59,7 @@ function segment(
   };
 }
 
-export function filmTimeline(film: FilmWithItems) {
+function filmTimeline(film: RenderStory) {
   const tier = CHRISTMAS_FILM.tiers[filmTier(film.tier)];
   const voices = film.items
     .filter((i) => i.kind === 'speech')
@@ -83,7 +99,7 @@ export function filmTimeline(film: FilmWithItems) {
 }
 
 export function filmRender(
-  film: FilmWithItems,
+  film: RenderStory,
   title: string,
   base: string,
   tv = false,
@@ -91,13 +107,13 @@ export function filmRender(
   const { durations, voices, total, song, credits } = filmTimeline(film);
   const video = track(EditorTrackType.VIDEO, 0);
   const audio = track(EditorTrackType.AUDIO, 100);
-  const music = track(EditorTrackType.AUDIO, 16);
+  const music = track(EditorTrackType.AUDIO, 16, 'score');
   const titles = track(EditorTrackType.TEXT, 100);
   const sourceStorageKeys: Record<string, string> = {};
   const assetManifest: IEditorRenderJobParams['assetManifest'] = [];
   function asset(
     layer: IEditorTrack,
-    item: EventFilmItem | undefined,
+    item: StoryAsset | undefined,
     start: number,
     length: number,
   ) {

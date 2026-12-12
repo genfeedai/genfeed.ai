@@ -6,6 +6,7 @@ import { WorkflowLipSyncExecutorRegistrarService } from '@api/collections/workfl
 import { WorkflowMediaGenerationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-generation-executor-registrar.service';
 import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-processing-executor-registrar.service';
 import { WorkflowSocialExecutorRegistrarService } from '@api/collections/workflows/services/workflow-social-executor-registrar.service';
+import { WorkflowStoryExecutorRegistrarService } from '@api/collections/workflows/services/workflow-story-executor-registrar.service';
 import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/workflows/services/workflow-trend-publish-executor-registrar.service';
 import { WorkflowVideoEffectExecutorRegistrarService } from '@api/collections/workflows/services/workflow-video-effect-executor-registrar.service';
 import type { WorkflowEngine } from '@genfeedai/workflows/engine';
@@ -24,6 +25,7 @@ export class WorkflowEngineExecutorRegistryService {
     private readonly lipSync: WorkflowLipSyncExecutorRegistrarService,
     private readonly agentEvent: WorkflowAgentEventExecutorRegistrarService,
     private readonly videoEffect: WorkflowVideoEffectExecutorRegistrarService,
+    private readonly story: WorkflowStoryExecutorRegistrarService,
   ) {}
 
   register(engine: WorkflowEngine): void {
@@ -37,5 +39,6 @@ export class WorkflowEngineExecutorRegistryService {
     this.trendPublish.register(engine);
     this.agentEvent.register(engine);
     this.videoEffect.register(engine);
+    this.story.register(engine);
   }
 }

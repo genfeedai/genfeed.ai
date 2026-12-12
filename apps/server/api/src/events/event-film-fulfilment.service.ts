@@ -9,6 +9,7 @@ import { runFilmWorkflow } from '@api/events/event-film-workflow';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { Traced } from '@libs/tracing/traced';
 import {
   Injectable,
   type OnModuleDestroy,
@@ -18,6 +19,7 @@ import {
 const LEASE = 120_000;
 const REVIEW_MS = 12 * 3600_000;
 
+@Traced()
 @Injectable()
 export class EventFilmFulfilmentService
   implements OnModuleInit, OnModuleDestroy
@@ -49,7 +51,7 @@ export class EventFilmFulfilmentService
     const orders = await this.prisma.eventFilm.findMany({
       where: {
         nextRunAt: { lte: new Date() },
-        order: { isDeleted: false, expiresAt: { gt: new Date() } },
+        order: { is: { isDeleted: false, expiresAt: { gt: new Date() } } },
       },
       select: { orderId: true },
       orderBy: { nextRunAt: 'asc' },
@@ -74,7 +76,7 @@ export class EventFilmFulfilmentService
       where: {
         orderId,
         nextRunAt: { lte: now },
-        order: { isDeleted: false, expiresAt: { gt: now } },
+        order: { is: { isDeleted: false, expiresAt: { gt: now } } },
       },
       data: { nextRunAt: lease },
     });
