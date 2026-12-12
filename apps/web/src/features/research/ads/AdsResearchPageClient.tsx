@@ -12,6 +12,8 @@ import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
+import DateText from '@ui/time/DateText';
 import { Columns2, Eye, Megaphone, Table } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -214,6 +216,58 @@ export default function AdsResearchPageClient() {
     watchlist.advertisers.length === 0 &&
     watchlist.suggestions.length > 0 &&
     watchlist.scanStatus?.remaining !== 0;
+  const hasActiveFilters = Boolean(
+    search.trim() ||
+      effectivePlatform !== 'all' ||
+      industry ||
+      credentialId ||
+      adAccountId ||
+      channel !== AdsChannel.ALL ||
+      timeframe !== 'last_30_days' ||
+      discovery.country !== 'all' ||
+      discovery.format !== 'visual',
+  );
+  const clearFilters = () => {
+    setSearch('');
+    setPlatform('all');
+    setIndustry('');
+    setCredentialId('');
+    setAdAccountId('');
+    setChannel(AdsChannel.ALL);
+    setTimeframe('last_30_days');
+    discovery.setCountry('all');
+    discovery.setFormat('visual');
+  };
+  const isEmpty =
+    !isLoading &&
+    discovery.status !== 'loading' &&
+    allAds.length === 0 &&
+    discoveryTiles.length === 0;
+  const hasLoadFailure = Boolean(
+    resultsError ||
+      accountsError ||
+      connectionError ||
+      watchlist.loadError ||
+      discovery.status === 'failed',
+  );
+  const hasSourceFailure = watchlist.advertisers.some(
+    (advertiser) =>
+      advertiser.freshnessState === 'unavailable' ||
+      advertiser.lastIngestionStatus === 'error',
+  );
+  const emptyTitle = hasLoadFailure
+    ? 'Couldn’t load ads research'
+    : hasActiveFilters
+      ? 'No ads match the current filters'
+      : source === 'saved'
+        ? 'No saved creatives yet'
+        : source === 'my_accounts'
+          ? 'No owned ads available'
+          : watchlist.advertisers.length === 0
+            ? 'Choose a competitor to research'
+            : hasSourceFailure
+              ? 'Competitor coverage is unavailable'
+              : 'No tracked ads available';
   const headerRight = (
     <SubbarControls
       secondaryActions={
@@ -359,6 +413,34 @@ export default function AdsResearchPageClient() {
       ) : null}
 
       <ResearchScanLimitAlert status={watchlist.scanStatus} />
+      {watchlist.loadError ? (
+        <Alert variant="destructive">
+          Couldn’t load the competitor watchlist. Refresh results or open
+          Competitors to retry.
+        </Alert>
+      ) : null}
+      {watchlist.advertisers.length > 0 ? (
+        <div
+          className="mb-4 space-y-1 text-xs text-muted-foreground"
+          role="region"
+          aria-label="Competitor coverage"
+        >
+          {watchlist.advertisers.map((advertiser) => (
+            <p key={advertiser.id}>
+              {advertiser.advertiserName || advertiser.advertiserHandle} ·{' '}
+              {advertiser.platform} · {advertiser.freshnessState} · Last
+              successful scan:{' '}
+              <DateText
+                value={advertiser.lastSuccessfulAt}
+                emptyLabel="not recorded"
+              />
+              {advertiser.lastIngestionErrorCode
+                ? ` · ${advertiser.lastIngestionErrorCode}`
+                : ''}
+            </p>
+          ))}
+        </div>
+      ) : null}
 
       {showFirstVisit ? (
         <Card className="mb-4" data-testid="ads-first-visit">
@@ -442,7 +524,48 @@ export default function AdsResearchPageClient() {
         </p>
       ) : null}
 
-      {viewType === ViewType.GRID ? (
+      {isEmpty ? (
+        <EmptyState
+          title={emptyTitle}
+          actions={
+            !hasLoadFailure && !hasActiveFilters && source === 'my_accounts' ? (
+              <Button asChild size={ButtonSize.SM}>
+                <Link href={credentialsHref}>Manage connections</Link>
+              </Button>
+            ) : undefined
+          }
+          description={
+            hasLoadFailure
+              ? 'Available results stay visible when a source fails. Refresh reads existing results without spending a scan.'
+              : hasActiveFilters
+                ? 'Clear filters to inspect the available collection.'
+                : source === 'saved'
+                  ? 'Save a creative from competitor research to keep its reference and remix it later.'
+                  : source === 'my_accounts'
+                    ? 'Manage owned ad accounts and their source coverage.'
+                    : 'This is the currently collected archive, not evidence that competitors have no ads. Watching or rescanning a competitor uses one scan; opening this page does not.'
+          }
+          action={{
+            label: hasLoadFailure
+              ? 'Refresh results'
+              : hasActiveFilters
+                ? 'Clear filters'
+                : source === 'my_accounts'
+                  ? 'Manage connections'
+                  : source === 'saved'
+                    ? 'Browse competitor ads'
+                    : 'Choose competitors',
+            onClick: () => {
+              if (hasLoadFailure) {
+                refetch();
+                if (discovery.isActive) void discovery.refetch();
+              } else if (hasActiveFilters) clearFilters();
+              else if (source === 'saved') setSource('public');
+              else setIsWatchlistOpen(true);
+            },
+          }}
+        />
+      ) : viewType === ViewType.GRID ? (
         <AdsResearchAdGrid
           ads={[...pageItems]}
           discoveryTiles={discoveryTiles}

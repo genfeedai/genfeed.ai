@@ -356,3 +356,28 @@ export function summarizeCredentialHealth(
     },
   );
 }
+
+/** The API already folds post lifecycles; fold duplicate outcome notifications too. */
+export function summarizeWorkspaceActivity(
+  activities: IActivity[],
+): IActivity[] {
+  const seen = new Set<string>();
+  return [...activities]
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .filter((activity) => {
+      const outcome = getActivityBadge(activity).status;
+      const identity =
+        activity.entityId && activity.entityModel
+          ? JSON.stringify([
+              activity.organizationId,
+              activity.brandId,
+              activity.entityModel.toLowerCase(),
+              activity.entityId,
+              outcome,
+            ])
+          : activity.id;
+      if (seen.has(identity)) return false;
+      seen.add(identity);
+      return true;
+    });
+}

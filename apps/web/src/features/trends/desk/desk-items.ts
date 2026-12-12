@@ -100,6 +100,7 @@ export function toDeskItemFromTrend(item: TrendContentItem): DiscoveryDeskItem {
     metrics,
     platform: item.platform,
     publishedAt: item.publishedAt,
+    observedAt: item.sourceClassification?.capturedAt,
     raw: { item, kind: 'trend' },
     remixSelector:
       opensPrefilledRemix && item.sourceReferenceId
@@ -154,6 +155,7 @@ export function toDeskItemFromSourcePost(
     metrics,
     platform: post.platform,
     publishedAt: post.publishedAt ?? undefined,
+    observedAt: post.collectedAt ?? undefined,
     raw: { kind: 'source_post', post },
     remixSelector: opensPrefilledRemix
       ? { kind: 'source_post', sourcePostId: post.id }
@@ -208,4 +210,32 @@ export function toDeskItemFromViralVideo(
     velocity: computeVelocity(engagement, video.publishedAt),
     virality: video.viralScore,
   };
+}
+
+/** Collapse exact durable references only; similar titles or artwork are not identity. */
+export function deduplicateDeskItems(
+  items: DiscoveryDeskItem[],
+): DiscoveryDeskItem[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const reference =
+      item.raw.kind === 'trend' ? item.raw.item.sourceReferenceId : undefined;
+    const identities = [
+      item.key,
+      ...(reference ? [`reference:${reference}`] : []),
+      ...(item.sourceUrl ? [`url:${item.platform}:${item.sourceUrl}`] : []),
+    ];
+    if (identities.some((identity) => seen.has(identity))) return false;
+    identities.forEach((identity) => {
+      seen.add(identity);
+    });
+    return true;
+  });
+}
+
+export function getDeskRankingReason(item: DiscoveryDeskItem): string {
+  if (item.source === 'following') return 'From a source you follow';
+  if (item.source === 'imported') return 'Saved reference';
+  const topic = item.matchedTrends[0] || item.trendTopic;
+  return topic ? `Brand topic: ${topic}` : 'Brand-relevant research';
 }

@@ -367,13 +367,13 @@ function SignalDesk() {
     [translateDesk],
   );
 
-  const hasDeskItems = !isLoading && !currentError && items.length > 0;
+  const hasDeskItems = !isLoading && items.length > 0;
 
   return (
     <>
       <Container
         icon={TrendingUp}
-        label={translateDesk('title')}
+        label="For you"
         leading={
           <>
             <SearchField
@@ -441,8 +441,39 @@ function SignalDesk() {
           />
         }
       >
+        <p className="mb-4 text-sm text-muted-foreground">
+          Brand topics, followed sources and saved references. Rankings use
+          available engagement since publication; this is not measured
+          acceleration.{' '}
+          <a
+            className="underline"
+            href={href(`${APP_ROUTES.DISCOVERY.TRENDS}?relevance=market`)}
+          >
+            Browse market trends
+          </a>
+          {' · '}
+          <a className="underline" href={href(APP_ROUTES.SETTINGS.PROFILE)}>
+            Edit brand context
+          </a>
+        </p>
         <ResearchScanLimitAlert status={trendsScanStatus} />
 
+        {sources.some((source) => source.lastSyncStatus === 'failed') ? (
+          <Alert variant="destructive">
+            <AlertTitle>Some followed sources couldn’t sync</AlertTitle>
+            <AlertDescription>
+              {sources
+                .filter((source) => source.lastSyncStatus === 'failed')
+                .map(
+                  (source) =>
+                    source.handle || source.displayName || source.platform,
+                )
+                .join(', ')}
+              . Open Sources to inspect the last attempt. Available observations
+              remain visible.
+            </AlertDescription>
+          </Alert>
+        ) : null}
         {currentError && !isLoading ? (
           <Alert variant="destructive">
             <AlertTitle>{translateDesk('errors.loadTitle')}</AlertTitle>
@@ -481,10 +512,16 @@ function SignalDesk() {
           <>
             <DiscoveryReadinessCards summary={summary} />
             <DeskEmptyState
+              hasSources={sources.length > 0 || summary.totalTrends > 0}
               onFollowCreators={() => setIsFollowOpen(true)}
               hasSearch={false}
               isRefreshing={isRefreshing}
-              onClearSearch={() => setSearch('')}
+              onClearSearch={() => {
+                setSearch('');
+                handleClearPlatforms();
+                handleSourceChange('all');
+                handleContentTypeChange('all');
+              }}
               onRefresh={handleRefresh}
               publishingHref={publishingHref}
               sourceHealthHref={sourceHealthHref}
@@ -495,10 +532,16 @@ function SignalDesk() {
         {hasDeskItems ? (
           filteredBySearch.length === 0 ? (
             <DeskEmptyState
+              hasSources={sources.length > 0 || summary.totalTrends > 0}
               onFollowCreators={() => setIsFollowOpen(true)}
-              hasSearch={Boolean(search.trim())}
+              hasSearch
               isRefreshing={isRefreshing}
-              onClearSearch={() => setSearch('')}
+              onClearSearch={() => {
+                setSearch('');
+                handleClearPlatforms();
+                handleSourceChange('all');
+                handleContentTypeChange('all');
+              }}
               onRefresh={handleRefresh}
               publishingHref={publishingHref}
               sourceHealthHref={sourceHealthHref}

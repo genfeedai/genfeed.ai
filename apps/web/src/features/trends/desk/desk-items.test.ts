@@ -340,3 +340,31 @@ describe('isObservedTrendContent', () => {
     ).toBe(true);
   });
 });
+
+describe('durable discovery identity', () => {
+  it('collapses an exact saved source reference while keeping similar artwork from distinct sources', async () => {
+    const { deduplicateDeskItems, toDeskItemFromTrend } = await import(
+      './desk-items'
+    );
+    const source = {
+      id: 'one',
+      platform: 'youtube',
+      sourceReferenceId: 'ref-1',
+      sourceUrl: 'https://youtube.com/watch?v=one',
+      matchedTrends: [],
+      metrics: {},
+      title: 'Same title',
+    } as unknown as import('@props/trends/trends-page.props').TrendContentItem;
+    const first = toDeskItemFromTrend(source);
+    const duplicate = toDeskItemFromTrend({ ...source, id: 'two' });
+    const separate = toDeskItemFromTrend({
+      ...source,
+      id: 'three',
+      sourceReferenceId: 'ref-2',
+      sourceUrl: 'https://youtube.com/watch?v=two',
+    });
+    expect(
+      deduplicateDeskItems([first, duplicate, separate]).map((item) => item.id),
+    ).toEqual(['one', 'three']);
+  });
+});

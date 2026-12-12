@@ -14,6 +14,7 @@ import {
   getVerifiedMcpConnections,
   summarizeCredentialHealth,
   summarizeUpcomingSchedule,
+  summarizeWorkspaceActivity,
 } from './operational-home.helpers';
 
 const NOW = Date.parse('2026-07-26T12:00:00.000Z');
@@ -364,5 +365,39 @@ describe('summarizeCredentialHealth', () => {
       total: 0,
       unknown: 0,
     });
+  });
+});
+
+describe('summarizeWorkspaceActivity', () => {
+  it('folds duplicate completed outcomes by exact tenant and entity while preserving failures and separate objects', () => {
+    const event = (
+      id: string,
+      key: string,
+      brandId = 'brand-1',
+      entityId = 'post-1',
+    ) =>
+      ({
+        id,
+        key,
+        brandId,
+        organizationId: 'org-1',
+        entityId,
+        entityModel: 'post',
+        value: '',
+        createdAt: '2026-12-12T10:00:00Z',
+      }) as IActivity;
+    const result = summarizeWorkspaceActivity([
+      event('publish', 'post-published'),
+      event('complete', 'post-completed'),
+      event('failed', 'post-failed'),
+      event('other-brand', 'post-published', 'brand-2'),
+      event('other-post', 'post-published', 'brand-1', 'post-2'),
+    ]);
+    expect(result.map((item) => item.id)).toEqual([
+      'publish',
+      'failed',
+      'other-brand',
+      'other-post',
+    ]);
   });
 });

@@ -447,9 +447,9 @@ describe('DiscoveryTrends', () => {
     renderDiscoveryTrends();
     await screen.findByText('AI video');
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Filters/ })).toHaveTextContent(
-      /^Filters$/,
-    );
+    expect(
+      screen.getByRole('button', { name: 'Market', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
     for (const read of [
       mocks.getTrendsDiscovery,
       mocks.getViralVideos,
@@ -509,7 +509,7 @@ describe('DiscoveryTrends', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('resets scope-dependent state and keeps query caches separate across brand switches', async () => {
+  it('preserves explicit research scope and separates caches across brand switches', async () => {
     const view = renderDiscoveryTrends();
     await screen.findByText('#AIAgents');
     await selectFilterOption(
@@ -536,7 +536,7 @@ describe('DiscoveryTrends', () => {
     );
     await waitFor(() =>
       expect(mocks.getTrendingHashtags).toHaveBeenLastCalledWith(
-        expect.objectContaining({ relevance: 'brand', brandId: 'brand-2' }),
+        expect.objectContaining({ relevance: 'market', brandId: 'brand-2' }),
       ),
     );
     expect(screen.queryByText('#AIAgents')).not.toBeInTheDocument();
@@ -555,7 +555,7 @@ describe('DiscoveryTrends', () => {
         'discovery-hashtags',
         'org-2',
         'brand-2',
-        'brand',
+        'market',
         '',
         Timeframe.H72,
       ]),
@@ -571,9 +571,9 @@ describe('DiscoveryTrends', () => {
       </QueryClientProvider>,
     );
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Filters/ })).toHaveTextContent(
-      /^Filters$/,
-    );
+    expect(
+      screen.getByRole('button', { name: 'Market', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('filters the content gallery by the selected hashtag', async () => {

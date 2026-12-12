@@ -51,6 +51,7 @@ export function DeskEmptyState({
   onRefresh,
   publishingHref,
   sourceHealthHref,
+  hasSources = false,
 }: {
   onFollowCreators: () => void;
   hasSearch: boolean;
@@ -59,6 +60,7 @@ export function DeskEmptyState({
   onRefresh: () => void;
   publishingHref: string;
   sourceHealthHref: string;
+  hasSources?: boolean;
 }) {
   const translateDesk = useTranslations('common.trends.desk');
 
@@ -68,8 +70,9 @@ export function DeskEmptyState({
         surface="card"
         icon={TrendingUp}
         title="No matching signals"
+        description="No loaded signals match these filters. Clear filters to return to the collected feed."
         action={{
-          label: 'Clear search',
+          label: 'Clear filters',
           onClick: onClearSearch,
         }}
       />
@@ -114,7 +117,16 @@ export function DeskEmptyState({
         </div>
       }
       icon={TrendingUp}
-      title="No saved posts yet"
+      title={
+        hasSources
+          ? 'No collected brand signals yet'
+          : 'Personalize your discovery feed'
+      }
+      description={
+        hasSources
+          ? 'Your configured sources have no matching observations in this collection. Check source health and last sync before running another scan.'
+          : 'Follow a source or configure brand topics to collect relevant observations. Refresh reads existing results; it does not run a scan.'
+      }
     />
   );
 }

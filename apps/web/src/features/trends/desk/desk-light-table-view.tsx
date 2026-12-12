@@ -31,11 +31,13 @@ import {
   hoverRevealClassName,
 } from '@ui/styles/hover-reveal';
 import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
-import { ExternalLink, Sparkles, Zap } from 'lucide-react';
+import DateText from '@ui/time/DateText';
+import { ExternalLink, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import SocialMediaPlayer from '@/components/analytics/trends/social-media-player';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
+import { getDeskRankingReason } from '@/features/trends/desk/desk-items';
 import DeskMediaPreview from '@/features/trends/desk/desk-media-preview';
 import { hasDeskMedia } from '@/features/trends/desk/desk-media-source';
 import type {
@@ -105,31 +107,7 @@ function DeskLightCard({
       size="sm"
     />
   );
-  const velocityLabel =
-    item.velocity >= 1
-      ? translateCard('velocityPerHour', {
-          value: formatCompactNumber(item.velocity),
-        })
-      : null;
-  const engagementLabel =
-    item.engagement > 0
-      ? translateCard('engagementCount', {
-          value: formatCompactNumber(item.engagement),
-        })
-      : null;
   const isMediaTile = hasDeskMedia(item) && !hasMediaFailed;
-
-  const stats = (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-      {engagementLabel ? <span>{engagementLabel}</span> : null}
-      {velocityLabel ? (
-        <span className="inline-flex items-center gap-1">
-          <Zap aria-hidden="true" className="size-3.5" />
-          {velocityLabel}
-        </span>
-      ) : null}
-    </span>
-  );
 
   return (
     <Card
@@ -187,22 +165,6 @@ function DeskLightCard({
                 {isVideo ? translateCard('videoBadge') : null}
               </Badge>
             </span>
-            {velocityLabel ? (
-              <span
-                className={cn(
-                  'pointer-events-none absolute bottom-2 left-2',
-                  hoverConcealClassName(),
-                )}
-              >
-                <Badge
-                  icon={<Zap aria-hidden="true" className="size-3.5" />}
-                  shape="pill"
-                  variant="overlay"
-                >
-                  {velocityLabel}
-                </Badge>
-              </span>
-            ) : null}
             <span
               className={cn(
                 'pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-1.5 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-3 pt-14 pb-14 text-white transition-opacity duration-200' /* design-system-allow-content-color -- media overlay */,
@@ -219,14 +181,6 @@ function DeskLightCard({
                 >
                   {item.source}
                 </span>
-              </span>
-              <span className="line-clamp-2 text-sm font-medium">{label}</span>
-              <span
-                className={
-                  'text-white/70' /* design-system-allow-content-color -- media overlay */
-                }
-              >
-                {stats}
               </span>
             </span>
           </span>
@@ -245,7 +199,6 @@ function DeskLightCard({
               {item.text || label}
             </span>
             <span className="flex flex-wrap items-center gap-2 text-foreground/60">
-              {stats}
               <Badge className="ml-auto" variant="secondary">
                 {item.source}
               </Badge>
@@ -254,6 +207,29 @@ function DeskLightCard({
         )}
       </Button>
 
+      <div className="space-y-1 px-3 pt-2 pb-14 text-sm">
+        {isMediaTile ? (
+          <p className="line-clamp-2 font-medium">{label}</p>
+        ) : null}
+        <p className="text-xs text-muted-foreground">
+          {handle} · {getDeskRankingReason(item)}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Published{' '}
+          <DateText value={item.publishedAt} emptyLabel="date unavailable" />
+          {' · '}Observed{' '}
+          <DateText value={item.observedAt} emptyLabel="time unavailable" />
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {Object.entries(item.metrics)
+            .flatMap(([unit, value]) =>
+              value === undefined
+                ? []
+                : [`${formatCompactNumber(value)} ${unit}`],
+            )
+            .join(' · ') || 'Measurements unavailable'}
+        </p>
+      </div>
       <div
         className={cn(
           'absolute top-2 right-2 z-20 transition-opacity duration-200',

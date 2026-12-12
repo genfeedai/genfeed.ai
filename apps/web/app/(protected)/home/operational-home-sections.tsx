@@ -33,8 +33,7 @@ import { ReleaseGroupsService } from '@services/content/release-groups.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { TurboRunsService } from '@services/turbo/turbo-runs.service';
-import MetricCard, { MetricSummary } from '@ui/card/metric-card/MetricCard';
-import { MetricCardGrid } from '@ui/dashboard/MetricCardGrid';
+import { MetricSummary } from '@ui/card/metric-card/MetricCard';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { ListRow } from '@ui/lists/list-row/ListRow';
@@ -82,6 +81,7 @@ import {
   getCredentialBadge,
   needsAttentionCredential,
   summarizeUpcomingSchedule,
+  summarizeWorkspaceActivity,
   type UpcomingScheduleDay,
 } from './operational-home.helpers';
 import { useHomePublications } from './use-home-publications';
@@ -296,10 +296,13 @@ function NeedsYouSurface({
           description={translate('home.approvals.unavailable')}
           onRetry={onRetry}
         />
-      ) : !brandSlug ? (
+      ) : null}
+      {!brandSlug ? (
         <EmptyLine description={translate('home.approvals.addBrand')} />
       ) : needsYouItems.length === 0 ? (
-        <EmptyLine description={translate('home.approvals.empty')} />
+        isError ? null : (
+          <EmptyLine description={translate('home.approvals.empty')} />
+        )
       ) : (
         <div>
           {needsYouItems.map((needsYouItem) => {
@@ -699,7 +702,7 @@ function PublishingSurface({
               })}
             </div>
           )}
-          {publications.length > 0 && (
+          {brandId && (
             <UpcomingScheduleBlock
               brandId={brandId}
               brandSlug={brandSlug}
@@ -756,6 +759,9 @@ function CredentialHealthSurface({
           description={translate('home.credentials.unavailable')}
           onRetry={onRetry}
         />
+      ) : credentials.length > 0 &&
+        credentials.every(needsAttentionCredential) ? (
+        <EmptyLine description="Account problems are listed in the attention queue above." />
       ) : credentials.length === 0 ? (
         <div className="flex flex-col items-start gap-3 px-4 py-3 sm:px-5">
           <p className="text-sm text-muted-foreground">
@@ -772,22 +778,25 @@ function CredentialHealthSurface({
         </div>
       ) : (
         <div>
-          {credentials.slice(0, CREDENTIAL_ROW_LIMIT).map((credential) => {
-            const badge = getCredentialBadge(credential);
+          {credentials
+            .filter((credential) => !needsAttentionCredential(credential))
+            .slice(0, CREDENTIAL_ROW_LIMIT)
+            .map((credential) => {
+              const badge = getCredentialBadge(credential);
 
-            return (
-              <ListRow
-                density="compact"
-                key={credential.id}
-                title={
-                  <AccountCell
-                    connection={credentialToSocialConnection(credential)}
-                  />
-                }
-                trailing={<Badge status={badge.status} />}
-              />
-            );
-          })}
+              return (
+                <ListRow
+                  density="compact"
+                  key={credential.id}
+                  title={
+                    <AccountCell
+                      connection={credentialToSocialConnection(credential)}
+                    />
+                  }
+                  trailing={<Badge status={badge.status} />}
+                />
+              );
+            })}
         </div>
       )}
     </WorkspaceSurface>
@@ -809,10 +818,18 @@ function ActivitySurface({
   // org-level home (`/:org/~/…`) has no brand and reads the organization feed.
   const { brandId } = useCollectionScope();
   const { filteredActivities, isError, isLoading, refresh } = useActivities({
-    limit: ACTIVITY_ROW_LIMIT,
+    limit: 50,
     scope: brandId ? PageScope.BRAND : PageScope.ORGANIZATION,
   });
-  const recentActivities = filteredActivities.slice(0, ACTIVITY_ROW_LIMIT);
+  const [module, setModule] = useState('all');
+  const recentActivities = summarizeWorkspaceActivity(filteredActivities)
+    .filter(
+      (activity) =>
+        module === 'all' ||
+        getActivityDestinationPath(activity)?.startsWith(`/${module}`),
+    )
+    .slice(0, ACTIVITY_ROW_LIMIT);
+  const { brands } = useBrand();
 
   return (
     <WorkspaceSurface
@@ -827,6 +844,27 @@ function ActivitySurface({
         </SurfaceTitleLink>
       }
     >
+      <fieldset
+        className="flex flex-wrap gap-2 px-4 py-2"
+        aria-label="Activity modules"
+      >
+        {['all', 'library', 'publishing', 'automation', 'discovery'].map(
+          (value) => (
+            <Button
+              key={value}
+              aria-pressed={module === value}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.GHOST}
+              onClick={() => setModule(value)}
+            >
+              {value === 'all' ? 'All activity' : value}
+            </Button>
+          ),
+        )}
+        <Button asChild size={ButtonSize.SM} variant={ButtonVariant.GHOST}>
+          <Link href={activityHref}>Full history</Link>
+        </Button>
+      </fieldset>
       {isError ? (
         <ErrorLine
           description={translate('home.activity.unavailable')}
@@ -839,12 +877,16 @@ function ActivitySurface({
           {recentActivities.map((activity: IActivity) => {
             const badge = getActivityBadge(activity);
             const assetPath = getActivityDestinationPath(activity);
-            const assetHref = assetPath
-              ? brandSlug
-                ? createBrandAppRoute(orgSlug, brandSlug, assetPath)
-                : createOrganizationAppRoute(orgSlug, assetPath)
-              : undefined;
+            const activityBrandSlug =
+              brandSlug ||
+              brands.find((brand) => brand.id === activity.brandId)?.slug;
+            const assetHref =
+              assetPath && activityBrandSlug
+                ? createBrandAppRoute(orgSlug, activityBrandSlug, assetPath)
+                : undefined;
             const detail = [
+              !brandSlug ? activity.brandLabel : undefined,
+              new Date(activity.createdAt).toLocaleDateString(),
               getActivityLifecycleText(activity),
               getActivityDetailText(activity, (reason) =>
                 translate(
@@ -899,12 +941,11 @@ function ActivitySurface({
 }
 
 export default function OperationalHomeSections({
-  brandSlug,
+  brandSlug: requestedBrandSlug,
   orgSlug,
 }: OperationalHomeSectionsProps) {
   const translate = useTranslations('common');
   const {
-    brandId,
     organizationId,
     credentials,
     credentialsError,
@@ -913,13 +954,16 @@ export default function OperationalHomeSections({
   } = useBrand();
   // Undefined on the org-level home, where no brand is selected in the URL.
   const { brandId: collectionBrandId } = useCollectionScope();
-  const { analytics, isError, isLoading, refresh, reviewInbox } =
-    useOverviewBootstrap({ brandId: collectionBrandId });
+  const brandId = requestedBrandSlug ? collectionBrandId : undefined;
+  const brandSlug = brandId ? requestedBrandSlug : undefined;
+  const { isError, isLoading, refresh, reviewInbox } = useOverviewBootstrap({
+    brandId: collectionBrandId,
+  });
   const {
     executions,
     isLoading: isWorkflowExecutionsLoading,
     refresh: refreshExecutions,
-    stats: executionStats,
+    isError: isWorkflowExecutionsError,
   } = useWorkflowExecutions(
     { brandId, limit: 20, sort: '-createdAt' },
     { organizationId, enabled: Boolean(brandId) },
@@ -936,15 +980,16 @@ export default function OperationalHomeSections({
   // Abandoned OAuth attempts (no identity, never connected) are not accounts;
   // the integrations page hides them and so must every home surface.
   const accountCredentials = useMemo(
-    () => credentials.filter(isVisibleCredentialRow),
-    [credentials],
-  );
-  const attentionCredentials = accountCredentials.filter(
-    needsAttentionCredential,
+    () =>
+      credentials.filter(
+        (credential) =>
+          credential.brandId === brandId && isVisibleCredentialRow(credential),
+      ),
+    [brandId, credentials],
   );
   const refreshOperationalState = useCallback(async () => {
-    await Promise.all([refresh(), refreshExecutions()]);
-  }, [refresh, refreshExecutions]);
+    await Promise.all([refresh(), refreshExecutions(), refreshBrands()]);
+  }, [refresh, refreshExecutions, refreshBrands]);
   const handleApproveReviewItem = useCallback(
     async (item: ReviewInboxItem) => {
       try {
@@ -961,59 +1006,24 @@ export default function OperationalHomeSections({
     },
     [getTurboRunsService, notifications, refresh, translate],
   );
-  const brandSetupHref = createOrganizationAppRoute(
-    orgSlug,
-    APP_ROUTES.SETTINGS.BRANDS,
-  );
   // Workspace Activity is the operator surface for this feed.
   const activityHref = brandSlug
     ? createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.WORKSPACE.ACTIVITY)
-    : brandSetupHref;
+    : createOrganizationAppRoute(orgSlug, APP_ROUTES.WORKSPACE.ACTIVITY);
 
   return (
     <div
       className="flex flex-col gap-4"
       data-testid="operational-home-sections"
     >
-      <MetricCardGrid columns={5} data-testid="operational-home-metrics">
-        <MetricCard
-          isLoading={isLoading}
-          label={translate('home.metrics.readyToReview')}
-          size="sm"
-          value={String(reviewInbox.readyCount)}
-        />
-        <MetricCard
-          isLoading={isLoading}
-          label={translate('home.metrics.pendingPosts')}
-          size="sm"
-          value={String(analytics.pendingPosts ?? 0)}
-        />
-        <MetricCard
-          isLoading={areExecutionsLoading}
-          label={translate('home.metrics.active')}
-          size="sm"
-          value={String(executionStats.active)}
-        />
-        <MetricCard
-          isLoading={areExecutionsLoading}
-          label={translate('home.metrics.failedToday')}
-          size="sm"
-          value={String(executionStats.failedToday)}
-        />
-        <MetricCard
-          isLoading={credentialsLoading}
-          label={translate('home.metrics.needAttention')}
-          size="sm"
-          value={String(attentionCredentials.length)}
-        />
-      </MetricCardGrid>
-
       <NeedsYouSurface
         brandSlug={brandSlug}
         credentials={accountCredentials}
         failedExecutions={failedExecutions}
-        isError={isError}
-        isLoading={isLoading || areExecutionsLoading}
+        isError={
+          isError || isWorkflowExecutionsError || Boolean(credentialsError)
+        }
+        isLoading={isLoading || areExecutionsLoading || credentialsLoading}
         onApprove={handleApproveReviewItem}
         onRetry={refreshOperationalState}
         orgSlug={orgSlug}
