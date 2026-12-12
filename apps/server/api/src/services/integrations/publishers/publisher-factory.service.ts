@@ -10,8 +10,10 @@ import { GhostPublisherService } from '@api/services/integrations/publishers/gho
 import { GoogleBusinessPublisherService } from '@api/services/integrations/publishers/google-business-publisher.service';
 import { InstagramPublisherService } from '@api/services/integrations/publishers/instagram-publisher.service';
 import type {
+  FollowUpPublishContext,
   PublishContext,
   PublisherPostInput,
+  PublishResult,
   ServerPublisherIngredientInput,
   ThreadChild,
 } from '@api/services/integrations/publishers/interfaces/publisher.interface';
@@ -37,6 +39,7 @@ import {
 } from '@genfeedai/contracts';
 import { readChannelSettingString } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import { INSTAGRAM_COVER_IMAGE_SETTING_KEY } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
+import { PostFollowUpAction } from '@genfeedai/contracts/api-types/contracts/post-follow-up.contract';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, type OnModuleInit, type Type } from '@nestjs/common';
@@ -133,6 +136,15 @@ export class PublisherFactoryService
             publishPrepared: publisher.publishPrepared.bind(publisher),
           }
         : {}),
+      ...(publisher.publishFollowUp
+        ? {
+            followUpActions: publisher.followUpActions,
+            publishFollowUp: async (context: FollowUpPublishContext) =>
+              publisher.publishFollowUp?.(
+                await this.hydrateFollowUpMedia(context),
+              ) as Promise<PublishResult>,
+          }
+        : {}),
       ...(publisher.publishThreadChildren
         ? {
             publishThreadChildren: async (
@@ -153,13 +165,32 @@ export class PublisherFactoryService
     };
   }
 
-  private async hydrateMedia(
-    context: PublishContext,
-    children: ThreadChild[] = [],
-  ): Promise<{
-    hydratedContext: PublishContext;
-    hydratedChildren: ThreadChild[];
-  }> {
+  private async hydrateFollowUpMedia(
+    context: FollowUpPublishContext,
+  ): Promise<FollowUpPublishContext> {
+    // Native quotes, reposts and reshares use the provider id alone.
+    const ingredients =
+      context.action === PostFollowUpAction.STORY_PROMOTION
+        ? context.source.ingredients
+        : [];
+    const { hydrateIngredients } = await this.executionMedia(
+      context,
+      ingredients,
+    );
+    return {
+      ...context,
+      source: {
+        ...context.source,
+        ingredients: hydrateIngredients(ingredients),
+      },
+    };
+  }
+
+  private async executionMedia(
+    context: Pick<PublishContext, 'organization' | 'organizationId'>,
+    allIngredients: PublisherPostInput['ingredients'],
+    coverImageId?: string,
+  ) {
     if (
       !context.organizationId ||
       context.organization?.id !== context.organizationId
@@ -176,14 +207,6 @@ export class PublisherFactoryService
       }
       return id;
     };
-    const allIngredients = [
-      ...(context.post.ingredients || []),
-      ...children.flatMap((child) => child.ingredients || []),
-    ];
-    const coverImageId = readChannelSettingString(
-      context.settings,
-      INSTAGRAM_COVER_IMAGE_SETTING_KEY,
-    )?.trim();
     const ids = [
       ...new Set([
         ...allIngredients.map(getId),
@@ -218,6 +241,29 @@ export class PublisherFactoryService
           mediaUrl,
         };
       });
+    return { hydrateIngredients, urls };
+  }
+
+  private async hydrateMedia(
+    context: PublishContext,
+    children: ThreadChild[] = [],
+  ): Promise<{
+    hydratedContext: PublishContext;
+    hydratedChildren: ThreadChild[];
+  }> {
+    const allIngredients = [
+      ...(context.post.ingredients || []),
+      ...children.flatMap((child) => child.ingredients || []),
+    ];
+    const coverImageId = readChannelSettingString(
+      context.settings,
+      INSTAGRAM_COVER_IMAGE_SETTING_KEY,
+    )?.trim();
+    const { hydrateIngredients, urls } = await this.executionMedia(
+      context,
+      allIngredients,
+      coverImageId,
+    );
     return {
       hydratedContext: {
         ...context,

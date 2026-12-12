@@ -26,6 +26,7 @@ export interface ReleaseHistoryViewProps {
 export interface ReleaseDetailsViewProps
   extends Pick<
     ReleaseDetailDrawerProps,
+    | 'brandId'
     | 'onAddChannel'
     | 'onChangeCampaign'
     | 'onCompleteManualPost'

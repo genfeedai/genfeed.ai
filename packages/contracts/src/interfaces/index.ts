@@ -194,6 +194,7 @@ export * from './content/newsletter-status.interface';
 export * from './content/persona.interface';
 export * from './content/post.interface';
 export * from './content/post-draft-generation.interface';
+export * from './content/post-follow-up.interface';
 export * from './content/post-platform-edit.interface';
 export * from './content/post-quick-action.interface';
 export * from './content/post-removal.interface';
