@@ -45,6 +45,7 @@ const mocks = vi.hoisted(() => ({
   turboRunItemAction: vi.fn(async () => ({})),
   cancelExecution: vi.fn(async () => undefined),
   executions: [] as IWorkflowExecution[],
+  reviewInboxReadyCount: 0,
   publications: [] as IReleaseGroup[],
   publicationsIsError: false,
   publicationsIsLoading: false,
@@ -202,7 +203,7 @@ vi.mock('@/hooks/data/overview/use-overview-bootstrap', () => ({
       approvedCount: 0,
       changesRequestedCount: 0,
       pendingCount: 0,
-      readyCount: 0,
+      readyCount: mocks.reviewInboxReadyCount,
       recentItems: mocks.reviewInboxRecentItems,
       rejectedCount: 0,
     },
@@ -303,6 +304,7 @@ describe('OperationalHomeContent', () => {
     mocks.overviewIsError = false;
     mocks.overviewIsLoading = false;
     mocks.reviewInboxRecentItems = [];
+    mocks.reviewInboxReadyCount = 0;
     mocks.upcomingReleases = null;
   });
 
@@ -752,7 +754,8 @@ describe('OperationalHomeContent', () => {
       '[data-slot="workspace-surface-body"]',
     );
     expect(frame).toHaveClass('bg-card');
-    expect(frame).not.toHaveClass('bg-warning/5');
+    expect(frame).not.toHaveClass('border-warning/50');
+    expect(frame).not.toHaveClass('border-destructive/50');
     expect(
       within(needsYou).queryByTestId('operational-home-needs-you-count'),
     ).not.toBeInTheDocument();
@@ -771,21 +774,23 @@ describe('OperationalHomeContent', () => {
     const needsYou = screen.getByTestId('operational-home-needs-you');
     expect(
       needsYou.querySelector('[data-slot="workspace-surface-body"]'),
-    ).toHaveClass('border-warning/40', 'bg-warning/5');
+    ).toHaveClass('border-warning/50');
     // The count covers every waiting item, not only the five rows shown.
     const count = within(needsYou).getByTestId(
       'operational-home-needs-you-count',
     );
     expect(count).toHaveTextContent('7');
-    expect(count).toHaveAttribute('aria-label', '7 items need attention');
+    expect(count).toHaveAttribute('aria-hidden', 'true');
+    expect(needsYou).toHaveTextContent('7 items need attention');
     expect(
       within(needsYou).getByTestId('operational-home-needs-you-alert'),
     ).toHaveClass('text-warning');
-    for (const row of within(needsYou).getAllByTestId(
+    // The review status sits on the right, beside the approve action.
+    const [firstRow] = within(needsYou).getAllByTestId(
       'operational-home-needs-you-row',
-    )) {
-      expect(row).toHaveClass('border-l-warning');
-    }
+    );
+    const approve = within(firstRow).getByRole('button', { name: 'Approve' });
+    expect(approve.parentElement).toHaveTextContent('Ready to review');
   });
 
   it('marks failed runs and lost accounts as blocking in red', () => {
@@ -818,12 +823,46 @@ describe('OperationalHomeContent', () => {
     expect(
       within(needsYou).getByTestId('operational-home-needs-you-alert'),
     ).toHaveClass('text-destructive');
-    const [reviewRow, failedRow, credentialRow] = within(
+    expect(
+      needsYou.querySelector('[data-slot="workspace-surface-body"]'),
+    ).toHaveClass('border-destructive/50');
+    // Blockers lead, each with its status beside its action.
+    const [failedRow, credentialRow, reviewRow] = within(
       needsYou,
     ).getAllByTestId('operational-home-needs-you-row');
-    expect(reviewRow).toHaveClass('border-l-warning');
-    expect(failedRow).toHaveClass('border-l-destructive');
-    expect(credentialRow).toHaveClass('border-l-destructive');
+    expect(failedRow).toHaveTextContent('Daily trends digest');
+    expect(failedRow).toHaveTextContent(/failed/i);
+    expect(credentialRow).toHaveTextContent('Lapsed Account');
+    expect(reviewRow).toHaveTextContent('Ready to review');
+  });
+
+  it('keeps blockers visible past the row cap and counts every ready review', () => {
+    mocks.reviewInboxRecentItems = Array.from({ length: 6 }, (_, index) =>
+      buildReviewItem(`item_${index + 1}`),
+    );
+    mocks.reviewInboxReadyCount = 12;
+    mocks.executions = [
+      {
+        id: 'exec_1',
+        status: WorkflowExecutionStatus.FAILED,
+        createdAt: '2026-09-24T12:01:00Z',
+        error: 'Provider rejected the prompt',
+        workflow: { label: 'Daily trends digest' },
+      },
+    ] as IWorkflowExecution[];
+
+    render(<OperationalHomeContent />);
+
+    const needsYou = screen.getByTestId('operational-home-needs-you');
+    const rows = within(needsYou).getAllByTestId(
+      'operational-home-needs-you-row',
+    );
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toHaveTextContent('Daily trends digest');
+    expect(
+      within(needsYou).getByTestId('operational-home-needs-you-count'),
+    ).toHaveTextContent('13');
+    expect(needsYou).toHaveTextContent('13 items need attention');
   });
 
   it('caps the attention queue at five rows and links to the rest', () => {

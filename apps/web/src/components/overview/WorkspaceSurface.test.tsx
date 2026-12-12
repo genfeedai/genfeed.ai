@@ -130,19 +130,26 @@ describe('WorkspaceSurface', () => {
     expect(section).not.toHaveClass('shadow-border');
   });
 
-  it('frames waiting work in a warning tint so it stands apart from plain cards', () => {
-    const { container } = render(
+  it('frames waiting work in amber and broken work in red, on the card fill', () => {
+    const { container, rerender } = render(
       <WorkspaceSurface tone="attention">Body</WorkspaceSurface>,
     );
 
-    const section = body(container);
-    expect(section).toHaveClass(
+    expect(body(container)).toHaveClass(
       'rounded-card',
       'border',
-      'border-warning/40',
-      'bg-warning/5',
+      'border-warning/50',
+      'bg-card',
     );
-    expect(section).not.toHaveClass('bg-card');
+
+    rerender(<WorkspaceSurface tone="critical">Body</WorkspaceSurface>);
+
+    expect(body(container)).toHaveClass(
+      'rounded-card',
+      'border',
+      'border-destructive/50',
+      'bg-card',
+    );
   });
 
   it('does not render legacy rounded treatment for any tone', () => {

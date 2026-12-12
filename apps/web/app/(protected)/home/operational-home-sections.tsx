@@ -190,22 +190,20 @@ function buildNeedsYouItems({
       key: `credential-${credential.id}`,
       type: 'credential',
     }));
-  const allItems = [...reviewItems, ...failedItems, ...credentialItems];
+  const blockingItems = [...failedItems, ...credentialItems];
+  // Blockers lead, so the five rows shown always include what turned the
+  // queue red. `recentItems` is a sample; `readyCount` counts every completed
+  // item still waiting on a decision.
+  const allItems = [...blockingItems, ...reviewItems];
 
   return {
-    hasBlockingItem: failedItems.length + credentialItems.length > 0,
+    hasBlockingItem: blockingItems.length > 0,
     items: allItems.slice(0, NEEDS_YOU_LIMIT),
-    total: allItems.length,
+    total:
+      blockingItems.length +
+      Math.max(reviewInbox.readyCount, reviewItems.length),
   };
 }
-
-// A left rail per row: red for broken work (failed runs, lost accounts), amber
-// for work that only waits on a decision (reviews).
-const NEEDS_YOU_RAIL_CLASSES: Record<NeedsYouItem['type'], string> = {
-  credential: 'border-l-2 border-l-destructive',
-  failed: 'border-l-2 border-l-destructive',
-  review: 'border-l-2 border-l-warning',
-};
 
 function getExecutionTimestamp(execution: IWorkflowExecution): string {
   return (
@@ -303,7 +301,9 @@ function NeedsYouSurface({
       isLoading={isLoading}
       density="compact"
       flush
-      tone={hasAttention ? 'attention' : 'default'}
+      tone={
+        hasAttention ? (hasBlockingItem ? 'critical' : 'attention') : 'default'
+      }
       title={
         <span className="flex items-center gap-2">
           {hasAttention ? (
@@ -320,17 +320,20 @@ function NeedsYouSurface({
             {translate('home.approvals.title')}
           </SurfaceTitleLink>
           {hasAttention ? (
-            <Badge
-              aria-label={translate('home.approvals.count', {
-                count: needsYouTotal,
-              })}
-              data-testid="operational-home-needs-you-count"
-              isSolid
-              shape="pill"
-              size="sm"
-              value={needsYouTotal}
-              variant={hasBlockingItem ? 'destructive' : 'warning'}
-            />
+            <>
+              <Badge
+                aria-hidden="true"
+                data-testid="operational-home-needs-you-count"
+                isSolid
+                shape="pill"
+                size="sm"
+                value={needsYouTotal}
+                variant={hasBlockingItem ? 'destructive' : 'warning'}
+              />
+              <span className="sr-only">
+                {translate('home.approvals.count', { count: needsYouTotal })}
+              </span>
+            </>
           ) : null}
         </span>
       }
@@ -376,7 +379,7 @@ function NeedsYouSurface({
                   }}
                 >
                   <ListRow
-                    className={cn('border-b-0', NEEDS_YOU_RAIL_CLASSES.review)}
+                    className="border-b-0"
                     data-testid="operational-home-needs-you-row"
                     density="compact"
                     leading={
@@ -419,9 +422,6 @@ function NeedsYouSurface({
                           />
                         ) : null}
                         <span>{item.format}</span>
-                        <Badge variant="info">
-                          {translate('home.approvals.readyToReview')}
-                        </Badge>
                       </span>
                     }
                     title={
@@ -434,21 +434,26 @@ function NeedsYouSurface({
                       </Link>
                     }
                     trailing={
-                      <Button
-                        ariaLabel={translate('home.approvals.approve')}
-                        className="size-8"
-                        disabled={isApproving}
-                        isLoading={isApproving}
-                        onClick={() => {
-                          void handleApprove(item);
-                        }}
-                        size={ButtonSize.ICON}
-                        tooltip={translate('home.approvals.approvePost')}
-                        variant={ButtonVariant.GHOST}
-                        withWrapper={false}
-                      >
-                        <Check aria-hidden="true" className="size-4" />
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Badge casing="normal" variant="secondary">
+                          {translate('home.approvals.readyToReview')}
+                        </Badge>
+                        <Button
+                          ariaLabel={translate('home.approvals.approve')}
+                          className="size-8"
+                          disabled={isApproving}
+                          isLoading={isApproving}
+                          onClick={() => {
+                            void handleApprove(item);
+                          }}
+                          size={ButtonSize.ICON}
+                          tooltip={translate('home.approvals.approvePost')}
+                          variant={ButtonVariant.GHOST}
+                          withWrapper={false}
+                        >
+                          <Check aria-hidden="true" className="size-4" />
+                        </Button>
+                      </div>
                     }
                   />
                 </PublishingPostHoverPreview>
@@ -460,7 +465,6 @@ function NeedsYouSurface({
 
               return (
                 <ListRow
-                  className={NEEDS_YOU_RAIL_CLASSES.failed}
                   data-testid="operational-home-needs-you-row"
                   density="compact"
                   description={
@@ -479,10 +483,13 @@ function NeedsYouSurface({
                     WORKFLOW_UNAVAILABLE_LABEL,
                   )}
                   trailing={
-                    <OpenRunButton
-                      href={runHref(execution.id)}
-                      label={translate('home.approvals.openItem')}
-                    />
+                    <div className="flex items-center gap-2">
+                      <Badge status="failed" />
+                      <OpenRunButton
+                        href={runHref(execution.id)}
+                        label={translate('home.approvals.openItem')}
+                      />
+                    </div>
                   }
                 />
               );
@@ -493,7 +500,6 @@ function NeedsYouSurface({
 
             return (
               <ListRow
-                className={NEEDS_YOU_RAIL_CLASSES.credential}
                 data-testid="operational-home-needs-you-row"
                 density="compact"
                 key={needsYouItem.key}
