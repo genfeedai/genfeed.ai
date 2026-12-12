@@ -3,6 +3,7 @@
  * @description Tests covering getPublisher(), isSupported(), getSupportedPlatforms()
  */
 
+import type { IPublisher } from '@api/index';
 import { BeehiivPublisherService } from '@api/services/integrations/publishers/beehiiv-publisher.service';
 import { BlueskyPublisherService } from '@api/services/integrations/publishers/bluesky-publisher.service';
 import { DevtoPublisherService } from '@api/services/integrations/publishers/devto-publisher.service';
@@ -534,7 +535,9 @@ describe('PublisherFactoryService', () => {
       const confirmed = { success: true, externalId: 'confirmed-post' };
       const verifyPublished = vi.fn().mockResolvedValue(confirmed);
       const publisher = { ...twitter, verifyPublished };
-      const wrapped = service['authorizePublisher'](publisher);
+      const wrapped = service['authorizePublisher'](
+        publisher as unknown as IPublisher,
+      );
       const original = context(['ingredient-1']);
       const attemptStartedAt = new Date('2026-10-03T12:00:00Z');
 

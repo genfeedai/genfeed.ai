@@ -177,6 +177,20 @@ describe('PostFollowUpsService', () => {
       expect(prisma.postFollowUp.create).not.toHaveBeenCalled();
     });
 
+    it('refuses a source post of another organization', async () => {
+      const { prisma, service } = setup({ row: null, source: null });
+
+      await expect(
+        service.create('org-1', 'user-1', {
+          action: PostFollowUpAction.REPOST,
+          delayMinutes: 5,
+          destinationCredentialId: 'cred-1',
+          sourcePostId: 'post-of-org-2',
+        }),
+      ).rejects.toThrow(/not found/i);
+      expect(prisma.postFollowUp.create).not.toHaveBeenCalled();
+    });
+
     it('refuses a destination account that is not on the brand', async () => {
       const { prisma, service } = setup({ row: null });
       prisma.credential.findFirst.mockResolvedValue(null);
