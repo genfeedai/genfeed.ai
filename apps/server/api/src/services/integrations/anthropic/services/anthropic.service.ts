@@ -6,6 +6,7 @@ import type {
   ToolResultBlockParam,
 } from '@anthropic-ai/sdk/resources/messages';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
+import { toAnthropicOutputSchema } from '@api/services/integrations/anthropic/services/anthropic-output-schema.util';
 import type {
   OpenRouterChatCompletionParams,
   OpenRouterChatCompletionResponse,
@@ -158,6 +159,23 @@ export class AnthropicService {
   /**
    * Convert OpenRouter tool format to Anthropic tool format.
    */
+  /**
+   * A declined request comes back as HTTP 200 with `stop_reason: refusal` and
+   * no text. Throw with Claude's category so callers report the decline
+   * instead of an empty answer.
+   */
+  private assertNotDeclined(response: Message): void {
+    if (response.stop_reason !== 'refusal') {
+      return;
+    }
+    const details = response.stop_details;
+    throw new Error(
+      `Claude declined the request (category: ${details?.category ?? 'none'})${
+        details?.explanation ? `: ${details.explanation}` : ''
+      }`,
+    );
+  }
+
   /** OpenAI-compatible finish reason, so a cut-off answer reads as `length`. */
   private toFinishReason(stopReason: Message['stop_reason']): string {
     if (stopReason === 'tool_use') {
@@ -298,7 +316,9 @@ export class AnthropicService {
         // Claude Sonnet 5.5 and Opus 5.5, which reject forced tool_choice.
         requestParams.output_config = {
           format: {
-            schema: params.response_format.json_schema.schema,
+            schema: toAnthropicOutputSchema(
+              params.response_format.json_schema.schema,
+            ) as Record<string, unknown>,
             type: 'json_schema',
           },
         };
@@ -322,6 +342,7 @@ export class AnthropicService {
       }
 
       const response = await client.messages.create(requestParams);
+      this.assertNotDeclined(response as Message);
       return this.convertResponse(
         response as Message,
         this.toRegistryKey(params.model),

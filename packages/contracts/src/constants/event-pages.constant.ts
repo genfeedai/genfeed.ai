@@ -37,7 +37,109 @@ export interface EventPagePricing {
   prices: Record<EventCurrency, readonly EventPack[]>;
 }
 
+export const FILM_RECIPIENTS = [
+  'partner',
+  'kids',
+  'mum',
+  'parents',
+  'grandparents',
+  'everything',
+] as const;
+export type FilmRecipient = (typeof FILM_RECIPIENTS)[number];
+
+export const FILM_TYPES = ['couple', 'two-adults', 'kids'] as const;
+export type FilmType = (typeof FILM_TYPES)[number];
+export const FILM_ADDONS = [
+  'extraPerson',
+  'letter',
+  'radio',
+  'book',
+  'song',
+] as const;
+export type FilmAddon = (typeof FILM_ADDONS)[number];
+export const FILM_TIERS = ['classic', 'extended', 'keepsake'] as const;
+export type FilmTier = (typeof FILM_TIERS)[number];
+export interface EventFilmConfig {
+  tiers: Record<
+    FilmTier,
+    { seconds: number; scenes: number; prices: Record<EventCurrency, number> }
+  >;
+  addons: Record<FilmAddon, Record<EventCurrency, number>>;
+  sampleUrl: string | null;
+  cutoff: string;
+}
+
+export const CHRISTMAS_FILM: EventFilmConfig = {
+  tiers: {
+    classic: { seconds: 90, scenes: 12, prices: { eur: 3990, usd: 3999 } },
+    extended: { seconds: 120, scenes: 16, prices: { eur: 5490, usd: 5499 } },
+    keepsake: { seconds: 180, scenes: 24, prices: { eur: 5990, usd: 5999 } },
+  },
+  addons: {
+    extraPerson: { eur: 490, usd: 499 },
+    letter: { eur: 990, usd: 999 },
+    radio: { eur: 1290, usd: 1299 },
+    book: { eur: 1490, usd: 1499 },
+    song: { eur: 2390, usd: 2399 },
+  },
+  sampleUrl: null,
+  cutoff: '2026-12-22T22:59:59Z',
+};
+
+export function filmTier(value: string): FilmTier {
+  const tier = FILM_TIERS.find((key) => key === value);
+  if (!tier) throw new Error('Unknown film tier');
+  return tier;
+}
+
+export function filmPrice(
+  config: EventFilmConfig,
+  currency: EventCurrency,
+  tier: FilmTier | null,
+  addons: readonly FilmAddon[],
+  extraPeople: number,
+) {
+  return (
+    (tier ? config.tiers[tier].prices[currency] : 0) +
+    addons.reduce(
+      (total, key) =>
+        total +
+        config.addons[key][currency] *
+          (key === 'extraPerson' ? extraPeople : 1),
+      0,
+    )
+  );
+}
+
+export function filmAddonAllowed(key: FilmAddon, type: FilmType) {
+  return key === 'radio'
+    ? type === 'kids'
+    : key !== 'letter' || type !== 'kids';
+}
+
+export interface EventFilmView {
+  tier: FilmTier;
+  phase: string;
+  filmType: FilmType;
+  addons: FilmAddon[];
+  extraPeople: number;
+  hasLetter: boolean;
+  files: Partial<Record<'tv' | 'book' | 'radio' | 'song' | 'print', string>>;
+
+  failureKind?: string | null;
+  posterUrl?: string;
+  videoUrl?: string;
+  reviewUntil?: string;
+  regenerations: number;
+  scenes?: { narration: string; url: string }[];
+  paid: boolean;
+  amountCents: number;
+  currency: EventCurrency;
+  unsubscribed: boolean;
+}
+
 export interface EventPageConfig {
+  film: typeof CHRISTMAS_FILM;
   slug: EventSlug;
   label: string;
   pricing: EventPagePricing;
@@ -49,6 +151,7 @@ export interface EventPageConfig {
 export const EVENT_PAGES: Record<EventSlug, EventPageConfig> = {
   christmas: {
     slug: 'christmas',
+    film: CHRISTMAS_FILM,
     label: 'Christmas',
     pricing: {
       prices: {

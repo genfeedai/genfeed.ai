@@ -1,0 +1,9 @@
+{
+  "key": "story-film-style-watercolor",
+  "label": "Watercolor storybook",
+  "type": "video",
+  "description": "Soft colour washes on cotton paper.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/story-film-style-watercolor.webp",
+  "prompt": "Paint transparent washes of indigo, ochre and soft rose on ivory cotton paper. Let pigments pool at the edges. Define eyes and gestures with fine warm pencil. Keep a single patch of light on the focal detail.",
+  "values": {}
+}

@@ -102,6 +102,7 @@ export class RemotionRenderJobService {
               reason: error instanceof Error ? error.name : 'unknown',
             });
           });
+          if (job.data.params.isPersistedOutputOnly) return;
           void this.webSocketService.emitProgress(
             metadata.websocketUrl,
             { percent },
@@ -143,6 +144,8 @@ export class RemotionRenderJobService {
         width: params.snapshot.settings.width,
       };
 
+      // Anonymous event orders collect the stored result through job status.
+      if (job.data.params.isPersistedOutputOnly) return result;
       await this.webSocketService.emitSuccess(
         metadata.websocketUrl,
         { ingredientId, s3Key, url },
@@ -252,7 +255,7 @@ export class RemotionRenderJobService {
       reason: classified.reason,
       rendererVersion: EDITOR_RENDERER_VERSION,
     });
-    if (isTerminal) {
+    if (isTerminal && !job.data.params.isPersistedOutputOnly) {
       await this.webSocketService.emitError(
         metadata.websocketUrl,
         classified.publicMessage,

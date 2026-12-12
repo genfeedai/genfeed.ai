@@ -709,7 +709,11 @@ describe('AnthropicService', () => {
       expect(sent.tools).toBeUndefined();
       expect(sent.output_config).toEqual({
         format: {
-          schema: structuredParams.response_format?.json_schema.schema,
+          schema: {
+            additionalProperties: false,
+            properties: { name: { type: 'string' } },
+            type: 'object',
+          },
           type: 'json_schema',
         },
       });
@@ -731,6 +735,24 @@ describe('AnthropicService', () => {
       expect(result.choices[0].message.content).toBe('{"name":"Q1"}');
       expect(result.choices[0].message.tool_calls).toBeUndefined();
       expect(result.choices[0].finish_reason).toBe('stop');
+    });
+
+    it('throws with the category when Claude declines', async () => {
+      mockCreate.mockResolvedValue({
+        content: [],
+        id: 'msg-1',
+        stop_details: {
+          category: 'reasoning_extraction',
+          explanation: 'Asked to reproduce internal reasoning.',
+          type: 'refusal',
+        },
+        stop_reason: 'refusal',
+        usage: { input_tokens: 10, output_tokens: 0 },
+      });
+
+      await expect(service.chatCompletion(structuredParams)).rejects.toThrow(
+        'Claude declined the request (category: reasoning_extraction): Asked to reproduce internal reasoning.',
+      );
     });
 
     it('reports a cut-off answer as length', async () => {

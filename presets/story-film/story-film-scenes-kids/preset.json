@@ -1,0 +1,19 @@
+{
+  "key": "story-film-scenes-kids",
+  "label": "Children story arc",
+  "type": "video",
+  "description": "Six story beats to distribute across the selected film length.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/story-film-scenes-kids.webp",
+  "prompt": "Distribute these six beats in order across the full scene count. Allow more space for the turning point in a longer film. Let the child find a tiny invitation hidden beside a favourite object. Enter the chosen world with the companion. At the dragon castle a shy dragon needs a lullaby. On the pirate island a map has lost its colours. In the animal forest a choir has lost its rhythm. In space a little moon needs a night-light. Use just the chosen world. Turn an interest into a clue that only the child notices. Try a funny idea first and let the companion encourage another try. Use the child’s strength and hero dream to solve the puzzle with kindness. Return safely to a familiar tradition, with a tiny trace of the adventure.",
+  "values": {
+    "filmType": "kids",
+    "beats": [
+      "Let the child find a tiny invitation hidden beside a favourite object.",
+      "Enter the chosen world with the companion. At the dragon castle a shy dragon needs a lullaby. On the pirate island a map has lost its colours. In the animal forest a choir has lost its rhythm. In space a little moon needs a night-light. Use just the chosen world.",
+      "Turn an interest into a clue that only the child notices.",
+      "Try a funny idea first and let the companion encourage another try.",
+      "Use the child’s strength and hero dream to solve the puzzle with kindness.",
+      "Return safely to a familiar tradition, with a tiny trace of the adventure."
+    ]
+  }
+}

@@ -38,7 +38,7 @@
     },
     {
       "path": "catalog.json",
-      "sha256": "350d105c9f0ffbdd532740131a091e70afaeea1acbbcdd9427e57ff7e29ff392"
+      "sha256": "de4ea7786eadc4e6a326a33b843723b4d7b980fbbd506881607d6bbe8c605779"
     },
     {
       "path": "cinematic/cinematic-anime-short/preset.json",
@@ -47,6 +47,18 @@
     {
       "path": "seasonal/christmas-card/preset.json",
       "sha256": "85428cd2856228849ed43be08d9681f2f2200cd32c3191ee0d2b311dc4792844"
+    },
+    {
+      "path": "seasonal/christmas-film-couple/preset.json",
+      "sha256": "678a5b1518565103c009eef1a4efbfa93110ae2f3f829cde67c3bbc1a4a93a31"
+    },
+    {
+      "path": "seasonal/christmas-film-kids/preset.json",
+      "sha256": "a20cd50fb4b0dfaa88667ee60a62703d11b246db99a94dabe1d032929fef4e87"
+    },
+    {
+      "path": "seasonal/christmas-film-two-adults/preset.json",
+      "sha256": "8a208985dc0d8033e738be215828bff72081a02fad337c98942f88c4ba6a232f"
     },
     {
       "path": "seasonal/christmas-fireside/preset.json",
@@ -67,6 +79,54 @@
     {
       "path": "seasonal/christmas-winter-walk/preset.json",
       "sha256": "6d147326b1f2e379f3d52969f5e51a585b1d917147ad23ba7d844d80c5e3c737"
+    },
+    {
+      "path": "story-film/story-film-narrator-de/preset.json",
+      "sha256": "9adfc154b3692850c14ec4bec1b1c2ec504a912eca715f8bcb6ea0d3c83e66fe"
+    },
+    {
+      "path": "story-film/story-film-narrator-en/preset.json",
+      "sha256": "d9f49a579bbdcd235afa6d49125df2f3a414b99a9fd6ecd78b68064571377fab"
+    },
+    {
+      "path": "story-film/story-film-narrator-es/preset.json",
+      "sha256": "794d6ff594b0d35f43a9aff654d3ee912e0e0b85e1f26f122ac29034b9370d25"
+    },
+    {
+      "path": "story-film/story-film-narrator-fr/preset.json",
+      "sha256": "0b012daa19bbb94e2b0b12158587f44d3597e7bf4bef71cf76438e46b2b4b39c"
+    },
+    {
+      "path": "story-film/story-film-questions-couple/preset.json",
+      "sha256": "9557ba7241ac09c6ec6298affaccf6d4892b67fde147eec98079d65a2eb8a2ea"
+    },
+    {
+      "path": "story-film/story-film-questions-kids/preset.json",
+      "sha256": "1856f186ec98fc7d90cc827cd193cf4a264489650b78100acba9fa961f45130c"
+    },
+    {
+      "path": "story-film/story-film-questions-two-adults/preset.json",
+      "sha256": "1b93b86978f9d05d294ea9db3e28511a5b9e9bcf23734fb85a2c52afa22487a9"
+    },
+    {
+      "path": "story-film/story-film-scenes-couple/preset.json",
+      "sha256": "6f2d67a57177d8ef2d13f70d03cb8059769dcf0286093bc26bf2894f3569a771"
+    },
+    {
+      "path": "story-film/story-film-scenes-kids/preset.json",
+      "sha256": "d3da8ba6f0fb86a23dd1af9cbf9ed88b88215c915114c4ffbb7f59ff373dbc1b"
+    },
+    {
+      "path": "story-film/story-film-scenes-two-adults/preset.json",
+      "sha256": "384fd320628ab900c92617254d8e878d006959c6e9686a3766ebd457c070d91f"
+    },
+    {
+      "path": "story-film/story-film-style-paper-cut/preset.json",
+      "sha256": "ecce2405224f56d45150fd863ecf414661e04b528850fad1e9c4e6693ccffd9c"
+    },
+    {
+      "path": "story-film/story-film-style-watercolor/preset.json",
+      "sha256": "ed4a2e3fb93c08362c275a2f6d70dd9b8d8bedf50dbf54e1a48b4038f082f697"
     },
     {
       "path": "studio/studio-animation/preset.json",
@@ -110,7 +170,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "4f2f7c96bfb609aa8c39de26d565d2f2c5bb513a",
-  "sourceCommittedAt": "2026-12-10T12:34:59.000Z",
+  "sourceCommit": "c782b436d6cec1740ee140271d96c8049d137deb",
+  "sourceCommittedAt": "2026-12-12T10:13:10.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

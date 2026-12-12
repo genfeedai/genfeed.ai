@@ -19,6 +19,7 @@ const CATALOG = {
     b2b: ['b2b-one'],
     cinematic: ['cinematic-one'],
     seasonal: ['seasonal-one'],
+    'story-film': ['story-one'],
     studio: ['studio-one'],
   },
 };
@@ -35,6 +36,7 @@ function render(
       key: 'seasonal-one',
       type: 'image-edit',
     },
+    'story-film/story-one/preset.json': { key: 'story-one', type: 'video' },
     'studio/studio-one/preset.json': { key: 'studio-one', type: 'image-edit' },
   };
   return renderGenerated(CATALOG, 'a'.repeat(40), (path) =>
@@ -155,6 +157,10 @@ describe('syncPresets', () => {
     write('seasonal/seasonal-one/preset.json', {
       key: 'seasonal-one',
       type: 'image-edit',
+    });
+    write('story-film/story-one/preset.json', {
+      key: 'story-one',
+      type: 'video',
     });
     write('studio/studio-one/preset.json', {
       key: 'studio-one',
