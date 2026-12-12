@@ -67,7 +67,13 @@ export class IngredientsMovesController {
    * reported as moved, or refused with its reason.
    */
   @Post('moves')
-  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
+  // Non-admin keys are capped at USER. The service checks the live source role.
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
   @RequiredScopes(...API_KEY_MEDIA_WRITE_SCOPES)
   @HttpCode(HttpStatus.OK)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -83,6 +89,7 @@ export class IngredientsMovesController {
         userId: user.userId,
       },
       editor: {
+        allowedBrandIds: user.allowedBrandIds,
         brandId: user.brandId,
         userIds: [user.userId, user.id],
       },

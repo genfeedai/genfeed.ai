@@ -20,6 +20,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   IngredientStatus,
+  MemberRole,
   WORKFLOW_NODE_CONTINUATION_ACTIVE_STATUSES,
 } from '@genfeedai/contracts';
 import type {
@@ -39,7 +40,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 export interface MoveIngredientsToBrandParams {
   /** The caller, acting in the source organization. */
   actor: Omit<BrandAccessActor, 'organizationId'>;
-  editor: TagEditor;
+  editor: TagEditor & { allowedBrandIds?: readonly string[] };
   ids: string[];
   /** The source organization: the request's own. */
   organizationId: string;
@@ -164,6 +165,25 @@ export class IngredientBrandMoveService {
     params: MoveIngredientsToBrandParams,
   ): Promise<ILibraryAssetMoveResult> {
     const sourceOrganizationId = params.organizationId;
+    // A media-write key can act for a mover without inheriting their admin rights.
+    const sourceRole = await this.members.findMembershipRoleKey(
+      sourceOrganizationId,
+      {
+        userId: params.actor.userId,
+        isActive: true,
+        isDeleted: false,
+        role: { is: { isDeleted: false } },
+      },
+    );
+    if (
+      sourceRole !== MemberRole.OWNER &&
+      sourceRole !== MemberRole.ADMIN &&
+      sourceRole !== MemberRole.CREATOR
+    ) {
+      throw new ForbiddenException(
+        'Library move requires an active source editor',
+      );
+    }
     const ids = [...new Set(params.ids)];
     const target = await this.resolveTarget(params);
     const isCrossOrganization = target.organizationId !== sourceOrganizationId;
@@ -278,7 +298,7 @@ export class IngredientBrandMoveService {
   private async readCandidates(
     sourceOrganizationId: string,
     ids: string[],
-    editor: TagEditor,
+    editor: MoveIngredientsToBrandParams['editor'],
     target: MoveTarget,
     refused: ILibraryAssetMoveRefusal[],
   ): Promise<MoveCandidate[]> {
@@ -305,7 +325,12 @@ export class IngredientBrandMoveService {
         },
         userId: true,
       },
-      where: scopedWhere(sourceOrganizationId, { id: { in: ids } }),
+      where: scopedWhere(sourceOrganizationId, {
+        id: { in: ids },
+        ...(editor.allowedBrandIds
+          ? { brandId: { in: [...editor.allowedBrandIds] } }
+          : {}),
+      }),
     });
     const rowById = new Map(rows.map((row) => [row.id, row]));
 
