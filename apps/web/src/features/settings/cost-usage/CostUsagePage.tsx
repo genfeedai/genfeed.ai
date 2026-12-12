@@ -217,6 +217,7 @@ export default function CostUsagePage({ lockedBrandId }: CostUsagePageProps) {
       titleVisibility="sr-only"
       headerTabs={{
         activeTab,
+        className: 'mr-auto',
         onTabChange: setActiveTab,
         tabs: ['overview', 'generations', 'workflows'].map((id) => ({
           id,
