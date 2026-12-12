@@ -2,13 +2,9 @@
 
 import { ButtonSize, ButtonVariant, ModalEnum } from '@genfeedai/contracts';
 import type { ModalTrainingNewProps } from '@genfeedai/contracts/interfaces/training/modal-training-new.interface';
-import {
-  hasFormErrors,
-  parseFormErrors,
-} from '@genfeedai/helpers/ui/form-error/form-error.helper';
 import ModalActions from '@ui/modals/actions/ModalActions';
+import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
 import Modal from '@ui/modals/modal/Modal';
-import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Form } from '@ui/primitives/form';
 import { ArrowUp } from 'lucide-react';
@@ -50,15 +46,7 @@ export default function ModalTrainingNew({ onSuccess }: ModalTrainingNewProps) {
       modalBoxClassName="w-[80vw] max-w-[80vw]"
     >
       <Form ref={formRef} onSubmit={onSubmit}>
-        {hasFormErrors(form.formState.errors) && (
-          <Alert variant="destructive">
-            <div className="space-y-1">
-              {parseFormErrors(form.formState.errors).map((err) => (
-                <div key={err}>{err}</div>
-              ))}
-            </div>
-          </Alert>
-        )}
+        <ModalFormErrors errors={form.formState.errors} />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1">
           <TrainingFormInputs

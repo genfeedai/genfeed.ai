@@ -1,5 +1,6 @@
 import { ButtonVariant, ModalEnum } from '@genfeedai/contracts';
 import type { ModalPostBatchProps } from '@genfeedai/props/modals/modal.props';
+import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
 import Modal from '@ui/modals/modal/Modal';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Form } from '@ui/primitives/form';
@@ -7,7 +8,6 @@ import { useTranslations } from 'next-intl';
 import ModalPostFooter from '@/components/modals/content/post/ModalPostFooter';
 import ModalPostPlatformsTab from '@/components/modals/content/post/ModalPostPlatformsTab';
 import ModalPostSetupTab from '@/components/modals/content/post/ModalPostSetupTab';
-import ModalPostBatchFormAlerts from './ModalPostBatchFormAlerts';
 import ModalPostBatchIngredientPreview from './ModalPostBatchIngredientPreview';
 import ModalPostBatchResultsView from './ModalPostBatchResultsView';
 import { useModalPostBatch } from './useModalPostBatch';
@@ -88,7 +88,7 @@ export default function ModalPostBatch(props: ModalPostBatchProps) {
             ref={formRef}
             onSubmit={(event) => event.preventDefault()}
           >
-            <ModalPostBatchFormAlerts formErrors={form.formState.errors} />
+            <ModalFormErrors errors={form.formState.errors} />
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
               <div className="grid gap-4 p-1 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">

@@ -6,8 +6,10 @@ import {
   AgentThreadShareScope,
   ButtonSize,
   ButtonVariant,
+  CardEmptySize,
   ComponentSize,
 } from '@genfeedai/contracts';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { Alert, AlertActions } from '@ui/primitives/alert';
 import { Avatar } from '@ui/primitives/avatar';
 import { Button } from '@ui/primitives/button';
@@ -20,8 +22,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
-import { Label } from '@ui/primitives/label';
-import { RadioGroup, RadioGroupItem } from '@ui/primitives/radio-group';
+import { EmptyState } from '@ui/primitives/empty-state';
+import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import {
   Select,
   SelectContent,
@@ -343,35 +345,40 @@ export default function AgentThreadShareDialog({
             </Alert>
           ) : null}
 
-          <RadioGroup
-            aria-label={translate('whoCanOpen')}
-            disabled={isBusy || !isConfirmed}
+          <OptionTileGroup
+            ariaLabel={translate('whoCanOpen')}
+            columns={1}
+            isDisabled={isBusy || !isConfirmed}
             onValueChange={(value) => pickChoice(value as ShareChoice)}
-            value={choice}
+            value={choice || undefined}
           >
             {options.map(({ hint, Icon, isDisabled, title, value }) => (
-              <Label
-                className={`flex items-center gap-3 rounded-lg p-3 shadow-border ${isConfirmed ? 'cursor-pointer' : 'opacity-60'} ${choice === value ? 'bg-primary/10 shadow-border-strong' : 'bg-background-secondary'}`}
+              <OptionTile
+                description={hint}
+                icon={<CardIcon icon={Icon} />}
+                isDisabled={isDisabled}
                 key={value}
-              >
-                <RadioGroupItem disabled={isDisabled} value={value} />
-                <div className="flex size-8 items-center justify-center rounded-md bg-background-tertiary text-muted-foreground">
-                  <Icon className="size-4" />
-                </div>
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-sm font-medium">{title}</span>
-                  <span className="text-xs text-muted-foreground">{hint}</span>
-                </div>
-              </Label>
+                title={title}
+                value={value}
+              />
             ))}
-          </RadioGroup>
+          </OptionTileGroup>
 
           {choice === 'people' ? (
             <div className="flex flex-col gap-1">
               {isMembersLoading ? (
-                <p className="text-sm text-muted-foreground" role="status">
+                <Alert
+                  icon={
+                    <Spinner
+                      ariaLabel={translate('membersLoading')}
+                      size={ComponentSize.XS}
+                    />
+                  }
+                  role="status"
+                  variant="note"
+                >
                   {translate('membersLoading')}
-                </p>
+                </Alert>
               ) : isMembersFailed ? (
                 <Alert variant="warning">
                   {translate('membersFailed')}
@@ -388,15 +395,16 @@ export default function AgentThreadShareDialog({
                   ) : null}
                 </Alert>
               ) : pickable.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {translate('noMembers')}
-                </p>
+                <EmptyState
+                  description={translate('noMembers')}
+                  size={CardEmptySize.SM}
+                />
               ) : (
                 <>
                   {shares.length === 0 ? (
-                    <p className="pb-1 text-xs text-muted-foreground">
+                    <Alert className="mb-1" variant="note">
                       {translate('pickPeople')}
-                    </p>
+                    </Alert>
                   ) : null}
                   {pickable.map((member) => {
                     const hasBrandAccess = canReachThreadBrand(
@@ -487,9 +495,9 @@ export default function AgentThreadShareDialog({
           ) : null}
 
           {choice === 'organization' && canShareWithBrand ? (
-            <p className="text-xs text-muted-foreground">
+            <Alert variant="note">
               {translate('organizationNote', { brand: brandName })}
-            </p>
+            </Alert>
           ) : null}
         </DialogBody>
         <DialogFooter>
