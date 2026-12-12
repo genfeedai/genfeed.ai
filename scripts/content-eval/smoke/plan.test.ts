@@ -110,7 +110,7 @@ describe('buildSmokePlan', () => {
     // GPT-5.6 Luna, both retired from the catalog by then.
     for (const key of [
       SMOKE_TEXT_MODEL,
-      SMOKE_TEXT_JUDGES,
+      ...SMOKE_TEXT_JUDGES,
       ...SMOKE_MEDIA_JUDGES,
     ]) {
       expect(RETIRED_AGENT_CHAT_MODEL_KEYS.has(key)).toBe(false);
