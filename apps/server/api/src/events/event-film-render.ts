@@ -24,6 +24,8 @@ export interface RenderStory {
   addons: string[];
   letter: string | null;
   orderId: string;
+  /** Attribution the licence of the pooled score asks for, shown under the closing names. */
+  musicCredit?: string;
 }
 
 function track(
@@ -117,6 +119,7 @@ export function filmRender(
   const audio = track(EditorTrackType.AUDIO, 100);
   const music = track(EditorTrackType.AUDIO, 16, 'score');
   const titles = track(EditorTrackType.TEXT, 100);
+  const notes = track(EditorTrackType.TEXT, 100, 'credit');
   const sourceStorageKeys: Record<string, string> = {};
   const assetManifest: IEditorRenderJobParams['assetManifest'] = [];
   function asset(
@@ -149,12 +152,14 @@ export function filmRender(
     start: number,
     duration: number,
     size: number,
+    layer = titles,
+    y = 50,
   ) {
-    titles.clips.push({
+    layer.clips.push({
       ...segment(id, start, duration),
       textOverlay: {
         text,
-        position: { x: 50, y: 50 },
+        position: { x: 50, y },
         color: '#ffe7b0',
         fontFamily: 'Georgia, serif',
         fontSize: size,
@@ -201,6 +206,16 @@ export function filmRender(
     song ? cursor : total,
   );
   card('credits', film.names.join(' · '), cursor, credits, 56);
+  if (film.musicCredit)
+    card(
+      'music-credit',
+      film.musicCredit,
+      cursor,
+      credits,
+      tv ? 26 : 30,
+      notes,
+      84,
+    );
   if (song) asset(audio, song, cursor, credits);
   cursor += credits;
   card('slate', 'Genfeed', cursor, SLATE, 56);
@@ -220,7 +235,9 @@ export function filmRender(
         fps: FPS,
         backgroundColor: '#161429',
       },
-      tracks: [video, audio, music, titles],
+      tracks: notes.clips.length
+        ? [video, audio, music, titles, notes]
+        : [video, audio, music, titles],
     },
   };
 }

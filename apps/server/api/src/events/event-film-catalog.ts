@@ -60,6 +60,8 @@ const scoreSchema = z
       mood: z.string(),
       title: z.string(),
       url: z.string().url(),
+      // Attribution licences (CC BY) name the track in the end credits.
+      credit: z.string().min(1).optional(),
     }),
   )
   .min(1);

@@ -1,39 +1,6 @@
 import { filmScore } from '@api/events/event-film-catalog';
 import type { FilmOrder } from '@api/events/event-film-media.service';
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock(
-  '@genfeedai/contracts/constants/preset-catalog.generated',
-  async (importOriginal) => {
-    const original =
-      await importOriginal<
-        typeof import('@genfeedai/contracts/constants/preset-catalog.generated')
-      >();
-    const track = (key: string, mood: string) => ({
-      key,
-      mood,
-      title: key,
-      url: `https://cdn.genfeed.ai/assets/music/${key}.mp3`,
-    });
-    return {
-      ...original,
-      STORY_FILM_PRESET_DATA: [
-        ...original.STORY_FILM_PRESET_DATA,
-        {
-          key: 'story-film-music',
-          prompt: 'Pooled carols',
-          values: {
-            tracks: [
-              track('silent-night', 'tender'),
-              track('away-in-a-manger', 'tender'),
-              track('jingle-bells', 'playful'),
-            ],
-          },
-        },
-      ],
-    };
-  },
-);
+import { describe, expect, it } from 'vitest';
 
 const order = (id: string, tone: string) =>
   ({
@@ -50,27 +17,53 @@ const order = (id: string, tone: string) =>
     },
   }) as unknown as FilmOrder;
 
+// The pinned story-film-music preset; catalog keys never change. The api
+// suite runs unisolated, so the generated catalog cannot be mocked per file.
+const POOL = {
+  tender: ['midnight-clear', 'oh-christmas-tree', 'star-of-bethlehem'],
+  playful: ['sugar-plum-fairy', 'deck-the-halls', 'a-christmas-ball'],
+  adventurous: ['jul', 'o-holy-night'],
+  quiet: ['silent-night-piano', 'music-box'],
+};
+const ids = Array.from({ length: 40 }, (_, index) => `order-${index}`);
+
 describe('film score', () => {
   it('reads the tone answer from the kids questionnaire position', () => {
-    expect(filmScore(order('a', 'playful')).key).toBe('jingle-bells');
+    expect(POOL.quiet).toContain(filmScore(order('a', 'quiet')).key);
   });
 
   it('picks only carols that match the chosen tone', () => {
-    for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) {
-      expect(['silent-night', 'away-in-a-manger']).toContain(
-        filmScore(order(id, 'tender')).key,
-      );
+    for (const [tone, keys] of Object.entries(POOL)) {
+      for (const id of ids) {
+        expect(keys).toContain(filmScore(order(id, tone)).key);
+      }
+    }
+  });
+
+  it('carries the attribution a licence asks for, and none otherwise', () => {
+    const picks = ids.map((id) => filmScore(order(id, 'playful')));
+    const credited = picks.filter((pick) => pick.key !== 'a-christmas-ball');
+    const publicDomain = picks.filter(
+      (pick) => pick.key === 'a-christmas-ball',
+    );
+    expect(credited.length).toBeGreaterThan(0);
+    expect(publicDomain.length).toBeGreaterThan(0);
+    for (const pick of credited) {
+      expect(pick.credit).toMatch(/^Music: .*Kevin MacLeod.*CC BY/);
+    }
+    for (const pick of publicDomain) {
+      expect(pick.credit).toBeUndefined();
     }
   });
 
   it('falls back to the whole pool when no carol fits the tone', () => {
     const keys = new Set(
-      Array.from(
-        { length: 30 },
-        (_, index) => filmScore(order(`order-${index}`, 'adventurous')).key,
-      ),
+      ids.map((id) => filmScore(order(id, 'unknown-tone')).key),
     );
-    expect(keys.size).toBe(3);
+    expect(keys.size).toBeGreaterThan(3);
+    for (const key of keys) {
+      expect(Object.values(POOL).flat()).toContain(key);
+    }
   });
 
   it('keeps the same carol for the same order', () => {

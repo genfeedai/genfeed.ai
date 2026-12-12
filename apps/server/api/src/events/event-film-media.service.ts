@@ -492,7 +492,7 @@ export class EventFilmMediaService {
     return this.sign(item.storageKey);
   }
   private async render(
-    { film }: FilmOrder,
+    order: FilmOrder,
     item: EventFilmItem,
     onSubmitted: Submitted,
     title: string,
@@ -501,7 +501,7 @@ export class EventFilmMediaService {
       this.queue,
       this.config.ingredientsEndpoint,
       { organizationId: '', userId: '' },
-      film,
+      { ...order.film, musicCredit: filmScore(order).credit },
       item,
       onSubmitted,
       title,

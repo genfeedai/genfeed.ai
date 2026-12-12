@@ -38,7 +38,7 @@
     },
     {
       "path": "catalog.json",
-      "sha256": "6a266c68da25e146b79bbb8ad07431f90828da963c2b4a5ed4f90361891ef73f"
+      "sha256": "06da56ec3661f2d43970bba7c9c60b9da024d22cacf1674969f12b86200d48b1"
     },
     {
       "path": "cinematic/cinematic-anime-short/preset.json",
@@ -79,6 +79,10 @@
     {
       "path": "seasonal/christmas-winter-walk/preset.json",
       "sha256": "6d147326b1f2e379f3d52969f5e51a585b1d917147ad23ba7d844d80c5e3c737"
+    },
+    {
+      "path": "story-film/story-film-music/preset.json",
+      "sha256": "9e80983225c10f2b51f058749c5f76a366a985c69c2e7711f35e9abf22b8956b"
     },
     {
       "path": "story-film/story-film-narrator-de/preset.json",
@@ -174,7 +178,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "724a33be79d38b98e043fb788fc9ca701e094e86",
-  "sourceCommittedAt": "2026-12-12T14:19:47.000Z",
+  "sourceCommit": "79d59d14379e0005937b66b7a401188a91af9835",
+  "sourceCommittedAt": "2026-12-12T22:40:26.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

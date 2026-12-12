@@ -1,0 +1,109 @@
+{
+  "key": "story-film-music",
+  "label": "Christmas film score",
+  "type": "video",
+  "description": "Ten instrumental carols in the public domain or under CC0 and CC BY. Each film plays one that matches the tone chosen in its questionnaire.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/story-film-music.webp",
+  "prompt": "Play one carol under the whole film, quietly beneath the narration. Credit attribution-licensed carols in the closing card.",
+  "values": {
+    "tracks": [
+      {
+        "key": "midnight-clear",
+        "mood": "tender",
+        "title": "It Came Upon a Midnight Clear",
+        "by": "Kevin MacLeod",
+        "license": "CC BY 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:It_Came_Upon_a_Midnight_Clear_(ISRC_USUAN1100191).mp3",
+        "url": "https://cdn.genfeed.ai/assets/music/christmas/midnight-clear.mp3",
+        "credit": "Music: “It Came Upon a Midnight Clear” by Kevin MacLeod (incompetech.com), CC BY 3.0 creativecommons.org/licenses/by/3.0, looped and faded for this film"
+      },
+      {
+        "key": "oh-christmas-tree",
+        "mood": "tender",
+        "title": "Oh Christmas Tree",
+        "by": "Kevin MacLeod",
+        "license": "CC BY 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Oh_Christmas_Tree.ogg",
+        "url": "https://cdn.genfeed.ai/assets/music/christmas/oh-christmas-tree.mp3",
+        "credit": "Music: “Oh Christmas Tree” by Kevin MacLeod (incompetech.com), CC BY 2.0 creativecommons.org/licenses/by/2.0, looped and faded for this film"
+      },
+      {
+        "key": "star-of-bethlehem",
+        "mood": "tender",
+        "title": "The Star of Bethlehem",
+        "by": "TRG Banks",
+        "license": "CC0 1.0",
+        "source": "https://commons.wikimedia.org/wiki/File:TRG_Banks_-_The_star_of_Bethlehem.ogg",
+        "url": "https://cdn.genfeed.ai/assets/music/christmas/star-of-bethlehem.mp3"
+      },
+      {
+        "key": "sugar-plum-fairy",
+        "mood": "playful",
+        "title": "Dance of the Sugar Plum Fairy",
+        "by": "Kevin MacLeod",
+        "license": "CC BY 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Dance_of_the_Sugar_Plum_Fairy_(ISRC_USUAN1100625).mp3",
+        "url": "https://cdn.genfeed.ai/assets/music/christmas/sugar-plum-fairy.mp3",
+        "credit": "Music: “Dance of the Sugar Plum Fairy” by Kevin MacLeod (incompetech.com), CC BY 3.0 creativecommons.org/licenses/by/3.0, looped and faded for this film"
+      },
+      {
+        "key": "deck-the-halls",
+        "mood": "playful",
+        "title": "Deck the Halls",
+        "by": "Kevin MacLeod",
+        "license": "CC BY 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Deck_the_Halls_A_(Kevin_MacLeod)_(ISRC_USUAN1100263).oga",
+        "url": "https://cdn.genfeed.ai/assets/music/christmas/deck-the-halls.mp3",
+        "credit": "Music: “Deck the Halls” by Kevin MacLeod (incompetech.com), CC BY 2.0 creativecommons.org/licenses/by/2.0, looped and faded for this film"
+      },
+      {
+        "key": "a-christmas-ball",
+        "mood": "playful",
+        "title": "A Christmas Ball",
+        "by": "TRG Banks",
+        "license": "CC0 1.0",
+        "source": "https://commons.wikimedia.org/wiki/File:TRG_Banks_-_A_Christmas_ball.ogg",
+        "url": "https://cdn.genfeed.ai/assets/music/christmas/a-christmas-ball.mp3"
+      },
+      {
+        "key": "jul",
+        "mood": "adventurous",
+        "title": "Jul",
+        "by": "Scott Buckley",
+        "license": "CC BY 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Scott_Buckley_-_Jul.oga",
+        "url": "https://cdn.genfeed.ai/assets/music/christmas/jul.mp3",
+        "credit": "Music: “Jul” by Scott Buckley (scottbuckley.com.au), CC BY 4.0 creativecommons.org/licenses/by/4.0, looped and faded for this film"
+      },
+      {
+        "key": "o-holy-night",
+        "mood": "adventurous",
+        "title": "Cantique de Noël (O Holy Night)",
+        "by": "US Air Force Band of the Golden West",
+        "license": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:Cantique_de_Noël_(O_Holy_Night)_-_Concert_Band_-_United_States_Air_Force_Band_of_the_Golden_West.mp3",
+        "url": "https://cdn.genfeed.ai/assets/music/christmas/o-holy-night.mp3"
+      },
+      {
+        "key": "silent-night-piano",
+        "mood": "quiet",
+        "title": "Silent Night",
+        "by": "Kevin MacLeod",
+        "license": "CC BY 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Silent_Night_(Kevin_MacLeod)_(ISRC_USUAN1100075).oga",
+        "url": "https://cdn.genfeed.ai/assets/music/christmas/silent-night-piano.mp3",
+        "credit": "Music: “Silent Night” by Kevin MacLeod (incompetech.com), CC BY 3.0 creativecommons.org/licenses/by/3.0, looped and faded for this film"
+      },
+      {
+        "key": "music-box",
+        "mood": "quiet",
+        "title": "Wooden Christmas Music Box",
+        "by": "Mark Robotham",
+        "license": "CC BY 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wooden_Christmas_Music_Box_Mark_Robotham_2021.opus",
+        "url": "https://cdn.genfeed.ai/assets/music/christmas/music-box.mp3",
+        "credit": "Music: “Wooden Christmas Music Box” by Mark Robotham, CC BY 3.0 creativecommons.org/licenses/by/3.0, looped and faded for this film"
+      }
+    ]
+  }
+}
