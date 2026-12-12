@@ -11,7 +11,7 @@ import { Skeleton } from '@ui/primitives/skeleton';
 import { Eye, Heart } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   analyticsDestinationKey,
   buildAnalyticsPerformanceQuery,
@@ -31,6 +31,7 @@ export default function PublishedPostPerformance({
 }: {
   postId: string;
 }) {
+  const locale = useLocale();
   const translate = useTranslations('pages.posts.detail.reporting');
   const { organizationId, brandId } = useCollectionScope();
   const { href } = useOrgUrl();
@@ -108,7 +109,7 @@ export default function PublishedPostPerformance({
                 label: translate('views'),
                 value:
                   overview.viewDestinations > 0
-                    ? overview.totalViews.toLocaleString()
+                    ? overview.totalViews.toLocaleString(locale)
                     : translate('unavailable'),
                 icon: Eye,
                 accent: 'text-primary',
@@ -117,7 +118,7 @@ export default function PublishedPostPerformance({
                 label: translate('engagement'),
                 value:
                   overview.coveredDestinations > 0
-                    ? overview.totalEngagement.toLocaleString()
+                    ? overview.totalEngagement.toLocaleString(locale)
                     : translate('unavailable'),
                 icon: Heart,
                 accent: 'text-primary',
@@ -131,7 +132,7 @@ export default function PublishedPostPerformance({
               impressions:
                 overview.totalImpressions == null
                   ? translate('unavailable')
-                  : overview.totalImpressions.toLocaleString(),
+                  : overview.totalImpressions.toLocaleString(locale),
             })}
           </p>
           <ul className="space-y-1 text-sm">

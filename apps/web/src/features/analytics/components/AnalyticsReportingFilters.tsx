@@ -139,13 +139,16 @@ export default function AnalyticsReportingFilters() {
         ]}
       />
       <p className="text-xs text-muted-foreground" aria-live="polite">
-        {startDate} – {endDate} · UTC ·{' '}
-        {filters.platform ?? translate('allNetworks')} ·{' '}
-        {filters.credentialId
-          ? selectedAccount?.label ||
-            selectedAccount?.externalHandle ||
-            translate('accountUnavailable')
-          : translate('allAccounts')}
+        {translate('scope', {
+          startDate,
+          endDate,
+          network: filters.platform ?? translate('allNetworks'),
+          account: filters.credentialId
+            ? selectedAccount?.label ||
+              selectedAccount?.externalHandle ||
+              translate('accountUnavailable')
+            : translate('allAccounts'),
+        })}
       </p>
       {selectedAccount ? (
         <Link

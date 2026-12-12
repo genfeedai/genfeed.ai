@@ -651,6 +651,7 @@
     "postPeriod": "Measured gains in selected dates (UTC).",
     "impressions": "Impressions: {count}.",
     "lastObservation": "Last observation: {date}.",
-    "filters": "Reporting filters"
+    "filters": "Reporting filters",
+    "scope": "{startDate} – {endDate} · UTC · {network} · {account}"
   }
 }

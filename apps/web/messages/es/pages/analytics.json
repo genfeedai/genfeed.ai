@@ -651,6 +651,7 @@
     "postPeriod": "Aumentos medidos en las fechas seleccionadas (UTC).",
     "impressions": "Impresiones: {count}.",
     "lastObservation": "Última observación: {date}.",
-    "filters": "Filtros de informes"
+    "filters": "Filtros de informes",
+    "scope": "{startDate} – {endDate} · UTC · {network} · {account}"
   }
 }

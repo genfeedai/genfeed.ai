@@ -20,6 +20,7 @@ import { useAppLocale } from './app-locale';
 import * as localePacks from './locale-packs';
 import { resetLocaleStore } from './locale-store';
 import { loadMessages } from './messages';
+import workspaceMessages from './page-scopes/workspace';
 import { pseudoLocalizeMessage } from './pseudo';
 
 interface ProbeProps {
@@ -353,4 +354,28 @@ describe('AppPageIntlProvider', () => {
     expect(screen.getByText(pages.adminFlags.title)).toBeTruthy();
     expect(onError).not.toHaveBeenCalled();
   });
+});
+
+function ReportingProbe() {
+  const reporting = useTranslations('pages.analytics.reporting');
+  return (
+    <span>
+      {reporting('filters')} · {reporting('accountDetail')}
+    </span>
+  );
+}
+
+it('provides reporting selection copy when analytics is embedded in the organization workspace', () => {
+  const onError = vi.fn();
+  render(
+    <ParentProvider onError={onError}>
+      <AppPageIntlProvider pages={workspaceMessages}>
+        <ReportingProbe />
+      </AppPageIntlProvider>
+    </ParentProvider>,
+  );
+  expect(
+    screen.getByText('Reporting filters · Account details and evaluation'),
+  ).toBeInTheDocument();
+  expect(onError).not.toHaveBeenCalled();
 });

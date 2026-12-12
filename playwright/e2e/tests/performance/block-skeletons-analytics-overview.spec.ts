@@ -1,3 +1,4 @@
+import { mockAnalyticsData } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import {
   expectBlockWithinShiftBudget,
@@ -7,8 +8,7 @@ import {
 
 const ROUTE = '/test-org/brand-1/analytics/overview';
 
-// A block's height follows its data, so the shift budget is measured against a
-// block with as many rows as the skeleton reserves (three).
+// Account choices load independently of the visible reporting scope.
 function topAccountRows() {
   return ['instagram', 'tiktok', 'youtube'].map((platform) => ({
     coverage: 1,
@@ -40,9 +40,10 @@ function topAccountRows() {
 test.describe('Analytics overview — block skeletons', () => {
   test.setTimeout(90_000);
 
-  test('shows titles and tile labels at once and fills each block on its own', async ({
+  test('keeps reporting selection stable while account choices load independently', async ({
     authenticatedPage: page,
   }) => {
+    await mockAnalyticsData(page);
     await page.route(
       (url) => url.pathname.endsWith('/brands/brand-1/analytics'),
       (route) =>
@@ -66,7 +67,7 @@ test.describe('Analytics overview — block skeletons', () => {
         }),
     );
     await page.route(
-      (url) => url.pathname.endsWith('/accounts/top'),
+      (url) => url.pathname.endsWith('/analytics/accounts'),
       (route) =>
         route.fulfill({
           body: JSON.stringify({
@@ -81,29 +82,32 @@ test.describe('Analytics overview — block skeletons', () => {
         }),
     );
     const held = await holdRequests(page, (url) =>
-      url.pathname.endsWith('/accounts/top'),
+      url.pathname.endsWith('/analytics/accounts'),
     );
 
     await page.goto(ROUTE, { waitUntil: 'domcontentloaded' });
     await held.whenHeld;
 
-    const topAccounts = page.getByTestId('analytics-top-accounts');
+    const reporting = page.getByRole('group', { name: 'Reporting filters' });
     await expect(
-      topAccounts.getByRole('heading', { name: 'Top accounts' }),
+      reporting.getByRole('button', { name: /Filters/ }),
     ).toBeVisible();
-    await expect(
-      topAccounts.locator('[data-slot="skeleton"]').first(),
-    ).toBeVisible();
-
-    // Metric tiles never wait on the held block.
     await expect(page.getByTestId('metric-card').first()).toBeVisible();
-
-    const whileLoading = await measureBlock(topAccounts);
+    const whileLoading = await measureBlock(reporting);
     held.release();
-    await expect(topAccounts.locator('[data-slot="skeleton"]')).toHaveCount(0);
+    await reporting.getByRole('button', { name: /Filters/ }).click();
+    await page.getByRole('menuitem', { name: 'Account', exact: true }).hover();
+    await expect(
+      page.getByRole('menuitemradio', {
+        name: 'Brand instagram · instagram',
+        exact: true,
+      }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
     await expectBlockWithinShiftBudget(
       whileLoading,
-      await measureBlock(topAccounts),
+      await measureBlock(reporting),
     );
   });
 });

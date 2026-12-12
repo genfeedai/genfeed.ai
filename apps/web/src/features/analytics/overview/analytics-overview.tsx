@@ -20,7 +20,7 @@ import { ChartColumn } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import AnalyticsReportingFilters from '@/features/analytics/components/AnalyticsReportingFilters';
 import OrganicSearchPanel from '@/features/analytics/organic-search/OrganicSearchPanel';
 import AnalyticsOverviewAlerts from './analytics-overview-alerts';
@@ -59,6 +59,7 @@ export default function AnalyticsOverview({
   scope = PageScope.ORGANIZATION,
   basePath = '/analytics',
 }: AnalyticsOverviewProps) {
+  const locale = useLocale();
   const translate = useTranslations('pages.analytics.overview');
   const reporting = useTranslations('pages.analytics.reporting');
   const router = useRouter();
@@ -154,7 +155,7 @@ export default function AnalyticsOverview({
               impressions:
                 analytics.totalImpressions == null
                   ? reporting('unavailable')
-                  : analytics.totalImpressions.toLocaleString(),
+                  : analytics.totalImpressions.toLocaleString(locale),
             })}{' '}
             {reporting('context')}
           </p>

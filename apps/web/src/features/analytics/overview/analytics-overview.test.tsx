@@ -14,7 +14,7 @@ vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
 vi.mock('next/dynamic', () => ({

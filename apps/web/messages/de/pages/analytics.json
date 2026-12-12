@@ -651,6 +651,7 @@
     "postPeriod": "Gemessene Zuwächse für die ausgewählten Daten (UTC).",
     "impressions": "Impressionen: {count}.",
     "lastObservation": "Letzte Beobachtung: {date}.",
-    "filters": "Berichtsfilter"
+    "filters": "Berichtsfilter",
+    "scope": "{startDate} – {endDate} · UTC · {network} · {account}"
   }
 }

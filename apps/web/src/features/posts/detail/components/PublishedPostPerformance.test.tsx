@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PublishedPostPerformance from './PublishedPostPerformance';
 
 vi.mock('next-intl', async () => ({
+  useLocale: () => 'en',
   useTranslations: (await import('@app-tests/next-intl.stub'))
     .translateFromCatalog,
 }));
