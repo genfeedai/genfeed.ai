@@ -430,6 +430,32 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       addons: ['book'],
       phase: 'script',
     });
+    const extraId = randomUUID();
+    await prisma.eventFilm.update({
+      where: { orderId: order.id },
+      data: { phase: 'ready', approvedAt: new Date(), nextRunAt: null },
+    });
+    const extra = await prisma.eventOrderCheckout.create({
+      data: {
+        orderId: order.id,
+        amountCents: 2390,
+        filmTier: 'keepsake',
+        filmAddons: ['song'],
+        stripeSessionId: extraId,
+      },
+    });
+    await worker.handleCheckoutCompleted({
+      ...session,
+      id: extraId,
+      metadata: { orderId: order.id, checkoutId: extra.id },
+      payment_intent: randomUUID(),
+      amount_total: 2390,
+    } as never);
+    expect(await service.view(token)).toMatchObject({
+      phase: 'render',
+      addons: ['book', 'song'],
+      amountCents: 9870,
+    });
     await worker.revokeFilm({ payment_intent, refunded: true } as never);
     await expect(service.view(token)).rejects.toMatchObject({ status: 404 });
   });

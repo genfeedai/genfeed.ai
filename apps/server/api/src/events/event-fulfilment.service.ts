@@ -289,6 +289,14 @@ export class EventFulfilmentService {
             },
           },
         });
+        if (order.paidAt) {
+          // An asynchronous payment can settle after review or even delivery.
+          // sql-risk-audit: ignore bulk-write-tenant-review -- Restart only this previously approved guest order.
+          await tx.eventFilm.updateMany({
+            where: { orderId, approvedAt: { not: null } },
+            data: { phase: 'render', nextRunAt: now, attempts: 0 },
+          });
+        }
         return checkout;
       }
       const added = checkout.lookKeys.filter(

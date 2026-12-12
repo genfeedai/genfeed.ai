@@ -59,6 +59,14 @@ function segment(
   };
 }
 
+// Add-on checkout may settle after approval. Keep separate render checkpoints
+// for every combination that changes the soundtrack, even with an older job in flight.
+export function filmEdition(addons: readonly string[]) {
+  return (
+    Number(addons.includes('song')) + 2 * Number(addons.includes('letter'))
+  );
+}
+
 function filmTimeline(film: RenderStory) {
   const tier = CHRISTMAS_FILM.tiers[filmTier(film.tier)];
   const voices = film.items

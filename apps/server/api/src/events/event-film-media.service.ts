@@ -7,7 +7,7 @@ import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { exportStory } from '@api/collections/workflows/utils/story-export';
 import { eventEmailLocale } from '@api/events/event-email.copy';
 import { musicBox } from '@api/events/event-film-music';
-import { type FilmWithItems } from '@api/events/event-film-render';
+import { type FilmWithItems, filmEdition } from '@api/events/event-film-render';
 import {
   embeddedImage,
   pageSvg,
@@ -369,11 +369,16 @@ export class EventFilmMediaService {
       }
       case 'story.compose-film': {
         const title = z.string().parse(input.title);
-        const portrait = await checkpoint('render', (item, onSubmitted) =>
-          this.render(order, item, onSubmitted, title),
+        const edition = filmEdition(film.addons);
+        const portrait = await checkpoint(
+          'render',
+          (item, onSubmitted) => this.render(order, item, onSubmitted, title),
+          edition,
         );
-        const landscape = await checkpoint('tv', (item, onSubmitted) =>
-          this.render(order, item, onSubmitted, title),
+        const landscape = await checkpoint(
+          'tv',
+          (item, onSubmitted) => this.render(order, item, onSubmitted, title),
+          edition,
         );
         return {
           videoUrl: await this.url(portrait),
