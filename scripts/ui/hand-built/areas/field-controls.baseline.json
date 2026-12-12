@@ -1,8 +1,5 @@
 {
   "files": {
-    "apps/web/app/(protected)/admin/customers/organizations/components/edit-setting-modal.tsx": {
-      "input-restyle": 2
-    },
     "apps/web/src/components/modals/content/post/ModalPostSetupTab.tsx": {
       "textarea-restyle": 1
     },
