@@ -817,6 +817,9 @@ export class UploadService {
           thumbnailKey: thumbnail.thumbnailKey,
           thumbnailUrl: thumbnail.thumbnailUrl,
         }),
+        // The type actually stored, after any re-encoding (an SVG is stored
+        // as a PNG), so callers record what the object really is.
+        contentType: processed.contentType,
         duration: processed.duration || 0,
         hasAudio: processed.hasAudio,
         height: processed.height || 0,

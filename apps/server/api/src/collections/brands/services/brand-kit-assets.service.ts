@@ -688,6 +688,28 @@ export class BrandKitAssetsService {
         };
       }
 
+      // The files service downloads the source itself and may re-encode it,
+      // so the type it stored, not the scan's or the probe's, is the truth.
+      const storedMimeType = uploadMeta.contentType
+        ?.split(';')[0]
+        ?.trim()
+        .toLowerCase();
+      if (storedMimeType && !storedMimeType.startsWith('image/')) {
+        await this.markImportedAssetDeleted(asset.id);
+        return {
+          candidateId,
+          diagnostics: [
+            createBrandKitImportDiagnostic(
+              'brand_kit_asset_unknown_content_type',
+              'Imported asset is not an image.',
+              'error',
+            ),
+          ],
+          role: candidate.role,
+          status: 'failed',
+        };
+      }
+
       const publicUrl =
         typeof uploadMeta.publicUrl === 'string'
           ? uploadMeta.publicUrl
@@ -697,7 +719,7 @@ export class BrandKitAssetsService {
         where: { id: asset.id },
         data: {
           cloudObjectKey: `${ASSET_UPLOAD_TYPE_BY_ROLE[candidate.role]}/${asset.id}`,
-          mimeType: validation.mimeType,
+          mimeType: storedMimeType ?? validation.mimeType,
           sizeBytes:
             typeof uploadMeta.size === 'number' ? uploadMeta.size : undefined,
         },
