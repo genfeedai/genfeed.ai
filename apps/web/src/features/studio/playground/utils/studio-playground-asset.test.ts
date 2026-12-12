@@ -433,6 +433,16 @@ describe('filterStudioPlaygroundJobs', () => {
     expect(filterStudioPlaygroundJobs(jobs, {})).toHaveLength(3);
   });
 
+  it('ignores obsolete prompt search retained by a legacy caller', () => {
+    const staleFilters = {
+      type: 'video' as const,
+      search: 'unrelated missing prompt',
+    };
+    expect(
+      filterStudioPlaygroundJobs(jobs, staleFilters).map((job) => job.id),
+    ).toEqual(['b']);
+  });
+
   it('narrows to one type', () => {
     expect(
       filterStudioPlaygroundJobs(jobs, { type: 'video' }).map((job) => job.id),

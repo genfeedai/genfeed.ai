@@ -1,5 +1,12 @@
-import { LibraryShelf, PageScope } from '@genfeedai/contracts';
-import type { ILibrarySummary } from '@genfeedai/contracts/interfaces';
+import {
+  IngredientCategory,
+  LibraryShelf,
+  PageScope,
+} from '@genfeedai/contracts';
+import type {
+  IIngredient,
+  ILibrarySummary,
+} from '@genfeedai/contracts/interfaces';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLibrarySummary } from '@/features/library/hooks/use-library-summary';
@@ -18,8 +25,16 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => `/acme/brand-x${path}` }),
 }));
 
+const recentState = vi.hoisted(() => ({
+  items: [] as IIngredient[],
+  isLoading: false,
+  error: null,
+}));
 vi.mock('@/features/library/hooks/use-library-recent', () => ({
-  useLibraryRecent: () => ({ items: [], isLoading: false, error: null }),
+  useLibraryRecent: () => recentState,
+}));
+vi.mock('@genfeedai/hooks/media/use-authorized-media-preview', () => ({
+  useAuthorizedMediaPreview: (item: IIngredient) => item.mediaDelivery ?? null,
 }));
 
 const mockUseLibrarySummary = vi.mocked(useLibrarySummary);
@@ -60,6 +75,7 @@ function mockSummary(
 describe('LibraryOverview (#5502)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    recentState.items = [];
   });
 
   it('shows the counts that need attention and links each into Assets', () => {
@@ -86,6 +102,48 @@ describe('LibraryOverview (#5502)', () => {
     expect(
       screen.getByRole('link', { name: 'Open references' }),
     ).toHaveAttribute('href', '/acme/brand-x/library/references');
+  });
+
+  it('renders only the authorized poster and never leaks stored URLs for pending grants', () => {
+    mockSummary(summary());
+    const item = {
+      id: 'recent-1',
+      metadataLabel: 'Recent campaign',
+      category: IngredientCategory.VIDEO,
+      createdAt: '2026-12-12T10:00:00Z',
+      ingredientUrl: 'https://private.example/raw.mp4',
+      thumbnailUrl: 'https://private.example/raw.jpg',
+      mediaDelivery: {
+        id: 'recent-1',
+        purpose: 'preview',
+        state: 'READY',
+        url: 'https://signed.example/clip.mp4',
+        thumbnailUrl: 'https://signed.example/poster.webp',
+        expiresAt: null,
+      },
+    } as IIngredient;
+    recentState.items = [item];
+    const { container, rerender } = render(<LibraryOverview />);
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://signed.example/poster.webp',
+    );
+    expect(container.innerHTML).not.toContain('private.example');
+    expect(container.querySelector('video')).toBeNull();
+    recentState.items = [
+      {
+        ...item,
+        mediaDelivery: {
+          ...item.mediaDelivery,
+          state: 'PENDING',
+          url: null,
+          thumbnailUrl: null,
+        },
+      } as IIngredient,
+    ];
+    rerender(<LibraryOverview />);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.innerHTML).not.toContain('private.example');
   });
 
   it('adds a Failed card only while generations have failed', () => {

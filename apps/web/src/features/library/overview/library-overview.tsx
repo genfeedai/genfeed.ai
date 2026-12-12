@@ -5,15 +5,23 @@ import {
   APP_ROUTES,
   createLibraryShelfRoute,
 } from '@genfeedai/contracts/constants';
+import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type { OverviewCard } from '@genfeedai/contracts/interfaces/ui/overview-card.interface';
+import { useAuthorizedMediaPreview } from '@genfeedai/hooks/media/use-authorized-media-preview';
+import {
+  getIngredientPreviewUrl,
+  isPlaceholderPreviewUrl,
+  isRasterPreviewUrl,
+} from '@genfeedai/utils/media/ingredient-preview.util';
 import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
-import { LightboxThumbnail } from '@ui/layouts/lightbox/LightboxMedia';
 import { Button } from '@ui/primitives/button';
 import { ClipboardCheck, Library, ScanFace, TriangleAlert } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
+import { useState } from 'react';
 import OverviewLayout from '@/components/overview/OverviewLayout';
 import { useLibraryRecent } from '@/features/library/hooks/use-library-recent';
 import { useLibrarySummary } from '@/features/library/hooks/use-library-summary';
@@ -21,6 +29,41 @@ import type { LibraryOverviewProps } from '@/features/library/props/library-over
 
 const RECENT_ROUTE = APP_ROUTES.LIBRARY.RECENT;
 const STARRED_ROUTE = APP_ROUTES.LIBRARY.STARRED;
+
+/** Static authorized posters keep playback code out of the Overview entry bundle. */
+function RecentAssetThumbnail({ item }: { item: IIngredient }) {
+  const grant = useAuthorizedMediaPreview(item);
+  const candidate = grant
+    ? grant.state === 'READY' && grant.url
+      ? grant.thumbnailUrl || (!isVideoIngredient(item) ? grant.url : undefined)
+      : undefined
+    : isVideoIngredient(item)
+      ? item.thumbnailUrl
+      : getIngredientPreviewUrl(item);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const src =
+    isRasterPreviewUrl(candidate) &&
+    !isPlaceholderPreviewUrl(candidate) &&
+    candidate !== failedUrl
+      ? candidate
+      : undefined;
+  return src ? (
+    <Image
+      alt=""
+      src={src}
+      fill
+      sizes="(min-width: 1024px) 160px, 33vw"
+      className="object-cover"
+      unoptimized
+      onError={() => setFailedUrl(src)}
+    />
+  ) : (
+    <Library
+      aria-hidden
+      className="absolute inset-0 m-auto size-6 text-muted-foreground"
+    />
+  );
+}
 
 /**
  * #5502 Library home: what needs attention and where to jump in. Every count
@@ -168,10 +211,7 @@ export default function LibraryOverview({
                 className="overflow-hidden rounded-xl border bg-card focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <div className="relative aspect-square bg-muted">
-                  <LightboxThumbnail
-                    item={item}
-                    isVideo={isVideoIngredient(item)}
-                  />
+                  <RecentAssetThumbnail item={item} />
                 </div>
                 <div className="space-y-1 p-3">
                   <p className="truncate text-sm font-medium">

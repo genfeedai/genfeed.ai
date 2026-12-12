@@ -62,7 +62,7 @@ function LibraryCanvasInner({
     focusedIngredient?.ingredientUrl ?? focusedIngredient?.thumbnailUrl,
   );
 
-  const handleNodeClick = useCallback(
+  const handleNodeDoubleClick = useCallback(
     (_event: React.MouseEvent, node: LibraryCanvasFlowNode) => {
       const index = ingredientIndexById.get(node.id);
       if (index !== undefined) {
@@ -107,7 +107,7 @@ function LibraryCanvasInner({
           nodeTypes={NODE_TYPES}
           onNodesChange={onNodesChange}
           onNodeDragStop={onNodeDragStop}
-          onNodeClick={handleNodeClick}
+          onNodeDoubleClick={handleNodeDoubleClick}
           nodesConnectable={false}
           nodesFocusable={false}
           elementsSelectable

@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
+import { IngredientCategory } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LibraryCanvas from './LibraryCanvas';
@@ -13,7 +14,7 @@ const { board, fitView, refresh, save } = vi.hoisted(() => ({
 }));
 
 vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
 
   return { useTranslations: translateFromCatalog };
 });
@@ -28,11 +29,24 @@ vi.mock('@xyflow/react', () => ({
   ReactFlow: ({
     children,
     className,
+    nodes,
+    onNodeDoubleClick,
   }: {
+    nodes: { id: string; data: { ingredient: IIngredient } }[];
+    onNodeDoubleClick?: (event: React.MouseEvent, node: { id: string }) => void;
     children: React.ReactNode;
     className?: string;
   }) => (
     <div className={className} data-testid="library-canvas-flow">
+      {nodes.map((node) => (
+        <button
+          key={node.id}
+          type="button"
+          onDoubleClick={(event) => onNodeDoubleClick?.(event, node)}
+        >
+          {node.data.ingredient.metadataLabel}
+        </button>
+      ))}
       {children}
     </div>
   ),
@@ -51,8 +65,16 @@ vi.mock('@/features/ingredients/hooks/use-mood-board/use-mood-board', () => ({
   }),
 }));
 
-vi.mock('@/features/library/overview/library-media-dialog', () => ({
-  default: () => null,
+vi.mock(
+  '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions',
+  () => ({
+    useIngredientActions: () => ({
+      handlers: { handleDownload: vi.fn(), handleShare: vi.fn() },
+    }),
+  }),
+);
+vi.mock('@genfeedai/hooks/media/use-authorized-media-preview', () => ({
+  useAuthorizedMediaPreview: () => null,
 }));
 
 function renderCanvas(ingredients: IIngredient[] = [], isLoading = false) {
@@ -97,6 +119,33 @@ describe('LibraryCanvas', () => {
     await user.click(screen.getByRole('button', { name: 'Fit board' }));
 
     expect(fitView).toHaveBeenCalledWith({ duration: 300 });
+  });
+
+  it('opens the double-clicked asset in the bounded dialog and closes without losing the board', async () => {
+    const user = userEvent.setup();
+    const assets = ['First frame', 'Second frame'].map(
+      (metadataLabel, index) => ({
+        id: `image-${index}`,
+        metadataLabel,
+        category: IngredientCategory.IMAGE,
+        ingredientUrl: `https://cdn.example/${index}.png`,
+      }),
+    ) as IIngredient[];
+    renderCanvas(assets);
+    await user.click(screen.getByRole('button', { name: 'Second frame' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.dblClick(screen.getByRole('button', { name: 'Second frame' }));
+    expect(screen.getByRole('dialog', { name: 'Second frame' })).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Preview First frame' }),
+    );
+    expect(screen.getByRole('dialog', { name: 'First frame' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: 'Second frame' })).toHaveFocus();
+    expect(screen.getByTestId('library-canvas-flow')).toBeVisible();
   });
 
   it('reports progress only while more assets are still loading', () => {
