@@ -60,31 +60,6 @@ vi.mock('@ui/primitives/field', () => ({
   ),
 }));
 
-vi.mock('@ui/primitives/radio-group', () => ({
-  __esModule: true,
-  RadioGroup: ({
-    children,
-    onValueChange,
-  }: PropsWithChildren<{ onValueChange?: (value: string) => void }>) => (
-    <div
-      data-testid="radio-group"
-      onClick={(event) => {
-        const value = (event.target as HTMLElement)
-          .closest('[data-value]')
-          ?.getAttribute('data-value');
-        if (value) {
-          onValueChange?.(value);
-        }
-      }}
-    >
-      {children}
-    </div>
-  ),
-  RadioGroupItem: ({ value }: { value: string }) => (
-    <span data-testid={`radio-${value}`} data-value={value} />
-  ),
-}));
-
 vi.mock('@/hooks/ui/use-modal-auto-open/use-modal-auto-open', () => ({
   __esModule: true,
   useModalAutoOpen: () => undefined,
@@ -104,9 +79,11 @@ describe('ModalPostRepurpose', () => {
     render(<ModalPostRepurpose {...baseProps} />);
 
     expect(screen.getByTestId('modal')).toBeInTheDocument();
-    expect(screen.getByTestId(`radio-${Platform.TWITTER}`)).toBeInTheDocument();
     expect(
-      screen.queryByTestId(`radio-${Platform.LINKEDIN}`),
+      screen.getByRole('radio', { name: 'X (Twitter)' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('radio', { name: 'LinkedIn' }),
     ).not.toBeInTheDocument();
   });
 
@@ -120,14 +97,37 @@ describe('ModalPostRepurpose', () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     render(<ModalPostRepurpose {...baseProps} onSubmit={onSubmit} />);
 
-    fireEvent.click(screen.getByTestId(`radio-${Platform.TWITTER}`));
-    fireEvent.click(screen.getByTestId(`radio-${PostRepurposeMode.AGENT}`));
+    fireEvent.click(screen.getByRole('radio', { name: 'X (Twitter)' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Rewrite with AI/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Create draft' }));
 
     await vi.waitFor(() => {
       expect(onSubmit).toHaveBeenCalledWith(
         Platform.TWITTER,
         PostRepurposeMode.AGENT,
+      );
+    });
+  });
+
+  it('keeps AI rewrite unavailable for a channel the agent cannot write for', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<ModalPostRepurpose {...baseProps} onSubmit={onSubmit} />);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'YouTube' }));
+    const agentTile = screen.getByRole('radio', { name: /Rewrite with AI/ });
+
+    expect(agentTile).toHaveAttribute('aria-disabled', 'true');
+    expect(agentTile).toHaveAccessibleDescription(
+      'Not available for this channel yet.',
+    );
+
+    fireEvent.click(agentTile);
+    fireEvent.click(screen.getByRole('button', { name: 'Create draft' }));
+
+    await vi.waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        Platform.YOUTUBE,
+        PostRepurposeMode.DETERMINISTIC,
       );
     });
   });

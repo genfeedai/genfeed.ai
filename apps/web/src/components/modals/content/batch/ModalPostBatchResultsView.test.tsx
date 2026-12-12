@@ -2,6 +2,8 @@ import { CredentialPlatform } from '@genfeedai/contracts';
 import type { PlatformSubmissionStatus } from '@genfeedai/contracts/interfaces/modals/platform-submission-status.interface';
 import { render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { Dialog } from '@ui/primitives/dialog';
+import type { PropsWithChildren } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import ModalPostBatchResultsView from './ModalPostBatchResultsView';
 
@@ -24,6 +26,11 @@ function status(
   };
 }
 
+// The summary is the dialog's description, so the view renders inside a Dialog.
+function DialogWrapper({ children }: PropsWithChildren) {
+  return <Dialog open>{children}</Dialog>;
+}
+
 describe('ModalPostBatchResultsView', () => {
   it('shows each platform with its state while submissions are running', () => {
     render(
@@ -44,6 +51,7 @@ describe('ModalPostBatchResultsView', () => {
           }),
         ]}
       />,
+      { wrapper: DialogWrapper },
     );
 
     expect(
@@ -63,6 +71,7 @@ describe('ModalPostBatchResultsView', () => {
         onClose={vi.fn()}
         platformStatuses={[status({ credentialId: 'a' })]}
       />,
+      { wrapper: DialogWrapper },
     );
 
     expect(screen.getByText('All posts have been created')).toBeInTheDocument();

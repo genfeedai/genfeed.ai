@@ -25,7 +25,6 @@
   "apps/web/src/components/generation-receipts/GenerationReceiptListItem.tsx": 1,
   "apps/web/src/components/ingredients/inspector/IngredientVersionHistory.tsx": 1,
   "apps/web/src/components/menus/shared/MenuSharedPrimaryAction.tsx": 1,
-  "apps/web/src/components/modals/content/post/ModalPostMedia.tsx": 1,
   "apps/web/src/components/modals/models/ModelProviderContractDetails.tsx": 1,
   "apps/web/src/components/prompt-bars/components/expanded-view/PromptBarExpandedView.tsx": 1,
   "apps/web/src/components/shell/modal-organization-scope.context.tsx": 1,

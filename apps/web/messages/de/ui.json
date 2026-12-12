@@ -1742,8 +1742,7 @@
     "enterPostCaption": "Beitragsunterschrift eingeben",
     "visibility": "Sichtbarkeit",
     "viewDetails": "Details anzeigen",
-    "cancel": "Abbrechen",
-    "characterCount": "{count}/{limit} Zeichen"
+    "cancel": "Abbrechen"
   },
   "modalAvatar": {
     "generateVideo": "Video generieren",
