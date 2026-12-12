@@ -1,4 +1,9 @@
-import { ButtonVariant, CardPadding, CardVariant } from '@genfeedai/contracts';
+import {
+  ButtonVariant,
+  CardPadding,
+  CardVariant,
+  ComponentSize,
+} from '@genfeedai/contracts';
 import type {
   ReplyVariantsResult,
   ReplyVariantTone,
@@ -363,7 +368,7 @@ export function ReplyPage({
         role="status"
         className="flex h-full flex-col items-center justify-center gap-3"
       >
-        <Spinner className="size-8 text-primary" />
+        <Spinner size={ComponentSize.XL} tone="primary" />
         <p className="text-sm text-muted-foreground">Writing reply options…</p>
       </div>
     );

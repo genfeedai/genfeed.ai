@@ -1,0 +1,14 @@
+{
+  "files": {
+    "apps/marketing/src/components/christmas/christmas-add-looks-dialog.tsx": {
+      "spinner-restyle": 1
+    },
+    "apps/marketing/src/components/christmas/christmas-resend-dialog.tsx": {
+      "spinner-restyle": 1
+    },
+    "apps/web/src/components/modals/brands/brand/ModalBrandCreate.tsx": {
+      "spinner-restyle": 1
+    }
+  },
+  "version": 1
+}

@@ -11,8 +11,8 @@ import { logger } from '@services/core/logger.service';
 import { ServicesService } from '@services/external/services.service';
 import ConnectionSuccess from '@ui/feedback/connection-success/ConnectionSuccess';
 import { resolvePlatformConnectionBrand } from '@ui/feedback/connection-success/connection-brand';
+import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
-import Spinner from '@ui/primitives/spinner';
 import { CircleX } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -360,9 +360,7 @@ function OAuthPlatformFormContent({
 
         {(!isLoaded || (isSignedIn && result.status === 'loading')) && (
           <div className="space-y-4">
-            <div className="mx-auto size-16">
-              <Spinner className="size-16 text-primary" />
-            </div>
+            <Loading layout="block" size="3xl" tone="primary" />
             <p className="text-sm text-muted-foreground">
               {translate('connecting', { platform: platformLabel })}
             </p>
@@ -430,9 +428,7 @@ function OAuthPlatformPending() {
     <div className="flex min-h-screen items-center justify-center">
       <div className="w-full max-w-md text-center">
         <div className="space-y-4">
-          <div className="mx-auto size-16">
-            <Spinner className="size-16 text-primary" />
-          </div>
+          <Loading layout="block" size="3xl" tone="primary" />
           <p className="text-sm text-muted-foreground">
             {translate('connectingAccount')}
           </p>

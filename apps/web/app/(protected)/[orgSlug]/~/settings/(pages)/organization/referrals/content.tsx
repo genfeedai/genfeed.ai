@@ -15,6 +15,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import MetricCard from '@ui/card/metric-card/MetricCard';
 import { MetricCardGrid } from '@ui/dashboard/MetricCardGrid';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
@@ -140,9 +141,7 @@ export default function SettingsReferralsPage() {
         gap={CardGap.LG}
       >
         <div className="flex items-start gap-4">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <Gift className="size-5" aria-hidden="true" />
-          </div>
+          <CardIcon tone="primary" size="xl" icon={Gift} />
           <div className="flex min-w-0 flex-col gap-1">
             <Text as="p" size="lg" weight="semibold">
               {translate('headline')}

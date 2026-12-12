@@ -10,6 +10,7 @@ import {
 import {
   ButtonSize,
   ButtonVariant,
+  ComponentSize,
   MemberRole,
   ViewType,
 } from '@genfeedai/contracts';
@@ -25,10 +26,10 @@ import CollectionView from '@ui/collection/CollectionView';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { ListRow } from '@ui/lists/list-row/ListRow';
+import Loading from '@ui/loading/default/Loading';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import Spinner from '@ui/primitives/spinner';
 import { Building2, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -157,14 +158,14 @@ export default function OrgLandingContent() {
 
   if (isRedirecting) {
     return (
-      <div
-        className="flex min-h-[60vh] items-center justify-center"
+      <Loading
+        ariaLabel={translate('redirecting')}
+        className="min-h-[60vh]"
         data-testid="org-landing-redirecting"
-        role="status"
-      >
-        <Spinner aria-hidden="true" className="size-6 text-foreground" />
-        <span className="sr-only">{translate('redirecting')}</span>
-      </div>
+        layout="block"
+        size={ComponentSize.LG}
+        tone="foreground"
+      />
     );
   }
 

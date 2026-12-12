@@ -37,6 +37,7 @@ import {
 import { getLibraryAssetType } from '@genfeedai/utils/media/library-asset-type.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useStoryboardEntry } from '@hooks/ui/use-storyboard-entry/use-storyboard-entry';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { SkeletonList } from '@ui/display/skeleton/skeleton';
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
@@ -213,20 +214,22 @@ function IngredientTablePreview({ ingredient }: { ingredient: IIngredient }) {
   const thumbnail = videoUrl ? (
     <IngredientTableVideoPreview key={videoUrl} url={videoUrl} label={label} />
   ) : !previewUrl ? (
-    <div
+    <CardIcon
       aria-label={label}
-      className="flex size-10 items-center justify-center rounded-md bg-foreground/5 text-muted-foreground"
       data-testid="ingredient-preview-fallback"
       role="img"
-    >
-      {videoAsset ? (
-        <Film className="size-4" />
-      ) : isAudio ? (
-        <Music className="size-4" />
-      ) : (
-        <ImageIcon className="size-4" />
-      )}
-    </div>
+      tone="subtle"
+      size="lg"
+      icon={
+        videoAsset ? (
+          <Film className="size-4 text-muted-foreground" />
+        ) : isAudio ? (
+          <Music className="size-4 text-muted-foreground" />
+        ) : (
+          <ImageIcon className="size-4 text-muted-foreground" />
+        )
+      }
+    />
   ) : (
     <div className="relative size-10 overflow-hidden rounded-md bg-foreground/5">
       <Image

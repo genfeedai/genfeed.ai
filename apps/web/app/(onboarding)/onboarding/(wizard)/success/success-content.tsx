@@ -8,6 +8,7 @@ import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity
 import { useGsapTimeline } from '@hooks/ui/use-gsap-entrance';
 import { logger } from '@services/core/logger.service';
 import { UsersService } from '@services/organization/users.service';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
 import { Toggle } from '@ui/primitives/toggle';
 import {
@@ -108,9 +109,13 @@ export default function SuccessContent() {
   return (
     <div ref={sectionRef} className="max-w-lg mx-auto text-center pt-24">
       <div className="success-icon opacity-0 flex justify-center mb-8">
-        <div className="size-20 bg-muted shadow-border rounded-full flex items-center justify-center">
-          <CircleCheck className="size-10 text-success" />
-        </div>
+        <CardIcon
+          tone="muted"
+          size="2xl"
+          shape="full"
+          isBordered
+          icon={<CircleCheck className="size-10 text-success" />}
+        />
       </div>
 
       <h1 className="success-headline opacity-0 mb-4 text-4xl font-semibold leading-none tracking-tight text-foreground md:text-5xl text-balance">

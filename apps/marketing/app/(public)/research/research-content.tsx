@@ -2,6 +2,7 @@ import { getAppSignUpUrl } from '@data/app-links';
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
 import { CardPadding } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import PricingStrip from '@ui/marketing/PricingStrip';
 import {
   GridFrame,
@@ -134,9 +135,12 @@ export default function ResearchContent() {
         <section className="gsap-section max-w-4xl mx-auto pb-16 px-6">
           <Card padding={CardPadding.XL}>
             <div className="flex flex-col items-center gap-8 md:flex-row">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-tertiary">
-                <Sparkles className="size-5 text-foreground" />
-              </div>
+              <CardIcon
+                tone="neutral"
+                size="lg"
+                isBordered
+                icon={<Sparkles className="size-5 text-foreground" />}
+              />
               <div className="flex w-full min-w-0 flex-col gap-3">
                 <Heading as="h3" size="2xl">
                   Every signal, one workspace
@@ -188,9 +192,13 @@ export default function ResearchContent() {
                     key={feature.title}
                     padding="lg"
                   >
-                    <div className="mb-4 flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
-                      <Icon className="size-5 text-foreground" />
-                    </div>
+                    <CardIcon
+                      className="mb-4"
+                      tone="neutral"
+                      size="lg"
+                      isBordered
+                      icon={<Icon className="size-5 text-foreground" />}
+                    />
                     <Heading as="h4" className="mb-2" size="lg">
                       {feature.title}
                     </Heading>
@@ -219,9 +227,12 @@ export default function ResearchContent() {
                     className="flex flex-col items-center gap-3 text-center"
                     key={step.label}
                   >
-                    <div className="flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
-                      <Icon className="size-5 text-foreground" />
-                    </div>
+                    <CardIcon
+                      tone="neutral"
+                      size="lg"
+                      isBordered
+                      icon={<Icon className="size-5 text-foreground" />}
+                    />
                     <Text as="p" size="lg" weight="semibold">
                       {step.label}
                     </Text>
@@ -237,9 +248,12 @@ export default function ResearchContent() {
           <GridFrame>
             <GridFrameRow>
               <GridFrameCell className="flex flex-col items-center gap-6 text-center sm:p-12">
-                <div className="flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
-                  <Sparkles className="size-5 text-foreground" />
-                </div>
+                <CardIcon
+                  tone="neutral"
+                  size="lg"
+                  isBordered
+                  icon={<Sparkles className="size-5 text-foreground" />}
+                />
                 <Heading as="h3" size="2xl">
                   Start discovering today
                 </Heading>

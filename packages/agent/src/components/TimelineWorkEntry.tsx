@@ -7,7 +7,7 @@ import {
 import type { EnrichedWorkEvent } from '@genfeedai/agent/utils/derive-timeline';
 import { formatAgentErrorDetail } from '@genfeedai/agent/utils/format-agent-error.util';
 import { formatDuration } from '@genfeedai/agent/utils/format-duration';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import { summarizeAgentToolResult } from '@genfeedai/utils/agent/summarize-agent-tool-result';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
@@ -68,7 +68,9 @@ function StatusIcon({
     );
   }
 
-  return <Spinner className="size-3 shrink-0 text-primary/60" />;
+  return (
+    <Spinner className="shrink-0" size={ComponentSize.XS} tone="primary" />
+  );
 }
 
 function getEventLabel(event: EnrichedWorkEvent): string {

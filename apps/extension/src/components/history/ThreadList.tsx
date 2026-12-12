@@ -1,3 +1,4 @@
+import { ComponentSize } from '@genfeedai/contracts';
 import { EmptyState } from '@ui/primitives/empty-state';
 import Spinner from '@ui/primitives/spinner';
 import { Text } from '@ui/typography/text';
@@ -49,7 +50,7 @@ export function ThreadList({ onOpenThread }: ThreadListProps): ReactElement {
   if (isLoading) {
     return (
       <div className="flex h-full items-center justify-center">
-        <Spinner className="size-8 text-primary" />
+        <Spinner size={ComponentSize.XL} tone="primary" />
       </div>
     );
   }

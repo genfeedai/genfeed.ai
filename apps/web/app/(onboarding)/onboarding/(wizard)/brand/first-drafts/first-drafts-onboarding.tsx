@@ -5,7 +5,12 @@ import {
   usePlanChoice,
 } from '@app/(onboarding)/onboarding/(wizard)/plans/plan-choice';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardPadding,
+  ComponentSize,
+} from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   ONBOARDING_DRAFT_PLATFORMS,
@@ -19,6 +24,7 @@ import { useThemeLogo } from '@hooks/ui/use-theme-logo/use-theme-logo';
 import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
 import Masonry from '@ui/display/masonry/Masonry';
+import Loading from '@ui/loading/default/Loading';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
@@ -379,9 +385,13 @@ export default function FirstDraftsOnboarding() {
                 onUseHere={() => setAgentEntry('here')}
               />
             ) : loading ? (
-              <div className="flex min-h-[40vh] items-center justify-center">
-                <Spinner ariaLabel={t('loading')} />
-              </div>
+              <Loading
+                ariaLabel={t('loading')}
+                className="min-h-[40vh]"
+                layout="block"
+                size={ComponentSize.MD}
+                tone="current"
+              />
             ) : phase === 'working' ? (
               <div className="mx-auto flex min-h-full max-w-xl flex-col justify-center gap-6">
                 <StepHeader

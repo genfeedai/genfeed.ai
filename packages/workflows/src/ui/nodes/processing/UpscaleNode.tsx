@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type {
   TopazUpscaleFactor,
   TopazVideoFPS,
@@ -483,7 +483,7 @@ function UpscaleProcessButton({
       disabled={!hasInput || status === 'processing'}
       className="mt-1 w-full"
     >
-      {status === 'processing' && <Spinner className="size-4" />}
+      {status === 'processing' && <Spinner size={ComponentSize.SM} />}
       {label}
     </Button>
   );

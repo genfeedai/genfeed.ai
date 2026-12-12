@@ -6,6 +6,7 @@ import {
   CardGap,
   CardPadding,
   CardVariant,
+  ComponentSize,
 } from '@genfeedai/contracts';
 import type { EventPageConfig } from '@genfeedai/contracts/constants';
 import { ClipboardService } from '@services/core/clipboard.service';
@@ -219,7 +220,7 @@ export default function ChristmasPhotos({
 
       {order === null ? (
         <p className="mt-4 flex items-center gap-2 text-foreground/70">
-          <Spinner className="size-4" />
+          <Spinner size={ComponentSize.SM} />
           {copy.photos.generating}
         </p>
       ) : (
@@ -245,7 +246,7 @@ export default function ChristmasPhotos({
           variant={CardVariant.BORDERED}
         >
           <p className="flex items-center gap-2 font-semibold">
-            <Spinner className="size-4" />
+            <Spinner size={ComponentSize.SM} />
             {copy.photos.generating}
           </p>
           <p className="text-sm text-foreground/70">
@@ -312,7 +313,7 @@ export default function ChristmasPhotos({
                     variant={ButtonVariant.SECONDARY}
                   >
                     {retryingId === photo.id ? (
-                      <Spinner className="size-4" />
+                      <Spinner size={ComponentSize.SM} />
                     ) : (
                       copy.photos.retry
                     )}

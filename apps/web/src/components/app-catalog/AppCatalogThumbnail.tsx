@@ -1,5 +1,6 @@
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { canOptimizeImageSource } from '@genfeedai/utils/media/image-optimization.util';
+import CardIcon from '@ui/card/icon/CardIcon';
 import Image from 'next/image';
 import type {
   AppCatalogThumbnailProps,
@@ -14,13 +15,6 @@ const TONE_SURFACE_CLASSES: Record<PluginThumbnailTone, string> = {
   primary: 'from-primary/20 via-primary/5 to-transparent',
   success: 'from-success/20 via-success/5 to-transparent',
   warning: 'from-warning/20 via-warning/5 to-transparent',
-};
-
-const TONE_ICON_CLASSES: Record<PluginThumbnailTone, string> = {
-  info: 'bg-info/10 text-info',
-  primary: 'bg-primary/10 text-primary',
-  success: 'bg-success/10 text-success',
-  warning: 'bg-warning/10 text-warning',
 };
 
 const TONE_FILL_CLASSES: Record<PluginThumbnailTone, string> = {
@@ -40,12 +34,6 @@ const ICON_SIZE_CLASSES: Record<PluginThumbnailSize, string> = {
   card: 'size-6',
   preview: 'size-6',
   standard: 'size-6',
-};
-
-const ICON_WRAPPER_CLASSES: Record<PluginThumbnailSize, string> = {
-  card: 'size-12 rounded-lg',
-  standard: 'size-12 rounded-lg',
-  preview: 'size-12 rounded-lg',
 };
 
 const PANEL_CLASSES = 'rounded-sm border border-border bg-card/80';
@@ -281,15 +269,11 @@ export default function AppCatalogThumbnail({
       )}
       data-testid={`apps-thumbnail-${appId}`}
     >
-      <div
-        className={cn(
-          'flex shrink-0 items-center justify-center',
-          TONE_ICON_CLASSES[entry.tone],
-          ICON_WRAPPER_CLASSES[size],
-        )}
-      >
-        <Icon className={ICON_SIZE_CLASSES[size]} />
-      </div>
+      <CardIcon
+        tone={entry.tone}
+        size="xl"
+        icon={<Icon className={ICON_SIZE_CLASSES[size]} />}
+      />
       <div className="flex min-w-0 flex-1 items-center justify-end">
         <ThumbnailArt art={entry.art} tone={entry.tone} />
       </div>

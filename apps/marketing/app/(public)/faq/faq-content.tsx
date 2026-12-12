@@ -2,6 +2,7 @@ import { getStandaloneRelatedLinks } from '@data/related-links.data';
 import { CardPadding } from '@genfeedai/contracts';
 import { EnvironmentService } from '@services/core/environment.service';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import {
   Accordion,
   AccordionContent,
@@ -151,9 +152,14 @@ export default function FAQContent({
                 {/* Contact card */}
                 <Card padding={CardPadding.XL}>
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
-                      <MessageSquare className="size-5 text-foreground" />
-                    </div>
+                    <CardIcon
+                      tone="neutral"
+                      size="lg"
+                      isBordered
+                      icon={
+                        <MessageSquare className="size-5 text-foreground" />
+                      }
+                    />
                     <Heading as="h3" size="lg">
                       {copy.stillHaveQuestions}
                     </Heading>
@@ -186,9 +192,12 @@ export default function FAQContent({
         <section className="lg:hidden w-full pb-20 px-8">
           <Card isCentered padding={CardPadding.XL}>
             <div className="flex items-center justify-center gap-3 mb-4">
-              <div className="flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
-                <MessageSquare className="size-5 text-foreground" />
-              </div>
+              <CardIcon
+                tone="neutral"
+                size="lg"
+                isBordered
+                icon={<MessageSquare className="size-5 text-foreground" />}
+              />
               <Heading as="h3" size="lg">
                 {copy.stillHaveQuestions}
               </Heading>

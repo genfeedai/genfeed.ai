@@ -29,6 +29,7 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { replaceSearchParams } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import { SocialMessagesService } from '@services/social/messages.service';
+import CardIcon from '@ui/card/icon/CardIcon';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import LazyLoadingFallback from '@ui/loading/fallback/LazyLoadingFallback';
 import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
@@ -880,9 +881,12 @@ export default function MessagesPage() {
                   className="flex shrink-0 items-center gap-3 bg-card px-5 py-4"
                   data-testid="messages-read-only-notice"
                 >
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-warning/10 text-warning ring-1 ring-inset ring-warning/20">
-                    <LockKeyhole aria-hidden="true" className="size-4" />
-                  </div>
+                  <CardIcon
+                    tone="warning"
+                    size="md"
+                    isBordered
+                    icon={LockKeyhole}
+                  />
                   <div>
                     <p className="text-sm font-medium text-foreground">
                       {translate('conversation.readOnly')}

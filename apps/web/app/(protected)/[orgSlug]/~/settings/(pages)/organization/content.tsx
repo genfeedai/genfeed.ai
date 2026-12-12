@@ -9,6 +9,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { OrganizationsService } from '@services/organization/organizations.service';
+import Loading from '@ui/loading/default/Loading';
 import {
   Select,
   SelectContent,
@@ -16,7 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
-import Spinner from '@ui/primitives/spinner';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
@@ -100,11 +100,7 @@ export default function SettingsOrganizationPage() {
   );
 
   if (!isReady || (isAllOrganizations && modalScope?.isLoadingAllSettings)) {
-    return (
-      <div className="flex items-center justify-center min-h-form">
-        <Spinner className="size-8 text-primary" />
-      </div>
-    );
+    return <Loading className="min-h-form" layout="block" tone="primary" />;
   }
 
   return (

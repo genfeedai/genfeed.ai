@@ -6,6 +6,7 @@ import {
   CardGap,
   CardPadding,
   CardVariant,
+  ComponentSize,
 } from '@genfeedai/contracts';
 import type {
   VideoQaFailure,
@@ -205,7 +206,7 @@ function VideoQaNodeComponent(props: NodeProps) {
           variant={ButtonVariant.DEFAULT}
         >
           {isProcessing ? (
-            <Spinner className="size-4" />
+            <Spinner size={ComponentSize.SM} />
           ) : (
             <ShieldCheck className="size-4" />
           )}

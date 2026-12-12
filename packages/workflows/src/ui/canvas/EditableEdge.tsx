@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { HandleType } from '@genfeedai/contracts/types';
 import { Button } from '@genfeedai/ui/primitives/button';
+import { ColorSwatch } from '@genfeedai/ui/primitives/color-swatch';
 import type { EdgeProps } from '@xyflow/react';
 import { BaseEdge, EdgeToolbar, getBezierPath } from '@xyflow/react';
 import { Pause, Play, Trash2 } from 'lucide-react';
@@ -186,10 +187,7 @@ function EditableEdgeComponent({
           y={labelY - 4}
           className="pointer-events-none"
         >
-          <div
-            className="size-2 rounded-full"
-            style={{ backgroundColor: colorStart }}
-          />
+          <ColorSwatch className="block" color={colorStart} size="2xs" />
         </foreignObject>
       )}
 

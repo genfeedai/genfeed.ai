@@ -1,6 +1,7 @@
 'use client';
 
 // biome-ignore assist/source/organizeImports: React and external packages precede package imports and path aliases.
+import Loading from '@ui/loading/default/Loading';
 import { useCallback, useState } from 'react';
 import { useTheme } from 'next-themes';
 import { useTranslations } from 'next-intl';
@@ -24,7 +25,6 @@ import { User } from '@models/auth/user.model';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { UsersService } from '@services/organization/users.service';
-import Spinner from '@ui/primitives/spinner';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import {
@@ -142,11 +142,7 @@ export default function SettingsProfilePage() {
   );
 
   if (!isLoaded) {
-    return (
-      <div className="flex items-center justify-center min-h-form">
-        <Spinner className="size-8 text-primary" />
-      </div>
-    );
+    return <Loading className="min-h-form" layout="block" tone="primary" />;
   }
 
   const agentMode = currentUser?.settings?.agentMode ?? AgentThreadMode.MANUAL;

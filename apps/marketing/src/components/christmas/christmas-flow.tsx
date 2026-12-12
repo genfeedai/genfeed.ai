@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type { EventPageConfig } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers';
 import { Badge } from '@ui/primitives/badge';
@@ -323,7 +323,7 @@ export function ChristmasFlowProvider({
                         size="lg"
                         variant="overlay"
                       >
-                        <Spinner className="size-3" />
+                        <Spinner size={ComponentSize.XS} />
                         {copy.upload.uploading}
                       </Badge>
                     ) : null}
@@ -498,7 +498,7 @@ export function ChristmasFlowProvider({
                 >
                   {isPaying ? (
                     <>
-                      <Spinner className="size-4" />
+                      <Spinner size={ComponentSize.SM} />
                       {copy.checkout.paying}
                     </>
                   ) : (

@@ -92,7 +92,7 @@ describe('EditorTextPanel', () => {
     expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
     expect(screen.getByRole('textbox')).toBeDisabled();
     expect(
-      screen.getByRole('button', { name: 'Set color #ff0000' }),
-    ).toBeDisabled();
+      screen.getByRole('radio', { name: 'Set color #ff0000' }),
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 });

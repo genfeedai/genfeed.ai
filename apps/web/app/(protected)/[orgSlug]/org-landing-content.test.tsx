@@ -447,7 +447,7 @@ describe('OrgLandingContent', () => {
 
     render(<OrgLandingContent />);
 
-    expect(screen.getByRole('status')).toHaveTextContent(
+    expect(screen.getByRole('status')).toHaveAccessibleName(
       'Opening your workspace',
     );
     expect(screen.queryByText('Projects')).toBeNull();
