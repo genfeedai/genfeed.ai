@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   findAllPage: vi.fn(),
   copyToClipboard: vi.fn(),
   impersonateUser: vi.fn(),
-  loggerError: vi.fn(),
+  holdSentryReport: vi.fn(),
   notificationsError: vi.fn(),
   query: { value: 'page=2' },
   refetch: vi.fn(),
@@ -69,10 +69,9 @@ vi.mock('@services/core/clipboard.service', () => ({
   },
 }));
 
-vi.mock('@services/core/logger.service', () => ({
-  logger: {
-    error: mocks.loggerError,
-  },
+// Without a browser client the real logger queues reports for Sentry.
+vi.mock('@services/core/sentry-held-reports', () => ({
+  holdSentryReport: mocks.holdSentryReport,
 }));
 
 vi.mock('@services/core/notifications.service', () => ({
@@ -230,7 +229,7 @@ describe('UsersList', () => {
     mocks.findAllPage.mockReset();
     mocks.copyToClipboard.mockReset();
     mocks.impersonateUser.mockReset();
-    mocks.loggerError.mockReset();
+    mocks.holdSentryReport.mockReset();
     mocks.notificationsError.mockReset();
     mocks.refetch.mockReset();
     mocks.useQuery.mockReset();
@@ -252,6 +251,7 @@ describe('UsersList', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     Object.defineProperty(window, 'location', {
       configurable: true,
       value: originalLocation,
@@ -471,9 +471,31 @@ describe('UsersList', () => {
       expect(mocks.impersonateUser).toHaveBeenCalledWith({
         userId: 'user-1',
       });
-      expect(locationAssign).toHaveBeenCalledWith(APP_ROUTES.ROOT);
+      expect(locationAssign).toHaveBeenCalledExactlyOnceWith(APP_ROUTES.ROOT);
     });
     expect(mocks.notificationsError).not.toHaveBeenCalled();
+    expect(mocks.holdSentryReport).not.toHaveBeenCalled();
+  });
+
+  it('keeps a pending invitation refusal local and stays in the admin session', async () => {
+    const message = 'Accept the workspace invitation first';
+    mocks.impersonateUser.mockResolvedValue({
+      data: null,
+      error: { code: 'WORKSPACE_INVITATION_PENDING', message },
+    });
+    const diagnostic = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    render(<UsersList />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Impersonate jane@example.com' }),
+    );
+
+    await waitFor(() => {
+      expect(mocks.notificationsError).toHaveBeenCalledExactlyOnceWith(message);
+    });
+    expect(locationAssign).not.toHaveBeenCalled();
+    expect(diagnostic).toHaveBeenCalledWith(expect.stringContaining(message));
+    expect(mocks.holdSentryReport).not.toHaveBeenCalled();
   });
 
   it('surfaces a notification when impersonation is rejected', async () => {
@@ -488,9 +510,14 @@ describe('UsersList', () => {
     );
 
     await waitFor(() => {
-      expect(mocks.loggerError).toHaveBeenCalledWith(
-        'Failed to impersonate user',
-        expect.any(Error),
+      expect(mocks.holdSentryReport).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          kind: 'exception',
+          error: expect.objectContaining({
+            name: 'ImpersonationError',
+            message: 'not allowed',
+          }),
+        }),
       );
       expect(mocks.notificationsError).toHaveBeenCalledWith(
         'Failed to impersonate user',
