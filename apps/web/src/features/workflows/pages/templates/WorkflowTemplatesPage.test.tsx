@@ -1200,6 +1200,53 @@ describe('WorkflowTemplatesPage', () => {
       expect(mocks.replace).not.toHaveBeenCalled();
     });
 
+    it('retains the workspace subscription denial when refreshing a camera handoff', async () => {
+      mocks.searchParams = new URLSearchParams('template=fashion-camera-loop');
+      const camera = {
+        ...POST_HARD_CUT_TEMPLATE,
+        id: 'fashion-camera-loop',
+        name: 'Fashion Camera Loop',
+      };
+      mocks.listTemplates.mockResolvedValue([camera]);
+      mocks.create.mockRejectedValueOnce({
+        errors: [
+          { status: '403', code: 'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED' },
+        ],
+      });
+      const { rerender } = render(<WorkflowTemplatesPage />);
+      expect(
+        await screen.findByRole('link', { name: 'Manage subscription' }),
+      ).toBeVisible();
+      mocks.listTemplates.mockResolvedValue([
+        { ...camera, name: 'Updated camera loop' },
+      ]);
+      await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+      expect(await screen.findByText('Updated camera loop')).toBeVisible();
+      expect(
+        screen.getByRole('link', { name: 'Manage subscription' }),
+      ).toBeVisible();
+      expect(screen.queryByRole('link', { name: 'Use template' })).toBeNull();
+      mocks.searchParams = new URLSearchParams('template=tpl-2');
+      rerender(<WorkflowTemplatesPage />);
+      expect(
+        screen.getByRole('link', { name: 'Manage subscription' }),
+      ).toBeVisible();
+      expect(mocks.create).toHaveBeenCalledTimes(1);
+      mocks.searchParams = new URLSearchParams();
+      mocks.routed.confirmedOrganizationId = 'org-2';
+      mocks.brand.organizationId = 'org-2';
+      rerender(<WorkflowTemplatesPage />);
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('link', { name: 'Manage subscription' }),
+        ).toBeNull(),
+      );
+      expect(
+        screen.getAllByRole('link', { name: 'Use template' }).length,
+      ).toBeGreaterThan(0);
+      expect(mocks.create).toHaveBeenCalledTimes(1);
+    });
+
     it('previews the selected camera loop in a read-only workspace without installing it', async () => {
       mocks.settings.hasPaidModuleSubscription = false;
       mocks.searchParams = new URLSearchParams('template=fashion-camera-loop');

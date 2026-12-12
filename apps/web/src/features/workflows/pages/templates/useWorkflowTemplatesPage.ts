@@ -257,7 +257,7 @@ export function useWorkflowTemplatesPage() {
     if (
       !isScopeReady ||
       settingsLoading ||
-      requiresPlan ||
+      previewOnly ||
       !isSystemCatalogReady ||
       (selectedCamera && cameraStatus === 'loading') ||
       catalogScopeRef.current !== scopeKey
@@ -369,7 +369,7 @@ export function useWorkflowTemplatesPage() {
     cameraTemplate,
     cameraStatus,
     getService,
-    requiresPlan,
+    previewOnly,
     settingsLoading,
     isSystemCatalogReady,
     isScopeReady,

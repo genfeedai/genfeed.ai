@@ -91,7 +91,10 @@ export function pageReducer(state: PageState, action: PageAction): PageState {
       return {
         ...state,
         actionError:
-          state.actionError?.key === 'bootstrap' ? null : state.actionError,
+          state.actionError?.key === 'bootstrap' &&
+          !state.actionError.subscriptionScope
+            ? null
+            : state.actionError,
         isBootstrapping: false,
       };
     case 'BOOTSTRAP_ERROR':
