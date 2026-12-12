@@ -719,6 +719,7 @@ export class UploadService {
   ): Promise<{
     audioCodec?: string;
     container?: string;
+    contentType?: string;
     width?: number;
     height?: number;
     duration?: number;
@@ -817,6 +818,7 @@ export class UploadService {
           thumbnailKey: thumbnail.thumbnailKey,
           thumbnailUrl: thumbnail.thumbnailUrl,
         }),
+        contentType: processed.contentType,
         duration: processed.duration || 0,
         hasAudio: processed.hasAudio,
         height: processed.height || 0,

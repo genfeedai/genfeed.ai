@@ -72,6 +72,23 @@ const BRAND_KIT_DEFAULT_SLOT_BY_ROLE = {
   BrandKitSlot
 >;
 
+function validateStoredImage(size?: number, mimeType?: string) {
+  if (typeof size === 'number' && size > BRAND_KIT_IMPORT_MAX_BYTES) {
+    return createBrandKitImportDiagnostic(
+      'brand_kit_asset_too_large',
+      `Imported asset exceeds the ${BRAND_KIT_IMPORT_MAX_BYTES / (1024 * 1024)}MB brand kit limit.`,
+      'error',
+    );
+  }
+  if (mimeType !== undefined && !mimeType.startsWith('image/')) {
+    return createBrandKitImportDiagnostic(
+      'brand_kit_asset_unknown_content_type',
+      'Imported asset is not an image.',
+      'error',
+    );
+  }
+}
+
 function toReferenceImageCategory(
   value: unknown,
 ): ReferenceImageCategory | undefined {
@@ -669,20 +686,17 @@ export class BrandKitAssetsService {
         },
       );
 
-      if (
-        typeof uploadMeta.size === 'number' &&
-        uploadMeta.size > BRAND_KIT_IMPORT_MAX_BYTES
-      ) {
+      // The files service downloads the source again and may re-encode it.
+      const storedMimeType = uploadMeta.contentType
+        ?.split(';')[0]
+        ?.trim()
+        .toLowerCase();
+      const diagnostic = validateStoredImage(uploadMeta.size, storedMimeType);
+      if (diagnostic) {
         await this.markImportedAssetDeleted(asset.id);
         return {
           candidateId,
-          diagnostics: [
-            createBrandKitImportDiagnostic(
-              'brand_kit_asset_too_large',
-              `Imported asset exceeds the ${BRAND_KIT_IMPORT_MAX_BYTES / (1024 * 1024)}MB brand kit limit.`,
-              'error',
-            ),
-          ],
+          diagnostics: [diagnostic],
           role: candidate.role,
           status: 'failed',
         };
@@ -697,7 +711,7 @@ export class BrandKitAssetsService {
         where: { id: asset.id },
         data: {
           cloudObjectKey: `${ASSET_UPLOAD_TYPE_BY_ROLE[candidate.role]}/${asset.id}`,
-          mimeType: validation.mimeType,
+          mimeType: storedMimeType ?? validation.mimeType,
           sizeBytes:
             typeof uploadMeta.size === 'number' ? uploadMeta.size : undefined,
         },
