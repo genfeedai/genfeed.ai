@@ -39,7 +39,8 @@ test.describe('Settings page header', () => {
     // the right of the title row inside the page.
     const modal = authenticatedPage.getByTestId('connectors-modal');
     const bar = modal.getByTestId('connectors-modal-header');
-    await expect(bar).toHaveText('Connectors');
+    // The bar's visible name; its screen-reader description repeats it.
+    await expect(bar.getByRole('heading', { name: 'Connectors' })).toBeVisible();
     await expect(
       bar.getByRole('button', { name: /^Connect account/i }),
     ).toHaveCount(0);
