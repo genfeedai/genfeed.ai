@@ -21,6 +21,15 @@ export class CreatePersonaFromSheetDto {
   })
   readonly assetId!: string;
 
+  @IsOptional()
+  @IsEntityId()
+  @ApiProperty({
+    description:
+      'Brand that owns the character and the image. Defaults to the active brand; the image must belong to it.',
+    required: false,
+  })
+  readonly brandId?: string;
+
   @Transform(({ value }) =>
     typeof value === 'string' ? normalizePersonaHandle(value) : value,
   )

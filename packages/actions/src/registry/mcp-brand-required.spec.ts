@@ -82,6 +82,7 @@ describe('MCP brand-required generation tools', () => {
       'create_article_draft',
       'create_post',
       'request_media_upload',
+      'save_character',
     ]);
     expect(isMcpBrandRequiredWhenMultipleTool('create_post')).toBe(true);
     expect(isMcpBrandRequiredTool('create_post')).toBe(false);

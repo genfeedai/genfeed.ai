@@ -1,4 +1,5 @@
 import { McpToolInputError } from '@genfeedai/actions';
+import { PERSONA_HANDLE_PATTERN } from '@genfeedai/contracts';
 import {
   ARTICLE_DELIVERY_MODES,
   type ArticleDeliveryMode,
@@ -22,6 +23,7 @@ export const CONTENT_TOOL_NAMES: ReadonlySet<string> = new Set<string>([
   'get_articles',
   'delete_post',
   'delete_asset',
+  'save_character',
 ]);
 
 function requireArticleString(
@@ -337,6 +339,33 @@ export async function handleContentTool(
             text: removal.verified
               ? `Library asset ${assetId} is deleted. Read back: it no longer resolves.`
               : `Library asset ${assetId} was deleted but still resolves on read-back. Do not report it deleted; check with get_assets.`,
+          },
+        ],
+      };
+    }
+    case 'save_character': {
+      const assetId = requireArticleString(args, 'assetId', 160);
+      const handle = requireArticleString(args, 'handle', 32);
+      if (!PERSONA_HANDLE_PATTERN.test(handle)) {
+        throw new McpToolInputError(
+          'handle must be 2 to 32 lowercase letters, digits, hyphens or underscores, for example vincent',
+          'handle',
+        );
+      }
+      const label = requireArticleString(args, 'label', 120).trim();
+      const brandId = readOptionalBrandId(args);
+      const character = await client.saveCharacter({
+        assetId,
+        ...(brandId ? { brandId } : {}),
+        handle,
+        label,
+      });
+      return {
+        structuredContent: { data: character },
+        content: [
+          {
+            type: 'text' as const,
+            text: `Saved character ${character.label} (@${character.handle}) from Library image ${assetId}. It is listed under References and usable as @${character.handle}. Read back with get_assets type character.`,
           },
         ],
       };

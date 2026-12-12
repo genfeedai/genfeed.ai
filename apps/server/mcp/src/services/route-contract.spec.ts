@@ -128,6 +128,10 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
     file: 'collections/ingredients/controllers/ingredients-operations.controller.ts',
     prefix: 'ingredients',
   },
+  personas: {
+    file: 'collections/personas/controllers/personas.controller.ts',
+    prefix: 'personas',
+  },
   postsRemoval: {
     file: 'collections/posts/controllers/operations/posts-removal.controller.ts',
     prefix: 'posts',
@@ -633,6 +637,14 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     sub: ':ingredientId',
     controller: 'ingredientsOperations',
     tools: ['delete_asset'],
+  },
+
+  // ── Saving a Library image as a character ──
+  {
+    method: 'Post',
+    sub: 'from-sheet',
+    controller: 'personas',
+    tools: ['save_character'],
   },
 
   // ── Workflows (control + status) ──

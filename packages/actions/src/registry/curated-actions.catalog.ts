@@ -1891,6 +1891,15 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'brand-kit',
   },
   {
+    annotationHint: 'non-destructive-write',
+    category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'direct',
+    name: 'save_character',
+    surfaces: ['mcp'],
+    toolset: 'content',
+  },
+  {
     actionClass: 'brand-context',
     category: 'content',
     mutationPolicy: 'direct',
