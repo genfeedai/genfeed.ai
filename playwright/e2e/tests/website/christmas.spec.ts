@@ -138,6 +138,36 @@ test.describe('Website Christmas page', () => {
     });
   }
 
+  test('leads from the film hero to the versions, their contents and the guarantee', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 844, width: 390 });
+    await page.goto('/de/christmas', { waitUntil: 'domcontentloaded' });
+
+    await page.getByRole('link', { name: 'Filme und Preise' }).click();
+    await expect(page).toHaveURL(/#film-versions$/);
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Wähle deinen Film' }),
+    ).toBeInViewport();
+    const keepsake = page
+      .locator('#film-versions')
+      .getByRole('listitem')
+      .filter({ hasText: '3:00' })
+      .first();
+    await expect(keepsake.getByText('59,90 €')).toBeVisible();
+    await expect(keepsake.getByText('Am beliebtesten')).toBeVisible();
+    await expect(
+      keepsake.getByText('Geschichte vor der Vertonung prüfen'),
+    ).toBeVisible();
+
+    await expect(
+      page.getByRole('heading', {
+        level: 2,
+        name: 'Begeistert oder Geld zurück',
+      }),
+    ).toBeVisible();
+  });
+
   test('looks like Christmas and keeps Genfeed to one quiet line', async ({
     page,
   }) => {

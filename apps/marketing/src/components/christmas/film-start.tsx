@@ -1,5 +1,5 @@
 'use client';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { type ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   CHRISTMAS_FILM,
   FILM_RECIPIENTS,
@@ -8,6 +8,7 @@ import {
   type FilmType,
   getEventCurrency,
 } from '@genfeedai/contracts/constants';
+import { cn } from '@genfeedai/helpers';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -61,10 +62,15 @@ export function FilmStart({
   locale,
   recipient = 'partner',
   photoOrderToken,
+  className,
+  size,
 }: {
   locale: MarketingLocale;
   recipient?: FilmRecipient;
   photoOrderToken?: string;
+  /** Layout of the button that opens the questionnaire. */
+  className?: string;
+  size?: ButtonSize;
 }) {
   const { t, gift } = filmCopy(locale);
   const turnstile = useEventTurnstile();
@@ -191,8 +197,12 @@ export function FilmStart({
     <Dialog open={open} onOpenChange={setOpen}>
       <Button
         type="button"
-        className="h-auto min-h-12 whitespace-normal"
+        className={cn(
+          'h-auto min-h-12 whitespace-normal text-center',
+          className,
+        )}
         onClick={() => setOpen(true)}
+        size={size}
       >
         {t(photoOrderToken ? 'upsell' : 'start')}
       </Button>

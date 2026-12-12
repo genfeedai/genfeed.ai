@@ -1,27 +1,119 @@
-import { CardPadding, CardVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import {
   CHRISTMAS_FILM,
   FILM_ADDONS,
   FILM_RECIPIENTS,
   FILM_TIERS,
+  type FilmAddon,
   type FilmRecipient,
   getEventCurrency,
 } from '@genfeedai/contracts/constants';
+import { cn } from '@genfeedai/helpers';
 import Card from '@ui/card/Card';
+import { Badge } from '@ui/primitives/badge';
+import { Button } from '@ui/primitives/button';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
+import FaqGrid from '@web-components/content/FaqGrid';
+import SectionHeader from '@web-components/marketing/SectionHeader';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { localizedPath } from '@website-src/i18n/locale-pages';
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarCheck,
+  Check,
+  Clock,
+  Gift,
+  type LucideIcon,
+  Mail,
+  Music,
+  PenLine,
+  Radio,
+  ShieldCheck,
+  Sparkles,
+  UserPlus,
+} from 'lucide-react';
 import Link from 'next/link';
 import { filmDuration, formatPrice } from './christmas-format';
 import { filmCopy } from './film-copy';
 import { FilmStart } from './film-start';
 
+export interface FilmLandingProps {
+  locale: MarketingLocale;
+  recipient?: FilmRecipient;
+}
+
+export interface FilmHeroProps extends FilmLandingProps {
+  /** The standalone top bar floats over the hero, so the hero clears it. */
+  isStandalone?: boolean;
+}
+
+type FilmPhrase = Parameters<ReturnType<typeof filmCopy>['t']>[0];
+
+/** Anchor of the film versions, for the hero's second button. */
+const VERSIONS_ID = 'film-versions';
+
+const SECTION = 'container mx-auto px-6 py-16 md:py-24';
+
+const GOLD =
+  'text-[#f4b942]'; /* design-system-allow-content-color -- Christmas gold */
+
+const RED_STEP =
+  'bg-[#c8102e] text-white'; /* design-system-allow-content-color -- Christmas red */
+
+const FACTS: { icon: LucideIcon; key: FilmPhrase }[] = [
+  { icon: Gift, key: 'factFree' },
+  { icon: PenLine, key: 'factReview' },
+  { icon: Clock, key: 'factFast' },
+  { icon: ShieldCheck, key: 'factRefund' },
+];
+
+const STEPS: { body: FilmPhrase; icon: LucideIcon; title: FilmPhrase }[] = [
+  { body: 'step1Body', icon: PenLine, title: 'step1Title' },
+  { body: 'step2Body', icon: Mail, title: 'step2Title' },
+  { body: 'step3Body', icon: Sparkles, title: 'step3Title' },
+];
+
+/** What every film length includes; the lengths differ in scenes only. */
+const INCLUDED: FilmPhrase[] = [
+  'incNarration',
+  'incAnimated',
+  'incReview',
+  'incMp4',
+];
+
+const ADDON_ICONS: Record<FilmAddon, LucideIcon> = {
+  book: BookOpen,
+  extraPerson: UserPlus,
+  letter: Mail,
+  radio: Radio,
+  song: Music,
+};
+
+const FAQ: { answer: FilmPhrase; question: FilmPhrase }[] = [
+  { answer: 'freeA', question: 'freeQ' },
+  { answer: 'photoA', question: 'photoQ' },
+  { answer: 'editA', question: 'editQ' },
+  { answer: 'timeA', question: 'timeQ' },
+  { answer: 'deliverA', question: 'deliverQ' },
+  { answer: 'guarantee', question: 'refundQ' },
+];
+
+const MOST_CHOSEN_TIER = 'keepsake';
+
+function isBeforeCutoff(): boolean {
+  return Date.now() <= Date.parse(CHRISTMAS_FILM.cutoff);
+}
+
 function PaperWinter() {
   return (
-    <svg
-      viewBox="0 0 480 530"
-      className="mx-auto w-full max-w-sm drop-shadow-2xl"
-      aria-hidden="true"
-    >
+    <svg viewBox="0 0 480 530" className="w-full" aria-hidden="true">
       <defs>
         <linearGradient id="twilight" x1="0" x2="0.7" y1="0" y2="1">
           <stop stopColor="#111935" />
@@ -98,128 +190,379 @@ function PaperWinter() {
     </svg>
   );
 }
-export function FilmLanding({
+
+/** The film's sample, or until there is one, an example poster. */
+function FilmPoster({ locale }: { locale: MarketingLocale }) {
+  const { t } = filmCopy(locale);
+  if (CHRISTMAS_FILM.sampleUrl) {
+    return (
+      <video
+        className="mx-auto max-h-[70vh] w-full max-w-sm rounded-3xl"
+        controls
+        playsInline
+        preload="metadata"
+        src={CHRISTMAS_FILM.sampleUrl}
+      >
+        <track kind="captions" />
+      </video>
+    );
+  }
+  return (
+    <figure className="relative mx-auto w-full max-w-sm rounded-3xl border border-border bg-card p-5 sm:p-6">
+      <Badge
+        casing="normal"
+        className="absolute left-4 top-4 z-10"
+        shape="pill"
+        size="lg"
+        variant="overlay"
+      >
+        {t('posterExample')}
+      </Badge>
+      <PaperWinter />
+      <figcaption className="mt-5 text-center">
+        <span className="block font-serif text-2xl sm:text-3xl">
+          {t('posterTitle')}
+        </span>
+        <span
+          className={cn('mt-2 block text-xs tracking-label uppercase', GOLD)}
+        >
+          {t('posterCredit')}
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** The film offer above the fold: promise, free poster, price and deadline. */
+export function FilmHero({
+  isStandalone = false,
   locale,
   recipient,
-}: {
-  locale: MarketingLocale;
-  recipient?: FilmRecipient;
-}) {
+}: FilmHeroProps) {
+  const { t, gift, example } = filmCopy(locale);
+  const currency = getEventCurrency(locale);
+  const fromPrice = formatPrice(
+    Math.min(
+      ...FILM_TIERS.map((k) => CHRISTMAS_FILM.tiers[k].prices[currency]),
+    ),
+    locale,
+  );
+  return (
+    <>
+      <section
+        className={cn(
+          'container mx-auto grid items-center gap-12 px-6 pb-14 md:grid-cols-[1.2fr_1fr] md:gap-16 md:pb-20',
+          isStandalone ? 'pt-32 md:pt-40' : 'pt-12 md:pt-20',
+        )}
+      >
+        <div className="min-w-0">
+          <Text as="p" className={GOLD} variant="eyebrow">
+            {t('preview')}
+          </Text>
+          <Heading
+            as="h1"
+            className="mt-4 font-serif font-normal"
+            size="display"
+          >
+            {recipient ? gift(recipient) : t('title')}
+          </Heading>
+          <Text as="p" className="mt-6 max-w-xl" variant="lede">
+            {recipient ? example(recipient) : t('intro')}
+          </Text>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <FilmStart
+              className="w-full sm:w-auto"
+              locale={locale}
+              recipient={recipient}
+              size={ButtonSize.PUBLIC}
+            />
+            <Button
+              asChild
+              className="w-full sm:w-auto"
+              size={ButtonSize.PUBLIC}
+              variant={ButtonVariant.SECONDARY}
+            >
+              <a href={`#${VERSIONS_ID}`}>{t('seePrices')}</a>
+            </Button>
+          </div>
+          <Text
+            as="p"
+            className="mt-5 flex items-center gap-2"
+            color="subtle-70"
+            size="sm"
+          >
+            <CalendarCheck
+              aria-hidden="true"
+              className={cn('size-4 shrink-0', GOLD)}
+            />
+            <span>
+              {t('from')} {fromPrice} ·{' '}
+              {t(isBeforeCutoff() ? 'deadline' : 'late')}
+            </span>
+          </Text>
+        </div>
+        <FilmPoster locale={locale} />
+      </section>
+
+      <div className="container mx-auto px-6">
+        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-4">
+          {FACTS.map(({ icon: Icon, key }) => (
+            <li
+              className="flex items-center gap-3 bg-background px-4 py-4 text-sm sm:px-5"
+              key={key}
+            >
+              <Icon
+                aria-hidden="true"
+                className={cn('size-5 shrink-0', GOLD)}
+              />
+              <span>{t(key)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}
+
+/** The film offer below the hero: steps, recipients, versions and extras. */
+export function FilmOffer({ locale, recipient }: FilmLandingProps) {
   const { t, gift, example } = filmCopy(locale);
   const currency = getEventCurrency(locale);
   return (
-    <section className="container mx-auto space-y-14 px-6 pb-12 pt-28">
-      <div className="grid items-center gap-8 md:grid-cols-[1.3fr_1fr]">
-        <div className="space-y-5">
-          <p className="text-sm font-semibold tracking-label">{t('preview')}</p>
-          <h1 className="text-balance font-serif text-5xl leading-tight tracking-tight md:text-7xl">
-            {recipient ? gift(recipient) : t('title')}
-          </h1>
-          <p className="max-w-xl text-lg leading-relaxed text-foreground/80">
-            {recipient ? example(recipient) : t('intro')}
-          </p>
-          <FilmStart locale={locale} recipient={recipient} />
-          <p className="text-sm">
-            {t(
-              Date.now() <= Date.parse(CHRISTMAS_FILM.cutoff)
-                ? 'deadline'
-                : 'late',
-            )}
-            <br />
-            {t('guarantee')}
-          </p>
-        </div>
-        {CHRISTMAS_FILM.sampleUrl ? (
-          <video
-            controls
-            playsInline
-            preload="metadata"
-            className="mx-auto max-h-[60vh] rounded-3xl"
-            src={CHRISTMAS_FILM.sampleUrl}
-          >
-            <track kind="captions" />
-          </video>
-        ) : (
-          <PaperWinter />
-        )}
-      </div>
-      <div className="grid gap-8 md:grid-cols-2">
-        <div>
-          <h2 className="font-serif text-3xl">{t('how')}</h2>
-          <p className="mt-4 leading-relaxed text-foreground/80">
-            {t('steps')}
-          </p>
-        </div>
-        <div>
-          <h2 className="font-serif text-3xl">{t('who')}</h2>
-          <div className="mt-4 grid gap-2">
-            {FILM_RECIPIENTS.map((r) => (
-              <Link
-                className="underline underline-offset-4"
-                key={r}
-                href={localizedPath(`/christmas/${r}`, locale)}
-              >
-                {gift(r)}
-              </Link>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div>
-        <h2 className="font-serif text-3xl">{t('versions')}</h2>
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
-          {FILM_TIERS.map((k) => (
+    <>
+      <section className={SECTION}>
+        <SectionHeader className="mb-10 md:mb-14" title={t('how')} />
+        <ol className="grid gap-4 md:grid-cols-3">
+          {STEPS.map(({ body, icon: Icon, title }, index) => (
             <Card
-              key={k}
-              variant={CardVariant.BORDERED}
+              as="li"
+              key={title}
               padding={CardPadding.XL}
-              isSelected={k === 'keepsake'}
-              className="relative"
+              variant={CardVariant.BORDERED}
             >
-              {k === 'keepsake' && (
-                <span className="absolute right-4 top-4 text-xs font-semibold">
-                  {t('popular')}
+              <div className="flex items-center justify-between">
+                <span
+                  className={cn(
+                    'flex size-9 items-center justify-center rounded-full text-sm font-semibold',
+                    RED_STEP,
+                  )}
+                >
+                  {index + 1}
                 </span>
-              )}
-              <strong className="text-3xl">{filmDuration(k)}</strong>
-              <p>
-                {CHRISTMAS_FILM.tiers[k].scenes} {t('scenes')} ·{' '}
-                {formatPrice(CHRISTMAS_FILM.tiers[k].prices[currency], locale)}
-              </p>
+                <Icon
+                  aria-hidden="true"
+                  className="size-5 text-muted-foreground"
+                />
+              </div>
+              <Heading as="h3" className="mt-6" size="xl">
+                {t(title)}
+              </Heading>
+              <Text
+                as="p"
+                className="mt-2 leading-relaxed"
+                color="muted"
+                size="sm"
+              >
+                {t(body)}
+              </Text>
             </Card>
           ))}
-        </div>
-      </div>
-      <div className="grid gap-10 md:grid-cols-2">
-        <div>
-          <h2 className="mb-4 font-serif text-3xl">{t('extras')}</h2>
-          {FILM_ADDONS.map((k) => (
-            <p
-              key={k}
-              className="flex justify-between gap-3 border-b border-border py-3"
-            >
-              <span>{t(k)}</span>
-              <strong>
-                {formatPrice(CHRISTMAS_FILM.addons[k][currency], locale)}
-              </strong>
-            </p>
+        </ol>
+      </section>
+
+      <section className={SECTION}>
+        <SectionHeader className="mb-10 md:mb-14" title={t('who')} />
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {FILM_RECIPIENTS.map((r) => (
+            <li key={r}>
+              <Link
+                aria-current={r === recipient ? 'page' : undefined}
+                className="block h-full"
+                href={localizedPath(`/christmas/${r}`, locale)}
+              >
+                <Card
+                  className="h-full"
+                  isInteractive
+                  isSelected={r === recipient}
+                  padding={CardPadding.LG}
+                  variant={CardVariant.BORDERED}
+                >
+                  <span className="flex items-start justify-between gap-4">
+                    <Heading
+                      as="h3"
+                      className="font-serif font-normal"
+                      size="xl"
+                    >
+                      {gift(r)}
+                    </Heading>
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="mt-1 size-4 shrink-0 text-muted-foreground"
+                    />
+                  </span>
+                  <Text
+                    as="p"
+                    className="mt-3 leading-relaxed"
+                    color="muted"
+                    size="sm"
+                  >
+                    {example(r)}
+                  </Text>
+                </Card>
+              </Link>
+            </li>
           ))}
+        </ul>
+      </section>
+
+      <section className={cn(SECTION, 'scroll-mt-20')} id={VERSIONS_ID}>
+        <SectionHeader
+          className="mb-10 md:mb-14"
+          description={t('versionsLede')}
+          title={t('versions')}
+        />
+        <ul className="grid gap-4 md:grid-cols-3">
+          {FILM_TIERS.map((k) => {
+            const isMostChosen = k === MOST_CHOSEN_TIER;
+            return (
+              <Card
+                as="li"
+                isSelected={isMostChosen}
+                key={k}
+                padding={CardPadding.XL}
+                variant={CardVariant.BORDERED}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-4xl font-semibold tabular-nums">
+                    {filmDuration(k)}
+                  </span>
+                  {isMostChosen ? (
+                    <Badge
+                      casing="normal"
+                      shape="pill"
+                      size="lg"
+                      variant="inverse"
+                    >
+                      {t('popular')}
+                    </Badge>
+                  ) : null}
+                </div>
+                <Text as="p" className="mt-1" color="muted" size="sm">
+                  {CHRISTMAS_FILM.tiers[k].scenes} {t('scenes')}
+                </Text>
+                <p className="mt-6 text-3xl font-semibold tabular-nums">
+                  {formatPrice(
+                    CHRISTMAS_FILM.tiers[k].prices[currency],
+                    locale,
+                  )}
+                </p>
+                <ul className="mt-6 space-y-3 border-t border-border pt-6 text-sm">
+                  {INCLUDED.map((key) => (
+                    <li className="flex items-start gap-2.5" key={key}>
+                      <Check
+                        aria-hidden="true"
+                        className={cn('mt-0.5 size-4 shrink-0', GOLD)}
+                      />
+                      <span>{t(key)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            );
+          })}
+        </ul>
+        <div className="mt-10 flex flex-col items-center gap-3 text-center">
+          <FilmStart
+            className="w-full sm:w-auto"
+            locale={locale}
+            recipient={recipient}
+            size={ButtonSize.PUBLIC}
+          />
+          <Text as="p" color="subtle-70" size="sm">
+            {t('preview')}
+          </Text>
         </div>
-        <div>
-          <h2 className="mb-4 font-serif text-3xl">{t('faq')}</h2>
-          {(['photo', 'time'] as const).map((k) => (
-            <details key={k} className="border-b border-border py-3">
-              <summary className="cursor-pointer font-semibold">
-                {t(`${k}Q`)}
-              </summary>
-              <p className="py-2">{t(`${k}A`)}</p>
-            </details>
-          ))}
-          <div className="mt-6">
-            <FilmStart locale={locale} recipient={recipient} />
-          </div>
+      </section>
+
+      <section className={SECTION}>
+        <SectionHeader
+          className="mb-10 md:mb-14"
+          description={t('extrasLede')}
+          title={t('extras')}
+        />
+        <ul className="mx-auto max-w-2xl divide-y divide-border rounded-2xl border border-border">
+          {FILM_ADDONS.map((k) => {
+            const Icon = ADDON_ICONS[k];
+            return (
+              <li className="flex items-center gap-4 px-5 py-4" key={k}>
+                <Icon
+                  aria-hidden="true"
+                  className={cn('size-5 shrink-0', GOLD)}
+                />
+                <Text
+                  as="span"
+                  className="min-w-0 flex-1"
+                  size="sm"
+                  weight="medium"
+                >
+                  {t(k)}
+                </Text>
+                <Text
+                  as="span"
+                  className="tabular-nums"
+                  color="muted"
+                  size="sm"
+                >
+                  {formatPrice(CHRISTMAS_FILM.addons[k][currency], locale)}
+                </Text>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+/** Answers and the money-back promise, closing the film offer. */
+export function FilmClose({ locale, recipient }: FilmLandingProps) {
+  const { t } = filmCopy(locale);
+  return (
+    <>
+      <section className={SECTION}>
+        <SectionHeader className="mb-10 md:mb-14" title={t('faq')} />
+        <FaqGrid
+          items={FAQ.map(({ answer, question }) => ({
+            answer: t(answer),
+            question: t(question),
+          }))}
+        />
+      </section>
+
+      <section className="container mx-auto px-6 pb-16 md:pb-24">
+        <div className="mx-auto flex max-w-3xl flex-col items-center rounded-3xl border border-border bg-card px-6 py-12 text-center md:px-12 md:py-16">
+          <ShieldCheck aria-hidden="true" className={cn('size-10', GOLD)} />
+          <Heading
+            as="h2"
+            className="mt-6 font-serif font-normal"
+            size="section"
+          >
+            {t('guaranteeTitle')}
+          </Heading>
+          <Text as="p" className="mt-4 max-w-xl" variant="lede">
+            {t('guarantee')}
+          </Text>
+          <FilmStart
+            className="mt-8 w-full sm:w-auto"
+            locale={locale}
+            recipient={recipient}
+            size={ButtonSize.PUBLIC}
+          />
+          <Text as="p" className="mt-4" color="subtle-70" size="sm">
+            {t(isBeforeCutoff() ? 'deadline' : 'late')}
+          </Text>
         </div>
-      </div>
-    </section>
+      </section>
+    </>
   );
 }
