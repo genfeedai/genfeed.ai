@@ -127,6 +127,12 @@ describe('SettingsModal', () => {
       'Acme Studio',
     );
     expect(screen.getByTestId('page-stub')).toHaveTextContent('general');
+    expect(screen.getByTestId('page-stub').parentElement).toHaveClass(
+      'mx-auto',
+      'max-w-4xl',
+      'p-5',
+      'sm:p-6',
+    );
   });
 
   it("a brand's gear shows only that brand's pages, named by the brand", () => {
@@ -153,16 +159,22 @@ describe('SettingsModal', () => {
     );
   });
 
-  it('has a titled bar and one page title, with no scope switchers and no breadcrumb', () => {
+  it('keeps the active page, actions and a single close button in the window header', () => {
     modal.pageId = 'brand/profile';
     render(<SettingsModal />);
 
-    expect(screen.getByTestId('settings-modal-header')).toHaveTextContent(
-      'Settings',
-    );
-    expect(screen.getByTestId('settings-modal-title')).toHaveTextContent(
+    const header = within(screen.getByTestId('settings-modal-header'));
+    expect(header.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    expect(header.getByTestId('settings-modal-title')).toHaveTextContent(
       'Profile',
     );
+    expect(
+      header.getByTestId('settings-modal-icon-actions'),
+    ).toBeInTheDocument();
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(header.getByRole('button', { name: 'Close' })).toBe(close);
+    fireEvent.click(close);
+    expect(modal.close).toHaveBeenCalled();
     expect(screen.queryByTestId('modal-scope-switchers')).toBeNull();
     expect(
       within(screen.getByTestId('settings-modal')).queryByRole('navigation', {

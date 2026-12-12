@@ -202,6 +202,13 @@ describe('CostUsagePage', () => {
     });
   });
 
+  it('anchors the usage tabs to the start of the metrics column', () => {
+    render(<CostUsagePage />);
+    expect(screen.getByRole('radiogroup', { name: 'Sections' })).toHaveClass(
+      'mr-auto',
+    );
+  });
+
   it('paginates the ledger and resets the page when the brand changes', async () => {
     const { rerender } = render(<CostUsagePage lockedBrandId="brand-1" />);
     fireEvent.click(screen.getByRole('radio', { name: 'Generations' }));
