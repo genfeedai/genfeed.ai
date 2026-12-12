@@ -2,8 +2,9 @@
  * Self-hosted release E2E tracker.
  *
  * Failure path: one open `release-e2e` issue, native Priority P0, Area Infra.
- * Success path: close every open `release-e2e` tracker with a green comment so the
- * board cannot look tidy while CI is red, and cannot stay red forever after green.
+ * Success path: when the green run tested the latest release, close every open
+ * `release-e2e` tracker with a green comment so the board cannot look tidy while
+ * CI is red, and cannot stay red forever after green.
  *
  * Project field writes are best-effort. Issues still file when Projects GraphQL
  * is denied; the Actions log records the miss. Board ids and the triage
@@ -138,13 +139,30 @@ export async function reportReleaseE2eFailure({
   return { action: 'created', issueNumber: created.data.number };
 }
 
+/**
+ * Close open trackers after a green run, but only when that run tested the
+ * latest published release. The tracker spans releases, so a manual dispatch
+ * that re-tests an older tag must not close a failure of the current one.
+ */
 export async function resolveReleaseE2eFailure({
   github,
   owner,
   repo,
   body,
+  releaseTag,
   core = console,
 }) {
+  const { data: latest } = await github.rest.repos.getLatestRelease({
+    owner,
+    repo,
+  });
+  if (!releaseTag || releaseTag !== latest.tag_name) {
+    core.info?.(
+      `Green run tested ${releaseTag || 'an unresolved tag'}, not the latest release ${latest.tag_name}; leaving release-e2e trackers open`,
+    );
+    return { action: 'skipped', closed: [] };
+  }
+
   const openTrackers = (
     await listTrackerIssues(github, {
       owner,
