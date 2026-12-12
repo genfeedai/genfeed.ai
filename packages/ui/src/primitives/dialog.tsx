@@ -125,6 +125,9 @@ interface DialogContentProps
   /**
    * `left` and `right` dock a full-height panel to that viewport edge and `top`
    * a full-width panel to the top edge; the caller sets the cross-axis size.
+   * The right side belongs to the docked panel, so a left or right placement is
+   * for phone-only drawers (`md:hidden`, like the mobile menu); everything else
+   * is a centered dialog. `check-modal-standard-usage` enforces it.
    */
   placement?: DialogPlacement;
   showCloseButton?: boolean;
