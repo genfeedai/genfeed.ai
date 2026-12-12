@@ -42,6 +42,7 @@ export class PostsRetryController {
     const post = await this.postRetryService.retryPost(
       postId,
       user.organizationId,
+      user.userId ?? user.id,
     );
 
     return serializeSingle(request, PostSerializer, post);
