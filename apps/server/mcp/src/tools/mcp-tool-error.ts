@@ -306,6 +306,14 @@ export function generateApprovalCostEstimate(
   };
 }
 
+/** How a release confirmation is framed when the person reviews it on a card (#13003). */
+export interface McpReleaseReviewPrompt {
+  /** A review card goes with the result; the person can answer there. */
+  hasCard?: boolean;
+  /** A card approval was refused because the reviewed content changed. */
+  isStale?: boolean;
+}
+
 /**
  * A publishing call that has not been confirmed yet. Nothing ran and no approval was
  * queued: the agent shows the person what will go out, and repeats the call with
@@ -315,6 +323,7 @@ export function confirmationRequiredToolResult(
   toolName: string,
   invalidReleases?: IScheduledReleaseBatchItemError[],
   policy?: McpPolicyPreview,
+  review: McpReleaseReviewPrompt = {},
 ): McpToolErrorResult {
   if (isMcpRemovalTool(toolName)) {
     return mcpToolErrorResult({
@@ -339,8 +348,15 @@ export function confirmationRequiredToolResult(
       ? { isPolicyCheckUnavailable: true as const }
       : {}),
     message:
-      'Nothing was published or changed. Show the person exactly what will go out (text, media, channels, account, time) and ask them to confirm in this conversation. ' +
-      'Only after they agree, repeat this same call with confirmed set to true. Never set confirmed on your own.' +
+      (review.isStale
+        ? 'What the person approved on the review card changed before it ran, so nothing was scheduled. '
+        : '') +
+      (review.hasCard
+        ? 'Nothing was published or changed. The person reviews every post on the card shown with this result and can approve and schedule, request changes or reject it there. ' +
+          'When they answer on the card, do not ask again and do not repeat this call: the card schedules what they approved, once. ' +
+          'Only if they answer in the conversation instead, or no card is shown, show them exactly what will go out (text, media, channels, account, time), and after they agree repeat this same call with confirmed set to true. Never set confirmed on your own.'
+        : 'Nothing was published or changed. Show the person exactly what will go out (text, media, channels, account, time) and ask them to confirm in this conversation. ' +
+          'Only after they agree, repeat this same call with confirmed set to true. Never set confirmed on your own.') +
       left +
       policyMessage(policy),
   });

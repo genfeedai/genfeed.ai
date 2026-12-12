@@ -45,6 +45,8 @@ import {
   ReloadPreviewButton,
   StatusText,
 } from '@mcp/ui/card-parts';
+import { RELEASE_REVIEW_STATUS } from '@mcp/ui/card-release-review';
+import { CardActionButtons, FactList, IssueList } from '@mcp/ui/card-sections';
 import {
   Description,
   IconAction,
@@ -65,6 +67,7 @@ import {
   readFreshCard,
   useMediaFailure,
 } from '@mcp/ui/use-card-media';
+import { useReleaseReview } from '@mcp/ui/use-release-review';
 import uiMessages from '@preview-messages/ui';
 import Card from '@ui/card/Card';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
@@ -216,6 +219,28 @@ function card(value: unknown): McpCard | undefined {
               },
             ];
           if (
+            item.kind === 'review_release' &&
+            (item.decision === 'approve' ||
+              item.decision === 'changes' ||
+              item.decision === 'reject')
+          )
+            return [
+              {
+                kind: 'review_release',
+                decision: item.decision,
+                label: text(item.label).slice(0, 40) || 'Approve & schedule',
+                indexes: Array.isArray(item.indexes)
+                  ? item.indexes
+                      .slice(0, 50)
+                      .filter(
+                        (index): index is number =>
+                          Number.isInteger(index) && index >= 0,
+                      )
+                  : undefined,
+                organization: text(row.organization) || undefined,
+              },
+            ];
+          if (
             item.kind === 'follow_up' &&
             text(item.label) &&
             text(item.prompt)
@@ -231,6 +256,10 @@ function card(value: unknown): McpCard | undefined {
         })
       : undefined,
     linkLabel: text(row.linkLabel) || undefined,
+    releaseIndex:
+      Number.isInteger(row.releaseIndex) && Number(row.releaseIndex) >= 0
+        ? Number(row.releaseIndex)
+        : undefined,
     author: {
       name: text(record(row.author).name),
       handle: text(record(row.author).handle),
@@ -326,10 +355,10 @@ function card(value: unknown): McpCard | undefined {
     stage: text(row.stage),
   };
 }
-function cards(value: unknown): McpCard[] {
+function cards(value: unknown, limit = 24): McpCard[] {
   return Array.isArray(value)
     ? value
-        .slice(0, 24)
+        .slice(0, limit)
         .map(card)
         .filter((item): item is McpCard => Boolean(item))
     : [];
@@ -365,7 +394,8 @@ function readView(result: unknown): McpCardView | undefined {
   const calendar = record(view.calendar);
   return {
     organizations: readOrganizations(view.organizations),
-    cards: cards(view.cards),
+    // A review shows every post it asks about: up to 50 and its summary.
+    cards: cards(view.cards, view.isApproval === true ? 51 : 24),
     title: text(view.title) || 'Genfeed content',
     isCountHidden: view.isCountHidden === true,
     isApproval: view.isApproval === true,
@@ -728,9 +758,11 @@ function CardPreview({
           ]
         : []);
     // A draft's date is when it was written; only a planned or live post shows it.
-    const isTimed = ['scheduled', 'published'].includes(
-      current.status.toLowerCase(),
-    );
+    const isTimed = [
+      'scheduled',
+      'published',
+      ...Object.values(RELEASE_REVIEW_STATUS),
+    ].includes(current.status.toLowerCase());
     const postedAt = isTimed
       ? formatDate(current.date, {
           month: 'short',
@@ -827,6 +859,15 @@ function CardPreview({
               onError={onMediaError}
             />
           ))}
+        <IssueList issues={current.issues ?? []} />
+        <FactList facts={current.facts ?? []} origins={bridge.origins} />
+        <CardActionButtons
+          actions={current.actions ?? []}
+          followUpState={followUpState}
+          isActionPending={isActionPending}
+          onAction={onAction}
+          title={title || platformName(current.platform)}
+        />
         {failedNotice}
       </article>
     );
@@ -1077,7 +1118,14 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   >({});
   const isSelectingRef = useRef(false);
   const resultView = useMemo(() => readView(result), [result]);
-  const view = switched ?? resultView;
+  const releaseReview = useReleaseReview({
+    bridge,
+    lockRef: isSelectingRef,
+    result,
+    setPending: setPendingBrandId,
+    view: resultView,
+  });
+  const view = switched ?? releaseReview.view;
   const [image, setImage] = useState<ImagePreview | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const closeButton = useRef<HTMLButtonElement | null>(null);
@@ -1231,6 +1279,10 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     }
     if (action.kind === 'follow_up') {
       sendFollowUp(action, cardId);
+      return;
+    }
+    if (action.kind === 'review_release') {
+      releaseReview.review(action);
       return;
     }
     // One selection message per click, however fast the clicks come.

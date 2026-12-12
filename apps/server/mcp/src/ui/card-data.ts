@@ -628,6 +628,39 @@ function buildReleaseView(resource: Record<string, unknown>): McpCardView {
 }
 
 /**
+ * One post of a scheduled release as the scheduler preview describes it: the
+ * account it goes out from, its media in order and its whole text, never capped.
+ */
+export function releasePostCard(
+  post: Record<string, unknown>,
+  id: string,
+  status: string,
+): McpCard {
+  return {
+    ...card(
+      {
+        author: {
+          handle: text(post, 'accountHandle'),
+          name: text(post, 'accountLabel'),
+        },
+        id,
+        kind: 'post',
+        media: rows(post.media).map((item) => ({
+          ...item,
+          assetId: text(item, 'order'),
+        })),
+        platform: text(post, 'platform'),
+        scheduledAt: text(post, 'scheduledAt'),
+        status,
+        title: text(post, 'title'),
+      },
+      'post',
+    ),
+    description: text(post, 'text'),
+  };
+}
+
+/**
  * A queued batch of scheduled posts (#10134): every post in full (its whole
  * text, never capped) and one Approve all button for the batch. A batch that
  * could not be previewed in full offers only the link to the web review.
@@ -641,30 +674,13 @@ function buildBatchApprovalView(
   const total = typeof batch.total === 'number' ? batch.total : posts.length;
   const omitted = Math.max(0, total - posts.length);
   const invalid = rows(batch.invalid).length;
-  const postCards = posts.map((post) => {
-    return {
-      ...card(
-        {
-          author: {
-            handle: text(post, 'accountHandle'),
-            name: text(post, 'accountLabel'),
-          },
-          id: `${approvalId}:${typeof post.index === 'number' ? post.index : ''}`,
-          kind: 'post',
-          media: rows(post.media).map((item) => ({
-            ...item,
-            assetId: text(item, 'order'),
-          })),
-          platform: text(post, 'platform'),
-          scheduledAt: text(post, 'scheduledAt'),
-          status: 'pending_approval',
-          title: text(post, 'title'),
-        },
-        'post',
-      ),
-      description: text(post, 'text'),
-    };
-  });
+  const postCards = posts.map((post) =>
+    releasePostCard(
+      post,
+      `${approvalId}:${typeof post.index === 'number' ? post.index : ''}`,
+      'pending_approval',
+    ),
+  );
   const closing = summaryCard(
     omitted > 0
       ? `+${omitted} more ${omitted === 1 ? 'post' : 'posts'}`

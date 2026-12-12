@@ -114,6 +114,10 @@ The existing API rejects missing, deleted or foreign-brand campaigns. Release
 creation, target validation and publishing approval remain authoritative.
 `schedule_release` with `action: update` also accepts campaign membership on release updates.
 
+Before anything is scheduled, the person sees a review card of each post, when
+the client shows cards, or confirms in the conversation. Once they approve on the
+card, the card schedules the post itself: do not repeat the call.
+
 If scheduling returns a pending approval, report it and wait for the authorized
 user's decision. A pending approval is not a scheduled release. After execution,
 call `get_content` with `action: release` and confirm campaign identity, target, actual state

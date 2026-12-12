@@ -3,10 +3,7 @@ import {
   ButtonVariant,
   formatPlatformLabel,
 } from '@genfeedai/contracts';
-import type {
-  McpCard,
-  McpCardFact,
-} from '@mcp/shared/interfaces/mcp-app.interface';
+import type { McpCard } from '@mcp/shared/interfaces/mcp-app.interface';
 import type {
   DescriptionProps,
   IconActionProps,
@@ -14,18 +11,12 @@ import type {
   SummaryCardProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
 import { BriefComposer } from '@mcp/ui/card-composer';
-import {
-  FactValue,
-  FollowUpFeedback,
-  followUpLabel,
-  MetricList,
-  StatusText,
-} from '@mcp/ui/card-parts';
+import { FollowUpFeedback, MetricList, StatusText } from '@mcp/ui/card-parts';
+import { CardActionButtons, FactList, IssueList } from '@mcp/ui/card-sections';
 import { record, safeUrl, trustedAvatarUrl } from '@mcp/ui/card-urls';
 import Card from '@ui/card/Card';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
-import { Badge } from '@ui/primitives/badge';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import {
@@ -33,11 +24,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
-import {
-  DefinitionDetail,
-  DefinitionList,
-  DefinitionTerm,
-} from '@ui/primitives/definition-list';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { ExternalLink } from 'lucide-react';
@@ -191,24 +177,6 @@ function SummaryIdentity({
     </span>
   );
 }
-/** A fact's avatars load only from a trusted origin, like every other avatar on a card. */
-function withTrustedAvatars(
-  fact: McpCardFact,
-  origins: readonly string[],
-): McpCardFact {
-  if (!fact.items) return fact;
-  return {
-    ...fact,
-    items: fact.items.map((item) => ({
-      ...item,
-      account: item.account && {
-        ...item.account,
-        avatarUrl: trustedAvatarUrl(item.account.avatarUrl, origins),
-      },
-      avatarUrl: trustedAvatarUrl(item.avatarUrl, origins),
-    })),
-  };
-}
 export function SummaryCard({
   item,
   bridge,
@@ -277,97 +245,22 @@ export function SummaryCard({
             onAction={onAction}
           />
         ) : null}
-        {issues.length ? (
-          <ul className="flex flex-col gap-1.5">
-            {issues.map((issue) => (
-              <li
-                key={`${issue.severity}-${issue.message}`}
-                className="flex items-start gap-2 text-sm"
-              >
-                <Badge
-                  aria-hidden="true"
-                  isDot
-                  variant={
-                    issue.severity === 'error' ? 'destructive' : 'warning'
-                  }
-                  className="mt-1.5"
-                />
-                <span className="min-w-0 break-words">{issue.message}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        <IssueList issues={issues} />
         {metrics.length ? <MetricList metrics={metrics} /> : null}
-        {facts.length ? (
-          <DefinitionList variant="compact" className="facts">
-            {facts.map((fact) => (
-              <div
-                key={fact.label}
-                className={
-                  fact.items?.length
-                    ? 'flex flex-col gap-1.5'
-                    : 'flex flex-wrap items-center gap-x-2 gap-y-1'
-                }
-              >
-                <DefinitionTerm className="text-foreground/70">
-                  {fact.label}
-                </DefinitionTerm>
-                <DefinitionDetail className="min-w-0 text-sm text-foreground">
-                  <FactValue fact={withTrustedAvatars(fact, bridge.origins)} />
-                </DefinitionDetail>
-              </div>
-            ))}
-          </DefinitionList>
-        ) : null}
+        <FactList facts={facts} origins={bridge.origins} />
         {when && (
           <Text size="xs" color="muted">
             {when}
           </Text>
         )}
-        {actions.length ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {actions.map((action) => {
-              const isBrand = action.kind === 'select_brand';
-              const isDecline =
-                action.kind === 'resolve_approval' &&
-                action.decision === 'decline';
-              return (
-                // ui-guard-allow:selection-button -- action button showing a state, not a choice group
-                <Button
-                  key={
-                    action.kind === 'select_brand'
-                      ? `${action.kind}-${action.brandId}`
-                      : action.kind === 'resolve_approval'
-                        ? `${action.kind}-${action.approvalId}-${action.decision}`
-                        : `${action.kind}-${action.label}`
-                  }
-                  variant={
-                    (isBrand && isSelected) || isDecline
-                      ? ButtonVariant.SECONDARY
-                      : ButtonVariant.DEFAULT
-                  }
-                  withWrapper={false}
-                  isDisabled={
-                    (isBrand && isSelected) ||
-                    isActionPending ||
-                    Boolean(followUpState && followUpState.status !== 'failed')
-                  }
-                  aria-pressed={
-                    action.kind === 'follow_up'
-                      ? followUpState?.prompt === action.prompt
-                      : undefined
-                  }
-                  ariaLabel={`${action.label} ${item.title}`}
-                  onClick={() => onAction(action)}
-                >
-                  {isBrand && isSelected
-                    ? 'Selected'
-                    : followUpLabel(action.label, followUpState)}
-                </Button>
-              );
-            })}
-          </div>
-        ) : null}
+        <CardActionButtons
+          actions={actions}
+          followUpState={followUpState}
+          isActionPending={isActionPending}
+          isSelected={isSelected}
+          onAction={onAction}
+          title={item.title}
+        />
         <FollowUpFeedback state={followUpState} />
       </Card>
     </article>

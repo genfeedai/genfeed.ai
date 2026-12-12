@@ -3,9 +3,10 @@ import type {
   McpCardAction,
   McpCardFact,
   McpCardMetric,
+  McpCardView,
   McpOrganizationSwitcher,
 } from '@mcp/shared/interfaces/mcp-app.interface';
-import type { ImgHTMLAttributes, ReactNode } from 'react';
+import type { ImgHTMLAttributes, MutableRefObject, ReactNode } from 'react';
 
 export interface PreviewBridge {
   origins: readonly string[];
@@ -44,6 +45,31 @@ export interface CardPreviewProps {
   isActionPending?: boolean;
   followUpState?: FollowUpState;
   onAction(action: McpCardAction): void;
+}
+export interface IssueListProps {
+  issues: NonNullable<McpCard['issues']>;
+}
+export interface FactListProps {
+  facts: McpCardFact[];
+  origins: readonly string[];
+}
+export interface CardActionButtonsProps
+  extends Pick<CardPreviewProps, 'followUpState' | 'onAction'> {
+  actions: McpCardAction[];
+  isActionPending: boolean;
+  /** The brand this card stands for is the one picked in the view. */
+  isSelected?: boolean;
+  /** Names the card in each button's accessible label. */
+  title: string;
+}
+export interface ReleaseReviewHookOptions {
+  bridge: PreviewBridge;
+  /** One card action at a time, shared with the view's other actions. */
+  lockRef: MutableRefObject<boolean>;
+  result: unknown;
+  /** Marks the view busy while a review answer is on its way. */
+  setPending(id: string): void;
+  view: McpCardView | undefined;
 }
 export interface SummaryCardProps {
   item: McpCard;

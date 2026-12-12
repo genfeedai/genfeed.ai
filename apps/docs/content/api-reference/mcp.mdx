@@ -514,6 +514,20 @@ the agent shows the person what will go out, and repeats the same call with
 `confirmed: true` only after they agree. Release drafts, `cancel` and `pause`
 need no confirmation.
 
+A client that shows MCP App cards gets a review card with the
+`confirmation_required` result of a new dated release. The card shows every post
+in full: media in order with the cover, the caption, the platform and account,
+the date and local time with its time zone, the settings, and any brand Policy
+hold. **Approve & schedule** schedules exactly what the card showed, once, from
+the card and without the model. **Request changes** and **Reject** schedule
+nothing and tell the agent. In a batch each post can be answered on its own, and
+only the approved posts are scheduled. The card sends `reviewDigests`, one
+fingerprint per release of what it showed. If the text, media, account, time or a
+Policy hold changed since, nothing is scheduled and the card is shown again. A
+mandatory video review that a confirmation clears counts as met by the approval.
+A hold a member must clear stays held. Clients without cards keep the in-chat
+confirmation.
+
 On the standard connection, `schedule_release(action=follow_up)` takes an
 `input.operation`. Use `list` with `brandId` and optionally `sourcePostId`.
 Use `plan` with a `followUp` containing the source post ID (`sourcePostId`),

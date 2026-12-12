@@ -71,6 +71,11 @@ import type { McpLocalTurn } from '@mcp/services/mcp-local-turn.util';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
 import { runInNamedOrganization } from '@mcp/services/mcp-organization-call.util';
 import { unconfirmedResult } from '@mcp/services/mcp-policy-preview.util';
+import {
+  isReleaseReviewCurrent,
+  snapshotReleaseReview,
+  takeReleaseReviewDigests,
+} from '@mcp/services/mcp-release-review.util';
 import { describeToolArguments } from '@mcp/services/mcp-request-event.util';
 import {
   agentGuideResource,
@@ -347,10 +352,19 @@ export class ToolRegistryService implements OnModuleInit {
         this.requestRole,
         this.requestAccessMode,
       );
+      // A release review card replays the call as the model made it (#13003).
+      const reviewReplay = {
+        ...(catalogCall && typeof args?.action === 'string'
+          ? { action: args.action }
+          : {}),
+        name,
+      };
       if (catalogCall) {
         name = catalogCall.executionName;
         args = catalogCall.arguments;
       }
+      const review = takeReleaseReviewDigests(name, args);
+      args = review.args;
 
       // The resolver runs the deferred action; it must not be gated as a write.
       if (name === 'resolve_approval') {
@@ -396,9 +410,31 @@ export class ToolRegistryService implements OnModuleInit {
       // the web: without `confirmed: true` nothing runs and the agent is told to ask.
       if (!isYoutubeCall && requiresMcpAgentConfirmation(name, args)) {
         if (args?.confirmed !== true) {
-          return unconfirmedResult(this.preview, name, args, prepared.invalid);
+          return unconfirmedResult(this.preview, name, args, prepared.invalid, {
+            replay: reviewReplay,
+          });
         }
         const { confirmed: _confirmed, ...confirmedArgs } = args;
+        // An approval on the review card holds only for what the card showed.
+        if (
+          review.digests &&
+          !isReleaseReviewCurrent(
+            await snapshotReleaseReview(
+              this.preview.client,
+              confirmedArgs,
+              this.logger,
+            ),
+            review.digests,
+          )
+        ) {
+          return unconfirmedResult(
+            this.preview,
+            name,
+            confirmedArgs,
+            prepared.invalid,
+            { isStale: true, replay: reviewReplay },
+          );
+        }
         args = confirmedArgs;
         isConversationConfirmed = true;
       }

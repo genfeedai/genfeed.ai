@@ -154,6 +154,12 @@ const STATUS_ALIASES: Readonly<
   invalid: { label: 'Invalid', status: 'failed' },
   publish_capable: { label: 'Ready', status: 'healthy' },
   published: { label: 'Published', status: 'published' },
+  // A release on its review card (#13003): each step its own colour.
+  review_changed: { label: 'Changed since review', status: 'needs_attention' },
+  review_pending: { label: 'Pending review', status: 'in_review' },
+  review_rejected: { label: 'Rejected', status: 'planned' },
+  review_scheduled: { label: 'Scheduled', status: 'approved' },
+  review_scheduling: { label: 'Scheduling', status: 'running' },
   supported: { label: 'Supported', status: 'completed' },
   valid: { label: 'Valid', status: 'completed' },
 };

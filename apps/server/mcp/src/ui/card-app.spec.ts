@@ -5,8 +5,10 @@ import type {
   AgentVersionTile,
 } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
+import type { ReleaseReviewPost } from '@mcp/shared/interfaces/mcp-release-review.interface';
 import { cardResource } from '@mcp/ui/card-app';
 import { buildCardView, withApprovalCard } from '@mcp/ui/card-data';
+import { buildReleaseReviewView } from '@mcp/ui/card-release-review-view';
 
 function hostCalls(method: string) {
   return vi
@@ -1868,6 +1870,175 @@ describe('approval card', () => {
       },
       name: 'resolve_approval',
     });
+  });
+});
+
+describe('release review card (#13003)', () => {
+  const DIGESTS = ['a'.repeat(64), 'b'.repeat(64)];
+  const releases = [
+    { baseContent: 'First post in full', title: 'One' },
+    { baseContent: 'Second post in full', title: 'Two' },
+  ];
+
+  function post(releaseIndex: number): ReleaseReviewPost {
+    return {
+      accountHandle: 'genfeed',
+      accountLabel: 'Genfeed',
+      error: null,
+      index: releaseIndex,
+      isRemoved: false,
+      media: [],
+      platform: 'linkedin',
+      releaseId: null,
+      releaseIndex,
+      scheduledAt: '2026-12-24T08:00:00.000Z',
+      target: { platform: 'linkedin' },
+      text: releases[releaseIndex].baseContent,
+      timezone: 'Europe/Paris',
+      title: releases[releaseIndex].title,
+    };
+  }
+
+  function showReview(count: 1 | 2 = 1) {
+    const reviewed = releases.slice(0, count);
+    const input =
+      count === 1 ? { release: reviewed[0] } : { releases: reviewed };
+    message('ui/notifications/tool-result', {
+      _meta: {
+        'genfeed/releaseReview': {
+          digests: DIGESTS.slice(0, count),
+          input,
+          name: 'create_scheduled_release',
+        },
+      },
+      content: [{ text: 'confirmation required', type: 'text' }],
+      isError: true,
+      structuredContent: {
+        code: 'confirmation_required',
+        genfeedCards: buildReleaseReviewView(
+          {
+            digests: DIGESTS.slice(0, count),
+            holds: [],
+            isTooLarge: false,
+            posts: reviewed.map((_, index) => post(index)),
+            releases: reviewed,
+          },
+          { isBatch: count > 1 },
+        ),
+      },
+    });
+  }
+
+  function buttonsNamed(name: string) {
+    return [...document.querySelectorAll('button')].filter(
+      (button) => button.textContent?.trim() === name,
+    );
+  }
+
+  it('shows the post in full and schedules exactly it, once, however often Approve is pressed', async () => {
+    showReview();
+
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('First post in full');
+    expect(text).toContain('Dec 24, 2026, 9:00 AM (Europe/Paris)');
+    expect(text).toContain('Nothing is scheduled until you approve.');
+    expect(hostCalls('tools/call')).toHaveLength(0);
+
+    const [approve] = buttonsNamed('Approve & schedule');
+    approve?.click();
+    approve?.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const calls = hostCalls('tools/call');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.params).toEqual({
+      arguments: {
+        confirmed: true,
+        release: releases[0],
+        reviewDigests: [DIGESTS[0]],
+      },
+      name: 'create_scheduled_release',
+    });
+    expect(document.body.textContent).toContain('Scheduling');
+
+    reply(calls[0]?.id, {
+      content: [{ text: 'Scheduled.', type: 'text' }],
+      structuredContent: { data: { id: 'release-1' } },
+    });
+    await vi.advanceTimersByTimeAsync(50);
+
+    expect(document.body.textContent).toContain('Scheduled');
+    expect(document.body.textContent).toContain(
+      'Dec 24, 2026, 9:00 AM (Europe/Paris)',
+    );
+    expect(buttonsNamed('Approve & schedule')).toHaveLength(0);
+    expect(buttonsNamed('Reject')).toHaveLength(0);
+    expect(JSON.stringify(hostCalls('ui/message'))).toContain(
+      'Do not schedule it again.',
+    );
+  });
+
+  it.each([
+    ['Reject', 'I rejected this post on the review card. Do not schedule it.'],
+    [
+      'Request changes',
+      'I reviewed this post on the card and want changes before anything is scheduled.',
+    ],
+  ])('%s schedules nothing and tells the assistant', async (label, said) => {
+    showReview();
+
+    buttonsNamed(label)[0]?.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(hostCalls('tools/call')).toHaveLength(0);
+    expect(JSON.stringify(hostCalls('ui/message'))).toContain(said);
+    expect(buttonsNamed('Approve & schedule')).toHaveLength(0);
+  });
+
+  it('shows a refused approval as changed since review, not as scheduled', async () => {
+    showReview();
+    buttonsNamed('Approve & schedule')[0]?.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    reply(hostCalls('tools/call')[0]?.id, {
+      content: [{ text: 'changed', type: 'text' }],
+      isError: true,
+      structuredContent: { code: 'confirmation_required' },
+    });
+    await vi.advanceTimersByTimeAsync(50);
+
+    expect(document.body.textContent).toContain('Changed since review');
+    expect(JSON.stringify(hostCalls('ui/message'))).toContain(
+      'Show me the review card again.',
+    );
+  });
+
+  it('approves one post of a batch on its own and leaves the other open', async () => {
+    showReview(2);
+
+    const approvals = buttonsNamed('Approve & schedule');
+    expect(approvals).toHaveLength(2);
+    approvals[1]?.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const [call] = hostCalls('tools/call');
+    expect(call?.params).toEqual({
+      arguments: {
+        confirmed: true,
+        release: releases[1],
+        reviewDigests: [DIGESTS[1]],
+      },
+      name: 'create_scheduled_release',
+    });
+    reply(call?.id, { content: [{ text: 'Scheduled.', type: 'text' }] });
+    await vi.advanceTimersByTimeAsync(50);
+
+    expect(document.body.textContent).toContain('Scheduled');
+    expect(document.body.textContent).toContain('Pending review');
+    expect(buttonsNamed('Approve & schedule')).toHaveLength(2);
+    expect(JSON.stringify(hostCalls('ui/message'))).toContain(
+      'I approved post 2 of 2 on the review card',
+    );
   });
 });
 

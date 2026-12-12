@@ -109,11 +109,51 @@ interface McpFollowUpAction {
   prompt: string;
 }
 
+/**
+ * The person's answer to a release they reviewed on its card (#13003). Approve
+ * repeats the reviewed call, confirmed; changes and reject send `prompt` into
+ * the conversation and schedule nothing.
+ */
+export interface McpReviewReleaseAction {
+  kind: 'review_release';
+  decision: 'approve' | 'changes' | 'reject';
+  label: string;
+  /** The releases it answers for, by position in the reviewed call; absent for all of them. */
+  indexes?: number[];
+  /** The message changes and reject send as the person; built by the server from fixed text. */
+  prompt?: string;
+  /** The organization the call ran in; the view names it on the repeated call. */
+  organization?: string;
+}
+
 /** A button on a card; the view runs it through the host. */
 export type McpCardAction =
   | McpSelectBrandAction
   | McpResolveApprovalAction
-  | McpFollowUpAction;
+  | McpFollowUpAction
+  | McpReviewReleaseAction;
+
+/** The call a review card replays, as the model made it. */
+export type ReleaseReviewReplayTarget = Pick<
+  McpReleaseReviewReplay,
+  'action' | 'name'
+>;
+
+/**
+ * The call a release review card repeats when the person approves, carried in
+ * the result's `_meta` so the model never reads it. `digests` fingerprint what
+ * the card showed for each release, so a changed release is refused.
+ */
+export interface McpReleaseReviewReplay {
+  /** The public tool the model called. */
+  name: string;
+  /** The catalog action of a merged tool (`schedule_release` → `create`). */
+  action?: string;
+  /** The reviewed input, without `confirmed` and `reviewDigests`. */
+  input: Record<string, unknown>;
+  /** One per release of `input`, in order. */
+  digests: string[];
+}
 
 /** One option of a dropdown on the brief card. */
 export interface McpCardComposerChoice {
@@ -177,6 +217,8 @@ export interface McpCard {
   /** First attached media with a URL, for a post preview player. */
   mediaKind?: McpMediaKind;
   mediaUrl?: string;
+  /** The release of a review card this post belongs to, by position in the call. */
+  releaseIndex?: number;
   /** A media job that has not produced its output yet; the view polls it. */
   isPending?: boolean;
   /** 0–100 when the generation reports progress. */

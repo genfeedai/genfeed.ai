@@ -1,15 +1,28 @@
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { SchedulerClient } from '@mcp/services/client/scheduler.client';
 import {
+  releaseReviewPolicy,
+  snapshotReleaseReview,
+} from '@mcp/services/mcp-release-review.util';
+import type {
+  McpReleaseReviewReplay,
+  ReleaseReviewReplayTarget,
+} from '@mcp/shared/interfaces/mcp-app.interface';
+import {
   confirmationRequiredToolResult,
   type McpPolicyPreview,
 } from '@mcp/tools/mcp-tool-error';
+import { RELEASE_REVIEW_META_KEY } from '@mcp/ui/card-release-review';
+import { buildReleaseReviewView } from '@mcp/ui/card-release-review-view';
 
 const CONTROL_TOOL_NAME = 'control_scheduled_release';
 const RELEASE_TOOL_NAME = 'create_scheduled_release';
 
 type PreviewClient = {
-  scheduler: Pick<SchedulerClient, 'previewReleasePolicyHolds'>;
+  scheduler: Pick<
+    SchedulerClient,
+    'previewReleasePolicyHolds' | 'previewScheduledReleaseBatch'
+  >;
 };
 
 type PreviewLogger = { warn(message: string, error?: unknown): void };
@@ -74,17 +87,53 @@ export async function previewPolicyHolds(
 /**
  * The answer to a publishing call that is not confirmed yet. The person's yes
  * clears a review-type Policy hold, so it names the holds up front instead of
- * releasing them unseen.
+ * releasing them unseen. A new release also gets its review card (#13003):
+ * every post as it goes out, to approve, send back or reject in place.
  */
 export async function unconfirmedResult(
   context: { client: PreviewClient; logger: PreviewLogger },
   name: string,
   args: Record<string, unknown> | undefined,
   invalid: Parameters<typeof confirmationRequiredToolResult>[1],
+  review?: { replay: ReleaseReviewReplayTarget; isStale?: boolean },
 ) {
-  return confirmationRequiredToolResult(
+  if (name !== RELEASE_TOOL_NAME || !review) {
+    return confirmationRequiredToolResult(
+      name,
+      invalid,
+      await previewPolicyHolds(context.client, name, args, context.logger),
+    );
+  }
+  const snapshot = await snapshotReleaseReview(
+    context.client,
+    args,
+    context.logger,
+  );
+  const result = confirmationRequiredToolResult(
     name,
     invalid,
-    await previewPolicyHolds(context.client, name, args, context.logger),
+    releaseReviewPolicy(snapshot),
+    { hasCard: true, isStale: review.isStale },
   );
+  const view = buildReleaseReviewView(snapshot, {
+    invalid,
+    isBatch: Array.isArray(args?.releases),
+    isStale: review.isStale,
+  });
+  const { confirmed: _confirmed, ...input } = args ?? {};
+  return {
+    ...result,
+    ...(snapshot.digests
+      ? {
+          _meta: {
+            [RELEASE_REVIEW_META_KEY]: {
+              ...review.replay,
+              digests: snapshot.digests,
+              input,
+            } satisfies McpReleaseReviewReplay,
+          },
+        }
+      : {}),
+    structuredContent: { ...result.structuredContent, genfeedCards: view },
+  };
 }

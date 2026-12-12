@@ -271,6 +271,13 @@ export const MCP_SCHEDULER_TOOLS: SourceTool[] = [
         },
         release: releaseCreateSchema,
         releases: releasesBatchSchema,
+        reviewDigests: {
+          description:
+            'Set only by the review card when the person approves there. Leave it out.',
+          items: { type: 'string' },
+          maxItems: MAX_BATCH_RELEASES,
+          type: 'array',
+        },
       },
       // Exactly one of the two, so a client that validates against the schema
       // refuses a call with both or neither before it reaches the server.
