@@ -1,4 +1,39 @@
 {
+  "organicSearch": {
+    "title": "Organische Suche",
+    "briefs": "Suchpotenzial",
+    "property": "Property auswählen",
+    "days": "{days} Tage",
+    "connect": "Search Console verbinden",
+    "loading": "Daten werden geladen…",
+    "failed": "Keine Suchdaten verfügbar. Verbindung prüfen.",
+    "retry": "Erneut versuchen",
+    "prior": "Vorher",
+    "current": "Aktuelle Ergebnisse",
+    "weekly": "Wochenbericht · {date}",
+    "empty": "Keine Empfehlungen für diesen Zeitraum.",
+    "impressions": "Impressionen",
+    "clicks": "Klicks",
+    "position": "Position",
+    "use": "Artikelbriefing verwenden",
+    "audit": "Sitemaps und Stichproben",
+    "unavailable": "Status nicht verfügbar",
+    "noSitemap": "Keine Sitemaps eingereicht",
+    "errors": "Fehler",
+    "warnings": "Warnungen",
+    "passed": "HTML-Grundprüfung bestanden",
+    "ctr": "CTR",
+    "queries": "Suchanfragen",
+    "pages": "Seiten",
+    "countries": "Länder",
+    "devices": "Geräte",
+    "daily": "Täglich",
+    "noData": "Keine Ergebnisse für diesen Zeitraum.",
+    "decline": "Klickverlust prüfen",
+    "ranking": "Seite ergänzen",
+    "overlap": "Ähnliche Seiten vergleichen",
+    "lowCtr": "Suchvorschau verbessern"
+  },
   "settings": {
     "profile": {
       "appearanceAriaLabel": "Darstellung",
@@ -1713,6 +1748,13 @@
         "partial": "{connected} von {selected} Konten verbunden. Nicht verbunden: {missing}. Starten Sie die Verbindung erneut, um sie hinzuzufügen.",
         "retry": "Erneut versuchen",
         "title": "Konten auswählen"
+      },
+      "searchProperty": {
+        "title": "Search Console-Property auswählen",
+        "description": "Wähle die Website für den Lesezugriff dieser Marke. Genfeed kann deine Google-Einstellungen nicht ändern.",
+        "connect": "Property verbinden",
+        "empty": "Keine zugänglichen Properties gefunden.",
+        "error": "Diese Property konnte nicht geladen oder verbunden werden."
       },
       "selectAdsAccount": {
         "alreadyConnected": "Bereits verbunden",

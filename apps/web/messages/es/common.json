@@ -1,4 +1,39 @@
 {
+  "organicSearch": {
+    "title": "Búsqueda orgánica",
+    "briefs": "Oportunidades de búsqueda",
+    "property": "Elige una propiedad",
+    "days": "{days} días",
+    "connect": "Conectar Search Console",
+    "loading": "Cargando datos…",
+    "failed": "Datos no disponibles. Revisa la conexión.",
+    "retry": "Reintentar",
+    "prior": "Anterior",
+    "current": "Resultados actuales",
+    "weekly": "Resumen semanal · {date}",
+    "empty": "Sin recomendaciones para este período.",
+    "impressions": "Impresiones",
+    "clicks": "Clics",
+    "position": "Posición",
+    "use": "Usar propuesta de artículo",
+    "audit": "Sitemaps y muestra de páginas",
+    "unavailable": "Estado no disponible",
+    "noSitemap": "No se han enviado sitemaps",
+    "errors": "Errores",
+    "warnings": "Avisos",
+    "passed": "Verificaciones HTML básicas superadas",
+    "ctr": "CTR",
+    "queries": "Consultas",
+    "pages": "Páginas",
+    "countries": "Países",
+    "devices": "Dispositivos",
+    "daily": "Por día",
+    "noData": "Sin resultados para este período.",
+    "decline": "Revisar la caída de clics",
+    "ranking": "Ampliar la página",
+    "overlap": "Comparar páginas similares",
+    "lowCtr": "Mejorar el fragmento de búsqueda"
+  },
   "settings": {
     "profile": {
       "appearanceAriaLabel": "Apariencia",
@@ -1713,6 +1748,13 @@
         "partial": "{connected} de {selected} cuentas conectadas. Sin conectar: {missing}. Vuelve a ejecutar la conexión para añadirlas.",
         "retry": "Reintentar",
         "title": "Elegir cuentas"
+      },
+      "searchProperty": {
+        "title": "Elige una propiedad de Search Console",
+        "description": "Selecciona el sitio que esta marca puede consultar. Genfeed no puede cambiar tu configuración de Google.",
+        "connect": "Conectar propiedad",
+        "empty": "No se encontraron propiedades accesibles.",
+        "error": "No se pudo cargar o conectar esta propiedad."
       },
       "selectAdsAccount": {
         "alreadyConnected": "Ya conectada",

@@ -1,11 +1,13 @@
 import type {
   ApiKeyConnectPayload,
+  GoogleSearchConsoleSite,
   ICredential,
   ICredentialOAuth,
   IFacebookLiveVideo,
   IFacebookPageCandidate,
   IGoogleAdsAccount,
   IGoogleBusinessLocation,
+  OrganicSearchResult,
 } from '@genfeedai/contracts/interfaces';
 import type { IHttpRequestOptions } from '@genfeedai/contracts/interfaces/utils/http-request-options.interface';
 import {
@@ -272,5 +274,33 @@ export class ServicesService extends BaseService<CredentialOAuth | Credential> {
         (res) =>
           new Credential(this.extractResource<Partial<ICredential>>(res.data)),
       );
+  }
+
+  async getSearchProperties(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<GoogleSearchConsoleSite[]> {
+    return (
+      await this.instance.get<{ properties: GoogleSearchConsoleSite[] }>(
+        `${id}/accounts`,
+        { signal },
+      )
+    ).data.properties;
+  }
+  async selectSearchProperty(id: string, siteUrl: string): Promise<Credential> {
+    const { data } = await this.instance.post<JsonApiResponseDocument>(
+      `${id}/select-account`,
+      { siteUrl },
+    );
+    return new Credential(this.extractResource<Partial<ICredential>>(data));
+  }
+
+  async searchReport(
+    params: { brandId: string; days: number; siteUrl?: string },
+    signal?: AbortSignal,
+  ): Promise<OrganicSearchResult> {
+    return (
+      await this.instance.get<OrganicSearchResult>('report', { params, signal })
+    ).data;
   }
 }

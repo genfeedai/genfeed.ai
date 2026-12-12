@@ -5,6 +5,14 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ModalArticle from '@/components/modals/content/article/ModalArticle';
 
+vi.mock('@/features/analytics/organic-search/OrganicSearchPanel', () => ({
+  default: ({ onBrief }: { onBrief: (brief: string) => void }) => (
+    <button type="button" onClick={() => onBrief('Search evidence')}>
+      Use article brief
+    </button>
+  ),
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../../../tests/next-intl.stub'
@@ -123,6 +131,14 @@ describe('ModalArticle prompt composer', () => {
 
     expect(screen.queryByLabelText('Article Idea')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled();
+  });
+
+  it('keeps the author’s notes when adding a search brief', async () => {
+    const user = await openIdeaMode();
+    const idea = screen.getByLabelText('Article Idea');
+    await user.type(idea, 'My notes');
+    await user.click(screen.getByRole('button', { name: 'Use article brief' }));
+    expect(idea).toHaveValue('My notes\n\nSearch evidence');
   });
 
   it('swaps the footer submit for the composer send button in idea mode', async () => {

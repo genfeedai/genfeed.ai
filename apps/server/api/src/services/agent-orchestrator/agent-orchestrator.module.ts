@@ -174,6 +174,7 @@ import { FilesClientModule } from '@api/services/files-microservice/client/files
 import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { MediaPromptEnhancementModule } from '@api/services/harness/media-prompt-enhancement.module';
 import { InstagramInspirationModule } from '@api/services/instagram-inspiration/instagram-inspiration.module';
+import { GoogleSearchConsoleModule } from '@api/services/integrations/google-search-console/google-search-console.module';
 import { LlmDispatcherModule } from '@api/services/integrations/llm/llm-dispatcher.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
 import { MediaReadinessModule } from '@api/services/media-readiness/media-readiness.module';
@@ -237,6 +238,7 @@ import { Module } from '@nestjs/common';
     AgentStreamPublisherModule,
     AgentGenerationGatewayModule,
     AnalyticsModule,
+    GoogleSearchConsoleModule,
     ArticlesModule,
     AvatarTwinsModule,
     TurboRunModule,

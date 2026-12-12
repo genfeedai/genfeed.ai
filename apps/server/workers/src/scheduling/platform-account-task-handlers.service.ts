@@ -10,6 +10,7 @@ import {
   PLATFORM_SCHEDULED_TASKS,
   type PlatformTaskHandler,
 } from '@workers/scheduling/platform-schedules.constants';
+import { PlatformSearchSchedulesService } from '@workers/scheduling/platform-search-schedules.service';
 
 /** Billing, credential, email, admin recap, notification-retention and queue-metrics tasks. */
 @Injectable()
@@ -22,6 +23,7 @@ export class PlatformAccountTaskHandlers {
     private readonly oauthClientCleanup: CronOAuthClientCleanupService,
     private readonly queueMetrics: QueueMetricsService,
     private readonly adminRecap: AdminRecapService,
+    private readonly search: PlatformSearchSchedulesService,
   ) {}
 
   createHandlers() {
@@ -32,6 +34,8 @@ export class PlatformAccountTaskHandlers {
         this.lifecycleEmails.processLifecycleEmails(),
       [PLATFORM_SCHEDULED_TASKS.CREATOR_SUBSCRIPTION_RENEWAL]: () =>
         this.credits.renewCreatorSubscriptions(),
+      [PLATFORM_SCHEDULED_TASKS.ORGANIC_SEARCH_SYNC]: () =>
+        this.search.syncOrganicSearch(),
       [PLATFORM_SCHEDULED_TASKS.CREDENTIAL_TOKEN_REFRESH]: () =>
         this.credentials.refreshExpiringTokens(),
       [PLATFORM_SCHEDULED_TASKS.LIFETIME_DEAL_CREDIT_GRANT]: () =>

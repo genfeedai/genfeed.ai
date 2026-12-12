@@ -141,20 +141,16 @@ describe('OAUTH_CONNECT_PLATFORMS catalog', () => {
   });
 
   it('retains the existing order and behavior for platforms without readiness gates', () => {
-    const withoutThreads = (platforms: typeof OAUTH_CONNECT_PLATFORMS) =>
+    const withoutReadinessGates = (platforms: typeof OAUTH_CONNECT_PLATFORMS) =>
       platforms
-        .filter(
-          (item) =>
-            item.platform !== CredentialPlatform.THREADS &&
-            item.platform !== CredentialPlatform.GOOGLE_BUSINESS,
-        )
+        .filter((item) => !item.readinessKey)
         .map((item) => item.connectId ?? item.platform);
 
     expect(
-      withoutThreads(
+      withoutReadinessGates(
         resolveOAuthConnectPlatformCatalog({ threads: 'unavailable' }),
       ),
-    ).toEqual(withoutThreads(OAUTH_CONNECT_PLATFORMS));
+    ).toEqual(withoutReadinessGates(OAUTH_CONNECT_PLATFORMS));
     expect(
       resolveOAuthConnectPlatformCatalog({ threads: 'unavailable' })
         .filter((item) => item.platform !== CredentialPlatform.THREADS)
@@ -298,4 +294,17 @@ describe('OAUTH_CONNECT_PLATFORMS messaging tiles', () => {
       ['Telegram', CredentialPlatform.TELEGRAM, 'telegram'],
     ]);
   });
+});
+
+it('only offers Search Console when its OAuth callback is configured', () => {
+  const hasSearch = (readiness: 'available' | 'unavailable') =>
+    resolveOAuthConnectPlatformCatalog({
+      google_search_console: readiness,
+    }).some(
+      (item) =>
+        item.platform === CredentialPlatform.GOOGLE_SEARCH_CONSOLE &&
+        item.isConnectAvailable,
+    );
+  expect(hasSearch('available')).toBe(true);
+  expect(hasSearch('unavailable')).toBe(false);
 });
