@@ -72,7 +72,7 @@ function ModelOverridePicker({
         value={toSelectValue(override, unresolvedKey)}
         onValueChange={handleValueChange}
       >
-        <SelectTrigger className="w-full mt-2 rounded">
+        <SelectTrigger className="w-full mt-2">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

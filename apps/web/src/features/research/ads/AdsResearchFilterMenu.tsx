@@ -428,7 +428,8 @@ export function AdsResearchTextFilters({
         value={loginCustomerId}
         onChange={(event) => onLoginCustomerIdChange(event.target.value)}
         placeholder={translate('loginCustomerPlaceholder')}
-        className="h-8 w-[140px] text-xs"
+        size="sm"
+        className="w-[140px]"
       />
     </div>
   );

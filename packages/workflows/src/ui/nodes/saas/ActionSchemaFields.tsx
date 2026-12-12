@@ -92,7 +92,8 @@ function JsonField({
         value={draft}
         disabled={disabled}
         aria-invalid={error ? true : undefined}
-        className="nodrag nopan min-h-24 font-mono text-xs"
+        size="sm"
+        className="nodrag nopan min-h-24 font-mono"
         onBlur={commit}
         onChange={(event) => setDraft(event.target.value)}
       />
@@ -136,7 +137,7 @@ function ActionField({
         disabled={disabled}
         onValueChange={onChange}
       >
-        <SelectTrigger id={fieldId} className="nodrag h-8 w-full">
+        <SelectTrigger id={fieldId} className="nodrag w-full">
           <SelectValue placeholder={translate('select')} />
         </SelectTrigger>
         <SelectContent>
@@ -161,7 +162,7 @@ function ActionField({
     control = (
       <Input
         id={fieldId}
-        className="nodrag nopan h-8"
+        className="nodrag nopan"
         disabled={disabled}
         type="number"
         step={resolved.type === 'integer' ? 1 : 'any'}
@@ -177,7 +178,7 @@ function ActionField({
     control = (
       <Input
         id={fieldId}
-        className="nodrag nopan h-8"
+        className="nodrag nopan"
         disabled={disabled}
         value={Array.isArray(value) ? value.join(', ') : ''}
         placeholder={translate('separateValues')}
@@ -218,7 +219,7 @@ function ActionField({
     control = (
       <Input
         id={fieldId}
-        className="nodrag nopan h-8"
+        className="nodrag nopan"
         disabled={disabled}
         value={typeof value === 'string' ? value : ''}
         onChange={(event) => onChange(event.target.value)}

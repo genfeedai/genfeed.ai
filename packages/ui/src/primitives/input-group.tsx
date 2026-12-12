@@ -1,6 +1,8 @@
 import { cn } from '@genfeedai/helpers';
 import type { ComponentProps } from 'react';
+import type { FieldValues } from 'react-hook-form';
 import { focusRingInsetClassName } from './focus-ring';
+import { Input, type InputProps } from './input';
 
 /**
  * One field-height control made of segments: an addon (a switch, an icon, a
@@ -40,10 +42,33 @@ function InputGroupAddon({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
+/**
+ * The text segment: a bare `Input` that fills the space between the other
+ * segments. The group draws the border and fill, so give it the focus and
+ * error border through the group's `className`.
+ */
+function InputGroupInput<T extends FieldValues = FieldValues>({
+  className,
+  ...props
+}: InputProps<T>) {
+  return (
+    <Input
+      {...props}
+      className={cn('h-full min-w-0 flex-1', className)}
+      variant="bare"
+    />
+  );
+}
+
 /** Classes for a `Button` or link inside the group: square, ring drawn inside. */
 const inputGroupButtonClassName = cn(
   'rounded-none focus-visible:ring-offset-0',
   focusRingInsetClassName,
 );
 
-export { InputGroup, InputGroupAddon, inputGroupButtonClassName };
+export {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  inputGroupButtonClassName,
+};

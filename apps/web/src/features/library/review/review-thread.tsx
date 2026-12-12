@@ -258,7 +258,8 @@ export default function ReviewThread({
         >
           <Textarea
             aria-label={translate('replyLabel')}
-            className="min-h-10 flex-1 resize-none border-0 bg-transparent"
+            variant="bare"
+            className="min-h-10 flex-1 resize-none"
             onChange={(event) => {
               setDraft(event.target.value);
               setShareRequest(null);

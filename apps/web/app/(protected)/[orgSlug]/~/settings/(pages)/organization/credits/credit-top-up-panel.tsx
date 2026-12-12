@@ -9,10 +9,10 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { Input } from '@ui/primitives/input';
 import {
   InputGroup,
   InputGroupAddon,
+  InputGroupInput,
   inputGroupButtonClassName,
 } from '@ui/primitives/input-group';
 import { Label } from '@ui/primitives/label';
@@ -195,17 +195,18 @@ export default function CreditTopUpPanel({
               >
                 $
               </InputGroupAddon>
-              <Input
+              <InputGroupInput
                 aria-describedby="custom-credit-amount-hint"
                 aria-invalid={Boolean(customError)}
                 aria-label={translate('customAmountInput')}
                 autoFocus
-                className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-2 text-base font-medium tabular-nums shadow-none focus-visible:border-0 focus-visible:ring-0"
+                className="px-2 font-medium tabular-nums"
                 hasError={Boolean(customError)}
                 id="custom-credit-amount"
                 inputMode="numeric"
                 onChange={(event) => setCustomValue(event.target.value)}
                 placeholder="25"
+                size="lg"
                 value={customValue}
               />
               <InputGroupAddon className="text-xs font-normal tabular-nums text-muted-foreground">

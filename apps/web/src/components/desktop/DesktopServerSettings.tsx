@@ -204,7 +204,7 @@ export default function DesktopServerSettings() {
             label={translate('fields.api')}
           >
             <Input
-              className="h-8 text-xs"
+              size="sm"
               onChange={(event) =>
                 updateSelfHosted('apiEndpoint', event.target.value)
               }
@@ -215,7 +215,7 @@ export default function DesktopServerSettings() {
           </Field>
           <Field label={translate('fields.app')}>
             <Input
-              className="h-8 text-xs"
+              size="sm"
               onChange={(event) =>
                 updateSelfHosted('appEndpoint', event.target.value)
               }
@@ -226,7 +226,7 @@ export default function DesktopServerSettings() {
           </Field>
           <Field label={translate('fields.mcp')}>
             <Input
-              className="h-8 text-xs"
+              size="sm"
               onChange={(event) =>
                 updateSelfHosted('mcpEndpoint', event.target.value)
               }
@@ -237,7 +237,7 @@ export default function DesktopServerSettings() {
           </Field>
           <Field className="sm:col-span-2" label={translate('fields.ws')}>
             <Input
-              className="h-8 text-xs"
+              size="sm"
               onChange={(event) =>
                 updateSelfHosted('wsEndpoint', event.target.value)
               }

@@ -460,7 +460,7 @@ export function ChristmasFlowProvider({
                 <div className="mt-4">
                   <Input
                     autoComplete="email"
-                    className="h-11 md:h-8"
+                    size="touch"
                     hasError={Boolean(checkoutError)}
                     id="christmas-email"
                     inputMode="email"

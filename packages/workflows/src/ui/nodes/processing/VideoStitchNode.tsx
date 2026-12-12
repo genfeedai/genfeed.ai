@@ -145,7 +145,7 @@ function VideoStitchNodeComponent(props: NodeProps) {
           >
             <SelectTrigger
               id={`video-stitch-transition-${id}`}
-              className="nodrag h-8 w-full"
+              className="nodrag w-full"
             >
               <SelectValue />
             </SelectTrigger>
@@ -209,7 +209,7 @@ function VideoStitchNodeComponent(props: NodeProps) {
           >
             <SelectTrigger
               id={`video-stitch-audio-codec-${id}`}
-              className="nodrag h-8 w-full"
+              className="nodrag w-full"
             >
               <SelectValue />
             </SelectTrigger>

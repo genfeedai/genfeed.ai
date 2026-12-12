@@ -161,10 +161,7 @@ function TextToSpeechNodeComponent(props: NodeProps) {
             value={nodeData.provider}
             onValueChange={handleProviderChange}
           >
-            <SelectTrigger
-              id={`tts-provider-${id}`}
-              className="nodrag h-8 w-full"
-            >
+            <SelectTrigger id={`tts-provider-${id}`} className="nodrag w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -186,7 +183,7 @@ function TextToSpeechNodeComponent(props: NodeProps) {
             Voice
           </Label>
           <Select value={nodeData.voice} onValueChange={handleVoiceChange}>
-            <SelectTrigger id={`tts-voice-${id}`} className="nodrag h-8 w-full">
+            <SelectTrigger id={`tts-voice-${id}`} className="nodrag w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

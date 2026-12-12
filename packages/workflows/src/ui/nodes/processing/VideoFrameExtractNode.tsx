@@ -73,7 +73,7 @@ function VideoFrameExtractNodeComponent(props: NodeProps) {
           >
             <SelectTrigger
               id={`video-frame-selection-${id}`}
-              className="nodrag h-8 w-full"
+              className="nodrag w-full"
             >
               <SelectValue />
             </SelectTrigger>
