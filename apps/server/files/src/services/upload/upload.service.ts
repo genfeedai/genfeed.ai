@@ -719,6 +719,8 @@ export class UploadService {
   ): Promise<{
     audioCodec?: string;
     container?: string;
+    /** The type stored, after any re-encoding. */
+    contentType?: string;
     width?: number;
     height?: number;
     duration?: number;
