@@ -13,7 +13,10 @@ import {
   type ServerPublisherFactory,
   scopedWhere,
 } from '@api/index';
-import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
+import {
+  type CredentialPlatform,
+  fromPrismaCredentialPlatform,
+} from '@genfeedai/contracts';
 import { resolveChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts';
 import {
   buildPostFollowUpManualTask,
@@ -48,6 +51,7 @@ const MAX_FOLLOW_UPS_PER_SWEEP = 200;
 const STUCK_PUBLISHING_MS = 15 * 60 * 1000;
 
 function loadSourcePost(prisma: PrismaService, row: PostFollowUp) {
+  // tenant-scope-ignore: a deleted source must still be read, so the follow-up is held with the reason
   return prisma.post.findFirst({
     select: {
       externalId: true,
@@ -68,6 +72,65 @@ function loadSourcePost(prisma: PrismaService, row: PostFollowUp) {
 }
 
 type SourcePost = NonNullable<Awaited<ReturnType<typeof loadSourcePost>>>;
+
+function buildFollowUpContext(input: {
+  action: PostFollowUpAction;
+  credential: CredentialDocument;
+  destinationPlatform: CredentialPlatform;
+  organization: OrganizationDocument;
+  row: PostFollowUp;
+  source: SourcePost;
+}): FollowUpPublishContext {
+  const { action, credential, destinationPlatform, organization, row, source } =
+    input;
+  return {
+    action,
+    brandId: row.brandId,
+    commentary: row.commentary,
+    credential,
+    followUpId: row.id,
+    organization,
+    organizationId: row.organizationId,
+    settings: resolveChannelTargetSettings(
+      destinationPlatform,
+      source.targetSettings,
+    ),
+    source: {
+      externalId: source.externalId as string,
+      externalShortcode: source.externalShortcode,
+      ingredients: source.ingredientLinks.map((link) => ({
+        category: String(link.ingredient.category),
+        id: link.ingredient.id,
+      })),
+      isVideo: source.ingredientLinks.some(
+        (link) => String(link.ingredient.category).toLowerCase() === 'video',
+      ),
+      postId: source.id,
+      url: source.url,
+    },
+  };
+}
+
+function buildPublishedReceipt(input: {
+  action: PostFollowUpAction;
+  dueAt: Date;
+  isLate: boolean;
+  result: PublishResult;
+  row: PostFollowUp;
+  source: SourcePost;
+}): Record<string, unknown> {
+  const { action, dueAt, isLate, result, row, source } = input;
+  return {
+    action,
+    destinationCredentialId: row.destinationCredentialId,
+    dueAt: dueAt.toISOString(),
+    isLate,
+    resultExternalId: result.externalId,
+    sourceExternalId: source.externalId,
+    sourcePostId: source.id,
+    url: result.url,
+  };
+}
 
 /**
  * Sends approved follow-ups: a quote, repost, reshare or Story promotion of a
@@ -307,49 +370,19 @@ export class PostFollowUpDeliveryService {
       }
     }
 
-    // The claim: only a follow-up still SCHEDULED is taken, once.
-    const claim = await this.prisma.postFollowUp.updateMany({
-      data: {
-        attempts: { increment: 1 },
-        lastAttemptAt: new Date(),
-        status: PostFollowUpStatus.PUBLISHING,
-      },
-      where: scopedWhere(row.organizationId, {
-        id: row.id,
-        status: PostFollowUpStatus.SCHEDULED,
-      }),
-    });
-    if (claim.count !== 1) {
+    if (!(await this.claim(row))) {
       return;
     }
     const attempts = row.attempts + 1;
 
-    const context: FollowUpPublishContext = {
+    const context = buildFollowUpContext({
       action,
-      brandId: row.brandId,
-      commentary: row.commentary,
       credential,
-      followUpId: row.id,
+      destinationPlatform,
       organization,
-      organizationId: row.organizationId,
-      settings: resolveChannelTargetSettings(
-        destinationPlatform,
-        source.targetSettings,
-      ),
-      source: {
-        externalId: source.externalId as string,
-        externalShortcode: source.externalShortcode,
-        ingredients: source.ingredientLinks.map((link) => ({
-          category: String(link.ingredient.category),
-          id: link.ingredient.id,
-        })),
-        isVideo: source.ingredientLinks.some(
-          (link) => String(link.ingredient.category).toLowerCase() === 'video',
-        ),
-        postId: source.id,
-        url: source.url,
-      },
-    };
+      row,
+      source,
+    });
 
     let result: PublishResult;
     try {
@@ -382,16 +415,9 @@ export class PostFollowUpDeliveryService {
       failureMessage: null,
       heldReason: null,
       publishedAt: new Date(),
-      receipt: toPrismaJson({
-        action,
-        destinationCredentialId: row.destinationCredentialId,
-        dueAt: dueAt.toISOString(),
-        isLate,
-        resultExternalId: result.externalId,
-        sourceExternalId: source.externalId,
-        sourcePostId: source.id,
-        url: result.url,
-      }),
+      receipt: toPrismaJson(
+        buildPublishedReceipt({ action, dueAt, isLate, result, row, source }),
+      ),
       status: PostFollowUpStatus.PUBLISHED,
       url: result.url,
     });
@@ -411,6 +437,22 @@ export class PostFollowUpDeliveryService {
         userId: row.approvedByUserId ?? row.createdByUserId,
       });
     }
+  }
+
+  /** The claim: only a follow-up still SCHEDULED is taken, and only once. */
+  private async claim(row: PostFollowUp): Promise<boolean> {
+    const claim = await this.prisma.postFollowUp.updateMany({
+      data: {
+        attempts: { increment: 1 },
+        lastAttemptAt: new Date(),
+        status: PostFollowUpStatus.PUBLISHING,
+      },
+      where: scopedWhere(row.organizationId, {
+        id: row.id,
+        status: PostFollowUpStatus.SCHEDULED,
+      }),
+    });
+    return claim.count === 1;
   }
 
   private async settleFailure(

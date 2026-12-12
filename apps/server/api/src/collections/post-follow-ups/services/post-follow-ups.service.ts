@@ -455,6 +455,7 @@ export class PostFollowUpsService {
     if (rows.length === 0) {
       return [];
     }
+    // tenant-scope-ignore: a deleted source must still be read, so the follow-up can say why it will not send
     const sources = await this.prisma.post.findMany({
       select: {
         brandId: true,
@@ -478,6 +479,7 @@ export class PostFollowUpsService {
       ]),
     );
     const entitlement = await this.xQuoteEntitlement.resolve();
+    // tenant-scope-ignore: a disconnected account must still be read, so the follow-up can name its network
     const credentials = await this.prisma.credential.findMany({
       select: { id: true, platform: true },
       where: {

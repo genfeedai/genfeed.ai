@@ -13,14 +13,12 @@ describe('PublishSweepsProcessor', () => {
   const config = { isDevSchedulersEnabled: true };
   const logger = { debug: vi.fn(), warn: vi.fn() };
   const posts = {
+    deliverFollowUps: vi.fn().mockResolvedValue(undefined),
     prepareUpcomingUploads: vi.fn().mockResolvedValue(undefined),
     publishScheduledPosts: vi.fn().mockResolvedValue(undefined),
   };
   const threadComments = {
     publishDueThreadComments: vi.fn().mockResolvedValue(undefined),
-  };
-  const followUps = {
-    deliverDueFollowUps: vi.fn().mockResolvedValue(undefined),
   };
   const unused = {} as never;
 
@@ -48,7 +46,6 @@ describe('PublishSweepsProcessor', () => {
         unused,
         unused,
         unused,
-        followUps as never,
       ),
     );
   });
@@ -76,7 +73,7 @@ describe('PublishSweepsProcessor', () => {
       name: PLATFORM_SCHEDULED_TASKS.POSTS_FOLLOW_UPS,
     } as Job);
 
-    expect(followUps.deliverDueFollowUps).toHaveBeenCalledOnce();
+    expect(posts.deliverFollowUps).toHaveBeenCalledOnce();
     expect(posts.publishScheduledPosts).not.toHaveBeenCalled();
   });
 

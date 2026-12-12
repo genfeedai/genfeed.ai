@@ -12,6 +12,7 @@ import {
   createLinkedInLinkCardPost,
   createLinkedInMultiImagePost,
   createLinkedInReshare,
+  type LinkedInReshareInput,
   putLinkedInMedia,
   uploadLinkedInImageAsset,
 } from '@api/services/integrations/linkedin/services/linkedin-image-upload.util';
@@ -29,6 +30,10 @@ import {
   type LinkedInMediaSource,
 } from '@api/services/integrations/linkedin/services/linkedin-media-download.util';
 import { buildLinkedInAuthScopes } from '@api/services/integrations/linkedin/utils/linkedin-auth-scopes.util';
+import {
+  LINKEDIN_MESSAGING_SCOPES,
+  type LinkedInCredential,
+} from '@api/services/integrations/linkedin/utils/linkedin-credential.util';
 import { toHttpServiceParams } from '@api/services/integrations/linkedin/utils/linkedin-http-params.util';
 import { getSafeLinkedInOAuthErrorLog } from '@api/services/integrations/linkedin/utils/linkedin-oauth-error.util';
 import { disconnectAfterRejectedLinkedInRefresh } from '@api/services/integrations/linkedin/utils/linkedin-refresh-disconnect.util';
@@ -66,19 +71,6 @@ import {
 } from './linkedin-analytics.service';
 
 const LINKEDIN_PERSON_URN_PATTERN = /^urn:li:person:[A-Za-z0-9_-]+$/;
-
-interface LinkedInCredential {
-  id: string;
-  accessToken?: string | null;
-  refreshToken?: string | null;
-  grantedScopes?: string[] | null;
-}
-
-const LINKEDIN_MESSAGING_SCOPES = new Set([
-  'r_member_mailbox',
-  'r_messages',
-  'w_member_mailbox',
-]);
 
 const LINKEDIN_PROVIDER = getIntegrationProviderDefinition('linkedin');
 
@@ -450,42 +442,11 @@ export class LinkedInService {
     }
   }
 
-  /**
-   * Reshare a live LinkedIn post with commentary, as the connected account.
-   * Resolves with the new post's URN, or null when LinkedIn returned none.
-   *
-   * @param parentUrn - the `urn:li:share:` or `urn:li:ugcPost:` being reshared.
-   * @param credentialId - which connected LinkedIn account reshares.
-   */
-  public async createReshare(
-    organizationId: string,
-    brandId: string,
-    parentUrn: string,
-    commentary: string,
-    settings: ChannelTargetSettings = {},
-    credentialId?: string,
-  ): Promise<string | null> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      const { accessToken, authorUrn } = await this.resolveMemberAuth(
-        organizationId,
-        brandId,
-        credentialId,
-      );
-      const id = await createLinkedInReshare(this.httpService, {
-        accessToken,
-        authorUrn,
-        commentary,
-        parentUrn,
-        visibility: resolveLinkedInVisibility(settings),
-      });
-      this.loggerService.log(`${url} success`, { id, parentUrn });
-      return id;
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
-    }
+  /** Reshare a live LinkedIn post with commentary; resolves with the new URN, or null. */
+  public createReshare(input: LinkedInReshareInput): Promise<string | null> {
+    return createLinkedInReshare(this.httpService, input, (org, brand, id) =>
+      this.resolveMemberAuth(org, brand, id),
+    );
   }
 
   /**

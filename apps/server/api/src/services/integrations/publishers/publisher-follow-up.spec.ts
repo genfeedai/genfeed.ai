@@ -178,15 +178,17 @@ describe('LinkedInPublisherService follow-ups', () => {
 
     const result = await service.publishFollowUp(linkedInContext());
 
-    expect(linkedInService.createReshare).toHaveBeenCalledWith(
-      'org-1',
-      'brand-1',
-      'urn:li:share:6957408550713184256',
-      expect.stringContaining('Worth a read'),
-      {},
-      'cred-2',
-    );
-    expect(linkedInService.createReshare.mock.calls[0][3]).not.toContain('<p>');
+    expect(linkedInService.createReshare).toHaveBeenCalledWith({
+      brandId: 'brand-1',
+      commentary: expect.stringContaining('Worth a read'),
+      credentialId: 'cred-2',
+      organizationId: 'org-1',
+      parentUrn: 'urn:li:share:6957408550713184256',
+      visibility: 'PUBLIC',
+    });
+    expect(
+      linkedInService.createReshare.mock.calls[0][0].commentary,
+    ).not.toContain('<p>');
     expect(result).toMatchObject({
       externalId: 'urn:li:share:9',
       success: true,

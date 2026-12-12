@@ -6,6 +6,7 @@ import { ResolveManualPostFollowUpDto } from '@api/collections/post-follow-ups/d
 import { UpdatePostFollowUpDto } from '@api/collections/post-follow-ups/dto/update-post-follow-up.dto';
 import { PostFollowUpsService } from '@api/collections/post-follow-ups/services/post-follow-ups.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -42,6 +43,7 @@ import type { Request } from 'express';
 export class PostFollowUpsController {
   constructor(private readonly service: PostFollowUpsService) {}
 
+  @AnyMemberWrite()
   @Post()
   @RequiredScopes(...API_KEY_POSTING_CONFIGURATION_SCOPES)
   async create(
@@ -81,6 +83,7 @@ export class PostFollowUpsController {
     return serializeSingle(request, PostFollowUpSerializer, data);
   }
 
+  @AnyMemberWrite()
   @Patch(':id')
   @RequiredScopes(...API_KEY_POSTING_CONFIGURATION_SCOPES)
   async update(
@@ -97,6 +100,7 @@ export class PostFollowUpsController {
    * Approval is a person's review of exactly what is stored. A key that may
    * only draft or schedule cannot give it.
    */
+  @AnyMemberWrite()
   @Post(':id/approve')
   async approve(
     @Req() request: Request,
@@ -114,6 +118,7 @@ export class PostFollowUpsController {
     return serializeSingle(request, PostFollowUpSerializer, data);
   }
 
+  @AnyMemberWrite()
   @Post(':id/resolve-manual')
   @RequiredScopes(...API_KEY_POSTING_CONFIGURATION_SCOPES)
   async resolveManual(
@@ -130,6 +135,7 @@ export class PostFollowUpsController {
     return serializeSingle(request, PostFollowUpSerializer, data);
   }
 
+  @AnyMemberWrite()
   @Delete(':id')
   @RequiredScopes(...API_KEY_POSTING_CONFIGURATION_SCOPES)
   async cancel(

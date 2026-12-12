@@ -23,6 +23,11 @@ import {
 import { parseTwitterVerificationPage } from '@api/services/integrations/publishers/publisher-verification-pages.util';
 import { mapXFailure } from '@api/services/integrations/publishers/social-publish-error.mappers';
 import {
+  describeXFollowUpRefusal,
+  sendXFollowUp,
+  X_FOLLOW_UP_ACTIONS,
+} from '@api/services/integrations/publishers/twitter-follow-up.util';
+import {
   resolveTwitterReplySettings,
   TwitterArticleMediaScopeError,
   TwitterService,
@@ -54,7 +59,6 @@ import {
 } from '@genfeedai/contracts';
 import {
   isXArticleTargetSettings,
-  PostFollowUpAction,
   readChannelSettingBoolean,
   readChannelSettingString,
   X_ARTICLE_COVER_IMAGE_URL_SETTING_KEY,
@@ -359,84 +363,47 @@ export class TwitterPublisherService extends BasePublisherService {
     }
   }
 
-  readonly followUpActions = [
-    PostFollowUpAction.REPOST,
-    PostFollowUpAction.QUOTE,
-  ] as const;
+  readonly followUpActions = X_FOLLOW_UP_ACTIONS;
 
-  /**
-   * A native repost or a quote post of a live X post. The source's id comes
-   * from the follow-up delivery, never from the person. A quote X refuses
-   * comes back as a failed result with `x_quote_refused`, so the delivery
-   * can hand it over as a manual task instead of retrying it.
-   */
+  /** A native repost or quote of a live X post; a refused quote fails with `x_quote_refused`. */
   async publishFollowUp(
     context: FollowUpPublishContext,
   ): Promise<PublishResult> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    const { action, brandId, commentary, credential, organizationId, source } =
-      context;
+    const { action, credential, source } = context;
 
     try {
-      if (action === PostFollowUpAction.REPOST) {
-        await this.twitterService.repostTweet(
-          organizationId,
-          brandId,
-          source.externalId,
-          credential.id,
-        );
-        // A repost has no post of its own: the receipt is the reposted post.
-        return this.createSuccessResult(
-          source.externalId,
-          this.platform,
-          source.url ?? this.buildPostUrl(source.externalId, credential),
+      const sent = await sendXFollowUp(
+        this.twitterService,
+        context,
+        credential.id,
+      );
+      if (!sent) {
+        return withErrorKind(
+          this.createFailedResult(this.platform, 'Failed to get external ID'),
+          PublishErrorKind.OUTCOME_UNKNOWN,
         );
       }
-      if (action === PostFollowUpAction.QUOTE) {
-        const tweetId = await this.twitterService.quoteTweet(
-          organizationId,
-          brandId,
-          commentary,
-          source.externalId,
-          context.settings,
-          credential.id,
-        );
-        if (!tweetId) {
-          return withErrorKind(
-            this.createFailedResult(this.platform, 'Failed to get external ID'),
-            PublishErrorKind.OUTCOME_UNKNOWN,
-          );
-        }
-        return this.createSuccessResult(
-          tweetId,
-          this.platform,
-          this.buildPostUrl(tweetId, credential),
-        );
-      }
-      return this.createFailedResult(
+      const postUrl = this.buildPostUrl(sent.externalId, credential);
+      return this.createSuccessResult(
+        sent.externalId,
         this.platform,
-        `X does not take a ${action} follow-up`,
-        'follow_up_action_unsupported',
+        sent.isRepost ? (source.url ?? postUrl) : postUrl,
       );
     } catch (error: unknown) {
-      if (
-        action === PostFollowUpAction.QUOTE &&
-        isTwitterScopeOrTierError(error)
-      ) {
-        this.logger.error(`${url} quote follow-up refused`, {
+      const refusal = describeXFollowUpRefusal(
+        error,
+        action,
+        source.externalId,
+      );
+      if (refusal) {
+        this.logger.error(`${url} follow-up refused`, {
           followUpId: context.followUpId,
         });
         return this.createFailedResult(
           this.platform,
-          `X refused this quote post. X documents quote posts as available only on Enterprise API plans. X said: ${describeTwitterPublishError(error)}`,
-          X_QUOTE_REFUSED_CODE,
-        );
-      }
-      if (isTwitterPostNotFound(error)) {
-        return this.createFailedResult(
-          this.platform,
-          `The X post ${source.externalId} no longer exists (it may have been deleted), so the ${action} was not published.`,
-          X_QUOTED_POST_UNAVAILABLE_CODE,
+          refusal.message,
+          refusal.code,
         );
       }
       const failure = toPublishError(error, mapXFailure);

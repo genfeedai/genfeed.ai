@@ -268,14 +268,14 @@ export class LinkedInPublisherService extends BasePublisherService {
     }
 
     try {
-      const externalId = await this.linkedInService.createReshare(
-        context.organizationId,
-        context.brandId,
-        context.source.externalId,
-        this.sanitizeDescription(context.commentary),
-        context.settings,
-        context.credential.id,
-      );
+      const externalId = await this.linkedInService.createReshare({
+        brandId: context.brandId,
+        commentary: this.sanitizeDescription(context.commentary),
+        credentialId: context.credential.id,
+        organizationId: context.organizationId,
+        parentUrn: context.source.externalId,
+        visibility: resolveLinkedInVisibility(context.settings),
+      });
       if (!externalId) {
         return withErrorKind(
           this.createFailedResult(this.platform, 'Failed to get external ID'),

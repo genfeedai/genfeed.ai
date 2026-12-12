@@ -229,6 +229,16 @@ export async function createLinkedInMultiImagePost(
   return typeof rawId === 'string' && rawId.length > 0 ? rawId : null;
 }
 
+/** What a LinkedIn reshare needs; the account's auth is resolved by the caller. */
+export interface LinkedInReshareInput {
+  brandId: string;
+  commentary: string;
+  credentialId?: string;
+  organizationId: string;
+  parentUrn: string;
+  visibility: string;
+}
+
 /**
  * Reshare a live post with commentary (Posts API, `reshareContext.parent`).
  * `parentUrn` is the `urn:li:share:` or `urn:li:ugcPost:` of the post being
@@ -237,19 +247,23 @@ export async function createLinkedInMultiImagePost(
  */
 export async function createLinkedInReshare(
   httpService: HttpService,
-  params: {
-    accessToken: string;
-    authorUrn: string;
-    commentary: string;
-    parentUrn: string;
-    visibility: string;
-  },
+  params: LinkedInReshareInput,
+  resolveAuth: (
+    organizationId: string,
+    brandId: string,
+    credentialId?: string,
+  ) => Promise<{ accessToken: string; authorUrn: string }>,
 ): Promise<string | null> {
+  const auth = await resolveAuth(
+    params.organizationId,
+    params.brandId,
+    params.credentialId,
+  );
   const response = await firstValueFrom(
     httpService.post(
       `${LINKEDIN_REST_BASE_URL}/posts`,
       {
-        author: params.authorUrn,
+        author: auth.authorUrn,
         commentary: escapeLinkedInCommentary(params.commentary),
         distribution: {
           feedDistribution: 'MAIN_FEED',
@@ -263,7 +277,7 @@ export async function createLinkedInReshare(
       },
       {
         headers: {
-          Authorization: `Bearer ${params.accessToken}`,
+          Authorization: `Bearer ${auth.accessToken}`,
           'Content-Type': 'application/json',
           'Linkedin-Version': LINKEDIN_REST_VERSION,
           'X-Restli-Protocol-Version': '2.0.0',
