@@ -34,6 +34,7 @@ import type {
   IEntityStatsTotals,
   IExpertPathStatus,
   ILibrarySummary,
+  INewsletterAnalytics,
   IReferralProgram,
   ISystemNotificationOverview,
   ITrendHashtag,
@@ -1612,6 +1613,78 @@ async function handleUserMeOrganizationsRoute(route: Route): Promise<void> {
   });
 }
 
+export function buildNewsletterMockBody(url: string) {
+  const parsedUrl = new URL(url, 'http://localhost');
+  const path = parsedUrl.pathname.replace(/\/$/, '');
+  if (path.endsWith('/analytics')) {
+    const data: INewsletterAnalytics = {
+      from: parsedUrl.searchParams.get('from') ?? '2026-01-01T00:00:00.000Z',
+      to: parsedUrl.searchParams.get('to') ?? '2026-01-07T23:59:59.999Z',
+      growth: [],
+      recentActivity: [],
+      sends: [],
+      sources: [],
+      topLinks: [],
+      totals: {
+        activeSubscribers: 0,
+        bounced: 0,
+        clickRate: 0,
+        complained: 0,
+        delivered: 0,
+        openRate: 0,
+        sends: 0,
+        sent: 0,
+        subscribers: 0,
+        uniqueClicks: 0,
+        uniqueOpens: 0,
+        unsubscribed: 0,
+      },
+    };
+    return { data };
+  }
+  if (path.endsWith('/subscribers/stats')) {
+    return {
+      data: {
+        active: 0,
+        pending: 0,
+        total: 0,
+        bounced: 0,
+        complained: 0,
+        unsubscribed: 0,
+      },
+    };
+  }
+  if (path.endsWith('/settings')) {
+    return {
+      data: {
+        id: path.split('/').at(-3),
+        type: 'newsletter-setting',
+        attributes: {
+          senderName: '',
+          replyTo: '',
+          postalAddress: '',
+          footerText: '',
+          isAttributionEnabled: true,
+          isWelcomeEnabled: false,
+          paidPriceCredits: null,
+        },
+      },
+    };
+  }
+  if (path.endsWith('/usage')) {
+    return {
+      data: {
+        subscribers: 0,
+        emailsThisMonth: 0,
+        emailLimit: null,
+        subscriberLimit: null,
+        plan: 'unlimited',
+      },
+    };
+  }
+  return { data: [], meta: { page: 1, pageSize: 25, total: 0 } };
+}
+
 async function handleBrandsRoute(route: Route): Promise<void> {
   const url = route.request().url();
   const method = route.request().method();
@@ -1620,6 +1693,12 @@ async function handleBrandsRoute(route: Route): Promise<void> {
     handle: 'brand-1',
     primaryColor: '#111827',
   };
+
+  const { pathname, searchParams } = new URL(url);
+  if (method === 'GET' && /\/brands\/[^/]+\/newsletter\//.test(pathname)) {
+    await route.fulfill({ json: buildNewsletterMockBody(url) });
+    return;
+  }
 
   if (method === 'GET' && url.includes('/analytics/timeseries')) {
     await route.fulfill({
@@ -1646,8 +1725,6 @@ async function handleBrandsRoute(route: Route): Promise<void> {
     });
     return;
   }
-
-  const { pathname, searchParams } = new URL(url);
 
   if (method === 'GET' && /\/brands\/[^/]+\/agent-context\/?$/.test(pathname)) {
     const snapshot: IAgentBrandContextSnapshot = {

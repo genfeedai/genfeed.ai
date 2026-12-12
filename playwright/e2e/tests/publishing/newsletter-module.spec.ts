@@ -100,21 +100,7 @@ test.describe('newsletter module @core', () => {
           await route.abort();
           return;
         }
-        const path = new URL(route.request().url()).pathname;
-        await route.fulfill({
-          json: path.endsWith('/stats')
-            ? {
-                data: {
-                  active: 0,
-                  pending: 0,
-                  total: 0,
-                  bounced: 0,
-                  complained: 0,
-                  unsubscribed: 0,
-                },
-              }
-            : emptyCollection,
-        });
+        await route.fallback();
       },
     );
     await page.goto(brandPath('/newsletter/write'), {
@@ -192,57 +178,7 @@ test.describe('newsletter module @core', () => {
           await route.abort();
           return;
         }
-        const path = new URL(route.request().url()).pathname;
-        const data = path.endsWith('/analytics')
-          ? {
-              data: {
-                sends: [],
-                totals: {},
-                growth: [],
-                topLinks: [],
-                sources: [],
-                recentActivity: [],
-              },
-            }
-          : path.endsWith('/stats')
-            ? {
-                data: {
-                  active: 0,
-                  pending: 0,
-                  total: 0,
-                  bounced: 0,
-                  complained: 0,
-                  unsubscribed: 0,
-                },
-              }
-            : path.endsWith('/settings')
-              ? {
-                  data: {
-                    id: 'brand-1',
-                    type: 'newsletter-setting',
-                    attributes: {
-                      senderName: '',
-                      replyTo: '',
-                      postalAddress: '',
-                      footerText: '',
-                      isAttributionEnabled: true,
-                      isWelcomeEnabled: false,
-                      paidPriceCredits: null,
-                    },
-                  },
-                }
-              : path.endsWith('/usage')
-                ? {
-                    data: {
-                      subscribers: 0,
-                      emailsThisMonth: 0,
-                      emailLimit: null,
-                      subscriberLimit: null,
-                      plan: 'unlimited',
-                    },
-                  }
-                : emptyCollection;
-        await route.fulfill({ json: data });
+        await route.fallback();
       },
     );
     for (const [legacy, canonical, search, heading] of [

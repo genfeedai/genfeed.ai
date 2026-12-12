@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildExecutionJsonApiResource } from '../../playwright/e2e/fixtures/api-mocks.fixture';
 import {
   buildEmptyElementsAggregatePayload,
+  buildNewsletterMockBody,
   buildUnhandledApiMockBody,
 } from '../../playwright/e2e/utils/api-interceptor';
 
@@ -19,6 +20,31 @@ const ELEMENT_COLLECTION_KEYS = [
 ] as const;
 
 describe('Playwright API mocks', () => {
+  it.each(['/v1', ''])(
+    'returns an empty newsletter report under %s',
+    (prefix) => {
+      const from = '2026-01-01T00:00:00.000Z';
+      const to = '2026-01-07T23:59:59.999Z';
+      const params = new URLSearchParams({ from, to });
+      expect(
+        buildNewsletterMockBody(
+          `${prefix}/brands/brand-1/newsletter/analytics?${params}`,
+        ),
+      ).toMatchObject({
+        data: {
+          from,
+          to,
+          sends: [],
+          sources: [],
+          growth: [],
+          topLinks: [],
+          recentActivity: [],
+          totals: { sends: 0, delivered: 0, activeSubscribers: 0 },
+        },
+      });
+    },
+  );
+
   it.each([null, 'org-1'])(
     'returns paginated unit economics for %s',
     (organizationId) => {

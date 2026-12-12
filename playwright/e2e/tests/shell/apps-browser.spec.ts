@@ -1,3 +1,4 @@
+import { NATIVE_SECONDARY_APP_IDS } from '@genfeedai/contracts/constants';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { orgPath } from '../../utils/app-chrome';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
@@ -12,7 +13,8 @@ test('organization Apps browser keeps scope, search and previews usable on deskt
     '[data-testid^="apps-app-"]:not([data-testid="apps-app-detail"])',
   );
   const detail = page.getByTestId('apps-app-detail');
-  await expect(apps).toHaveCount(7);
+  await expect(apps).toHaveCount(NATIVE_SECONDARY_APP_IDS.length);
+  await expect(page.getByTestId('apps-app-newsletter')).toBeVisible();
   await expect(detail).toHaveCount(0);
   await expect(
     page.getByText('Plan a story scene by scene, then generate it.'),
@@ -61,7 +63,8 @@ test('organization Apps browser keeps scope, search and previews usable on deskt
   await page.getByPlaceholder('Search apps').fill('nothing-matches');
   await expect(page.getByTestId('apps-empty')).toBeVisible();
   await page.getByRole('button', { name: 'Show all apps' }).click();
-  await expect(apps).toHaveCount(7);
+  await expect(apps).toHaveCount(NATIVE_SECONDARY_APP_IDS.length);
+  await expect(page.getByTestId('apps-app-newsletter')).toBeVisible();
 
   await page.screenshot({
     path: testInfo.outputPath('apps-desktop.png'),
