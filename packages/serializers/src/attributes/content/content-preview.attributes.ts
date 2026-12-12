@@ -22,6 +22,7 @@ export const contentPreviewAttributes = [
 export const publicContentPreviewAttributes = [
   'expiresAt',
   'handle',
+  'isInviteSent',
   'brand',
   'items',
 ];

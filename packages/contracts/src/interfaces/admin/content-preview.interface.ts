@@ -78,6 +78,11 @@ export interface IPublicContentPreview {
   expiresAt: string;
   /** The prepared brand's profile handle; the invite page answers only under it. */
   handle: string;
+  /**
+   * False until the operator has sent the lead's invitation. The unlock button
+   * only re-sends an invitation that exists, so the page offers it only then.
+   */
+  isInviteSent: boolean;
   brand: IPublicContentPreviewBrand;
   items: IPublicContentPreviewItem[];
 }

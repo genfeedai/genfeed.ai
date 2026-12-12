@@ -266,7 +266,7 @@ export class ContentPreviewsService {
         where: scopedWhere(organizationId, { id: brandId }),
       }),
       this.prisma.warmupAccount.findFirst({
-        select: { diagnostics: true },
+        select: { diagnostics: true, status: true },
         where: scopedWhere(organizationId, { id: preview.warmupAccountId }),
       }),
       this.prisma.post.findMany({
@@ -351,6 +351,9 @@ export class ContentPreviewsService {
       expiresAt: preview.expiresAt.toISOString(),
       handle: brand.slug,
       id: 'preview',
+      isInviteSent:
+        account.status === WarmupAccountStatus.INVITED ||
+        account.status === WarmupAccountStatus.CLAIMED,
       items,
     };
   }

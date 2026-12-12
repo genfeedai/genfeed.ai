@@ -136,7 +136,13 @@ export default function InviteProfile({ handle, token }: InviteProfileProps) {
     );
   }
 
-  const { brand, expiresAt, handle: inviteHandle, items } = state.invite;
+  const {
+    brand,
+    expiresAt,
+    handle: inviteHandle,
+    isInviteSent,
+    items,
+  } = state.invite;
   const contextRows = [
     { label: 'Tone', value: brand.tone },
     { label: 'Style', value: brand.style },
@@ -183,7 +189,12 @@ export default function InviteProfile({ handle, token }: InviteProfileProps) {
         description={`We prepared this profile and its content for you. The link opens until ${EXPIRY_FORMAT.format(new Date(expiresAt))}.`}
         title="Unlock your profile"
       >
-        {unlockStatus === 'sent' ? (
+        {isInviteSent === false ? (
+          <p className="text-sm" role="status">
+            Your invitation has not been sent yet. You will get an email with
+            the unlock link as soon as your profile is ready.
+          </p>
+        ) : unlockStatus === 'sent' ? (
           <p className="text-sm" role="status">
             Check your inbox. We sent an unlock link to the address this profile
             was prepared for. Open it to sign in and keep everything here.
