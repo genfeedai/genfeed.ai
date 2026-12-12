@@ -19,7 +19,7 @@ export function analyticsSelectionSql(
 
 export function gainExpression(column: string, previous: string): Prisma.Sql {
   return Prisma.raw(
-    `CASE WHEN "${column}" IS NULL THEN NULL WHEN ${previous} IS NULL THEN CASE WHEN "publishedAt" >= period_start AND "publishedAt" <= "date" THEN "${column}" ELSE NULL END WHEN "${column}" < ${previous} THEN 0 ELSE "${column}" - ${previous} END`,
+    `CASE WHEN "${column}" IS NULL THEN NULL WHEN ${previous} IS NULL THEN CASE WHEN "publishedAt" >= period_start THEN "${column}" ELSE NULL END WHEN "${column}" < ${previous} THEN 0 ELSE "${column}" - ${previous} END`,
   );
 }
 

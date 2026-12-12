@@ -142,7 +142,7 @@ describe.skipIf(!connectionString)('period measurements on PostgreSQL', () => {
   it('reconciles gains across totals, series and ranking with old posts and resets', async () => {
     await post('old');
     await post('reset');
-    await post('new', '2026-01-02');
+    await post('new', '2026-01-02T12:00:00');
     await snapshot('old', 1, 100, 1000);
     await snapshot('old', 2, 110, 1100);
     await snapshot('reset', 1, 100, 1000);
