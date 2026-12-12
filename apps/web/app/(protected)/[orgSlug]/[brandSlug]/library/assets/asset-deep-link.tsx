@@ -1,8 +1,10 @@
 'use client';
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { LIBRARY_ASSET_QUERY_KEY } from '@genfeedai/contracts/constants';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { usePageScope } from '@hooks/navigation/use-page-scope/use-page-scope';
+import { writeSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { IngredientsService } from '@services/content/ingredients.service';
 import { logger } from '@services/core/logger.service';
@@ -21,7 +23,9 @@ const SAFE_IDENTIFIER_PATTERN = /^[A-Za-z0-9_-]{1,200}$/;
 // unavailable error before the real answer arrives.
 const LOOKUP_RETRY_DELAYS_MS = [400, 1200];
 
-type LinkedIngredient = Awaited<ReturnType<IngredientsService['findOne']>>;
+type LinkedIngredient = Awaited<
+  ReturnType<IngredientsService['findByIds']>
+>[number];
 
 /**
  * Opens the `?asset=` Library asset in the sidebar. The lookup is cached per
@@ -33,7 +37,7 @@ type LinkedIngredient = Awaited<ReturnType<IngredientsService['findOne']>>;
  */
 export default function AssetDeepLink() {
   const translate = useTranslations('pages.library.assetDeepLink');
-  const assetId = useSearchParams().get('asset');
+  const assetId = useSearchParams().get(LIBRARY_ASSET_QUERY_KEY);
   const { brandId, isReady, organizationId } = useBrand();
   // The organization Library spans every brand, so only a brand page pins the
   // linked asset to one.
@@ -46,12 +50,17 @@ export default function AssetDeepLink() {
     isReady && Boolean(organizationId) && (!isBrandScoped || Boolean(brandId));
   const isLookupEnabled = isSafeId && isScopeReady;
 
-  const assetQuery = useAuthedQuery<IngredientsService, LinkedIngredient>({
+  const assetQuery = useAuthedQuery<
+    IngredientsService,
+    LinkedIngredient | null
+  >({
     enabled: isLookupEnabled,
     queryFn: async (service, signal) => {
       // A lookup superseded while it waited for its token never reaches the API.
       signal.throwIfAborted();
-      return service.findOne(assetId ?? '', {}, signal);
+      if (!assetId) return null;
+      const [asset] = await service.findByIds([assetId], signal);
+      return asset ?? null;
     },
     queryKey: ['library-asset', organizationId ?? null, assetId],
     retry: LOOKUP_RETRY_DELAYS_MS.length,
@@ -83,13 +92,15 @@ export default function AssetDeepLink() {
     if (!ingredient || !isInScope || openedKey === openKey) return;
     openIngredientSidebar(ingredient);
     setOpenedKey(openKey);
+    // Consume the link only after a scoped selection, keeping filters intact.
+    writeSelectedIdParam(null, LIBRARY_ASSET_QUERY_KEY);
   }, [ingredient, isInScope, openIngredientSidebar, openKey, openedKey]);
 
   // A background refresh can find the opened asset deleted or moved out of
   // scope: close it and report it unavailable instead of keeping it open.
   // use-effect-audit: ignore closes the shared inspector store when the opened asset leaves scope
   useEffect(() => {
-    if (!ingredient || isInScope || openedKey !== openKey) return;
+    if (ingredient === undefined || isInScope || openedKey !== openKey) return;
     closeIngredientSidebar();
     setOpenedKey(null);
   }, [closeIngredientSidebar, ingredient, isInScope, openKey, openedKey]);
@@ -105,7 +116,11 @@ export default function AssetDeepLink() {
   }, [lookupError]);
 
   if (!assetId || openedKey === openKey) return null;
-  if (!isSafeId || (ingredient && !isInScope) || (lookupError && !ingredient)) {
+  if (
+    !isSafeId ||
+    (ingredient !== undefined && !isInScope) ||
+    (lookupError && !ingredient)
+  ) {
     return (
       <Alert variant="destructive" icon={false}>
         <AlertDescription>{translate('unavailable')}</AlertDescription>

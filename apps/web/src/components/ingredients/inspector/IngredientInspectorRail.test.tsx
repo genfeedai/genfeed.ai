@@ -468,6 +468,26 @@ describe('IngredientInspectorRail', () => {
     ).toBeDisabled();
   });
 
+  it.each([
+    [IngredientCategory.IMAGE, 'Image', 'image'],
+    [IngredientCategory.IMAGE_EDIT, 'Image', 'image'],
+    [IngredientCategory.VIDEO, 'Video', 'video'],
+  ] as const)(
+    'shows a plain type value and matching icon for %s',
+    (category, label, icon) => {
+      render(
+        <IngredientInspectorRail ingredient={{ ...ingredient, category }} />,
+      );
+      const value = screen.getByText('Type').nextElementSibling;
+      expect(value).toHaveTextContent(label);
+      expect(value?.querySelector('svg')).toHaveClass(`lucide-${icon}`);
+      expect(value?.querySelector('svg')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+    },
+  );
+
   it('puts the tag control for this asset in the detail panel', () => {
     render(<IngredientInspectorRail ingredient={ingredient} />);
 

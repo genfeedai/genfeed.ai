@@ -264,7 +264,6 @@
     "apps/web/src/features/ingredients/components/list/content/IngredientsListContent.tsx": 3,
     "apps/web/src/features/ingredients/detail-video/IngredientDetailVideo.tsx": 1,
     "apps/web/src/features/ingredients/detail/use-ingredient-detail.ts": 1,
-    "apps/web/src/features/ingredients/hooks/use-ingredient-deep-link/use-ingredient-deep-link.ts": 3,
     "apps/web/src/features/ingredients/hooks/use-ingredients-list/use-ingredients-actions.ts": 1,
     "apps/web/src/features/ingredients/hooks/use-ingredients-list/use-ingredients-loading.ts": 6,
     "apps/web/src/features/ingredients/list/ingredients-list.tsx": 2,

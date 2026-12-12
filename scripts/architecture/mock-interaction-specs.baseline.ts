@@ -287,7 +287,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   // keep: The hand-off is the behaviour: the API call and the redirect URL carrying return_to and brand.
   'apps/web/src/hooks/auth/use-platform-oauth-connect/use-platform-oauth-connect.test.ts',
   // keep: The effect is opening the linked ingredient through the page callback and stripping the param with router.replace.
-  'apps/web/src/features/ingredients/hooks/use-ingredient-deep-link/use-ingredient-deep-link.test.ts',
   // keep: Which ids are sent to the delete and retry APIs, and when the list refreshes, are the behaviour.
   'apps/web/src/hooks/data/ingredients/use-ingredients-list/use-failed-ingredient-recovery.test.ts',
   'apps/web/src/features/ingredients/hooks/use-ingredients-list/use-ingredients-actions.test.ts',

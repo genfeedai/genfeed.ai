@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   assetId: 'asset-1' as string | null,
   brand: { brandId: 'brand-1', organizationId: 'org-1', isReady: true },
   close: vi.fn(),
-  findOne: vi.fn(),
+  findByIds: vi.fn(),
   getService: vi.fn(),
   open: vi.fn(),
   pathname: '/org/brand/library/assets',
@@ -68,8 +68,8 @@ describe('AssetDeepLink', () => {
       organizationId: 'org-1',
       isReady: true,
     };
-    mocks.getService.mockResolvedValue({ findOne: mocks.findOne });
-    mocks.findOne.mockResolvedValue(ingredient);
+    mocks.getService.mockResolvedValue({ findByIds: mocks.findByIds });
+    mocks.findByIds.mockResolvedValue([ingredient]);
   });
 
   it('selects the exact asset into the sidebar in the current brand', async () => {
@@ -78,12 +78,30 @@ describe('AssetDeepLink', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
+  it('consumes an opened link without losing the folder, type or hash', async () => {
+    const previousUrl = window.location.href;
+    try {
+      window.history.replaceState(
+        null,
+        '',
+        '/org/brand/library/assets?type=image&asset=asset-1&folder=hero#preview',
+      );
+      renderLink();
+      await waitFor(() =>
+        expect(window.location.search).toBe('?type=image&folder=hero'),
+      );
+      expect(window.location.hash).toBe('#preview');
+    } finally {
+      window.history.replaceState(null, '', previousUrl);
+    }
+  });
+
   it('closes the asset and reports it unavailable once a refresh finds it deleted', async () => {
     const client = createTestQueryClient();
     renderLink(client);
     await waitFor(() => expect(mocks.open).toHaveBeenCalledWith(ingredient));
 
-    mocks.findOne.mockResolvedValue({ ...ingredient, isDeleted: true });
+    mocks.findByIds.mockResolvedValue([{ ...ingredient, isDeleted: true }]);
     await act(async () => {
       await client.refetchQueries();
       // React Query notifies observers on the next tick.
@@ -96,11 +114,20 @@ describe('AssetDeepLink', () => {
     expect(mocks.close).toHaveBeenCalledTimes(1);
   });
 
+  it('reports an empty batch as unavailable instead of waiting indefinitely', async () => {
+    mocks.findByIds.mockResolvedValue([]);
+    renderLink();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This asset is unavailable',
+    );
+    expect(mocks.open).not.toHaveBeenCalled();
+  });
+
   it('aborts a lookup still in flight on unmount', async () => {
-    mocks.findOne.mockImplementation(() => new Promise(() => {}));
+    mocks.findByIds.mockImplementation(() => new Promise(() => {}));
     const { unmount } = renderLink();
-    await waitFor(() => expect(mocks.findOne).toHaveBeenCalledTimes(1));
-    const signal: AbortSignal = mocks.findOne.mock.calls[0][2];
+    await waitFor(() => expect(mocks.findByIds).toHaveBeenCalledTimes(1));
+    const signal: AbortSignal = mocks.findByIds.mock.calls[0][1];
     unmount();
     expect(signal.aborted).toBe(true);
   });
@@ -113,7 +140,7 @@ describe('AssetDeepLink', () => {
   ])(
     'does not open a deleted, mismatched, or out-of-scope asset: %j',
     async (record) => {
-      mocks.findOne.mockResolvedValue(record);
+      mocks.findByIds.mockResolvedValue([record]);
       renderLink();
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'This asset is unavailable',
@@ -125,7 +152,9 @@ describe('AssetDeepLink', () => {
   it('opens an asset from any brand on the organization Library', async () => {
     mocks.pathname = '/org/~/library/assets';
     mocks.brand = { brandId: '', organizationId: 'org-1', isReady: true };
-    mocks.findOne.mockResolvedValue({ ...ingredient, brandId: 'other-brand' });
+    mocks.findByIds.mockResolvedValue([
+      { ...ingredient, brandId: 'other-brand' },
+    ]);
     renderLink();
     await waitFor(() => expect(mocks.open).toHaveBeenCalledTimes(1));
   });
@@ -133,7 +162,9 @@ describe('AssetDeepLink', () => {
   it('still rejects another organization asset on the organization Library', async () => {
     mocks.pathname = '/org/~/library/assets';
     mocks.brand = { brandId: '', organizationId: 'org-1', isReady: true };
-    mocks.findOne.mockResolvedValue({ ...ingredient, organizationId: 'other' });
+    mocks.findByIds.mockResolvedValue([
+      { ...ingredient, organizationId: 'other' },
+    ]);
     renderLink();
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(mocks.open).not.toHaveBeenCalled();
@@ -142,36 +173,36 @@ describe('AssetDeepLink', () => {
   it('does not fetch until brand context is ready', async () => {
     mocks.brand.isReady = false;
     const { rerender } = renderLink();
-    expect(mocks.findOne).not.toHaveBeenCalled();
+    expect(mocks.findByIds).not.toHaveBeenCalled();
     mocks.brand.isReady = true;
     rerender(<AssetDeepLink />);
     await waitFor(() => expect(mocks.open).toHaveBeenCalledTimes(1));
   });
 
   it('ignores stale responses after the requested asset changes', async () => {
-    let complete: (record: typeof ingredient) => void = () => undefined;
-    mocks.findOne.mockReturnValueOnce(
-      new Promise<typeof ingredient>((resolve) => {
+    let complete: (records: (typeof ingredient)[]) => void = () => undefined;
+    mocks.findByIds.mockReturnValueOnce(
+      new Promise<(typeof ingredient)[]>((resolve) => {
         complete = resolve;
       }),
     );
     const { rerender } = renderLink();
-    await waitFor(() => expect(mocks.findOne).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.findByIds).toHaveBeenCalledTimes(1));
     mocks.assetId = null;
     rerender(<AssetDeepLink />);
-    complete(ingredient);
+    complete([ingredient]);
     await waitFor(() =>
-      expect(mocks.findOne.mock.calls[0][2].aborted).toBe(true),
+      expect(mocks.findByIds.mock.calls[0][1].aborted).toBe(true),
     );
     expect(mocks.open).not.toHaveBeenCalled();
   });
 
   it('retries a failed first lookup without flashing the unavailable error', async () => {
-    mocks.findOne
+    mocks.findByIds
       .mockRejectedValueOnce(new Error('Request failed with status code 404'))
-      .mockResolvedValueOnce(ingredient);
+      .mockResolvedValueOnce([ingredient]);
     renderLink();
-    await waitFor(() => expect(mocks.findOne).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.findByIds).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toBeInTheDocument();
     await waitFor(() => expect(mocks.open).toHaveBeenCalledWith(ingredient), {
@@ -181,12 +212,12 @@ describe('AssetDeepLink', () => {
   });
 
   it('reports the asset unavailable only after every lookup attempt failed', async () => {
-    mocks.findOne.mockRejectedValue(new Error('Request failed'));
+    mocks.findByIds.mockRejectedValue(new Error('Request failed'));
     renderLink();
     expect(
       await screen.findByRole('alert', {}, { timeout: 3000 }),
     ).toHaveTextContent('This asset is unavailable');
-    expect(mocks.findOne).toHaveBeenCalledTimes(3);
+    expect(mocks.findByIds).toHaveBeenCalledTimes(3);
     expect(mocks.open).not.toHaveBeenCalled();
   });
 
@@ -194,7 +225,7 @@ describe('AssetDeepLink', () => {
     mocks.brand = { brandId: '', organizationId: 'org-1', isReady: true };
     const { rerender } = renderLink();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(mocks.findOne).not.toHaveBeenCalled();
+    expect(mocks.findByIds).not.toHaveBeenCalled();
     mocks.brand = {
       brandId: 'brand-1',
       organizationId: 'org-1',
@@ -243,7 +274,7 @@ describe('AssetDeepLink', () => {
     firstVisit.unmount();
     mocks.open.mockClear();
 
-    mocks.findOne.mockImplementation(() => new Promise(() => {}));
+    mocks.findByIds.mockImplementation(() => new Promise(() => {}));
     renderLink(client);
 
     await waitFor(() => expect(mocks.open).toHaveBeenCalledWith(ingredient));
@@ -263,7 +294,7 @@ describe('AssetDeepLink', () => {
       organizationId: 'org-2',
       isReady: true,
     };
-    mocks.findOne.mockImplementation(() => new Promise(() => {}));
+    mocks.findByIds.mockImplementation(() => new Promise(() => {}));
     renderLink(client);
 
     expect(screen.getByRole('status')).toHaveTextContent('Opening');
