@@ -9,6 +9,7 @@ import PlatformStatus from '@ui/display/platform-status/PlatformStatus';
 import ModalActions from '@ui/modals/actions/ModalActions';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { DialogDescription } from '@ui/primitives/dialog';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
@@ -38,16 +39,12 @@ export default function ModalPostBatchResultsView({
   return (
     <div className="h-full flex flex-col items-center justify-center p-6">
       <div className="w-full max-w-md space-y-6">
-        <div className="text-center">
-          <h2 className="text-2xl font-semibold mb-2">{translate('title')}</h2>
-
-          <p className="text-foreground/70">
-            {translate(isInProgress ? 'summaryPending' : 'summaryDone', {
-              completed: completedCount,
-              total: platformStatuses.length,
-            })}
-          </p>
-        </div>
+        <DialogDescription className="text-center">
+          {translate(isInProgress ? 'summaryPending' : 'summaryDone', {
+            completed: completedCount,
+            total: platformStatuses.length,
+          })}
+        </DialogDescription>
 
         <ul className="divide-y divide-border">
           {platformStatuses.map((status) => (
@@ -64,7 +61,9 @@ export default function ModalPostBatchResultsView({
                 ) : null}
               </div>
               {status.error ? (
-                <p className="text-sm text-destructive">{status.error}</p>
+                <Alert size="sm" variant="destructive">
+                  {status.error}
+                </Alert>
               ) : null}
             </li>
           ))}

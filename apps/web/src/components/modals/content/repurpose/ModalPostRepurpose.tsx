@@ -10,12 +10,12 @@ import {
 import { closeModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import { getPlatformIconComponent } from '@genfeedai/helpers/ui/platform-icon/platform-icon.helper';
 import type { ModalPostRepurposeProps } from '@genfeedai/props/modals/modal-post-repurpose.props';
+import InsetSurface from '@ui/display/inset-surface/InsetSurface';
 import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
-import { Label } from '@ui/primitives/label';
-import { RadioGroup, RadioGroupItem } from '@ui/primitives/radio-group';
+import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Repeat2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -123,85 +123,68 @@ export default function ModalPostRepurpose({
       onClose={handleModalClosed}
     >
       <div className="space-y-4">
-        <div className="flex items-center gap-2 text-sm text-foreground/70 bg-background/50 p-3">
+        <InsetSurface
+          className="flex items-center gap-2 text-sm text-foreground/70"
+          density="compact"
+          tone="muted"
+        >
           <Repeat2 className="size-5 text-primary" />
           <span>
             {translate('repurposeHint', {
               label: source.label || translate('thisPost'),
             })}
           </span>
-        </div>
+        </InsetSurface>
 
         <FormControl label={translate('targetChannel')} isRequired>
-          <RadioGroup
-            className="flex flex-wrap gap-4"
-            value={platform ?? ''}
+          <OptionTileGroup
+            ariaLabel={translate('targetChannel')}
+            columns={2}
+            isDisabled={isLoading}
             onValueChange={(value) => setPlatform(value as Platform)}
+            value={platform ?? undefined}
           >
             {platformOptions.map((option) => {
               const Icon = getPlatformIconComponent(option.platform);
               return (
-                <Label
+                <OptionTile
+                  icon={Icon ? <Icon aria-hidden className="size-4" /> : null}
                   key={option.platform}
-                  className={`flex items-center gap-2 cursor-pointer p-2 border font-normal leading-normal ${
-                    platform === option.platform
-                      ? 'border-primary bg-primary/10'
-                      : 'border-border'
-                  }`}
-                >
-                  <RadioGroupItem
-                    value={option.platform}
-                    disabled={isLoading}
-                  />
-                  {Icon && <Icon className="size-4" />}
-                  <span className="text-sm">{option.label}</span>
-                </Label>
+                  size="sm"
+                  title={option.label}
+                  value={option.platform}
+                />
               );
             })}
-          </RadioGroup>
+          </OptionTileGroup>
         </FormControl>
 
         <FormControl label={translate('howToAdaptTheContent')}>
-          <RadioGroup
-            className="flex flex-col gap-2"
-            value={effectiveMode}
+          <OptionTileGroup
+            ariaLabel={translate('howToAdaptTheContent')}
+            columns={1}
+            isDisabled={isLoading}
             onValueChange={(value) => setMode(value as PostRepurposeMode)}
+            value={effectiveMode}
           >
             {MODE_OPTIONS.map((option) => {
-              const isDisabled =
-                isLoading ||
-                (option.mode === PostRepurposeMode.AGENT && !isAgentAvailable);
+              const isUnavailable =
+                option.mode === PostRepurposeMode.AGENT && !isAgentAvailable;
               return (
-                <Label
+                <OptionTile
+                  description={
+                    isUnavailable
+                      ? translate('notAvailableForThisChannel')
+                      : translate(option.descriptionKey)
+                  }
+                  isUnavailable={isUnavailable}
                   key={option.mode}
-                  className={`flex items-start gap-3 p-3 border font-normal leading-normal ${
-                    isDisabled ? 'opacity-50' : 'cursor-pointer'
-                  } ${
-                    effectiveMode === option.mode
-                      ? 'border-primary bg-primary/10'
-                      : 'border-border'
-                  }`}
-                >
-                  <RadioGroupItem
-                    className="mt-0.5"
-                    value={option.mode}
-                    disabled={isDisabled}
-                  />
-                  <span className="flex flex-col gap-0.5">
-                    <span className="text-sm font-medium">
-                      {translate(option.labelKey)}
-                    </span>
-                    <span className="text-xs text-foreground/60">
-                      {option.mode === PostRepurposeMode.AGENT &&
-                      !isAgentAvailable
-                        ? translate('notAvailableForThisChannel')
-                        : translate(option.descriptionKey)}
-                    </span>
-                  </span>
-                </Label>
+                  title={translate(option.labelKey)}
+                  value={option.mode}
+                />
               );
             })}
-          </RadioGroup>
+          </OptionTileGroup>
         </FormControl>
 
         <ModalActions>

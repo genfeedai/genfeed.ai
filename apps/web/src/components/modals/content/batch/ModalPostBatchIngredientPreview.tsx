@@ -8,6 +8,7 @@ import {
 } from '@genfeedai/contracts';
 import type { ModalPostBatchIngredientPreviewProps } from '@genfeedai/props/modals/modal.props';
 import Card from '@ui/card/Card';
+import { Badge } from '@ui/primitives/badge';
 import { useTranslations } from 'next-intl';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
 
@@ -25,7 +26,7 @@ export default function ModalPostBatchIngredientPreview({
     ingredient.ingredientFormat
       ? formatEnumLabel(ingredient.ingredientFormat)
       : null,
-  ].filter(Boolean);
+  ].filter((detail): detail is string => Boolean(detail));
 
   return (
     <Card
@@ -44,9 +45,11 @@ export default function ModalPostBatchIngredientPreview({
       </div>
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-sm font-medium">{name}</span>
-        <span className="truncate text-xs text-foreground/60">
-          {details.join(' · ')}
-        </span>
+        <div className="flex flex-wrap gap-1">
+          {details.map((detail) => (
+            <Badge key={detail}>{detail}</Badge>
+          ))}
+        </div>
       </div>
     </Card>
   );
