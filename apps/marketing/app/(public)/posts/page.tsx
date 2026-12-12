@@ -43,7 +43,7 @@ export default async function PostsByIngredientsPage({
         the route on its own.
       */}
       <section className="mx-auto w-full max-w-3xl px-4 pt-10 pb-2">
-        <Heading as="h2" className="tracking-[-0.01em]" size="2xl">
+        <Heading as="h2" className="tracking-normal" size="2xl">
           Every post, grouped by the ingredient behind it
         </Heading>
         <Text as="p" className="mt-4" color="muted">

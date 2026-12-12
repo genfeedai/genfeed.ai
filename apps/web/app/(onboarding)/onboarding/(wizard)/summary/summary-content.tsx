@@ -4,7 +4,13 @@ import CurrentBadge, {
   CURRENT_RING,
 } from '@app/(onboarding)/onboarding/components/current-badge';
 import { useCurrentUser } from '@contexts/user/user-context/user-context';
-import { ButtonSize, ButtonVariant, CardVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   getConnectorsLandingPath,
@@ -243,7 +249,12 @@ export default function SummaryContent() {
 
       <div className="space-y-5">
         {readiness.ui.showBilling ? (
-          <div className="summary-card opacity-0 border border-border bg-card p-5 md:p-6">
+          <Card
+            className="summary-card opacity-0"
+            gap={CardGap.NONE}
+            padding={CardPadding.XL}
+            variant={CardVariant.BORDERED}
+          >
             <h2 className="text-lg font-semibold text-foreground">
               {translate('yourPlan')}
             </h2>
@@ -281,10 +292,15 @@ export default function SummaryContent() {
                 </span>
               </div>
             </div>
-          </div>
+          </Card>
         ) : null}
 
-        <div className="summary-card opacity-0 border border-border bg-card p-5 md:p-6">
+        <Card
+          className="summary-card opacity-0"
+          gap={CardGap.NONE}
+          padding={CardPadding.XL}
+          variant={CardVariant.BORDERED}
+        >
           <h2 className="text-lg font-semibold text-foreground">
             {translate('installSummary')}
           </h2>
@@ -375,9 +391,15 @@ export default function SummaryContent() {
               />
             </div>
           </div>
-        </div>
+        </Card>
 
-        <div className="summary-card opacity-0 flex flex-col gap-4 border border-border bg-card p-5 md:flex-row md:items-center md:justify-between md:p-6">
+        <Card
+          bodyClassName="md:flex-row md:items-center md:justify-between"
+          className="summary-card opacity-0"
+          gap={CardGap.LG}
+          padding={CardPadding.XL}
+          variant={CardVariant.BORDERED}
+        >
           <div className="max-w-2xl text-sm leading-6 text-muted-foreground">
             {translate('wantGenfeedCloudToManage')}
           </div>
@@ -404,7 +426,7 @@ export default function SummaryContent() {
               }`}
             />
           </div>
-        </div>
+        </Card>
 
         <div className="summary-card opacity-0 flex items-center justify-between gap-4 pt-2">
           <Button

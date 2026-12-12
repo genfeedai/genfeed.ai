@@ -65,7 +65,7 @@ export default function StoryboardAgentThread({
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 md:px-6">
             <div className="pointer-events-auto flex max-h-[calc(100%-10rem)] w-full max-w-2xl flex-col items-center gap-5 overflow-y-auto">
               <div className="w-full text-center">
-                <h2 className="text-2xl font-semibold tracking-[-0.02em] text-foreground md:text-[1.75rem]">
+                <h2 className="text-2xl font-semibold tracking-tight text-foreground md:text-[1.75rem]">
                   {translate(
                     hasShots ? 'emptyTitleChanges' : 'emptyTitleBrief',
                   )}

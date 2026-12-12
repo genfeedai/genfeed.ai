@@ -1,6 +1,8 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
 import { isCloudDeployment } from '@genfeedai/config/deployment';
+import { CardGap, CardPadding, CardVariant } from '@genfeedai/contracts';
 import { ONBOARDING_JOURNEY_TOTAL_CREDITS } from '@genfeedai/contracts/types/onboarding-journey';
+import Card from '@ui/card/Card';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Progress } from '@ui/primitives/progress';
 import { ChevronRight, CircleCheck, Rocket } from 'lucide-react';
@@ -30,7 +32,7 @@ export function OnboardingChecklistCard({
     action.totalOnboardingCreditsVisible ?? totalJourneyCredits;
 
   return (
-    <div className="my-2 border border-border bg-background p-4">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="mb-3 flex items-center gap-2">
         <Rocket className="size-5 text-muted-foreground" />
         <h3 className="text-sm font-semibold">
@@ -45,7 +47,12 @@ export function OnboardingChecklistCard({
       )}
 
       {isCreditRewardsVisible && (
-        <div className="mb-3 border border-border bg-muted/40 p-2.5">
+        <Card
+          className="mb-3"
+          gap={CardGap.NONE}
+          padding={CardPadding.SM}
+          variant={CardVariant.INSET}
+        >
           <div className="space-y-2 text-xs text-muted-foreground">
             <div className="flex items-center justify-between">
               <span>Journey unlocked</span>
@@ -60,7 +67,7 @@ export function OnboardingChecklistCard({
               </span>
             </div>
           </div>
-        </div>
+        </Card>
       )}
 
       <div className="mb-3">
@@ -121,6 +128,6 @@ export function OnboardingChecklistCard({
           All done! You are ready to go.
         </div>
       )}
-    </div>
+    </Card>
   );
 }

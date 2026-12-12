@@ -1,5 +1,6 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { LibraryAsset } from '@genfeedai/contracts/interfaces';
+import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Plus } from 'lucide-react';
 import {
@@ -276,9 +277,9 @@ function SidePanelContent() {
       </div>
     ) : authState.status === 'blocked' ? (
       <div className="flex h-screen flex-col items-center justify-center gap-3 bg-background p-6">
-        <InlineMessage role="alert" tone="muted">
-          {authState.error}
-        </InlineMessage>
+        <Alert className="max-w-sm" size="sm" variant="destructive">
+          <AlertDescription>{authState.error}</AlertDescription>
+        </Alert>
         <div className="flex flex-wrap gap-2">
           <Button type="button" onClick={retryAuth}>
             Retry

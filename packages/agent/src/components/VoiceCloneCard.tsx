@@ -1,9 +1,15 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
-import { VoiceCloneStatus, VoiceProvider } from '@genfeedai/contracts';
+import {
+  CardGap,
+  CardVariant,
+  VoiceCloneStatus,
+  VoiceProvider,
+} from '@genfeedai/contracts';
 import type { AgentExistingVoice } from '@genfeedai/contracts/interfaces';
 import { useVisiblePolling } from '@hooks/ui/use-visible-polling/use-visible-polling';
 import { useSocketManager } from '@hooks/utils/use-socket-manager/use-socket-manager';
+import Card from '@ui/card/Card';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { CircleAlert, Mic } from 'lucide-react';
@@ -329,7 +335,7 @@ export function VoiceCloneCard({
   }
 
   return (
-    <div className="my-2 border border-border bg-background p-4">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="mb-3 flex items-center gap-2">
         <Mic className="size-5 text-muted-foreground" />
         <h3 className="text-sm font-semibold">
@@ -386,6 +392,6 @@ export function VoiceCloneCard({
           {error}
         </InlineMessage>
       )}
-    </div>
+    </Card>
   );
 }

@@ -215,13 +215,15 @@ export default function ClipperResultCard({
       {clip.status === 'completed' && videoUrl && (
         <div
           className={
-            'mb-3 aspect-video overflow-hidden rounded-lg bg-black' // design-system-allow-content-color
+            'mb-3 aspect-video overflow-hidden rounded-lg bg-black' // design-system-allow-content-color -- video letterbox
           }
         >
           <VideoPlayer
             ariaLabel={t('previewClip', { title: clip.title })}
             src={videoUrl}
-            className={'bg-black' /* design-system-allow-content-color */}
+            className={
+              'bg-black' /* design-system-allow-content-color -- video letterbox */
+            }
             config={{
               autoPlay: false,
               controls: true,

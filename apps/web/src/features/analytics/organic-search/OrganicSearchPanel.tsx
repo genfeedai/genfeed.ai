@@ -1,12 +1,14 @@
 'use client';
 import { ButtonVariant } from '@genfeedai/contracts';
 import type {
+  GoogleSearchConsoleSearchAnalyticsRow,
   OrganicSearchReport,
   SearchMetrics,
 } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { ServicesService } from '@services/external/services.service';
+import AppTable from '@ui/display/table/Table';
 import { Button } from '@ui/primitives/button';
 import {
   Collapsible,
@@ -258,35 +260,29 @@ function SearchMetricsTable({ report }: { report: OrganicSearchReport }) {
           onValueChange={setGroup}
         />
       </div>
-      <div className="max-h-80 overflow-auto">
-        <table className="w-full text-right tabular-nums">
-          <thead className="sticky top-0 bg-card">
-            <tr>
-              <th className="text-left">{t(group)}</th>
-              {metrics.map((metric) => (
-                <th className="px-2" key={metric}>
-                  {t(metric)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {report[group].map((row) => (
-              <tr key={row.keys[0]} className="border-t border-border">
-                <td className="max-w-80 break-words py-2 text-left">
-                  {row.keys[0]}
-                </td>
-                {metrics.map((metric) => (
-                  <td className="px-2" key={metric}>
-                    {value(row, metric)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!report[group].length ? <p>{t('noData')}</p> : null}
-      </div>
+      <AppTable<GoogleSearchConsoleSearchAnalyticsRow>
+        ariaLabel={t(group)}
+        columns={[
+          {
+            className: 'max-w-80 break-words',
+            header: t(group),
+            key: 'keys',
+            render: (row) => row.keys[0],
+            sortValue: (row) => row.keys[0],
+          },
+          ...metrics.map((metric) => ({
+            className: 'text-right tabular-nums',
+            header: t(metric),
+            key: metric,
+            render: (row: GoogleSearchConsoleSearchAnalyticsRow) =>
+              value(row, metric),
+          })),
+        ]}
+        density="compact"
+        emptyLabel={t('noData')}
+        getRowKey={(row) => row.keys[0]}
+        items={report[group]}
+      />
     </>
   );
 }

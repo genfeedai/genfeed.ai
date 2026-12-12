@@ -15,6 +15,7 @@ import { AdminModelDetailService } from '@services/admin/model-detail.service';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Card from '@ui/card/Card';
 import Table from '@ui/display/table/Table';
+import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Form } from '@ui/primitives/form';
@@ -140,9 +141,18 @@ export default function ModelDetailContent() {
     );
   if (isError || !model)
     return (
-      <div className="p-6 space-y-3">
-        <InlineMessage tone="error">{t('loadError')}</InlineMessage>
-        <Button onClick={() => void refetch()}>{t('retry')}</Button>
+      <div className="p-6">
+        <Alert variant="destructive">
+          <AlertDescription>{t('loadError')}</AlertDescription>
+          <AlertActions>
+            <Button
+              variant={ButtonVariant.SECONDARY}
+              onClick={() => void refetch()}
+            >
+              {t('retry')}
+            </Button>
+          </AlertActions>
+        </Alert>
       </div>
     );
   const draft = modelDraft?.id === model.id ? modelDraft : model;
@@ -465,7 +475,9 @@ export default function ModelDetailContent() {
         </Form>
       </section>
       {(update.isError || providerUpdate.isError) && (
-        <InlineMessage tone="error">{t('saveError')}</InlineMessage>
+        <Alert variant="destructive">
+          <AlertDescription>{t('saveError')}</AlertDescription>
+        </Alert>
       )}
       <section className="space-y-4" aria-labelledby="model-routing">
         <div className="flex flex-wrap items-center justify-between gap-4">

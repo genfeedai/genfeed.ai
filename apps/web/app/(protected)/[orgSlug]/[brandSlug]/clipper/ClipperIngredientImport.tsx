@@ -8,7 +8,7 @@ import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { logger } from '@services/core/logger.service';
 import { Button } from '@ui/primitives/button';
-import { InlineMessage } from '@ui/primitives/inline-message';
+import { EmptyState } from '@ui/primitives/empty-state';
 import Spinner from '@ui/primitives/spinner';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -121,21 +121,21 @@ export default function ClipperIngredientImport({
     const backLabel = t('backToLibrary');
 
     return (
-      <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-6 py-24 text-center">
-        <h1 className="text-lg font-semibold text-foreground">
-          {t('projectNotStarted')}
-        </h1>
-        <InlineMessage role="alert" tone="muted">
-          {refusal}
-        </InlineMessage>
-        <Button
-          asChild
-          size={ButtonSize.SM}
-          variant={ButtonVariant.SECONDARY}
-          label={backLabel}
-        >
-          <Link href={backHref}>{backLabel}</Link>
-        </Button>
+      <div className="flex h-screen items-center justify-center px-6">
+        <EmptyState
+          actions={
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+              label={backLabel}
+            >
+              <Link href={backHref}>{backLabel}</Link>
+            </Button>
+          }
+          description={refusal}
+          title={t('projectNotStarted')}
+        />
       </div>
     );
   }

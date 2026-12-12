@@ -23,8 +23,9 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Kbd } from '@ui/primitives/kbd';
+import { SelectionMark } from '@ui/primitives/selection-mark';
 import { Textarea } from '@ui/primitives/textarea';
-import { Check, ChevronDown, X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   type ReactElement,
@@ -36,40 +37,6 @@ import {
 } from 'react';
 
 const AUTO_ADVANCE_DELAY_MS = 200;
-
-function OptionRadio({ checked }: { checked: boolean }): ReactElement {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'relative inline-flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors',
-        checked
-          ? 'border-primary bg-primary'
-          : 'border-foreground/50 bg-background',
-      )}
-    >
-      {checked ? (
-        <span className="size-1.5 rounded-full bg-primary-foreground" />
-      ) : null}
-    </span>
-  );
-}
-
-function OptionCheckbox({ checked }: { checked: boolean }): ReactElement {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'relative inline-flex size-4 shrink-0 items-center justify-center rounded border transition-colors',
-        checked
-          ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-foreground/50 bg-background',
-      )}
-    >
-      {checked ? <Check className="size-2.5 stroke-[3]" /> : null}
-    </span>
-  );
-}
 
 export function AgentInputRequestOverlay({
   answers: controlledAnswers,
@@ -417,11 +384,10 @@ export function AgentInputRequestOverlay({
             )}
           >
             <span className="pointer-events-none flex h-5 shrink-0 items-center">
-              {activeQuestion.isMultiSelect ? (
-                <OptionCheckbox checked={isSelected} />
-              ) : (
-                <OptionRadio checked={isSelected} />
-              )}
+              <SelectionMark
+                isChecked={isSelected}
+                shape={activeQuestion.isMultiSelect ? 'checkbox' : 'radio'}
+              />
             </span>
 
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">

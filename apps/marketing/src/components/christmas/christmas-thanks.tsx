@@ -83,14 +83,14 @@ export default function ChristmasThanks({
       ) : null}
       {isUnknown ? (
         <>
-          <h1 className="text-4xl font-semibold leading-tight tracking-[-0.02em]">
+          <h1 className="text-4xl font-semibold leading-tight tracking-tight">
             {copy.thanks.heading}
           </h1>
           <p className="mt-3 text-foreground/70">{copy.thanks.noSession}</p>
         </>
       ) : (
         <>
-          <h1 className="text-4xl font-semibold leading-tight tracking-[-0.02em]">
+          <h1 className="text-4xl font-semibold leading-tight tracking-tight">
             {isReady ? copy.thanks.readyHeading : copy.thanks.makingHeading}
           </h1>
           <InlineMessage className="mt-3" tone="muted">

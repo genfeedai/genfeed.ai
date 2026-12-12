@@ -2505,6 +2505,7 @@
         "enableScheduleFor": "Enable schedule for {name}",
         "openWorkflow": "Open {name}",
         "sectionAll": "All workflows",
+        "sectionsLabel": "Workflow sections",
         "sectionRecent": "Recent",
         "sectionFavorites": "Favorites",
         "sectionMostUsed": "Most used by your team",

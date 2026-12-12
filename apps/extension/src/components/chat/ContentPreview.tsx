@@ -1,4 +1,11 @@
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Progress } from '@ui/primitives/progress';
@@ -116,7 +123,11 @@ export function ContentPreview({ message }: ContentPreviewProps): ReactElement {
         <p className="text-sm leading-relaxed">{message.content}</p>
       ) : null}
 
-      <div className="border border-border bg-background p-3">
+      <Card
+        gap={CardGap.NONE}
+        padding={CardPadding.SM}
+        variant={CardVariant.BORDERED}
+      >
         <p className="whitespace-pre-wrap text-sm text-foreground">{content}</p>
 
         {charLimit && (
@@ -201,7 +212,7 @@ export function ContentPreview({ message }: ContentPreviewProps): ReactElement {
             {draftError}
           </InlineMessage>
         ) : null}
-      </div>
+      </Card>
     </div>
   );
 }

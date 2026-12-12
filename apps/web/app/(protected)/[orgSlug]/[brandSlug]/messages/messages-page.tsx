@@ -32,7 +32,7 @@ import { SocialMessagesService } from '@services/social/messages.service';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import LazyLoadingFallback from '@ui/loading/fallback/LazyLoadingFallback';
 import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
-import { Alert } from '@ui/primitives/alert';
+import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -121,6 +121,7 @@ function MessageBubble({
 
   return (
     <div className={cn('flex', isOutbound ? 'justify-end' : 'justify-start')}>
+      {/* ui-guard-allow:hand-built-card -- a chat bubble, aligned by direction; not a content card */}
       <div
         className={cn(
           'max-w-[78%] rounded border px-3 py-2',
@@ -637,28 +638,34 @@ export default function MessagesPage() {
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
       <h1 className="sr-only">{translate('title')}</h1>
       {writeBlockedReason ? (
-        <div
-          role="status"
+        <Alert
+          className="mx-4 mt-3 shrink-0"
           data-testid="messages-module-notice"
-          className="mx-4 mt-3 shrink-0 rounded border border-border bg-card px-3 py-2 text-sm"
+          variant="info"
         >
-          <p>{writeBlockedReason}</p>
-          {blockedHelp ? (
-            <p className="mt-1 text-xs text-muted-foreground">{blockedHelp}</p>
-          ) : null}
+          <AlertDescription>
+            <p>{writeBlockedReason}</p>
+            {blockedHelp ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {blockedHelp}
+              </p>
+            ) : null}
+          </AlertDescription>
           {blockedSettingsHref ? (
-            <Button asChild size={ButtonSize.SM} variant={ButtonVariant.LINK}>
-              <Link href={blockedSettingsHref}>
-                {translateModules(
-                  !moduleAccess.isAllowed &&
-                    moduleAccess.reason === 'subscription-required'
-                    ? 'manageSubscription'
-                    : 'manageModules',
-                )}
-              </Link>
-            </Button>
+            <AlertActions>
+              <Button asChild size={ButtonSize.SM} variant={ButtonVariant.LINK}>
+                <Link href={blockedSettingsHref}>
+                  {translateModules(
+                    !moduleAccess.isAllowed &&
+                      moduleAccess.reason === 'subscription-required'
+                      ? 'manageSubscription'
+                      : 'manageModules',
+                  )}
+                </Link>
+              </Button>
+            </AlertActions>
           ) : null}
-        </div>
+        </Alert>
       ) : null}
       {dmReconnectAccounts.length > 0 ? (
         <div className="mx-4 mt-3 shrink-0">

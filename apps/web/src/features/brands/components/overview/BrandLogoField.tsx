@@ -46,7 +46,7 @@ export default function BrandLogoField({
           'absolute inset-0 flex justify-center transition-opacity',
           hasLogo
             ? cn(
-                'items-center bg-black/50' /* design-system-allow-content-color */,
+                'items-center bg-black/50' /* design-system-allow-content-color -- scrim over the brand logo */,
                 // The spinner stays on screen while it generates.
                 !isGenerating && hoverRevealClassName(),
               )

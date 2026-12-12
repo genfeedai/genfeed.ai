@@ -20,8 +20,12 @@ export default {
   // Same canonical raw-control scanner CI runs (scripts/ui/check-ui-guards.ts),
   // here in changed-files mode: staged paths are passed as args. `.ts` is
   // included so dead-wrapper imports in plain modules are caught too.
-  '*.{ts,tsx,jsx}': (files) =>
+  // Colorless borders, rings and outlines: whole-repo scan (about 7s), since
+  // a class const in one .ts file can reach a JSX slot in another.
+  '*.{ts,tsx,jsx}': (files) => [
     `bun scripts/ui/control-guard.ts ${files.join(' ')}`,
+    'bun scripts/ui/hand-built/colorless-border.ts',
+  ],
   // Hand-built card surfaces and Card restyles (whole-repo scan, about 2s).
   // Avatars: restyled Avatar, hand-built letter or picture circles, private
   // initials helpers. View tabs: views and filters are sub bar dropdowns.

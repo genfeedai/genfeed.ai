@@ -63,4 +63,14 @@ describe('ButtonRefresh', () => {
     expect(idle.querySelector('.genfeed-loader-refresh-spoke')).toBeNull();
     expect(idle).toHaveAttribute('aria-busy', 'false');
   });
+
+  it('takes a translated label and a disabled state', () => {
+    render(
+      <ButtonRefresh isDisabled label="Refresh metadata" onClick={vi.fn()} />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Refresh metadata' }),
+    ).toBeDisabled();
+  });
 });

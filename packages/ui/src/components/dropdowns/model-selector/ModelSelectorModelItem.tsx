@@ -11,6 +11,7 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { CommandItem } from '@ui/primitives/command';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { SelectionMark } from '@ui/primitives/selection-mark';
 import {
   Tooltip,
   TooltipContent,
@@ -106,17 +107,7 @@ const ModelSelectorModelItem = memo(function ModelSelectorModelItem({
           )}
         >
           {!isSingleSelect ? (
-            <span
-              aria-hidden
-              className={cn(
-                'flex size-3.5 shrink-0 items-center justify-center rounded-sm border transition-colors',
-                isSelected
-                  ? 'border-foreground bg-foreground text-background'
-                  : 'border-border bg-transparent',
-              )}
-            >
-              {isSelected ? <Check className="size-2.5 stroke-[3]" /> : null}
-            </span>
+            <SelectionMark isChecked={isSelected} size="sm" />
           ) : null}
 
           <ModelAvatar

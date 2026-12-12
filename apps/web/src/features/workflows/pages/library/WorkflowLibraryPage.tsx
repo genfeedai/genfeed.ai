@@ -10,7 +10,7 @@ import SelectionToolbar from '@ui/lists/selection-toolbar/SelectionToolbar';
 import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { Toggle } from '@ui/primitives/toggle';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import {
   CalendarClock,
   Copy,
@@ -323,24 +323,19 @@ export default function WorkflowLibraryPage() {
         </SelectionToolbar>
 
         {sections.length > 1 ? (
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {sections.map(({ id, title }) => {
-              const active = activeSection.id === id;
-              return (
-                <Toggle
-                  key={id}
-                  size="sm"
-                  className="shrink-0 rounded-lg bg-muted px-3 text-xs data-[state=on]:bg-foreground data-[state=on]:text-background"
-                  pressed={active}
-                  onPressedChange={() => {
-                    clearSelection();
-                    setSection(id);
-                  }}
-                >
-                  {title}
-                </Toggle>
-              );
-            })}
+          <div className="overflow-x-auto pb-1">
+            <SegmentedControl
+              ariaLabel={translate('library.sectionsLabel')}
+              onValueChange={(id) => {
+                clearSelection();
+                setSection(id);
+              }}
+              options={sections.map(({ id, title }) => ({
+                label: title,
+                value: id,
+              }))}
+              value={activeSection.id}
+            />
           </div>
         ) : null}
         <section
