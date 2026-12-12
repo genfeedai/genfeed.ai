@@ -253,25 +253,23 @@ test.describe('Tasks Edge States', () => {
     await assertNoErrorBoundaryFallback(authenticatedPage, taskRoute);
 
     expect(new URL(authenticatedPage.url()).pathname).toBe(taskRoute);
-    // The task title is the page's single level-one heading (Container
-    // chrome, screen-reader-only while the shell breadcrumb carries visible
-    // page identity) and the visible level-two heading of the task header.
-    await expect(
-      authenticatedPage.getByRole('heading', {
-        level: 1,
-        name: 'Expand task center coverage',
-      }),
-    ).toHaveCount(1);
+    // The title shows once, as the visible heading of the task.
     await expect(
       authenticatedPage.getByRole('heading', {
         level: 2,
         name: 'Expand task center coverage',
       }),
     ).toBeVisible();
+    // The whole conversation is shown, oldest first, with no "earlier" fold.
     await expect(
-      authenticatedPage.getByRole('button', {
-        name: /Show 1 earlier comment/i,
-      }),
+      authenticatedPage.getByText(
+        'Please add more route-level coverage before the next release.',
+      ),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText(
+        'Direct ID lookups now have explicit coverage in this pending spec.',
+      ),
     ).toBeVisible();
   });
 
@@ -282,7 +280,7 @@ test.describe('Tasks Edge States', () => {
       taskExists: false,
     });
 
-    // Org-scoped (#5397): the "Back to issues" link is built from
+    // Org-scoped (#5397): the "Back to tasks" link is built from
     // `useOrgUrl()`'s `href()`, which resolves the org (and brand, if any)
     // scope from the route itself; bare paths redirect to this canonical
     // scoped route (#5414).
@@ -292,12 +290,12 @@ test.describe('Tasks Edge States', () => {
     });
     // The route itself renders fine (200) — `taskExists: false` only 404s
     // the specific task fetch, which the component catches and renders as
-    // its own "Issue not found" fallback card, not a framework error page.
+    // its own "Task not found" fallback card, not a framework error page.
     await assertNoErrorBoundaryFallback(authenticatedPage, taskRoute);
 
-    await expect(authenticatedPage.getByText('Issue not found')).toBeVisible();
+    await expect(authenticatedPage.getByText('Task not found')).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('link', { name: 'Back to issues' }),
+      authenticatedPage.getByRole('link', { name: 'Back to tasks' }),
     ).toHaveAttribute('href', orgPath(APP_ROUTES.WORKSPACE.TASKS));
   });
 });

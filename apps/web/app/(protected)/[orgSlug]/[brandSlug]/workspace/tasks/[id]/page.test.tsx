@@ -19,7 +19,7 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 vi.mock(
-  '@app/(protected)/[orgSlug]/[brandSlug]/tasks/[id]/issue-detail',
+  '@app/(protected)/[orgSlug]/[brandSlug]/tasks/[id]/task-detail-page',
   () => ({
     default: ({
       issueId,
