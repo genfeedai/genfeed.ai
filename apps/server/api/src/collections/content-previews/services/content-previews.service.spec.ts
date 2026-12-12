@@ -211,6 +211,7 @@ describe('ContentPreviewsService', () => {
       'brand',
       'expiresAt',
       'handle',
+      'isInviteSent',
       'items',
     ]);
     // The invite page answers only under the prepared brand's own handle.
@@ -221,6 +222,18 @@ describe('ContentPreviewsService', () => {
     expect(JSON.stringify(document)).not.toMatch(
       /org_1|brand_1|operator_1|warmup_1|post_x|tokenHash|diagnostics|credit/i,
     );
+  });
+
+  it('says whether the invitation has been sent', async () => {
+    const { token } = await mint();
+    await expect(service.readPublic(token)).resolves.toMatchObject({
+      isInviteSent: true,
+    });
+
+    (fake.state.account as Row).status = 'PROVISIONED';
+    await expect(service.readPublic(token)).resolves.toMatchObject({
+      isInviteSent: false,
+    });
   });
 
   it('drops a pinned post that was soft-deleted', async () => {

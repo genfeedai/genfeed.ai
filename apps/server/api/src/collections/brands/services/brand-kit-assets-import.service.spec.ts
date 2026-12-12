@@ -6,6 +6,19 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const { probeImageMimeType } = vi.hoisted(() => ({
+  probeImageMimeType: vi.fn(),
+}));
+vi.mock(
+  '@api/collections/brands/utils/brand-kit-image-probe.util',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@api/collections/brands/utils/brand-kit-image-probe.util')
+    >()),
+    probeImageMimeType,
+  }),
+);
+
 const { privateKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
   privateKeyEncoding: { format: 'pem', type: 'pkcs1' },
@@ -92,6 +105,45 @@ describe('BrandKitAssetsService.importBrandKitAssets CDN fetch', () => {
 
     expect(uploadToS3.mock.calls[0][2].url).toBe(AVATAR);
   });
+  describe('candidates that name no image type', () => {
+    function importUntyped() {
+      return service.importBrandKitAssets(
+        'brand-1',
+        'org-1',
+        'user-1',
+        {
+          assets: [
+            {
+              candidateId: 'c1',
+              label: 'banner',
+              role: 'banner',
+              url: 'https://example.com/opengraph-image?v=1',
+            },
+          ],
+        } as never,
+        async () => ({ id: 'brand-1' }) as never,
+      );
+    }
+
+    it('imports an extensionless image typed from its response', async () => {
+      probeImageMimeType.mockResolvedValue('image/png');
+
+      const result = await importUntyped();
+
+      expect(result.status).toBe('accepted');
+      expect(assetCreate.mock.calls[0][0].data.mimeType).toBe('image/png');
+    });
+
+    it('still refuses one that is not a supported image', async () => {
+      probeImageMimeType.mockResolvedValue(undefined);
+
+      const result = await importUntyped();
+
+      expect(result.status).toBe('blocked');
+      expect(assetCreate).not.toHaveBeenCalled();
+    });
+  });
+
   describe('SVG logos', () => {
     async function importLogo(url: string, mimeType?: string) {
       return service.importBrandKitAssets(
