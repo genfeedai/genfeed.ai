@@ -6,6 +6,8 @@ import {
 } from '@api/events/event-image-generator.service';
 import { EventLibraryImportService } from '@api/events/event-library-import.service';
 import { findEventLookGeneration } from '@api/events/event-look-generation';
+import { readMetaConsent } from '@api/events/event-meta-consent';
+import { EventPurchaseQueueService } from '@api/events/event-purchase-queue.service';
 import {
   EVENT_READY_EMAIL_MAX_PHOTOS,
   type EventReadyEmailPhoto,
@@ -69,6 +71,7 @@ export class EventFulfilmentService {
     private readonly library: EventLibraryImportService,
     private readonly funnel: ServerFunnelCaptureService,
     private readonly loggerService: LoggerService,
+    private readonly purchases: EventPurchaseQueueService,
   ) {}
 
   /** `checkout.session.completed` with `metadata.type = 'event-pack'`. */
@@ -89,10 +92,24 @@ export class EventFulfilmentService {
       return;
     }
 
-    const isFirstPayment = await this.markPaid(session, orderId, checkoutId);
-    if (isFirstPayment) {
-      void this.captureFirstPayment(orderId);
-      if (!isFirstPayment.filmTier) this.advanceInBackground(orderId);
+    const paid = await this.markPaid(session, orderId, checkoutId);
+    if (!paid) return;
+    if (!paid.checkout.filmTier) this.advanceInBackground(orderId);
+    void this.captureFirstPayment(orderId);
+    if (!paid.firstPayment) return;
+    if (
+      paid.slug === 'christmas' &&
+      readMetaConsent(paid.checkout.metaConsent)
+    ) {
+      try {
+        await this.purchases.enqueue({
+          orderId,
+          checkoutId,
+          amountCents: session.amount_total ?? paid.checkout.amountCents,
+        });
+      } catch {
+        this.loggerService.warn('Event purchase enqueue failed', { orderId });
+      }
     }
   }
 
@@ -245,6 +262,14 @@ export class EventFulfilmentService {
       const checkout = await tx.eventOrderCheckout.findUniqueOrThrow({
         where: { id: checkoutId },
       });
+      // Different checkouts (such as film add-ons) can share an order.
+      // tenant-scope-ignore: anonymous event order identified by the claimed checkout.
+      // sql-risk-audit: ignore bulk-write-tenant-review -- Atomically claim the first payment on one anonymous order.
+      const first = await tx.eventOrder.updateMany({
+        where: { id: orderId, paidAt: null },
+        data: { paidAt: now },
+      });
+      const firstPayment = first.count === 1;
       // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
       const order = await tx.eventOrder.findUniqueOrThrow({
         where: { id: orderId },
@@ -275,7 +300,6 @@ export class EventFulfilmentService {
           where: { id: orderId },
           data: {
             amountCents: { increment: checkout.amountCents },
-            paidAt: order.paidAt ?? now,
             status: 'generating',
             expiresAt: new Date(now.getTime() + config.linkTtlDays * DAY_MS),
             deliveryEmailSentAt: null,
@@ -284,12 +308,12 @@ export class EventFulfilmentService {
                 tier: checkout.filmTier,
                 addons: { push: checkout.filmAddons },
                 reminderAt: null,
-                ...(!order.paidAt ? { phase: 'script', nextRunAt: now } : {}),
+                ...(firstPayment ? { phase: 'script', nextRunAt: now } : {}),
               },
             },
           },
         });
-        return checkout;
+        return { checkout, firstPayment, slug: order.slug };
       }
       const added = checkout.lookKeys.filter(
         (key) => !order.lookKeys.includes(key),
@@ -302,7 +326,6 @@ export class EventFulfilmentService {
           deliveryEmailSentAt: null,
           expiresAt: new Date(now.getTime() + config.linkTtlDays * DAY_MS),
           lookKeys: [...order.lookKeys, ...added],
-          paidAt: order.paidAt ?? now,
           status: 'generating',
         },
         where: { id: orderId },
@@ -330,7 +353,7 @@ export class EventFulfilmentService {
         ),
         skipDuplicates: true,
       });
-      return checkout;
+      return { checkout, firstPayment, slug: order.slug };
     });
   }
 

@@ -45,6 +45,7 @@ describe('Christmas events API client', () => {
       email: 'a@b.co',
       locale: 'fr',
       lookKeys: ['christmas-card'],
+      photos: 3,
       slug: 'christmas',
       uploadId: 'up-1',
     });
@@ -52,11 +53,13 @@ describe('Christmas events API client', () => {
     expect(result.url).toBe('https://checkout.example/s');
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toMatch(/\/public\/events\/christmas\/checkout$/);
+    expect(init.credentials).toBe('include');
     expect(JSON.parse(String(init.body))).toEqual({
       attribution: { utmSource: 'meta' },
       email: 'a@b.co',
       locale: 'fr',
       lookKeys: ['christmas-card'],
+      photos: 3,
       uploadId: 'up-1',
     });
   });

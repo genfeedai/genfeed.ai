@@ -91,7 +91,11 @@ function eventsUrl(path: string): string {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(eventsUrl(path), init);
+  // Photo and film checkout share the consent cookie across site and API origins.
+  const response = await fetch(
+    eventsUrl(path),
+    path.endsWith('/checkout') ? { ...init, credentials: 'include' } : init,
+  );
   if (!response.ok) {
     throw new EventApiError(response.status, `Events API ${response.status}`);
   }

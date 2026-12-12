@@ -14,6 +14,7 @@ import {
 } from '@api/events/event-checkout.service';
 import { EventClaimService } from '@api/events/event-claim.service';
 import { EventFilmsService } from '@api/events/event-films.service';
+import { checkoutMetaConsent } from '@api/events/event-meta-consent';
 import { EventOrdersService } from '@api/events/event-orders.service';
 import { EventTurnstileService } from '@api/events/event-turnstile.service';
 import { EVENT_UPLOAD_MAX_BYTES } from '@api/events/event-upload-image.util';
@@ -32,13 +33,23 @@ import {
   Ip,
   Param,
   Post,
+  Req,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { Request } from 'express';
 import { memoryStorage } from 'multer';
 
 const PRIVATE_NO_STORE = 'private, no-store';
+
+function purchaseConsent(request: Request) {
+  return checkoutMetaConsent(
+    request.cookies,
+    request.ip ?? '',
+    request.headers['user-agent'],
+  );
+}
 
 /**
  * Public routes of the event pages (genfeed.ai/christmas): upload a photo,
@@ -82,8 +93,12 @@ export class PublicEventsController {
   @SkipRoles()
   @Header('Cache-Control', PRIVATE_NO_STORE)
   @RateLimit({ limit: 15, scope: 'ip', windowMs: 600_000 })
-  filmCheckout(@Param('token') token: string, @Body() dto: FilmCheckoutDto) {
-    return this.checkout.filmCheckout(token, dto);
+  filmCheckout(
+    @Param('token') token: string,
+    @Body() dto: FilmCheckoutDto,
+    @Req() request: Request,
+  ) {
+    return this.checkout.filmCheckout(token, dto, purchaseConsent(request));
   }
 
   @Post('films/:token/approve')
@@ -209,8 +224,9 @@ export class PublicEventsController {
   createCheckout(
     @Param('slug') slug: string,
     @Body() dto: CreateEventCheckoutDto,
+    @Req() request: Request,
   ) {
-    return this.checkout.createCheckout(slug, dto);
+    return this.checkout.createCheckout(slug, dto, purchaseConsent(request));
   }
 
   /** The page's public config: looks, prices, link lifetime. No prompts or models. */
