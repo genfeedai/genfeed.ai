@@ -129,4 +129,97 @@ describe('usePostDetail', () => {
 
     expect(mockFindOne).toHaveBeenCalledTimes(2);
   });
+
+  it.each(['manual save', 'leave early', 'save failure'])(
+    'preserves the latest edit after %s',
+    async (mode) => {
+      let persisted = post.description;
+      const writes: string[] = [];
+      const patch = async (_id: string, fields: { description: string }) => {
+        writes.push(fields.description);
+        if (mode === 'save failure' && writes.length === 1)
+          throw new Error('offline');
+        persisted = fields.description;
+        return { ...post, ...fields };
+      };
+      mockGetPostsService.mockResolvedValue({ findOne: mockFindOne, patch });
+      const { result, unmount } = renderHook(
+        () => usePostDetail({ postId: post.id, scope: PageScope.PUBLISHING }),
+        { wrapper: queryClientWrapper() },
+      );
+      await waitFor(() =>
+        expect(result.current.descriptionDraft).toBe(post.description),
+      );
+      vi.useFakeTimers();
+      try {
+        act(() => result.current.setDescriptionDraft('final edit'));
+        if (mode === 'manual save')
+          await act(async () => {
+            await result.current.handleContentSave();
+          });
+        if (mode === 'leave early') unmount();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(20000);
+        });
+        expect(writes).toEqual(
+          mode === 'save failure'
+            ? ['final edit', 'final edit']
+            : ['final edit'],
+        );
+        expect(persisted).toBe('final edit');
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it.each(['autosave', 'publish', 'offline'])(
+    'protects a late thread reply during %s',
+    async (mode) => {
+      const child = createPostFixture({ id: 'reply', description: 'Original' });
+      const thread = { ...post, children: [child] };
+      const stored = { ...child };
+      let published: string | undefined;
+      mockGetPostsService.mockResolvedValue({
+        findOne: async () => thread,
+        patch: async (id: string, fields: Partial<IPost>) => {
+          if (mode === 'offline') throw new Error('offline');
+          if (id === child.id) Object.assign(stored, fields);
+          return stored;
+        },
+        ensureFromPost: async () => ({ id: 'group' }),
+        publishTargetNow: async () => {
+          published = stored.description;
+        },
+      });
+      const { result, unmount } = renderHook(
+        () => usePostDetail({ postId: post.id, scope: PageScope.PUBLISHING }),
+        { wrapper: queryClientWrapper() },
+      );
+      await waitFor(() =>
+        expect(result.current.childDescriptions.get(child.id)).toBe('Original'),
+      );
+      vi.useFakeTimers();
+      try {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(4000);
+        });
+        act(() => result.current.setChildDescription(child.id, 'Corrected'));
+        if (mode === 'autosave') {
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(10000);
+          });
+          expect(stored.description).toBe('Corrected');
+        } else {
+          await act(async () => {
+            await result.current.handlePublishNow();
+          });
+          expect(published).toBe(mode === 'offline' ? undefined : 'Corrected');
+        }
+      } finally {
+        unmount();
+        vi.useRealTimers();
+      }
+    },
+  );
 });

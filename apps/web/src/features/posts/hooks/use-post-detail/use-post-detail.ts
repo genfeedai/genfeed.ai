@@ -178,8 +178,11 @@ export function usePostDetail({
     postId,
     scope,
     setPost: state.setPost,
-    updateDescriptionRefs: state.updateDescriptionRefs,
-    updateLabelRefs: state.updateLabelRefs,
+    onSaved: state.invalidateCalendar,
+    onSaveError: () =>
+      state.notificationsService.error(
+        'Could not save your edits. Use Save to retry.',
+      ),
   });
 
   // 3. Thread operations (add, reorder, drag, grok, first comment, expand)
@@ -201,22 +204,19 @@ export function usePostDetail({
     setIsTogglingGrok: state.setIsTogglingGrok,
     setPost: state.setPost,
     sortedChildren: state.sortedChildren,
-    updateDescriptionRefs: state.updateDescriptionRefs,
-    updateLabelRefs: state.updateLabelRefs,
+    updateDescriptionRefs: drafts.updateDescriptionRefs,
+    updateLabelRefs: drafts.updateLabelRefs,
   });
 
   // 4. CRUD actions (save, delete, enhance)
   const actions = usePostDetailActions({
     autoSaveRefs: drafts.autoSaveRefs,
-    descriptionDraft: drafts.descriptionDraft,
+    flushDrafts: drafts.flushDrafts,
     fetchPost: state.fetchPost,
     getPostsService: state.getPostsService,
     getReleaseGroupsService: state.getReleaseGroupsService,
     isContentDirty: drafts.isContentDirty,
-    isDescriptionDirty: drafts.isDescriptionDirty,
-    isLabelDirty: drafts.isLabelDirty,
     isScheduleDirty: drafts.isScheduleDirty,
-    labelDraft: drafts.labelDraft,
     notificationsService: state.notificationsService,
     post: state.post,
     router: state.router,

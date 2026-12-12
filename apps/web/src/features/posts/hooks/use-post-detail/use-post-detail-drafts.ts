@@ -6,7 +6,7 @@ import type { PostsService } from '@genfeedai/services/content/posts.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { isServiceOperationError } from '@genfeedai/services/core/operation-error';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export interface UsePostDetailDraftsOptions {
   postId: string;
@@ -15,8 +15,8 @@ export interface UsePostDetailDraftsOptions {
   setPost: React.Dispatch<React.SetStateAction<IPost | null>>;
   getPostsService: () => Promise<PostsService>;
   handleUpdateChild: (childId: string, updates: Partial<IPost>) => void;
-  updateDescriptionRefs: (refPostId: string, description: string) => void;
-  updateLabelRefs: (refPostId: string, label: string) => void;
+  onSaveError?: () => void;
+  onSaved?: () => void;
 }
 
 export interface UsePostDetailDraftsReturn {
@@ -45,6 +45,9 @@ export interface UsePostDetailDraftsReturn {
     lastSavedLabels: React.RefObject<Map<string, string>>;
     timeouts: React.RefObject<Map<string, NodeJS.Timeout>>;
   };
+  flushDrafts: () => Promise<boolean>;
+  updateDescriptionRefs: (id: string, value: string) => void;
+  updateLabelRefs: (id: string, value: string) => void;
   performAutoSaveForPost: (postId: string) => Promise<void>;
 }
 
@@ -62,11 +65,11 @@ export function usePostDetailDrafts({
   setPost,
   getPostsService,
   handleUpdateChild,
-  updateDescriptionRefs,
-  updateLabelRefs,
+  onSaveError,
+  onSaved,
 }: UsePostDetailDraftsOptions): UsePostDetailDraftsReturn {
-  const [labelDraft, setLabelDraft] = useState('');
-  const [descriptionDraft, setDescriptionDraft] = useState('');
+  const [labelDraft, setLabelState] = useState('');
+  const [descriptionDraft, setDescriptionState] = useState('');
   const [childDescriptions, setChildDescriptions] = useState<
     Map<string, string>
   >(new Map());
@@ -88,20 +91,57 @@ export function usePostDetailDrafts({
     if (post) setSelectedIngredients(post.ingredients || []);
   });
 
-  // Auto-save refs
-  const autoSaveTimeoutsRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
-  const lastSavedDescriptionsRef = useRef<Map<string, string>>(new Map());
-  const currentDescriptionsRef = useRef<Map<string, string>>(new Map());
-  const lastSavedLabelsRef = useRef<Map<string, string>>(new Map());
-  const currentLabelsRef = useRef<Map<string, string>>(new Map());
-  const lastPostIdRef = useRef<string | null>(null);
+  // The outgoing editor owns its pending writes even after the next post opens.
+  const session = useMemo(
+    () => ({
+      postId,
+      active: false,
+      initialized: false,
+      pending: new Map<string, Promise<boolean>>(),
+      refs: {
+        timeouts: { current: new Map<string, NodeJS.Timeout>() },
+        lastSavedDescriptions: { current: new Map<string, string>() },
+        currentDescriptions: { current: new Map<string, string>() },
+        lastSavedLabels: { current: new Map<string, string>() },
+        currentLabels: { current: new Map<string, string>() },
+      },
+    }),
+    [postId],
+  );
+
+  const errorHandler = useRef(onSaveError);
+  errorHandler.current = onSaveError;
+  const updateDescriptionRefs = useCallback(
+    (id: string, value: string) => {
+      session.refs.currentDescriptions.current.set(id, value);
+      session.refs.lastSavedDescriptions.current.set(id, value);
+    },
+    [session],
+  );
+  const updateLabelRefs = useCallback(
+    (id: string, value: string) => {
+      session.refs.currentLabels.current.set(id, value);
+      session.refs.lastSavedLabels.current.set(id, value);
+    },
+    [session],
+  );
 
   // Dirty flags
   const isDescriptionDirty = post
-    ? descriptionDraft.trim() !== post.description
+    ? descriptionDraft !==
+      (session.refs.lastSavedDescriptions.current.get(post.id) ??
+        post.description ??
+        '')
     : false;
 
-  const isLabelDirty = post ? labelDraft.trim() !== (post.label || '') : false;
+  const isLabelDirty = post
+    ? labelDraft.trim() !==
+      (
+        session.refs.lastSavedLabels.current.get(post.id) ??
+        post.label ??
+        ''
+      ).trim()
+    : false;
 
   const isContentDirty = isDescriptionDirty || isLabelDirty;
 
@@ -116,8 +156,7 @@ export function usePostDetailDrafts({
       return;
     }
 
-    const isNewPost = lastPostIdRef.current !== post.id;
-    if (!isNewPost) {
+    if (session.initialized || post.id !== session.postId) {
       return;
     }
 
@@ -125,25 +164,21 @@ export function usePostDetailDrafts({
     const allPostsToInit = [post, ...children];
 
     allPostsToInit.forEach((p) => {
-      currentDescriptionsRef.current.set(p.id, p.description ?? '');
-      lastSavedDescriptionsRef.current.set(p.id, p.description ?? '');
-      currentLabelsRef.current.set(p.id, p.label ?? '');
-      lastSavedLabelsRef.current.set(p.id, p.label ?? '');
       updateDescriptionRefs(p.id, p.description ?? '');
       updateLabelRefs(p.id, p.label ?? '');
     });
 
-    lastPostIdRef.current = post.id;
+    session.initialized = true;
 
-    setDescriptionDraft(post.description ?? '');
-    setLabelDraft(post.label ?? '');
+    setDescriptionState(post.description ?? '');
+    setLabelState(post.label ?? '');
 
     const childDescriptionsMap = new Map<string, string>();
     children.forEach((child) => {
       childDescriptionsMap.set(child.id, child.description ?? '');
     });
     setChildDescriptions(childDescriptionsMap);
-  }, [post?.id, updateDescriptionRefs, updateLabelRefs, post]);
+  }, [session, updateDescriptionRefs, updateLabelRefs, post]);
 
   // The page reads the saved text once, when a post opens (the effect above).
   // From then on the drafts are the truth: a save response or a refetch never
@@ -152,18 +187,34 @@ export function usePostDetailDrafts({
   // loses its draft.
   // use-effect-audit: ignore seeds the draft of a thread post that was added and drops removed ones
   useEffect(() => {
-    if (!post || lastPostIdRef.current !== post.id) {
+    if (!post || session.postId !== post.id) {
       return;
     }
 
     const children = post.children || [];
 
+    const ids = new Set([post.id, ...children.map((child) => child.id)]);
+    for (const id of session.refs.currentDescriptions.current.keys()) {
+      if (ids.has(id)) continue;
+      clearTimeout(session.refs.timeouts.current.get(id));
+      session.refs.timeouts.current.delete(id);
+      session.refs.currentDescriptions.current.delete(id);
+      session.refs.lastSavedDescriptions.current.delete(id);
+      session.refs.currentLabels.current.delete(id);
+      session.refs.lastSavedLabels.current.delete(id);
+    }
     for (const child of children) {
-      if (currentDescriptionsRef.current.has(child.id)) continue;
-      currentDescriptionsRef.current.set(child.id, child.description ?? '');
-      lastSavedDescriptionsRef.current.set(child.id, child.description ?? '');
-      currentLabelsRef.current.set(child.id, child.label ?? '');
-      lastSavedLabelsRef.current.set(child.id, child.label ?? '');
+      if (session.refs.lastSavedDescriptions.current.has(child.id)) continue;
+      session.refs.currentDescriptions.current.set(
+        child.id,
+        child.description ?? '',
+      );
+      session.refs.lastSavedDescriptions.current.set(
+        child.id,
+        child.description ?? '',
+      );
+      session.refs.currentLabels.current.set(child.id, child.label ?? '');
+      session.refs.lastSavedLabels.current.set(child.id, child.label ?? '');
     }
 
     setChildDescriptions((prev) => {
@@ -187,30 +238,35 @@ export function usePostDetailDrafts({
 
       return hasChanges ? updated : prev;
     });
-  }, [post]);
+  }, [post, session]);
 
-  const performAutoSaveForPost = useCallback(
-    async (postIdToSave: string) => {
-      if (!postIdToSave) {
-        return;
-      }
+  const dirty = useCallback(
+    (id: string) =>
+      (session.refs.currentDescriptions.current.get(id) ?? '') !==
+        (session.refs.lastSavedDescriptions.current.get(id) ?? '') ||
+      (session.refs.currentLabels.current.get(id) ?? '').trim() !==
+        (session.refs.lastSavedLabels.current.get(id) ?? '').trim(),
+    [session],
+  );
 
+  const write = useCallback(
+    async (postIdToSave: string): Promise<boolean> => {
       const currentDescription =
-        currentDescriptionsRef.current.get(postIdToSave) || '';
+        session.refs.currentDescriptions.current.get(postIdToSave) || '';
       const currentLabel = (
-        currentLabelsRef.current.get(postIdToSave) || ''
+        session.refs.currentLabels.current.get(postIdToSave) || ''
       ).trim();
       const lastSavedDescription =
-        lastSavedDescriptionsRef.current.get(postIdToSave) || '';
+        session.refs.lastSavedDescriptions.current.get(postIdToSave) || '';
       const lastSavedLabel = (
-        lastSavedLabelsRef.current.get(postIdToSave) || ''
+        session.refs.lastSavedLabels.current.get(postIdToSave) || ''
       ).trim();
 
       const descriptionChanged = currentDescription !== lastSavedDescription;
       const labelChanged = currentLabel !== lastSavedLabel;
 
       if (!descriptionChanged && !labelChanged) {
-        return;
+        return true;
       }
 
       try {
@@ -226,20 +282,23 @@ export function usePostDetailDrafts({
 
         const updatedPost = await service.patch(postIdToSave, updates);
 
+        onSaved?.();
+        if (!session.refs.currentDescriptions.current.has(postIdToSave))
+          return true;
         // The draft keeps whatever was typed while the request was in flight.
         // What was sent is now the saved value; the server's own copy (it may
         // trim or normalise) never goes back into the draft.
         if (updates.description !== undefined) {
-          lastSavedDescriptionsRef.current.set(
+          session.refs.lastSavedDescriptions.current.set(
             postIdToSave,
             updates.description,
           );
         }
         if (updates.label !== undefined) {
-          lastSavedLabelsRef.current.set(postIdToSave, updates.label);
+          session.refs.lastSavedLabels.current.set(postIdToSave, updates.label);
         }
 
-        if (postIdToSave === post?.id) {
+        if (postIdToSave === session.postId) {
           setPost((prevPost) => ({
             ...updatedPost,
             children: updatedPost.children ?? prevPost?.children ?? [],
@@ -251,99 +310,160 @@ export function usePostDetailDrafts({
             label: updatedPost.label,
           });
         }
+        return true;
       } catch (err) {
         // The post was deleted (here, in another tab, or by the agent) after
         // the edit and before the timer fired. There is nothing left to save,
         // so settle the drafts as saved and stay quiet: Sentry is for failures.
         if (isServiceOperationError(err) && err.status === 404) {
-          const pendingTimeout = autoSaveTimeoutsRef.current.get(postIdToSave);
+          const pendingTimeout =
+            session.refs.timeouts.current.get(postIdToSave);
           if (pendingTimeout) {
             clearTimeout(pendingTimeout);
-            autoSaveTimeoutsRef.current.delete(postIdToSave);
+            session.refs.timeouts.current.delete(postIdToSave);
           }
-          lastSavedDescriptionsRef.current.set(
+          session.refs.lastSavedDescriptions.current.set(
             postIdToSave,
             currentDescription,
           );
-          lastSavedLabelsRef.current.set(postIdToSave, currentLabel);
+          session.refs.lastSavedLabels.current.set(postIdToSave, currentLabel);
           logger.info(`Auto-save skipped, post ${postIdToSave} is gone`);
-          return;
+          return false;
         }
         logger.error('Auto-save failed', err);
+        errorHandler.current?.();
+        return false;
       }
     },
-    [post, getPostsService, handleUpdateChild, setPost],
+    [session, getPostsService, handleUpdateChild, setPost, onSaved],
   );
 
-  // Auto-save effect for parent post (only in Publishing scope)
-  // use-effect-audit: ignore timer outside React
-  useEffect(() => {
-    if (!postId || !post || scope !== PageScope.PUBLISHING) {
-      return;
-    }
-
-    currentDescriptionsRef.current.set(post.id, descriptionDraft);
-    currentLabelsRef.current.set(post.id, labelDraft);
-
-    const currentDescription =
-      currentDescriptionsRef.current.get(post.id) || '';
-    const lastSavedDescription =
-      lastSavedDescriptionsRef.current.get(post.id) || '';
-    const currentLabel = (currentLabelsRef.current.get(post.id) || '').trim();
-    const lastSavedLabel = (
-      lastSavedLabelsRef.current.get(post.id) || ''
-    ).trim();
-
-    const descriptionChanged = currentDescription !== lastSavedDescription;
-    const labelChanged = currentLabel !== lastSavedLabel;
-
-    if (!descriptionChanged && !labelChanged) {
-      return;
-    }
-
-    const existingTimeout = autoSaveTimeoutsRef.current.get(post.id);
-    if (existingTimeout) {
-      clearTimeout(existingTimeout);
-    }
-
-    const timeout = setTimeout(() => {
-      performAutoSaveForPost(post.id);
-    }, 5_000);
-
-    autoSaveTimeoutsRef.current.set(post.id, timeout);
-
-    return () => {
-      const timeoutToClear = autoSaveTimeoutsRef.current.get(post.id);
-      if (timeoutToClear) {
-        clearTimeout(timeoutToClear);
-        autoSaveTimeoutsRef.current.delete(post.id);
+  // One writer per post. Only acknowledge the text that actually reached the server.
+  const save = useCallback(
+    async function save(id: string): Promise<boolean> {
+      clearTimeout(session.refs.timeouts.current.get(id));
+      session.refs.timeouts.current.delete(id);
+      const active = session.pending.get(id);
+      if (active) {
+        if (!(await active)) return false;
+        if (!dirty(id)) return true;
+        return save(id);
       }
-    };
-  }, [
-    descriptionDraft,
-    labelDraft,
-    postId,
-    post?.id,
-    performAutoSaveForPost,
-    scope,
-    post,
-  ]);
+      if (!dirty(id)) return true;
+      const request = write(id);
+      session.pending.set(id, request);
+      try {
+        return await request;
+      } finally {
+        session.pending.delete(id);
+      }
+    },
+    [session, dirty, write],
+  );
 
-  // Child description setter
-  const setChildDescription = useCallback((childId: string, value: string) => {
-    currentDescriptionsRef.current.set(childId, value);
-    setChildDescriptions((prev) => new Map(prev).set(childId, value));
-  }, []);
+  const performAutoSaveForPost = useCallback(
+    async (id: string) => {
+      if (!id) return;
+      if (
+        !(await save(id)) &&
+        session.active &&
+        dirty(id) &&
+        !session.refs.timeouts.current.has(id)
+      ) {
+        // Retry once. Further failures stay visibly unsaved until the next edit or Save.
+        session.refs.timeouts.current.set(
+          id,
+          setTimeout(() => {
+            void save(id);
+          }, 5000),
+        );
+      }
+    },
+    [session, save, dirty],
+  );
+
+  const schedule = useCallback(
+    (id: string, delay: number) => {
+      if (scope !== PageScope.PUBLISHING) return;
+      clearTimeout(session.refs.timeouts.current.get(id));
+      session.refs.timeouts.current.set(
+        id,
+        setTimeout(() => {
+          void performAutoSaveForPost(id);
+        }, delay),
+      );
+    },
+    [session, scope, performAutoSaveForPost],
+  );
+
+  const setDescriptionDraft = useCallback(
+    (value: string) => {
+      setDescriptionState(value);
+      session.refs.currentDescriptions.current.set(postId, value);
+      schedule(postId, 5000);
+    },
+    [session, postId, schedule],
+  );
+  const setLabelDraft = useCallback(
+    (value: string) => {
+      setLabelState(value);
+      session.refs.currentLabels.current.set(postId, value);
+      schedule(postId, 5000);
+    },
+    [session, postId, schedule],
+  );
+  const setChildDescription = useCallback(
+    (id: string, value: string) => {
+      session.refs.currentDescriptions.current.set(id, value);
+      setChildDescriptions((prev) => new Map(prev).set(id, value));
+      schedule(id, 3000);
+    },
+    [session, schedule],
+  );
+
+  const hasChanges = useCallback(
+    (id: string) => session.pending.has(id) || dirty(id),
+    [session, dirty],
+  );
+  const flushDrafts = useCallback(async () => {
+    if (scope !== PageScope.PUBLISHING) return true;
+    if (!session.active) return false;
+    const ids = [postId, ...(post?.children ?? []).map((child) => child.id)];
+    while (ids.some(hasChanges)) {
+      const results = await Promise.all(ids.filter(hasChanges).map(save));
+      if (results.includes(false) || !session.active) return false;
+    }
+    return true;
+  }, [session, post, postId, scope, save, hasChanges]);
+
+  // Keep the last session's callbacks until cleanup has drained its pending edits.
+  // use-effect-audit: ignore subscribes to browser events
+  useEffect(() => {
+    if (scope !== PageScope.PUBLISHING) return;
+    session.active = true;
+    const timers = session.refs.timeouts.current;
+    const ids = session.refs.currentDescriptions.current;
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (!Array.from(ids.keys()).some(hasChanges)) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => {
+      session.active = false;
+      window.removeEventListener('beforeunload', beforeUnload);
+      for (const timeout of timers.values()) clearTimeout(timeout);
+      timers.clear();
+      for (const id of ids.keys()) if (hasChanges(id)) void save(id);
+    };
+  }, [session, scope, hasChanges, save]);
 
   return {
-    autoSaveRefs: {
-      currentDescriptions: currentDescriptionsRef,
-      currentLabels: currentLabelsRef,
-      lastSavedDescriptions: lastSavedDescriptionsRef,
-      lastSavedLabels: lastSavedLabelsRef,
-      timeouts: autoSaveTimeoutsRef,
-    },
+    autoSaveRefs: session.refs,
     childDescriptions,
+    flushDrafts,
+    updateDescriptionRefs,
+    updateLabelRefs,
     descriptionDraft,
     isContentDirty,
     isDescriptionDirty,
