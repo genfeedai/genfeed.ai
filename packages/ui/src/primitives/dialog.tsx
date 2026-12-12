@@ -179,8 +179,7 @@ function DialogContent({
             onClick={inline.close}
             type="button"
           >
-            <X className="size-4" />
-            <span className="sr-only">Close</span>
+            <CloseButtonLabel />
           </button>
         ) : null}
       </InlineDialogContent>
@@ -198,6 +197,16 @@ function DialogContent({
     >
       {children}
     </ModalDialogContent>
+  );
+}
+
+/** The icon and screen-reader name both close buttons show. */
+function CloseButtonLabel() {
+  return (
+    <>
+      <X className="size-4" />
+      <span className="sr-only">Close</span>
+    </>
   );
 }
 
@@ -249,8 +258,7 @@ function ModalDialogContent({
             <DialogPrimitive.Close
               className={cn(CLOSE_BUTTON_CLASS_NAME, 'right-4 top-4')}
             >
-              <X className="size-4" />
-              <span className="sr-only">Close</span>
+              <CloseButtonLabel />
             </DialogPrimitive.Close>
           ) : null}
         </DialogPrimitive.Content>
