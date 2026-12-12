@@ -43,7 +43,7 @@ import {
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import DateText from '@ui/time/DateText';
-import { ArrowRight, Check, RefreshCw } from 'lucide-react';
+import { ArrowRight, Check, RefreshCw, TriangleAlert } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';

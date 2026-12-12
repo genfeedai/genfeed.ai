@@ -796,6 +796,7 @@ describe('OperationalHomeContent', () => {
     mocks.brandState.credentials = [
       {
         id: 'cred_lapsed',
+        brandId: 'brand_1',
         platform: CredentialPlatform.TWITTER,
         externalName: 'Lapsed Account',
         externalId: 'profile_2',
