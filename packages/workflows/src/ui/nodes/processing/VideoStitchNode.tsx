@@ -1,6 +1,13 @@
 'use client';
 
-import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+  ComponentSize,
+} from '@genfeedai/contracts';
 import type {
   AudioCodec,
   TransitionType,
@@ -19,6 +26,7 @@ import {
 } from '@genfeedai/ui/primitives/select';
 import { Slider } from '@genfeedai/ui/primitives/slider';
 import Spinner from '@genfeedai/ui/primitives/spinner';
+import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import type { NodeProps } from '@xyflow/react';
@@ -104,7 +112,11 @@ function VideoStitchNodeComponent(props: NodeProps) {
   return (
     <BaseNode {...props}>
       <div className="space-y-3">
-        <div className="p-2 bg-background rounded border border-border">
+        <Card
+          gap={CardGap.NONE}
+          padding={CardPadding.SM}
+          variant={CardVariant.INSET}
+        >
           <div className="text-xs text-muted-foreground">
             Input Videos: {inputVideos.length}
           </div>
@@ -120,7 +132,7 @@ function VideoStitchNodeComponent(props: NodeProps) {
               ))}
             </div>
           )}
-        </div>
+        </Card>
 
         <div>
           <Label

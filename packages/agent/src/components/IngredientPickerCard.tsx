@@ -2,8 +2,15 @@ import type {
   AgentIngredientItem,
   AgentUiActionOf,
 } from '@genfeedai/agent/models/agent-chat.model';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import type { LibraryGridItem } from '@genfeedai/props/ui/content/library-picker.props';
+import Card from '@ui/card/Card';
 import LibraryGrid from '@ui/content/library-picker/LibraryGrid';
 import { Button } from '@ui/primitives/button';
 import { Check, Image } from 'lucide-react';
@@ -63,7 +70,13 @@ export function IngredientPickerCard({
 
   if (confirmed && selectedIngredient) {
     return (
-      <div className="mt-2 flex items-center justify-between border border-border bg-background px-3 py-2.5">
+      <Card
+        bodyClassName="flex-row items-center justify-between"
+        className="mt-2"
+        gap={CardGap.NONE}
+        padding={CardPadding.SM}
+        variant={CardVariant.BORDERED}
+      >
         <div className="flex items-center gap-2">
           <Check className="size-4 text-primary" />
           <span className="text-sm text-foreground">
@@ -80,7 +93,7 @@ export function IngredientPickerCard({
         >
           Change
         </Button>
-      </div>
+      </Card>
     );
   }
 

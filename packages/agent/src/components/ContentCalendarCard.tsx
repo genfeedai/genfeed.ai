@@ -1,5 +1,11 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardVariant,
+} from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
 import { Calendar, Plus } from 'lucide-react';
@@ -26,7 +32,7 @@ export function ContentCalendarCard({
   const days = action.calendarDays ?? [];
 
   return (
-    <div className="my-2 border border-border bg-background p-4">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="mb-3 flex items-center gap-2">
         <Calendar className="size-5 text-muted-foreground" />
         <h3 className="text-sm font-semibold">
@@ -92,6 +98,6 @@ export function ContentCalendarCard({
           })}
         </div>
       )}
-    </div>
+    </Card>
   );
 }

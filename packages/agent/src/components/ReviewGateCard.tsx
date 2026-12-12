@@ -1,7 +1,13 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardVariant,
+} from '@genfeedai/contracts';
 import type { ReviewInboxDecision } from '@genfeedai/contracts/interfaces';
+import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
@@ -113,7 +119,7 @@ export function ReviewGateCard({
   }
 
   return (
-    <div className="border border-border bg-background p-4 my-2">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <ClipboardList className="size-5 text-muted-foreground" />
@@ -219,6 +225,6 @@ export function ReviewGateCard({
           </Button>
         </div>
       )}
-    </div>
+    </Card>
   );
 }

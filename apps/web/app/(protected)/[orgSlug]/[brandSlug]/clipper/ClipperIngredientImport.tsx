@@ -9,6 +9,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { logger } from '@services/core/logger.service';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -120,21 +121,21 @@ export default function ClipperIngredientImport({
     const backLabel = t('backToLibrary');
 
     return (
-      <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-6 py-24 text-center">
-        <h1 className="text-lg font-semibold text-foreground">
-          {t('projectNotStarted')}
-        </h1>
-        <p className="text-sm text-muted-foreground" role="alert">
-          {refusal}
-        </p>
-        <Button
-          asChild
-          size={ButtonSize.SM}
-          variant={ButtonVariant.SECONDARY}
-          label={backLabel}
-        >
-          <Link href={backHref}>{backLabel}</Link>
-        </Button>
+      <div className="flex h-screen items-center justify-center px-6">
+        <EmptyState
+          actions={
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+              label={backLabel}
+            >
+              <Link href={backHref}>{backLabel}</Link>
+            </Button>
+          }
+          description={refusal}
+          title={t('projectNotStarted')}
+        />
       </div>
     );
   }

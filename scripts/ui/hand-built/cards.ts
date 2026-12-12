@@ -2,13 +2,18 @@
  * Cards and panels: blocks hand-built card surfaces, restyles of the shared
  * `Card`, and hand-built stat tiles.
  *
- * Four rules:
+ * Three rules:
  *
  *  - `hand-built-card`: a raw `div`/`section`/`article`/`aside`/`li`/`p` or a
- *    `Link`/`a` tile whose classes combine a card surface (bg-card, bg-muted,
- *    bg-tertiary, bg-background …, or a full `border` with no fill), a rounded
- *    corner and panel padding. Use `@ui/card/Card` (`variant`, `padding`,
- *    `gap`, `as`), `EmptyState` or `Alert`.
+ *    `Link`/`a` tile with panel padding (p-2 and up, or px with py-2 and up)
+ *    and a panel edge: a rounded corner (bare `rounded` included) on a card
+ *    fill (bg-card, bg-muted, bg-tertiary, bg-background, bg-secondary,
+ *    bg-popover …) or a full `border`, or a square box with both a fill and a
+ *    full border. Controls (onClick, or an interactive role such as option or
+ *    tab) and floating layers (absolute, fixed, sticky, shadow-md and up) are
+ *    exempt; a surface role (status, alert, region) is still a panel. Use
+ *    `@ui/card/Card` (`variant`, `padding`, `gap`, `as`, `tone`), `EmptyState`
+ *    or `Alert`.
  *  - `card-restyle`: a `<Card>` whose `className` or `bodyClassName` rewrites
  *    padding, background, border, radius, shadow or typography. Layout classes
  *    (width, height, flex, margin, position, overflow) stay allowed. A look
@@ -18,17 +23,13 @@
  *    `Text`). Use `@ui/card/metric-card/MetricCard`, which renders the value
  *    first and the label under it (`appearance="inset"` inside a card).
  *    Marketing and mobile apps own their own display type and are skipped.
- *  - `colorless-border`: a border width class (`border`, `border-t`,
- *    `border-2` …) on an element whose classes set no border color. Tailwind
- *    v4 draws it in `currentColor`, which is white text color in dark mode.
- *    Add `border-border` (or a tinted `border-<hue>/20`). A color set in an
- *    inline `style` or by a `*border*`/`*color*` expression passes.
+ *
+ * Colorless borders, rings and outlines live in ./colorless-border.ts.
  *
  * Escape hatch (one line above the element or on the attribute):
  *   // ui-guard-allow:hand-built-card -- <reason>
  *   // ui-guard-allow:card-restyle -- <reason>
  *   // ui-guard-allow:hand-built-stat -- <reason>
- *   // ui-guard-allow:colorless-border -- <reason>
  *
  * Baseline: scripts/ui/hand-built/cards.baseline.json maps a file to the count
  * of known violations. It only ratchets down; its entries are the border-only
@@ -50,8 +51,7 @@ const CLASSNAME_WORD_PATTERN = /classname/i;
 export type CardsGuardRule =
   | 'hand-built-card'
   | 'card-restyle'
-  | 'hand-built-stat'
-  | 'colorless-border';
+  | 'hand-built-stat';
 
 export interface CardsGuardViolation {
   detail: string;
@@ -91,11 +91,30 @@ const SURFACE_ELEMENTS = new Set([
 const LINK_ELEMENTS = new Set(['a', 'Link']);
 
 const SURFACE_TOKEN =
-  /^(bg-(card|muted|tertiary|background|background-secondary)(\/\d+)?)$/;
-const ROUNDED_TOKEN = /^rounded-(card|sm|md|lg|xl|2xl|3xl)$/;
+  /^(bg-(card|muted|tertiary|background|background-secondary|background-tertiary|popover|secondary|accent)(\/\d+)?)$/;
+const ROUNDED_TOKEN = /^rounded(-(card|sm|md|lg|xl|2xl|3xl))?$/;
+// Roles that make an element a control (option tiles, tabs, menu rows). A
+// surface role (alert, status, region, group, note) is still a panel.
+const INTERACTIVE_ROLES = new Set([
+  'button',
+  'checkbox',
+  'combobox',
+  'gridcell',
+  'link',
+  'listbox',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'option',
+  'radio',
+  'switch',
+  'tab',
+  'treeitem',
+]);
 // A full border with no fill is still a panel edge.
 const PANEL_BORDER_TOKEN = /^border(-2)?$/;
-const FLOATING_TOKEN = /^(absolute|fixed|sticky|shadow-dropdown|shadow-md)$/;
+const FLOATING_TOKEN =
+  /^(absolute|fixed|sticky|shadow-dropdown|shadow-md|shadow-lg)$/;
 
 // What a Card call site may not rewrite: spacing, fill, edge, radius, shadow,
 // type. Variant prefixes (hover:, sm:, group-hover: …) are stripped first.
@@ -103,15 +122,6 @@ const RESTYLE_TOKEN =
   /^!?(p[xytblrse]?-|bg-|border($|-)|rounded|shadow|ring|text-(?!left$|right$)|font-|leading-|tracking-|backdrop-|space-[xy]-|gap-|divide-|outline|transition|duration|ease-)/;
 
 const ALLOW_MARKER = 'ui-guard-allow:';
-
-// Border width classes, and the border classes that are not a color.
-const BORDER_WIDTH_TOKEN =
-  /^!?border(-[trblxyse])?(-(2|4|8|\d*px|\[[^\]]*px\]))?$/;
-const BORDER_NON_COLOR_TOKEN =
-  /^!?border(-[trblxyse])?-(0|2|4|8|solid|dashed|dotted|double|hidden|none|collapse|separate|spacing.*|\d*px|\[[^\]]*px\])$/;
-const BORDER_COLOR_TOKEN = /^!?border(-[trblxyse])?-./;
-const DYNAMIC_BORDER_COLOR = /border|colou?r|tone/i;
-const CLASS_ATTRIBUTE = /^(className|[a-z]+ClassName)$/;
 
 // Hand-built stat tiles: a big bold value next to a small label.
 const STAT_SKIPPED_PREFIXES = ['apps/marketing/', 'apps/mobile/'];
@@ -169,9 +179,27 @@ function hasPanelPadding(tokens: string[]): boolean {
       (token) =>
         PADDING_CLASS_PATTERN.test(token) && Number(token.slice(2)) >= 2,
     ) ||
+    // A chip or row (`px-2 py-1`) is not a panel: it needs py-2 or more.
     (plain.some((token) => PADDING_X_CLASS_PATTERN.test(token)) &&
-      plain.some((token) => PADDING_Y_CLASS_PATTERN.test(token)))
+      plain.some(
+        (token) =>
+          PADDING_Y_CLASS_PATTERN.test(token) && Number(token.slice(3)) >= 2,
+      ))
   );
+}
+
+/**
+ * A panel edge: a rounded surface (a fill or a full border), or a square one
+ * that has both a fill and a full border. A square fill alone is a layout band
+ * (a sidebar, a toolbar row); a square border alone is a divider frame.
+ */
+function isPanelEdge(plain: string[]): boolean {
+  const hasFill = plain.some((token) => SURFACE_TOKEN.test(token));
+  const hasBorder = plain.some((token) => PANEL_BORDER_TOKEN.test(token));
+  if (plain.some((token) => ROUNDED_TOKEN.test(token))) {
+    return hasFill || hasBorder;
+  }
+  return hasFill && hasBorder;
 }
 
 function isAllowed(
@@ -283,74 +311,6 @@ function isHandBuiltStat(node: ts.JsxElement): boolean {
   );
 }
 
-/** Non-literal parts of a class value, such as `variant` or `getTone(x)`. */
-function dynamicPartsOf(node: ts.Node, out: string[]): void {
-  if (
-    ts.isStringLiteral(node) ||
-    ts.isNoSubstitutionTemplateLiteral(node) ||
-    ts.isTemplateHead(node) ||
-    ts.isTemplateMiddle(node) ||
-    ts.isTemplateTail(node)
-  ) {
-    return;
-  }
-  if (
-    ts.isIdentifier(node) ||
-    ts.isPropertyAccessExpression(node) ||
-    ts.isElementAccessExpression(node)
-  ) {
-    out.push(node.getText());
-    return;
-  }
-  ts.forEachChild(node, (child) => dynamicPartsOf(child, out));
-}
-
-/**
- * The border width classes of an element that sets no border color, joined
- * for the report, or null when its borders have a color.
- */
-function colorlessBorderOf(
-  element: ts.JsxOpeningElement | ts.JsxSelfClosingElement,
-): string | null {
-  const attributes = attributesOf(element);
-  const classAttributes = attributes.filter((attribute) =>
-    CLASS_ATTRIBUTE.test(attribute.name.getText()),
-  );
-  const tokens = classAttributes.flatMap(tokensOf).map(stripVariants);
-  const widths = tokens.filter((token) => BORDER_WIDTH_TOKEN.test(token));
-  if (widths.length === 0) {
-    return null;
-  }
-  const hasColor = tokens.some(
-    (token) =>
-      BORDER_COLOR_TOKEN.test(token) &&
-      !BORDER_WIDTH_TOKEN.test(token) &&
-      !BORDER_NON_COLOR_TOKEN.test(token),
-  );
-  if (hasColor) {
-    return null;
-  }
-  const style = attributes.find(
-    (attribute) => attribute.name.getText() === 'style',
-  );
-  if (
-    style?.initializer &&
-    DYNAMIC_BORDER_COLOR.test(style.initializer.getText())
-  ) {
-    return null;
-  }
-  const dynamicParts: string[] = [];
-  for (const attribute of classAttributes) {
-    if (attribute.initializer) {
-      dynamicPartsOf(attribute.initializer, dynamicParts);
-    }
-  }
-  if (dynamicParts.some((part) => DYNAMIC_BORDER_COLOR.test(part))) {
-    return null;
-  }
-  return widths.join(' ');
-}
-
 function scanContent(
   filePath: string,
   relativePath: string,
@@ -375,16 +335,6 @@ function scanContent(
       sourceFile.getLineAndCharacterOfPosition(element.getStart()).line + 1;
     const attributes = attributesOf(element);
 
-    const colorless = colorlessBorderOf(element);
-    if (colorless && !isAllowed(sourceFile, 'colorless-border', element)) {
-      violations.push({
-        detail: `<${tagName}> ${colorless}`,
-        file: relativePath,
-        line,
-        rule: 'colorless-border',
-      });
-    }
-
     if (SURFACE_ELEMENTS.has(tagName)) {
       const classAttribute = attributes.find(
         (attribute) => attribute.name.getText() === 'className',
@@ -400,7 +350,19 @@ function scanContent(
         !LINK_ELEMENTS.has(tagName) &&
         attributes.some((attribute) => {
           const name = attribute.name.getText();
-          return name === 'onClick' || name === 'role';
+          if (name === 'onClick') {
+            return true;
+          }
+          if (name !== 'role') {
+            return false;
+          }
+          const initializer = attribute.initializer;
+          // A computed role may be interactive; give it the benefit.
+          return !(
+            initializer &&
+            ts.isStringLiteral(initializer) &&
+            !INTERACTIVE_ROLES.has(initializer.text)
+          );
         });
       const isPill = plain.some(
         (token) => token === 'rounded-full' || token === 'inline-flex',
@@ -409,11 +371,7 @@ function scanContent(
         !isFloating &&
         !isPill &&
         !isControl &&
-        plain.some(
-          (token) =>
-            SURFACE_TOKEN.test(token) || PANEL_BORDER_TOKEN.test(token),
-        ) &&
-        plain.some((token) => ROUNDED_TOKEN.test(token)) &&
+        isPanelEdge(plain) &&
         hasPanelPadding(tokens) &&
         !isAllowed(sourceFile, 'hand-built-card', element)
       ) {
@@ -560,7 +518,7 @@ if (isMainModule()) {
 
   if (failures.length > 0) {
     logger.error(
-      'Hand-built card surface, Card restyle, stat tile or colorless border found. Use Card props (variant, padding, gap, as, tone, isSelected, isInteractive) and put layout classes only on the call site; empty and error boxes use EmptyState and Alert. Stat tiles use MetricCard (value first, label under it; appearance="inset" inside a card). A border width class needs a color token (border-border, or border-<hue>/20 on a tinted chip). To keep a one-off, add `// ui-guard-allow:<rule> -- reason`.',
+      'Hand-built card surface, Card restyle or stat tile found. Use Card props (variant, padding, gap, as, tone, isSelected, isInteractive) and put layout classes only on the call site; empty and error boxes use EmptyState and Alert. Stat tiles use MetricCard (value first, label under it; appearance="inset" inside a card). To keep a one-off, add `// ui-guard-allow:<rule> -- reason`.',
     );
     for (const failure of failures) {
       logger.error(`- ${failure}`);
@@ -577,7 +535,5 @@ if (isMainModule()) {
   if (failures.length > 0 || stale.length > 0) {
     process.exit(1);
   }
-  logger.log(
-    'No hand-built card surfaces, Card restyles, stat tiles or colorless borders found.',
-  );
+  logger.log('No hand-built card surfaces, Card restyles or stat tiles found.');
 }

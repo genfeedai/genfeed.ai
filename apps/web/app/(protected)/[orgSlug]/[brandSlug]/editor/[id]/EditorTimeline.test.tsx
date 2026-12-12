@@ -169,7 +169,7 @@ describe('EditorTimeline', () => {
     );
     expect(screen.getByText('Intro clip')).toBeInTheDocument();
 
-    const [videoClip, audioClip] = screen.getAllByRole('button', {
+    const [videoClip, audioClip] = screen.getAllByRole('group', {
       name: 'Timeline clip',
     });
 
@@ -231,7 +231,7 @@ describe('EditorTimeline', () => {
       screen.queryByRole('button', { name: 'Resize clip end' }),
     ).not.toBeInTheDocument();
 
-    const [videoClip] = screen.getAllByRole('button', {
+    const [videoClip] = screen.getAllByRole('group', {
       name: 'Timeline clip',
     });
     fireEvent.mouseDown(videoClip, { clientX: 100 });

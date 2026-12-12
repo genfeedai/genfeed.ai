@@ -5,6 +5,7 @@ import type { BrandDetailSocialConnection } from '@genfeedai/props/pages/brand-d
 import type { AccountsTableProps } from '@props/pages/brand-integrations.props';
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
 
+import { RefreshSpinner } from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import AppTable from '@ui/display/table/Table';
 import {
   Link2,
@@ -129,8 +130,7 @@ export default function AccountsTable({
         // working until the browser leaves for the provider.
         icon: (connection) =>
           reconnectingCredentialId === connection.credentialId ? (
-            // ui-guard-allow:loading-spinner -- reconnect icon rotates while the reconnect starts, not a loading placeholder
-            <RefreshCw aria-hidden="true" className="animate-spin" />
+            <RefreshSpinner />
           ) : getAccountConnectionStatus(connection) === 'needsReconnect' ? (
             <TriangleAlert aria-hidden="true" className="text-warning" />
           ) : (

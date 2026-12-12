@@ -5,8 +5,9 @@ import {
   type PageControlUndoOutcome,
   undoPageControlChanges,
 } from '@genfeedai/agent/utils/page-controls.bridge';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, CardGap, CardVariant } from '@genfeedai/contracts';
 import type { AgentPageControlChangeStep } from '@genfeedai/contracts/interfaces';
+import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { SlidersHorizontal } from 'lucide-react';
@@ -122,7 +123,7 @@ export function PageControlChangeCard({
   }
 
   return (
-    <div className="my-2 border border-border bg-background p-4">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="mb-3 flex items-center gap-2">
         <SlidersHorizontal className="size-5 text-muted-foreground" />
         <h3 className="text-sm font-semibold">{action.title}</h3>
@@ -201,6 +202,6 @@ export function PageControlChangeCard({
           {outcomes ? translate('retry') : translate('apply')}
         </Button>
       )}
-    </div>
+    </Card>
   );
 }

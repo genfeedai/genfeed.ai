@@ -59,7 +59,7 @@ export default function MenuSharedConversations({
             )}
           >
             <Plus className="size-4 text-muted-foreground group-hover:text-foreground/80" />
-            <span className="text-sm font-medium tracking-[-0.01em] text-foreground/90">
+            <span className="text-sm font-medium tracking-normal text-foreground/90">
               New Thread
             </span>
             {isDesktop ? (

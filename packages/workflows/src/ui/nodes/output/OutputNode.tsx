@@ -1,11 +1,12 @@
 'use client';
 
-import { ComponentSize } from '@genfeedai/contracts';
+import { CardPadding, CardVariant, ComponentSize } from '@genfeedai/contracts';
 import type { DownloadNodeData } from '@genfeedai/contracts/types';
 import { Button } from '@genfeedai/ui/primitives/button';
 import { Input } from '@genfeedai/ui/primitives/input';
 import LoadingOverlay from '@genfeedai/ui/primitives/loading-overlay';
 import Spinner from '@genfeedai/ui/primitives/spinner';
+import Card from '@ui/card/Card';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import type { NodeProps } from '@xyflow/react';
 import { Clock, Download } from 'lucide-react';
@@ -105,7 +106,7 @@ function DownloadNodeComponent(props: NodeProps) {
             {activeType === 'video' ? (
               <div
                 className={
-                  'relative aspect-video min-h-[120px] w-full overflow-hidden rounded-md bg-black/20' /* design-system-allow-content-color */
+                  'relative aspect-video min-h-[120px] w-full overflow-hidden rounded-md bg-black/20' /* design-system-allow-content-color -- media letterbox and its caption */
                 }
               >
                 <VideoPlayer
@@ -128,7 +129,7 @@ function DownloadNodeComponent(props: NodeProps) {
             ) : activeType === 'image' ? (
               <div
                 className={
-                  'relative aspect-[4/3] min-h-[120px] w-full overflow-hidden rounded-md bg-black/20' /* design-system-allow-content-color */
+                  'relative aspect-[4/3] min-h-[120px] w-full overflow-hidden rounded-md bg-black/20' /* design-system-allow-content-color -- media letterbox and its caption */
                 }
               >
                 <Image
@@ -144,9 +145,13 @@ function DownloadNodeComponent(props: NodeProps) {
                 )}
               </div>
             ) : (
-              <div className="flex-1 min-h-[60px] overflow-y-auto border border-border bg-background p-2 text-sm">
-                {String(activeMedia)}
-              </div>
+              <Card
+                className="min-h-[60px] flex-1 overflow-y-auto"
+                padding={CardPadding.SM}
+                variant={CardVariant.INSET}
+              >
+                <p className="text-sm">{String(activeMedia)}</p>
+              </Card>
             )}
 
             {/* Editable filename */}
@@ -180,14 +185,14 @@ function DownloadNodeComponent(props: NodeProps) {
         ) : isConnected && isRunning ? (
           <div
             className={
-              'relative flex h-20 flex-col items-center justify-center bg-black/20' /* design-system-allow-content-color */
+              'relative flex h-20 flex-col items-center justify-center bg-black/20' /* design-system-allow-content-color -- media letterbox and its caption */
             }
           >
             <div className="flex flex-col items-center gap-2">
               <Spinner size={ComponentSize.XL} tone="primary" />
               <span
                 className={
-                  'text-xs text-white/80' /* design-system-allow-content-color */
+                  'text-xs text-white/80' /* design-system-allow-content-color -- media letterbox and its caption */
                 }
               >
                 Generating…

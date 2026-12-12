@@ -111,9 +111,9 @@ export {
   DrawerTrigger,
 } from './drawer';
 export {
-  type DropzoneFieldProps,
-  default as DropzoneField,
-} from './dropzone-field';
+  DropzoneSurface,
+  type DropzoneSurfaceProps,
+} from './dropzone-surface';
 export { EditableText, type EditableTextProps } from './editable-text';
 export { EmptyState } from './empty-state';
 export {
@@ -212,6 +212,7 @@ export {
   SelectTrigger,
   SelectValue,
 } from './select';
+export { SelectionMark, type SelectionMarkProps } from './selection-mark';
 export { Separator } from './separator';
 export { Skeleton } from './skeleton';
 export { Slider } from './slider';

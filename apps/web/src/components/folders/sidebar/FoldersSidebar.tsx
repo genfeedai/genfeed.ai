@@ -93,7 +93,7 @@ function FoldersSidebar({
           </span>
           <span
             className={cn(
-              'truncate text-sm font-medium tracking-[-0.01em]',
+              'truncate text-sm font-medium tracking-normal',
               isSelected && 'font-semibold',
             )}
           >

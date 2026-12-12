@@ -1,6 +1,13 @@
 'use client';
 
-import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+  ComponentSize,
+} from '@genfeedai/contracts';
 import type {
   GridOutputFormat,
   ImageGridSplitNodeData,
@@ -19,6 +26,7 @@ import {
 import { Slider } from '@genfeedai/ui/primitives/slider';
 import Spinner from '@genfeedai/ui/primitives/spinner';
 import { hoverRevealClassName } from '@genfeedai/ui/styles/hover-reveal';
+import Card from '@ui/card/Card';
 import type { NodeProps } from '@xyflow/react';
 import { Download, Grid3X3, RefreshCw } from 'lucide-react';
 import Image from 'next/image';
@@ -98,12 +106,12 @@ function GridPreview({
   totalCells: number;
 }) {
   return (
-    <div className="p-2 bg-background rounded border border-border">
+    <Card gap={CardGap.SM} padding={CardPadding.SM} variant={CardVariant.INSET}>
       <div className="text-xs text-muted-foreground text-center">
         Output: {totalCells} images ({rows}×{cols} grid)
       </div>
       <div
-        className="mt-2 grid gap-0.5 mx-auto w-20 aspect-square bg-border rounded overflow-hidden"
+        className="grid gap-0.5 mx-auto w-20 aspect-square bg-border rounded overflow-hidden"
         style={{
           gridTemplateColumns: `repeat(${cols}, 1fr)`,
           gridTemplateRows: `repeat(${rows}, 1fr)`,
@@ -119,7 +127,7 @@ function GridPreview({
           </div>
         ))}
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -274,7 +282,7 @@ function OutputGallery({
             </Button>
             <div
               className={
-                `absolute inset-0 flex items-center justify-center gap-1 bg-black/50 transition ${hoverRevealClassName()}` /* design-system-allow-content-color */
+                `absolute inset-0 flex items-center justify-center gap-1 bg-black/50 transition ${hoverRevealClassName()}` /* design-system-allow-content-color -- scrim and label over image tiles */
               }
             >
               <Button
@@ -292,7 +300,7 @@ function OutputGallery({
             </div>
             <div
               className={
-                'absolute bottom-0 left-0 right-0 bg-black/50 text-white text-2xs text-center py-0.5' /* design-system-allow-content-color */
+                'absolute bottom-0 left-0 right-0 bg-black/50 text-white text-2xs text-center py-0.5' /* design-system-allow-content-color -- scrim and label over image tiles */
               }
             >
               {index + 1}

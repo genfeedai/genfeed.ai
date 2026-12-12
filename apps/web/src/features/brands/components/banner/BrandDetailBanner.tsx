@@ -42,7 +42,8 @@ export default function BrandDetailBanner({
           'absolute inset-0 transition-opacity',
           // The dim layer and hover reveal are for a picture. An empty banner
           // shows its two actions at rest: they are what fills it.
-          hasBanner && 'bg-black/50' /* design-system-allow-content-color */,
+          hasBanner &&
+            'bg-black/50' /* design-system-allow-content-color -- scrim over the brand banner image */,
           // While it generates, the spinner stays on screen instead of waiting
           // for a hover.
           hasBanner && !isGeneratingBanner && hoverRevealClassName(),

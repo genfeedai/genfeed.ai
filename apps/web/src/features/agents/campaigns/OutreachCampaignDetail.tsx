@@ -18,6 +18,7 @@ import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import Loading from '@ui/loading/default/Loading';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
+import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { ArrowLeft, Check, Pause, Play, Rocket } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -225,14 +226,10 @@ export default function OutreachCampaignDetail() {
     >
       <div className="space-y-6">
         {campaign && !isPairExecutable && pairEvaluation ? (
-          <div
-            className="border border-border bg-card p-4 text-sm"
-            id={unavailableReasonId}
-            role="status"
-          >
-            <p className="font-medium">{pairEvaluation.ui.headline}</p>
-            <p className="mt-1 text-foreground/70">{pairEvaluation.ui.body}</p>
-          </div>
+          <Alert id={unavailableReasonId} role="status">
+            <AlertTitle>{pairEvaluation.ui.headline}</AlertTitle>
+            <AlertDescription>{pairEvaluation.ui.body}</AlertDescription>
+          </Alert>
         ) : null}
 
         {campaign ? (
