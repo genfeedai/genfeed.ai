@@ -38,13 +38,20 @@ export function useImpersonateUser(): (user: IUser) => Promise<void> {
       // org-scoped store rebuilds from the impersonated session.
       window.location.assign(APP_ROUTES.ROOT);
     } catch (error) {
-      logger.error('Failed to impersonate user', error);
-      NotificationsService.getInstance().error(
+      if (
         error instanceof ImpersonationError &&
-          error.code === WORKSPACE_INVITATION_PENDING_CODE
-          ? error.message
-          : translate('impersonateFailed'),
-      );
+        error.code === WORKSPACE_INVITATION_PENDING_CODE
+      ) {
+        logger.error('Failed to impersonate user', {
+          error,
+          reportToSentry: false,
+        });
+        NotificationsService.getInstance().error(error.message);
+        return;
+      }
+
+      logger.error('Failed to impersonate user', error);
+      NotificationsService.getInstance().error(translate('impersonateFailed'));
     }
   };
 }
