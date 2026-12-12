@@ -6,16 +6,12 @@ import {
   TagScope,
 } from '@genfeedai/contracts';
 import type { ITag } from '@genfeedai/contracts/interfaces';
-import {
-  hasFormErrors,
-  parseFormErrors,
-} from '@genfeedai/helpers/ui/form-error/form-error.helper';
 import type { ModalTagProps } from '@genfeedai/props/modals/modal.props';
 import { TagsService } from '@genfeedai/services/content/tags.service';
 import { normalizeElementKey } from '@ui/display/element-scope-badge/element-row-sidebar';
 import ModalActions from '@ui/modals/actions/ModalActions';
+import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
 import Modal from '@ui/modals/modal/Modal';
-import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { Form, FormRow } from '@ui/primitives/form';
@@ -101,15 +97,7 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
       onClose={handleModalClosed}
     >
       <Form ref={formRef} onSubmit={onSubmit}>
-        {hasFormErrors(form.formState.errors) && (
-          <Alert variant="destructive">
-            <div className="space-y-1">
-              {parseFormErrors(form.formState.errors).map((error) => (
-                <div key={error}>{error}</div>
-              ))}
-            </div>
-          </Alert>
-        )}
+        <ModalFormErrors errors={form.formState.errors} />
 
         <FormControl label={translate('label')}>
           <Input
@@ -121,7 +109,10 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
           />
         </FormControl>
 
-        <FormControl label={translate('key')}>
+        <FormControl
+          label={translate('key')}
+          helpText={translate('uniqueIdentifierLowercaseAlphanumericWith')}
+        >
           <Input
             type="text"
             name="key"
@@ -135,9 +126,6 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
             isDisabled={isSubmitting}
             placeholder={translate('lowercaseWithHyphens')}
           />
-          <p className="text-xs text-foreground/70 mt-1">
-            {translate('uniqueIdentifierLowercaseAlphanumericWith')}
-          </p>
         </FormControl>
 
         <FormControl label={translate('tagCategory')}>

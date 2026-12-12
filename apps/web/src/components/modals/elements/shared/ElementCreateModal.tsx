@@ -72,7 +72,7 @@ export default function ElementCreateModal({
             isDisabled={isSubmitting}
           />
         </FormControl>
-        <FormControl label={fields('key')}>
+        <FormControl label={fields('key')} helpText={fields('keyHelp')}>
           <Input
             type="text"
             name="key"
@@ -83,7 +83,6 @@ export default function ElementCreateModal({
             isRequired
             isDisabled={isSubmitting}
           />
-          <p className="text-xs text-foreground/70 mt-1">{fields('keyHelp')}</p>
         </FormControl>
         <FormControl label={fields('description')}>
           <Input

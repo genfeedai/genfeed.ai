@@ -3,12 +3,8 @@
 import type { InviteMemberSchema } from '@genfeedai/client/schemas';
 import { ButtonVariant } from '@genfeedai/contracts';
 import type { IBrand, IRole } from '@genfeedai/contracts/interfaces';
-import {
-  hasFormErrors,
-  parseFormErrors,
-} from '@helpers/ui/form-error/form-error.helper';
 import ModalActions from '@ui/modals/actions/ModalActions';
-import { Alert } from '@ui/primitives/alert';
+import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import FormControl from '@ui/primitives/field';
@@ -53,15 +49,7 @@ export default function InviteForm({
 
   return (
     <Form ref={formRef} onSubmit={onSubmit}>
-      {hasFormErrors(formState.errors) && (
-        <Alert variant="destructive">
-          <div className="space-y-1">
-            {parseFormErrors(formState.errors).map((error) => (
-              <div key={error}>{error}</div>
-            ))}
-          </div>
-        </Alert>
-      )}
+      <ModalFormErrors errors={formState.errors} />
 
       <FormControl label={translate('emailAddress')}>
         <Input
