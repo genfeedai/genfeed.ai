@@ -1742,8 +1742,7 @@
     "enterPostCaption": "Introduce el pie de la publicación",
     "visibility": "Visibilidad",
     "viewDetails": "Ver detalles",
-    "cancel": "Cancelar",
-    "characterCount": "{count}/{limit} caracteres"
+    "cancel": "Cancelar"
   },
   "modalAvatar": {
     "generateVideo": "Generar vídeo",

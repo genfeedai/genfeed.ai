@@ -1,11 +1,17 @@
-import { ButtonSize, ButtonVariant, ModalEnum } from '@genfeedai/contracts';
+import { ButtonVariant, ModalEnum } from '@genfeedai/contracts';
 import { closeModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import type { ModalPromptProps } from '@genfeedai/props/modals/modal.props';
-import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
-import { Copy, Sparkles } from 'lucide-react';
+import {
+  DefinitionDetail,
+  DefinitionList,
+  DefinitionRow,
+  DefinitionTerm,
+} from '@ui/primitives/definition-list';
+import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useModalAutoOpen } from '@/hooks/ui/use-modal-auto-open/use-modal-auto-open';
 
@@ -26,13 +32,9 @@ export default function ModalPrompt({
 }: ModalPromptProps) {
   const translate = useTranslations('ui.modalPrompt');
 
-  const clipboardService = ClipboardService.getInstance();
   const shouldAutoOpen =
     isOpen ?? Boolean(originalPrompt || enhancedPrompt || error);
   useModalAutoOpen(ModalEnum.PROMPT, { isOpen: shouldAutoOpen, openKey });
-
-  const handleCopy = async (text: string) =>
-    await clipboardService.copyToClipboard(text);
 
   const closeModalPrompt = () => {
     closeModal(ModalEnum.PROMPT);
@@ -88,47 +90,22 @@ export default function ModalPrompt({
       title={translate('promptDetails')}
       error={error}
     >
-      <div className="space-y-6">
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <h4 className="font-semibold">{rows[0].label}</h4>
-            {rows[0].copyValue && (
-              <Button
-                label={<Copy />}
-                variant={ButtonVariant.SECONDARY}
-                size={ButtonSize.MICRO}
-                tooltip={translate('copyPrompt')}
-                onClick={() => handleCopy(rows[0].copyValue || '')}
-              />
-            )}
-          </div>
-          <p className="text-muted-foreground whitespace-pre-wrap">
-            {rows[0].value}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {rows.slice(1).map((row) => (
-            <div key={row.label}>
-              <div className="flex items-center justify-between mb-2">
-                <h4 className="font-semibold">{row.label}</h4>
-                {row.copyValue && (
-                  <Button
-                    label={<Copy />}
-                    variant={ButtonVariant.SECONDARY}
-                    size={ButtonSize.MICRO}
-                    tooltip={translate('copyPrompt')}
-                    onClick={() => handleCopy(row.copyValue || '')}
-                  />
-                )}
-              </div>
-              <p className="text-muted-foreground whitespace-pre-wrap">
-                {row.value}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
+      <DefinitionList variant="properties">
+        {rows.map((row) => (
+          <DefinitionRow key={row.label}>
+            <DefinitionTerm>{row.label}</DefinitionTerm>
+            <DefinitionDetail className="flex items-start justify-between gap-2">
+              <span className="whitespace-pre-wrap">{row.value}</span>
+              {row.copyValue ? (
+                <CopyButton
+                  label={translate('copyPrompt')}
+                  value={row.copyValue}
+                />
+              ) : null}
+            </DefinitionDetail>
+          </DefinitionRow>
+        ))}
+      </DefinitionList>
 
       <ModalActions>
         <Button

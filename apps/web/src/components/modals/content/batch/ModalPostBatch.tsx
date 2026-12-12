@@ -60,7 +60,11 @@ export default function ModalPostBatch(props: ModalPostBatchProps) {
       id={ModalEnum.POST_BATCH}
       error={error}
       onClose={() => setError(null)}
-      title={translate('title')}
+      title={
+        ingredient && view === 'results'
+          ? translate('results.title')
+          : translate('title')
+      }
       size="xl"
       isBodyScrollable={false}
     >
