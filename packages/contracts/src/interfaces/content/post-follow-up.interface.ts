@@ -41,3 +41,26 @@ export interface IPostFollowUp extends IBaseEntity {
   supportReason: string;
   url?: string | null;
 }
+
+export interface CreatePostFollowUpInput {
+  action: PostFollowUpAction;
+  commentary?: string;
+  /** Minutes after the source goes live. */
+  delayMinutes?: number;
+  destinationCredentialId: string;
+  idempotencyKey?: string;
+  missedTimePolicy?: PostFollowUpMissedTimePolicy;
+  missedTimeWindowMinutes?: number;
+  /** A reviewed time. Wins over a delay. */
+  scheduledAt?: string;
+  sourcePostId: string;
+}
+
+export interface UpdatePostFollowUpInput {
+  commentary?: string;
+  delayMinutes?: number | null;
+  destinationCredentialId?: string;
+  missedTimePolicy?: PostFollowUpMissedTimePolicy;
+  missedTimeWindowMinutes?: number | null;
+  scheduledAt?: string | null;
+}

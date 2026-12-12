@@ -408,6 +408,55 @@
       "linkCopied": "Lien copié",
       "more": "Plus d’actions",
       "preview": "Aperçu"
+    },
+    "followUps": {
+      "title": "Suites",
+      "hint": "Citez, repostez, partagez ou promouvez ce post en Story une fois publié. Rien n'est envoyé tant que vous ne l'avez pas approuvé.",
+      "loading": "Chargement des suites…",
+      "plan": "Planifier une suite",
+      "destination": "Compte qui la publie",
+      "action": "Suite",
+      "commentary": "Vos mots",
+      "delay": "Minutes après la publication de ce post",
+      "ifMissed": "Si l'heure est manquée",
+      "window": "Envoyer en retard jusqu'à (minutes)",
+      "planButton": "Planifier la suite",
+      "reviewHint": "Vous la relisez une fois. Toute modification ultérieure demande une nouvelle relecture.",
+      "planned": "Suite planifiée. Relisez-la et approuvez-la pour la programmer.",
+      "planFailed": "Impossible de planifier cette suite.",
+      "approve": "Approuver",
+      "approveFailed": "Impossible d'approuver cette suite. Rechargez et relisez-la.",
+      "cancel": "Annuler",
+      "updateFailed": "Impossible de mettre à jour cette suite.",
+      "noDestinations": "Connectez un compte X, LinkedIn ou Instagram pour planifier une suite.",
+      "unverified": "Non confirmé pour ce compte",
+      "due": "Prévu {at}",
+      "dueAfter": "Prévu {minutes} minutes après la publication de ce post",
+      "viewFollowUp": "Voir la suite",
+      "openComposer": "Ouvrir dans le réseau",
+      "markPosted": "Marquer comme publié",
+      "skip": "Ignorer",
+      "actions": {
+        "quote": "Citer le post",
+        "repost": "Reposter",
+        "reshare": "Partager",
+        "story_promotion": "Promouvoir en Story"
+      },
+      "status": {
+        "awaiting_approval": "Attend votre approbation",
+        "scheduled": "Programmé",
+        "publishing": "Envoi en cours",
+        "published": "Envoyé",
+        "held": "Suspendu",
+        "failed": "Échec",
+        "cancelled": "Annulé",
+        "manual_task": "À publier à la main"
+      },
+      "missed": {
+        "hold": "Le suspendre pour moi",
+        "publish_late": "L'envoyer en retard",
+        "skip": "L'ignorer"
+      }
     }
   },
   "review": {

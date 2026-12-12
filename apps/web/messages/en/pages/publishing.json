@@ -408,6 +408,55 @@
       "linkCopied": "Link copied",
       "more": "More actions",
       "preview": "Preview"
+    },
+    "followUps": {
+      "title": "Follow-ups",
+      "hint": "Quote, repost, reshare or promote this post to a Story after it is live. Nothing is sent until you approve it.",
+      "loading": "Loading follow-ups…",
+      "plan": "Plan a follow-up",
+      "destination": "Account that posts it",
+      "action": "Follow-up",
+      "commentary": "Your words",
+      "delay": "Minutes after this post goes live",
+      "ifMissed": "If the time is missed",
+      "window": "Send late for up to (minutes)",
+      "planButton": "Plan follow-up",
+      "reviewHint": "You review it once. Changing it afterwards asks for a new review.",
+      "planned": "Follow-up planned. Review and approve it to schedule it.",
+      "planFailed": "Could not plan this follow-up.",
+      "approve": "Approve",
+      "approveFailed": "Could not approve this follow-up. Reload and review it again.",
+      "cancel": "Cancel",
+      "updateFailed": "Could not update this follow-up.",
+      "noDestinations": "Connect an X, LinkedIn or Instagram account to plan a follow-up.",
+      "unverified": "Not confirmed for this account",
+      "due": "Due {at}",
+      "dueAfter": "Due {minutes} minutes after this post goes live",
+      "viewFollowUp": "View follow-up",
+      "openComposer": "Open in the network",
+      "markPosted": "Mark as posted",
+      "skip": "Skip",
+      "actions": {
+        "quote": "Quote post",
+        "repost": "Repost",
+        "reshare": "Reshare",
+        "story_promotion": "Promote to Story"
+      },
+      "status": {
+        "awaiting_approval": "Needs your approval",
+        "scheduled": "Scheduled",
+        "publishing": "Sending",
+        "published": "Sent",
+        "held": "Held",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "manual_task": "Post by hand"
+      },
+      "missed": {
+        "hold": "Hold it for me",
+        "publish_late": "Send it late",
+        "skip": "Skip it"
+      }
     }
   },
   "review": {

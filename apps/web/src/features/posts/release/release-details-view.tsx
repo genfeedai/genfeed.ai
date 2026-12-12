@@ -32,6 +32,7 @@ import type { ReleaseDetailsViewProps } from '@/features/posts/props/release-dra
 import ReleaseCampaignField from '@/features/posts/release/release-campaign-field';
 import ReleaseEngagementRules from '@/features/posts/release/release-engagement-rules';
 import ReleaseManualPostCard from '@/features/posts/release/release-manual-post-card';
+import ReleasePostFollowUps from '@/features/posts/release/release-post-follow-ups';
 import ReleaseRescheduleField from '@/features/posts/release/release-reschedule-field';
 import {
   isCredentialAtRisk,
@@ -298,6 +299,17 @@ export default function ReleaseDetailsView({
                   reconnectHref={reconnectHref}
                   target={target}
                 />
+
+                {release.brandId &&
+                target.executionState !== TargetExecutionState.FAILED &&
+                target.executionState !== TargetExecutionState.CANCELLED &&
+                target.executionState !== TargetExecutionState.SKIPPED ? (
+                  <ReleasePostFollowUps
+                    accountHealth={accountHealth}
+                    brandId={release.brandId}
+                    target={target}
+                  />
+                ) : null}
 
                 {hasPermalink || needsReconnect ? (
                   <div className="flex flex-wrap items-center gap-2">
