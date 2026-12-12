@@ -65,6 +65,11 @@ export interface CreatorHeaderProps {
   reach?: CreatorReach | null;
 }
 
+export interface ClaimProfileButtonProps {
+  brandId: string;
+  className?: string;
+}
+
 export interface CreatorAccountsProps {
   brand: Brand;
   handle: string;
