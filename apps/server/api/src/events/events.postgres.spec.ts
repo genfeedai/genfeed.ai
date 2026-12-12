@@ -7,8 +7,10 @@ import { EventDeliveryEmailService } from '@api/events/event-delivery-email.serv
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import type { EventImageGeneratorService } from '@api/events/event-image-generator.service';
 import { EventLibraryImportService } from '@api/events/event-library-import.service';
+import type { EventMetaConsent } from '@api/events/event-meta-consent';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
 import { EventOrdersService } from '@api/events/event-orders.service';
+import { EventPurchaseQueueService } from '@api/events/event-purchase-queue.service';
 import { EventUploadsService } from '@api/events/event-uploads.service';
 import type { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -209,6 +211,14 @@ describe.skipIf(!connectionString)(
       }),
     } as unknown as UserSetupService;
     const library = new EventLibraryImportService(db, userSetup, logger);
+    const purchases: unknown[] = [];
+    let redisOffline = false;
+    const purchaseQueue = new EventPurchaseQueueService({
+      add: async (name: string, data: unknown, options: unknown) => {
+        if (redisOffline) throw new Error('Redis offline');
+        purchases.push({ name, data, options });
+      },
+    } as never);
     const fulfilment = new EventFulfilmentService(
       db,
       files,
@@ -217,6 +227,7 @@ describe.skipIf(!connectionString)(
       library,
       funnel,
       logger,
+      purchaseQueue,
     );
     const orders = new EventOrdersService(
       db,
@@ -253,16 +264,21 @@ describe.skipIf(!connectionString)(
       lookKeys: string[],
       photos = 3,
       locale?: 'de' | 'en' | 'es' | 'fr',
+      consent?: EventMetaConsent,
     ) {
       sessionsCreate.mockClear();
-      await checkout.createCheckout('christmas', {
-        attribution: { utmCampaign: 'xmas', utmSource: 'meta' },
-        email,
-        locale,
-        lookKeys,
-        photos,
-        uploadId: await newUpload(),
-      });
+      await checkout.createCheckout(
+        'christmas',
+        {
+          attribution: { utmCampaign: 'xmas', utmSource: 'meta' },
+          email,
+          locale,
+          lookKeys,
+          photos,
+          uploadId: await newUpload(),
+        },
+        consent,
+      );
       const params = sessionsCreate.mock.calls[0]?.[0] as unknown as {
         line_items: Array<{
           price_data: { currency: string; unit_amount: number };
@@ -381,6 +397,8 @@ describe.skipIf(!connectionString)(
 
     beforeEach(() => {
       sentEmails.length = 0;
+      purchases.length = 0;
+      redisOffline = false;
       captured.length = 0;
       magicLinks.length = 0;
       generatorShouldFail = false;
@@ -453,6 +471,68 @@ describe.skipIf(!connectionString)(
       ).rejects.toThrow(/Upload your photo again/);
     });
 
+    it('queues only the first consented payment across concurrent Stripe deliveries', async () => {
+      const consent = {
+        granted: true,
+        fbp: 'fb.1.1700000000000.1234',
+      } as const;
+      const { params, session } = await startCheckout(
+        [LOOK_A],
+        3,
+        'fr',
+        consent,
+      );
+      const paid = paidSession(session.id, params.metadata, 399);
+      await Promise.all([
+        fulfilment.handleCheckoutCompleted(paid),
+        fulfilment.handleCheckoutCompleted(paid),
+      ]);
+      const { orderId, checkoutId } = params.metadata;
+      await settle(orderId);
+      expect(purchases).toEqual([
+        {
+          name: 'purchase',
+          data: { checkoutId, orderId, amountCents: 399 },
+          options: expect.objectContaining({
+            jobId: `event-purchase-${orderId}`,
+            attempts: 5,
+            backoff: { type: 'exponential', delay: 30000 },
+          }),
+        },
+      ]);
+      expect(JSON.stringify(captured)).not.toContain(consent.fbp);
+      const extraId = randomUUID();
+      const extra = await prisma.eventOrderCheckout.create({
+        data: {
+          orderId,
+          lookKeys: [LOOK_B],
+          photos: 3,
+          stripeSessionId: extraId,
+          metaConsent: consent,
+        },
+      });
+      await fulfilment.handleCheckoutCompleted(
+        paidSession(extraId, { orderId, checkoutId: extra.id }, 499),
+      );
+      await settle(orderId);
+      expect(purchases).toHaveLength(1);
+    });
+
+    it('delivers the photos even when Redis rejects the purchase job', async () => {
+      redisOffline = true;
+      const { params, session } = await startCheckout([LOOK_A], 3, 'en', {
+        granted: true,
+      });
+      await fulfilment.handleCheckoutCompleted(
+        paidSession(session.id, params.metadata, 499),
+      );
+      await settle(params.metadata.orderId);
+      expect(purchases).toEqual([]);
+      expect((await orders.checkoutSessionStatus(session.id)).status).toBe(
+        'ready',
+      );
+    });
+
     it('records a payment once and makes three photos per look', async () => {
       const { orderId, params, session } = await payFor([LOOK_A, LOOK_B]);
       const amount = params.line_items[0].price_data.unit_amount;
@@ -469,6 +549,7 @@ describe.skipIf(!connectionString)(
       expect(order.lookKeys.sort()).toEqual([LOOK_A, LOOK_B].sort());
       expect(order.images).toHaveLength(3);
       expect(order.amountCents).toBe(499);
+      expect(purchases).toEqual([]);
       expect(order.paidAt).not.toBeNull();
       await settle(orderId);
     });

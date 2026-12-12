@@ -51,6 +51,7 @@ export * from '@serializers/configs/content/optimization.config';
 export * from '@serializers/configs/content/performance-summary.config';
 export * from '@serializers/configs/content/persona.config';
 export * from '@serializers/configs/content/post.config';
+export * from '@serializers/configs/content/post-follow-up.config';
 export * from '@serializers/configs/content/posting-cadence.config';
 export * from '@serializers/configs/content/posting-set.config';
 export * from '@serializers/configs/content/presigned-upload.config';

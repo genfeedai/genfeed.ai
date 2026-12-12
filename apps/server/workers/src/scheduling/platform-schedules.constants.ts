@@ -66,6 +66,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
   OUTLIER_LIBRARY_READ: 'outlier-library-read',
   PATTERN_EXTRACTION: 'pattern-extraction',
   PENDING_WORKFLOW_EXECUTION_RECONCILE: 'pending-workflow-execution-reconcile',
+  POSTS_FOLLOW_UPS: 'posts-follow-ups',
   POSTS_MANUAL_POST_REMINDERS: 'posts-manual-post-reminders',
   POSTS_PREPARE: 'posts-prepare',
   POSTS_PUBLISH: 'posts-publish',
@@ -305,6 +306,12 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     pattern: '* * * * *',
     timezone: 'UTC',
   },
+  // A quote, repost, reshare or Story promotion goes out when its source is
+  // live and its reviewed time has come, so it is checked every minute.
+  [PLATFORM_SCHEDULED_TASKS.POSTS_FOLLOW_UPS]: {
+    pattern: '* * * * *',
+    timezone: 'UTC',
+  },
   [PLATFORM_SCHEDULED_TASKS.QUEUE_METRICS_PUBLISH]: {
     pattern: '*/5 * * * *',
     timezone: 'UTC',
@@ -411,6 +418,7 @@ export const PUBLISH_SWEEP_TASKS = [
   PLATFORM_SCHEDULED_TASKS.POSTS_PREPARE,
   PLATFORM_SCHEDULED_TASKS.POSTS_PUBLISH,
   PLATFORM_SCHEDULED_TASKS.POSTS_THREAD_COMMENTS,
+  PLATFORM_SCHEDULED_TASKS.POSTS_FOLLOW_UPS,
 ] as const;
 
 export type PublishSweepTaskName = (typeof PUBLISH_SWEEP_TASKS)[number];

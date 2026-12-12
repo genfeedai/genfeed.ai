@@ -57,8 +57,18 @@ describe('film conversions in the Christmas GTM data layer', () => {
         tier: addon ? 'classic' : 'keepsake',
       });
       render(page);
-      if (addon) fireEvent.click(await screen.findByText(t('book')));
-      else fireEvent.click(await screen.findByRole('radio', { name: /1:30/ }));
+      if (addon) {
+        const book = await screen.findByRole('button', {
+          name: (name) => name.includes(t('book')),
+        });
+        fireEvent.click(book);
+        expect(book).toHaveAttribute('aria-pressed', 'true');
+      } else {
+        await screen.findByRole('radiogroup', { name: t('versions') });
+        const classic = screen.getByRole('radio', { name: /1:30/ });
+        fireEvent.click(classic);
+        expect(classic).toBeChecked();
+      }
       fireEvent.click(
         screen.getByRole('button', {
           name: (name) => name.includes(t(addon ? 'more' : 'buy')),

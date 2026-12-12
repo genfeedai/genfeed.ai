@@ -6,7 +6,10 @@ import {
   type PublishErrorKind,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import type { ChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts';
+import type {
+  ChannelTargetSettings,
+  PostFollowUpAction,
+} from '@genfeedai/contracts/api-types/contracts';
 import type { Organization } from '@genfeedai/prisma';
 
 type PublisherRecordId = { toString(): string } | string;
@@ -139,6 +142,39 @@ export interface PublishContext {
 }
 
 /**
+ * What a follow-up acts on, read from the source once it is live. A follow-up
+ * never carries a provider id of its own; it is given the source's.
+ */
+export interface FollowUpSource {
+  postId: string;
+  /** The provider's id of the live source post. */
+  externalId: string;
+  externalShortcode?: string | null;
+  url?: string | null;
+  /**
+   * The source's media, in order, for a follow-up that publishes it again.
+   * Ids only: the publisher factory issues the execution URLs.
+   */
+  ingredients: ServerPublisherIngredientInput[];
+  /** True when the source's single media item is a video. */
+  isVideo: boolean;
+}
+
+/** Context for a quote, repost, reshare or Story promotion of a live post. */
+export interface FollowUpPublishContext {
+  action: PostFollowUpAction;
+  /** The account that publishes the follow-up. */
+  credential: CredentialDocument;
+  organization: Organization;
+  organizationId: string;
+  brandId: string;
+  followUpId: string;
+  commentary: string;
+  source: FollowUpSource;
+  settings: ChannelTargetSettings;
+}
+
+/**
  * A provider upload made before the due time and not yet published, such as
  * an Instagram media container. Only `publishPrepared` of the publisher that
  * made it can publish it.
@@ -255,6 +291,18 @@ export interface IPublisher {
     context: PublishContext,
     upload: PreparedProviderUpload,
   ): Promise<PublishResult>;
+
+  /**
+   * Optional: publish a follow-up of a live post on this platform: a quote,
+   * repost, reshare or Story promotion. A publisher implements only the
+   * actions its platform has; the delivery asks `supportsFollowUp` first.
+   * Resolve with the result, or throw a `PublishError` for a provider failure.
+   * @param context The follow-up, with the source's provider id
+   */
+  publishFollowUp?(context: FollowUpPublishContext): Promise<PublishResult>;
+
+  /** Optional: the follow-up actions `publishFollowUp` implements. */
+  readonly followUpActions?: readonly PostFollowUpAction[];
 
   /**
    * Publish thread children (for platforms that support threads)

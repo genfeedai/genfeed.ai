@@ -6,6 +6,7 @@ import { normalizeEventEmail } from '@api/events/event-email.util';
 import { filmQuote } from '@api/events/event-film-pricing';
 import { DEFAULT_EVENT_LOCALE } from '@api/events/event-locale.util';
 import { findEventLookGeneration } from '@api/events/event-look-generation';
+import type { EventMetaConsent } from '@api/events/event-meta-consent';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
 import { EventUploadsService } from '@api/events/event-uploads.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -101,6 +102,7 @@ export class EventCheckoutService {
   async createCheckout(
     slug: string,
     dto: CreateEventCheckoutDto,
+    consent?: EventMetaConsent,
   ): Promise<{ url: string }> {
     const config = resolveEventConfig(slug);
     this.assertStripeConfigured();
@@ -123,7 +125,12 @@ export class EventCheckoutService {
       data: {
         attribution: toPrismaJson({ ...dto.attribution }),
         checkouts: {
-          create: { amountCents, lookKeys, photos: pack.photos },
+          create: {
+            amountCents,
+            lookKeys,
+            photos: pack.photos,
+            metaConsent: consent && toPrismaJson(consent),
+          },
         },
         currency,
         email,
@@ -209,7 +216,11 @@ export class EventCheckoutService {
   }
 
   /** A film has a separate private order, including when started from a paid photo. */
-  async filmCheckout(token: string, dto: FilmCheckoutDto) {
+  async filmCheckout(
+    token: string,
+    dto: FilmCheckoutDto,
+    consent?: EventMetaConsent,
+  ) {
     this.assertStripeConfigured();
     const now = new Date();
     // tenant-scope-ignore: an anonymous film is addressed only by its private token.
@@ -269,8 +280,14 @@ export class EventCheckoutService {
             previous.filmTier === dto.tier &&
             previous.amountCents === amountCents &&
             previous.filmAddons.join() === addons.join()
-          )
+          ) {
+            // A buyer can change their choice before resuming the same Stripe session.
+            await this.prisma.eventOrderCheckout.update({
+              where: { id: previous.id, status: 'open' },
+              data: { metaConsent: toPrismaJson(consent ?? {}) },
+            });
             return { url: existing.url };
+          }
           await sessions.expire(previous.stripeSessionId);
         }
         await this.prisma.eventOrderCheckout.update({
@@ -279,7 +296,13 @@ export class EventCheckoutService {
         });
       }
       const checkout = await this.prisma.eventOrderCheckout.create({
-        data: { orderId, amountCents, filmTier: dto.tier, filmAddons: addons },
+        data: {
+          orderId,
+          amountCents,
+          filmTier: dto.tier,
+          filmAddons: addons,
+          metaConsent: consent && toPrismaJson(consent),
+        },
       });
       return {
         url: await this.createSession({

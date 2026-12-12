@@ -33,6 +33,12 @@ import { type ReactElement, useCallback, useEffect, useState } from 'react';
 
 const QUERY_OR_HASH_PATTERN = /[?#]/u;
 
+const UNAVAILABLE_ASSET_STATUSES = new Set([
+  'archived',
+  'cancelled',
+  'failed',
+  'rejected',
+]);
 const MAX_ASSET_RECONCILIATION_ATTEMPTS = 150;
 const MAX_VIDEO_RECONCILIATION_ATTEMPTS = 900;
 
@@ -192,21 +198,32 @@ export function OAuthConnectCard({
   );
 }
 
-export function ContentPreviewCard({
+interface ContentPreviewCardProps {
+  action: AgentUiActionOf<'content_preview_card'>;
+  apiService?: Pick<AgentApiService, 'getGeneratedAsset'>;
+  onUiAction?: AgentUiActionHandler;
+  onCopy?: (content: string) => void | Promise<void>;
+}
+
+export function ContentPreviewCard(
+  props: ContentPreviewCardProps,
+): ReactElement {
+  // A retry can replace the asset without replacing the conversation card.
+  return (
+    <ContentPreview key={props.action.assetId ?? props.action.id} {...props} />
+  );
+}
+
+function ContentPreview({
   action,
   apiService,
   onCopy,
   onUiAction,
-}: {
-  action: AgentUiActionOf<'content_preview_card'>;
-  apiService?: AgentApiService;
-  onUiAction?: AgentUiActionHandler;
-  onCopy?: (content: string) => void | Promise<void>;
-}): ReactElement {
+}: ContentPreviewCardProps): ReactElement {
   const translate = useTranslations('agent.messageCards');
   const { href: scopedHref } = useOrgUrl();
   const [reconciledUrl, setReconciledUrl] = useState<string>();
-  const [reconciledStatus, setReconciledStatus] = useState(action.status);
+  const [assetStatus, setAssetStatus] = useState<string>();
   const [reconciliationError, setReconciliationError] = useState<string>();
 
   // use-effect-audit: ignore abortable asset reconciliation polling
@@ -228,20 +245,18 @@ export function ContentPreviewCard({
           action.assetId as string,
           controller.signal,
         );
-        setReconciledStatus(asset.status);
-        if (asset.url) {
+        if (controller.signal.aborted) return;
+        const status = asset.status.toLowerCase();
+        setAssetStatus(status);
+        if (UNAVAILABLE_ASSET_STATUSES.has(status)) return;
+        if (asset.url && status !== 'processing') {
           setReconciledUrl(asset.url);
           return;
         }
-        if (
-          attempts < maxAttempts &&
-          !['archived', 'cancelled', 'failed', 'rejected'].includes(
-            asset.status.toLowerCase(),
-          )
-        ) {
+        if (attempts < maxAttempts) {
           timeout = setTimeout(reconcile, 2_000);
-        } else if (attempts >= maxAttempts) {
-          setReconciledStatus('failed');
+        } else {
+          setAssetStatus('failed');
           setReconciliationError(
             'Unable to reconcile generated media. Please refresh and try again.',
           );
@@ -250,7 +265,7 @@ export function ContentPreviewCard({
         if (!controller.signal.aborted && attempts < maxAttempts) {
           timeout = setTimeout(reconcile, 4_000);
         } else if (!controller.signal.aborted) {
-          setReconciledStatus('failed');
+          setAssetStatus('failed');
           setReconciliationError(
             'Unable to reconcile generated media. Please refresh and try again.',
           );
@@ -282,13 +297,14 @@ export function ContentPreviewCard({
     (!resolvedAudio || resolvedAudio.length === 0) &&
     (!action.tweets || action.tweets.length === 0) &&
     !action.textContent?.trim();
-  const isProcessing = reconciledStatus?.toLowerCase() === 'processing';
-  const isUnavailable = [
-    'archived',
-    'cancelled',
-    'failed',
-    'rejected',
-  ].includes(reconciledStatus?.toLowerCase() ?? '');
+  const status = assetStatus ?? action.status?.toLowerCase() ?? '';
+  const isUnavailable = UNAVAILABLE_ASSET_STATUSES.has(status);
+  // A generated asset can still be waiting for its preview URL.
+  const isProcessing =
+    status === 'processing' ||
+    (hasNoMedia &&
+      !isUnavailable &&
+      Boolean(apiService && action.assetId && action.assetKind));
   const assetKindLabel =
     action.assetKind === 'video'
       ? 'Video'

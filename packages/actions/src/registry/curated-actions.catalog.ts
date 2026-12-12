@@ -1497,6 +1497,18 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'workspace',
   },
   {
+    actionClass: 'outbound',
+    annotationHint: 'destructive',
+    category: 'content',
+    isMcpAgentConfirmed: true,
+    isPublishingApprovalRequired: true,
+    mcpCardKind: 'summary',
+    mutationPolicy: 'approval-required',
+    name: 'manage_post_follow_up',
+    surfaces: ['mcp'],
+    toolset: 'scheduler',
+  },
+  {
     category: 'other',
     name: 'manage_skill',
     surfaces: ['mcp'],

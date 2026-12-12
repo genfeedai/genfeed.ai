@@ -117,6 +117,8 @@ function build() {
   };
   const client = new Proxy(methods, {
     get(target, key: string) {
+      if (key === 'scheduler')
+        return { listPostFollowUps: async () => [fixture] };
       if (key === 'workspaceApp') return workspaceApp;
       if (key === 'brandKit') return { updateSection: async () => undefined };
       if (key === 'ownerSettings')
@@ -200,6 +202,7 @@ function argsFor(tool: CanonicalToolDefinition): Record<string, unknown> {
       : {};
     args.release = inputFor(properties.release, 'release');
   }
+  if (tool.name === 'manage_post_follow_up') args.brandId = 'brand-1';
   if (tool.name === 'update_scheduled_release')
     args.changes = { title: 'Example' };
   if (

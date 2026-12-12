@@ -65,6 +65,7 @@ describe('SCHEDULER_TOOL_NAMES', () => {
       'get_brand_publishing_readiness',
       'get_scheduled_release',
       'get_scheduler_capabilities',
+      'manage_post_follow_up',
       'search_instagram_music',
       'update_scheduled_release',
       'validate_scheduler_target',

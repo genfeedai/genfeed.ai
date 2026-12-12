@@ -54,6 +54,8 @@ export class PlatformPublishingTaskHandlers {
         this.posts.publishScheduledPosts(),
       [PLATFORM_SCHEDULED_TASKS.POSTS_THREAD_COMMENTS]: () =>
         this.threadComments.publishDueThreadComments(),
+      [PLATFORM_SCHEDULED_TASKS.POSTS_FOLLOW_UPS]: () =>
+        this.posts.deliverFollowUps(),
     };
   }
 

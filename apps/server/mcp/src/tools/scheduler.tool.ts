@@ -17,6 +17,7 @@ export const SCHEDULER_TOOL_NAMES = new Set([
   'get_brand_publishing_readiness',
   'get_scheduled_release',
   'get_scheduler_capabilities',
+  'manage_post_follow_up',
   'search_instagram_music',
   'update_scheduled_release',
   'validate_scheduler_target',
@@ -149,6 +150,52 @@ export function handleSchedulerTool(
           },
         ],
       };
+    },
+    manage_post_follow_up: async (a) => {
+      const scheduler = client.scheduler;
+      switch (a.operation) {
+        case 'list':
+          return textDataResult(
+            'Post follow-ups',
+            await scheduler.listPostFollowUps(
+              requiredString(a, 'brandId'),
+              optionalString(a, 'sourcePostId'),
+            ),
+          );
+        case 'plan': {
+          const plan = requiredNonEmptyRecord(a, 'followUp');
+          return textDataResult(
+            'Post follow-up planned',
+            await scheduler.planPostFollowUp(plan),
+          );
+        }
+        case 'update':
+          return textDataResult(
+            'Post follow-up updated',
+            await scheduler.updatePostFollowUp(
+              requiredString(a, 'followUpId'),
+              requiredNonEmptyRecord(a, 'changes'),
+            ),
+          );
+        case 'approve':
+          return textDataResult(
+            'Post follow-up approved',
+            await scheduler.approvePostFollowUp(
+              requiredString(a, 'followUpId'),
+              requiredString(a, 'reviewFingerprint'),
+            ),
+          );
+        case 'cancel':
+          return textDataResult(
+            'Post follow-up cancelled',
+            await scheduler.cancelPostFollowUp(requiredString(a, 'followUpId')),
+          );
+        default:
+          throw new McpToolInputError(
+            'Choose list, plan, update, approve or cancel',
+            'operation',
+          );
+      }
     },
     search_instagram_music: async (a) => {
       const result = await client.searchInstagramMusic(
