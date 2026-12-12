@@ -9,7 +9,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Inject, Injectable } from '@nestjs/common';
 
 @Injectable()
-export class CronOrganicSearchService {
+export class PlatformSearchSchedulesService {
   constructor(
     private readonly logger: LoggerService,
     @Inject(SERVER_TOKENS.credentials)

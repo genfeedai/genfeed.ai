@@ -1,7 +1,6 @@
 import { AdminRecapService } from '@api/services/admin-recap/admin-recap.service';
 import { Injectable } from '@nestjs/common';
 import { CronCredentialsService } from '@workers/crons/credentials/cron.credentials.service';
-import { CronOrganicSearchService } from '@workers/crons/credentials/cron.organic-search.service';
 import { CronCreditsService } from '@workers/crons/credits/cron.credits.service';
 import { CronLifecycleEmailsService } from '@workers/crons/lifecycle-emails/cron.lifecycle-emails.service';
 import { CronNotificationRetentionService } from '@workers/crons/notification-retention/cron.notification-retention.service';
@@ -11,6 +10,7 @@ import {
   PLATFORM_SCHEDULED_TASKS,
   type PlatformTaskHandler,
 } from '@workers/scheduling/platform-schedules.constants';
+import { PlatformSearchSchedulesService } from '@workers/scheduling/platform-search-schedules.service';
 
 /** Billing, credential, email, admin recap, notification-retention and queue-metrics tasks. */
 @Injectable()
@@ -23,7 +23,7 @@ export class PlatformAccountTaskHandlers {
     private readonly oauthClientCleanup: CronOAuthClientCleanupService,
     private readonly queueMetrics: QueueMetricsService,
     private readonly adminRecap: AdminRecapService,
-    private readonly search: CronOrganicSearchService,
+    private readonly search: PlatformSearchSchedulesService,
   ) {}
 
   createHandlers() {
