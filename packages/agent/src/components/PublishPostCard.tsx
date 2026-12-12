@@ -5,9 +5,15 @@ import type {
   AgentUiActionHandler,
   AgentUiActionOf,
 } from '@genfeedai/agent/models/agent-chat.model';
-import { ButtonVariant, PostVisibility } from '@genfeedai/contracts';
+import {
+  ButtonVariant,
+  CardGap,
+  CardVariant,
+  PostVisibility,
+} from '@genfeedai/contracts';
 import { usePostingSets } from '@hooks/data/content/use-posting-sets/use-posting-sets';
 import { usePostingSignatures } from '@hooks/data/content/use-posting-signatures/use-posting-signatures';
+import Card from '@ui/card/Card';
 import AccountPicker from '@ui/display/connected-account/AccountPicker';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
@@ -26,7 +32,7 @@ import {
 import { Textarea } from '@ui/primitives/textarea';
 import PostingSetPicker from '@ui/publisher/PostingSetPicker';
 import PostingSignaturePicker from '@ui/publisher/PostingSignaturePicker';
-import { Calendar, CircleCheck, Send } from 'lucide-react';
+import { Calendar, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   type ChangeEvent,
@@ -493,19 +499,14 @@ export function PublishPostCard({
 
   if (isSubmitted) {
     return (
-      <div className="my-2 border border-success/20 bg-background p-4">
-        <div className="flex items-center gap-2 text-success">
-          <CircleCheck className="size-5" />
-          <span className="text-sm font-medium">
-            {scheduledAt ? translate('scheduled') : translate('confirmed')}
-          </span>
-        </div>
-      </div>
+      <Alert className="my-2" variant="success">
+        {scheduledAt ? translate('scheduled') : translate('confirmed')}
+      </Alert>
     );
   }
 
   return (
-    <div className="my-2 border border-border bg-background p-4">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="mb-3 flex items-center gap-2">
         <Send className="size-5 text-muted-foreground" />
         <h3 className="text-sm font-semibold text-foreground">
@@ -827,6 +828,6 @@ export function PublishPostCard({
           {translate('awaitingResult')}
         </p>
       ) : null}
-    </div>
+    </Card>
   );
 }

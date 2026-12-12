@@ -55,6 +55,8 @@ import type {
   AgentUiActionHandler,
 } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
+import { CardGap, CardPadding, CardVariant } from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 
@@ -352,13 +354,17 @@ export function UiActionRenderer({
       break;
     default:
       card = (
-        <div
-          className="border border-border bg-card p-3 text-sm text-foreground"
+        <Card
+          gap={CardGap.NONE}
+          padding={CardPadding.SM}
           role="status"
+          variant={CardVariant.BORDERED}
         >
-          {translate('unsupportedCard')}
-          {` (${actionType})`}
-        </div>
+          <p className="text-sm text-foreground">
+            {translate('unsupportedCard')}
+            {` (${actionType})`}
+          </p>
+        </Card>
       );
       break;
   }

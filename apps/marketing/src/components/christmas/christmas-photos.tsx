@@ -3,6 +3,7 @@
 import {
   ButtonSize,
   ButtonVariant,
+  CardGap,
   CardPadding,
   CardVariant,
 } from '@genfeedai/contracts';
@@ -236,18 +237,21 @@ export default function ChristmasPhotos({
         </div>
       )}
       {isWorking ? (
-        <div
-          className="mt-6 rounded-xl border border-border bg-card p-5"
+        <Card
+          className="mt-6"
+          gap={CardGap.SM}
+          padding={CardPadding.LG}
           role="status"
+          variant={CardVariant.BORDERED}
         >
           <p className="flex items-center gap-2 font-semibold">
             <Spinner className="size-4" />
             {copy.photos.generating}
           </p>
-          <p className="mt-1.5 text-sm text-foreground/70">
+          <p className="text-sm text-foreground/70">
             {copy.photos.generatingBody}
           </p>
-        </div>
+        </Card>
       ) : null}
 
       {order && viewerItems.length > 0 ? (

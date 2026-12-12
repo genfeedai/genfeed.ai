@@ -68,6 +68,7 @@ function AccountGridTile({
 
   if (item.kind === 'gap' && item.gapAt) {
     return (
+      // ui-guard-allow:hand-built-card -- an open posting slot in the media grid, sized and dashed like its sibling upcoming tiles; not a content card
       <div
         className="flex aspect-square flex-col items-center justify-center border border-dashed border-border bg-muted/40 p-2 text-center text-xs text-muted-foreground"
         data-testid="account-grid-gap"

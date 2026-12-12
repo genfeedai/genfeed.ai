@@ -1,7 +1,13 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import { MAX_CHARACTER_REFERENCES } from '@genfeedai/contracts/constants';
+import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
@@ -55,9 +61,12 @@ export default function CharacterReferencesDialog({
             {referenceIds.map((ingredientId, index) => {
               const position = index + 1;
               return (
-                <li
-                  className="flex items-center gap-3 rounded border border-border p-2"
+                <Card
+                  as="li"
+                  bodyClassName="flex-row items-center"
                   key={ingredientId}
+                  padding={CardPadding.SM}
+                  variant={CardVariant.BORDERED}
                 >
                   <IngredientThumbnail
                     alt={translate('references.imageAlt', {
@@ -110,7 +119,7 @@ export default function CharacterReferencesDialog({
                       withWrapper={false}
                     />
                   </div>
-                </li>
+                </Card>
               );
             })}
           </ol>

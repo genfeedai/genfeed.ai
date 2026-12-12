@@ -1,10 +1,12 @@
 'use client';
 
+import { CardPadding, CardVariant } from '@genfeedai/contracts';
 import type { DownloadNodeData } from '@genfeedai/contracts/types';
 import { Button } from '@genfeedai/ui/primitives/button';
 import { Input } from '@genfeedai/ui/primitives/input';
 import LoadingOverlay from '@genfeedai/ui/primitives/loading-overlay';
 import Spinner from '@genfeedai/ui/primitives/spinner';
+import Card from '@ui/card/Card';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import type { NodeProps } from '@xyflow/react';
 import { Clock, Download } from 'lucide-react';
@@ -143,9 +145,13 @@ function DownloadNodeComponent(props: NodeProps) {
                 )}
               </div>
             ) : (
-              <div className="flex-1 min-h-[60px] overflow-y-auto border border-border bg-background p-2 text-sm">
-                {String(activeMedia)}
-              </div>
+              <Card
+                className="min-h-[60px] flex-1 overflow-y-auto"
+                padding={CardPadding.SM}
+                variant={CardVariant.INSET}
+              >
+                <p className="text-sm">{String(activeMedia)}</p>
+              </Card>
             )}
 
             {/* Editable filename */}

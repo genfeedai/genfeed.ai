@@ -1,6 +1,13 @@
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { ImagesService } from '@services/ingredients/images.service';
+import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
@@ -383,7 +390,7 @@ export default function AgentWorkflowRunDialog({
             </div>
 
             {extraSlots.length > 0 ? (
-              <div className="space-y-3 rounded border border-foreground/10 p-3">
+              <Card variant={CardVariant.BORDERED} padding={CardPadding.SM}>
                 <p className="text-sm font-medium text-foreground">
                   {translate('fields.additionalSlots')}
                 </p>
@@ -412,15 +419,20 @@ export default function AgentWorkflowRunDialog({
                     />
                   </div>
                 ))}
-              </div>
+              </Card>
             ) : null}
 
             {binding && binding.inputs.length > 0 ? (
-              <div className="max-h-28 overflow-y-auto rounded border border-foreground/10 p-2 text-xs text-foreground/60">
-                <p className="mb-1 font-medium text-foreground/80">
+              <Card
+                className="max-h-28 overflow-y-auto"
+                gap={CardGap.SM}
+                padding={CardPadding.SM}
+                variant={CardVariant.BORDERED}
+              >
+                <p className="text-xs font-medium text-foreground/80">
                   {translate('fields.slotPreview')}
                 </p>
-                <ul className="space-y-1">
+                <ul className="space-y-1 text-xs text-foreground/60">
                   {binding.inputs.map((input) => (
                     <li key={input.key} className="flex justify-between gap-2">
                       <span>
@@ -436,7 +448,7 @@ export default function AgentWorkflowRunDialog({
                     </li>
                   ))}
                 </ul>
-              </div>
+              </Card>
             ) : null}
           </DialogBody>
           <DialogFooter>

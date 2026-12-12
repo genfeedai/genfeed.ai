@@ -60,6 +60,7 @@ function GridPositionSelectorComponent({
         <legend className="text-xs text-muted-foreground">
           Content Position
         </legend>
+        {/* ui-guard-allow:hand-built-card -- a 3x3 toggle field framed like its sibling inputs (border-input); a form control, not a card */}
         <div className="grid grid-cols-3 gap-1 p-2 bg-background border border-input">
           {GRID_POSITIONS.map((pos) => (
             <Toggle

@@ -3,7 +3,7 @@ import type {
   AgentUiActionHandler,
   AgentUiActionOf,
 } from '@genfeedai/agent/models/agent-chat.model';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, CardGap, CardVariant } from '@genfeedai/contracts';
 import {
   fromDateTimeLocalInput,
   getBrowserTimezone,
@@ -12,6 +12,7 @@ import {
 } from '@genfeedai/helpers/formatting/timezone/timezone.helper';
 import { usePostingSets } from '@hooks/data/content/use-posting-sets/use-posting-sets';
 import { usePostingSignatures } from '@hooks/data/content/use-posting-signatures/use-posting-signatures';
+import Card from '@ui/card/Card';
 import AccountPicker from '@ui/display/connected-account/AccountPicker';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
@@ -375,7 +376,7 @@ export function SchedulePostCard({
       : selectedPlatforms.size === 0);
 
   return (
-    <div className="my-2 border border-border bg-background p-4">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="mb-3 flex items-center gap-2">
         <Calendar className="size-5 text-muted-foreground" />
         <h3 className="text-sm font-semibold">
@@ -594,6 +595,6 @@ export function SchedulePostCard({
           {translate('awaitingResult')}
         </p>
       ) : null}
-    </div>
+    </Card>
   );
 }

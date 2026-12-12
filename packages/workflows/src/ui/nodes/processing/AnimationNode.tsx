@@ -1,6 +1,11 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import type {
   AnimationNodeData,
   EasingPreset,
@@ -18,6 +23,7 @@ import {
 } from '@genfeedai/ui/primitives/select';
 import { Slider } from '@genfeedai/ui/primitives/slider';
 import Spinner from '@genfeedai/ui/primitives/spinner';
+import Card from '@ui/card/Card';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import type { NodeProps } from '@xyflow/react';
 import { CircleAlert, Expand, RefreshCw, WandSparkles } from 'lucide-react';
@@ -169,8 +175,8 @@ function AnimationNodeComponent(props: NodeProps) {
 
         {/* Curve Preview (preset only) */}
         {nodeData.curveType === 'preset' && (
-          <div className="h-20 bg-background rounded border border-border p-2">
-            <svg viewBox="0 0 100 100" className="size-full">
+          <Card padding={CardPadding.SM} variant={CardVariant.INSET}>
+            <svg viewBox="0 0 100 100" className="h-16 w-full">
               <path
                 d={pathD}
                 fill="none"
@@ -192,7 +198,7 @@ function AnimationNodeComponent(props: NodeProps) {
                 fill="var(--accent)"
               />
             </svg>
-          </div>
+          </Card>
         )}
 
         {/* Speed Multiplier */}

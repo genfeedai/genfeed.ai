@@ -4,6 +4,8 @@ import { useGalleryModal } from '@genfeedai/contexts/providers/global-modals/glo
 import {
   ButtonSize,
   ButtonVariant,
+  CardPadding,
+  CardVariant,
   IngredientCategory,
   isPersonaHandle,
   LibraryElementType,
@@ -13,8 +15,7 @@ import {
   MAX_CHARACTER_REFERENCES,
   MAX_LIBRARY_ELEMENT_DESCRIPTION_LENGTH,
 } from '@genfeedai/contracts/constants';
-import type { CreateLibraryElementInput } from '@genfeedai/contracts/interfaces';
-import type { LibraryElement } from '@services/content/library-elements.service';
+import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
@@ -209,9 +210,12 @@ export default function ElementDialog({
               {fileIds.map((ingredientId, index) => {
                 const position = index + 1;
                 return (
-                  <li
-                    className="flex items-center gap-3 rounded border border-border p-2"
+                  <Card
+                    as="li"
+                    bodyClassName="flex-row items-center"
                     key={ingredientId}
+                    padding={CardPadding.SM}
+                    variant={CardVariant.BORDERED}
                   >
                     <IngredientThumbnail
                       alt={translate('files.imageAlt', {
@@ -260,7 +264,7 @@ export default function ElementDialog({
                         withWrapper={false}
                       />
                     </div>
-                  </li>
+                  </Card>
                 );
               })}
             </ol>

@@ -2,13 +2,18 @@
  * Cards and panels: blocks hand-built card surfaces, restyles of the shared
  * `Card`, and hand-built stat tiles.
  *
- * Four rules:
+ * Three rules:
  *
  *  - `hand-built-card`: a raw `div`/`section`/`article`/`aside`/`li`/`p` or a
- *    `Link`/`a` tile whose classes combine a card surface (bg-card, bg-muted,
- *    bg-tertiary, bg-background …, or a full `border` with no fill), a rounded
- *    corner and panel padding. Use `@ui/card/Card` (`variant`, `padding`,
- *    `gap`, `as`), `EmptyState` or `Alert`.
+ *    `Link`/`a` tile with panel padding (p-2 and up, or px with py-2 and up)
+ *    and a panel edge: a rounded corner (bare `rounded` included) on a card
+ *    fill (bg-card, bg-muted, bg-tertiary, bg-background, bg-secondary,
+ *    bg-popover …) or a full `border`, or a square box with both a fill and a
+ *    full border. Controls (onClick, or an interactive role such as option or
+ *    tab) and floating layers (absolute, fixed, sticky, shadow-md and up) are
+ *    exempt; a surface role (status, alert, region) is still a panel. Use
+ *    `@ui/card/Card` (`variant`, `padding`, `gap`, `as`, `tone`), `EmptyState`
+ *    or `Alert`.
  *  - `card-restyle`: a `<Card>` whose `className` or `bodyClassName` rewrites
  *    padding, background, border, radius, shadow or typography. Layout classes
  *    (width, height, flex, margin, position, overflow) stay allowed. A look
@@ -86,11 +91,30 @@ const SURFACE_ELEMENTS = new Set([
 const LINK_ELEMENTS = new Set(['a', 'Link']);
 
 const SURFACE_TOKEN =
-  /^(bg-(card|muted|tertiary|background|background-secondary)(\/\d+)?)$/;
-const ROUNDED_TOKEN = /^rounded-(card|sm|md|lg|xl|2xl|3xl)$/;
+  /^(bg-(card|muted|tertiary|background|background-secondary|background-tertiary|popover|secondary|accent)(\/\d+)?)$/;
+const ROUNDED_TOKEN = /^rounded(-(card|sm|md|lg|xl|2xl|3xl))?$/;
+// Roles that make an element a control (option tiles, tabs, menu rows). A
+// surface role (alert, status, region, group, note) is still a panel.
+const INTERACTIVE_ROLES = new Set([
+  'button',
+  'checkbox',
+  'combobox',
+  'gridcell',
+  'link',
+  'listbox',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'option',
+  'radio',
+  'switch',
+  'tab',
+  'treeitem',
+]);
 // A full border with no fill is still a panel edge.
 const PANEL_BORDER_TOKEN = /^border(-2)?$/;
-const FLOATING_TOKEN = /^(absolute|fixed|sticky|shadow-dropdown|shadow-md)$/;
+const FLOATING_TOKEN =
+  /^(absolute|fixed|sticky|shadow-dropdown|shadow-md|shadow-lg)$/;
 
 // What a Card call site may not rewrite: spacing, fill, edge, radius, shadow,
 // type. Variant prefixes (hover:, sm:, group-hover: …) are stripped first.
@@ -155,9 +179,27 @@ function hasPanelPadding(tokens: string[]): boolean {
       (token) =>
         PADDING_CLASS_PATTERN.test(token) && Number(token.slice(2)) >= 2,
     ) ||
+    // A chip or row (`px-2 py-1`) is not a panel: it needs py-2 or more.
     (plain.some((token) => PADDING_X_CLASS_PATTERN.test(token)) &&
-      plain.some((token) => PADDING_Y_CLASS_PATTERN.test(token)))
+      plain.some(
+        (token) =>
+          PADDING_Y_CLASS_PATTERN.test(token) && Number(token.slice(3)) >= 2,
+      ))
   );
+}
+
+/**
+ * A panel edge: a rounded surface (a fill or a full border), or a square one
+ * that has both a fill and a full border. A square fill alone is a layout band
+ * (a sidebar, a toolbar row); a square border alone is a divider frame.
+ */
+function isPanelEdge(plain: string[]): boolean {
+  const hasFill = plain.some((token) => SURFACE_TOKEN.test(token));
+  const hasBorder = plain.some((token) => PANEL_BORDER_TOKEN.test(token));
+  if (plain.some((token) => ROUNDED_TOKEN.test(token))) {
+    return hasFill || hasBorder;
+  }
+  return hasFill && hasBorder;
 }
 
 function isAllowed(
@@ -308,7 +350,19 @@ function scanContent(
         !LINK_ELEMENTS.has(tagName) &&
         attributes.some((attribute) => {
           const name = attribute.name.getText();
-          return name === 'onClick' || name === 'role';
+          if (name === 'onClick') {
+            return true;
+          }
+          if (name !== 'role') {
+            return false;
+          }
+          const initializer = attribute.initializer;
+          // A computed role may be interactive; give it the benefit.
+          return !(
+            initializer &&
+            ts.isStringLiteral(initializer) &&
+            !INTERACTIVE_ROLES.has(initializer.text)
+          );
         });
       const isPill = plain.some(
         (token) => token === 'rounded-full' || token === 'inline-flex',
@@ -317,11 +371,7 @@ function scanContent(
         !isFloating &&
         !isPill &&
         !isControl &&
-        plain.some(
-          (token) =>
-            SURFACE_TOKEN.test(token) || PANEL_BORDER_TOKEN.test(token),
-        ) &&
-        plain.some((token) => ROUNDED_TOKEN.test(token)) &&
+        isPanelEdge(plain) &&
         hasPanelPadding(tokens) &&
         !isAllowed(sourceFile, 'hand-built-card', element)
       ) {
