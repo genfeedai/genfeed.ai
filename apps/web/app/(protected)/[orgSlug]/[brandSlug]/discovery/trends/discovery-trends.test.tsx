@@ -448,7 +448,7 @@ describe('DiscoveryTrends', () => {
     await screen.findByText('AI video');
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Market', exact: true }),
+      screen.getByRole('button', { name: 'For this brand', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');
     for (const read of [
       mocks.getTrendsDiscovery,
