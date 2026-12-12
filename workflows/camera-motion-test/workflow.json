@@ -81,7 +81,7 @@
         "config": {
           "actionId": "videoGen",
           "parameters": {
-            "model": "kwaivgi/kling-v4.0",
+            "model": "alibaba/happywan",
             "duration": 3,
             "resolution": "720p",
             "aspectRatio": "16:9"
@@ -101,7 +101,7 @@
         "config": {
           "actionId": "videoGen",
           "parameters": {
-            "model": "kwaivgi/kling-v4.0",
+            "model": "alibaba/happywan",
             "duration": 3,
             "resolution": "720p",
             "aspectRatio": "16:9"

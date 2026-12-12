@@ -317,7 +317,7 @@ describe('WorkflowMediaProviderPlanService internal media URLs (#6037)', () => {
     const prepared = await service.prepareNode(
       node('videoGen', {
         brandId: 'brand-1',
-        model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+        model: MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
         duration: 3,
         resolution: '720p',
       }),
@@ -329,8 +329,8 @@ describe('WorkflowMediaProviderPlanService internal media URLs (#6037)', () => {
       context,
     );
     expect(prepared.input).toMatchObject({
-      start_image: 'https://api.test/images/one',
-      end_image: 'https://api.test/images/two',
+      first_frame_image: 'https://api.test/images/one',
+      last_frame_image: 'https://api.test/images/two',
       duration: 3,
       resolution: '720p',
     });

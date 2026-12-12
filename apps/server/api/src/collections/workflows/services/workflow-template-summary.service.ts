@@ -3,6 +3,7 @@ import {
   WORKFLOW_TEMPLATES,
   type WorkflowTemplate,
 } from '@api/collections/workflows/templates/workflow-templates';
+import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import {
   estimateWorkflowTemplateCredits,
   searchWorkflowTemplates,
@@ -11,7 +12,6 @@ import {
   type WorkflowTemplateMediaNodeSummary,
   type WorkflowTemplateSummary,
 } from '@genfeedai/contracts/constants/workflow-template-summary.constant';
-import type { ProviderQuoteDimensions } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -95,7 +95,7 @@ export class WorkflowTemplateSummaryService {
   /** The price the model tariff gives one output of a step; null when it is unavailable. */
   private async quote(
     node: WorkflowTemplateMediaNodeSummary,
-    dimensions: ProviderQuoteDimensions,
+    dimensions: ModelCreditQuoteInput,
     organizationId: string,
   ): Promise<number | null> {
     if (!node.model) return null;
@@ -111,10 +111,13 @@ export class WorkflowTemplateSummaryService {
 
   private dimensionsFor(
     node: WorkflowTemplateMediaNodeSummary,
-  ): ProviderQuoteDimensions {
+  ): ModelCreditQuoteInput {
     return {
       ...(node.duration !== undefined ? { duration: node.duration } : {}),
       ...(node.height !== undefined ? { height: node.height } : {}),
+      ...(node.resolution
+        ? { providerInput: { resolution: node.resolution } }
+        : {}),
       outputs: 1,
       requests: 1,
       ...(node.width !== undefined ? { width: node.width } : {}),
