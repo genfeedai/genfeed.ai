@@ -27,7 +27,10 @@ import {
   brandListData,
   severalBrandsUploadFailure,
 } from '@api/services/agent-orchestrator/tools/agent-brand-access.util';
-import { readAgentLibraryFilters } from '@api/services/agent-orchestrator/tools/agent-library-filters.util';
+import {
+  readAgentLibraryFilters,
+  readCharacterFilterMisuse,
+} from '@api/services/agent-orchestrator/tools/agent-library-filters.util';
 import {
   type AgentMembersServiceLike,
   resolveOrganizationRole,
@@ -295,22 +298,8 @@ export class AgentWorkspaceToolHandler {
     }
 
     if (type === 'character') {
-      const misused = [
-        'characterIds',
-        'folderId',
-        'limit',
-        'offset',
-        'origin',
-        'shelf',
-        'sort',
-        'tagMatch',
-        'tags',
-      ].filter((key) => params[key] !== undefined && params[key] !== null);
-      if (misused.length > 0) {
-        return toolFailure(
-          `${misused.join(', ')} do not apply to type character.`,
-        );
-      }
+      const misuse = readCharacterFilterMisuse(params);
+      if (misuse) return toolFailure(misuse);
       const characterBrand = await this.resolveAssetBrand(params, ctx);
       if ('error' in characterBrand) return characterBrand.error;
       return this.listCharacters(params, {

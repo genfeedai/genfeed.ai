@@ -68,3 +68,31 @@ export function readAgentLibraryFilters(
 
   return { folderId, labelQuery, origin, shelf, sort, tagMatch };
 }
+
+/** Library filters that have no meaning for type character. */
+const NON_CHARACTER_FILTERS = [
+  'characterIds',
+  'folderId',
+  'limit',
+  'offset',
+  'origin',
+  'shelf',
+  'sort',
+  'tagMatch',
+  'tags',
+] as const;
+
+/**
+ * The refusal for Library filters sent with type character, or undefined when
+ * none was sent.
+ */
+export function readCharacterFilterMisuse(
+  params: Record<string, unknown>,
+): string | undefined {
+  const misused = NON_CHARACTER_FILTERS.filter(
+    (key) => params[key] !== undefined && params[key] !== null,
+  );
+  return misused.length > 0
+    ? `${misused.join(', ')} do not apply to type character.`
+    : undefined;
+}
