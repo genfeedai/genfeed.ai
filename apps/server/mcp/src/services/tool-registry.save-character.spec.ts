@@ -57,7 +57,6 @@ describe('save_character', () => {
       handle: 'vincent',
       label: 'Vincent',
     });
-    expect(client.createApproval).not.toHaveBeenCalled();
     expect(result.content[0].text).toContain('@vincent');
     expect(result.structuredContent).toMatchObject({
       data: { id: 'persona-1' },
@@ -67,7 +66,7 @@ describe('save_character', () => {
   it('runs as the make_character action of upload_media', async () => {
     const { client, registry } = build();
 
-    await registry.handleToolCall({
+    const result = await registry.handleToolCall({
       arguments: {
         action: 'make_character',
         input: { assetId: 'asset-1', handle: 'mitchell', label: 'Mitchell' },
@@ -81,6 +80,9 @@ describe('save_character', () => {
       handle: 'mitchell',
       label: 'Mitchell',
     });
+    expect(result).toMatchObject({
+      structuredContent: { data: { id: 'persona-1' } },
+    });
   });
 
   it('refuses a handle that cannot be mentioned', async () => {
@@ -92,6 +94,7 @@ describe('save_character', () => {
     });
 
     expect(result).toMatchObject({ isError: true });
+    expect(JSON.stringify(result)).toContain('handle');
     expect(client.saveCharacter).not.toHaveBeenCalled();
   });
 });

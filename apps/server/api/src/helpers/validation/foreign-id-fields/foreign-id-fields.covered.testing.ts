@@ -23,6 +23,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'collections/post-follow-ups/services/post-follow-ups.service.spec.ts',
     },
     {
+      // The character's image is looked up inside the caller's organization
+      // and the named brand: a brand of another organization matches no image,
+      // so the request is refused and no character is stored.
+      fields: ['CreatePersonaFromSheetDto.brandId'],
+      spec: 'collections/personas/services/personas.service.spec.ts',
+    },
+    {
       fields: ['CreateVideoDto.sourceVideoId'],
       spec: 'collections/videos/services/source-video-edit.util.spec.ts',
     },
