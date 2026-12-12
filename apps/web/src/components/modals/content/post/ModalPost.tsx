@@ -36,6 +36,7 @@ import { splitTextIntoThread } from '@helpers/formatting/thread-split/thread-spl
 import { calculateTweetLength } from '@helpers/formatting/tweet-length/tweet-length.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import Modal from '@ui/modals/modal/Modal';
+import { DialogDescription } from '@ui/primitives/dialog';
 import { Form } from '@ui/primitives/form';
 import { resolvePlatformCharLimit } from '@ui-constants/platform-char-limit.constant';
 import { useTranslations } from 'next-intl';
@@ -53,7 +54,6 @@ import { defaultComposerCredentialIds } from './genfeed-profile-default.helper';
 import ModalPostComposerStepper from './ModalPostComposerStepper';
 import ModalPostSimpleActions from './ModalPostSimpleActions';
 import ModalPostSimpleFields from './ModalPostSimpleFields';
-import ModalPostSimpleHeader from './ModalPostSimpleHeader';
 import {
   getPostCategoryForMedia,
   getPostMediaRequirement,
@@ -890,6 +890,7 @@ export default function ModalPost({
     <Modal
       id={modalId}
       accessibleTitle={modalTitle}
+      title={isDestinationComposer ? undefined : modalTitle}
       modalBoxClassName="max-w-4xl"
       onClose={handleModalClosed}
       isBodyScrollable={false}
@@ -906,10 +907,7 @@ export default function ModalPost({
             onStepChange={setComposerStep}
           />
         ) : (
-          <ModalPostSimpleHeader
-            title={modalTitle}
-            description={modalDescription}
-          />
+          <DialogDescription>{modalDescription}</DialogDescription>
         )}
 
         <ModalPostSimpleFields
