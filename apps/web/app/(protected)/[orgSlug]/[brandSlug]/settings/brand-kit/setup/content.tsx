@@ -17,6 +17,7 @@ import Card from '@ui/card/Card';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Progress } from '@ui/primitives/progress';
 import {
   Select,
@@ -685,11 +686,7 @@ export default function BrandGuidedSetupPage() {
                 credits: INTERVIEW_CREDIT_COST,
               })}
             </p>
-            {error ? (
-              <p className="text-sm text-destructive" role="alert">
-                {error}
-              </p>
-            ) : null}
+            {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
           </div>
         </Card>
       </div>
@@ -787,9 +784,7 @@ export default function BrandGuidedSetupPage() {
               />
 
               {error ? (
-                <p className="text-sm text-destructive" role="alert">
-                  {error}
-                </p>
+                <InlineMessage tone="error">{error}</InlineMessage>
               ) : null}
 
               <div className="flex flex-wrap items-center gap-2 pt-1">

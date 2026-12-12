@@ -10,6 +10,7 @@ import type { Task } from '@services/management/tasks.service';
 import Card from '@ui/card/Card';
 import AppTable from '@ui/display/table/Table';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import DateText from '@ui/time/DateText';
 import {
   AlertTriangle,
@@ -197,12 +198,14 @@ export function WorkspaceOverviewSidebar({
                               })}
                             </p>
                             {clip.errors.map((error) => (
-                              <p
+                              <InlineMessage
                                 key={`${clip.clipId}-${error.code}`}
-                                className="text-warning/80"
+                                role="none"
+                                size="xs"
+                                tone="warning"
                               >
                                 {error.message}
-                              </p>
+                              </InlineMessage>
                             ))}
                             {clip.evidenceFrames.map((frame, index) => (
                               <Link

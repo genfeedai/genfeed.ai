@@ -1,7 +1,7 @@
 'use client';
 
 import type { ResearchScanStatus } from '@genfeedai/contracts/interfaces';
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { isWeeklyScanWindow } from './research-scan-window';
 
@@ -39,16 +39,17 @@ export default function ResearchScanBadge({
   };
 
   return (
-    <span
-      className={cn(
-        'whitespace-nowrap text-xs',
-        status.remaining === 0 ? 'text-warning' : 'text-muted-foreground',
-      )}
+    <InlineMessage
+      as="span"
+      className="whitespace-nowrap"
       data-testid="research-scan-badge"
+      role="none"
+      size="xs"
+      tone={status.remaining === 0 ? 'warning' : 'muted'}
     >
       {isWeeklyScanWindow(status.limit)
         ? translate('leftWeek', values)
         : translate('leftDay', values)}
-    </span>
+    </InlineMessage>
   );
 }

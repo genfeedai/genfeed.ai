@@ -2,6 +2,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { SHELL_ICON_CLASS } from '@ui/constants/shell-chrome.constant';
 import CreativeAppPromptBar from '@ui/layout/creative-app-prompt-bar/CreativeAppPromptBar';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import {
@@ -146,16 +147,16 @@ export default function ClipperInputForm({
             />
             <p className="text-xs text-muted-foreground">{t('sourceLimits')}</p>
             {sourceFile ? (
-              <p className="text-xs text-foreground" role="status">
+              <InlineMessage size="xs">
                 {t('fileSizeMegabytes', {
                   name: sourceFile.name,
                   size: (sourceFile.size / 1024 / 1024).toFixed(1),
                 })}
-              </p>
+              </InlineMessage>
             ) : draftFilename ? (
-              <p className="text-xs text-foreground" role="status">
+              <InlineMessage size="xs">
                 {t('draftRepickFile', { name: draftFilename })}
-              </p>
+              </InlineMessage>
             ) : null}
             {isSubmitting && uploadProgress > 0 ? (
               <div>

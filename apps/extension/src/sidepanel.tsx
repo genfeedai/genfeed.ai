@@ -37,6 +37,7 @@ import { usePanelNavigationStore } from '~store/use-panel-navigation-store';
 import type { ExtensionMessage } from '~types/extension';
 
 import '~style.css';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 
@@ -342,7 +343,9 @@ function SidePanelContent() {
           onTabChange={setActiveTab}
         />
         {workspace.status === 'refreshing' && (
-          <p role="status">Checking your Genfeed workspace…</p>
+          <InlineMessage tone="muted">
+            Checking your Genfeed workspace…
+          </InlineMessage>
         )}
         <main
           inert={workspace.status !== 'ready'}

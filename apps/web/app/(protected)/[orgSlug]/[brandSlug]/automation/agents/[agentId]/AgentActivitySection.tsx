@@ -6,6 +6,7 @@ import CollectionList from '@ui/collection/CollectionList';
 import CollectionSection from '@ui/collection/CollectionSection';
 import { ListRow } from '@ui/lists/list-row/ListRow';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import DateText from '@ui/time/DateText';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -153,25 +154,21 @@ export default function AgentActivitySection({
           </div>
         ) : null}
         {showReportState && isSnapshotError ? (
-          <p className="text-sm text-destructive" role="alert">
+          <InlineMessage tone="error">
             {detail('performanceError')}
-          </p>
+          </InlineMessage>
         ) : null}
 
         {showContentState && isContentError ? (
-          <p className="text-sm text-destructive" role="alert">
-            {detail('contentError')}
-          </p>
+          <InlineMessage tone="error">{detail('contentError')}</InlineMessage>
         ) : null}
         {showReportState && isReportsError ? (
-          <p className="text-sm text-destructive" role="alert">
-            {detail('reportError')}
-          </p>
+          <InlineMessage tone="error">{detail('reportError')}</InlineMessage>
         ) : null}
         {showRunState && isExecutionsError ? (
-          <p className="text-sm text-destructive" role="alert">
+          <InlineMessage tone="error">
             {detail('executionsError')}
-          </p>
+          </InlineMessage>
         ) : null}
 
         {filteredEntries.length > 0 ? (
@@ -193,11 +190,13 @@ export default function AgentActivitySection({
             ))}
           </CollectionList>
         ) : isRelevantLoading ? (
-          <p role="status">{translate('activityLoading')}</p>
+          <InlineMessage tone="muted">
+            {translate('activityLoading')}
+          </InlineMessage>
         ) : isRelevantError ? null : (
-          <p className="text-sm text-muted-foreground">
+          <InlineMessage role="none" tone="muted">
             {translate('activityEmpty')}
-          </p>
+          </InlineMessage>
         )}
       </div>
     </CollectionSection>

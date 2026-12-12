@@ -11,6 +11,7 @@ import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Label } from '@ui/primitives/label';
 import { Check, ClipboardList, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -174,9 +175,9 @@ export function ReviewGateCard({
       </div>
 
       {resolvedCount > 0 && !error && (
-        <p className="text-xs text-success mt-3" role="status">
+        <InlineMessage size="xs" tone="success" className="mt-3">
           {translate('submitted', { count: resolvedCount })}
-        </p>
+        </InlineMessage>
       )}
 
       {pendingItems.length === 0 && (

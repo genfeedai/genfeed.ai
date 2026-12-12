@@ -19,6 +19,7 @@ import {
   AlertTitle,
 } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { AlertTriangle, ChevronDown, Clock3 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
@@ -199,9 +200,9 @@ export function MutationApprovalCard({
 
   if (!approval)
     return (
-      <p className="my-2 p-4 text-sm text-muted-foreground" role="status">
+      <InlineMessage tone="muted" className="my-2 p-4">
         {translate('unavailable')}
-      </p>
+      </InlineMessage>
     );
   return (
     <Card variant={CardVariant.BORDERED} className="my-2" aria-busy={isPending}>
@@ -333,9 +334,9 @@ export function MutationApprovalCard({
             </div>
           )
         : !executionFailed && (
-            <p className="mt-3 text-sm text-muted-foreground" role="status">
+            <InlineMessage tone="muted" className="mt-3">
               {translate(status === 'approved' ? 'approved' : 'declined')}
-            </p>
+            </InlineMessage>
           )}
     </Card>
   );

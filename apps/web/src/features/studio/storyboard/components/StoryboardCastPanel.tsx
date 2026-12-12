@@ -10,6 +10,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
@@ -35,12 +36,12 @@ export default function StoryboardCastPanel({
   return (
     <div className="flex flex-col gap-4" data-testid="storyboard-cast">
       {voiceStatus === 'loading' ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {translate('loadingVoices')}
-        </p>
+        <InlineMessage tone="muted">{translate('loadingVoices')}</InlineMessage>
       ) : voiceStatus === 'failed' ? (
         <div role="alert" className="flex flex-col items-start gap-2 text-sm">
-          <p className="text-destructive">{voiceError}</p>
+          <InlineMessage role="none" tone="error">
+            {voiceError}
+          </InlineMessage>
           <Button
             label={translate('retryVoices')}
             variant={ButtonVariant.SECONDARY}

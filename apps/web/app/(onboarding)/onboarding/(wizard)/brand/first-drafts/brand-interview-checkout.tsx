@@ -7,6 +7,7 @@ import { CardPadding } from '@genfeedai/contracts';
 import { formatPrice } from '@genfeedai/pricing';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import type { FirstDraftsInterviewCheckoutProps } from '@/features/onboarding/props/first-drafts.props';
 import BrandInterviewTranscript from './brand-interview-transcript';
@@ -59,9 +60,7 @@ export default function BrandInterviewCheckout({
             pickedChoice={pickedChoice}
           />
           {checkout === 'cancelled' && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t('trial.cancelled')}
-            </p>
+            <InlineMessage tone="muted">{t('trial.cancelled')}</InlineMessage>
           )}
           <Button
             isDisabled={selected?.isUnavailable ?? true}

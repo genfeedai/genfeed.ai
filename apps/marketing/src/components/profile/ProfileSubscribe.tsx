@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
 import { Bell, Check, Mail, UserPlus } from 'lucide-react';
 import { useState } from 'react';
@@ -189,14 +190,14 @@ export default function ProfileSubscribe({
         </DialogContent>
       </Dialog>
       {state === 'confirmation-sent' ? (
-        <p className="text-sm text-foreground" role="status">
+        <InlineMessage>
           Check your inbox and confirm to finish subscribing.
-        </p>
+        </InlineMessage>
       ) : null}
       {state === 'error' ? (
-        <p className="text-sm text-destructive" role="alert">
+        <InlineMessage tone="error">
           That did not go through. Try again in a moment.
-        </p>
+        </InlineMessage>
       ) : null}
     </div>
   );

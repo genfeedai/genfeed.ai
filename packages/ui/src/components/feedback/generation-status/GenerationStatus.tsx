@@ -4,6 +4,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { GenerationStatusProps } from '@genfeedai/props/ui/feedback/generation-status.props';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Progress } from '@ui/primitives/progress';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
@@ -71,19 +72,25 @@ export default function GenerationStatus({
           isStacked && 'flex-col justify-center',
         )}
       >
-        <span
-          role={isAnnounced ? 'status' : undefined}
-          aria-live={isAnnounced ? 'polite' : undefined}
+        <InlineMessage
+          as="span"
+          role={isAnnounced ? 'status' : 'none'}
           aria-atomic={isAnnounced ? 'true' : undefined}
           className={cn(
             'min-w-0 break-words font-medium',
             isActive && 'animate-text-shimmer',
-            status === 'failed' && 'text-destructive',
-            status === 'ready' && 'text-success',
           )}
+          size="xs"
+          tone={
+            status === 'failed'
+              ? 'error'
+              : status === 'ready'
+                ? 'success'
+                : 'muted'
+          }
         >
           {statusLabel}
-        </span>
+        </InlineMessage>
         {isActive && Number.isFinite(start) ? (
           <span
             className="shrink-0 tabular-nums"

@@ -17,6 +17,12 @@ import { CredentialsService } from '@services/organization/credentials.service';
 import { Alert, AlertActions, AlertTitle } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import {
+  DefinitionDetail,
+  DefinitionList,
+  DefinitionRow,
+  DefinitionTerm,
+} from '@ui/primitives/definition-list';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import type { ReleaseDrawerView } from '@/features/posts/props/release-drawer.props';
@@ -152,19 +158,26 @@ export default function ReleaseDetailDrawer({
               {statusBadge.label}
             </Badge>
           ) : null}
-          <span
-            className="truncate text-xs text-muted-foreground"
+          <div
+            className="flex min-w-0 items-center gap-2"
             data-testid="release-summary"
           >
+            <Badge variant="outline">{channelCount}</Badge>
             {timeline ? (
-              <>
-                {channelCount} · {translate(`summary.${timeline.kind}`)}{' '}
-                <time dateTime={timeline.at}>{formatInstant(timeline.at)}</time>
-              </>
-            ) : (
-              channelCount
-            )}
-          </span>
+              <DefinitionList className="min-w-0" variant="properties">
+                <DefinitionRow>
+                  <DefinitionTerm variant="muted">
+                    {translate(`summary.${timeline.kind}`)}
+                  </DefinitionTerm>
+                  <DefinitionDetail className="truncate" variant="compact">
+                    <time dateTime={timeline.at}>
+                      {formatInstant(timeline.at)}
+                    </time>
+                  </DefinitionDetail>
+                </DefinitionRow>
+              </DefinitionList>
+            ) : null}
+          </div>
         </div>
 
         {error || isPaused ? (

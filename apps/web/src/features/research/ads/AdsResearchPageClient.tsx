@@ -13,6 +13,7 @@ import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import DateText from '@ui/time/DateText';
 import { Columns2, Eye, Megaphone, Table } from 'lucide-react';
 import Link from 'next/link';
@@ -80,18 +81,18 @@ function AdsDiscoveryNotes({
   return (
     <div className="mb-4 space-y-1 text-xs text-foreground/60">
       {message ? (
-        <p role="status" aria-live="polite">
+        <InlineMessage size="xs" tone="muted">
           {message}
-        </p>
+        </InlineMessage>
       ) : null}
       {isTiktok ? <p>{translate('tiktokCoverage')}</p> : null}
       {status === 'ready' && !brandSelected ? (
         <p>{translate('selectBrandToRemix')}</p>
       ) : null}
       {watchError ? (
-        <p role="alert" className="text-destructive">
+        <InlineMessage size="xs" tone="error">
           {watchError}
-        </p>
+        </InlineMessage>
       ) : null}
     </div>
   );

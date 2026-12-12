@@ -1742,8 +1742,7 @@
     "enterPostCaption": "Enter post caption",
     "visibility": "Visibility",
     "viewDetails": "View Details",
-    "cancel": "Cancel",
-    "characterCount": "{count}/{limit} characters"
+    "cancel": "Cancel"
   },
   "modalAvatar": {
     "generateVideo": "Generate Video",

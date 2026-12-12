@@ -15,6 +15,7 @@ import { BrandsService } from '@services/social/brands.service';
 import { Button } from '@ui/primitives/button';
 import { ColorInput } from '@ui/primitives/color-input';
 import { ColorSwatch } from '@ui/primitives/color-swatch';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Copy, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -198,7 +199,9 @@ export default function BrandPaletteEditor({
         />
       </div>
       {hasLogoError ? (
-        <p className="text-xs text-destructive">{t('fromLogoFailed')}</p>
+        <InlineMessage size="xs" tone="error">
+          {t('fromLogoFailed')}
+        </InlineMessage>
       ) : null}
       {candidates !== null ? (
         candidates.length === 0 ? (

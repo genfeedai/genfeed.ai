@@ -17,6 +17,7 @@ import {
   useLocalDayClock,
 } from '@ui/lists/thread-list/ThreadList';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Clapperboard } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Fragment, type ReactElement, useMemo, useState } from 'react';
@@ -111,7 +112,7 @@ export default function StoryboardRunsList(): ReactElement {
       titleVisibility="sr-only"
     >
       <div className="flex flex-col gap-2">
-        {error ? <p role="alert">{error}</p> : null}
+        {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
         {isEmpty && isSearching ? (
           <CreativeProjectsEmptyState
             icon={Clapperboard}

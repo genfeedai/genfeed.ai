@@ -15,6 +15,7 @@ import type {
 import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
@@ -433,16 +434,13 @@ export function ReplyPage({
                 </Button>
               </div>
               {feedback?.index === index ? (
-                <p
-                  role={feedback.isError ? 'alert' : 'status'}
-                  className={
-                    feedback.isError
-                      ? 'mt-2 text-xs text-destructive'
-                      : 'mt-2 text-xs text-muted-foreground'
-                  }
+                <InlineMessage
+                  className="mt-2"
+                  size="xs"
+                  tone={feedback.isError ? 'error' : 'muted'}
                 >
                   {feedback.message}
-                </p>
+                </InlineMessage>
               ) : null}
             </Card>
           ))}

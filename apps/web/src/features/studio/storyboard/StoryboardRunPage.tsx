@@ -9,6 +9,7 @@ import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useMemo } from 'react';
@@ -73,12 +74,9 @@ export function LegacyStoryboardRunPage({
             </Link>
           </Button>
         ) : (
-          <span
-            role="status"
-            className="max-w-sm text-xs text-muted-foreground"
-          >
+          <InlineMessage as="span" className="max-w-sm" size="xs" tone="muted">
             {editorSeed.reason}
-          </span>
+          </InlineMessage>
         )
       ) : null}
       <Button asChild variant={ButtonVariant.SECONDARY}>
@@ -107,9 +105,7 @@ export function LegacyStoryboardRunPage({
             />
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground" role="status">
-            {translate('loading')}
-          </p>
+          <InlineMessage tone="muted">{translate('loading')}</InlineMessage>
         )}
       </Container>
     );
@@ -241,9 +237,7 @@ export default function StoryboardRunPage({
         <div className="mx-auto max-w-5xl space-y-3">
           {error ? (
             <>
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
+              <InlineMessage tone="error">{error}</InlineMessage>
               <Button
                 label={translate('runPage.retryLoad')}
                 variant={ButtonVariant.SECONDARY}
@@ -251,9 +245,9 @@ export default function StoryboardRunPage({
               />
             </>
           ) : (
-            <p role="status" className="text-sm text-muted-foreground">
+            <InlineMessage tone="muted">
               {translate('runPage.loadingDraft')}
-            </p>
+            </InlineMessage>
           )}
         </div>
       </Container>

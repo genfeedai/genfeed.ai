@@ -8,6 +8,7 @@ import {
 import type { GenerationFeedbackProps } from '@genfeedai/props/content/branded-generation-receipt.props';
 import { useGenerationFeedback } from '@hooks/ui/generation-receipts/use-generation-feedback';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -58,14 +59,14 @@ export default function GenerationFeedback(props: GenerationFeedbackProps) {
           }
         />
         {rating !== null && !hasError ? (
-          <span className="text-xs text-muted-foreground" role="status">
+          <InlineMessage as="span" size="xs" tone="muted">
             {t('saved')}
-          </span>
+          </InlineMessage>
         ) : null}
         {hasError ? (
-          <span className="text-xs text-destructive" role="alert">
+          <InlineMessage as="span" size="xs" tone="error">
             {t('failed')}
-          </span>
+          </InlineMessage>
         ) : null}
       </div>
       {rating === 'down' ? (

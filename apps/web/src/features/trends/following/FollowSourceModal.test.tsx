@@ -163,16 +163,18 @@ describe('FollowSourceModal', () => {
   it('auto-selects a valid X match so Follow is enabled after search', async () => {
     await searchForHandle();
 
-    const row = screen.getByRole('checkbox', {
+    const row = screen.getByRole('button', {
       name: 'Select X @vincentshipsit',
     });
-    expect(row).toHaveAttribute('aria-checked', 'true');
+    expect(row).toHaveAttribute('aria-pressed', 'true');
     expect(
       await within(row).findByRole('img', { name: 'Vincent e/acc' }),
     ).toHaveAttribute(
       'src',
       'https://pbs.twimg.com/profile_images/abc_normal.jpg',
     );
+
+    expect(within(row).getByText('72 followers')).toBeInTheDocument();
 
     const followButton = screen.getByRole('button', {
       name: /Follow selected/i,
@@ -184,19 +186,19 @@ describe('FollowSourceModal', () => {
     const user = userEvent.setup();
     await searchForHandle();
 
-    const row = screen.getByRole('checkbox', {
+    const row = screen.getByRole('button', {
       name: 'Select X @vincentshipsit',
     });
-    expect(row).toHaveAttribute('aria-checked', 'true');
+    expect(row).toHaveAttribute('aria-pressed', 'true');
 
     await user.click(row);
-    expect(row).toHaveAttribute('aria-checked', 'false');
+    expect(row).toHaveAttribute('aria-pressed', 'false');
     expect(
       screen.getByRole('button', { name: /Follow selected/i }),
     ).toBeDisabled();
 
     await user.click(row);
-    expect(row).toHaveAttribute('aria-checked', 'true');
+    expect(row).toHaveAttribute('aria-pressed', 'true');
     expect(
       screen.getByRole('button', { name: /Follow selected/i }),
     ).not.toBeDisabled();
@@ -205,27 +207,37 @@ describe('FollowSourceModal', () => {
   it('does not select Not found platforms', async () => {
     await searchForHandle();
 
-    const results = screen.getByRole('list', {
+    const results = screen.getByRole('group', {
       name: 'Source search results',
     });
     expect(within(results).getAllByText('Not found')).toHaveLength(4);
+    // Unavailable matches stay reachable tiles that cannot be pressed.
+    const unavailable = within(results)
+      .getAllByRole('button')
+      .filter((tile) => tile.getAttribute('aria-disabled') === 'true');
+    expect(unavailable).toHaveLength(4);
+    expect(unavailable[0]).toHaveAccessibleDescription(
+      /All source collectors failed/,
+    );
+    fireEvent.click(unavailable[0] as HTMLElement);
+    expect(unavailable[0]).toHaveAttribute('aria-pressed', 'false');
     expect(
-      screen.queryByRole('checkbox', {
+      screen.queryByRole('button', {
         name: /Select Instagram @vincentshipsit/i,
       }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('checkbox', {
+      screen.queryByRole('button', {
         name: /Select TikTok @vincentshipsit/i,
       }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('checkbox', {
+      screen.queryByRole('button', {
         name: /Select YouTube @vincentshipsit/i,
       }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('checkbox', {
+      screen.queryByRole('button', {
         name: /Select LinkedIn @vincentshipsit/i,
       }),
     ).not.toBeInTheDocument();
@@ -268,13 +280,13 @@ describe('FollowSourceModal', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('checkbox', {
+        screen.getByRole('button', {
           name: 'Select YouTube @vincentshipsit',
         }),
       ).toBeInTheDocument();
     });
     expect(
-      screen.getByRole('checkbox', {
+      screen.getByRole('button', {
         name: 'Select LinkedIn @vincentshipsit',
       }),
     ).toBeInTheDocument();

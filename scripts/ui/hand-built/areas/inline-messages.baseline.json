@@ -1,0 +1,113 @@
+{
+  "files": {
+    "apps/marketing/src/components/christmas/christmas-add-looks-dialog.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/marketing/src/components/christmas/christmas-resend-dialog.tsx": {
+      "inline-message-hand-built": 2
+    },
+    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/agents/AgentWorkflowRunDialog.tsx": {
+      "inline-message-hand-built": 2
+    },
+    "apps/web/src/components/analytics/trends/trend-video-gallery.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/analytics/trends/trending-hashtags.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/analytics/trends/trending-sounds.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/brand-rules/BrandRuleProposals.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/evaluation/card/EvaluationCard.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/evaluation/seo-scorecard/SeoScorecard.tsx": {
+      "inline-message-hand-built": 2
+    },
+    "apps/web/src/components/generation-receipts/BrandIdentitySnapshotView.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/generation-receipts/BrandedGenerationReceiptInspector.tsx": {
+      "inline-message-hand-built": 3
+    },
+    "apps/web/src/components/guards/organization-module/OrganizationModulePreferenceGate.tsx": {
+      "inline-message-hand-built": 2
+    },
+    "apps/web/src/components/ingredients/inspector/IngredientInspectorRail.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/ingredients/inspector/IngredientLineageStrip.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/ingredients/inspector/IngredientVersionHistory.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/layouts/protected/impersonation-banner.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/modals/content/post/ModalPostSimpleFields.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/modals/ingredients/upload/UploadFileList.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/modals/ingredients/upload/UploadRequirements.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/modals/models/ModelProviderContractDetails.tsx": {
+      "inline-message-hand-built": 3
+    },
+    "apps/web/src/components/posts/character-usage/PostCharacterUsage.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/prompt-bars/components/speech-input/PromptBarSpeechInput.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/shell/NotificationInboxPanel.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/shell/app-rail/previews/AnalyticsRailPreview.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/shell/app-rail/previews/rail-preview-parts.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/topbars/credits-bar/CreditsMenuSection.tsx": {
+      "inline-message-hand-built": 3
+    },
+    "apps/web/src/components/workspace-shell/AgentDockHistory.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/workspace-shell/AgentThreadLightView.tsx": {
+      "inline-message-hand-built": 5
+    },
+    "apps/web/src/components/workspace-shell/AgentThreadsPanel.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/components/workspace-shell/use-conversation-scope-controls.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/features/auth/components/modals/brands/SearchPropertySelector.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/features/auth/components/modals/brands/facebook/FacebookPageSelector.tsx": {
+      "inline-message-hand-built": 3
+    },
+    "apps/web/src/features/auth/components/modals/brands/google-ads/GoogleAdsAccountSelector.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "apps/web/src/features/auth/components/modals/brands/google-business/GoogleBusinessLocationSelector.tsx": {
+      "inline-message-hand-built": 3
+    },
+    "apps/web/src/features/auth/components/modals/brands/instagram/InstagramAccountSelector.tsx": {
+      "inline-message-hand-built": 1
+    },
+    "packages/workflows/src/ui/components/CostModal.tsx": {
+      "inline-message-hand-built": 1
+    }
+  },
+  "version": 1
+}

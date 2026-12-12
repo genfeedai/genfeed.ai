@@ -140,6 +140,13 @@ export {
   GridFrameRow,
   type GridFrameRowProps,
 } from './grid-frame';
+export {
+  InlineMessage,
+  type InlineMessageProps,
+  type InlineMessageSize,
+  type InlineMessageTone,
+} from './inline-message';
+export { inlineMessageVariants } from './inline-message.variants';
 export { Input, type InputProps } from './input';
 export {
   InputGroup,

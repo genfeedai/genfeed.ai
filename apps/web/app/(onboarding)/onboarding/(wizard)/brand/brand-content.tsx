@@ -22,6 +22,7 @@ import { logger } from '@services/core/logger.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import { UsersService } from '@services/organization/users.service';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -207,7 +208,9 @@ function BrandContentContent() {
   if (!scope)
     return (
       <div className="space-y-4">
-        <p role="alert">{exits.errorMessage ?? t('errors.continue')}</p>
+        <InlineMessage tone="error">
+          {exits.errorMessage ?? t('errors.continue')}
+        </InlineMessage>
         <Button label={t('actions.continue')} isDisabled />
         <Button
           label={t('actions.skip')}

@@ -4,6 +4,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
 import type { ModalPostSelectedChannelsProps } from '@genfeedai/props/modals/modal.props';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
+import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { useTranslations } from 'next-intl';
 
@@ -31,14 +32,19 @@ export default function ModalPostSelectedChannels({
       ) : (
         <ul aria-label={translate('destinations')} className="contents">
           {selected.map((credential) => (
-            <li
-              className="inline-flex max-w-52 items-center rounded-full border border-border py-0.5 pl-0.5 pr-2.5 text-sm"
-              key={credential.id}
-            >
-              <ConnectedAccount
-                account={toConnectedAccount(credential)}
-                size="xs"
-              />
+            <li className="max-w-52" key={credential.id}>
+              <Badge
+                casing="normal"
+                isTruncated
+                shape="pill"
+                size="xl"
+                variant="outline"
+              >
+                <ConnectedAccount
+                  account={toConnectedAccount(credential)}
+                  size="xs"
+                />
+              </Badge>
             </li>
           ))}
         </ul>

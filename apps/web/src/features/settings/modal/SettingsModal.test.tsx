@@ -305,7 +305,9 @@ describe('SettingsModal', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Search settings' }), {
       target: { value: 'zzz' },
     });
-    expect(menu().getByText('No settings match “zzz”.')).toBeInTheDocument();
+    expect(menu().getByTestId('empty-state')).toHaveTextContent(
+      'No settings match “zzz”.',
+    );
   });
 
   it('opens a brand link on the organization pages when no brand is in scope', async () => {

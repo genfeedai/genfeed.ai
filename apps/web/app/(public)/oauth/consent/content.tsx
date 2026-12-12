@@ -22,6 +22,7 @@ import { OrganizationsService } from '@services/organization/organizations.servi
 import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SelectField } from '@ui/primitives/select';
 import {
   ArrowUpRight,
@@ -643,13 +644,13 @@ export default function OAuthConsentContent() {
                 />
 
                 {isLoadingOrganizations ? (
-                  <p className="text-sm text-muted-foreground" role="status">
+                  <InlineMessage tone="muted">
                     {translateOrganization('loading')}
-                  </p>
+                  </InlineMessage>
                 ) : organizationError ? (
-                  <p className="text-sm text-destructive" role="alert">
+                  <InlineMessage tone="error">
                     {organizationError}
-                  </p>
+                  </InlineMessage>
                 ) : organizations.length === 1 ? (
                   <div className="space-y-1.5">
                     <p className="text-sm font-medium">
@@ -821,9 +822,7 @@ export default function OAuthConsentContent() {
             </OAuthConsentColumns>
 
             {consentState.error && (
-              <p className="text-sm text-destructive" role="alert">
-                {consentState.error}
-              </p>
+              <InlineMessage tone="error">{consentState.error}</InlineMessage>
             )}
 
             {isCodexLoopback && (

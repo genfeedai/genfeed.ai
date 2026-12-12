@@ -1,18 +1,20 @@
 'use client';
 
-import {
-  ButtonVariant,
-  CardGap,
-  CardPadding,
-  ComponentSize,
-} from '@genfeedai/contracts';
+import { ButtonVariant } from '@genfeedai/contracts';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { logger } from '@services/core/logger.service';
 import { useQueryClient } from '@tanstack/react-query';
-import Card from '@ui/card/Card';
+import Loading from '@ui/loading/default/Loading';
 import { Alert } from '@ui/primitives/alert';
+import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import {
+  DefinitionDetail,
+  DefinitionList,
+  DefinitionRow,
+  DefinitionTerm,
+} from '@ui/primitives/definition-list';
 import {
   Dialog,
   DialogBody,
@@ -22,8 +24,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
-import Spinner from '@ui/primitives/spinner';
 import { Switch } from '@ui/primitives/switch';
+import SettingsRow from '@ui/settings/SettingsRow';
 import { CalendarClock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
@@ -234,7 +236,7 @@ export function WorkflowScheduleDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <CalendarClock className="size-4" />
@@ -249,10 +251,7 @@ export function WorkflowScheduleDialog({
 
         <DialogBody className="flex flex-col gap-4">
           {isLoading ? (
-            <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
-              <Spinner aria-hidden="true" size={ComponentSize.SM} />
-              {translate('loading')}
-            </p>
+            <Loading isFullSize={false} message={translate('loading')} />
           ) : (
             <div className="space-y-4">
               {error ? (
@@ -261,28 +260,19 @@ export function WorkflowScheduleDialog({
                 </Alert>
               ) : null}
 
-              <Card
-                padding={CardPadding.SM}
-                gap={CardGap.LG}
-                bodyClassName="flex-row items-start justify-between"
+              <SettingsRow
+                className="sm:grid-cols-[minmax(0,1fr)_auto]"
+                description={translate('recurring.description')}
+                label={translate('recurring.title')}
               >
-                <div className="min-w-0 space-y-1">
-                  <p className="text-sm font-medium text-foreground">
-                    {translate('recurring.title')}
-                  </p>
-                  <p className="text-xs leading-5 text-muted-foreground">
-                    {translate('recurring.description')}
-                  </p>
-                </div>
                 <Switch
                   aria-label={translate('recurring.title')}
-                  className="mt-0.5 shrink-0"
                   checked={isEnabled}
                   onCheckedChange={(checked) =>
                     updateForm({ isEnabled: checked })
                   }
                 />
-              </Card>
+              </SettingsRow>
 
               <ScheduleCadenceFields
                 idPrefix="workflow-schedule"
@@ -292,13 +282,39 @@ export function WorkflowScheduleDialog({
               />
 
               {cadenceSummary ? (
-                <p className="text-xs text-muted-foreground">
-                  {isEnabled ? translate('runs') : translate('paused')} ·{' '}
-                  {cadenceSummary} · {timezone || 'UTC'}
-                  {nextRunLabel
-                    ? ` · ${translate('nextRun', { nextRun: nextRunLabel })}`
-                    : ''}
-                </p>
+                <div className="flex flex-col items-start gap-2">
+                  <Badge variant={isEnabled ? 'success' : 'secondary'}>
+                    {isEnabled ? translate('runs') : translate('paused')}
+                  </Badge>
+                  <DefinitionList variant="properties">
+                    <DefinitionRow>
+                      <DefinitionTerm variant="muted">
+                        {translate('cadence.label')}
+                      </DefinitionTerm>
+                      <DefinitionDetail variant="compact">
+                        {cadenceSummary}
+                      </DefinitionDetail>
+                    </DefinitionRow>
+                    <DefinitionRow>
+                      <DefinitionTerm variant="muted">
+                        {translate('timezone.label')}
+                      </DefinitionTerm>
+                      <DefinitionDetail variant="compact">
+                        {timezone || 'UTC'}
+                      </DefinitionDetail>
+                    </DefinitionRow>
+                    {nextRunLabel ? (
+                      <DefinitionRow>
+                        <DefinitionTerm variant="muted">
+                          {translate('nextRun')}
+                        </DefinitionTerm>
+                        <DefinitionDetail variant="compact">
+                          {nextRunLabel}
+                        </DefinitionDetail>
+                      </DefinitionRow>
+                    ) : null}
+                  </DefinitionList>
+                </div>
               ) : null}
             </div>
           )}

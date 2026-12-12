@@ -9,6 +9,7 @@ import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { KeyRound, Mail, Sparkles } from 'lucide-react';
 import Link from 'next/link';
@@ -585,7 +586,7 @@ export default function LoginBetterAuth({
             </Field>
 
             {errorMessage ? (
-              <p className="text-sm text-destructive">{errorMessage}</p>
+              <InlineMessage tone="error">{errorMessage}</InlineMessage>
             ) : null}
 
             <AuthFormActions backHref={chooserHref}>
@@ -658,7 +659,7 @@ export default function LoginBetterAuth({
             </div>
 
             {passwordErrorMessage ? (
-              <p className="text-sm text-destructive">{passwordErrorMessage}</p>
+              <InlineMessage tone="error">{passwordErrorMessage}</InlineMessage>
             ) : null}
 
             <AuthFormActions backHref={chooserHref}>

@@ -58,7 +58,10 @@ describe('TaskDetailModal', () => {
     renderModal();
 
     expect(screen.getByRole('dialog')).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'GEN-5' })).toBeVisible();
+    const title = screen.getByRole('heading', { name: 'GEN-5' });
+    expect(title).toBeVisible();
+    // The shared DialogTitle owns the type; the call site only places it.
+    expect(title).not.toHaveClass('font-mono', 'text-muted-foreground');
     expect(screen.getByTestId('task-detail-view')).toHaveTextContent('modal');
   });
 

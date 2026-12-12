@@ -1,11 +1,13 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, CardEmptySize } from '@genfeedai/contracts';
 import type { InstagramAudioTrack } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
 import type { IPostPlatformConfig } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { CredentialsService } from '@services/organization/credentials.service';
+import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import RangeField from '@ui/primitives/range-field';
 import Searchbar from '@ui/primitives/searchbar';
 import Spinner from '@ui/primitives/spinner';
@@ -180,11 +182,11 @@ function ModalPostPlatformInstagramMusicSearch({
       {tracksQuery.isLoading ? (
         <Spinner />
       ) : tracksQuery.isError ? (
-        <p className="text-sm text-destructive" role="alert">
+        <Alert size="sm" variant="destructive">
           {translate('loadFailed')}
-        </p>
+        </Alert>
       ) : tracks.length === 0 ? (
-        <p className="text-sm text-foreground/70">{translate('empty')}</p>
+        <EmptyState description={translate('empty')} size={CardEmptySize.SM} />
       ) : (
         <ul
           aria-label={translate(query ? 'results' : 'trending')}

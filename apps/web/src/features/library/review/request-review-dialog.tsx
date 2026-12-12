@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, CardEmptySize } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { Textarea } from '@ui/primitives/textarea';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -68,7 +69,8 @@ export default function RequestReviewDialog({
     IngredientReviewRequestsService.getInstance(token),
   );
   const { userId: viewerUserId } = useAuthIdentity();
-  const { members: roster } = useAgentThreadMembers(isOpen);
+  const { isLoading: isRosterLoading, members: roster } =
+    useAgentThreadMembers(isOpen);
   const members = useMemo(
     () => roster.filter((member) => member.userId !== viewerUserId),
     [roster, viewerUserId],
@@ -100,6 +102,9 @@ export default function RequestReviewDialog({
         : [],
     [members, reviewerUserIds],
   );
+
+  const hasNoTeammates =
+    !isRosterLoading && reviewerUserIds !== null && members.length === 0;
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
@@ -186,10 +191,17 @@ export default function RequestReviewDialog({
           <DialogDescription>{translate('description')}</DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            {people.map((member) => renderPerson(member, true))}
-            {blocked.map((member) => renderPerson(member, false))}
-          </div>
+          {hasNoTeammates ? (
+            <EmptyState
+              size={CardEmptySize.SM}
+              title={translate('noTeammates')}
+            />
+          ) : (
+            <div className="flex flex-col gap-1">
+              {people.map((member) => renderPerson(member, true))}
+              {blocked.map((member) => renderPerson(member, false))}
+            </div>
+          )}
           <Textarea
             aria-label={translate('note')}
             onChange={(event) => setNote(event.target.value)}

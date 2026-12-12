@@ -11,6 +11,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@ui/primitives/dropdown-menu';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Check, RotateCcw, Trash2, X } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -117,12 +118,14 @@ export default function GenerationSetupPresetsMenu({
       ) : null}
       {hasPin || onResetAll ? <DropdownMenuSeparator /> : null}
       {isPresetsLoading ? (
-        <span
-          className="block px-4 py-2 text-xs text-muted-foreground"
-          role="status"
+        <InlineMessage
+          as="span"
+          className="block px-4 py-2"
+          size="xs"
+          tone="muted"
         >
           {translate('loadingPresets')}
-        </span>
+        </InlineMessage>
       ) : null}
       {systemPresets.map(renderPreset)}
       {seasonalCollections.map((collection) => (

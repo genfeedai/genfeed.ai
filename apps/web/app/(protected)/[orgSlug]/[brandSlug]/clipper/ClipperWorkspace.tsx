@@ -17,6 +17,7 @@ import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import Loading from '@ui/loading/default/Loading';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
@@ -325,13 +326,13 @@ function ClipperProjectControls({
         {isAnalyzing ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-20">
             <Spinner className="mb-4" size={ComponentSize.LG} tone="primary" />
-            <p role="status" className="text-sm text-muted-foreground">
+            <InlineMessage tone="muted">
               {project.source?.status === 'downloading'
                 ? t('downloadingSource')
                 : project.source?.status === 'extracting'
                   ? t('extractingSourceAudio')
                   : t('transcribingAndAnalyzingSource')}
-            </p>
+            </InlineMessage>
           </div>
         ) : project.status === 'failed' ? (
           <div className="space-y-3">
@@ -353,9 +354,9 @@ function ClipperProjectControls({
                   {t('retrySourceProcessing')}
                 </Button>
                 {isSourceRetryExhausted ? (
-                  <p role="status" className="text-xs text-muted-foreground">
+                  <InlineMessage size="xs" tone="muted">
                     {t('sourceRetryLimitReached')}
-                  </p>
+                  </InlineMessage>
                 ) : null}
               </>
             ) : null}

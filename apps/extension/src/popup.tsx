@@ -15,6 +15,7 @@ import { initializeErrorTracking } from '~services/error-tracking.service';
 import { loadWorkspace } from '~services/workspace.service';
 import { logger } from '~utils/logger.util';
 import '~style.css';
+import { InlineMessage } from '@ui/primitives/inline-message';
 
 initializeErrorTracking('popup');
 
@@ -72,7 +73,7 @@ function PopupContent() {
               <AlertDescription>{workspace.error}</AlertDescription>
             </Alert>
           ) : (
-            <p className="text-sm text-muted-foreground">Sign in to Genfeed.</p>
+            <InlineMessage tone="muted">Sign in to Genfeed.</InlineMessage>
           )}
           <Button
             onClick={() => {

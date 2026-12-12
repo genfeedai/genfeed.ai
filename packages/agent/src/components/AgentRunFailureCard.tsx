@@ -13,6 +13,7 @@ import { CopyButton } from '@ui/buttons/CopyButton';
 import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Coins, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
@@ -77,21 +78,36 @@ export function AgentRunFailureCard({
         />
         <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
           <div className="min-w-0 space-y-0.5">
-            <p className="text-sm font-medium text-destructive">
+            <InlineMessage role="none" tone="error" className="font-medium">
               {formatted.title}
-            </p>
-            <p className="text-xs leading-snug text-destructive/90">
+            </InlineMessage>
+            <InlineMessage
+              role="none"
+              size="xs"
+              tone="error"
+              className="leading-snug"
+            >
               {formatted.summary}
-            </p>
+            </InlineMessage>
             {formatted.detail ? (
-              <p className="line-clamp-3 max-h-24 overflow-y-auto whitespace-pre-wrap break-words font-mono text-2xs leading-snug text-destructive/70">
+              <InlineMessage
+                role="none"
+                size="xs"
+                tone="error"
+                className="line-clamp-3 max-h-24 overflow-y-auto whitespace-pre-wrap break-words font-mono leading-snug"
+              >
                 {formatted.detail}
-              </p>
+              </InlineMessage>
             ) : null}
             {formatted.recovery ? (
-              <p className="text-2xs leading-snug text-destructive/70">
+              <InlineMessage
+                role="none"
+                size="xs"
+                tone="error"
+                className="leading-snug"
+              >
                 {formatted.recovery}
-              </p>
+              </InlineMessage>
             ) : null}
           </div>
           <div className="flex shrink-0 items-start gap-1.5">

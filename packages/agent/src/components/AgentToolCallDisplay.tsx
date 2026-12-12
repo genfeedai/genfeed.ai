@@ -4,6 +4,7 @@ import { formatDuration } from '@genfeedai/agent/utils/format-duration';
 import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import { formatCreditCost } from '@genfeedai/contracts/constants';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
 import { type ReactElement, useState } from 'react';
 import { getAgentToolLabel } from './agent-tool-call-display.helpers';
@@ -71,17 +72,14 @@ export function AgentToolCallDisplay({
 
         <span className="font-medium text-foreground">{label}</span>
 
-        <span
-          className={
-            isCompleted
-              ? 'text-success'
-              : isFailed
-                ? 'text-destructive'
-                : 'text-muted-foreground'
-          }
+        <InlineMessage
+          as="span"
+          role="none"
+          size="xs"
+          tone={isCompleted ? 'success' : isFailed ? 'error' : 'muted'}
         >
           {isCompleted ? 'Completed' : isFailed ? 'Failed' : 'Running'}
-        </span>
+        </InlineMessage>
 
         {toolCall.creditsUsed != null && toolCall.creditsUsed > 0 && (
           <span className="text-muted-foreground">

@@ -5,6 +5,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthorizedMediaPreview } from '@hooks/media/use-authorized-media-preview';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { ArrowLeft, ChevronLeft, ChevronRight, ImageOff } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -95,7 +96,10 @@ export default function StudioPlaygroundFocusedPreview({
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);
   }, [onClose]);
-  if (!isInScope(job)) return <p role="status">{translate('unavailable')}</p>;
+  if (!isInScope(job))
+    return (
+      <InlineMessage tone="muted">{translate('unavailable')}</InlineMessage>
+    );
   return (
     <section
       aria-label={translate('title')}

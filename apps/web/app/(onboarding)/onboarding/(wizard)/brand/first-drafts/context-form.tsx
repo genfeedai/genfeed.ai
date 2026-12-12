@@ -2,6 +2,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { useTranslations } from 'next-intl';
@@ -137,9 +138,7 @@ export default function ContextForm({
       </Field>
 
       {hasError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t('errors.generate')}
-        </p>
+        <InlineMessage tone="error">{t('errors.generate')}</InlineMessage>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3">

@@ -55,7 +55,7 @@ export default function TaskDetailModal({
         size="xl"
       >
         <DialogHeader className="flex-row items-center gap-1 border-b border-border py-2 pl-5 pr-14">
-          <DialogTitle className="mr-auto font-mono text-sm font-medium text-muted-foreground">
+          <DialogTitle className="mr-auto">
             {task?.identifier ?? translate('fallbackTitle')}
           </DialogTitle>
           <Button
