@@ -709,7 +709,11 @@ describe('AnthropicService', () => {
       expect(sent.tools).toBeUndefined();
       expect(sent.output_config).toEqual({
         format: {
-          schema: structuredParams.response_format?.json_schema.schema,
+          schema: {
+            additionalProperties: false,
+            properties: { name: { type: 'string' } },
+            type: 'object',
+          },
           type: 'json_schema',
         },
       });
