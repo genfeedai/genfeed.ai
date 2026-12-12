@@ -272,7 +272,7 @@ export default function ChristmasLanding({
         >
           {copy.footer.resend}
         </OpenChristmasResendButton>
-        <p className="flex items-center gap-1.5 text-xs text-foreground/50">
+        <div className="flex items-center gap-1.5 text-xs text-foreground/50">
           {copy.genfeed.kicker}
           <ChristmasDiscoverLink
             size={ButtonSize.INLINE}
@@ -282,7 +282,7 @@ export default function ChristmasLanding({
           >
             {copy.genfeed.cta}
           </ChristmasDiscoverLink>
-        </p>
+        </div>
         <ChristmasLegalLinks copy={copy} />
       </footer>
     </>

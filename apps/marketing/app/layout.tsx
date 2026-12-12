@@ -8,11 +8,14 @@ import { metadata as metadataHelper } from '@helpers/media/metadata/metadata.hel
 import type { LayoutProps } from '@props/layout/layout.props';
 import AppProviders from '@ui/providers/AppProviders';
 import AppHtmlDocument from '@ui/shell/AppHtmlDocument';
+import GoogleTagManager from '@ui/shell/GoogleTagManager';
 import { GOOGLE_TAG_MANAGER_ID } from '@ui/shell/google-tag-manager';
 import { createAppMetadata } from '@ui/shell/metadata';
 import AgentConnectLauncher from '@web-components/agent-connect/AgentConnectLauncher';
 import LocalizedConsentManager from '@web-components/shell/LocalizedConsentManager';
+import PublicPageTags from '@web-components/shell/PublicPageTags';
 import type { Viewport } from 'next';
+import { Suspense } from 'react';
 
 const { name, description, url, cards } = metadataHelper;
 
@@ -123,8 +126,12 @@ export default function RootLayout({ children }: LayoutProps) {
       fontVariables={fontVariables}
       bodyClassName="gf-app flex flex-col"
       head={layoutHead}
-      googleTagManagerId={GOOGLE_TAG_MANAGER_ID}
     >
+      <Suspense fallback={null}>
+        <PublicPageTags>
+          <GoogleTagManager containerId={GOOGLE_TAG_MANAGER_ID} />
+        </PublicPageTags>
+      </Suspense>
       <AppProviders>
         {children}
         <AgentConnectLauncher />

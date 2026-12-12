@@ -105,6 +105,24 @@ test.describe('Website Christmas page', () => {
     ).toHaveAttribute('href', /utm_source=event-christmas/);
   });
 
+  test('hydrates the mobile storefront and opens the free poster questionnaire', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/christmas/partner');
+
+    await page
+      .getByRole('button', { name: 'Create my free poster' })
+      .first()
+      .click();
+    await expect(
+      page.getByRole('dialog').getByRole('radiogroup'),
+    ).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test('lets the logo sit on the hero and fills the top bar once the page scrolls', async ({
     page,
   }) => {

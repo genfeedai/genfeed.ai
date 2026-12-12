@@ -79,6 +79,12 @@ browser tag can include the current URL or referrer. The Stripe `session_id`
 in the thank-you URL opens the buyer's photos, and the tokens in photo and film
 links grant access to the order.
 
+The marketing site omits the Tag Manager container on private film, photo
+and thank-you pages in every locale. Their data layer stays local. These
+pages set a no-referrer policy and suppress browser analytics and error
+reports. Keep entry to a private order a full document navigation so tags
+from an earlier public page cannot follow the buyer into the order.
+
 The worker sends Purchase through Meta's Conversions API after Stripe confirms
 the first payment on an order. Retries reuse the order's event ID and payment
 time. Extra looks and film add-ons on an already paid order do not trigger

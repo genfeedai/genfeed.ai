@@ -32,7 +32,24 @@ describe('website Sentry instrumentation', () => {
   });
 
   afterEach(() => {
+    window.history.replaceState({}, '', '/');
     vi.unstubAllGlobals();
+  });
+
+  it('drops error reports on private film orders', async () => {
+    await import('./instrumentation-client');
+    await vi.waitFor(() => expect(mocks.init).toHaveBeenCalled());
+    const { beforeSend, beforeBreadcrumb } = mocks.init.mock.calls[0][0];
+    window.history.replaceState({}, '', '/de/christmas/film/private-order');
+    expect(beforeSend({ message: 'Video failed' })).toBeNull();
+    window.history.replaceState({}, '', '/christmas');
+    expect(
+      beforeBreadcrumb({ data: { from: '/christmas/photos/private-order' } }),
+    ).toBeNull();
+    expect(
+      beforeSend({ request: { url: '/christmas/thanks?session_id=private' } }),
+    ).toBeNull();
+    expect(beforeBreadcrumb({ data: { from: '/christmas' } })).toBeTruthy();
   });
 
   it('keeps error reporting and disables performance tracing', async () => {
