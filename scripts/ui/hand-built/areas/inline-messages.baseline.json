@@ -48,17 +48,8 @@
     "apps/web/src/components/layouts/protected/impersonation-banner.tsx": {
       "inline-message-hand-built": 1
     },
-    "apps/web/src/components/modals/content/batch/ModalPostBatchResultsView.tsx": {
-      "inline-message-hand-built": 1
-    },
-    "apps/web/src/components/modals/content/post/ModalPostPlatformCard.tsx": {
-      "inline-message-hand-built": 3
-    },
-    "apps/web/src/components/modals/content/post/ModalPostPlatformInstagramMusic.tsx": {
-      "inline-message-hand-built": 1
-    },
     "apps/web/src/components/modals/content/post/ModalPostSimpleFields.tsx": {
-      "inline-message-hand-built": 2
+      "inline-message-hand-built": 1
     },
     "apps/web/src/components/modals/ingredients/upload/UploadFileList.tsx": {
       "inline-message-hand-built": 1
@@ -99,9 +90,6 @@
     "apps/web/src/components/workspace-shell/use-conversation-scope-controls.tsx": {
       "inline-message-hand-built": 1
     },
-    "apps/web/src/features/analytics/posts-list/track-post-link-modal.tsx": {
-      "inline-message-hand-built": 1
-    },
     "apps/web/src/features/auth/components/modals/brands/SearchPropertySelector.tsx": {
       "inline-message-hand-built": 1
     },
@@ -115,21 +103,6 @@
       "inline-message-hand-built": 3
     },
     "apps/web/src/features/auth/components/modals/brands/instagram/InstagramAccountSelector.tsx": {
-      "inline-message-hand-built": 1
-    },
-    "apps/web/src/features/campaigns/detail/CampaignGenerateDialog.tsx": {
-      "inline-message-hand-built": 3
-    },
-    "apps/web/src/features/campaigns/form/CampaignCreateDialog.tsx": {
-      "inline-message-hand-built": 1
-    },
-    "apps/web/src/features/library/components/tags/library-tag-picker/LibraryTagManagerDialog.tsx": {
-      "inline-message-hand-built": 1
-    },
-    "apps/web/src/features/newsletter/subscribers/NewsletterAddSubscribersDialog.tsx": {
-      "inline-message-hand-built": 1
-    },
-    "apps/web/src/features/newsletter/subscribers/NewsletterImportDialog.tsx": {
       "inline-message-hand-built": 1
     },
     "packages/workflows/src/ui/components/CostModal.tsx": {
