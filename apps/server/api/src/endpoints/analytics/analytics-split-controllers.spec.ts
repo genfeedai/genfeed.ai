@@ -249,19 +249,19 @@ describe('Analytics split-controller HTTP contract', () => {
   it.each([
     [
       'getOverview',
-      'analytics:overview:customer:org-1:2025-01-01:2025-01-31:brand-1',
+      'analytics:overview:customer:org-1:2025-01-01:2025-01-31:brand-1:::',
     ],
     [
       'getPlatformComparison',
-      'analytics:platforms:customer:org-1:2025-01-01:2025-01-31:brand-1',
+      'analytics:platforms:customer:org-1:2025-01-01:2025-01-31:brand-1:::',
     ],
     [
       'getGrowthTrends',
-      'analytics:growth:customer:org-1:2025-01-01:2025-01-31:views:brand-1',
+      'analytics:growth:customer:org-1:2025-01-01:2025-01-31:views:brand-1:::',
     ],
     [
       'getEngagement',
-      'analytics:engagement:customer:org-1:2025-01-01:2025-01-31:brand-1:',
+      'analytics:engagement:customer:org-1:2025-01-01:2025-01-31:brand-1::::',
     ],
   ] as const)(
     'scopes customer %s cache keys by organization and privilege',

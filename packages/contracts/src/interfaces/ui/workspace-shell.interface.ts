@@ -80,6 +80,7 @@ export type WorkspaceShellSurfaceKey =
   | 'platform-admin'
   | 'platforms'
   | 'protected-bootstrap'
+  | 'newsletter'
   | 'publishing'
   | 'apps'
   | 'studio-editor'

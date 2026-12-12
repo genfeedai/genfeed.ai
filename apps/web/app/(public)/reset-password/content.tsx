@@ -5,6 +5,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { CircleCheck, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
@@ -178,7 +179,7 @@ export default function ResetPasswordContent() {
 
           {errorMessage ? (
             <div className="space-y-2">
-              <p className="text-sm text-destructive">{errorMessage}</p>
+              <InlineMessage tone="error">{errorMessage}</InlineMessage>
               <Link href={forgotPasswordHref} className={AUTH_LINK_CLASS_NAME}>
                 {translate('requestNewLink')}
               </Link>

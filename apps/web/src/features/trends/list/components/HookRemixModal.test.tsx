@@ -1,9 +1,11 @@
 import '@testing-library/jest-dom/vitest';
 import type { ITrendVideo } from '@genfeedai/contracts/interfaces';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
 import type { ChangeEvent, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import common from '../../../../../messages/en/common.json';
 import HookRemixModal from './HookRemixModal';
 
 const mocks = vi.hoisted(() => ({
@@ -124,7 +126,9 @@ describe('HookRemixModal', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <HookRemixModal isOpen={false} video={null} />
+        <NextIntlClientProvider locale="en" messages={{ common }}>
+          <HookRemixModal isOpen={false} video={null} />
+        </NextIntlClientProvider>
       </QueryClientProvider>,
     );
 
@@ -142,7 +146,9 @@ describe('HookRemixModal', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <HookRemixModal isOpen video={trendVideo} />
+        <NextIntlClientProvider locale="en" messages={{ common }}>
+          <HookRemixModal isOpen video={trendVideo} />
+        </NextIntlClientProvider>
       </QueryClientProvider>,
     );
 
@@ -150,5 +156,29 @@ describe('HookRemixModal', () => {
       expect(mocks.getVideosInstance).toHaveBeenCalledWith('test-token');
       expect(mocks.findAllVideos).toHaveBeenCalledWith({ brand: 'brand-1' });
     });
+  });
+
+  it('explains the remix in a note and lists the source video', () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <NextIntlClientProvider locale="en" messages={{ common }}>
+          <HookRemixModal isOpen video={{ ...trendVideo, views: 1200 }} />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Extract the viral hook',
+    );
+    expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual(
+      ['Source', 'Views'],
+    );
+    expect(
+      screen.getAllByRole('definition').map((detail) => detail.textContent),
+    ).toEqual(['Untitled by @creator', (1200).toLocaleString()]);
   });
 });

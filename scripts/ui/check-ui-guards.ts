@@ -84,9 +84,18 @@ const checks = [
   },
   {
     // Blocks hand-built card surfaces and className restyles of the shared Card.
-    // Baseline: scripts/ui/hand-built/cards.baseline.json (empty).
+    // Baseline: scripts/ui/hand-built/cards.baseline.json (ratchets down).
     command: ['bun', 'run', 'scripts/ui/hand-built/cards.ts'],
     name: 'Cards and panels (shared Card, no hand-built surfaces or restyles)',
+    required: true,
+  },
+  {
+    // Tailwind v4 draws a border, divide, ring or outline width with no color
+    // in currentColor (white in dark mode). Evaluates every class string an
+    // expression can produce, consts, maps, helpers and cva variants included.
+    // No baseline.
+    command: ['bun', 'run', 'scripts/ui/hand-built/colorless-border.ts'],
+    name: 'Colorless borders (every border, ring and outline has a color)',
     required: true,
   },
   {

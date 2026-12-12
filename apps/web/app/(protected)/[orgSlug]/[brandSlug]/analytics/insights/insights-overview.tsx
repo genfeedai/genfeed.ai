@@ -4,6 +4,7 @@ import { CardTone } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import Card from '@ui/card/Card';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { memo } from 'react';
 import { InsightListCard } from '@/features/analytics/components/insights';
@@ -42,12 +43,12 @@ const InsightsOverview = memo(function InsightsOverview({
       {status === 'unavailable' ? (
         <Card tone={CardTone.WARNING}>
           <div role="status" className="space-y-1">
-            <p className="text-sm font-medium text-warning">
+            <InlineMessage role="none" tone="warning">
               {translate('analyticsInsightsUnavailable')}
-            </p>
-            <p className="text-sm text-foreground/70">
+            </InlineMessage>
+            <InlineMessage role="none" tone="muted">
               {unavailableReason || 'Provider data is unavailable right now.'}
-            </p>
+            </InlineMessage>
           </div>
         </Card>
       ) : null}

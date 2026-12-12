@@ -11,6 +11,7 @@ import { getPlatformIconComponent } from '@helpers/ui/platform-icon/platform-ico
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Badge } from '@ui/primitives/badge';
 import { buttonVariants } from '@ui/primitives/button.variants';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import {
   buildSourcePostVariationsHref,
@@ -125,9 +126,9 @@ export default function ReleaseRailRow({
           </span>
         ) : null}
         {outcome.failed > 0 ? (
-          <span className="text-destructive">
+          <InlineMessage as="span" role="none" size="xs" tone="error">
             {translate('outcome.failed', { count: outcome.failed })}
-          </span>
+          </InlineMessage>
         ) : null}
         {outcome.pending > 0 ? (
           <span>

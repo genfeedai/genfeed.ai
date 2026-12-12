@@ -130,7 +130,7 @@ export class NewsletterAnalyticsService {
         by: ['status'],
         where: scopedWhere(orgId, { brandId }),
       }),
-      this.recentActivity(orgId, brandId, sends),
+      this.recentActivity(orgId, brandId, from, to),
     ]);
 
     const reports: INewsletterSendReport[] = sends.map((send) => {
@@ -314,52 +314,64 @@ export class NewsletterAnalyticsService {
   private async recentActivity(
     orgId: string,
     brandId: string,
-    sends: { id: string; subject: string }[],
+    from: Date,
+    to: Date,
   ): Promise<INewsletterActivityItem[]> {
-    const subjectBySend = new Map(sends.map((send) => [send.id, send.subject]));
-    const sendIds = sends.map((send) => send.id);
+    // Reader activity follows occurrence time, independent of the delivery cohort.
+    const occurredInRange = { gte: from, lte: to };
+    const sendScope = scopedWhere(orgId, { brandId });
     const [joined, left, opened, clicked, bounced] = await Promise.all([
       this.prisma.brandSubscriber.findMany({
         orderBy: { confirmedAt: 'desc' },
         select: { confirmedAt: true },
         take: ACTIVITY_LIMIT,
-        where: scopedWhere(orgId, { brandId, confirmedAt: { not: null } }),
+        where: scopedWhere(orgId, { brandId, confirmedAt: occurredInRange }),
       }),
       this.prisma.brandSubscriber.findMany({
         orderBy: { unsubscribedAt: 'desc' },
         select: { unsubscribedAt: true },
         take: ACTIVITY_LIMIT,
-        where: scopedWhere(orgId, { brandId, unsubscribedAt: { not: null } }),
+        where: scopedWhere(orgId, { brandId, unsubscribedAt: occurredInRange }),
       }),
       this.prisma.newsletterSendRecipient.findMany({
         orderBy: { openedAt: 'desc' },
-        select: { openedAt: true, sendId: true },
+        select: { openedAt: true, send: { select: { subject: true } } },
         take: ACTIVITY_LIMIT,
         where: scopedWhere(orgId, {
-          openedAt: { not: null },
-          sendId: { in: sendIds },
+          openedAt: occurredInRange,
+          send: sendScope,
         }),
       }),
-      this.prisma.newsletterLinkClick.findMany({
-        orderBy: { occurredAt: 'desc' },
-        select: { occurredAt: true, sendId: true },
-        take: ACTIVITY_LIMIT,
-        where: scopedWhere(orgId, { sendId: { in: sendIds } }),
-      }),
+      // Clicks have no Prisma relation to sends. Filter by brand before taking the latest clicks.
+      // sql-risk-audit: ignore raw-sql-review -- Bound parameters scope both tables to one organization, restrict sends to one brand and clicks to at most 366 days, and return at most 20 timestamps and subjects.
+      this.prisma.$queryRaw<{ occurredAt: Date; subject: string }[]>`
+        SELECT c."occurredAt", s."subject"
+        FROM "newsletter_link_clicks" AS c
+        JOIN "newsletter_sends" AS s ON s."id" = c."sendId"
+        WHERE c."organizationId" = ${orgId}
+          AND c."isDeleted" = false
+          AND s."organizationId" = ${orgId}
+          AND s."brandId" = ${brandId}
+          AND s."isDeleted" = false
+          AND c."occurredAt" >= ${from}
+          AND c."occurredAt" <= ${to}
+        ORDER BY c."occurredAt" DESC
+        LIMIT ${ACTIVITY_LIMIT}
+      `,
       this.prisma.newsletterSendRecipient.findMany({
         orderBy: { bouncedAt: 'desc' },
-        select: { bouncedAt: true, sendId: true },
+        select: { bouncedAt: true, send: { select: { subject: true } } },
         take: ACTIVITY_LIMIT,
         where: scopedWhere(orgId, {
-          bouncedAt: { not: null },
-          sendId: { in: sendIds },
+          bouncedAt: occurredInRange,
+          send: sendScope,
         }),
       }),
     ]);
     const items: {
       type: INewsletterActivityItem['type'];
       at: Date | null;
-      sendId?: string;
+      subject?: string;
     }[] = [
       ...joined.map((row) => ({
         at: row.confirmedAt,
@@ -371,17 +383,17 @@ export class NewsletterAnalyticsService {
       })),
       ...opened.map((row) => ({
         at: row.openedAt,
-        sendId: row.sendId,
+        subject: row.send.subject,
         type: 'opened' as const,
       })),
       ...clicked.map((row) => ({
         at: row.occurredAt,
-        sendId: row.sendId,
+        subject: row.subject,
         type: 'clicked' as const,
       })),
       ...bounced.map((row) => ({
         at: row.bouncedAt,
-        sendId: row.sendId,
+        subject: row.send.subject,
         type: 'bounced' as const,
       })),
     ];
@@ -391,7 +403,7 @@ export class NewsletterAnalyticsService {
       .slice(0, ACTIVITY_LIMIT)
       .map((item) => ({
         occurredAt: item.at.toISOString(),
-        subject: item.sendId ? (subjectBySend.get(item.sendId) ?? null) : null,
+        subject: item.subject ?? null,
         type: item.type,
       }));
   }

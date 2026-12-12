@@ -7,6 +7,7 @@ import {
   canSubmitStudioGeneration,
   getDesktopCreditsVisibility,
 } from '@genfeedai/services/core/desktop-runtime.service';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   SimpleTooltip,
   Tooltip,
@@ -173,34 +174,49 @@ export default function StudioGenerationSummary({
                 {isEstimateHidden ? null : (
                   <>
                     <SimpleTooltip label={estimateLabel}>
-                      <span role="status" aria-label={estimateLabel}>
+                      <InlineMessage
+                        as="span"
+                        aria-label={estimateLabel}
+                        size="xs"
+                        tone="muted"
+                      >
                         {compactEstimate === '…' || compactEstimate === '—'
                           ? estimateLabel
                           : compactEstimate}
-                      </span>
+                      </InlineMessage>
                     </SimpleTooltip>
                     <span aria-hidden="true">/</span>
                   </>
                 )}
                 <SimpleTooltip label={balanceLabel}>
-                  <span role="status" aria-label={balanceLabel}>
+                  <InlineMessage
+                    as="span"
+                    aria-label={balanceLabel}
+                    size="xs"
+                    tone="muted"
+                  >
                     {compactBalance}
-                  </span>
+                  </InlineMessage>
                 </SimpleTooltip>
               </div>
             ) : runtime.status !== 'web' ? (
-              <span role="status">
+              <InlineMessage as="span" size="xs" tone="muted">
                 {runtime.status === 'loading' || runtime.status === 'switching'
                   ? translate('summary.costContextLoading')
                   : translate('summary.costContextUnavailable')}
-              </span>
+              </InlineMessage>
             ) : null}
             {showCredits && !isEstimateHidden && retryCreditBackCredits > 0 ? (
-              <span role="status" data-testid="studio-retry-credit-back">
+              <InlineMessage
+                as="span"
+                data-testid="studio-retry-credit-back"
+                size="xs"
+                tone="muted"
+              >
                 {translate('summary.retryCreditBack', {
                   credits: formatCreditBalanceExact(retryCreditBackCredits),
                 })}
-              </span>
+              </InlineMessage>
             ) : null}
           </div>
         </TooltipContent>

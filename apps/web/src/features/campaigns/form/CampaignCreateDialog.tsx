@@ -12,6 +12,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { CampaignsService } from '@services/content/campaigns.service';
 import { logger } from '@services/core/logger.service';
 import { useQueryClient } from '@tanstack/react-query';
+import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -21,9 +22,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
-import { Label } from '@ui/primitives/label';
+import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import {
   Select,
   SelectContent,
@@ -123,8 +125,7 @@ export default function CampaignCreateDialog({
         >
           <DialogBody className="flex flex-col gap-4">
             {scope.pageScope === 'org' && brands.length !== 1 ? (
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="campaign-brand">{t('columns.brand')}</Label>
+              <Field htmlFor="campaign-brand" label={t('columns.brand')}>
                 <Select
                   value={brandId}
                   onValueChange={setSelectedBrandId}
@@ -145,55 +146,54 @@ export default function CampaignCreateDialog({
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
+              </Field>
             ) : null}
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="campaign-idea">{t('setup.idea')}</Label>
+            <Field
+              helpText={t('setup.brandContext', {
+                brand:
+                  brands.find((brand) => brand.id === brandId)?.label ??
+                  t('setup.selectedBrand'),
+              })}
+              htmlFor="campaign-idea"
+              label={t('setup.idea')}
+            >
               <Input
                 autoFocus
-                id="campaign-idea"
                 value={name}
                 maxLength={200}
                 disabled={isGenerating}
                 placeholder={t('setup.placeholder')}
                 onChange={(event) => setName(event.target.value)}
               />
-              <p className="text-sm text-muted-foreground">
-                {t('setup.brandContext', {
-                  brand:
-                    brands.find((brand) => brand.id === brandId)?.label ??
-                    t('setup.selectedBrand'),
-                })}
-              </p>
-            </div>
+            </Field>
             <div className="flex flex-col gap-2">
               <p className="text-sm font-medium">{t('setup.examples')}</p>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <OptionTileGroup
+                ariaLabel={t('setup.examples')}
+                className="sm:grid-cols-2"
+                columns={1}
+                isDisabled={isGenerating}
+                onValueChange={(example) =>
+                  setName(t(`setup.examplesList.${example}.idea`))
+                }
+                value={EXAMPLES.find(
+                  (example) => t(`setup.examplesList.${example}.idea`) === name,
+                )}
+              >
                 {EXAMPLES.map((example) => (
-                  <Button
+                  <OptionTile
+                    description={t(`setup.examplesList.${example}.description`)}
                     key={example}
-                    type="button"
-                    variant={ButtonVariant.SECONDARY}
-                    isDisabled={isGenerating}
-                    className="h-auto min-w-0 justify-start whitespace-normal p-3 text-left"
-                    onClick={() =>
-                      setName(t(`setup.examplesList.${example}.idea`))
-                    }
-                  >
-                    <span className="flex flex-col gap-1">
-                      <span>{t(`setup.examplesList.${example}.title`)}</span>
-                      <span className="text-xs font-normal text-muted-foreground">
-                        {t(`setup.examplesList.${example}.description`)}
-                      </span>
-                    </span>
-                  </Button>
+                    title={t(`setup.examplesList.${example}.title`)}
+                    value={example}
+                  />
                 ))}
-              </div>
+              </OptionTileGroup>
             </div>
             {error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
             ) : null}
             <p className="text-sm text-muted-foreground">{t('setup.next')}</p>
           </DialogBody>

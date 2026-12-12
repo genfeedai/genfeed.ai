@@ -53,7 +53,7 @@ export default function ConsentBanner({
           type="button"
           variant={ButtonVariant.SECONDARY}
           size={ButtonSize.SM}
-          className="w-full"
+          className="h-11 w-full sm:h-8"
           withWrapper={false}
           onClick={onDecline}
         >
@@ -63,7 +63,7 @@ export default function ConsentBanner({
           type="button"
           variant={ButtonVariant.DEFAULT}
           size={ButtonSize.SM}
-          className="w-full"
+          className="h-11 w-full sm:h-8"
           withWrapper={false}
           onClick={onAccept}
         >

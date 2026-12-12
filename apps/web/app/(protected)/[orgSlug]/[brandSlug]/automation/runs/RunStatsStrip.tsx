@@ -1,6 +1,7 @@
 'use client';
 
 import KPISection from '@ui/kpi/kpi-section/KPISection';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   Activity,
   CheckCircle2,
@@ -68,9 +69,9 @@ export default function RunStatsStrip({
         ]}
       />
       {isStatsDegraded ? (
-        <p className="text-xs text-muted-foreground" role="status">
+        <InlineMessage size="xs" tone="muted">
           {translate('statsDegraded')}
-        </p>
+        </InlineMessage>
       ) : null}
     </div>
   );

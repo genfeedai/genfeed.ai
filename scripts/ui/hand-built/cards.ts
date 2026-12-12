@@ -4,10 +4,16 @@
  *
  * Three rules:
  *
- *  - `hand-built-card`: a raw `div`/`section`/`article`/`aside`/`li` whose
- *    classes combine a card surface (bg-card, bg-muted, bg-tertiary,
- *    bg-background …), a rounded corner and panel padding. Use
- *    `@ui/card/Card` (`variant`, `padding`, `gap`, `as`).
+ *  - `hand-built-card`: a raw `div`/`section`/`article`/`aside`/`li`/`p` or a
+ *    `Link`/`a` tile with panel padding (p-2 and up, or px with py-2 and up)
+ *    and a panel edge: a rounded corner (bare `rounded` included) on a card
+ *    fill (bg-card, bg-muted, bg-tertiary, bg-background, bg-secondary,
+ *    bg-popover …) or a full `border`, or a square box with both a fill and a
+ *    full border. Controls (onClick, or an interactive role such as option or
+ *    tab) and floating layers (absolute, fixed, sticky, shadow-md and up) are
+ *    exempt; a surface role (status, alert, region) is still a panel. Use
+ *    `@ui/card/Card` (`variant`, `padding`, `gap`, `as`, `tone`), `EmptyState`
+ *    or `Alert`.
  *  - `card-restyle`: a `<Card>` whose `className` or `bodyClassName` rewrites
  *    padding, background, border, radius, shadow or typography. Layout classes
  *    (width, height, flex, margin, position, overflow) stay allowed. A look
@@ -18,14 +24,16 @@
  *    first and the label under it (`appearance="inset"` inside a card).
  *    Marketing and mobile apps own their own display type and are skipped.
  *
+ * Colorless borders, rings and outlines live in ./colorless-border.ts.
+ *
  * Escape hatch (one line above the element or on the attribute):
  *   // ui-guard-allow:hand-built-card -- <reason>
  *   // ui-guard-allow:card-restyle -- <reason>
  *   // ui-guard-allow:hand-built-stat -- <reason>
  *
  * Baseline: scripts/ui/hand-built/cards.baseline.json maps a file to the count
- * of known violations. It only ratchets down and is empty at the end of the
- * cards migration.
+ * of known violations. It only ratchets down; its entries are the border-only
+ * panels and link tiles that predate the rule covering them.
  */
 
 import { readFileSync } from 'node:fs';
@@ -69,12 +77,44 @@ const EXCLUDE_GLOBS = [
   'packages/ui/src/components/card/Card.tsx',
 ];
 
-const SURFACE_ELEMENTS = new Set(['div', 'section', 'article', 'aside', 'li']);
+const SURFACE_ELEMENTS = new Set([
+  'div',
+  'section',
+  'article',
+  'aside',
+  'li',
+  'p',
+  'a',
+  'Link',
+]);
+// Links are tiles by nature; they are not exempt as controls.
+const LINK_ELEMENTS = new Set(['a', 'Link']);
 
 const SURFACE_TOKEN =
-  /^(bg-(card|muted|tertiary|background|background-secondary)(\/\d+)?)$/;
-const ROUNDED_TOKEN = /^rounded-(card|sm|md|lg|xl|2xl|3xl)$/;
-const FLOATING_TOKEN = /^(absolute|fixed|sticky|shadow-dropdown|shadow-md)$/;
+  /^(bg-(card|muted|tertiary|background|background-secondary|background-tertiary|popover|secondary|accent)(\/\d+)?)$/;
+const ROUNDED_TOKEN = /^rounded(-(card|sm|md|lg|xl|2xl|3xl))?$/;
+// Roles that make an element a control (option tiles, tabs, menu rows). A
+// surface role (alert, status, region, group, note) is still a panel.
+const INTERACTIVE_ROLES = new Set([
+  'button',
+  'checkbox',
+  'combobox',
+  'gridcell',
+  'link',
+  'listbox',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'option',
+  'radio',
+  'switch',
+  'tab',
+  'treeitem',
+]);
+// A full border with no fill is still a panel edge.
+const PANEL_BORDER_TOKEN = /^border(-2)?$/;
+const FLOATING_TOKEN =
+  /^(absolute|fixed|sticky|shadow-dropdown|shadow-md|shadow-lg)$/;
 
 // What a Card call site may not rewrite: spacing, fill, edge, radius, shadow,
 // type. Variant prefixes (hover:, sm:, group-hover: …) are stripped first.
@@ -139,9 +179,27 @@ function hasPanelPadding(tokens: string[]): boolean {
       (token) =>
         PADDING_CLASS_PATTERN.test(token) && Number(token.slice(2)) >= 2,
     ) ||
+    // A chip or row (`px-2 py-1`) is not a panel: it needs py-2 or more.
     (plain.some((token) => PADDING_X_CLASS_PATTERN.test(token)) &&
-      plain.some((token) => PADDING_Y_CLASS_PATTERN.test(token)))
+      plain.some(
+        (token) =>
+          PADDING_Y_CLASS_PATTERN.test(token) && Number(token.slice(3)) >= 2,
+      ))
   );
+}
+
+/**
+ * A panel edge: a rounded surface (a fill or a full border), or a square one
+ * that has both a fill and a full border. A square fill alone is a layout band
+ * (a sidebar, a toolbar row); a square border alone is a divider frame.
+ */
+function isPanelEdge(plain: string[]): boolean {
+  const hasFill = plain.some((token) => SURFACE_TOKEN.test(token));
+  const hasBorder = plain.some((token) => PANEL_BORDER_TOKEN.test(token));
+  if (plain.some((token) => ROUNDED_TOKEN.test(token))) {
+    return hasFill || hasBorder;
+  }
+  return hasFill && hasBorder;
 }
 
 function isAllowed(
@@ -288,10 +346,24 @@ function scanContent(
       const plain = tokens.filter((token) => !token.includes(':'));
       const isFloating = plain.some((token) => FLOATING_TOKEN.test(token));
       // Selectable tiles and rows belong to the option-tile migration.
-      const isControl = attributes.some((attribute) => {
-        const name = attribute.name.getText();
-        return name === 'onClick' || name === 'role';
-      });
+      const isControl =
+        !LINK_ELEMENTS.has(tagName) &&
+        attributes.some((attribute) => {
+          const name = attribute.name.getText();
+          if (name === 'onClick') {
+            return true;
+          }
+          if (name !== 'role') {
+            return false;
+          }
+          const initializer = attribute.initializer;
+          // A computed role may be interactive; give it the benefit.
+          return !(
+            initializer &&
+            ts.isStringLiteral(initializer) &&
+            !INTERACTIVE_ROLES.has(initializer.text)
+          );
+        });
       const isPill = plain.some(
         (token) => token === 'rounded-full' || token === 'inline-flex',
       );
@@ -299,8 +371,7 @@ function scanContent(
         !isFloating &&
         !isPill &&
         !isControl &&
-        plain.some((token) => SURFACE_TOKEN.test(token)) &&
-        plain.some((token) => ROUNDED_TOKEN.test(token)) &&
+        isPanelEdge(plain) &&
         hasPanelPadding(tokens) &&
         !isAllowed(sourceFile, 'hand-built-card', element)
       ) {
@@ -447,7 +518,7 @@ if (isMainModule()) {
 
   if (failures.length > 0) {
     logger.error(
-      'Hand-built card surface, Card restyle or stat tile found. Use Card props (variant, padding, gap, as, tone, isSelected, isInteractive) and put layout classes only on the call site. Stat tiles use MetricCard (value first, label under it; appearance="inset" inside a card). To keep a one-off, add `// ui-guard-allow:<rule> -- reason`.',
+      'Hand-built card surface, Card restyle or stat tile found. Use Card props (variant, padding, gap, as, tone, isSelected, isInteractive) and put layout classes only on the call site; empty and error boxes use EmptyState and Alert. Stat tiles use MetricCard (value first, label under it; appearance="inset" inside a card). To keep a one-off, add `// ui-guard-allow:<rule> -- reason`.',
     );
     for (const failure of failures) {
       logger.error(`- ${failure}`);

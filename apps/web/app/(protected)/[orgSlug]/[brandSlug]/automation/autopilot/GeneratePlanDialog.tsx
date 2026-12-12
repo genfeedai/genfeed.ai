@@ -1,7 +1,9 @@
 'use client';
 
 import {
+  ButtonSize,
   ButtonVariant,
+  CardEmptySize,
   CardGap,
   CardPadding,
   CardVariant,
@@ -27,9 +29,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { EmptyState } from '@ui/primitives/empty-state';
+import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
-import { Label } from '@ui/primitives/label';
 import { Switch } from '@ui/primitives/switch';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -79,7 +82,7 @@ export default function GeneratePlanDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{translate('dialogTitle')}</DialogTitle>
           <DialogDescription>
@@ -114,12 +117,11 @@ export default function GeneratePlanDialog({
             ) : null}
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label className="text-foreground" htmlFor="plan-period-start">
-                  {translate('dialogPeriodStart')}
-                </Label>
+              <Field
+                htmlFor="plan-period-start"
+                label={translate('dialogPeriodStart')}
+              >
                 <Input
-                  id="plan-period-start"
                   type="date"
                   value={form.periodStart}
                   onChange={(event) =>
@@ -130,14 +132,13 @@ export default function GeneratePlanDialog({
                   }
                   required
                 />
-              </div>
+              </Field>
 
-              <div className="space-y-1.5">
-                <Label className="text-foreground" htmlFor="plan-period-end">
-                  {translate('dialogPeriodEnd')}
-                </Label>
+              <Field
+                htmlFor="plan-period-end"
+                label={translate('dialogPeriodEnd')}
+              >
                 <Input
-                  id="plan-period-end"
                   type="date"
                   value={form.periodEnd}
                   onChange={(event) =>
@@ -148,15 +149,14 @@ export default function GeneratePlanDialog({
                   }
                   required
                 />
-              </div>
+              </Field>
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-foreground" htmlFor="plan-item-count">
-                {translate('dialogItemCount')}
-              </Label>
+            <Field
+              htmlFor="plan-item-count"
+              label={translate('dialogItemCount')}
+            >
               <Input
-                id="plan-item-count"
                 type="number"
                 min={1}
                 max={50}
@@ -168,21 +168,20 @@ export default function GeneratePlanDialog({
                   }))
                 }
               />
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <Label className="text-foreground" htmlFor="plan-topics">
-                {translate('dialogAdditionalTopics')}
-              </Label>
+            <Field
+              htmlFor="plan-topics"
+              label={translate('dialogAdditionalTopics')}
+            >
               <Input
-                id="plan-topics"
                 value={form.topics}
                 placeholder={translate('dialogTopicsPlaceholder')}
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, topics: event.target.value }))
                 }
               />
-            </div>
+            </Field>
 
             {seedPreview ? (
               <Collapsible defaultOpen={seedPreview.isColdStart}>
@@ -196,15 +195,22 @@ export default function GeneratePlanDialog({
                         {translate('seedAdvertisersTitle')}
                       </p>
                       {seedPreview.advertisers.length === 0 ? (
-                        <p className="text-xs text-foreground/60">
-                          {translate('seedAdvertisersEmpty')}{' '}
-                          <Link
-                            href={href(APP_ROUTES.DISCOVERY.ADS)}
-                            className="underline"
-                          >
-                            {translate('seedAdvertisersEmptyCta')}
-                          </Link>
-                        </p>
+                        <EmptyState
+                          actions={
+                            <Button
+                              asChild
+                              size={ButtonSize.SM}
+                              variant={ButtonVariant.LINK}
+                              withWrapper={false}
+                            >
+                              <Link href={href(APP_ROUTES.DISCOVERY.ADS)}>
+                                {translate('seedAdvertisersEmptyCta')}
+                              </Link>
+                            </Button>
+                          }
+                          description={translate('seedAdvertisersEmpty')}
+                          size={CardEmptySize.SM}
+                        />
                       ) : (
                         seedPreview.advertisers.map((advertiser) => (
                           <Checkbox
@@ -242,15 +248,22 @@ export default function GeneratePlanDialog({
                         {translate('seedSourcesTitle')}
                       </p>
                       {followableSources.length === 0 ? (
-                        <p className="text-xs text-foreground/60">
-                          {translate('seedSourcesEmpty')}{' '}
-                          <Link
-                            href={href(APP_ROUTES.DISCOVERY.FEED)}
-                            className="underline"
-                          >
-                            {translate('seedSourcesEmptyCta')}
-                          </Link>
-                        </p>
+                        <EmptyState
+                          actions={
+                            <Button
+                              asChild
+                              size={ButtonSize.SM}
+                              variant={ButtonVariant.LINK}
+                              withWrapper={false}
+                            >
+                              <Link href={href(APP_ROUTES.DISCOVERY.FEED)}>
+                                {translate('seedSourcesEmptyCta')}
+                              </Link>
+                            </Button>
+                          }
+                          description={translate('seedSourcesEmpty')}
+                          size={CardEmptySize.SM}
+                        />
                       ) : (
                         followableSources.map((source) => (
                           <Checkbox

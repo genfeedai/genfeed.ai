@@ -120,6 +120,20 @@ describe('EditMemoryDialog behavior', () => {
     expect(screen.getByText('Current')).toBeVisible();
   });
 
+  it('raises a failed history load as an alert', async () => {
+    listRevisionsMock.mockRejectedValue(new Error('offline'));
+    renderDialog();
+
+    expect(await screen.findByRole('alert')).toBeVisible();
+  });
+
+  it('shows an empty state when the memory has no revisions', async () => {
+    listRevisionsMock.mockResolvedValue({ items: [], nextCursor: null });
+    renderDialog();
+
+    expect(await screen.findByTestId('empty-state')).toBeVisible();
+  });
+
   it('saves only once the text changed and a reason is given, against the revision it was opened on', async () => {
     const { onCorrected, onOpenChange } = renderDialog();
     await screen.findByText('Launch is on the 3rd.');

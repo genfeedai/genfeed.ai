@@ -5,8 +5,17 @@ import {
 } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
-import { fireEvent, render, screen } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import LibraryMediaDialog from '@/features/library/overview/library-media-dialog';
 import IngredientInspectorRail from './IngredientInspectorRail';
 
 vi.mock('@genfeedai/hooks/media/use-authorized-media-preview', () => ({
@@ -194,6 +203,24 @@ vi.mock('@/components/shell/use-available-rail-apps', () => ({
   useIsAppAvailable: () => true,
   useIsHrefAvailable: () => () => true,
 }));
+
+function InspectorPreview({ video }: { video: IIngredient }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <IngredientInspectorRail
+        ingredient={video}
+        onOpenPreview={() => setOpen(true)}
+      />
+      <LibraryMediaDialog
+        items={[video]}
+        startIndex={0}
+        open={open}
+        onClose={() => setOpen(false)}
+      />
+    </>
+  );
+}
 
 describe('IngredientInspectorRail', () => {
   beforeEach(() => {
@@ -394,6 +421,46 @@ describe('IngredientInspectorRail', () => {
     expect(
       screen.queryByRole('button', { name: 'Open full-size preview' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('hands the rendered inspector video position to the dialog and restores it paused on close', async () => {
+    const user = userEvent.setup();
+    const pause = vi
+      .spyOn(HTMLMediaElement.prototype, 'pause')
+      .mockImplementation(() => {});
+    const video = {
+      ...ingredient,
+      id: 'playback-video',
+      metadataLabel: 'Playback campaign',
+      category: IngredientCategory.VIDEO,
+      status: IngredientStatus.GENERATED,
+      ingredientUrl: 'https://cdn.example/clip.mp4',
+    };
+    const { unmount } = render(<InspectorPreview video={video} />);
+    const inspectorVideo = screen.getByLabelText(
+      'Video player',
+    ) as HTMLVideoElement;
+    expect(inspectorVideo.tagName).toBe('VIDEO');
+    inspectorVideo.currentTime = 11;
+    await user.click(
+      screen.getByRole('button', { name: 'Open full-size preview' }),
+    );
+    const preview = within(
+      screen.getByRole('dialog', { name: 'Playback campaign' }),
+    ).getByLabelText('Playback campaign') as HTMLVideoElement;
+    fireEvent.loadedMetadata(preview);
+    expect(preview.currentTime).toBe(11);
+    preview.currentTime = 14;
+    fireEvent.timeUpdate(preview);
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText('Video player')).toBe(inspectorVideo);
+    expect(inspectorVideo.currentTime).toBe(14);
+    expect(inspectorVideo.paused).toBe(true);
+    unmount();
+    pause.mockRestore();
   });
 
   it('opens the lightbox from the preview only when a handler is given', () => {

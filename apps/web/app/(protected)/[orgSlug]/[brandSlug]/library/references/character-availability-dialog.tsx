@@ -34,7 +34,7 @@ export default function CharacterAvailabilityDialog({
         }
       }}
     >
-      <DialogContent aria-describedby={undefined} className="max-w-lg">
+      <DialogContent aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{translate('availability.title')}</DialogTitle>
           <DialogDescription>

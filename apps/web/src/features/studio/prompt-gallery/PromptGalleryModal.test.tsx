@@ -102,6 +102,21 @@ describe('PromptGalleryModal', () => {
     );
   });
 
+  it('says when nothing matches and clears the search from there', async () => {
+    render(<PromptGalleryModal onUse={vi.fn()} prompts={prompts} />);
+
+    fireEvent.change(screen.getByPlaceholderText('Search'), {
+      target: { value: 'nothing like this' },
+    });
+    const empty = await screen.findByTestId('empty-state');
+    expect(screen.queryByTestId('prompt-gallery-tile')).not.toBeInTheDocument();
+
+    fireEvent.click(within(empty).getByRole('button'));
+    await waitFor(() =>
+      expect(screen.getAllByTestId('prompt-gallery-tile')).toHaveLength(2),
+    );
+  });
+
   it('opens a prompt in full: its text to copy, and a way back', () => {
     render(<PromptGalleryModal onUse={vi.fn()} prompts={prompts} />);
 

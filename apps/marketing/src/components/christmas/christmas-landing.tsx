@@ -284,7 +284,7 @@ export default function ChristmasLanding({
 
       <footer className="container mx-auto flex flex-col items-center gap-3 px-6 pb-12 text-center text-sm text-foreground/70">
         <OpenChristmasResendButton
-          className="normal-case"
+          className="h-11 normal-case sm:h-8"
           size={ButtonSize.SM}
           variant={ButtonVariant.LINK}
         >

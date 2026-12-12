@@ -83,6 +83,26 @@ describe('translateMenuItems', () => {
     });
   });
 
+  it.each([
+    [en, 'For you'],
+    [fr, 'Pour vous'],
+    [de, 'Für dich'],
+    [es, 'Para ti'],
+  ] as const)(
+    'localizes the personalized feed and keeps its route',
+    (catalog, expected) => {
+      const labels: Record<string, string> = catalog.menu;
+      const items = translateMenuItems(
+        DISCOVERY_MENU_ITEMS,
+        (key) => labels[key],
+      );
+      expect(items[0]).toMatchObject({
+        label: expected,
+        href: '/discovery/feed',
+      });
+    },
+  );
+
   it('keeps routes and leaves a label it has no key for as written', () => {
     const translated = translateMenuItems(
       [

@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { StatusDot } from '@ui/primitives/status-dot';
 import { Wrench } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -125,7 +126,9 @@ export function AgentDesktopToolsButton(): ReactElement | null {
                 {translate('loading')}
               </p>
             ) : hasFailed ? (
-              <p className="text-sm text-warning">{translate('unavailable')}</p>
+              <InlineMessage tone="warning">
+                {translate('unavailable')}
+              </InlineMessage>
             ) : (
               <ul
                 className="divide-y divide-border/50"

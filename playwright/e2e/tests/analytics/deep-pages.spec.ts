@@ -18,7 +18,7 @@ import {
 import { expect, test } from '../../fixtures/auth.fixture';
 import { AnalyticsPage } from '../../pages/analytics.page';
 import { brandPath } from '../../utils/app-chrome';
-import { filtersTrigger } from '../../utils/filter-menu';
+import { chooseFilterOption, filtersTrigger } from '../../utils/filter-menu';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 /**
@@ -524,12 +524,13 @@ test.describe('Analytics Deep Pages', () => {
       await expect(search).toBeVisible();
       // The Filters menu sits inside the search field, not beside it.
       await expect(filtersTrigger(search.locator('xpath=../..'))).toBeVisible();
-      // Platform lives in the shared Filters menu in the subbar; with no
-      // filter applied its summary reads "All".
-      await analyticsPage.filtersButton.click();
+      const reporting = authenticatedPage.getByRole('group', {
+        name: 'Reporting filters',
+      });
+      await filtersTrigger(reporting).click();
       await expect(
-        authenticatedPage.getByRole('menuitem', { name: /^Platform/ }),
-      ).toContainText('All');
+        authenticatedPage.getByRole('menuitem', { name: /^Network/ }),
+      ).toContainText('All networks');
     });
 
     test('should show the mocked posts and their metrics', async ({
@@ -580,7 +581,15 @@ test.describe('Analytics Deep Pages', () => {
       const cards = analyticsPage.postCards;
       await expect(cards).toHaveCount(2);
 
-      await analyticsPage.selectFilter('Platform', 'Instagram');
+      const reporting = authenticatedPage.getByRole('group', {
+        name: 'Reporting filters',
+      });
+      await chooseFilterOption(
+        authenticatedPage,
+        'Network',
+        /^instagram$/i,
+        reporting,
+      );
 
       await expect
         .poll(() =>
@@ -594,13 +603,11 @@ test.describe('Analytics Deep Pages', () => {
       await expect(cards).toContainText('Instagram');
       // The menu reports the applied filter: a count badge on the trigger and
       // the chosen option in the facet's summary.
-      await expect(analyticsPage.filtersButton).toContainText(
-        '1 active filter',
-      );
-      await analyticsPage.filtersButton.click();
+      await expect(filtersTrigger(reporting)).toContainText('1 active filter');
+      await filtersTrigger(reporting).click();
       await expect(
-        authenticatedPage.getByRole('menuitem', { name: /^Platform/ }),
-      ).toContainText('Instagram');
+        authenticatedPage.getByRole('menuitem', { name: /^Network/ }),
+      ).toContainText(/instagram/i);
     });
 
     test('should show the empty state when there are no posts', async ({

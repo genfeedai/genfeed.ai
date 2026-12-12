@@ -166,12 +166,38 @@ test.describe('App surfaces — empty data states', () => {
   test('analytics with empty analytics data stays healthy', async ({
     authenticatedPage,
   }) => {
-    // Empty analytics is modelled as no rows; a 5xx-free empty payload exercises
-    // the no-data branch without breaking auth/bootstrap.
-    await mockEmptyCollection(authenticatedPage, '**/analytics**');
+    await mockEmptyCollection(authenticatedPage, '**/analytics/top**');
+    await authenticatedPage.route(
+      (url) => url.pathname.endsWith('/analytics/accounts'),
+      (route) =>
+        route.fulfill({
+          json: {
+            data: {
+              id: 'empty-accounts',
+              type: 'account-analytics-list',
+              attributes: {
+                accounts: [],
+                limit: 100,
+                page: 1,
+                total: 0,
+                totalPages: 0,
+                unattributedPostCount: 0,
+              },
+            },
+          },
+        }),
+    );
     await mockServerError(authenticatedPage, '**/posts**', 404);
     const route = `${ORG_BRAND}/analytics/posts`;
     await authenticatedPage.goto(route, { waitUntil: 'domcontentloaded' });
+    await expect(
+      authenticatedPage.getByRole('group', { name: 'Reporting filters' }),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('No posts found for this period', {
+        exact: true,
+      }),
+    ).toBeVisible();
     await settle(authenticatedPage);
     await assertHealthy(authenticatedPage, route);
   });

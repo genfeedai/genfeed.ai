@@ -1,18 +1,21 @@
 'use client';
 import { ButtonVariant } from '@genfeedai/contracts';
 import type {
+  GoogleSearchConsoleSearchAnalyticsRow,
   OrganicSearchReport,
   SearchMetrics,
 } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { ServicesService } from '@services/external/services.service';
+import AppTable from '@ui/display/table/Table';
 import { Button } from '@ui/primitives/button';
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
 import {
   Select,
@@ -41,7 +44,7 @@ const service = (token: string) =>
 export default function OrganicSearchPanel({ onBrief }: PanelProps) {
   const t = useTranslations('common.organicSearch');
   return (
-    <Collapsible className="mb-4 border-b">
+    <Collapsible className="mb-4 border-b border-border">
       <CollapsibleTrigger>
         {onBrief ? t('briefs') : t('title')}
       </CollapsibleTrigger>
@@ -135,7 +138,9 @@ function Report({
           {t('connect')}
         </Link>
       </div>
-      {query.isPending ? <p role="status">{t('loading')}</p> : null}
+      {query.isPending ? (
+        <InlineMessage tone="muted">{t('loading')}</InlineMessage>
+      ) : null}
       {query.isError ? (
         <div role="alert">
           {t('failed')}{' '}
@@ -165,7 +170,7 @@ function Report({
           {items.map((item) => (
             <div
               key={item.query + item.page}
-              className="flex flex-wrap items-center justify-between gap-3 border-t py-3"
+              className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3"
             >
               <div className="min-w-0 flex-1 break-words">
                 <strong>{item.query}</strong> ·{' '}
@@ -206,7 +211,7 @@ function Report({
                   ))
                 )}
                 {report.audits.map((audit) => (
-                  <div className="border-t py-2" key={audit.page}>
+                  <div className="border-t border-border py-2" key={audit.page}>
                     <p className="break-all">{audit.page}</p>
                     <p>{audit.indexing ?? t('unavailable')}</p>
                     <p>{audit.issues.join(' · ') || t('passed')}</p>
@@ -236,7 +241,7 @@ function SearchMetricsTable({ report }: { report: OrganicSearchReport }) {
     <>
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {metrics.map((metric) => (
-          <div key={metric} className="border-l pl-3">
+          <div key={metric} className="border-l border-border pl-3">
             <dt>{t(metric)}</dt>
             <dd className="text-xl font-semibold tabular-nums">
               {value(report.current, metric)}
@@ -255,35 +260,29 @@ function SearchMetricsTable({ report }: { report: OrganicSearchReport }) {
           onValueChange={setGroup}
         />
       </div>
-      <div className="max-h-80 overflow-auto">
-        <table className="w-full text-right tabular-nums">
-          <thead className="sticky top-0 bg-card">
-            <tr>
-              <th className="text-left">{t(group)}</th>
-              {metrics.map((metric) => (
-                <th className="px-2" key={metric}>
-                  {t(metric)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {report[group].map((row) => (
-              <tr key={row.keys[0]} className="border-t">
-                <td className="max-w-80 break-words py-2 text-left">
-                  {row.keys[0]}
-                </td>
-                {metrics.map((metric) => (
-                  <td className="px-2" key={metric}>
-                    {value(row, metric)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!report[group].length ? <p>{t('noData')}</p> : null}
-      </div>
+      <AppTable<GoogleSearchConsoleSearchAnalyticsRow>
+        ariaLabel={t(group)}
+        columns={[
+          {
+            className: 'max-w-80 break-words',
+            header: t(group),
+            key: 'keys',
+            render: (row) => row.keys[0],
+            sortValue: (row) => row.keys[0],
+          },
+          ...metrics.map((metric) => ({
+            className: 'text-right tabular-nums',
+            header: t(metric),
+            key: metric,
+            render: (row: GoogleSearchConsoleSearchAnalyticsRow) =>
+              value(row, metric),
+          })),
+        ]}
+        density="compact"
+        emptyLabel={t('noData')}
+        getRowKey={(row) => row.keys[0]}
+        items={report[group]}
+      />
     </>
   );
 }

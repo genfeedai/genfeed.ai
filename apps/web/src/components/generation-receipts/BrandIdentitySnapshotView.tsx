@@ -1,11 +1,13 @@
 'use client';
 
+import { CardPadding, CardVariant } from '@genfeedai/contracts';
 import { brandIdentitySnapshotV1Schema } from '@genfeedai/contracts/api-types/contracts/branded-generation.contract';
 import {
   learningContractIdSchema,
   learningContractRevisionSchema,
 } from '@genfeedai/contracts/api-types/contracts/content-learning-generation.contract';
 import type { BrandIdentitySnapshotViewProps } from '@genfeedai/props/content/branded-generation-receipt.props';
+import Card from '@ui/card/Card';
 import {
   Accordion,
   AccordionContent,
@@ -148,9 +150,11 @@ export default function BrandIdentitySnapshotView({
             <AccordionContent>
               <ul className="space-y-3">
                 {(value.generationRules[section] ?? []).map((entry) => (
-                  <li
+                  <Card
+                    as="li"
                     key={entry.id}
-                    className="rounded border border-border p-3"
+                    padding={CardPadding.SM}
+                    variant={CardVariant.BORDERED}
                   >
                     <dl className="space-y-2 text-sm">
                       {Object.entries(entry).map(([key, item]) => (
@@ -172,7 +176,7 @@ export default function BrandIdentitySnapshotView({
                         </Fragment>
                       ))}
                     </dl>
-                  </li>
+                  </Card>
                 ))}
               </ul>
               {(value.generationRules[section]?.length ?? 0) === 0 && (

@@ -29,7 +29,8 @@ const SPINNER_STYLES = `
   }
 `;
 
-function RefreshSpinner() {
+/** The refresh glyph's busy state, for a refresh control that is not a ButtonRefresh (a table row action). */
+export function RefreshSpinner() {
   return (
     <>
       {/* Hoisted to <head>: an in-place <style> breaks hydration (#6601). */}
@@ -65,17 +66,21 @@ function RefreshSpinner() {
 export default function ButtonRefresh({
   onClick,
   isRefreshing = false,
+  isDisabled = false,
+  label = 'Refresh',
   className = '',
+  variant = ButtonVariant.GHOST,
 }: ButtonRefreshProps) {
   return (
     <Button
       onClick={onClick}
-      variant={ButtonVariant.GHOST}
+      variant={variant}
       size={ButtonSize.ICON}
-      ariaLabel="Refresh"
+      ariaLabel={label}
       aria-busy={isRefreshing}
       className={cn(SHELL_ICON_BUTTON_CLASS, className)}
-      tooltip="Refresh"
+      isDisabled={isDisabled}
+      tooltip={label}
       withWrapper={false}
       icon={
         isRefreshing ? (

@@ -2,6 +2,7 @@
 
 import type { PromptBarSuggestionItem } from '@genfeedai/props/prompt-bars/prompt-bar-suggestion-item.props';
 import CreativeAppStarterCards from '@ui/layout/creative-app-starter-cards/CreativeAppStarterCards';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
@@ -33,13 +34,9 @@ export default function StoryboardStarterCards({
 
   if (isLoading) {
     return (
-      <p
-        aria-live="polite"
-        className="text-center text-sm text-muted-foreground"
-        role="status"
-      >
+      <InlineMessage className="text-center" tone="muted">
         {briefTranslate('loading')}
-      </p>
+      </InlineMessage>
     );
   }
 

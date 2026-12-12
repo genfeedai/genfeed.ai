@@ -6,6 +6,11 @@ import { ClipboardService } from '@services/core/clipboard.service';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
+  DefinitionDetail,
+  DefinitionList,
+  DefinitionTerm,
+} from '@ui/primitives/definition-list';
+import {
   Dialog,
   DialogBody,
   DialogContent,
@@ -63,38 +68,42 @@ export default function StudioPlaygroundFailureDetailsDialog({
         </DialogHeader>
 
         <DialogBody className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <h3 className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
-              {translate('failure.dialog.reason')}
-            </h3>
-            <p className="text-sm text-foreground">
-              {translate(`failure.reasons.${reason}`)}
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <h3 className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
-              {translate('failure.dialog.prompt')}
-            </h3>
-            <p className="break-words text-sm leading-relaxed text-foreground">
-              {prompt}
-            </p>
-          </div>
-
-          {detail ? (
-            <div className="flex flex-col gap-1.5">
-              <h3 className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
-                {translate('failure.detailsLabel')}
-              </h3>
-              <Pre
-                aria-label={translate('failure.detailsLabel')}
-                className="max-h-72 w-full select-text overflow-auto text-left [overflow-wrap:anywhere]"
-                size="sm"
-              >
-                {detail}
-              </Pre>
+          <DefinitionList className="flex flex-col gap-4 space-y-0">
+            <div>
+              <DefinitionTerm variant="label">
+                {translate('failure.dialog.reason')}
+              </DefinitionTerm>
+              <DefinitionDetail>
+                {translate(`failure.reasons.${reason}`)}
+              </DefinitionDetail>
             </div>
-          ) : null}
+
+            <div>
+              <DefinitionTerm variant="label">
+                {translate('failure.dialog.prompt')}
+              </DefinitionTerm>
+              <DefinitionDetail className="break-words">
+                {prompt}
+              </DefinitionDetail>
+            </div>
+
+            {detail ? (
+              <div>
+                <DefinitionTerm variant="label">
+                  {translate('failure.detailsLabel')}
+                </DefinitionTerm>
+                <DefinitionDetail>
+                  <Pre
+                    aria-label={translate('failure.detailsLabel')}
+                    className="max-h-72 w-full select-text overflow-auto text-left [overflow-wrap:anywhere]"
+                    size="sm"
+                  >
+                    {detail}
+                  </Pre>
+                </DefinitionDetail>
+              </div>
+            ) : null}
+          </DefinitionList>
         </DialogBody>
 
         <DialogFooter>

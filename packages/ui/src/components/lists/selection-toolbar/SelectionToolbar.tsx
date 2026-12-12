@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { SelectionToolbarProps } from '@genfeedai/props/ui/display/selection-toolbar.props';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { X } from 'lucide-react';
 
 export default function SelectionToolbar({
@@ -28,9 +29,9 @@ export default function SelectionToolbar({
       }
     >
       <div className="flex min-w-0 items-center gap-2">
-        <span role="status" className="text-sm font-semibold text-foreground">
+        <InlineMessage as="span" className="font-semibold">
           {count > 0 ? label : ''}
-        </span>
+        </InlineMessage>
         {count > 0 && (
           <Button
             ariaLabel={clearLabel}

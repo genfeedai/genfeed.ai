@@ -3,11 +3,7 @@
 import type { MemberEditSchema } from '@genfeedai/client/schemas';
 import { ButtonVariant } from '@genfeedai/contracts';
 import type { IBrand, IMember } from '@genfeedai/contracts/interfaces';
-import {
-  hasFormErrors,
-  parseFormErrors,
-} from '@helpers/ui/form-error/form-error.helper';
-import { Alert } from '@ui/primitives/alert';
+import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import { Form } from '@ui/primitives/form';
@@ -57,15 +53,7 @@ export default function EditMemberForm({
         </p>
 
         <Form onSubmit={onSubmit}>
-          {hasFormErrors(formState.errors) && (
-            <Alert variant="destructive">
-              <div className="space-y-1">
-                {parseFormErrors(formState.errors).map((error) => (
-                  <div key={error}>{error}</div>
-                ))}
-              </div>
-            </Alert>
-          )}
+          <ModalFormErrors errors={formState.errors} />
 
           <div className="w-full">
             <div>

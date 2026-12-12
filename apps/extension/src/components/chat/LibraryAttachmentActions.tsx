@@ -2,6 +2,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { LibraryAsset } from '@genfeedai/contracts/interfaces';
 import type { LibraryAttachmentActionsProps } from '@genfeedai/props/extension/extension-library.props';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { handoffLibraryAsset } from '~services/library-handoff.service';
@@ -98,9 +99,9 @@ export function LibraryAttachmentActions({
               Open asset
             </Button>
           </div>
-          <p role="status" aria-live="polite" className="break-words">
+          <InlineMessage className="break-words" size="xs" tone="muted">
             {statuses[asset.id]}
-          </p>
+          </InlineMessage>
         </div>
       ))}
     </div>

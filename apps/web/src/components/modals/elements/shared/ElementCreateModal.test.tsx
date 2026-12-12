@@ -227,7 +227,9 @@ describe('element creation', () => {
     render(
       <ElementCreateModal modalId={ModalEnum.MOOD} onConfirm={() => {}} />,
     );
-    expect(screen.getByRole('textbox', { name: 'Key' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('textbox', { name: 'Key' }),
+    ).toHaveAccessibleDescription();
     expect(
       screen.getByRole('spinbutton', { name: 'Sort order' }),
     ).toBeInTheDocument();

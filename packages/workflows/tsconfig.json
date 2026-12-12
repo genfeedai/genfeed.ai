@@ -27,7 +27,8 @@
       "@genfeedai/utils/*": ["../utils/*"],
       "@genfeedai/workflows": ["./src/index.ts"],
       "@genfeedai/workflows/*": ["./src/*"],
-      "@ui/*": ["../ui/src/*", "../ui/src/components/*"]
+      "@ui/*": ["../ui/src/*", "../ui/src/components/*"],
+      "@ui-constants/*": ["../ui/src/components/constants/*"]
     },
     "resolveJsonModule": true,
     // Type-check follows the `@ui/*` and `@genfeedai/services` aliases into

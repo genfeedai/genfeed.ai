@@ -24,6 +24,7 @@ import {
   DefinitionRow,
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { PencilLine, Repeat2 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -291,9 +292,9 @@ export default function ReleaseDetailsView({
                 ) : isXPostingBillingErrorCode(target.error?.code) ? (
                   <ReleaseXPostingBillingCard />
                 ) : target.error ? (
-                  <p className="text-xs text-destructive">
+                  <InlineMessage role="none" size="xs" tone="error">
                     {target.error.message}
-                  </p>
+                  </InlineMessage>
                 ) : null}
 
                 <ReleaseEngagementRules

@@ -17,6 +17,7 @@ import {
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { getApiErrorMessage } from '@utils/error/error-handler.util';
 import { Pencil } from 'lucide-react';
@@ -205,9 +206,7 @@ export default function UserDetails({
                 }
               />
               {error ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {error}
-                </p>
+                <InlineMessage tone="error">{error}</InlineMessage>
               ) : null}
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -237,9 +236,9 @@ export default function UserDetails({
               {user.handle || EMPTY_VALUE}
             </DetailRow>
             {notice ? (
-              <p role="status" className="py-2 text-sm text-muted-foreground">
+              <InlineMessage className="py-2" tone="muted">
                 {notice}
-              </p>
+              </InlineMessage>
             ) : null}
           </>
         )}
@@ -307,9 +306,7 @@ export default function UserDetails({
                   {translate('resetWarning')}
                 </p>
                 {error ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    {error}
-                  </p>
+                  <InlineMessage tone="error">{error}</InlineMessage>
                 ) : null}
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -356,9 +353,7 @@ export default function UserDetails({
               </div>
             )}
             {!isConfirmingReset && !isEditing && error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
+              <InlineMessage tone="error">{error}</InlineMessage>
             ) : null}
           </div>
         }

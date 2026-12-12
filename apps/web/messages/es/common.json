@@ -1053,7 +1053,11 @@
     "library": "Biblioteca",
     "messages": "Mensajes",
     "workspace": "Espacio de trabajo",
-    "connectors": "Conectores"
+    "connectors": "Conectores",
+    "issues": "Ediciones",
+    "write": "Escribir",
+    "subscribers": "Suscriptores",
+    "forYou": "Para ti"
   },
   "appRail": {
     "apps": "Aplicaciones",
@@ -1251,7 +1255,11 @@
     },
     "libraryBadge": "{count, plural, one {# resultado nuevo en la biblioteca} other {# resultados nuevos en la biblioteca}}",
     "onboardingLocked": "Se abre cuando termines el onboarding.",
-    "onboardingLockedLink": "{label} se abre cuando termines el onboarding."
+    "onboardingLockedLink": "{label} se abre cuando termines el onboarding.",
+    "newsletter": {
+      "label": "Newsletter",
+      "description": "Escribe ediciones, gestiona suscriptores y mide la entrega de correo."
+    }
   },
   "apps": {
     "title": "Aplicaciones",
@@ -1338,6 +1346,13 @@
         "highlightOne": "Explora e instala flujos de trabajo listos para usar",
         "highlightTwo": "Ejecuta según un calendario",
         "highlightThree": "Combina pasos de generación y publicación"
+      },
+      "newsletter": {
+        "description": "Escribe ediciones, gestiona suscriptores y mide la entrega de correo.",
+        "summary": "Escribe y guarda ediciones, gestiona los suscriptores de tu marca y revisa las ediciones aprobadas antes de enviarlas. Consulta entregas, clics y aperturas estimadas en un solo lugar.",
+        "highlightOne": "Escribe, guarda y vuelve a abrir ediciones",
+        "highlightTwo": "Gestiona suscriptores y ajustes del remitente",
+        "highlightThree": "Programa envíos y mide las entregas"
       }
     },
     "noMatches": "Ninguna aplicación coincide con tu búsqueda.",
@@ -2315,13 +2330,24 @@
       "empty": "Aún no hay actividad reciente.",
       "open": "Ver actividad",
       "title": "Actividad reciente",
-      "unavailable": "La actividad reciente no está disponible temporalmente. Los resúmenes de aprobaciones, publicación y credenciales siguen disponibles."
+      "unavailable": "La actividad reciente no está disponible temporalmente. Los resúmenes de aprobaciones, publicación y credenciales siguen disponibles.",
+      "modulesLabel": "Módulos de actividad",
+      "fullHistory": "Historial completo",
+      "openObject": "Abrir {title}",
+      "modules": {
+        "all": "Toda la actividad",
+        "library": "Biblioteca",
+        "publishing": "Publicación",
+        "automation": "Automatización",
+        "discovery": "Descubrimiento"
+      }
     },
     "approvals": {
       "empty": "Nada espera revisión.",
       "open": "Abrir la cola",
       "openItem": "Abrir",
       "overflow": "{count} más en espera",
+      "count": "{count, plural, one {# elemento requiere atención} other {# elementos requieren atención}}",
       "readyToReview": "Listo para revisar",
       "viewAll": "Ver todo",
       "title": "Cola de atención",
@@ -2339,7 +2365,8 @@
       "manage": "Gestionar cuentas",
       "reconnect": "Reconectar",
       "title": "Cuentas",
-      "unavailable": "El estado de las credenciales no está disponible temporalmente. Los resúmenes de aprobaciones, publicación y actividad siguen disponibles."
+      "unavailable": "El estado de las credenciales no está disponible temporalmente. Los resúmenes de aprobaciones, publicación y actividad siguen disponibles.",
+      "attentionAbove": "Los problemas de cuenta aparecen en la cola de arriba."
     },
     "publishing": {
       "empty": "Aún no hay publicaciones. Crea una publicación para empezar a publicar.",
@@ -2947,6 +2974,7 @@
         "enableScheduleFor": "Activar la programación de {name}",
         "openWorkflow": "Abrir {name}",
         "sectionAll": "Todos los flujos de trabajo",
+        "sectionsLabel": "Secciones de flujos de trabajo",
         "sectionRecent": "Recientes",
         "sectionFavorites": "Favoritos",
         "sectionMostUsed": "Los más usados por tu equipo",
@@ -2983,7 +3011,7 @@
           "save": "No se pudo guardar la programación"
         },
         "loading": "Cargando la programación…",
-        "nextRun": "Próxima ejecución {nextRun}",
+        "nextRun": "Próxima ejecución",
         "paused": "En pausa",
         "recurring": {
           "description": "Ejecuta este flujo de trabajo automáticamente con la cadencia y la zona horaria de abajo.",
@@ -3319,17 +3347,25 @@
         "live": "Fuente en directo"
       },
       "untitled": "Sin título",
-      "engagementCount": "{value} de interacción",
       "metrics": {
-        "comments": "{count} comentarios",
-        "likes": "{count} me gusta",
+        "comments": "comentarios",
+        "likes": "me gusta",
         "mentions": "{count} menciones",
-        "shares": "{count} compartidos",
-        "views": "{count} visualizaciones"
+        "shares": "veces compartido",
+        "views": "visualizaciones"
       },
       "rank": "Puesto n.º {rank}",
       "velocityPerHour": "{value}/h",
-      "videoBadge": "Vídeo"
+      "videoBadge": "Vídeo",
+      "followingReason": "De una fuente que sigues",
+      "savedReason": "Referencia guardada",
+      "topicReason": "Tema de marca: {topic}",
+      "brandReason": "Investigación relevante para la marca",
+      "published": "Publicado",
+      "observed": "Observado",
+      "dateUnavailable": "fecha no disponible",
+      "timeUnavailable": "hora no disponible",
+      "metricsUnavailable": "Mediciones no disponibles"
     },
     "desk": {
       "filters": {
@@ -3363,8 +3399,8 @@
         "lightTable": "Mesa de luz"
       },
       "errors": {
-        "loadTitle": "No se pudo cargar el Desk",
-        "loadDescription": "Reintenta para obtener la última señal de descubrimiento.",
+        "loadTitle": "Una fuente de descubrimiento no está disponible",
+        "loadDescription": "Las señales disponibles siguen visibles. Reintenta para leer los últimos resultados.",
         "retry": "Reintentar",
         "remixUnavailable": "La remezcla no está disponible para este elemento."
       },
@@ -3372,7 +3408,14 @@
       "emptyState": {
         "connectAccounts": "Conectar cuentas",
         "followCreators": "Seguir creadores",
-        "checkSourceHealth": "Comprobar el estado de las fuentes"
+        "checkSourceHealth": "Comprobar el estado de las fuentes",
+        "filteredTitle": "No hay señales coincidentes",
+        "filteredDescription": "Ninguna señal cargada coincide con estos filtros. Bórralos para volver al contenido recopilado.",
+        "clearFilters": "Borrar filtros",
+        "collectedTitle": "Aún no hay señales de marca recopiladas",
+        "setupTitle": "Personaliza tu contenido de descubrimiento",
+        "collectedDescription": "No hay observaciones coincidentes de las fuentes configuradas. Revisa su estado y la última sincronización antes de otro análisis.",
+        "setupDescription": "Sigue una fuente o define temas de marca. Actualizar lee los resultados existentes sin iniciar un análisis."
       },
       "selectionBar": {
         "count": "{count} seleccionados",
@@ -3426,7 +3469,40 @@
         "trends": "Tendencias públicas",
         "imported": "Importadas",
         "outliers": "Atípicos"
-      }
+      },
+      "forYou": "Para ti",
+      "overviewDescription": "Temas de marca, fuentes seguidas y referencias guardadas. Ordenados por los recuentos disponibles desde la publicación, sin crecimiento medido.",
+      "browseMarket": "Ver tendencias del mercado",
+      "editContext": "Editar contexto de marca",
+      "sourceFailureTitle": "No se pudieron sincronizar algunas fuentes seguidas",
+      "sourceFailureDescription": "{sources}. Abre Fuentes para consultar el último intento. Las observaciones disponibles siguen visibles.",
+      "readiness": {
+        "coverage": "Cobertura de fuentes",
+        "locked": "Fuentes bloqueadas",
+        "state": "Estado del contenido",
+        "ready": "Listo",
+        "waiting": "En espera"
+      },
+      "refresh": "Actualizar"
+    },
+    "hookRemix": {
+      "brand": "Marca",
+      "cancel": "Cancelar",
+      "create": "Crear remix",
+      "createFailed": "No se pudo crear el remix de hook",
+      "ctaClip": "Clip de CTA",
+      "description": "Extrae el hook viral de este vídeo y combínalo con tu clip de CTA para crear un nuevo remix.",
+      "hookDuration": "Duración del hook: {seconds}s",
+      "loadingClips": "Cargando clips...",
+      "seconds": "{seconds}s",
+      "selectBrand": "Selecciona una marca",
+      "selectBrandFirst": "Selecciona primero una marca",
+      "selectCtaClip": "Selecciona un clip de CTA",
+      "source": "Fuente",
+      "sourceValue": "{title} de @{handle}",
+      "title": "Remix de hook",
+      "untitled": "Sin título",
+      "views": "Visualizaciones"
     },
     "outliers": {
       "empty": "Ningún atípico coincide con estos filtros",

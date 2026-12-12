@@ -58,6 +58,23 @@ function inputFor(schema: unknown, key = ''): unknown {
 
 function build() {
   let approval: Record<string, unknown> = {};
+  const content = {
+    moveAssets: vi.fn().mockResolvedValue({
+      moved: [
+        {
+          brandId: 'result-private',
+          droppedTagIds: [],
+          folderId: null,
+          id: 'result-private',
+          isCharacterCleared: false,
+          organizationId: 'org-private',
+        },
+      ],
+      refused: [],
+      targetBrandId: 'result-private',
+      targetOrganizationId: 'org-private',
+    }),
+  };
   const methods: Record<string, ReturnType<typeof vi.fn>> = {
     executeAgentTool: vi
       .fn()
@@ -121,6 +138,7 @@ function build() {
         return { listPostFollowUps: async () => [fixture] };
       if (key === 'workspaceApp') return workspaceApp;
       if (key === 'brandKit') return { updateSection: async () => undefined };
+      if (key === 'content') return content;
       if (key === 'ownerSettings')
         return {
           deleteBrand: async () => undefined,
@@ -176,6 +194,7 @@ function argsFor(tool: CanonicalToolDefinition): Record<string, unknown> {
   const args = inputFor(tool.parameters) as Record<string, unknown>;
   if (tool.name === 'get_articles') args.query = 'AI';
   if (tool.name === 'update_article_draft') args.label = 'Example';
+  if (tool.name === 'save_character') args.handle = 'example';
   if (tool.name === 'update_remix_concept')
     args.edits = { output: { count: 2 } };
   if (tool.name === 'onboard_brand') args.action = 'complete';

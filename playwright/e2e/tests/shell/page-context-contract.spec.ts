@@ -13,6 +13,7 @@ type PageContextContract = {
     | 'compose'
     | 'editor'
     | 'library'
+    | 'newsletter'
     | 'publishing'
     | 'storyboard'
     | 'workspace';
@@ -85,12 +86,11 @@ const CONTRACTS: PageContextContract[] = [
     pageTitles: ['Campaigns'],
   },
   {
-    // The brand's own newsletter audience lives under Publishing (#9723).
-    route: `${BRAND_BASE}/publishing/newsletter`,
-    currentApp: 'publishing',
-    sectionLabel: 'Publishing',
+    route: `${BRAND_BASE}/newsletter/subscribers`,
+    currentApp: 'newsletter',
+    sectionLabel: 'Newsletter',
     pageTitles: ['Newsletter'],
-    sidebarLabels: ['Posts', 'Newsletter'],
+    sidebarLabels: ['Issues', 'Write', 'Subscribers', 'Analytics', 'Settings'],
   },
   {
     route: `${BRAND_BASE}/automation/agents`,
@@ -108,6 +108,7 @@ async function settle(page: Parameters<typeof expectNoErrorOverlay>[0]) {
 }
 
 test.describe('Shell page context contract', () => {
+  test.use({ navigateOnSetup: false });
   test.beforeEach(async ({ authenticatedPage }) => {
     await mockActiveSubscription(authenticatedPage, {
       credits: 1000,

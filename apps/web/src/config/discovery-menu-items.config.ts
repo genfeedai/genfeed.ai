@@ -6,7 +6,7 @@ export const DISCOVERY_MENU_ITEMS: MenuItemConfig[] = [
   {
     group: '',
     href: APP_ROUTES.DISCOVERY.FEED,
-    label: 'Feed',
+    label: 'For you',
     matchPaths: [APP_ROUTES.DISCOVERY.ROOT, APP_ROUTES.DISCOVERY.FEED],
     outline: Newspaper,
     solid: Newspaper,

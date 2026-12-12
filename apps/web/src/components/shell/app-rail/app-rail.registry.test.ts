@@ -38,6 +38,7 @@ describe('app rail registry', () => {
       'publishing',
       'analytics',
       'playground',
+      'newsletter',
       'storyboard',
       'turbo',
       'motion',
@@ -48,7 +49,7 @@ describe('app rail registry', () => {
     ]);
     expect(APP_RAIL_REGISTRY.map((app) => app.group)).toEqual([
       ...Array(7).fill('daily'),
-      ...Array(7).fill('app'),
+      ...Array(8).fill('app'),
     ]);
     expect(APP_RAIL_REGISTRY.map((app) => app.id)).not.toContain('studio');
     expect(ADMIN_RAIL_APP.group).toBe('admin');

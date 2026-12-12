@@ -5,9 +5,8 @@ import type { ModalUploadProps } from '@genfeedai/props/modals/modal.props';
 import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
+import { DropzoneSurface } from '@ui/primitives/dropzone-surface';
 import { Form } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
-import { UploadCloud } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { ScopeSelector } from '@/components/assets/ScopeSelector';
 import { useFocusFirstInput } from '@/hooks/ui/use-focus-first-input/use-focus-first-input';
@@ -115,16 +114,10 @@ export default function ModalUpload({
           />
         ) : null}
 
-        <div
-          {...getRootProps({
-            className:
-              'flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-border bg-background-secondary px-4 py-6 text-center transition-colors hover:bg-background-tertiary',
-          })}
+        <DropzoneSurface
+          inputProps={getInputProps({ name: 'file' })}
+          rootProps={getRootProps()}
         >
-          <Input type="file" {...getInputProps({ name: 'file' })} />
-          <div className="flex size-9 items-center justify-center rounded-lg bg-background-tertiary text-muted-foreground">
-            <UploadCloud aria-hidden="true" className="size-4" />
-          </div>
           <div className="text-sm font-medium">
             {translate('dropPrompt')}{' '}
             <span className="text-primary">{translate('browse')}</span>
@@ -136,7 +129,7 @@ export default function ModalUpload({
             dimensionText={dimensionText}
             dimensionWarning={dimensionWarning}
           />
-        </div>
+        </DropzoneSurface>
 
         {hasFiles ? (
           <UploadFileList

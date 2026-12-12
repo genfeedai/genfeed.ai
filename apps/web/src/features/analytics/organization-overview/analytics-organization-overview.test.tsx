@@ -20,6 +20,10 @@ import type { ImgHTMLAttributes, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AnalyticsOrganizationOverview from '@/features/analytics/organization-overview/analytics-organization-overview';
 
+vi.mock('@/features/analytics/components/AnalyticsReportingFilters', () => ({
+  default: () => <div data-testid="reporting-filters" />,
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
@@ -45,7 +49,12 @@ vi.mock('@contexts/ui/context-sidebar-context', () => ({
 const pushMock = vi.fn();
 const getBrandsWithStatsMock = vi.fn();
 const getPlatformComparisonMock = vi.fn();
-const useAnalyticsOptions: Array<{ scopeId?: string }> = [];
+const useAnalyticsOptions: Array<{
+  scopeId?: string;
+  platform?: string;
+  credentialId?: string;
+}> = [];
+let contextFilters: { platform?: string; credentialId?: string } = {};
 let contextBrandId: string | null = null;
 
 let analyticsResult: {
@@ -114,6 +123,7 @@ const stableDateRange = {
 vi.mock('@contexts/analytics/analytics-context', () => ({
   useAnalyticsContext: () => ({
     brandId: contextBrandId,
+    filters: contextFilters,
     dateRange: stableDateRange,
     refreshTrigger: 0,
   }),
@@ -176,6 +186,7 @@ describe('AnalyticsOrganizationOverview', () => {
     getPlatformComparisonMock.mockResolvedValue([]);
     useAnalyticsOptions.length = 0;
     contextBrandId = null;
+    contextFilters = {};
   });
 
   it('reads the organization from the URL, not the signed-in account', async () => {
@@ -380,5 +391,17 @@ describe('AnalyticsOrganizationOverview', () => {
     expect(
       within(sidebar).getByText('No engagement in this period'),
     ).toBeInTheDocument();
+  });
+  it('keeps narrowed organization reports free of unfiltered brand/platform comparisons', () => {
+    contextFilters = {
+      platform: 'twitter',
+      credentialId: 'caccount000000000000000001',
+    };
+    render(<AnalyticsOrganizationOverview />);
+    expect(useAnalyticsOptions.at(-1)).toMatchObject(contextFilters);
+    expect(screen.getByTestId('reporting-filters')).toBeInTheDocument();
+    expect(screen.queryByText('Total Brands')).not.toBeInTheDocument();
+    expect(screen.queryByText('Total Members')).not.toBeInTheDocument();
+    expect(getPlatformComparisonMock).not.toHaveBeenCalled();
   });
 });

@@ -1,8 +1,10 @@
 import type {
+  McpApprovalDecision,
   McpCard,
   McpCardAction,
   McpCardFact,
   McpCardMetric,
+  McpCardScheduleReview,
   McpOrganizationSwitcher,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import type { ImgHTMLAttributes, ReactNode } from 'react';
@@ -39,7 +41,11 @@ export interface CardPreviewProps {
   /** The brand the user picked in this view, if any. */
   selectedId?: string;
   /** Decisions taken on queued approvals in this view, by approval id. */
-  resolvedApprovals?: Readonly<Record<string, 'approve' | 'decline'>>;
+  resolvedApprovals?: Readonly<Record<string, McpApprovalDecision>>;
+  /** Posts the person left out of a scheduling review, by approval id. */
+  leftOutPosts?: Readonly<Record<string, readonly number[]>>;
+  /** Leaves a post of a scheduling review out, or puts it back. */
+  onToggleLeaveOut?(approvalId: string, index: number): void;
   /** A selection is on its way to the host; card actions wait for it. */
   isActionPending?: boolean;
   followUpState?: FollowUpState;
@@ -53,8 +59,17 @@ export interface SummaryCardProps {
   followUpState?: FollowUpState;
   onAction(action: McpCardAction): void;
   /** The decision taken on a queued approval from this view, once it went through. */
-  resolvedDecision?: 'approve' | 'decline';
+  resolvedDecision?: McpApprovalDecision;
   when: string;
+}
+/** A post's lines on a scheduling review card (#13003). */
+export interface ScheduleReviewDetailsProps {
+  review: McpCardScheduleReview;
+  isActionPending: boolean;
+  isLeftOut: boolean;
+  /** The card was answered, so the post can no longer be left out. */
+  isResolved: boolean;
+  onToggleLeaveOut?(approvalId: string, index: number): void;
 }
 /** What the lightbox shows: an image, or an article's full text. */
 export interface ImagePreview {

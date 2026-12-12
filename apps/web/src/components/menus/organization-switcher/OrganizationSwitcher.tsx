@@ -29,7 +29,7 @@ import { ChevronsUpDown, Plug, Settings } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-subscription';
 
 // Loaded on first "New Organization": its zod form validation and form
@@ -60,6 +60,11 @@ export default function OrganizationSwitcher({
   const pathname = usePathname() ?? APP_ROUTES.ROOT;
   const { prefetch, push } = useRouter();
   const searchString = useSearchParams()?.toString() ?? '';
+  // Where the member is now. A switch awaits the server, and the member may
+  // close Settings or move on meanwhile: the address after the switch follows
+  // that, not where they were when they picked the organization.
+  const locationRef = useRef({ pathname, searchString });
+  locationRef.current = { pathname, searchString };
   const {
     confirmedOrganizationId,
     organizations: orgs,
@@ -118,10 +123,11 @@ export default function OrganizationSwitcher({
       const confirmedSlug = await switchOrganization(orgId);
       if (confirmedSlug) {
         // An open Settings or Connectors modal stays open across the switch.
+        const current = locationRef.current;
         push(
           carryModalParams(
-            getOrgSwitchHref(confirmedSlug, pathname),
-            searchString,
+            getOrgSwitchHref(confirmedSlug, current.pathname),
+            current.searchString,
           ),
         );
       }

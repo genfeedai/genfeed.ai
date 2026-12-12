@@ -229,10 +229,32 @@ export function SummaryCard({
     (fact) => !hasIdentity || fact.label !== 'Handle',
   );
   const metrics = item.metrics ?? [];
+  // A scheduling review card offers Request changes, and says Rejected.
+  const isReview = Boolean(
+    item.actions?.some(
+      (action) =>
+        action.kind === 'resolve_approval' &&
+        action.decision === 'request_changes',
+    ),
+  );
   const statusNode = resolvedDecision ? (
     <StatusText
-      status={resolvedDecision === 'approve' ? 'approved' : 'rejected'}
-      label={resolvedDecision === 'approve' ? 'Approved' : 'Declined'}
+      status={
+        resolvedDecision === 'approve'
+          ? 'approved'
+          : resolvedDecision === 'request_changes'
+            ? 'pending'
+            : 'rejected'
+      }
+      label={
+        resolvedDecision === 'approve'
+          ? 'Approved'
+          : resolvedDecision === 'request_changes'
+            ? 'Changes requested'
+            : isReview
+              ? 'Rejected'
+              : 'Declined'
+      }
     />
   ) : item.status ? (
     <StatusText status={item.status} />
@@ -330,7 +352,7 @@ export function SummaryCard({
               const isBrand = action.kind === 'select_brand';
               const isDecline =
                 action.kind === 'resolve_approval' &&
-                action.decision === 'decline';
+                action.decision !== 'approve';
               return (
                 // ui-guard-allow:selection-button -- action button showing a state, not a choice group
                 <Button

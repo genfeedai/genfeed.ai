@@ -65,7 +65,7 @@ export function AgentChatSuggestionsBar({
             <span className="text-muted-foreground">
               {action.icon ?? <BotMessageSquare className="size-4" />}
             </span>
-            <span className="break-words text-sm font-semibold tracking-[-0.01em]">
+            <span className="break-words text-sm font-semibold tracking-normal">
               {action.label}
             </span>
             {action.description ? (

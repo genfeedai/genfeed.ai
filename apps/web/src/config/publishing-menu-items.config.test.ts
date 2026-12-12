@@ -28,26 +28,25 @@ describe('PUBLISHING_MENU_ITEMS', () => {
     },
   );
 
-  it('Discovery opens on Feed, not Overview, because it is one feed of outside signals', () => {
+  it('Discovery opens on personalized research', () => {
     expect(
       DISCOVERY_MENU_ITEMS.find(
         (item) => item.href === APP_ROUTES.DISCOVERY.FEED,
       ),
-    ).toEqual(expect.objectContaining({ label: 'Feed' }));
+    ).toEqual(expect.objectContaining({ label: 'For you' }));
   });
 
   it('is non-empty', () => {
     expect(PUBLISHING_MENU_ITEMS.length).toBeGreaterThan(0);
   });
 
-  it('is a flat Overview → Posts → Calendar → Approvals → Campaigns → Newsletter bar', () => {
+  it('is a flat Overview → Posts → Calendar → Approvals → Campaigns bar', () => {
     expect(PUBLISHING_MENU_ITEMS.map((item) => item.label)).toEqual([
       'Overview',
       'Posts',
       'Calendar',
       'Approvals',
       'Campaigns',
-      'Newsletter',
     ]);
     expect(PUBLISHING_MENU_ITEMS.map((item) => item.href)).toEqual([
       APP_ROUTES.PUBLISHING.OVERVIEW,
@@ -55,7 +54,6 @@ describe('PUBLISHING_MENU_ITEMS', () => {
       APP_ROUTES.PUBLISHING.CALENDAR,
       APP_ROUTES.PUBLISHING.APPROVALS,
       APP_ROUTES.PUBLISHING.CAMPAIGNS,
-      APP_ROUTES.PUBLISHING.NEWSLETTER,
     ]);
     expect(PUBLISHING_MENU_ITEMS.map((item) => item.href)).not.toContain(
       '/publishing',

@@ -43,19 +43,14 @@ describe('useStudioResultsFilters', () => {
       'clearFilters',
       'resultSort',
       'resultType',
-      'search',
       'setResultSort',
       'setResultType',
-      'setSearch',
       'visibleJobs',
     ]);
   });
 
-  it('narrows by search text and type together', () => {
+  it('narrows by type without a hidden prompt query', () => {
     const { result } = renderHook(() => useStudioResultsFilters(jobs));
-
-    act(() => result.current.setSearch('harbour'));
-    expect(result.current.visibleJobs).toEqual([sunset, clip]);
 
     act(() => result.current.setResultType('video'));
     expect(result.current.visibleJobs).toEqual([clip]);
@@ -72,20 +67,18 @@ describe('useStudioResultsFilters', () => {
     expect(result.current.visibleJobs).toEqual([portrait, sunset]);
   });
 
-  it('clears the type and sort but keeps the search text', () => {
+  it('clears type and sort to restore every result', () => {
     const { result } = renderHook(() => useStudioResultsFilters(jobs));
 
     act(() => {
-      result.current.setSearch('harbour');
       result.current.setResultType('video');
       result.current.setResultSort('oldest');
     });
     act(() => result.current.clearFilters());
 
-    expect(result.current.search).toBe('harbour');
     expect(result.current.resultType).toBe('all');
     expect(result.current.resultSort).toBe('newest');
-    expect(result.current.visibleJobs).toEqual([sunset, clip]);
+    expect(result.current.visibleJobs).toEqual(jobs);
   });
 
   it('follows the gallery when new jobs arrive', () => {

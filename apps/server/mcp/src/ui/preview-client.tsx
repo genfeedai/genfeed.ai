@@ -8,8 +8,8 @@ import {
   formatPlatformLabel,
 } from '@genfeedai/contracts';
 import type {
+  McpApprovalDecision,
   McpCard,
-  McpCardAccount,
   McpCardAction,
   McpCardMedia,
   McpCardView,
@@ -37,7 +37,7 @@ import {
   parseDay,
 } from '@mcp/ui/card-calendar';
 import { CalendarSlot } from '@mcp/ui/card-calendar-slot';
-import { readComposer } from '@mcp/ui/card-composer-data';
+import { scheduleApproveLabel } from '@mcp/ui/card-fields';
 import {
   FollowUpButtons,
   OrganizationSwitcher,
@@ -45,6 +45,8 @@ import {
   ReloadPreviewButton,
   StatusText,
 } from '@mcp/ui/card-parts';
+import { cards } from '@mcp/ui/card-preview-data';
+import { ScheduleReviewDetails } from '@mcp/ui/card-schedule-review-details';
 import {
   Description,
   IconAction,
@@ -139,200 +141,36 @@ function persistFollowUps(states: Map<string, FollowUpState>) {
   }
 }
 
-/** The connected account a row names; an avatar must come from a trusted origin. */
-function readAccount(
-  value: unknown,
-  platform: string,
-): McpCardAccount | undefined {
-  const account = record(value);
-  const handle = text(account.handle);
-  const name = text(account.name);
-  const avatarUrl = safeUrl(account.avatarUrl);
-  if (!platform || (!handle && !name && !avatarUrl)) return undefined;
-  return { platform, avatarUrl, handle, name };
-}
-function card(value: unknown): McpCard | undefined {
-  const row = record(value);
-  if (
-    ![
-      'post',
-      'article',
-      'image',
-      'video',
-      'audio',
-      'media',
-      'summary',
-    ].includes(text(row.kind))
-  )
-    return undefined;
+/**
+ * A review card's Approve counts only the posts still in the batch, so the
+ * person sees how many they schedule after leaving some out.
+ */
+function withLeftOutCount(
+  item: McpCard,
+  leftOut: readonly number[] | undefined,
+): McpCard {
+  if (!leftOut?.length || !item.actions) return item;
   return {
-    id: text(row.id),
-    title: text(row.title),
-    description: text(row.description),
-    body: text(row.body) || undefined,
-    organization: text(row.organization) || undefined,
-    kind: row.kind as McpCard['kind'],
-    status: text(row.status),
-    platform: text(row.platform),
-    date: text(row.date),
-    url: safeUrl(row.url),
-    thumbnailUrl: safeUrl(row.thumbnailUrl),
-    mediaUrl: safeUrl(row.mediaUrl),
-    avatarUrl: safeUrl(row.avatarUrl),
-    account: readAccount(row.account, text(row.platform)),
-    composer: readComposer(row.composer),
-    issues: Array.isArray(row.issues)
-      ? row.issues.slice(0, 12).flatMap((value) => {
-          const item = record(value);
-          return text(item.message) &&
-            (item.severity === 'error' || item.severity === 'warning')
-            ? [{ message: text(item.message), severity: item.severity }]
-            : [];
-        })
-      : undefined,
-    actions: Array.isArray(row.actions)
-      ? row.actions.slice(0, 6).flatMap((value): McpCardAction[] => {
-          const item = record(value);
-          if (item.kind === 'select_brand' && text(item.brandId))
-            return [
-              {
-                kind: 'select_brand',
-                brandId: text(item.brandId),
-                label: text(item.label) || 'Select',
-              },
-            ];
-          if (
-            item.kind === 'resolve_approval' &&
-            text(item.approvalId) &&
-            (item.decision === 'approve' || item.decision === 'decline')
-          )
-            return [
-              {
-                kind: 'resolve_approval',
-                approvalId: text(item.approvalId),
-                decision: item.decision,
-                label: text(item.label) || 'Approve',
-                organization: text(row.organization) || undefined,
-              },
-            ];
-          if (
-            item.kind === 'follow_up' &&
-            text(item.label) &&
-            text(item.prompt)
-          )
-            return [
-              {
-                kind: 'follow_up',
-                label: text(item.label).slice(0, 40),
-                prompt: text(item.prompt).slice(0, 600),
-              },
-            ];
-          return [];
-        })
-      : undefined,
-    linkLabel: text(row.linkLabel) || undefined,
-    author: {
-      name: text(record(row.author).name),
-      handle: text(record(row.author).handle),
-      avatarUrl: safeUrl(record(row.author).avatarUrl),
-    },
-    media: Array.isArray(row.media)
-      ? row.media.slice(0, 10).flatMap((value, index) => {
-          const item = record(value);
-          return ['image', 'video', 'audio'].includes(text(item.kind))
-            ? [
-                {
-                  id: text(item.id) || `media-${index}`,
-                  kind: item.kind as 'image' | 'video' | 'audio',
-                  url: safeUrl(item.url),
-                  thumbnailUrl: safeUrl(item.thumbnailUrl),
-                },
-              ]
-            : [];
-        })
-      : undefined,
-    mediaKind: ['image', 'video', 'audio'].includes(text(row.mediaKind))
-      ? (row.mediaKind as McpCard['mediaKind'])
-      : undefined,
-    attachments: Array.isArray(row.attachments)
-      ? row.attachments.filter((kind): kind is 'image' | 'video' | 'audio' =>
-          ['image', 'video', 'audio'].includes(text(kind)),
-        )
-      : undefined,
-    hasAvatar: row.hasAvatar === true,
-    facts: Array.isArray(row.facts)
-      ? row.facts.slice(0, 12).flatMap((value) => {
-          const item = record(value);
-          return text(item.label) && text(item.value)
-            ? [
-                {
-                  label: text(item.label),
-                  value: text(item.value),
-                  status: text(item.status) || undefined,
-                  items: Array.isArray(item.items)
-                    ? item.items.slice(0, 50).flatMap((entry) => {
-                        const chip = record(entry);
-                        return text(chip.label)
-                          ? [
-                              {
-                                label: text(chip.label),
-                                account: readAccount(
-                                  chip.account,
-                                  text(chip.platform),
-                                ),
-                                avatarUrl: safeUrl(chip.avatarUrl),
-                                hasAvatar: chip.hasAvatar === true || undefined,
-                                platform: text(chip.platform) || undefined,
-                                status: text(chip.status) || undefined,
-                              },
-                            ]
-                          : [];
-                      })
-                    : undefined,
-                },
-              ]
-            : [];
-        })
-      : undefined,
-    metrics: Array.isArray(row.metrics)
-      ? row.metrics.slice(0, 6).flatMap((value) => {
-          const item = record(value);
-          const trend = record(item.trend);
-          return text(item.label) && text(item.value)
-            ? [
-                {
-                  label: text(item.label),
-                  value: text(item.value),
-                  isPrimary: item.isPrimary === true,
-                  trend: ['up', 'down', 'flat'].includes(text(trend.direction))
-                    ? {
-                        direction: text(trend.direction) as
-                          | 'up'
-                          | 'down'
-                          | 'flat',
-                        label: text(trend.label),
-                      }
-                    : undefined,
-                },
-              ]
-            : [];
-        })
-      : undefined,
-    isPending: row.isPending === true,
-    progress:
-      typeof row.progress === 'number' && Number.isFinite(row.progress)
-        ? Math.max(0, Math.min(100, row.progress))
-        : undefined,
-    stage: text(row.stage),
+    ...item,
+    actions: item.actions.map((action) =>
+      action.kind === 'resolve_approval' &&
+      action.decision === 'approve' &&
+      action.postCount !== undefined
+        ? {
+            ...action,
+            label: scheduleApproveLabel(action.postCount - leftOut.length),
+          }
+        : action,
+    ),
   };
 }
-function cards(value: unknown): McpCard[] {
-  return Array.isArray(value)
-    ? value
-        .slice(0, 24)
-        .map(card)
-        .filter((item): item is McpCard => Boolean(item))
-    : [];
+/** What the card tells the model after the person answers a scheduling review. */
+function reviewOutcomeMessage(decision: McpApprovalDecision): string {
+  if (decision === 'approve')
+    return 'I approved the scheduling review card, and it scheduled the posts I kept. Do not schedule them again.';
+  if (decision === 'request_changes')
+    return 'I requested changes on the scheduling review card. Nothing was scheduled. Ask me what to change, revise the posts, then show a new review.';
+  return 'I rejected the scheduling review card. Nothing was scheduled. Do not schedule these posts.';
 }
 function readOrganizations(
   value: unknown,
@@ -657,9 +495,11 @@ function CardPreview({
   openArticle,
   selectedId,
   resolvedApprovals,
+  leftOutPosts,
   followUpState,
   isActionPending = false,
   onAction,
+  onToggleLeaveOut,
 }: CardPreviewProps) {
   const { current, isUntrackable, refresh } = usePendingCard(item, bridge);
   const {
@@ -694,19 +534,20 @@ function CardPreview({
       <ReloadPreviewButton isReloading={isReloading} onReload={onReload} />
     </div>
   );
+  const firstAction = current.actions?.[0];
+  const approvalId =
+    firstAction?.kind === 'resolve_approval' ? firstAction.approvalId : '';
   if (current.kind === 'summary')
     return (
       <SummaryCard
-        item={current}
+        item={withLeftOutCount(current, leftOutPosts?.[approvalId])}
         bridge={bridge}
         isActionPending={isActionPending}
         followUpState={followUpState}
         isSelected={Boolean(selectedId) && current.id === selectedId}
         onAction={onAction}
         resolvedDecision={
-          current.actions?.[0]?.kind === 'resolve_approval'
-            ? resolvedApprovals?.[current.actions[0].approvalId]
-            : undefined
+          approvalId ? resolvedApprovals?.[approvalId] : undefined
         }
         when={when}
       />
@@ -816,6 +657,21 @@ function CardPreview({
             )
           }
         />
+        {current.scheduleReview && (
+          <ScheduleReviewDetails
+            review={current.scheduleReview}
+            isActionPending={isActionPending}
+            isLeftOut={Boolean(
+              leftOutPosts?.[current.scheduleReview.approvalId]?.includes(
+                current.scheduleReview.index,
+              ),
+            )}
+            isResolved={Boolean(
+              resolvedApprovals?.[current.scheduleReview.approvalId],
+            )}
+            onToggleLeaveOut={onToggleLeaveOut}
+          />
+        )}
         {media
           .filter((item) => item.kind === 'audio')
           .map((item) => (
@@ -1073,8 +929,11 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   const [selectedBrandId, setSelectedBrandId] = useState('');
   const [pendingBrandId, setPendingBrandId] = useState('');
   const [resolvedApprovals, setResolvedApprovals] = useState<
-    Record<string, 'approve' | 'decline'>
+    Record<string, McpApprovalDecision>
   >({});
+  const [leftOutPosts, setLeftOutPosts] = useState<Record<string, number[]>>(
+    {},
+  );
   const isSelectingRef = useRef(false);
   const resultView = useMemo(() => readView(result), [result]);
   const view = switched ?? resultView;
@@ -1092,6 +951,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     setSwitchError('');
     setSelectedBrandId('');
     setResolvedApprovals({});
+    setLeftOutPosts({});
     bridge.resize();
   }, [result, bridge]);
   const days = localCalendarDays(view?.calendar?.days || []);
@@ -1142,10 +1002,40 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         bridge.resize();
       });
   }
+  /** Leave a post of a review batch out of the approval, or put it back. */
+  function toggleLeaveOut(approvalId: string, index: number) {
+    if (isSelectingRef.current || resolvedApprovals[approvalId]) return;
+    setLeftOutPosts((current) => {
+      const leftOut = current[approvalId] ?? [];
+      return {
+        ...current,
+        [approvalId]: leftOut.includes(index)
+          ? leftOut.filter((entry) => entry !== index)
+          : [...leftOut, index].sort((a, b) => a - b),
+      };
+    });
+    bridge.resize();
+  }
   function resolveApproval(
     action: Extract<McpCardAction, { kind: 'resolve_approval' }>,
   ) {
     if (isSelectingRef.current) return;
+    // A review card names how many posts it covers; other approvals do not.
+    const isScheduleReview = action.postCount !== undefined;
+    const excludedIndexes =
+      isScheduleReview && action.decision === 'approve'
+        ? (leftOutPosts[action.approvalId] ?? [])
+        : [];
+    if (
+      isScheduleReview &&
+      action.postCount !== undefined &&
+      excludedIndexes.length >= action.postCount
+    ) {
+      bridge.notify(
+        'Every post is left out. Include at least one to schedule, or reject.',
+      );
+      return;
+    }
     isSelectingRef.current = true;
     setPendingBrandId(action.approvalId);
     // With the proof from the pending result's `_meta`, both buttons answer
@@ -1161,11 +1051,14 @@ function Preview({ result, notice, bridge }: PreviewProps) {
           approvalId: action.approvalId,
           decision: action.decision,
           organization: action.organization,
+          ...(excludedIndexes.length ? { excludedIndexes } : {}),
           ...(proof ? { [CARD_APPROVAL_PROOF_ARGUMENT]: proof } : {}),
         },
       })
       .then((outcome) => {
-        if (record(outcome).isError) throw new Error('blocked');
+        const answer = record(outcome);
+        if (answer.isError)
+          throw new Error(text(record(answer.structuredContent).code));
         setResolvedApprovals((current) => ({
           ...current,
           [action.approvalId]: action.decision,
@@ -1174,12 +1067,32 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         const fresh =
           action.decision === 'approve' ? readView(outcome) : undefined;
         if (fresh?.cards.length) setSwitched(fresh);
+        // The model asked for this review: tell it the outcome, so it neither
+        // schedules the posts again nor waits on a card already answered.
+        if (isScheduleReview)
+          bridge
+            .request('ui/message', {
+              role: 'user',
+              content: [
+                {
+                  type: 'text',
+                  text: reviewOutcomeMessage(action.decision),
+                },
+              ],
+            })
+            .catch(() => undefined);
       })
-      .catch(() =>
+      .catch((error: unknown) =>
         bridge.notify(
-          action.decision === 'approve'
-            ? 'Genfeed did not approve the action. Only the member who asked for it, as an owner or admin, can approve it here. It is still waiting in Genfeed.'
-            : 'This client could not decline the action. Review it in Genfeed instead.',
+          error instanceof Error && error.message === 'approval_stale'
+            ? 'These posts changed after this card was shown, so nothing was scheduled. Ask to review them again.'
+            : error instanceof Error && error.message === 'scheduling_failed'
+              ? 'Genfeed could not schedule any of these posts, so nothing was scheduled. Ask why to see the reason for each post.'
+              : action.decision === 'approve'
+                ? isScheduleReview
+                  ? 'Genfeed did not schedule these posts. Nothing was scheduled; they are still waiting for review in Genfeed.'
+                  : 'Genfeed did not approve the action. Only the member who asked for it, as an owner or admin, can approve it here. It is still waiting in Genfeed.'
+                : 'This client could not answer the review. Review it in Genfeed instead.',
         ),
       )
       .finally(() => {
@@ -1482,9 +1395,11 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                   openArticle={openArticle}
                   selectedId={selectedBrandId}
                   resolvedApprovals={resolvedApprovals}
+                  leftOutPosts={leftOutPosts}
                   followUpState={followUps.get(item.id)}
                   isActionPending={Boolean(pendingBrandId)}
                   onAction={(action) => runAction(action, item.id)}
+                  onToggleLeaveOut={toggleLeaveOut}
                 />
               </CardBoundary>
             ))

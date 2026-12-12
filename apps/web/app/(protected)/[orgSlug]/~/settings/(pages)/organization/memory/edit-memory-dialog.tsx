@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, CardEmptySize } from '@genfeedai/contracts';
 import type { IAgentMemoryRevision } from '@genfeedai/contracts/interfaces';
 import { formatDate } from '@helpers/formatting/date/date.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
@@ -9,6 +9,7 @@ import { AgentMemoriesService } from '@services/automation/agent-memories.servic
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
+import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
@@ -20,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { EmptyState } from '@ui/primitives/empty-state';
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
@@ -241,7 +243,7 @@ export default function EditMemoryDialog({
 
   return (
     <Dialog open={entry !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-2xl">
+      <DialogContent className="w-[calc(100vw-2rem)]" size="lg">
         <DialogHeader>
           <DialogTitle>{translate('edit.title')}</DialogTitle>
           <DialogDescription>{translate('edit.description')}</DialogDescription>
@@ -293,14 +295,17 @@ export default function EditMemoryDialog({
             {translate('edit.historyTitle')}
           </h3>
           {isHistoryError ? (
-            <p className="text-sm text-muted-foreground">
-              {translate('edit.historyLoadFailed')}
-            </p>
+            <Alert variant="destructive">
+              <AlertDescription>
+                {translate('edit.historyLoadFailed')}
+              </AlertDescription>
+            </Alert>
           ) : null}
           {revisions !== null && revisions.length === 0 && !isHistoryError ? (
-            <p className="text-sm text-muted-foreground">
-              {translate('edit.historyEmpty')}
-            </p>
+            <EmptyState
+              description={translate('edit.historyEmpty')}
+              size={CardEmptySize.SM}
+            />
           ) : null}
           <ol className="flex flex-col gap-3">
             {(revisions ?? []).map((revision) => (

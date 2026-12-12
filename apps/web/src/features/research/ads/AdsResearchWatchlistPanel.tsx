@@ -17,6 +17,7 @@ import Card from '@ui/card/Card';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import {
   Select,
@@ -145,9 +146,9 @@ function AdvertiserRow({
           ) : null}
           {lastRun ? <DateText hasTime={false} value={lastRun} /> : null}
           {advertiser.lastIngestionErrorCode ? (
-            <span className="text-destructive">
+            <InlineMessage as="span" role="none" size="xs" tone="error">
               {describeBlocker(advertiser.lastIngestionErrorCode)}
-            </span>
+            </InlineMessage>
           ) : null}
         </div>
       </div>

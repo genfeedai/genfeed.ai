@@ -17,6 +17,7 @@ import { getJsonApiErrorMember } from '@services/core/json-api-error-message';
 import Card from '@ui/card/Card';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
@@ -296,7 +297,9 @@ function LearningStatus({
       >
         {translate('refresh')}
       </Button>
-      {notice ? <p role="status">{translate(notice)}</p> : null}
+      {notice ? (
+        <InlineMessage tone="muted">{translate(notice)}</InlineMessage>
+      ) : null}
       {hasRetry && intent && intentCredential && canManage ? (
         <Button
           disabled={isPending}
@@ -308,10 +311,10 @@ function LearningStatus({
       {!isReady ? (
         <p>{translate('scopeUnavailable')}</p>
       ) : isLoading && accounts === null ? (
-        <p role="status">{translate('loading')}</p>
+        <InlineMessage tone="muted">{translate('loading')}</InlineMessage>
       ) : hasReadError ? (
         <div>
-          <p role="alert">{translate('loadError')}</p>
+          <InlineMessage tone="error">{translate('loadError')}</InlineMessage>
           <Button
             disabled={isPending || hasRetry}
             onClick={() => setRefresh((value) => value + 1)}
@@ -349,7 +352,7 @@ function LearningStatus({
               account.scopes.map((cell) => (
                 <section
                   key={cell.scopeKey}
-                  className="grid gap-2 rounded border p-3"
+                  className="grid gap-2 border-t border-border pt-3"
                 >
                   <h4>{translate('scopedEvidence')}</h4>
                   <dl className="grid gap-2">

@@ -1,6 +1,7 @@
 'use client';
 
 import CreativeAppNewPane from '@ui/layout/creative-app-new-pane/CreativeAppNewPane';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { ClipperPreset } from '@/features/clipper/props/clipper-presets.props';
@@ -62,16 +63,13 @@ export default function ClipperNewPaneContent() {
           onSelect={applyPreset}
         />
         {preset ? (
-          <p
-            className="text-center text-sm text-muted-foreground"
-            role="status"
-          >
+          <InlineMessage className="text-center" tone="muted">
             {t('presets.appliedStatus', {
               count: preset.maxClips,
               score: preset.minViralityScore,
               title: t(`presets.items.${preset.id}.title`),
             })}
-          </p>
+          </InlineMessage>
         ) : null}
       </div>
     </CreativeAppNewPane>

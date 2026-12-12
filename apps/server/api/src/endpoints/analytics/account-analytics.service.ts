@@ -1,6 +1,7 @@
 import {
   analyticsAccountPeriodSeriesSql,
   analyticsAccountTopPostsSql,
+  analyticsPostPeriodSql,
 } from '@api/endpoints/analytics/analytics-period-sql';
 import { assertAnalyticsBrandInScope } from '@api/endpoints/analytics/analytics-tenant-scope';
 import type { AccountAnalyticsQueryDto } from '@api/endpoints/analytics/dto/account-analytics-query.dto';
@@ -37,6 +38,8 @@ type PeriodRow = {
   comments: number | null;
   credentialId: string;
   likes: number | null;
+  lifetimeViews?: number | null;
+  lifetimeLikes?: number | null;
   posts: number;
   prevComments: number | null;
   prevLikes: number | null;
@@ -76,6 +79,7 @@ type TopPostRow = {
   title: string | null;
   url: string | null;
   views: number | null;
+  impressions: number | null;
 };
 
 const DEFAULT_POLICY_VERSION = 1;
@@ -159,7 +163,7 @@ export class AccountAnalyticsService {
     const accounts = await this.loadAccounts(organizationId, {
       ...query,
       search: undefined,
-      status: 'connected',
+      status: 'all',
     });
     const account = accounts.find(
       (item) => item.identity.credentialId === credentialId,
@@ -256,6 +260,9 @@ export class AccountAnalyticsService {
     organizationId: string,
     query: AccountAnalyticsQueryDto,
   ) {
+    if (query.platform && !toPrismaCredentialPlatform(query.platform)) {
+      return Promise.resolve([]);
+    }
     return this.prisma.credential.findMany({
       select: {
         brand: { select: { label: true } },
@@ -300,7 +307,12 @@ export class AccountAnalyticsService {
         this.loadPeriodRows(organizationId, credentialIds, startDate, endDate),
         this.loadSnapshots(organizationId, credentialIds, startDate, 'start'),
         this.loadSnapshots(organizationId, credentialIds, endDate, 'end'),
-        this.loadPublishedSummary(organizationId, credentialIds),
+        this.loadPublishedSummary(
+          organizationId,
+          credentialIds,
+          startDate,
+          endDate,
+        ),
         this.getPolicy(organizationId, query.brandId),
       ]);
 
@@ -338,12 +350,13 @@ export class AccountAnalyticsService {
         }
 
         const period = periodByCredential.get(credential.id);
+        const summary = publishedSummary.get(credential.id);
         const metrics = this.metricsFor(
           period,
           startByCredential.get(credential.id),
           endByCredential.get(credential.id),
+          summary?.publishedPosts ?? 0,
         );
-        const summary = publishedSummary.get(credential.id);
         const coveredPosts = toFiniteNumber(period?.posts) ?? 0;
         const publishedPosts = summary?.publishedPosts ?? 0;
         const coverage =
@@ -469,6 +482,7 @@ export class AccountAnalyticsService {
     period: PeriodRow | undefined,
     startSnapshot: SnapshotRow | undefined,
     endSnapshot: SnapshotRow | undefined,
+    publishedPosts = toFiniteNumber(period?.posts) ?? 0,
   ): IAccountMetricValue[] {
     const viewsEnd = toFiniteNumber(period?.views);
     const likesEnd = toFiniteNumber(period?.likes);
@@ -492,14 +506,22 @@ export class AccountAnalyticsService {
     });
 
     return [
-      this.toMetric(AnalyticsMetric.VIEWS, views, viewsEnd),
-      this.toMetric(AnalyticsMetric.LIKES, likes, likesEnd),
+      this.toMetric(
+        AnalyticsMetric.VIEWS,
+        views,
+        toFiniteNumber(period?.lifetimeViews) ?? viewsEnd,
+      ),
+      this.toMetric(
+        AnalyticsMetric.LIKES,
+        likes,
+        toFiniteNumber(period?.lifetimeLikes) ?? likesEnd,
+      ),
       this.toMetric(AnalyticsMetric.FOLLOWERS, followers, followersEnd),
       this.toMetric(AnalyticsMetric.SUBSCRIBERS, subscribers, subscribersEnd),
       {
         availability: AnalyticsMetricAvailability.OBSERVED,
-        change: toFiniteNumber(period?.posts) ?? 0,
-        lifetime: toFiniteNumber(period?.posts) ?? 0,
+        change: publishedPosts,
+        lifetime: null,
         metric: AnalyticsMetric.POSTS,
       },
     ];
@@ -531,65 +553,27 @@ export class AccountAnalyticsService {
       return [];
     }
 
-    return this.prisma.$queryRaw<PeriodRow[]>`
-      WITH end_snap AS (
-        SELECT DISTINCT ON (p."credentialId", pa."postId", pa."platform")
-          p."credentialId" AS "credentialId",
-          pa."postId",
-          pa."platform",
-          CASE WHEN pa."totalViews" > 0 THEN pa."totalViews" ELSE COALESCE(pa."impressions", 0) END AS views,
-          pa."totalLikes" AS likes,
-          pa."totalComments" AS comments,
-          pa."totalShares" AS shares,
-          pa."totalSaves" AS saves
-        FROM "post_analytics" pa
-        INNER JOIN "posts" p ON p.id = pa."postId"
-        WHERE pa."isDeleted" = false
-          AND pa."organizationId" = ${organizationId}
-          AND p."isDeleted" = false
-          AND p."credentialId" IN (${Prisma.join(credentialIds)})
-          AND pa."date" <= ${endDate}
-        ORDER BY p."credentialId", pa."postId", pa."platform", pa."date" DESC
-      ),
-      start_snap AS (
-        SELECT DISTINCT ON (p."credentialId", pa."postId", pa."platform")
-          p."credentialId" AS "credentialId",
-          pa."postId",
-          pa."platform",
-          CASE WHEN pa."totalViews" > 0 THEN pa."totalViews" ELSE COALESCE(pa."impressions", 0) END AS views,
-          pa."totalLikes" AS likes,
-          pa."totalComments" AS comments,
-          pa."totalShares" AS shares,
-          pa."totalSaves" AS saves
-        FROM "post_analytics" pa
-        INNER JOIN "posts" p ON p.id = pa."postId"
-        WHERE pa."isDeleted" = false
-          AND pa."organizationId" = ${organizationId}
-          AND p."isDeleted" = false
-          AND p."credentialId" IN (${Prisma.join(credentialIds)})
-          AND pa."date" < ${startDate}
-        ORDER BY p."credentialId", pa."postId", pa."platform", pa."date" DESC
-      )
-      SELECT
-        e."credentialId",
-        COUNT(DISTINCT e."postId") AS posts,
-        SUM(e.views) AS views,
-        SUM(s.views) AS "prevViews",
-        SUM(e.likes) AS likes,
-        SUM(s.likes) AS "prevLikes",
-        SUM(e.comments) AS comments,
-        SUM(s.comments) AS "prevComments",
-        SUM(e.shares) AS shares,
-        SUM(s.shares) AS "prevShares",
-        SUM(e.saves) AS saves,
-        SUM(s.saves) AS "prevSaves"
-      FROM end_snap e
-      LEFT JOIN start_snap s
-        ON s."credentialId" = e."credentialId"
-        AND s."postId" = e."postId"
-        AND s."platform" = e."platform"
-      GROUP BY e."credentialId"
-    `;
+    return this.prisma.$queryRaw<PeriodRow[]>(Prisma.sql`
+      ${analyticsPostPeriodSql({
+        startDate,
+        endDate,
+        orgFilter: Prisma.sql`AND "organizationId" = ${organizationId}`,
+        brandFilter: Prisma.sql`AND EXISTS (SELECT 1 FROM posts p WHERE p.id = "post_analytics"."postId" AND p."organizationId" = ${organizationId} AND p."isDeleted" = false AND p."credentialId" IN (${Prisma.join(credentialIds)}))`,
+      })}
+      SELECT p."credentialId", COUNT(DISTINCT g."postId") FILTER (WHERE p."publishedAt" >= ${startDate} AND p."publishedAt" <= ${endDate}) AS posts,
+        SUM(latest."totalViews") AS "lifetimeViews", SUM(latest."totalLikes") AS "lifetimeLikes",
+        SUM(g."totalViews") AS views, 0 AS "prevViews",
+        SUM(g."totalLikes") AS likes, 0 AS "prevLikes",
+        SUM(g."totalComments") AS comments, 0 AS "prevComments",
+        SUM(g."totalShares") AS shares, 0 AS "prevShares",
+        SUM(g."totalSaves") AS saves, 0 AS "prevSaves"
+      FROM post_gains g INNER JOIN posts p ON p.id = g."postId"
+      INNER JOIN LATERAL (SELECT h."totalViews", h."totalLikes" FROM history h
+        WHERE h."postId" = g."postId" AND h.platform = g.platform ORDER BY h.date DESC LIMIT 1) latest ON true
+      WHERE p."organizationId" = ${organizationId} AND p."isDeleted" = false
+        AND p."credentialId" IN (${Prisma.join(credentialIds)})
+      GROUP BY p."credentialId"
+    `);
   }
 
   private async loadSnapshots(
@@ -690,40 +674,59 @@ export class AccountAnalyticsService {
       title: row.title ?? '',
       url: row.url ?? undefined,
       views: toFiniteNumber(row.views) ?? 0,
+      viewsAvailability: row.views == null ? 'unavailable' : 'observed',
+      impressions: toFiniteNumber(row.impressions),
+      measurementBasis: 'period-gain',
     }));
   }
 
   private async loadPublishedSummary(
     organizationId: string,
     credentialIds: string[],
+    startDate: Date,
+    endDate: Date,
   ): Promise<Map<string, { firstPublishedAt: Date; publishedPosts: number }>> {
     if (credentialIds.length === 0) {
       return new Map();
     }
-    const rows = await this.prisma.post.groupBy({
-      by: ['credentialId'],
-      _count: { _all: true },
-      _min: { publishedAt: true },
-      where: scopedWhere(organizationId, {
-        credentialId: { in: credentialIds },
-        publishedAt: { not: null },
+    const [rows, lifecycle] = await Promise.all([
+      this.prisma.post.groupBy({
+        by: ['credentialId', 'externalId', 'platform'],
+        _count: { _all: true },
+        where: scopedWhere(organizationId, {
+          credentialId: { in: credentialIds },
+          publishedAt: { gte: startDate, lte: endDate },
+        }),
       }),
-    });
-    return new Map(
-      rows.flatMap((row) =>
-        row.credentialId && row._min.publishedAt
-          ? [
-              [
-                row.credentialId,
-                {
-                  firstPublishedAt: row._min.publishedAt,
-                  publishedPosts: row._count._all,
-                },
-              ] as const,
-            ]
-          : [],
-      ),
-    );
+      this.prisma.post.groupBy({
+        by: ['credentialId'],
+        _min: { publishedAt: true },
+        where: scopedWhere(organizationId, {
+          credentialId: { in: credentialIds },
+          publishedAt: { lte: endDate },
+        }),
+      }),
+    ]);
+    const result = new Map<
+      string,
+      { firstPublishedAt: Date; publishedPosts: number }
+    >();
+    for (const row of lifecycle) {
+      if (row.credentialId && row._min.publishedAt) {
+        result.set(row.credentialId, {
+          firstPublishedAt: row._min.publishedAt,
+          publishedPosts: 0,
+        });
+      }
+    }
+    for (const row of rows) {
+      const summary = row.credentialId
+        ? result.get(row.credentialId)
+        : undefined;
+      if (summary)
+        summary.publishedPosts += row.externalId ? 1 : row._count._all;
+    }
+    return result;
   }
 
   private async countUnattributed(

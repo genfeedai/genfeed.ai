@@ -10,6 +10,7 @@ import {
 import { compileStoryboardShotPrompt } from '@genfeedai/contracts/api-types/contracts/storyboard-shot-prompt.contract';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Textarea } from '@ui/primitives/textarea';
 import { ChevronDown, ChevronRight, ImagePlus, Plus, X } from 'lucide-react';
@@ -271,9 +272,9 @@ export default function StoryboardShotDirection({
               </div>
             ))}
             {isCutIncomplete ? (
-              <p role="alert" className="text-xs text-destructive">
+              <InlineMessage size="xs" tone="error">
                 {translate('cutIncomplete')}
-              </p>
+              </InlineMessage>
             ) : null}
             <Button
               className="self-start"
@@ -455,13 +456,13 @@ export default function StoryboardShotDirection({
             ) : null}
           </div>
           {isOverLimit && compiled && model ? (
-            <p role="alert" className="text-xs text-destructive">
+            <InlineMessage size="xs" tone="error">
               {translate('overLimit', {
                 count: compiled.namedReferenceCount,
                 limit: model.maxReferences ?? 0,
                 model: model.label,
               })}
-            </p>
+            </InlineMessage>
           ) : null}
         </div>
       ) : null}

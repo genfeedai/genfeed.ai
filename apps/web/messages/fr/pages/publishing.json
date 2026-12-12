@@ -918,6 +918,35 @@
       "approveFirst": "Approuvez le numéro avant d’envoyer.",
       "noSubscribers": "Ajoutez des abonnés avant d’envoyer.",
       "failed": "Cela n’a pas fonctionné. Réessayez."
+    },
+    "module": {
+      "title": "Newsletter",
+      "loading": "Chargement de la newsletter…",
+      "issues": "Éditions",
+      "write": "Écrire",
+      "writeIssue": "Rédiger une édition",
+      "loadingIssues": "Chargement des éditions…",
+      "loadError": "Impossible de charger les éditions.",
+      "retry": "Réessayer",
+      "firstIssue": "Rédigez votre première édition",
+      "firstIssueDescription": "Commencez par une page blanche. Enregistrez le brouillon, relisez-le et approuvez-le avant l’envoi.",
+      "writeDescription": "Enregistrez un brouillon pour le prévisualiser, l’approuver, le programmer ou l’envoyer aux abonnés de cette marque.",
+      "subject": "Objet",
+      "body": "Contenu",
+      "save": "Enregistrer le brouillon",
+      "saveError": "Impossible d’enregistrer cette édition. Votre brouillon est toujours ici. Réessayez.",
+      "reports": "Analyse de la newsletter",
+      "noSends": "Aucune édition envoyée sur cette période",
+      "noSendsDescription": "Les livraisons, les clics et les ouvertures estimées apparaissent après un envoi. Modifiez la période pour trouver les envois précédents.",
+      "issuesLabel": "éditions",
+      "status": {
+        "proposed": "Proposée",
+        "draft": "Brouillon",
+        "ready_for_review": "Prête à relire",
+        "approved": "Approuvée",
+        "published": "Publiée",
+        "archived": "Archivée"
+      }
     }
   },
   "batch": {

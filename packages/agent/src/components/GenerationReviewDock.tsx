@@ -2,6 +2,7 @@ import { CardPadding, CardVariant } from '@genfeedai/contracts';
 import type { IconType } from '@genfeedai/contracts/interfaces/ui/icon.interface';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import type { ReactElement, ReactNode } from 'react';
 
@@ -47,9 +48,9 @@ export function GenerationReviewDock({
           </div>
           {children}
           {error ? (
-            <p className="text-xs text-destructive" role="alert">
+            <InlineMessage size="xs" tone="error">
               {error}
-            </p>
+            </InlineMessage>
           ) : null}
         </div>
       </Card>

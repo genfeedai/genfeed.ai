@@ -67,10 +67,11 @@ export interface CuratedActionCatalogEntry {
   /** Card the MCP app renders the tool's result as; absent means no card. */
   mcpCardKind?: ToolMcpCardKind;
   /**
-   * Posting, media generation or deletion. Posting and generation always wait
-   * for a reviewer on MCP; a removal is confirmed in the conversation.
+   * Posting, media generation, deletion or a move to another brand. Posting and
+   * generation always wait for a reviewer on MCP; a removal or a relocation is
+   * confirmed in the conversation.
    */
-  mcpApproval?: 'generation' | 'posting' | 'removal';
+  mcpApproval?: 'generation' | 'posting' | 'relocation' | 'removal';
   /** MCP callers must pass `brandId` (#5786). */
   mcpBrandRequired?: true;
   /**
@@ -1547,6 +1548,18 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'social-inbox',
   },
   {
+    // Drops tag links and folder placement the target cannot see, so it is
+    // announced as destructive even though the asset itself survives.
+    annotationHint: 'destructive',
+    category: 'content',
+    isMcpAgentConfirmed: true,
+    mcpApproval: 'relocation',
+    mutationPolicy: 'approval-required',
+    name: 'move_library_assets',
+    surfaces: ['mcp'],
+    toolset: 'content',
+  },
+  {
     actionClass: 'brand-context',
     category: 'social',
     claudeAccess: 'agent',
@@ -1889,6 +1902,15 @@ export const CURATED_ACTION_CATALOG = [
     name: 'save_brand_voice_profile',
     surfaces: ['agent', 'mcp'],
     toolset: 'brand-kit',
+  },
+  {
+    annotationHint: 'non-destructive-write',
+    category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'direct',
+    name: 'save_character',
+    surfaces: ['mcp'],
+    toolset: 'content',
   },
   {
     actionClass: 'brand-context',

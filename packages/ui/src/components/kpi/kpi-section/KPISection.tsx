@@ -20,7 +20,7 @@ function SectionHeader({
 }: SectionHeaderProps): React.ReactNode {
   return (
     <div className="mb-4 flex min-w-0 flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-      <h2 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
+      <h2 className="text-xl font-semibold tracking-tight text-foreground">
         {title}
       </h2>
       {headerActions}

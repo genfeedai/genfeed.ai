@@ -46,6 +46,7 @@ import {
   applyLibraryTagUpdate,
 } from '@/components/tags/library-tag-picker/library-asset-tags-event';
 import InfiniteScroll from '@/features/ingredients/components/feedback/infinite-scroll/InfiniteScroll';
+import SelectionBrandMoveAction from '@/features/ingredients/components/ingredients/list/selection-actions-bar/SelectionBrandMoveAction';
 import SelectionMoveAction from '@/features/ingredients/components/ingredients/list/selection-actions-bar/SelectionMoveAction';
 import SelectionTagAction from '@/features/ingredients/components/ingredients/list/selection-actions-bar/SelectionTagAction';
 import IngredientsListContent from '@/features/ingredients/components/list/content/IngredientsListContent';
@@ -303,10 +304,16 @@ export default function IngredientsList({
       onDownload={handleBulkDownload}
       moveAction={
         scope !== PageScope.SUPERADMIN ? (
-          <SelectionMoveAction
-            onMoved={handleClearSelection}
-            selectedIngredients={selectedIngredients}
-          />
+          <>
+            <SelectionMoveAction
+              onMoved={handleClearSelection}
+              selectedIngredients={selectedIngredients}
+            />
+            <SelectionBrandMoveAction
+              onMoved={handleClearSelection}
+              selectedIngredients={selectedIngredients}
+            />
+          </>
         ) : undefined
       }
       onMerge={handleMerge}

@@ -1,11 +1,25 @@
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type { IFacebookLiveVideo } from '@genfeedai/contracts/interfaces';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { DialogInlineProvider } from '@ui/primitives/dialog';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import FacebookLiveDialog from '@/features/brands/components/integrations/FacebookLiveDialog';
 
 const startLive = vi.fn();
 const endLive = vi.fn();
+const copyToClipboard = vi.hoisted(() => vi.fn(async () => true));
+
+vi.mock('@genfeedai/services/core/clipboard.service', () => ({
+  ClipboardService: { getInstance: () => ({ copyToClipboard }) },
+}));
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -48,6 +62,56 @@ function renderDialog() {
   );
 }
 
+/** A Connectors page: inline dialogs, and a Go live button that opens this one. */
+function ConnectorsPage() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <DialogInlineProvider>
+      <button onClick={() => setIsOpen(true)} type="button">
+        Go live
+      </button>
+      <FacebookLiveDialog
+        connection={connection}
+        onOpenChange={setIsOpen}
+        open={isOpen}
+      />
+    </DialogInlineProvider>
+  );
+}
+
+const otherConnection = {
+  credentialId: 'cred-2',
+  name: 'Second Page',
+  platform: CredentialPlatform.FACEBOOK,
+};
+
+/** Two Pages that share one dialog, as the Connectors table does. */
+function TwoPages() {
+  const [target, setTarget] = useState<typeof connection | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      {[connection, otherConnection].map((page) => (
+        <button
+          key={page.credentialId}
+          onClick={() => {
+            setTarget(page);
+            setIsOpen(true);
+          }}
+          type="button"
+        >
+          {`Go live on ${page.name}`}
+        </button>
+      ))}
+      <FacebookLiveDialog
+        connection={target}
+        onOpenChange={setIsOpen}
+        open={isOpen}
+      />
+    </>
+  );
+}
+
 describe('FacebookLiveDialog', () => {
   beforeEach(() => {
     startLive.mockReset();
@@ -66,8 +130,20 @@ describe('FacebookLiveDialog', () => {
     expect(
       await screen.findByDisplayValue(started.streamUrl ?? ''),
     ).toBeVisible();
-    expect(screen.getByDisplayValue('KEY-1')).toBeInTheDocument();
+    expect(screen.getByLabelText('Stream key')).toHaveValue('KEY-1');
+    expect(screen.getByLabelText('Stream key')).toHaveAccessibleDescription(
+      /Shown once/,
+    );
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Paste both into your streaming software',
+    );
     expect(startLive).toHaveBeenCalledWith('cred-1', { title: 'Launch day' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy stream key' }));
+    expect(
+      await screen.findByRole('button', { name: 'Copied' }),
+    ).toBeInTheDocument();
+    expect(copyToClipboard).toHaveBeenCalledWith('KEY-1');
   });
 
   it('ends the live video and drops the key from the screen', async () => {
@@ -95,6 +171,9 @@ describe('FacebookLiveDialog', () => {
     expect(
       screen.getByRole('link', { name: 'View the video on Facebook' }),
     ).toHaveAttribute('href', started.permalinkUrl);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The live video has ended',
+    );
   });
 
   it('tells the user when the live video could not start', async () => {
@@ -108,5 +187,58 @@ describe('FacebookLiveDialog', () => {
     expect(
       await screen.findByText(/Could not start the live video/),
     ).toBeVisible();
+  });
+
+  it('opens as its own dialog on a Connectors page and hands focus back on dismissal', async () => {
+    const user = userEvent.setup();
+    render(<ConnectorsPage />);
+
+    const goLive = screen.getByRole('button', { name: 'Go live' });
+    await user.click(goLive);
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Go live on Facebook' }),
+    ).toBeVisible();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(goLive).toHaveFocus();
+  });
+
+  it("keeps a start answered after dismissal off another Page's dialog", async () => {
+    const user = userEvent.setup();
+    let answer: (video: IFacebookLiveVideo) => void = () => undefined;
+    startLive.mockImplementationOnce(
+      () =>
+        new Promise<IFacebookLiveVideo>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    render(<TwoPages />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Go live on Launch Page' }),
+    );
+    await user.type(screen.getByLabelText(/Title/), 'Launch day');
+    await user.click(screen.getByRole('button', { name: 'Start live video' }));
+    await waitFor(() => expect(startLive).toHaveBeenCalledTimes(1));
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Go live on Second Page' }),
+    );
+    await screen.findByRole('dialog', { name: 'Go live on Facebook' });
+    await act(async () => {
+      answer(started);
+    });
+
+    expect(screen.getByLabelText(/Title/)).toHaveValue('');
+    expect(screen.queryByDisplayValue('KEY-1')).not.toBeInTheDocument();
   });
 });

@@ -47,7 +47,7 @@ const VALUE_SKELETON: Record<MetricCardSize, string> = {
 
 const LABEL_CLASS = 'text-xs font-medium text-muted-foreground';
 
-const VALUE_CLASS = 'font-semibold tracking-[-0.02em] tabular-nums';
+const VALUE_CLASS = 'font-semibold tracking-tight tabular-nums';
 
 const VALUE_TONE: Record<MetricCardTone, string> = {
   accent: 'text-accent-foreground',
@@ -174,11 +174,13 @@ const MetricCard = memo(function MetricCard({
         align === 'center' && 'justify-center',
       )}
     >
+      {/* ui-guard-allow:inline-message-hand-built -- tinted metric value, not a message */}
       <p className={cn(VALUE_CLASS, VALUE_SIZE[size], VALUE_TONE[tone])}>
         {resolveValueContent(value, isLoading, size)}
       </p>
 
       {hasTrend && !isLoading ? (
+        // ui-guard-allow:inline-message-hand-built -- percentage trend delta, data not a message
         <span
           className={cn(
             'inline-flex items-center gap-1 text-xs font-medium tabular-nums',
@@ -210,6 +212,7 @@ const MetricCard = memo(function MetricCard({
         data-testid="metric-card"
         data-appearance="inline"
       >
+        {/* ui-guard-allow:inline-message-hand-built -- tinted metric value, not a message */}
         <span className={cn('font-medium tabular-nums', VALUE_TONE[tone])}>
           {resolveValueContent(value, isLoading, 'sm')}
         </span>

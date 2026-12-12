@@ -183,11 +183,14 @@ test.describe('Core Content Loop', () => {
 
     await analyticsPage.goto();
     await expect(analyticsPage.mainContent).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('group', { name: 'Reporting filters' }),
+    ).toBeVisible();
     // First-run orgs with no accounts render the empty overview
     // instead of KPI/leaderboard chrome (QA 2026-09-09).
     await expect(
       authenticatedPage.getByRole('heading', {
-        name: /^(Top Posts|Connect accounts to see analytics)$/,
+        name: /^(Top posts|Connect accounts to see analytics)$/,
       }),
     ).toBeVisible();
 

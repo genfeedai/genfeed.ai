@@ -214,6 +214,16 @@ const config = createAppNextConfig({
     ...selfHostedOrgRewrites,
   ],
   redirects: async () => [
+    ...[
+      ['/publishing/newsletter/settings', '/newsletter/settings'],
+      ['/publishing/newsletter', '/newsletter/subscribers'],
+      ['/analytics/newsletter', '/newsletter/analytics'],
+      ['/edit/newsletter/:id', '/newsletter/issues/:id'],
+    ].map(([source, destination]) => ({
+      source: createBrandAppRoute(GUARDED_ORG_SLUG, ':brandSlug', source),
+      destination: createBrandAppRoute(':orgSlug', ':brandSlug', destination),
+      permanent: true,
+    })),
     // Platform admin home is Overview. Bare `/admin` permanently redirects here.
     {
       destination: APP_ROUTES.ADMIN.OVERVIEW.ROOT,

@@ -4,13 +4,13 @@ import {
   formatDateInTimezone,
   getBrowserTimezone,
 } from '@helpers/formatting/timezone/timezone.helper';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { ImageIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import TargetPreview from '@/components/previews/TargetPreview';
 import type { ReviewDetailPanelProps } from '@/features/posts/props/review-detail-panel.props';
 import type { ReviewPanelItem } from '@/props/publishing/review-panel-item.props';
-
 import ReviewDetailPanelAside from './ReviewDetailPanelAside';
 import ReviewDetailPanelEmpty from './ReviewDetailPanelEmpty';
 import ReviewDetailPanelHeader from './ReviewDetailPanelHeader';
@@ -81,7 +81,14 @@ export default function ReviewDetailPanel({
           </p>
           {targetPreview ? <TargetPreview {...targetPreview} /> : null}
           {item.status === TurboRunItemStatus.FAILED && item.error ? (
-            <p className="text-xs leading-5 text-destructive">{item.error}</p>
+            <InlineMessage
+              className="leading-5"
+              role="none"
+              size="xs"
+              tone="error"
+            >
+              {item.error}
+            </InlineMessage>
           ) : null}
 
           {!item.mediaUrl ? (

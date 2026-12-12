@@ -11,6 +11,7 @@ import AppTable from '@ui/display/table/Table';
 import Container from '@ui/layout/container/Container';
 import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Copy, ShieldCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo } from 'react';
@@ -190,15 +191,15 @@ export default function BrandReadiness() {
         render: (row: ReadinessRow) => {
           if (!row.context) {
             return (
-              <span className="text-sm text-destructive">
+              <InlineMessage as="span" role="none" tone="error">
                 {row.hasFailed ? t('couldNotBeLoaded') : ''}
-              </span>
+              </InlineMessage>
             );
           }
           return (
-            <span className="text-sm text-muted-foreground">
+            <InlineMessage as="span" role="none" tone="muted">
               {describeNextStep(row.context) || t('readyToPublish')}
-            </span>
+            </InlineMessage>
           );
         },
       },

@@ -84,7 +84,9 @@ export type ApiKeyPanelProps = {
     apiKey: ApiKey,
     resourceId: string,
     level: ApiKeyPermissionLevel,
-  ) => Promise<boolean>;
+  ) => void;
   onRevoke: (apiKey: ApiKey) => void;
   onRotate: (apiKey: ApiKey) => void;
+  /** The levels a permission save is writing; the editor waits while set. */
+  pendingLevels?: Readonly<Record<string, ApiKeyPermissionLevel>>;
 };

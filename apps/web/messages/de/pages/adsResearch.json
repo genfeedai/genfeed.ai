@@ -218,5 +218,34 @@
   "advertiserHandleOrPageName": "Handle oder Seitenname des Werbetreibenden",
   "advertiserHandle": "Handle des Werbetreibenden",
   "watchlistPlatform": "Plattform der Beobachtungsliste",
-  "platform": "Plattform"
+  "platform": "Plattform",
+  "overview": {
+    "failedTitle": "Anzeigenrecherche konnte nicht geladen werden",
+    "filteredTitle": "Keine Anzeigen passen zu den aktuellen Filtern",
+    "savedTitle": "Noch keine gespeicherten Werbemittel",
+    "ownedTitle": "Keine eigenen Anzeigen verfügbar",
+    "competitorsTitle": "Mitbewerber für die Recherche wählen",
+    "unavailableTitle": "Mitbewerberabdeckung nicht verfügbar",
+    "emptyTitle": "Keine erfassten Anzeigen verfügbar",
+    "failedDescription": "Aktualisieren liest vorhandene Ergebnisse ohne Scan-Verbrauch. Verfügbare Ergebnisse bleiben sichtbar.",
+    "filteredDescription": "Filter zurücksetzen, um die verfügbare Sammlung zu sehen.",
+    "savedDescription": "Werbemittel von Mitbewerbern speichern, um ihre Referenzen zu behalten und später neu zu gestalten.",
+    "ownedDescription": "Eigene Werbekonten und Quellenabdeckung verwalten.",
+    "archiveDescription": "Hier erscheinen nur gesammelte Anzeigen. Einem Mitbewerber folgen oder ihn erneut scannen verbraucht einen Scan. Das Öffnen dieser Seite verbraucht keinen.",
+    "refresh": "Ergebnisse aktualisieren",
+    "clearFilters": "Filter zurücksetzen",
+    "manageConnections": "Verbindungen verwalten",
+    "browseAds": "Mitbewerberanzeigen ansehen",
+    "chooseCompetitors": "Mitbewerber wählen",
+    "watchlistError": "Mitbewerber konnten nicht geladen werden. Ergebnisse aktualisieren oder Mitbewerber öffnen, um es erneut zu versuchen.",
+    "coverageLabel": "Mitbewerberabdeckung",
+    "lastScan": "Letzter erfolgreicher Scan:",
+    "notRecorded": "nicht erfasst",
+    "freshness": {
+      "fresh": "aktuell",
+      "stale": "veraltet",
+      "empty": "leer",
+      "unavailable": "nicht verfügbar"
+    }
+  }
 }

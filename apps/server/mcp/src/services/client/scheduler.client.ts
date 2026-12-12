@@ -118,16 +118,21 @@ export class SchedulerClient {
     );
   }
 
-  /** Creates the batch's releases; a bad one is reported by position, the rest go. */
+  /**
+   * Creates the batch's releases; a bad one is reported by position, the rest
+   * go. `indexes` limits it to the posts the reviewer kept (#13003).
+   */
   createScheduledReleaseBatch(
     releases: readonly unknown[],
     idempotencyKey: string,
+    indexes?: readonly number[],
   ): Promise<IScheduledReleaseBatchResult> {
     return this.base.request(
       'creating scheduled releases',
       async (http) => {
         const response = await http.post('/post-groups/batch', {
           idempotencyKey,
+          ...(indexes ? { indexes } : {}),
           releases,
         });
         const body = response.data?.data ?? response.data;

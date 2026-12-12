@@ -249,6 +249,14 @@ export const APP_ROUTES = {
     SUCCESS: '/onboarding/success',
     SUMMARY: '/onboarding/summary',
   },
+  NEWSLETTER: {
+    ROOT: '/newsletter',
+    ISSUES: '/newsletter/issues',
+    WRITE: '/newsletter/write',
+    SUBSCRIBERS: '/newsletter/subscribers',
+    ANALYTICS: '/newsletter/analytics',
+    SETTINGS: '/newsletter/settings',
+  },
   PUBLISHING: {
     /**
      * Approvals queue: `/publishing/approvals`, a Turbo run at
@@ -408,6 +416,7 @@ export const APP_ROUTE_PREFIXES = {
   EDIT: APP_ROUTES.EDIT.ROOT,
   LIBRARY: '/library',
   MESSAGES: APP_ROUTES.MESSAGES.ROOT,
+  NEWSLETTER: APP_ROUTES.NEWSLETTER.ROOT,
   OVERVIEW: '/overview',
   PLATFORMS: APP_ROUTES.PLATFORMS.ROOT,
   PUBLISHING: APP_ROUTES.PUBLISHING.ROOT,
@@ -470,10 +479,10 @@ export function isPersonalSettingsPath(pathname: string): boolean {
   );
 }
 
-/** Artifact type → canonical Publishing editor route root. */
+/** Artifact type → canonical editor route root. */
 export const ARTIFACT_EDITOR_ROUTES = {
   article: APP_ROUTES.PUBLISHING.POSTS,
-  newsletter: APP_ROUTES.PUBLISHING.POSTS,
+  newsletter: APP_ROUTES.NEWSLETTER.ISSUES,
   post: APP_ROUTES.PUBLISHING.POSTS,
 } as const;
 
@@ -743,9 +752,8 @@ export function getOrgSwitchHref(
  * Build the brand-relative path to an artifact's dedicated editor page.
  * Pass the result through `useOrgUrl().href()` to scope it to org + brand.
  *
- * Kind is **not** encoded in the URL. Posts, articles, and newsletters are
- * separate tables with no shared `type` column; the desk at
- * `/publishing/posts/:id` resolves which editor to mount by looking up the id.
+ * Posts and articles share the Publishing content desk. Newsletter issues
+ * open in their own app; the Publishing desk still resolves old issue links.
  * `artifactType` is kept so callers stay explicit when constructing links.
  */
 export function createArtifactEditorRoute(

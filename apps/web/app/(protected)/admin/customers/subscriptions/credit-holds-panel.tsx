@@ -1,14 +1,20 @@
 'use client';
 
-import { ButtonVariant, CreditHoldRecoveryAction } from '@genfeedai/contracts';
+import {
+  ButtonVariant,
+  CardPadding,
+  CreditHoldRecoveryAction,
+} from '@genfeedai/contracts';
 import { formatCreditBalanceExact } from '@genfeedai/contracts/constants';
 import type { AdminCreditHoldRow } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { AdminCreditHoldsService } from '@services/admin/credit-holds.service';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import Card from '@ui/card/Card';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
@@ -80,12 +86,15 @@ export default function CreditHoldsPanel({
           showImage={false}
         />
       )}
-      {report.error && <p role="alert">{t('loadError')}</p>}
+      {report.error && (
+        <InlineMessage tone="error">{t('loadError')}</InlineMessage>
+      )}
       {report.data?.rows.length === 0 && <p>{t('empty')}</p>}
       {report.data?.rows.map((hold) => (
-        <div
+        <Card
           key={hold.id}
-          className="flex flex-wrap items-center gap-3 rounded border p-3"
+          bodyClassName="flex-row flex-wrap items-center"
+          padding={CardPadding.SM}
         >
           <span>
             {t('holdSummary', {
@@ -122,10 +131,10 @@ export default function CreditHoldsPanel({
           >
             {t('chargeQuotedAmount')}
           </Button>
-        </div>
+        </Card>
       ))}
       {selected && (
-        <div className="space-y-3 rounded border p-3">
+        <Card padding={CardPadding.SM}>
           <p>
             {t('confirmPrompt', {
               action: actionLabel,
@@ -140,21 +149,25 @@ export default function CreditHoldsPanel({
             maxLength={500}
             onChange={(event) => setReason(event.target.value)}
           />
-          <Button
-            disabled={reason.trim().length < 8 || mutation.isPending}
-            onClick={() => mutation.mutate()}
-          >
-            {t('confirmAction', { action: actionLabel })}
-          </Button>
-          <Button
-            variant={ButtonVariant.GHOST}
-            disabled={mutation.isPending}
-            onClick={() => setSelected(undefined)}
-          >
-            {t('cancel')}
-          </Button>
-          {mutation.error && <p role="alert">{t('recoveryFailed')}</p>}
-        </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={reason.trim().length < 8 || mutation.isPending}
+              onClick={() => mutation.mutate()}
+            >
+              {t('confirmAction', { action: actionLabel })}
+            </Button>
+            <Button
+              variant={ButtonVariant.GHOST}
+              disabled={mutation.isPending}
+              onClick={() => setSelected(undefined)}
+            >
+              {t('cancel')}
+            </Button>
+          </div>
+          {mutation.error && (
+            <InlineMessage tone="error">{t('recoveryFailed')}</InlineMessage>
+          )}
+        </Card>
       )}
       <Button
         variant={ButtonVariant.SECONDARY}

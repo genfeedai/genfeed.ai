@@ -44,7 +44,12 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: vi.fn((factory: (token: string) => unknown) => {
     const factoryStr = factory.toString();
     if (factoryStr.includes('AnalyticsService')) {
-      return vi.fn().mockResolvedValue({ findAll: mockFindAll });
+      return vi.fn().mockResolvedValue({
+        findAll: mockFindAll,
+        getOverview: vi
+          .fn()
+          .mockResolvedValue({ growth: { views: 25, engagement: 0 } }),
+      });
     }
     if (factoryStr.includes('OrganizationsService')) {
       return vi.fn().mockResolvedValue({

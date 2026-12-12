@@ -2,6 +2,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import type { BrandRemixOrganicPlatform } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   Select,
   SelectContent,
@@ -261,9 +262,9 @@ export function SourceRemixResultView({
         >
           <p className="text-xs font-medium">{`Variation ${index + 1}`}</p>
           {variant.status === 'failed' ? (
-            <p className="text-xs text-destructive" role="alert">
+            <InlineMessage size="xs" tone="error">
               {variant.error ?? 'This variation failed.'}
-            </p>
+            </InlineMessage>
           ) : null}
           {variant.status !== 'ready' && variant.status !== 'failed' ? (
             <p className="text-xs text-muted-foreground">Still generating…</p>

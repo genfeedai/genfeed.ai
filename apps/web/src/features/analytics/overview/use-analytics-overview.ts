@@ -23,6 +23,7 @@ import type {
   AnalyticsDashboardState,
   AnalyticsOverviewHeroContent,
 } from '@/features/analytics/props/analytics-overview-hero.props';
+import { buildAnalyticsPerformanceQuery } from '@/features/analytics/reporting-selection';
 import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import { useAnalytics } from '@/hooks/data/analytics/use-analytics/use-analytics';
 import { useLeaderboards } from '@/hooks/data/analytics/use-leaderboards/use-leaderboards';
@@ -36,6 +37,7 @@ export interface UseAnalyticsOverviewParams {
 
 export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
   const translate = useTranslations('pages.analytics.overview');
+  const reporting = useTranslations('pages.analytics.reporting');
   const agentBlocks = useAgentDashboardStore((s) => s.blocks);
   const isAgentModified = useAgentDashboardStore((s) => s.isAgentModified);
   const resetToDefaults = useAgentDashboardStore((s) => s.resetToDefaults);
@@ -48,7 +50,10 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
   const { brandSlug, href, orgHref, activeHref } = useOrgUrl();
   const connectorsHref = useConnectorsModalHref();
   const { brandId } = useCollectionScope();
-  const { dateRange, refreshTrigger } = useAnalyticsContext();
+  const { dateRange, refreshTrigger, filters } = useAnalyticsContext();
+  const hasReportingSelection = Boolean(
+    filters?.platform || filters?.credentialId,
+  );
   const { startDate, endDate } = getDateRangeWithDefaults(
     dateRange.startDate ?? undefined,
     dateRange.endDate ?? undefined,
@@ -64,6 +69,8 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
     refresh: refreshAnalytics,
   } = useAnalytics({
     autoLoad: true,
+    platform: filters?.platform,
+    credentialId: filters?.credentialId,
     endDate,
     scope,
     startDate,
@@ -96,6 +103,8 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
     timeseriesCachedAt,
     timeseriesData,
   } = useTimeseries({
+    platform: filters?.platform,
+    credentialId: filters?.credentialId,
     dateRange,
     scope,
   });
@@ -205,22 +214,26 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
       },
       {
         analyticsMetric: 'posts' as const,
-        label: 'Total Posts',
+        label: reporting('postsPublished'),
         value: analytics?.totalPosts || 0,
       },
       {
         analyticsMetric: 'views' as const,
-        label: 'Total Views',
+        label: reporting('measuredViews'),
         trend:
           analytics?.totalViews && analytics?.viewsGrowth
             ? analytics.viewsGrowth
             : undefined,
         trendLabel: 'vs prev',
-        value: analytics?.totalViews || 0,
+        value:
+          analytics?.viewDestinations === 0 &&
+          (analytics?.eligibleDestinations ?? 0) > 0
+            ? reporting('unavailable')
+            : analytics?.totalViews || 0,
       },
       {
         analyticsMetric: 'engagement' as const,
-        label: 'Total Engagement',
+        label: reporting('measuredEngagement'),
         trend:
           analytics?.totalEngagement && analytics?.engagementGrowth
             ? analytics.engagementGrowth
@@ -230,15 +243,23 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
       },
       {
         analyticsMetric: 'engagementRate' as const,
-        label: 'Avg Engagement Rate',
-        value: `${(analytics?.avgEngagementRate || 0).toFixed(2)}%`,
+        label: reporting('engagementRatio'),
+        value:
+          analytics?.viewDestinations === analytics?.eligibleDestinations &&
+          (analytics?.totalViews ?? 0) > 0
+            ? `${(analytics?.avgEngagementRate || 0).toFixed(2)}%`
+            : reporting('unavailable'),
       },
       {
         label: 'Active Platforms',
         value: analytics?.activePlatforms?.length || 0,
       },
-    ];
-  }, [analytics, scope]);
+    ].filter(
+      (item) =>
+        !(filters?.platform || filters?.credentialId) ||
+        'analyticsMetric' in item,
+    );
+  }, [analytics, scope, reporting, filters?.platform, filters?.credentialId]);
 
   const hasConnectedAccounts = (analytics?.totalCredentialsConnected || 0) > 0;
   const hasPosts = (analytics?.totalPosts || 0) > 0;
@@ -356,24 +377,29 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
     : dashboardState;
 
   const primaryKpiItems = useMemo(() => {
-    if (scope === PageScope.SUPERADMIN) {
+    if (scope === PageScope.SUPERADMIN || hasReportingSelection) {
       return kpiItems.slice(0, 4);
     }
 
     return layoutState === 'active'
       ? kpiItems.slice(1, 5)
       : kpiItems.slice(0, 3);
-  }, [kpiItems, layoutState, scope]);
+  }, [kpiItems, layoutState, scope, hasReportingSelection]);
 
   const secondaryKpiItems = useMemo(() => {
+    if (hasReportingSelection) return [];
     if (scope === PageScope.SUPERADMIN) {
       return kpiItems.slice(4);
     }
 
     return layoutState === 'active' ? [kpiItems[0], kpiItems[5]] : [];
-  }, [kpiItems, layoutState, scope]);
+  }, [kpiItems, layoutState, scope, hasReportingSelection]);
 
-  const showAgentDashboard = isAgentModified && agentBlocks.length > 0;
+  const showAgentDashboard =
+    isAgentModified &&
+    agentBlocks.length > 0 &&
+    !filters?.platform &&
+    !filters?.credentialId;
 
   const persistAgentDashboardState = async (
     userId: string,
@@ -410,6 +436,13 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
   };
 
   return {
+    performanceQuery: buildAnalyticsPerformanceQuery({
+      startDate,
+      endDate,
+      platform: filters?.platform,
+      credentialId: filters?.credentialId,
+    }),
+    hasReportingSelection,
     agentBlocks,
     analytics,
     brandsLeaderboard,

@@ -1,14 +1,18 @@
 import type { BrandDataMapper } from '@api/collections/brands/services/brand-data.mapper';
+import { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { AdminWarmupAccountsService } from '@api/endpoints/admin/warmup-accounts/warmup-accounts.service';
 import { WarmupPreparationService } from '@api/endpoints/admin/warmup-accounts/warmup-preparation.service';
 import { lockWarmup } from '@api/endpoints/admin/warmup-accounts/warmup-workspace';
 import type { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { IWarmupPreparation } from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import type { Prisma, WarmupAccount } from '@genfeedai/prisma';
+import type { ConfigService } from '@libs/config/config.service';
 import type { ModuleRef } from '@nestjs/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -46,7 +50,11 @@ function fixture(preparation: IWarmupPreparation = {}) {
       update: vi.fn(),
     },
     workflowExecution: { findFirst: vi.fn().mockResolvedValue(null) },
-    asset: { findFirst: vi.fn().mockResolvedValue(null) },
+    asset: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockResolvedValue({ id: 'starter-1' }),
+      update: vi.fn(),
+    },
     article: { findFirst: vi.fn().mockResolvedValue(null), update: vi.fn() },
     invitation: { updateMany: vi.fn() },
     member: { updateMany: vi.fn() },
@@ -63,8 +71,18 @@ function fixture(preparation: IWarmupPreparation = {}) {
       status: 'accepted',
       appliedFields: ['description'],
     }),
-    importBrandKitAssets: vi.fn(),
+    findOne: vi.fn().mockResolvedValue({ id: 'brand-1' }),
   };
+  const assets = new BrandKitAssetsService(
+    prisma as unknown as PrismaService,
+    {} as CacheInvalidationService,
+    {
+      uploadToS3: vi
+        .fn()
+        .mockResolvedValue({ size: 1024, contentType: 'image/png' }),
+    } as unknown as FilesClientService,
+    {} as ConfigService,
+  );
   const workflows = {
     enqueueWorkflow: vi.fn().mockResolvedValue({ executionId: 'run-1' }),
   };
@@ -81,6 +99,7 @@ function fixture(preparation: IWarmupPreparation = {}) {
     } as unknown as ModuleRef,
     {} as BrandScraperService,
     {} as BrandDataMapper,
+    assets,
   );
   return { account, tx, prisma, brands, workflows, resume, service };
 }
@@ -187,6 +206,56 @@ describe('warm-up preparation orchestration', () => {
       service.prepare('warmup-1', 'operator-1', { action: 'starter-content' }),
     ).rejects.toThrow('Review brand context');
     expect(workflows.enqueueWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('repairs a stalled starter beside an occupied master banner using the reviewed candidate', async () => {
+    const candidate = {
+      candidateId: 'banner:2',
+      role: 'banner',
+      sourceType: 'website',
+      url: 'https://example.com/card.png',
+      width: 1200,
+      height: 630,
+    } as const;
+    const { service, brands, tx, workflows } = fixture({
+      grant,
+      contextReviewedAt: '2026-09-08',
+      context: {
+        assetCandidates: [candidate],
+      } as IWarmupPreparation['context'],
+      generation: {
+        key: 'warmup:warmup-1:starter-article',
+        status: 'running',
+        assetCandidateId: candidate.candidateId,
+        startedAt: new Date(Date.now() - 180000).toISOString(),
+      },
+    });
+    tx.asset.findFirst.mockImplementation(async ({ where }) =>
+      where.category === 'BANNER' && !where.origin ? { id: 'master' } : null,
+    );
+    await service.prepare('warmup-1', 'operator-1', { action: 'repair' });
+
+    expect(brands.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'brand-1', organizationId: 'org-1' }),
+    );
+    expect(tx.asset.create.mock.calls[0][0].data).toMatchObject({
+      category: 'WARMUP_STARTER',
+      externalId: 'warmup-1',
+      origin: candidate.url,
+      parentBrandId: 'brand-1',
+      parentOrgId: 'org-1',
+      userId: 'operator-1',
+    });
+    expect(
+      tx.warmupAccount.update.mock.calls[0][0].data.diagnostics.preparation
+        .assetId,
+    ).toBe('starter-1');
+    expect(workflows.enqueueWorkflow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        idempotencyKey: 'warmup:warmup-1:starter-article',
+      }),
+      expect.anything(),
+    );
   });
 
   it('queues exactly one private article with a durable key and the real operator', async () => {

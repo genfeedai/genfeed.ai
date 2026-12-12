@@ -1,6 +1,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import PlatformPreview from '@ui/posts/platform-preview/PlatformPreview';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { FirstDraftCardProps } from '@/features/onboarding/props/first-drafts.props';
@@ -59,7 +60,7 @@ export default function DraftCard({
         />
         {status ? (
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <p role="status" className="text-xs text-muted-foreground">
+            <InlineMessage size="xs" tone="muted">
               {t(
                 status === 'pending'
                   ? 'review.imagePending'
@@ -67,7 +68,7 @@ export default function DraftCard({
                     ? 'review.imageNeedsCredits'
                     : 'review.imageUnavailable',
               )}
-            </p>
+            </InlineMessage>
             {onRetryMedia && status === 'failed' ? (
               <Button
                 size={ButtonSize.SM}
@@ -83,9 +84,9 @@ export default function DraftCard({
       <div className="mt-2 flex items-center gap-2">
         {rejected ? (
           <>
-            <span role="status" className="text-xs text-muted-foreground">
+            <InlineMessage as="span" size="xs" tone="muted">
               {t('verdict.down')}
-            </span>
+            </InlineMessage>
             <Button
               size={ButtonSize.SM}
               isDisabled={isSaving}
@@ -105,9 +106,9 @@ export default function DraftCard({
                 onClick={() => onRewrite(draft.platform)}
               />
             ) : onRewrite ? (
-              <span role="status" className="text-xs text-muted-foreground">
+              <InlineMessage as="span" size="xs" tone="muted">
                 {t('review.lastRewrite')}
-              </span>
+              </InlineMessage>
             ) : null}
           </>
         ) : (

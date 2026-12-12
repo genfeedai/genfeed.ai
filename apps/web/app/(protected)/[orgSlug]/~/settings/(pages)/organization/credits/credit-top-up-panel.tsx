@@ -8,6 +8,7 @@ import {
 import { cn } from '@helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import {
   InputGroup,
@@ -227,12 +228,11 @@ export default function CreditTopUpPanel({
                 withWrapper={false}
               />
             </InputGroup>
-            <p
-              className={cn(
-                'text-xs',
-                customError ? 'text-destructive' : 'text-muted-foreground',
-              )}
+            <InlineMessage
               id="custom-credit-amount-hint"
+              role="none"
+              size="xs"
+              tone={customError ? 'error' : 'muted'}
             >
               {customError ??
                 translate('customAmountRange', {
@@ -240,7 +240,7 @@ export default function CreditTopUpPanel({
                   min: formatUsd(PAYG_MIN_PURCHASE_USD),
                   rate: PAYG_CREDITS_PER_USD,
                 })}
-            </p>
+            </InlineMessage>
           </div>
         ) : null}
 

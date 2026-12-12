@@ -5,6 +5,22 @@ import {
 } from './analytics-work-surface-state';
 
 describe('Analytics work surface state', () => {
+  it.each(['overview', 'posts'])(
+    'preserves invalid account filters on %s instead of broadening the report',
+    (page) => {
+      const restored = restoreAnalyticsSurfaceState({
+        pathname: `/acme/moonrise/analytics/${page}`,
+        searchParams: new URLSearchParams(
+          'credentialId=not%2Fan-id&startDate=2024-06-01&endDate=2024-06-30',
+        ),
+      });
+      expect(restored.filters.credentialId).toBe('not/an-id');
+      expect(restored.canonicalSearchParams.get('credentialId')).toBe(
+        'not/an-id',
+      );
+    },
+  );
+
   it('hydrates missing defaults while preserving opaque shell state', () => {
     const restored = restoreAnalyticsSurfaceState({
       pathname: '/acme/moonrise/analytics/posts',

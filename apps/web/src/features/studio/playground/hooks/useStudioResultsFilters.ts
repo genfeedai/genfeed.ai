@@ -11,32 +11,26 @@ export interface UseStudioResultsFiltersReturn {
   clearFilters: () => void;
   resultSort: StudioResultsSort;
   resultType: StudioPlaygroundFilter;
-  search: string;
   setResultSort: (sort: StudioResultsSort) => void;
   setResultType: (type: StudioPlaygroundFilter) => void;
-  setSearch: (search: string) => void;
   visibleJobs: StudioPlaygroundJob[];
 }
 
 /**
- * The Studio results toolbar: search text, type filter and sort order, plus the gallery jobs those filters leave visible. Clearing
- * resets the type and sort and keeps the search text, like the toolbar's
- * clear button always has.
+ * Type and order filters apply only to results; composer drafts remain independent.
  */
 export function useStudioResultsFilters(
   galleryJobs: readonly StudioPlaygroundJob[],
 ): UseStudioResultsFiltersReturn {
-  const [search, setSearch] = useState('');
   const [resultType, setResultType] = useState<StudioPlaygroundFilter>('all');
   const [resultSort, setResultSort] = useState<StudioResultsSort>('newest');
 
   const visibleJobs = useMemo(() => {
     const filtered = filterStudioPlaygroundJobs(galleryJobs, {
-      search,
       type: resultType,
     });
     return resultSort === 'oldest' ? [...filtered].reverse() : filtered;
-  }, [galleryJobs, resultSort, resultType, search]);
+  }, [galleryJobs, resultSort, resultType]);
 
   const clearFilters = useCallback(() => {
     setResultType('all');
@@ -47,10 +41,8 @@ export function useStudioResultsFilters(
     clearFilters,
     resultSort,
     resultType,
-    search,
     setResultSort,
     setResultType,
-    setSearch,
     visibleJobs,
   };
 }

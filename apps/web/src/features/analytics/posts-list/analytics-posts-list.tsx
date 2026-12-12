@@ -14,21 +14,23 @@ import {
 import type { ExtensionPublicationCaptureResult } from '@genfeedai/contracts/interfaces/content/extension-publication.interface';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
-import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
+import { getDateRangeWithDefaults } from '@helpers/utils/date-range.util';
 import { useSyncedState } from '@hooks/utils/use-synced-state/use-synced-state';
 import SearchField from '@ui/content/search-field/SearchField';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Button } from '@ui/primitives/button';
-import { LayoutGrid } from 'lucide-react';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import AnalyticsReportingFilters from '@/features/analytics/components/AnalyticsReportingFilters';
 import { useWinnerPosts } from '@/features/analytics/hooks/use-winner-posts/use-winner-posts';
 import AnalyticsPostsGrid from '@/features/analytics/posts-list/analytics-posts-grid';
 import AnalyticsWinnersTable from '@/features/analytics/posts-list/analytics-winners-table';
 import TrackPostLinkModal from '@/features/analytics/posts-list/track-post-link-modal';
 import type { AnalyticsPostGridItem } from '@/features/analytics/props/analytics-posts-grid.props';
+import { buildAnalyticsPerformanceQuery } from '@/features/analytics/reporting-selection';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
 import {
   POSTS_SOURCE_EXTENSION,
@@ -49,16 +51,6 @@ const METRIC_OPTIONS: Array<{
   { labelKey: 'likes', value: AnalyticsMetric.LIKES },
 ];
 
-const PLATFORM_OPTIONS = [
-  { label: 'Instagram', value: 'instagram' },
-  { label: 'TikTok', value: 'tiktok' },
-  { label: 'YouTube', value: 'youtube' },
-  { label: 'Twitter', value: 'twitter' },
-  { label: 'Facebook', value: 'facebook' },
-] as const;
-
-type PlatformFilterValue = 'all' | (typeof PLATFORM_OPTIONS)[number]['value'];
-
 const SHOW_ALL = 'all';
 const SHOW_WINNERS = 'winners';
 const SOURCE_ALL = 'all';
@@ -76,7 +68,17 @@ export default function AnalyticsPostsList() {
   const [localFocusedPostId, setLocalFocusedPostId] = useSyncedState<
     string | null
   >(urlFocusedPostId || null);
-  const { filters, setFilter, brandId } = useAnalyticsContext();
+  const { filters, setFilter, brandId, dateRange } = useAnalyticsContext();
+  const { startDate, endDate } = getDateRangeWithDefaults(
+    dateRange.startDate ?? undefined,
+    dateRange.endDate ?? undefined,
+  );
+  const performanceQuery = buildAnalyticsPerformanceQuery({
+    startDate,
+    endDate,
+    platform: filters.platform,
+    credentialId: filters.credentialId,
+  });
   const trackTriggerRef = useRef<HTMLButtonElement>(null);
   const [isTrackModalOpen, setIsTrackModalOpen] = useState(false);
   const [trackingResult, setTrackingResult] =
@@ -88,8 +90,8 @@ export default function AnalyticsPostsList() {
     | AnalyticsMetric.VIEWS
     | AnalyticsMetric.ENGAGEMENT
     | AnalyticsMetric.LIKES;
-  const platform = (filters.platform ?? 'all') as PlatformFilterValue;
-  const isWinnersView = filters.show === SHOW_WINNERS;
+  const platform = filters.platform ?? 'all';
+  const isWinnersView = filters.show === SHOW_WINNERS && !filters.credentialId;
   // Winners have no source scope, so the filter only applies to all posts.
   const source = isWinnersView ? undefined : parsePostsSource(filters.source);
   const translateWinners = useTranslations('pages.analytics.winners');
@@ -113,13 +115,14 @@ export default function AnalyticsPostsList() {
   const { isLoading, topPosts, error, refetch } = useTopPosts({
     brandId,
     limit: 50,
+    postId: focusedPostId || undefined,
     metric,
     platform: platform === 'all' ? undefined : platform,
     source,
   });
 
   const winnerPosts = useWinnerPosts({
-    isEnabled: isWinnersView,
+    isEnabled: isWinnersView && !filters.credentialId,
     limit: 50,
     platform: platform === 'all' ? undefined : platform,
   });
@@ -130,7 +133,8 @@ export default function AnalyticsPostsList() {
       const label = post.label || stripHtmlToPlainText(post.description);
       if (
         normalizedSearch &&
-        post.postId !== normalizedSearch &&
+        post.postId.toLowerCase() !== normalizedSearch &&
+        post.contentPostId?.toLowerCase() !== normalizedSearch &&
         !label.toLowerCase().includes(normalizedSearch) &&
         !(post.brandName || '').toLowerCase().includes(normalizedSearch) &&
         !post.platform.toLowerCase().includes(normalizedSearch)
@@ -145,18 +149,23 @@ export default function AnalyticsPostsList() {
         label: label || 'Untitled Post',
         platform: post.platform,
         postId: post.postId,
+        credentialId: post.credentialId,
+        performanceQuery,
         // Rank is the post's place in the sorted response, not in the search.
         rank: index + 1,
         thumbnailUrl: post.thumbnailUrl,
         totalEngagement: post.totalEngagement || 0,
-        totalViews: post.totalViews || 0,
+        totalViews: post.totalViews,
+        totalImpressions: post.totalImpressions,
+        measuredAt: post.measuredAt,
+        measurementBasis: post.measurementBasis,
         visibility: post.visibility,
         source: post.source,
         metricsStatus: post.metricsStatus,
       });
       return acc;
     }, []);
-  }, [search, topPosts]);
+  }, [search, topPosts, performanceQuery]);
 
   const pagination = useClientPagination(rankedItems, {
     pageSize: POSTS_PAGE_SIZE,
@@ -177,7 +186,9 @@ export default function AnalyticsPostsList() {
         },
         options: [
           { label: translateWinners('allPosts'), value: SHOW_ALL },
-          { label: translateWinners('winners'), value: SHOW_WINNERS },
+          ...(filters.credentialId
+            ? []
+            : [{ label: translateWinners('winners'), value: SHOW_WINNERS }]),
         ],
         selection: 'single',
         value: isWinnersView ? SHOW_WINNERS : SHOW_ALL,
@@ -200,28 +211,6 @@ export default function AnalyticsPostsList() {
               value: metric,
             },
           ] satisfies FilterMenuFacet[])),
-      {
-        defaultValue: 'all',
-        key: 'platform',
-        label: translate('platform'),
-        onChange: (value) =>
-          setFilter('platform', value === 'all' ? undefined : value),
-        options: [
-          { label: translate('all'), value: 'all' as const },
-          ...PLATFORM_OPTIONS,
-        ].map((option) => ({
-          icon:
-            option.value === 'all' ? (
-              <LayoutGrid className="size-4 shrink-0 text-foreground/70" />
-            ) : (
-              getPlatformIcon(option.value, 'size-4 shrink-0')
-            ),
-          label: option.label,
-          value: option.value,
-        })),
-        selection: 'single',
-        value: platform,
-      },
       ...(isWinnersView
         ? []
         : ([
@@ -249,7 +238,6 @@ export default function AnalyticsPostsList() {
         isAttached
         onClear={() => {
           setFilter('show', undefined);
-          setFilter('platform', undefined);
           setFilter('source', undefined);
         }}
       />
@@ -258,7 +246,7 @@ export default function AnalyticsPostsList() {
     isWinnersView,
     metric,
     metricT,
-    platform,
+    filters.credentialId,
     setFilter,
     source,
     translate,
@@ -309,6 +297,7 @@ export default function AnalyticsPostsList() {
 
   return (
     <>
+      <AnalyticsReportingFilters />
       {isTrackModalOpen && brandId ? (
         <TrackPostLinkModal
           key={brandId}
@@ -326,7 +315,7 @@ export default function AnalyticsPostsList() {
         />
       ) : null}
       {trackingResult ? (
-        <p role="status" className="text-sm text-muted-foreground">
+        <InlineMessage tone="muted">
           {!trackingResult.created
             ? translateTrack('alreadyImported')
             : translateTrack('imported')}
@@ -340,7 +329,7 @@ export default function AnalyticsPostsList() {
                   ? 'connectAccount'
                   : 'unavailable',
           )}
-        </p>
+        </InlineMessage>
       ) : null}
       {isWinnersView ? (
         <AnalyticsWinnersTable

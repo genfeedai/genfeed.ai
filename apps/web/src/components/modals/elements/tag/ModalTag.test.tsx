@@ -46,6 +46,13 @@ describe('ModalTag', () => {
     fixture.posted = [];
   });
 
+  it('describes the key field with its help text', () => {
+    render(<ModalTag onConfirm={vi.fn()} />);
+    expect(
+      screen.getByRole('textbox', { name: 'Key' }),
+    ).toHaveAccessibleDescription();
+  });
+
   it('creates an organization-wide tag from the form without an entity id', async () => {
     const onConfirm = vi.fn();
     render(<ModalTag onConfirm={onConfirm} />);

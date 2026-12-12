@@ -81,14 +81,44 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
-vi.mock('next/dynamic', () => ({
-  default: (load: () => Promise<unknown>) => {
-    void load;
-    return function ScopePagesStub({ page }: { page: string }) {
-      return <div data-testid="page-stub">{page}</div>;
-    };
-  },
+// Each scope's pages module names its scope, so a test sees which loader ran:
+// Brand and Organization share page names such as Usage.
+// The brand stub keeps a draft, as a brand's profile form does.
+vi.mock('./BrandSettingsPages', async () => {
+  const { useState } = await import('react');
+  return {
+    default: function BrandPagesStub({ page }: { page: string }) {
+      const [draft, setDraft] = useState('');
+      return (
+        <div data-testid="page-stub">
+          {`brand:${page}`}
+          <input
+            aria-label="Draft"
+            onChange={(event) => setDraft(event.target.value)}
+            value={draft}
+          />
+        </div>
+      );
+    },
+  };
+});
+vi.mock('./OrganizationSettingsPages', () => ({
+  default: ({ page }: { page: string }) => (
+    <div data-testid="page-stub">{`organization:${page}`}</div>
+  ),
 }));
+vi.mock('./PersonalSettingsPages', () => ({
+  default: ({ page }: { page: string }) => (
+    <div data-testid="page-stub">{`personal:${page}`}</div>
+  ),
+}));
+
+vi.mock('next/dynamic', async () => {
+  const { lazy } = await import('react');
+  return {
+    default: (load: Parameters<typeof lazy>[0]) => lazy(load),
+  };
+});
 
 import SettingsModal from './SettingsModal';
 
@@ -113,7 +143,7 @@ describe('SettingsModal', () => {
     expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument();
   });
 
-  it("an organization's gear shows only that organization's pages, named by the organization", () => {
+  it("an organization's gear shows only that organization's pages, named by the organization", async () => {
     render(<SettingsModal />);
 
     for (const name of ['General', 'Members']) {
@@ -126,7 +156,9 @@ describe('SettingsModal', () => {
     expect(screen.getByTestId('modal-context-label')).toHaveTextContent(
       'Acme Studio',
     );
-    expect(screen.getByTestId('page-stub')).toHaveTextContent('general');
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      /^organization:general$/,
+    );
     expect(screen.getByTestId('page-stub').parentElement).toHaveClass(
       'mx-auto',
       'max-w-4xl',
@@ -135,7 +167,7 @@ describe('SettingsModal', () => {
     );
   });
 
-  it("a brand's gear shows only that brand's pages, named by the brand", () => {
+  it("a brand's gear shows only that brand's pages, named by the brand", async () => {
     modal.pageId = 'brand/profile';
     render(<SettingsModal />);
 
@@ -145,10 +177,12 @@ describe('SettingsModal', () => {
     expect(screen.getByTestId('modal-context-label')).toHaveTextContent(
       'Moonrise',
     );
-    expect(screen.getByTestId('page-stub')).toHaveTextContent('profile');
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      /^brand:profile$/,
+    );
   });
 
-  it('the account pages open for the signed-in person', () => {
+  it('the account pages open for the signed-in person', async () => {
     modal.pageId = 'personal/help';
     render(<SettingsModal />);
 
@@ -156,6 +190,42 @@ describe('SettingsModal', () => {
     expect(menu().queryByRole('button', { name: 'General' })).toBeNull();
     expect(screen.getByTestId('modal-context-label')).toHaveTextContent(
       'Sam Doe',
+    );
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      /^personal:help$/,
+    );
+  });
+
+  it('loads Usage from the scope that was asked for', async () => {
+    modal.pageId = 'brand/usage';
+    render(<SettingsModal />);
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      /^brand:usage$/,
+    );
+
+    cleanup();
+    modal.pageId = 'organization/usage';
+    render(<SettingsModal />);
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      /^organization:usage$/,
+    );
+  });
+
+  it("starts the next brand's page without the last brand's draft", async () => {
+    modal.pageId = 'brand/profile';
+    const { rerender } = render(<SettingsModal />);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Draft' }), {
+      target: { value: 'Moonrise tagline' },
+    });
+    expect(screen.getByRole('textbox', { name: 'Draft' })).toHaveValue(
+      'Moonrise tagline',
+    );
+
+    scope.brandSlug = 'sunset';
+    rerender(<SettingsModal />);
+
+    expect(await screen.findByRole('textbox', { name: 'Draft' })).toHaveValue(
+      '',
     );
   });
 
@@ -191,6 +261,37 @@ describe('SettingsModal', () => {
     expect(modal.select).toHaveBeenCalledWith('organization/members');
   });
 
+  it('stacks the menu over the page on a phone and keeps the column on a desktop', () => {
+    render(<SettingsModal />);
+
+    // jsdom lays nothing out, so the layout is read from the breakpoint
+    // classes. The page stays the same element at every width, which is what
+    // keeps the open page selected across a resize.
+    const aside = screen.getByTestId('settings-modal-menu');
+    const body = aside.parentElement;
+    expect(body).toHaveClass('flex-col', 'md:flex-row');
+    expect(aside).toHaveClass('w-full', 'max-h-[40%]', 'md:w-64');
+    expect(aside).not.toHaveClass('w-64');
+    expect(screen.getByTestId('settings-modal-page')).toHaveClass(
+      'min-h-0',
+      'min-w-0',
+      'flex-1',
+    );
+    expect(screen.getByTestId('settings-modal-header')).toHaveClass(
+      'flex-wrap',
+      'md:flex-nowrap',
+    );
+    // A long title and the page's buttons share the row only from md up.
+    expect(screen.getByTestId('settings-modal-title-row')).toHaveClass(
+      'flex-wrap',
+      'md:flex-nowrap',
+    );
+    expect(screen.getByTestId('settings-modal-title')).toHaveClass(
+      'max-md:basis-full',
+    );
+    expect(screen.getByTestId('page-header-primary')).toHaveClass('flex-wrap');
+  });
+
   it('filters the menu with the search field', () => {
     render(<SettingsModal />);
 
@@ -204,25 +305,31 @@ describe('SettingsModal', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Search settings' }), {
       target: { value: 'zzz' },
     });
-    expect(menu().getByText('No settings match “zzz”.')).toBeInTheDocument();
+    expect(menu().getByTestId('empty-state')).toHaveTextContent(
+      'No settings match “zzz”.',
+    );
   });
 
-  it('opens a brand link on the organization pages when no brand is in scope', () => {
+  it('opens a brand link on the organization pages when no brand is in scope', async () => {
     scope.brandSlug = undefined;
     modal.pageId = 'brand/profile';
     render(<SettingsModal />);
 
     expect(menu().queryByRole('button', { name: 'Profile' })).toBeNull();
-    expect(screen.getByTestId('page-stub')).toHaveTextContent('general');
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      /^organization:general$/,
+    );
   });
 
-  it('shows only the account pages without an organization', () => {
+  it('shows only the account pages without an organization', async () => {
     scope.brandSlug = undefined;
     scope.orgSlug = undefined;
     modal.pageId = 'organization/general';
     render(<SettingsModal />);
 
-    expect(screen.getByTestId('page-stub')).toHaveTextContent('personal');
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      /^personal:personal$/,
+    );
   });
 
   it('offers All organizations on the organization pages only for members of several', () => {
@@ -243,7 +350,7 @@ describe('SettingsModal', () => {
     expect(screen.queryByRole('switch')).toBeNull();
   });
 
-  it('hides single-org pages in All organizations mode and falls back to General', () => {
+  it('hides single-org pages in All organizations mode and falls back to General', async () => {
     scope.canUseAllOrganizations = true;
     scope.isAllOrganizations = true;
     modal.pageId = 'organization/members';
@@ -251,6 +358,8 @@ describe('SettingsModal', () => {
 
     expect(menu().getByRole('button', { name: 'General' })).toBeInTheDocument();
     expect(menu().queryByRole('button', { name: 'Members' })).toBeNull();
-    expect(screen.getByTestId('page-stub')).toHaveTextContent('general');
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      /^organization:general$/,
+    );
   });
 });

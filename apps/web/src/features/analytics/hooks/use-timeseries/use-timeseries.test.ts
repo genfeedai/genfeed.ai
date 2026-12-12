@@ -107,25 +107,42 @@ describe('useTimeseries', () => {
     });
 
     expect(mockGetTimeSeries).toHaveBeenCalledWith({
+      organizationId: 'org-1',
       endDate: '2025-01-07',
       startDate: '2025-01-01',
     });
     expect(result.current.timeseriesData).toEqual([
       {
         date: '2025-01-01',
-        facebook: 0,
+        facebook: null,
         instagram: 12,
-        linkedin: 0,
-        medium: 0,
-        pinterest: 0,
-        reddit: 0,
-        tiktok: 0,
+        linkedin: null,
+        medium: null,
+        pinterest: null,
+        reddit: null,
+        tiktok: null,
         twitter: 7,
-        youtube: 0,
+        youtube: null,
       },
     ]);
     expect(result.current.isTimeseriesUsingCache).toBe(false);
     expect(result.current.timeseriesCachedAt).toBeNull();
+  });
+
+  it('keeps additional network series instead of dropping their measured gains', async () => {
+    mockGetTimeSeries.mockResolvedValue([
+      { date: '2025-01-01', threads: { views: 25 }, instagram: { views: 0 } },
+    ]);
+    const { result } = renderTimeseries({
+      dateRange: DATE_RANGE,
+      scope: PageScope.ORGANIZATION,
+    });
+    await waitFor(() => expect(result.current.isTimeseriesLoading).toBe(false));
+    expect(result.current.timeseriesData[0]).toMatchObject({
+      threads: 25,
+      instagram: 0,
+      youtube: null,
+    });
   });
 
   it('treats a non-array payload as empty data', async () => {
@@ -156,7 +173,7 @@ describe('useTimeseries', () => {
       twitter: 0,
       youtube: 0,
     };
-    const cacheKey = `timeseries:org-1:${PageScope.ORGANIZATION}:brand-1:2025-01-01:2025-01-07`;
+    const cacheKey = `timeseries:org-1:${PageScope.ORGANIZATION}:brand-1:2025-01-01:2025-01-07:all:all`;
     const timeseriesStore =
       cacheStores.get('analytics:timeseries:') ?? new Map<string, unknown>();
     const timeseriesMetaStore =
@@ -246,7 +263,7 @@ describe('useTimeseries', () => {
     );
     firstVisit.unmount();
 
-    const firstRender: { isLoading: boolean; views?: number }[] = [];
+    const firstRender: { isLoading: boolean; views?: number | null }[] = [];
     renderHook(
       () => {
         const state = useTimeseries({

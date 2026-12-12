@@ -9,6 +9,7 @@ import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-
 import { IngredientsService } from '@services/content/ingredients.service';
 import { logger } from '@services/core/logger.service';
 import { Alert, AlertDescription } from '@ui/primitives/alert';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
@@ -127,9 +128,5 @@ export default function AssetDeepLink() {
       </Alert>
     );
   }
-  return (
-    <p role="status" className="text-sm text-muted-foreground">
-      {translate('opening')}
-    </p>
-  );
+  return <InlineMessage tone="muted">{translate('opening')}</InlineMessage>;
 }

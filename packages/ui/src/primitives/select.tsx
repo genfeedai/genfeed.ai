@@ -36,6 +36,7 @@ import {
   fieldControlPopoverClassName,
   fieldControlTriggerClassName,
 } from './field-control';
+import { InlineMessage } from './inline-message';
 import { Label } from './label';
 
 /**
@@ -498,7 +499,11 @@ function SelectFieldInner<T extends FieldValues = FieldValues>({
         </SelectContent>
       </Select>
 
-      {error ? <span className="text-xs text-destructive">{error}</span> : null}
+      {error ? (
+        <InlineMessage size="xs" tone="error">
+          {error}
+        </InlineMessage>
+      ) : null}
     </div>
   );
 }

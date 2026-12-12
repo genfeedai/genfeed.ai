@@ -98,9 +98,11 @@
     "newest": "Newest first",
     "oldest": "Oldest first",
     "sort": "Sort",
-    "type": "Type"
+    "type": "Type",
+    "clear": "Clear filters",
+    "noMatch": "No {type} generations match",
+    "resultCount": "{count, plural, one {# generation} other {# generations}}"
   },
-  "searchPlaceholder": "Search generations",
   "estimatedCredits": "Estimated {credits} credits",
   "estimatedCreditsForSeconds": "Estimated {credits} credits for a ~{seconds} s clip",
   "summary": {

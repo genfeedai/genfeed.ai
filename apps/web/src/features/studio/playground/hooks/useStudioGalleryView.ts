@@ -39,8 +39,8 @@ export interface UseStudioGalleryViewParams
 }
 
 /**
- * The gallery the playground shows: live and stored jobs merged, filtered and
- * searched, the selected job and its run, preview recovery, failed-asset
+ * The gallery the playground shows: live and stored jobs merged with type/order filters,
+ * the selected job and its run, preview recovery, failed-asset
  * recovery and the Library items a reference can be picked from.
  */
 export function useStudioGalleryView({
@@ -118,10 +118,8 @@ export function useStudioGalleryView({
     clearFilters,
     resultSort,
     resultType,
-    search,
     setResultSort,
     setResultType,
-    setSearch,
     visibleJobs,
   } = useStudioResultsFilters(galleryJobs);
   const {
@@ -153,14 +151,12 @@ export function useStudioGalleryView({
     recoveredJobs,
     resultSort,
     resultType,
-    search,
     selectedJob,
     selectedJobId,
     selectedParentJob,
     selectedRunJobs,
     setResultSort,
     setResultType,
-    setSearch,
     setSelectedJobId,
     showEmptyState,
     visibleJobs,
