@@ -168,6 +168,54 @@ test.describe('Website Christmas page', () => {
     ).toBeVisible();
   });
 
+  test('shows example scenes, moving clips and photos beside their characters on a small phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 812, width: 375 });
+    await page.goto('/christmas', { waitUntil: 'domcontentloaded' });
+
+    await expect(
+      page.getByRole('heading', {
+        level: 2,
+        name: 'Every scene drawn around your story',
+      }),
+    ).toBeVisible();
+
+    await expect(
+      page.getByRole('heading', {
+        level: 2,
+        name: 'The key moments come to life',
+      }),
+    ).toBeVisible();
+    const clips = page.locator('video[data-film-clip]');
+    await expect(clips).toHaveCount(2);
+    for (const clip of await clips.all()) {
+      await expect(clip).toHaveJSProperty('muted', true);
+      await expect(clip).toHaveAttribute('src', /\/clips\/[a-z-]+\.mp4$/);
+      await expect(clip).toHaveAttribute('poster', /\.webp$/);
+    }
+
+    const castHeading = page.getByRole('heading', {
+      level: 2,
+      name: 'From your photo to the star of the film',
+    });
+    await expect(castHeading).toBeVisible();
+    const cast = page.locator('section').filter({ has: castHeading });
+    await expect(cast.getByText('Your photo', { exact: true })).toHaveCount(3);
+    await expect(cast.getByText('In your film', { exact: true })).toHaveCount(
+      3,
+    );
+
+    await expect(
+      page.getByRole('heading', { level: 3, name: 'Watch it together' }),
+    ).toBeVisible();
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
   test('looks like Christmas and keeps Genfeed to one quiet line', async ({
     page,
   }) => {
