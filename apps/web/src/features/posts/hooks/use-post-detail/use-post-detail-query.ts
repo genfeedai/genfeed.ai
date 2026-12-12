@@ -33,11 +33,12 @@ export function usePostDetailQuery({
       const url = `GET /posts/${postId}`;
       try {
         const data = await service.findOne(postId);
+        if (!data?.id) return null;
         logger.info(`${url} successful`, data);
         const previous = postRef.current;
         // Keep the credential through a refresh that answers without it, so
         // the account header never flashes empty.
-        return data && previous?.id === data.id
+        return previous?.id === data.id
           ? { ...data, credential: data.credential ?? previous.credential }
           : data;
       } catch (err: unknown) {

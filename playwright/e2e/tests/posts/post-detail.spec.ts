@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { testPosts } from '../../fixtures/test-data.fixture';
@@ -450,7 +451,7 @@ test.describe('Post Detail — account links', () => {
 
     // A scheduled X post with its connected account sideloaded.
     await authenticatedPage.route(
-      `**/api.genfeed.ai/**/posts/${post.id}**`,
+      createPlaywrightMockApiRoutePattern(`posts/${post.id}(?:\\?.*)?$`),
       async (route) => {
         if (route.request().method() !== 'GET') {
           await route.continue();
