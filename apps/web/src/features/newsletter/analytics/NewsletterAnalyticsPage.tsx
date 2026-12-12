@@ -212,7 +212,7 @@ export default function NewsletterAnalyticsPage() {
           label={translateModule('retry')}
           onClick={() => void analytics.refetch()}
         />
-      ) : !analytics.isLoading && data?.sends.length === 0 ? (
+      ) : !analytics.isLoading && (data?.sends?.length ?? 0) === 0 ? (
         <div className="mb-6 space-y-2 rounded-lg border border-border p-6">
           <h2 className="font-semibold">{translateModule('noSends')}</h2>
           <p>{translateModule('noSendsDescription')}</p>

@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildExecutionJsonApiResource } from '../../playwright/e2e/fixtures/api-mocks.fixture';
 import {
   buildEmptyElementsAggregatePayload,
-  buildNewsletterMockBody,
   buildUnhandledApiMockBody,
 } from '../../playwright/e2e/utils/api-interceptor';
 
@@ -21,26 +20,62 @@ const ELEMENT_COLLECTION_KEYS = [
 
 describe('Playwright API mocks', () => {
   it.each(['/v1', ''])(
-    'returns an empty newsletter report under %s',
+    'matches Newsletter singleton contracts through %s',
     (prefix) => {
-      const from = '2026-01-01T00:00:00.000Z';
-      const to = '2026-01-07T23:59:59.999Z';
-      const params = new URLSearchParams({ from, to });
+      const base = `https://api.genfeed.ai${prefix}/brands/brand-1/newsletter`;
       expect(
-        buildNewsletterMockBody(
-          `${prefix}/brands/brand-1/newsletter/analytics?${params}`,
+        buildUnhandledApiMockBody(
+          `${base}/analytics?from=2026-01-01&to=2026-01-07`,
         ),
       ).toMatchObject({
         data: {
-          from,
-          to,
+          from: '2026-01-01',
+          to: '2026-01-07',
           sends: [],
-          sources: [],
           growth: [],
           topLinks: [],
+          sources: [],
           recentActivity: [],
-          totals: { sends: 0, delivered: 0, activeSubscribers: 0 },
+          totals: { activeSubscribers: 0, openRate: 0, clickRate: 0 },
         },
+      });
+      expect(buildUnhandledApiMockBody(`${base}/settings`)).toMatchObject({
+        data: {
+          id: 'brand-1',
+          type: 'newsletter-settings',
+          attributes: {
+            brandId: 'brand-1',
+            paidPriceCredits: null,
+            isAttributionEnabled: true,
+            isWelcomeEnabled: false,
+            senderName: null,
+          },
+        },
+      });
+      expect(buildUnhandledApiMockBody(`${base}/usage`)).toEqual({
+        data: {
+          plan: 'unlimited',
+          subscribers: 0,
+          subscriberLimit: null,
+          emailsThisMonth: 0,
+          emailLimit: null,
+        },
+      });
+      expect(buildUnhandledApiMockBody(`${base}/subscribers/stats`)).toEqual({
+        data: {
+          total: 0,
+          active: 0,
+          pending: 0,
+          unsubscribed: 0,
+          bounced: 0,
+          complained: 0,
+        },
+      });
+      expect(buildUnhandledApiMockBody(`${base}/subscribers`)).toMatchObject({
+        data: [],
+      });
+      expect(buildUnhandledApiMockBody(`${base}/sends`)).toMatchObject({
+        data: [],
       });
     },
   );

@@ -1,6 +1,7 @@
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import {
   AnalyticsMetric,
+  CredentialPlatform,
   OrganizationCategory,
   OrganizationLifecycleStatus,
   OrganizationSourceFilter,
@@ -45,6 +46,18 @@ export enum LeaderboardOrder {
 }
 
 export class AnalyticsDateRangeDto {
+  @IsOptional()
+  @IsEntityId()
+  credentialId?: string;
+
+  @IsOptional()
+  @IsEntityId()
+  postId?: string;
+
+  @IsOptional()
+  @IsEnum(CredentialPlatform)
+  declare platform?: string;
+
   @ApiProperty({
     description:
       'Start date for analytics (YYYY-MM-DD). Defaults to 30 days before endDate.',
@@ -287,8 +300,8 @@ export class AnalyticsFilterQueryDto extends AnalyticsDateRangeDto {
     required: false,
   })
   @IsOptional()
-  @IsString()
-  platform?: string;
+  @IsEnum(CredentialPlatform)
+  declare platform?: string;
 }
 
 export class AnalyticsExportQueryDto extends AnalyticsFilterQueryDto {
@@ -298,7 +311,7 @@ export class AnalyticsExportQueryDto extends AnalyticsFilterQueryDto {
   })
   @IsOptional()
   @IsString()
-  postId?: string;
+  declare postId?: string;
 
   @ApiProperty({
     description: 'Export format',
@@ -368,8 +381,8 @@ export class TopContentQueryDto extends AnalyticsDateRangeDto {
     required: false,
   })
   @IsOptional()
-  @IsString()
-  platform?: string;
+  @IsEnum(CredentialPlatform)
+  declare platform?: string;
 }
 
 export class GrowthQueryDto extends AnalyticsDateRangeDto {

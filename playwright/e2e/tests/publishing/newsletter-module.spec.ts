@@ -1,7 +1,9 @@
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { buildUnhandledApiMockBody } from '../../utils/api-interceptor';
 import { brandPath } from '../../utils/app-chrome';
+import { assertRouteLoads } from '../../utils/app-page-sweep';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
 
 type SavedIssue = {
@@ -163,6 +165,117 @@ test.describe('newsletter module @core', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+  });
+
+  test('subscriber, settings and reports render populated scoped responses', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+    const unsafeWrites: string[] = [];
+    await page.route(
+      createPlaywrightMockApiRoutePattern('brands/brand-1/newsletter/.*'),
+      async (route) => {
+        if (route.request().method() !== 'GET') {
+          unsafeWrites.push(route.request().url());
+          await route.abort();
+          return;
+        }
+        const url = new URL(route.request().url());
+        let json = buildUnhandledApiMockBody(url.toString());
+        if (url.pathname.endsWith('/subscribers')) {
+          json = {
+            data: [
+              {
+                id: 'reader-1',
+                type: 'brand-subscriber',
+                attributes: {
+                  brandId: 'brand-1',
+                  email: 'reader@example.test',
+                  name: 'Newsletter Reader',
+                  tags: [],
+                  status: 'active',
+                  source: 'manual',
+                  createdAt: '2026-01-02T10:00:00Z',
+                },
+              },
+            ],
+            meta: { page: 1, pageSize: 50, totalCount: 1 },
+          };
+        } else if (url.pathname.endsWith('/settings')) {
+          const body = json as {
+            data: { attributes: Record<string, unknown> };
+          };
+          body.data.attributes.senderName = 'Brand editorial';
+        } else if (url.pathname.endsWith('/analytics')) {
+          const body = json as { data: { sends: unknown[] } };
+          body.data.sends = [
+            {
+              id: 'send-1',
+              newsletterId: ISSUE_ID,
+              subject: 'January newsletter',
+              status: 'completed',
+              scheduledFor: '2026-01-02T10:00:00Z',
+              startedAt: '2026-01-02T10:00:00Z',
+              completedAt: '2026-01-02T10:01:00Z',
+              recipientCount: 10,
+              sent: 10,
+              delivered: 10,
+              uniqueOpens: 5,
+              totalOpens: 6,
+              uniqueClicks: 2,
+              totalClicks: 3,
+              bounced: 0,
+              complained: 0,
+              unsubscribed: 0,
+            },
+          ];
+        }
+        await route.fulfill({ json });
+      },
+    );
+    await assertRouteLoads(page, brandPath('/newsletter/subscribers'));
+    await expect(
+      page.getByText('reader@example.test', { exact: true }),
+    ).toBeVisible();
+    await assertRouteLoads(page, brandPath('/newsletter/settings'));
+    await expect(page.getByLabel('Sender name', { exact: true })).toHaveValue(
+      'Brand editorial',
+    );
+    const request = page.waitForRequest((request) =>
+      new URL(request.url()).pathname.endsWith(
+        '/brands/brand-1/newsletter/analytics',
+      ),
+    );
+    await assertRouteLoads(
+      page,
+      `${brandPath('/newsletter/analytics')}?startDate=2026-01-01&endDate=2026-01-07&source=legacy`,
+    );
+    const reportUrl = new URL((await request).url());
+    expect(reportUrl.searchParams.get('from')).toBe('2026-01-01T00:00:00.000Z');
+    expect(reportUrl.searchParams.get('to')).toBe('2026-01-07T23:59:59.999Z');
+    await expect(
+      page.getByText('January newsletter', { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText('No issues sent in this period')).toHaveCount(
+      0,
+    );
+    expect(unsafeWrites).toEqual([]);
+  });
+
+  test('empty report collections render without an application boundary', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+    await page.route(
+      createPlaywrightMockApiRoutePattern(
+        'brands/brand-1/newsletter/analytics(?:\\?.*)?$',
+      ),
+      async (route) => {
+        await route.fulfill({ json: emptyCollection });
+      },
+    );
+    await assertRouteLoads(page, brandPath('/newsletter/analytics'));
+    await expect(page.getByText('No issues sent in this period')).toBeVisible();
   });
 
   test('legacy newsletter links keep queries and open the standalone app', async ({

@@ -157,6 +157,24 @@
       "label": "Comments",
       "reply": "Reply",
       "firstComment": "First comment"
+    },
+    "reporting": {
+      "title": "Performance",
+      "period": "Measured gains · {startDate} – {endDate} · UTC",
+      "selection": "{network} · {account}",
+      "allNetworks": "All networks",
+      "allAccounts": "All accounts",
+      "invalidSelection": "This reporting selection is invalid. Return to Posts to choose a network and account.",
+      "loadError": "Couldn’t load performance.",
+      "retry": "Retry",
+      "views": "Views",
+      "engagement": "Engagement",
+      "unavailable": "Unavailable",
+      "coverage": "{reporting} of {eligible} destinations report view gains. Impressions: {impressions}.",
+      "viewsUnavailable": "Views unavailable",
+      "viewCount": "{count, number} views",
+      "observed": "Observed {date}",
+      "returnToPosts": "View in Analytics"
     }
   },
   "list": {

@@ -57,6 +57,18 @@ describe('Newsletter reports', () => {
       '/acme/brand/newsletter/write',
     );
   });
+  it('renders an empty response without a render exception', () => {
+    const data = mocks.data;
+    // Generic API fixtures and empty responses may omit report collections.
+    mocks.data = [] as unknown as typeof data;
+    try {
+      render(<NewsletterAnalyticsPage />);
+      expect(screen.getByText('No issues sent in this period')).toBeVisible();
+      expect(screen.getAllByText('Report table')).toHaveLength(4);
+    } finally {
+      mocks.data = data;
+    }
+  });
   it('offers retry on a failed report without showing an empty report', () => {
     mocks.isError = true;
     render(<NewsletterAnalyticsPage />);

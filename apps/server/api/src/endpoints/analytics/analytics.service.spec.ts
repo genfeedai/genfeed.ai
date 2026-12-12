@@ -194,10 +194,12 @@ describe('AnalyticsService', () => {
       expect(result[0].date).toBe('2025-01-01');
       expect((result[0].youtube as Record<string, number>).views).toBe(100);
       expect((result[1].tiktok as Record<string, number>).views).toBe(200);
-      expect((result[2].instagram as Record<string, number>).views).toBe(0);
+      expect(
+        (result[2].instagram as Record<string, number | null>).views,
+      ).toBeNull();
     });
 
-    it('should fill empty dates with zero metrics', async () => {
+    it('keeps views unavailable on dates without observations', async () => {
       mockPrismaService.$queryRaw.mockResolvedValue([]);
 
       const result = typed<Array<Record<string, unknown>>>(
@@ -205,7 +207,9 @@ describe('AnalyticsService', () => {
       );
 
       expect(result).toHaveLength(2);
-      expect((result[0].youtube as Record<string, number>).views).toBe(0);
+      expect(
+        (result[0].youtube as Record<string, number | null>).views,
+      ).toBeNull();
       expect((result[0].tiktok as Record<string, number>).likes).toBe(0);
     });
 
@@ -474,7 +478,7 @@ describe('AnalyticsService', () => {
       expect(queries[0].sql).toContain('p."isDeleted"');
       expect(queries[0].sql).toContain('b."isDeleted"');
       expect(queries[0].sql).toContain('p.source');
-      expect(queries[0].sql).toContain('pa."isDeleted" = false');
+      expect(queries[0].sql).toContain('WHERE "isDeleted" = false');
       expect(queries[0].values).toEqual(
         expect.arrayContaining([
           'brand',
@@ -546,11 +550,11 @@ describe('AnalyticsService', () => {
         organizationId,
       );
 
-      expect(capturedQueries[0].sql).toContain('pa."date" >= ?');
-      expect(capturedQueries[0].sql).toContain('pa."date" <= ?');
-      expect(capturedQueries[0].sql).toContain('AND pa."brandId" = ?');
-      expect(capturedQueries[0].sql).toContain('AND pa."platform"::text = ?');
-      expect(capturedQueries[0].sql).toContain('AND pa."organizationId" = ?');
+      expect(capturedQueries[0].sql).toContain('"date" >= ?');
+      expect(capturedQueries[0].sql).toContain('"date" <= ?');
+      expect(capturedQueries[0].sql).toContain('AND "brandId" = ?');
+      expect(capturedQueries[0].sql).toContain('AND "platform"::text = ?');
+      expect(capturedQueries[0].sql).toContain('AND "organizationId" = ?');
       expect(capturedQueries[0].sql).toContain(
         'ORDER BY (pa."totalLikes" + pa."totalComments" + pa."totalShares" + pa."totalSaves") DESC',
       );

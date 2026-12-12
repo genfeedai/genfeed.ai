@@ -103,18 +103,17 @@ describe('ANALYTICS_MENU_ITEMS', () => {
     expect(labelsInGroup('')).toEqual([
       'Overview',
       'Posts',
-      'Accounts',
       'Brands',
       'Streaks',
     ]);
   });
 
-  it('always lists Overview, Posts, Accounts; the rest waits for its release', () => {
+  it('always lists Overview and Posts; the rest waits for its release', () => {
     expect(
       ANALYTICS_MENU_ITEMS.filter((item) => !item.releaseItemId).map(
         (item) => item.label,
       ),
-    ).toEqual(['Overview', 'Posts', 'Accounts']);
+    ).toEqual(['Overview', 'Posts']);
   });
 
   it('puts derived analysis destinations under Intelligence', () => {
@@ -142,7 +141,7 @@ describe('ANALYTICS_MENU_ITEMS', () => {
     expect(hrefs).not.toContain('/analytics/trend-turnover');
   });
 
-  it('exposes every analytics page behind a nav entry', () => {
+  it('keeps only the retired Accounts page reachable outside the menu', () => {
     const hrefs = new Set(ANALYTICS_MENU_ITEMS.map((item) => item.href));
     const unreachableSegments = collectTopLevelAnalyticsSegments().filter(
       (segment) =>
@@ -151,7 +150,11 @@ describe('ANALYTICS_MENU_ITEMS', () => {
         !hrefs.has(`/analytics/${segment}`),
     );
 
-    expect(unreachableSegments).toEqual([]);
+    expect(unreachableSegments).toEqual(['accounts']);
+    const root = findRepoRoot(process.cwd());
+    expect(
+      existsSync(join(root, ANALYTICS_APP_DIRECTORY, 'accounts/[id]/page.tsx')),
+    ).toBe(true);
   });
 
   it('keeps the analytics landing reachable from the menu', () => {
@@ -174,7 +177,6 @@ describe('ANALYTICS_MENU_ITEMS', () => {
     const orgItems = getAnalyticsMenuItemsForScope('~');
     expect(orgItems.map((item) => item.label)).toEqual([
       'Overview',
-      'Accounts',
       'Outliers',
     ]);
     expect(orgItems.some((item) => item.href === '/analytics/posts')).toBe(

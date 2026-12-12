@@ -74,6 +74,7 @@ function AnalyticsPostCard({
   onSelectPost,
 }: AnalyticsPostCardProps) {
   const translate = useTranslations('pages.analytics.postCard');
+  const reporting = useTranslations('pages.analytics.reporting');
   const translateTrack = useTranslations('pages.analytics.trackPost');
   const { href } = useOrgUrl();
   const translateSource = useTranslations('pages.analytics.sourceFilter');
@@ -117,7 +118,9 @@ function AnalyticsPostCard({
           <h3 className="line-clamp-2 min-h-[2lh] text-sm font-semibold leading-snug">
             <Link
               className="hover:underline"
-              href={href(getPublishingPostHref(item.postId))}
+              href={href(
+                `${getPublishingPostHref(item.postId)}${item.performanceQuery ? `?${item.performanceQuery}` : ''}`,
+              )}
               onClick={(event) => event.stopPropagation()}
             >
               {item.label}
@@ -135,7 +138,8 @@ function AnalyticsPostCard({
           </div>
         ) : null}
         {item.metricsStatus === 'pending' ||
-        item.metricsStatus === 'unavailable' ? (
+        (item.metricsStatus === 'unavailable' &&
+          item.measurementBasis !== 'period-gain') ? (
           <p className="text-sm text-muted-foreground">
             {translateTrack(
               item.metricsStatus === 'pending'
@@ -150,7 +154,11 @@ function AnalyticsPostCard({
                 appearance="inset"
                 label={translate('views')}
                 size="xs"
-                value={formatCompactNumber(item.totalViews)}
+                value={
+                  item.totalViews == null
+                    ? '—'
+                    : formatCompactNumber(item.totalViews)
+                }
               />
               <MetricCard
                 appearance="inset"
@@ -167,6 +175,18 @@ function AnalyticsPostCard({
             </DefinitionList>
           </div>
         )}
+
+        {item.measurementBasis === 'period-gain' ? (
+          <p className="text-xs text-muted-foreground">
+            {reporting('postPeriod')}
+            {item.totalImpressions != null
+              ? ` ${reporting('impressions', { count: formatCompactNumber(item.totalImpressions) })}`
+              : ''}
+            {item.measuredAt
+              ? ` ${reporting('lastObservation', { date: item.measuredAt.slice(0, 10) })}`
+              : ''}
+          </p>
+        ) : null}
 
         {audience ? (
           <div className="flex items-center gap-2 text-left">

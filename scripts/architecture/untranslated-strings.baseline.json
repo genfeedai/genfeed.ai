@@ -115,7 +115,6 @@
     "apps/web/src/components/workspace-shell/use-conversation-scope-controls.tsx": 3,
     "apps/web/src/features/agents/campaigns/OutreachCampaignWizardStep1.tsx": 3,
     "apps/web/src/features/analytics/performance-lab/PatternLabPage.tsx": 5,
-    "apps/web/src/features/analytics/posts-list/analytics-posts-list.tsx": 5,
     "apps/web/src/features/brands/components/sidebar/BrandDetailManualKitCard.tsx": 2,
     "apps/web/src/features/brands/components/sidebar/BrandIdentityActions.tsx": 5,
     "apps/web/src/features/brands/components/sidebar/BrandIdentityAvatarField.tsx": 3,

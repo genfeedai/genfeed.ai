@@ -7,6 +7,7 @@ import type {
 import type {
   IAccountAnalyticsList,
   IAnalytics,
+  IAnalyticsPeriodOverview,
   IBrandWithStats,
   IEntityStatsTotals,
   IOrgLeaderboardItem,
@@ -204,10 +205,12 @@ export class AnalyticsService extends HTTPBaseService {
       .then((res) => res.data);
   }
 
-  public async getOverview(query?: IQueryParams): Promise<unknown> {
+  public async getOverview(
+    query?: IQueryParams,
+  ): Promise<IAnalyticsPeriodOverview> {
     return await this.instance
       .get<JsonApiResponseDocument>('overview', { params: query })
-      .then((res) => deserializeResource<unknown>(res.data));
+      .then((res) => deserializeResource<IAnalyticsPeriodOverview>(res.data));
   }
 
   public async getTopContent(query?: IQueryParams): Promise<unknown[]> {

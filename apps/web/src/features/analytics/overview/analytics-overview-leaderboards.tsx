@@ -38,6 +38,7 @@ import type { TopPostData } from '@/hooks/data/analytics/use-top-posts/use-top-p
 
 type AnalyticsOverviewLeaderboardsProps = {
   basePath: string;
+  performanceQuery?: string;
   brandsLeaderboard: IBrandWithStats[];
   hasBrandLeaderboard: boolean;
   hasOrgLeaderboard: boolean;
@@ -51,6 +52,7 @@ type AnalyticsOverviewLeaderboardsProps = {
 
 export default function AnalyticsOverviewLeaderboards({
   basePath,
+  performanceQuery,
   brandsLeaderboard,
   hasBrandLeaderboard,
   hasOrgLeaderboard,
@@ -110,9 +112,10 @@ export default function AnalyticsOverviewLeaderboards({
     >
       {hasTopPosts || isTopPostsLoading ? (
         <TopPostsSection
+          performanceQuery={performanceQuery}
           posts={topPosts}
           isLoading={isTopPostsLoading}
-          basePath={publishingHref(APP_ROUTES.PUBLISHING.ROOT)}
+          basePath={publishingHref(APP_ROUTES.PUBLISHING.POSTS)}
           viewAllHref={publishingHref(
             createPublishingPostsFilterRoute({ publicationState: 'posted' }),
           )}

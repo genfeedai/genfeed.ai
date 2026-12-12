@@ -26,12 +26,22 @@ function ToolbarHost() {
 
 function renderPostsList(restoredFilters?: AnalyticsQueryFilters) {
   return render(
-    <AnalyticsProvider restoredFilters={restoredFilters}>
+    <AnalyticsProvider
+      restoredFilters={restoredFilters}
+      restoredDateRange={{
+        startDate: new Date('2026-01-01'),
+        endDate: new Date('2026-01-07'),
+      }}
+    >
       <ToolbarHost />
       <AnalyticsPostsList />
     </AnalyticsProvider>,
   );
 }
+
+vi.mock('@/features/analytics/components/AnalyticsReportingFilters', () => ({
+  default: () => null,
+}));
 
 vi.mock('@/hooks/data/analytics/use-top-posts/use-top-posts', () => ({
   useTopPosts: (...args: unknown[]) => useTopPostsMock(...args),
@@ -151,7 +161,7 @@ describe('AnalyticsPostsList', () => {
 
     expect(screen.queryAllByRole('combobox')).toHaveLength(0);
     expect(screen.getAllByTestId('filter-menu')).toHaveLength(1);
-    for (const name of ['Show posts', 'Rank by', 'Platform', 'Source']) {
+    for (const name of ['Show posts', 'Rank by', 'Source']) {
       expect(screen.getByRole('group', { name })).toBeInTheDocument();
     }
     expect(screen.queryByText('All Platforms')).not.toBeInTheDocument();
@@ -394,7 +404,7 @@ describe('AnalyticsPostsList', () => {
     const link = screen.getByRole('link', { name: 'Untitled Post' });
     expect(link).toHaveAttribute(
       'href',
-      '/acme/moonrise/publishing/posts/post-3',
+      '/acme/moonrise/publishing/posts/post-3?startDate=2026-01-01&endDate=2026-01-07',
     );
 
     fireEvent.click(link);
