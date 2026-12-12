@@ -30,7 +30,7 @@ export default function AnnouncementComposeForm({
         </Label>
         <Textarea
           id="announcement-body"
-          className="w-full min-h-[160px] bg-background shadow-border px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground resize-y focus:outline-none transition-colors"
+          className="min-h-[160px]"
           placeholder={translate('compose.bodyPlaceholder')}
           value={form.body}
           onChange={(e) => onFieldChange('body', e.target.value)}
@@ -49,7 +49,7 @@ export default function AnnouncementComposeForm({
         <div className="relative">
           <Textarea
             id="announcement-tweet"
-            className="w-full min-h-[100px] bg-background shadow-border px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground resize-y focus:outline-none transition-colors"
+            className="min-h-[100px]"
             placeholder={translate('compose.tweetPlaceholder')}
             value={form.tweetText}
             onChange={(e) => onFieldChange('tweetText', e.target.value)}
@@ -100,7 +100,7 @@ export default function AnnouncementComposeForm({
             <Input
               id="discord-channel-id"
               type="text"
-              className="w-full max-w-xs bg-background shadow-border px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none transition-colors"
+              className="w-full max-w-xs"
               placeholder={translate('compose.discordChannelPlaceholder')}
               value={form.discordChannelId}
               onChange={(e) =>

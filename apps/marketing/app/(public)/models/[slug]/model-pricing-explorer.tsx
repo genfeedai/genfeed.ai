@@ -324,7 +324,8 @@ export default function ModelPricingExplorer({
               >
                 <SelectTrigger
                   aria-label="Select pricing tier"
-                  className="h-8 w-auto min-w-[96px] gap-2 text-xs"
+                  size="sm"
+                  className="w-auto min-w-[96px]"
                   id="model-pricing-tier"
                 >
                   <SelectValue placeholder="Tier" />
@@ -341,10 +342,7 @@ export default function ModelPricingExplorer({
           ) : null}
           <MetaLine
             items={[
-              <>
-                {activeRows.length}
-                {' active'} {activeRows.length === 1 ? 'offer' : 'offers'}
-              </>,
+              `${activeRows.length} active ${activeRows.length === 1 ? 'offer' : 'offers'}`,
               promoOffer ? '1 active promotion' : null,
             ]}
           />
@@ -363,7 +361,8 @@ export default function ModelPricingExplorer({
           >
             <SelectTrigger
               aria-label="Select history range"
-              className="h-8 w-auto min-w-[132px] gap-2 text-xs"
+              size="sm"
+              className="w-auto min-w-[132px]"
               id="model-pricing-range"
             >
               <SelectValue placeholder="Range" />
@@ -394,16 +393,12 @@ export default function ModelPricingExplorer({
             {cheapestRow ? (
               <MetaLine
                 isInline
-                items={
+                items={[
+                  `${providerLabel(cheapestRow.offer.provider)}${promoOffer?.id === cheapestRow.offer.id ? ' promo active' : ''}`,
                   promoOffer?.id === cheapestRow.offer.id
-                    ? [
-                        `${providerLabel(cheapestRow.offer.provider)} promo active`,
-                      ]
-                    : [
-                        providerLabel(cheapestRow.offer.provider),
-                        'lowest verified',
-                      ]
-                }
+                    ? null
+                    : 'lowest verified',
+                ]}
               />
             ) : (
               'Verified provider rate'

@@ -240,7 +240,7 @@ export function GenerationActionCardControls({
             <DialogBody className="p-5">
               <Textarea
                 aria-label={translate('previewEditorAria')}
-                className="min-h-[20rem] w-full resize-y overflow-y-auto text-sm leading-6"
+                className="min-h-[20rem] overflow-y-auto leading-6"
                 disabled={isDisabled}
                 id="gen-action-prompt-full"
                 maxHeight={480}
@@ -369,10 +369,8 @@ export function GenerationActionCardControls({
                 <SelectTrigger
                   aria-label="Duration in seconds"
                   id="gen-action-duration"
-                  className={cn(
-                    'w-28 border-0 bg-transparent shadow-none hover:bg-hover',
-                    SHELL_CONTROL_HEIGHT_CLASS,
-                  )}
+                  className={cn('w-28', SHELL_CONTROL_HEIGHT_CLASS)}
+                  variant="ghost"
                 >
                   <SelectValue placeholder="Duration" />
                 </SelectTrigger>

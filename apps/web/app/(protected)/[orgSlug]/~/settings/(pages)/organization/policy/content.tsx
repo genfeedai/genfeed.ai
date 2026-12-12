@@ -141,7 +141,7 @@ export default function SettingsOrganizationPolicyPage() {
               disabled={isSavingReplyStyle}
               onValueChange={handleReplyStyleChange}
             >
-              <SelectTrigger className="w-full rounded" id="org-reply-style">
+              <SelectTrigger className="w-full" id="org-reply-style">
                 <SelectValue
                   placeholder={
                     isReplyStyleMixed

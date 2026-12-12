@@ -71,19 +71,30 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
 });
-vi.mock('@ui/modals/modal/Modal', () => ({
-  default: ({
-    children,
-    isBodyScrollable = true,
-  }: {
-    children: ReactNode;
-    isBodyScrollable?: boolean;
-  }) => (
-    <div data-testid="modal-body" data-scrollable={String(isBodyScrollable)}>
-      {children}
-    </div>
-  ),
-}));
+// The real Modal is a Dialog, so its body can use the Dialog's title and
+// description parts.
+vi.mock('@ui/modals/modal/Modal', async () => {
+  const { Dialog } = await import('@ui/primitives/dialog');
+
+  return {
+    default: ({
+      children,
+      isBodyScrollable = true,
+    }: {
+      children: ReactNode;
+      isBodyScrollable?: boolean;
+    }) => (
+      <Dialog open>
+        <div
+          data-testid="modal-body"
+          data-scrollable={String(isBodyScrollable)}
+        >
+          {children}
+        </div>
+      </Dialog>
+    ),
+  };
+});
 // One getter for every render, as the real hook returns.
 const getService = vi.hoisted(() => async () => mocks);
 vi.mock('@genfeedai/hooks/auth/use-authed-service/use-authed-service', () => ({

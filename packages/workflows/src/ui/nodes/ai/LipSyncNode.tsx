@@ -87,10 +87,7 @@ function LipSyncNodeComponent(props: NodeProps) {
             Model
           </Label>
           <Select value={nodeData.model} onValueChange={handleModelChange}>
-            <SelectTrigger
-              id={`lipsync-model-${id}`}
-              className="nodrag h-8 w-full"
-            >
+            <SelectTrigger id={`lipsync-model-${id}`} className="nodrag w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -118,7 +115,7 @@ function LipSyncNodeComponent(props: NodeProps) {
             >
               <SelectTrigger
                 id={`lipsync-sync-mode-${id}`}
-                className="nodrag h-8 w-full"
+                className="nodrag w-full"
               >
                 <SelectValue />
               </SelectTrigger>

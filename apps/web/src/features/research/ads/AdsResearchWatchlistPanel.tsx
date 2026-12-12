@@ -243,7 +243,8 @@ export function AdsResearchWatchlistPanel({
           onChange={(event) => setAdvertiserHandle(event.target.value)}
           placeholder={translateText('advertiserHandleOrPageName')}
           aria-label={translateText('advertiserHandle')}
-          className="h-8 w-[220px] text-xs"
+          size="sm"
+          className="w-[220px]"
         />
         <Select
           value={platform}
@@ -251,7 +252,8 @@ export function AdsResearchWatchlistPanel({
         >
           <SelectTrigger
             aria-label={translateText('watchlistPlatform')}
-            className="h-8 w-auto min-w-[200px] bg-transparent text-xs"
+            size="sm"
+            className="w-auto min-w-[200px]"
           >
             <SelectValue placeholder={translateText('platform')} />
           </SelectTrigger>

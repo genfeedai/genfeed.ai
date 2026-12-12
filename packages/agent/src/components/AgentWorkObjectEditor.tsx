@@ -182,7 +182,7 @@ export function AgentWorkObjectEditor({
       ) : (
         <Textarea
           aria-label={object.title}
-          className="min-h-48 w-full text-sm"
+          className="min-h-48"
           value={body}
           disabled={isReadOnly || reviewing || Boolean(pending)}
           onChange={function updateBody(event) {

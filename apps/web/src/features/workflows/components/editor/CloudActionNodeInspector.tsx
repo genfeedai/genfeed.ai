@@ -219,7 +219,7 @@ export function CloudActionNodeInspector() {
                 }
               >
                 <SelectTrigger
-                  className="nodrag h-8 w-full"
+                  className="nodrag w-full"
                   id="action-field-brandId"
                 >
                   <SelectValue placeholder={translate('selectBrand')} />
@@ -289,7 +289,7 @@ export function CloudActionNodeInspector() {
               value={credentialId || undefined}
             >
               <SelectTrigger
-                className="nodrag h-8 w-full"
+                className="nodrag w-full"
                 id="action-field-credentialId"
               >
                 <SelectValue placeholder={translate('selectAccount')} />
@@ -316,7 +316,7 @@ export function CloudActionNodeInspector() {
               value={timezoneValue}
             >
               <SelectTrigger
-                className="nodrag h-8 w-full"
+                className="nodrag w-full"
                 id="action-field-timezone"
               >
                 <SelectValue placeholder={translate('selectTimezone')} />
@@ -367,7 +367,7 @@ export function CloudActionNodeInspector() {
               value={minScore || undefined}
             >
               <SelectTrigger
-                className="nodrag h-8 w-full"
+                className="nodrag w-full"
                 id="action-field-minScore"
               >
                 <SelectValue placeholder={translate('minScorePlaceholder')} />
@@ -399,7 +399,7 @@ export function CloudActionNodeInspector() {
               value={strategyValue || '__none__'}
             >
               <SelectTrigger
-                className="nodrag h-8 w-full"
+                className="nodrag w-full"
                 id="action-field-agentStrategyId"
               >
                 <SelectValue placeholder={translate('noStrategy')} />

@@ -147,7 +147,7 @@ function AnimationNodeComponent(props: NodeProps) {
             <Select value={nodeData.preset} onValueChange={handlePresetChange}>
               <SelectTrigger
                 id={`animation-easing-preset-${id}`}
-                className="nodrag h-8 w-full"
+                className="nodrag w-full"
               >
                 <SelectValue />
               </SelectTrigger>

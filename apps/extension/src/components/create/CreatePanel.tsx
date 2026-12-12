@@ -330,7 +330,8 @@ function PreviewSection({
         value={previewContent}
         onChange={(event) => onPreviewChange(event.target.value)}
         placeholder="Generated preview appears here…"
-        className="min-h-24 w-full border border-border bg-background px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
+        size="sm"
+        className="min-h-24"
       />
       <div className="mt-2">
         <Button

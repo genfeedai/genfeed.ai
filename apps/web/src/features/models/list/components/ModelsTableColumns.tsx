@@ -232,7 +232,7 @@ function ModelLifecycleControl({
         <SelectTrigger
           aria-description={pricingLockedReason}
           aria-label={`Lifecycle for ${model.label}`}
-          className="h-8 w-full min-w-32"
+          className="w-full min-w-32"
           title={pricingLockedReason}
         >
           {isPricingLocked ? (

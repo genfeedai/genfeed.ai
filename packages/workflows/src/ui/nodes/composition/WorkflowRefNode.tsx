@@ -112,7 +112,7 @@ function WorkflowSelectorSection({
           onValueChange={onWorkflowChange}
           disabled={isFetchingWorkflows}
         >
-          <SelectTrigger className="nodrag h-9 w-full">
+          <SelectTrigger className="nodrag w-full">
             <SelectValue placeholder="Select a workflow…" />
           </SelectTrigger>
           <SelectContent>

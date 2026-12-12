@@ -145,7 +145,8 @@ function PublicationInsightDetails({
           <Select value={account} disabled={isBusy} onValueChange={setAccount}>
             <SelectTrigger
               aria-label="Select account"
-              className="w-full text-xs"
+              size="sm"
+              className="w-full"
             >
               <SelectValue placeholder="Choose an account" />
             </SelectTrigger>
@@ -244,7 +245,8 @@ export function PublicationInsightsPanel() {
               >
                 <SelectTrigger
                   aria-label="Choose a publication"
-                  className="w-full text-xs"
+                  size="sm"
+                  className="w-full"
                 >
                   <SelectValue placeholder="Choose a publication" />
                 </SelectTrigger>

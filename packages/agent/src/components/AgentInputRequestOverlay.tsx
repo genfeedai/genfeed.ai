@@ -651,7 +651,7 @@ export function AgentInputRequestOverlay({
                     })
                   : translate('placeholder')
               }
-              className="min-h-20 resize-none border-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:border-primary/50"
+              className="min-h-20 resize-none"
             />
           </div>
         ) : null}

@@ -293,11 +293,9 @@ function GroupControls({ group, bounds, nodeMap, zoom }: GroupControlsProps) {
             onBlur={handleNameSubmit}
             onKeyDown={handleKeyDown}
             aria-label="Group name"
-            className={clsx(
-              'flex-1 bg-transparent border-none outline-none text-sm font-medium px-0 py-0',
-              colors.text,
-            )}
+            className={clsx('flex-1 px-0 py-0 font-medium', colors.text)}
             style={{ minWidth: 0 }}
+            variant="bare"
           />
         ) : (
           <Button

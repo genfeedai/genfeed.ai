@@ -76,7 +76,6 @@
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/edit/newsletter/useNewsletterEditor.ts": 2,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/editor/[id]/EditorPreview.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/editor/[id]/useEditorPageContent.ts": 7,
-    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/assets/asset-deep-link.tsx": 3,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/captions/captions-list.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/references/use-character-grants.ts": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/references/use-characters-page.ts": 2,

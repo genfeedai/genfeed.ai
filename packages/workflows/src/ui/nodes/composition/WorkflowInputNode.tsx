@@ -91,7 +91,6 @@ function WorkflowInputNodeComponent(props: NodeProps) {
             value={nodeData.inputName || 'input'}
             onChange={handleNameChange}
             placeholder="Enter input name..."
-            className="flex h-9 w-full border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-hidden focus-visible:border-foreground/50"
           />
         </div>
 
@@ -106,7 +105,7 @@ function WorkflowInputNodeComponent(props: NodeProps) {
           >
             <SelectTrigger
               aria-labelledby={`input-type-${id}`}
-              className="nodrag h-9 w-full"
+              className="nodrag w-full"
             >
               <SelectValue />
             </SelectTrigger>
@@ -144,7 +143,6 @@ function WorkflowInputNodeComponent(props: NodeProps) {
             value={nodeData.description || ''}
             onChange={handleDescriptionChange}
             placeholder="Describe this input..."
-            className="flex h-9 w-full border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-hidden focus-visible:border-foreground/50"
           />
         </div>
 

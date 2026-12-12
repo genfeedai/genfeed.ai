@@ -32,8 +32,7 @@ import {
 } from '@ui/primitives/dialog';
 import { Form } from '@ui/primitives/form';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { Input } from '@ui/primitives/input';
-import { InputGroup } from '@ui/primitives/input-group';
+import { InputGroup, InputGroupInput } from '@ui/primitives/input-group';
 import Spinner from '@ui/primitives/spinner';
 import { Stepper } from '@ui/primitives/stepper';
 import { MetaLine } from '@ui/typography/meta-line';
@@ -705,13 +704,13 @@ export default function FirstDraftsOnboarding() {
                     title={t('url.title')}
                   />
                   <InputGroup className="mt-5 h-12 items-center gap-2 pr-2 focus-within:border-border-strong [&>*+*]:border-l-0">
-                    <Input
+                    <InputGroupInput
                       aria-label={t('url.label')}
                       aria-describedby="brand-link-help"
                       value={state.url}
                       placeholder={t('url.placeholder')}
                       autoComplete="url"
-                      className="h-full min-w-0 flex-1 border-0 bg-transparent px-4 shadow-none focus-visible:ring-0"
+                      className="px-4"
                       onChange={(event) =>
                         state.onUrlChange(event.target.value)
                       }

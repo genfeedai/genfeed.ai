@@ -360,9 +360,12 @@ describe('IngredientsService', () => {
         axiosResponse(collectionDocument([{ id: 'ing_1', label: 'A' }])),
       );
 
-      const result = await service.findByIds(['ing_1', 'ing_2']);
+      const { signal } = new AbortController();
+      const result = await service.findByIds(['ing_1', 'ing_2'], signal);
 
-      expect(http.get).toHaveBeenCalledWith('batch?ids=ing_1,ing_2');
+      expect(http.get).toHaveBeenCalledWith('batch?ids=ing_1,ing_2', {
+        signal,
+      });
       expect(result).toHaveLength(1);
     });
   });

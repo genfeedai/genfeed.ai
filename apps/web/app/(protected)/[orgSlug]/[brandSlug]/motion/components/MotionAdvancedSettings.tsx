@@ -69,7 +69,8 @@ export default function MotionAdvancedSettings({
               rows={3}
               value={propsText}
               onChange={(event) => onPropsTextChange(event.target.value)}
-              className="font-mono text-xs"
+              size="sm"
+              className="font-mono"
             />
           </Label>
           <fieldset className="grid gap-1.5">

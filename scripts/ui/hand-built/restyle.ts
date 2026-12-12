@@ -51,7 +51,10 @@ export function utilityOf(token: string): string {
 
 export function ownedClasses(
   classString: string,
-  options: { isSizeOwned: boolean },
+  options: {
+    isSizeOwned: boolean;
+    callerUtilities?: readonly RegExp[];
+  },
 ): string[] {
   const patterns = options.isSizeOwned
     ? [...OWNED_UTILITIES, ...SIZE_UTILITIES]
@@ -61,6 +64,9 @@ export function ownedClasses(
     .filter((token) => token.length > 0)
     .filter((token) => {
       const utility = utilityOf(token);
+      if (options.callerUtilities?.some((pattern) => pattern.test(utility))) {
+        return false;
+      }
       return patterns.some((pattern) => pattern.test(utility));
     });
 }
@@ -259,6 +265,8 @@ export interface RestyleRuleOptions {
    * constant is read too. Off, only module-level constants are read.
    */
   isScopeLocal?: boolean;
+  /** Utilities this component leaves to its callers, such as padding. */
+  callerUtilities?: readonly RegExp[];
   /** Rule id, also the key in the baseline and in `ui-guard-allow:<rule>`. */
   rule: string;
 }
@@ -303,6 +311,7 @@ export function scanRestyle(
         }
       }
       const owned = ownedClasses(strings.join(' '), {
+        callerUtilities: options.callerUtilities,
         isSizeOwned: options.isSizeOwned,
       });
       for (const attribute of node.attributes.properties) {

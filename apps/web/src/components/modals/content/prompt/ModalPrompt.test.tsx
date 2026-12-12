@@ -64,4 +64,23 @@ describe('ModalPrompt', () => {
     await user.click(useButton);
     expect(onUsePrompt).toHaveBeenCalled();
   });
+
+  it('copies the original prompt from its row', async () => {
+    const user = userEvent.setup();
+    copyToClipboard.mockResolvedValue(true);
+    render(<ModalPrompt {...defaultProps} />);
+
+    await user.click(screen.getByRole('button', { name: 'Copy prompt' }));
+
+    expect(copyToClipboard).toHaveBeenCalledWith('Original prompt');
+  });
+
+  it('offers no copy action when there is no prompt', () => {
+    render(<ModalPrompt {...defaultProps} originalPrompt={undefined} />);
+
+    expect(screen.getByText('No prompt available.')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Copy prompt' }),
+    ).not.toBeInTheDocument();
+  });
 });
