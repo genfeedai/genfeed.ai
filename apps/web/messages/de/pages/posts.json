@@ -157,6 +157,24 @@
       "label": "Kommentare",
       "reply": "Antwort",
       "firstComment": "Erster Kommentar"
+    },
+    "reporting": {
+      "title": "Leistung",
+      "period": "Gemessene Zuwächse · {startDate} – {endDate} · UTC",
+      "selection": "{network} · {account}",
+      "allNetworks": "Alle Netzwerke",
+      "allAccounts": "Alle Konten",
+      "invalidSelection": "Diese Auswahl ist ungültig. Kehre zu den Beiträgen zurück und wähle ein Netzwerk und ein Konto.",
+      "loadError": "Leistung konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "views": "Aufrufe",
+      "engagement": "Interaktionen",
+      "unavailable": "Nicht verfügbar",
+      "coverage": "{reporting} von {eligible} Zielen melden Aufrufzuwächse. Impressionen: {impressions}.",
+      "viewsUnavailable": "Aufrufe nicht verfügbar",
+      "viewCount": "{count, number} Aufrufe",
+      "observed": "Beobachtet am {date}",
+      "returnToPosts": "In Analytics ansehen"
     }
   },
   "list": {

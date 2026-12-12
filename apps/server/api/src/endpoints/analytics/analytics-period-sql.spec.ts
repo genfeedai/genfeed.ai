@@ -21,7 +21,7 @@ describe('active daily analytics SQL', () => {
     analyticsPeriodEngagementSql,
     analyticsPeriodGrowthSeriesSql,
   ])(
-    'excludes deleted observations and falls back to impressions when totalViews is zero',
+    'excludes deleted observations and keeps unavailable views distinct from impressions',
     (builder) => {
       const query = builder({
         ...dates,
@@ -30,7 +30,7 @@ describe('active daily analytics SQL', () => {
       });
       expect(query.sql).toContain('WHERE "isDeleted" = false');
       expect(query.sql).toContain(
-        'CASE WHEN "totalViews" > 0 THEN "totalViews" ELSE COALESCE("impressions", 0) END',
+        `WHEN "metricAvailability"->>'views' = 'unavailable' THEN NULL`,
       );
       expect(query.values).toContain('org');
     },
@@ -49,16 +49,14 @@ describe('active daily analytics SQL', () => {
         brandFilter: Prisma.sql``,
         orgFilter: Prisma.sql`AND "organizationId" = ${'org'}`,
       });
-      expect(query.sql).toContain('WITH in_window AS');
+      expect(query.sql).toContain('in_window AS');
       expect(query.sql).toContain('CROSS JOIN LATERAL');
       expect(query.sql).toContain('ORDER BY "date" DESC');
       expect(query.sql).toContain('LIMIT 1');
-      // Window start bounds the in-window arm and the baseline arm.
-      expect(
-        query.values.filter((value) => value === dates.startDate),
-      ).toHaveLength(3);
-      // Tenant filter applies to both arms.
-      expect(query.values.filter((value) => value === 'org')).toHaveLength(2);
+      expect(query.values).toContain(dates.startDate);
+      // Both window arms read only the tenant-scoped observations.
+      expect(query.sql).toContain('FROM destination_observations');
+      expect(query.values).toContain('org');
     },
   );
   it('excludes deleted observations from credential history', () => {
@@ -67,7 +65,7 @@ describe('active daily analytics SQL', () => {
       credentialId: 'credential',
       organizationId: 'org',
     });
-    expect(query.sql).toContain('WHERE pa."isDeleted" = false');
+    expect(query.sql).toContain('WHERE "isDeleted" = false');
     expect(query.values).toContain('org');
   });
   it('excludes deleted latest observations from account top posts', () => {

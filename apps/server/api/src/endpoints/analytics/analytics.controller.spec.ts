@@ -272,6 +272,7 @@ describe('AnalyticsController', () => {
         '2025-01-31',
         'brand_1',
         undefined,
+        query,
       );
       expect(result).toBeDefined();
     });
@@ -282,9 +283,35 @@ describe('AnalyticsController', () => {
         brandId: 'brand_1',
         source: 'extension',
       } as TopContentQueryDto);
-      expect(analyticsService.getTopContent.mock.calls[0].at(-1)).toBe(
-        'extension',
+      expect(analyticsService.getTopContent.mock.calls[0][7]).toBe('extension');
+    });
+
+    it('keeps authenticated account, network and focused-post selection inside the owned organization', async () => {
+      analyticsService.getTopContent.mockResolvedValue([]);
+      const query = {
+        brandId: 'brand_1',
+        platform: 'twitter',
+        credentialId: 'caccount000000000000000001',
+        postId: 'cpost00000000000000000001',
+      } as TopContentQueryDto;
+      const request = {
+        ...mockRequest,
+        user: { ...mockRequest.user, organizationId: 'org-own' },
+      };
+      await controller.getTopContent(
+        request.user as never,
+        request as never,
+        query,
       );
+      expect(analyticsService.getTopContent.mock.calls[0][6]).toBe('org-own');
+      expect(analyticsService.getTopContent.mock.calls[0][8]).toEqual(query);
+      await expect(
+        controller.getTopContent(
+          request.user as never,
+          { ...request, query: { organizationId: 'org-foreign' } } as never,
+          query,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
     });
 
     it('should return top content', async () => {
@@ -314,6 +341,7 @@ describe('AnalyticsController', () => {
         'twitter',
         'org_123',
         undefined,
+        query,
       );
       expect(result).toBeDefined();
     });

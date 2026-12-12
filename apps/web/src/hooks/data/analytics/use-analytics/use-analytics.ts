@@ -21,6 +21,8 @@ const ANALYTICS_CACHE_TTL_MS = 15 * 60 * 1000;
 interface UseAnalyticsOptions extends AnalyticsScopedOptions {
   endDate?: string;
   startDate?: string;
+  platform?: string;
+  credentialId?: string;
 }
 
 /** One read. When the API fails, the last saved copy stands in for it. */
@@ -36,6 +38,8 @@ export function useAnalytics({
   autoLoad = true,
   startDate,
   endDate,
+  platform,
+  credentialId,
 }: UseAnalyticsOptions): AnalyticsScopedReturn {
   const { brandId, organizationId } = useCollectionScope();
 
@@ -120,8 +124,17 @@ export function useAnalytics({
         selectedScopeId ?? 'all',
         startDate ?? 'default',
         endDate ?? 'default',
+        platform ?? 'all',
+        credentialId ?? 'all',
       ),
-    [selectedScope, selectedScopeId, startDate, endDate],
+    [
+      selectedScope,
+      selectedScopeId,
+      startDate,
+      endDate,
+      platform,
+      credentialId,
+    ],
   );
 
   const analyticsCache = useMemo(() => {
@@ -148,6 +161,8 @@ export function useAnalytics({
       selectedScopeId,
       startDate,
       endDate,
+      platform,
+      credentialId,
     ],
     queryFn: async (): Promise<AnalyticsRead> => {
       if (
@@ -193,6 +208,24 @@ export function useAnalytics({
               );
             }
             break;
+        }
+
+        if (selectedScope !== PageScope.SUPERADMIN) {
+          const service = await getAnalyticsService();
+          const period = await service.getOverview({
+            ...scopedQuery,
+            ...(selectedScope === PageScope.BRAND
+              ? { brandId: selectedScopeId }
+              : { organizationId: selectedScopeId }),
+            platform,
+            credentialId,
+          });
+          data = {
+            ...data,
+            ...period,
+            viewsGrowth: period.growth.views,
+            engagementGrowth: period.growth.engagement,
+          };
         }
 
         if (analyticsCache) {

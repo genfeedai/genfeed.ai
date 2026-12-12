@@ -1,7 +1,7 @@
 'use client';
 
 import type { IEvaluation } from '@genfeedai/client/models';
-import { CredentialPlatform, PostCategory, Status } from '@genfeedai/contracts';
+import { CredentialPlatform, PostCategory } from '@genfeedai/contracts';
 import type { IImage, IVideo } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import {
@@ -28,6 +28,7 @@ import EngagementPreview, {
 } from '@/features/posts/components/posts/engagement-preview/EngagementPreview';
 import TikTokPublishingSettings from '@/features/posts/components/posts/tiktok-publishing/TikTokPublishingSettings';
 import YouTubePublishingSettings from '@/features/posts/components/posts/youtube-publishing/YouTubePublishingSettings';
+import PublishedPostPerformance from '@/features/posts/detail/components/PublishedPostPerformance';
 import { isPostPublished } from '@/features/posts/detail/post-published.helper';
 import { useEvaluation } from '@/hooks/ui/evaluation/use-evaluation/use-evaluation';
 import type { PostDetailSidebarProps } from '@/props/components/post-detail-sidebar.props';
@@ -50,7 +51,6 @@ export default function PostDetailSidebar({
   isScheduleDirty,
   isScoringSeo = false,
   isSeoDirty = false,
-  analyticsStats,
   reviewSummary,
   preview,
   headerAction,
@@ -131,10 +131,9 @@ export default function PostDetailSidebar({
       post.category === PostCategory.REEL) &&
     post.ingredients.length > 0;
 
-  const firstStat = analyticsStats[0];
   const hasDetails =
     hasReviewLineage || (isPublished && post.ingredients?.length > 0);
-  const hasPerformance = isPublished && !publishedPage && Boolean(firstStat);
+  const hasPerformance = isPublished && !publishedPage;
   const hasEstimate = !isPublished && hasEngagementEstimate(post.platform);
 
   const whenDock = (
@@ -227,16 +226,9 @@ export default function PostDetailSidebar({
   );
 
   const engagementContent = hasPerformance ? (
-    <dl className="flex flex-wrap gap-x-5 gap-y-2 py-4">
-      {analyticsStats.map((stat) => (
-        <div key={stat.label} className="flex items-baseline gap-1.5">
-          <dd className="text-sm font-semibold tabular-nums text-foreground">
-            {stat.value}
-          </dd>
-          <dt className="text-xs text-muted-foreground">{stat.label}</dt>
-        </div>
-      ))}
-    </dl>
+    <div className="py-4">
+      <PublishedPostPerformance postId={post.id} />
+    </div>
   ) : (
     <div className="py-4">
       <EngagementPreview post={post} />

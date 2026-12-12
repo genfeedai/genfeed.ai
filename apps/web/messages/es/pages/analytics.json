@@ -632,5 +632,26 @@
   },
   "surface": {
     "visibleAnalyticsQuery": "Consulta de analíticas visible"
+  },
+  "reporting": {
+    "network": "Red",
+    "account": "Cuenta",
+    "allNetworks": "Todas las redes",
+    "allAccounts": "Todas las cuentas",
+    "accountUnavailable": "La cuenta seleccionada no está disponible",
+    "accountDetail": "Detalles y evaluación de la cuenta",
+    "accountChoicesError": "No se pudieron cargar las cuentas. Los filtros actuales siguen activos.",
+    "coverage": "{reporting} de {eligible} destinos informan aumentos de visualizaciones. {deliveries} nuevas publicaciones por destino en el período. Impresiones: {impressions}.",
+    "context": "Aumentos medidos en las fechas seleccionadas (UTC). Incluye publicaciones anteriores. Se excluyen las mediciones ausentes y se conserva el cero observado.",
+    "postsPublished": "Publicaciones realizadas",
+    "measuredViews": "Visualizaciones medidas",
+    "measuredEngagement": "Interacciones medidas",
+    "engagementRatio": "Interacciones / visualizaciones medidas",
+    "unavailable": "No disponible",
+    "postPeriod": "Aumentos medidos en las fechas seleccionadas (UTC).",
+    "impressions": "Impresiones: {count}.",
+    "lastObservation": "Última observación: {date}.",
+    "filters": "Filtros de informes",
+    "scope": "{startDate} – {endDate} · UTC · {network} · {account}"
   }
 }

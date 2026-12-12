@@ -15,6 +15,7 @@ import type {
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { formatCompactNumberIntl } from '@helpers/formatting/format/format.helper';
+import { getDateRangeWithDefaults } from '@helpers/utils/date-range.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import type { TableColumn } from '@props/ui/display/table.props';
@@ -30,23 +31,35 @@ import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import AnalyticsAccountXGrowth from '@/features/analytics/accounts/analytics-account-x-growth';
 import { useAccountAnalyticsDetail } from '@/features/analytics/accounts/use-account-analytics-detail';
+import { buildAnalyticsPerformanceQuery } from '@/features/analytics/reporting-selection';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
 
 export default function AnalyticsAccountDetail() {
   const translateText = useTranslations('pages.analytics.accounts');
+  const reporting = useTranslations('pages.analytics.reporting');
 
   const translate = useTranslations('pages.analytics.accounts');
   const router = useRouter();
   const { activeHref, href } = useOrgUrl();
   const params = useRouteParams<{ id: string }>();
   const credentialId = params.id ?? '';
-  const { triggerRefresh } = useAnalyticsContext();
+  const { triggerRefresh, dateRange, filters } = useAnalyticsContext();
+  const { startDate, endDate } = getDateRangeWithDefaults(
+    dateRange.startDate ?? undefined,
+    dateRange.endDate ?? undefined,
+  );
   const [selectedPostId, setSelectedPostId] = useSelectedIdParam();
   const detailQuery = useAccountAnalyticsDetail(credentialId);
   const detail: IAccountAnalyticsDetail | null = detailQuery.data ?? null;
+  const performanceQuery = buildAnalyticsPerformanceQuery({
+    startDate,
+    endDate,
+    credentialId,
+    platform: detail?.identity.platform ?? filters?.platform,
+  });
   const error = detailQuery.isError && !detail ? translate('loadError') : null;
   const isLoading = !detail && !error;
 
@@ -60,7 +73,9 @@ export default function AnalyticsAccountDetail() {
         render: (row) => (
           <Link
             className="hover:underline"
-            href={href(getPublishingPostHref(row.postId))}
+            href={href(
+              `${getPublishingPostHref(row.postId)}?${performanceQuery}`,
+            )}
           >
             {row.title || row.postId}
           </Link>
@@ -73,7 +88,10 @@ export default function AnalyticsAccountDetail() {
             {translateText('views')}
           </AnalyticsMetricLabel>
         ),
-        render: (row) => formatCompactNumberIntl(row.views),
+        render: (row) =>
+          row.viewsAvailability === 'unavailable'
+            ? reporting('unavailable')
+            : formatCompactNumberIntl(row.views),
       },
       {
         key: 'likes',
@@ -85,7 +103,7 @@ export default function AnalyticsAccountDetail() {
         render: (row) => formatCompactNumberIntl(row.likes),
       },
     ],
-    [href, translateText],
+    [href, translateText, performanceQuery, reporting],
   );
 
   if (error) {
@@ -142,6 +160,9 @@ export default function AnalyticsAccountDetail() {
           size="lg"
         />
       ) : null}
+      <p className="mb-4 text-sm text-muted-foreground">
+        {reporting('context')}
+      </p>
       <div className="grid gap-4 md:grid-cols-3">
         {(detail?.metrics ?? []).map((metric) => (
           <Card key={metric.metric}>
@@ -153,7 +174,7 @@ export default function AnalyticsAccountDetail() {
             <p className="text-2xl">
               {metric.availability === 'observed' && metric.change !== null
                 ? formatCompactNumberIntl(metric.change)
-                : 'Unavailable'}
+                : reporting('unavailable')}
             </p>
           </Card>
         ))}
@@ -188,7 +209,7 @@ export default function AnalyticsAccountDetail() {
                   <span>
                     {views?.availability === 'observed' && views.change !== null
                       ? formatCompactNumberIntl(views.change)
-                      : 'Unavailable'}
+                      : reporting('unavailable')}
                   </span>
                 </li>
               );

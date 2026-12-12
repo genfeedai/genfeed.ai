@@ -34,8 +34,8 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
-import AnalyticsTopAccounts from '@/features/analytics/accounts/analytics-top-accounts';
 import AnalyticsBrandSummary from '@/features/analytics/brands-list/analytics-brand-summary';
+import AnalyticsReportingFilters from '@/features/analytics/components/AnalyticsReportingFilters';
 import { useAnalytics } from '@/hooks/data/analytics/use-analytics/use-analytics';
 
 const BrandPerformanceChart = dynamic(
@@ -75,11 +75,14 @@ interface OrganizationMetricCard {
 function OrganizationMetricStrip({
   analytics,
   isLoading,
+  isFiltered = false,
 }: {
+  isFiltered?: boolean;
   analytics: ReturnType<typeof useAnalytics>['analytics'];
   isLoading: boolean;
 }) {
   const translate = useTranslations('pages.analytics.organizationOverview');
+  const reporting = useTranslations('pages.analytics.reporting');
 
   const router = useRouter();
 
@@ -90,14 +93,18 @@ function OrganizationMetricStrip({
     },
     {
       analyticsMetric: 'posts',
-      label: translate('totalPosts'),
+      label: isFiltered ? reporting('postsPublished') : translate('totalPosts'),
       value: formatCompactNumberIntl(analytics?.totalPosts),
     },
     {
       analyticsMetric: 'views',
-      label: translate('totalViews'),
+      label: isFiltered ? reporting('measuredViews') : translate('totalViews'),
       trend: analytics?.viewsGrowth ?? undefined,
-      value: formatCompactNumberIntl(analytics?.totalViews),
+      value:
+        analytics?.viewDestinations === 0 &&
+        (analytics?.eligibleDestinations ?? 0) > 0
+          ? reporting('unavailable')
+          : formatCompactNumberIntl(analytics?.totalViews),
     },
     {
       label: translate('totalMembers'),
@@ -108,6 +115,7 @@ function OrganizationMetricStrip({
   // Once loaded, an org with no brands/posts/views/members has nothing to chart.
   // Show a real "create your first brand" next step instead of a strip of 0s.
   const hasNoData =
+    !isFiltered &&
     !isLoading &&
     !analytics?.totalBrands &&
     !analytics?.totalPosts &&
@@ -133,16 +141,18 @@ function OrganizationMetricStrip({
   return (
     <section aria-label={translate('organizationMetrics')}>
       <DashboardGrid>
-        {metrics.map((metric) => (
-          <MetricCard
-            key={metric.label}
-            analyticsMetric={metric.analyticsMetric}
-            isLoading={isLoading}
-            label={metric.label}
-            trend={metric.trend}
-            value={metric.value}
-          />
-        ))}
+        {metrics
+          .filter((metric) => !isFiltered || metric.analyticsMetric)
+          .map((metric) => (
+            <MetricCard
+              key={metric.label}
+              analyticsMetric={metric.analyticsMetric}
+              isLoading={isLoading}
+              label={metric.label}
+              trend={metric.trend}
+              value={metric.value}
+            />
+          ))}
       </DashboardGrid>
     </section>
   );
@@ -164,7 +174,10 @@ export default function AnalyticsOrganizationOverview({
   // lands puts `organizationId=` on the wire and the query DTO rejects it.
   const isFetchReady =
     Boolean(organizationIdProp) || isCollectionFetchReady(scope);
-  const { dateRange, brandId } = useAnalyticsContext();
+  const { dateRange, brandId, filters } = useAnalyticsContext();
+  const hasReportingSelection = Boolean(
+    filters?.platform || filters?.credentialId,
+  );
   const { startDate, endDate } = getDateRangeWithDefaults(
     dateRange?.startDate ?? undefined,
     dateRange?.endDate ?? undefined,
@@ -174,6 +187,8 @@ export default function AnalyticsOrganizationOverview({
   // admin opening someone else's organization saw their own numbers.
   const { analytics, isLoading } = useAnalytics({
     autoLoad: true,
+    platform: filters?.platform,
+    credentialId: filters?.credentialId,
     endDate,
     scope: PageScope.ORGANIZATION,
     scopeId: organizationId,
@@ -182,7 +197,8 @@ export default function AnalyticsOrganizationOverview({
 
   const hasDateRange = Boolean(dateRange.startDate && dateRange.endDate);
   const brandsQuery = useAuthedQuery({
-    enabled: isSignedIn && isFetchReady && hasDateRange,
+    enabled:
+      isSignedIn && isFetchReady && hasDateRange && !hasReportingSelection,
     queryFn: async (service) => {
       try {
         const response = await service.getBrandsWithStats({
@@ -214,7 +230,11 @@ export default function AnalyticsOrganizationOverview({
   const loadingBrands = brandsQuery.data === undefined && !brandsQuery.isError;
 
   const platformQuery = useAuthedQuery({
-    enabled: isSignedIn && isFetchReady && Boolean(organizationId),
+    enabled:
+      isSignedIn &&
+      isFetchReady &&
+      Boolean(organizationId) &&
+      !hasReportingSelection,
     queryFn: async (service) => {
       try {
         const platforms = await service.findOrganizationAnalyticsPlatforms(
@@ -277,10 +297,22 @@ export default function AnalyticsOrganizationOverview({
     return '';
   }
 
+  if (hasReportingSelection)
+    return (
+      <div className="space-y-6">
+        {!organizationIdProp ? <AnalyticsReportingFilters /> : null}
+        <OrganizationMetricStrip
+          analytics={analytics}
+          isLoading={isLoading}
+          isFiltered
+        />
+      </div>
+    );
+
   return (
     <div className="space-y-6">
+      {!organizationIdProp ? <AnalyticsReportingFilters /> : null}
       <OrganizationMetricStrip analytics={analytics} isLoading={isLoading} />
-      <AnalyticsTopAccounts organizationId={organizationId} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <BrandPerformanceChart

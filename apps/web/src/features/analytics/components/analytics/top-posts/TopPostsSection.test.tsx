@@ -80,4 +80,29 @@ describe('TopPostsSection', () => {
     expect(screen.getByText('#1')).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
+  it('links destination cards to the scoped publishing post page with reporting selection', () => {
+    render(
+      <TopPostsSection
+        basePath="/acme/moonrise/publishing/posts"
+        performanceQuery="startDate=2026-01-02&endDate=2026-01-04&platform=twitter&credentialId=caccount000000000000000001"
+        posts={[
+          {
+            postId: 'post-1',
+            credentialId: 'one',
+            platform: 'twitter',
+            label: 'Selected destination',
+            totalViews: 1,
+            totalLikes: 0,
+            totalComments: 0,
+          },
+        ]}
+      />,
+    );
+    expect(
+      screen.getByRole('link', { name: /Selected destination/ }),
+    ).toHaveAttribute(
+      'href',
+      '/acme/moonrise/publishing/posts/post-1?startDate=2026-01-02&endDate=2026-01-04&platform=twitter&credentialId=caccount000000000000000001',
+    );
+  });
 });

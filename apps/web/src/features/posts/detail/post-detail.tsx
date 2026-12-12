@@ -873,6 +873,7 @@ export default function PostDetail({
               <div className="flex min-w-0 flex-1 flex-col">
                 {isStandalonePage && isPublished ? (
                   <PostDetailPublished
+                    postId={post.id}
                     comments={
                       publishedComments.length > 0 ? (
                         <PostDetailComments
@@ -891,7 +892,6 @@ export default function PostDetail({
                     }
                     isTikTokInboxDelivered={isTikTokInboxDelivered(post)}
                     post={threadPreview}
-                    stats={analyticsStats}
                   />
                 ) : (
                   <PostDetailContent

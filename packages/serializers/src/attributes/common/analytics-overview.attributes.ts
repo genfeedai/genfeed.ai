@@ -8,4 +8,10 @@ export const analyticsOverviewAttributes = createEntityAttributes([
   'organizationCount',
   'brandCount',
   'growth',
+  'totalImpressions',
+  'coveredDestinations',
+  'eligibleDestinations',
+  'viewDestinations',
+  'publishedDestinations',
+  'measurementTimezone',
 ]);

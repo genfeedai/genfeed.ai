@@ -331,6 +331,8 @@ describe('frozen top-content cache identity', () => {
         'brand',
         'twitter',
         'extension',
+        '',
+        '',
       ]),
     );
     expect(
@@ -341,6 +343,8 @@ describe('frozen top-content cache identity', () => {
         'default',
         'views',
         '10',
+        '',
+        '',
         '',
         '',
         '',
@@ -360,6 +364,8 @@ describe('frozen top-content cache identity', () => {
         '',
         '',
         '',
+        '',
+        '',
       ]),
     );
   });
@@ -371,6 +377,8 @@ describe('frozen top-content cache identity', () => {
     'brandId',
     'platform',
     'source',
+    'credentialId',
+    'postId',
   ])('isolates %s while preserving the other ordered dimensions', (key) => {
     expect(
       buildTopContentAnalyticsCacheKey({

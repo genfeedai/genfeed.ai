@@ -225,12 +225,13 @@ function AnalyticsWorkSurfaceBridge({
   );
   useAnalyticsWorkspaceSurfaceAdapter(adapter);
 
-  // The export endpoint has no source scope: with the Extension filter on it
+  // The export endpoint has no source or account scope: with either filter on it
   // would export posts the page is not showing.
   const isExportAvailable =
     queryReference?.provenance.source === 'genfeed-analytics-api' &&
     restoredState.descriptor.exportKind === 'published-posts' &&
-    queryReference.filters.source === undefined;
+    queryReference.filters.source === undefined &&
+    queryReference.filters.credentialId === undefined;
   const scopedExport = useMemo(
     () => (isExportAvailable ? handleOpenExport : null),
     [handleOpenExport, isExportAvailable],

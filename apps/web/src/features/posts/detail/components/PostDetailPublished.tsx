@@ -1,12 +1,11 @@
 'use client';
 
-import type { AnalyticsStat } from '@genfeedai/contracts/interfaces/analytics/analytics-ui.interface';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import PostDetailAnalytics from '@/features/posts/detail/components/PostDetailAnalytics';
+import PublishedPostPerformance from './PublishedPostPerformance';
 
 export interface PostDetailPublishedProps {
-  stats: AnalyticsStat[];
+  postId: string;
   /** The post as it went out. */
   post: ReactNode;
   /** The post's comments, nested under it. */
@@ -21,7 +20,7 @@ export interface PostDetailPublishedProps {
  * details, profile visibility and network edit live in the sidebar.
  */
 export default function PostDetailPublished({
-  stats,
+  postId,
   post,
   comments,
   isTikTokInboxDelivered = false,
@@ -30,13 +29,8 @@ export default function PostDetailPublished({
 
   return (
     <div className="space-y-6" data-testid="post-detail-published">
-      {stats.length > 0 ? (
-        <section aria-label={translate('performance')} className="space-y-3">
-          <h2 className="text-sm font-medium text-muted-foreground">
-            {translate('performance')}
-          </h2>
-          <PostDetailAnalytics showEmptyState={false} stats={stats} />
-        </section>
+      {!isTikTokInboxDelivered ? (
+        <PublishedPostPerformance postId={postId} />
       ) : null}
       <section
         aria-label={translate(
