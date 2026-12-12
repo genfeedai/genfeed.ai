@@ -44,7 +44,7 @@ test.describe('Topbar Apps menu', () => {
     const dashboardPage = new DashboardPage(authenticatedPage);
 
     await dashboardPage.goto();
-    await expect(dashboardPage.statsSection).toBeVisible();
+    await expect(dashboardPage.attentionSection).toBeVisible();
 
     await authenticatedPage.getByTestId('topbar-apps-menu').click();
     const menu = authenticatedPage.getByTestId('apps-menu');

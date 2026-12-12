@@ -28,12 +28,12 @@ describe('PUBLISHING_MENU_ITEMS', () => {
     },
   );
 
-  it('Discovery opens on Feed, not Overview, because it is one feed of outside signals', () => {
+  it('Discovery opens on personalized research', () => {
     expect(
       DISCOVERY_MENU_ITEMS.find(
         (item) => item.href === APP_ROUTES.DISCOVERY.FEED,
       ),
-    ).toEqual(expect.objectContaining({ label: 'Feed' }));
+    ).toEqual(expect.objectContaining({ label: 'For you' }));
   });
 
   it('is non-empty', () => {

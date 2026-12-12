@@ -18,21 +18,22 @@ export function DiscoveryReadinessCards({
 }: {
   summary: TrendsSummary;
 }) {
+  const translate = useTranslations('common.trends.desk.readiness');
   return (
     <MetricCardGrid className="mb-5" columns={3}>
       <MetricCard
-        label="Source coverage"
+        label={translate('coverage')}
         value={summary.connectedPlatforms.length}
         size="sm"
       />
       <MetricCard
-        label="Locked sources"
+        label={translate('locked')}
         value={summary.lockedPlatforms.length}
         size="sm"
       />
       <MetricCard
-        label="Feed state"
-        value={summary.totalItems ? 'Ready' : 'Waiting'}
+        label={translate('state')}
+        value={summary.totalItems ? translate('ready') : translate('waiting')}
         size="sm"
       />
     </MetricCardGrid>
@@ -51,6 +52,7 @@ export function DeskEmptyState({
   onRefresh,
   publishingHref,
   sourceHealthHref,
+  hasSources = false,
 }: {
   onFollowCreators: () => void;
   hasSearch: boolean;
@@ -59,6 +61,7 @@ export function DeskEmptyState({
   onRefresh: () => void;
   publishingHref: string;
   sourceHealthHref: string;
+  hasSources?: boolean;
 }) {
   const translateDesk = useTranslations('common.trends.desk');
 
@@ -67,9 +70,10 @@ export function DeskEmptyState({
       <EmptyState
         surface="card"
         icon={TrendingUp}
-        title="No matching signals"
+        title={translateDesk('emptyState.filteredTitle')}
+        description={translateDesk('emptyState.filteredDescription')}
         action={{
-          label: 'Clear search',
+          label: translateDesk('emptyState.clearFilters'),
           onClick: onClearSearch,
         }}
       />
@@ -106,7 +110,7 @@ export function DeskEmptyState({
           </Button>
           <Button
             isLoading={isRefreshing}
-            label="Refresh"
+            label={translateDesk('refresh')}
             onClick={onRefresh}
             size={ButtonSize.SM}
             variant={ButtonVariant.GHOST}
@@ -114,7 +118,16 @@ export function DeskEmptyState({
         </div>
       }
       icon={TrendingUp}
-      title="No saved posts yet"
+      title={
+        hasSources
+          ? translateDesk('emptyState.collectedTitle')
+          : translateDesk('emptyState.setupTitle')
+      }
+      description={
+        hasSources
+          ? translateDesk('emptyState.collectedDescription')
+          : translateDesk('emptyState.setupDescription')
+      }
     />
   );
 }

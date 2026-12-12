@@ -367,13 +367,13 @@ function SignalDesk() {
     [translateDesk],
   );
 
-  const hasDeskItems = !isLoading && !currentError && items.length > 0;
+  const hasDeskItems = !isLoading && items.length > 0;
 
   return (
     <>
       <Container
         icon={TrendingUp}
-        label={translateDesk('title')}
+        label={translateDesk('forYou')}
         leading={
           <>
             <SearchField
@@ -441,8 +441,37 @@ function SignalDesk() {
           />
         }
       >
+        <p className="mb-4 text-sm text-muted-foreground">
+          {translateDesk('overviewDescription')}{' '}
+          <a
+            className="underline"
+            href={href(`${APP_ROUTES.DISCOVERY.TRENDS}?relevance=market`)}
+          >
+            {translateDesk('browseMarket')}
+          </a>
+          {' · '}
+          <a className="underline" href={href(APP_ROUTES.SETTINGS.PROFILE)}>
+            {translateDesk('editContext')}
+          </a>
+        </p>
         <ResearchScanLimitAlert status={trendsScanStatus} />
 
+        {sources.some((source) => source.lastSyncStatus === 'failed') ? (
+          <Alert variant="destructive">
+            <AlertTitle>{translateDesk('sourceFailureTitle')}</AlertTitle>
+            <AlertDescription>
+              {translateDesk('sourceFailureDescription', {
+                sources: sources
+                  .filter((source) => source.lastSyncStatus === 'failed')
+                  .map(
+                    (source) =>
+                      source.handle || source.displayName || source.platform,
+                  )
+                  .join(', '),
+              })}
+            </AlertDescription>
+          </Alert>
+        ) : null}
         {currentError && !isLoading ? (
           <Alert variant="destructive">
             <AlertTitle>{translateDesk('errors.loadTitle')}</AlertTitle>
@@ -481,10 +510,16 @@ function SignalDesk() {
           <>
             <DiscoveryReadinessCards summary={summary} />
             <DeskEmptyState
+              hasSources={sources.length > 0 || summary.totalTrends > 0}
               onFollowCreators={() => setIsFollowOpen(true)}
               hasSearch={false}
               isRefreshing={isRefreshing}
-              onClearSearch={() => setSearch('')}
+              onClearSearch={() => {
+                setSearch('');
+                handleClearPlatforms();
+                handleSourceChange('all');
+                handleContentTypeChange('all');
+              }}
               onRefresh={handleRefresh}
               publishingHref={publishingHref}
               sourceHealthHref={sourceHealthHref}
@@ -495,10 +530,16 @@ function SignalDesk() {
         {hasDeskItems ? (
           filteredBySearch.length === 0 ? (
             <DeskEmptyState
+              hasSources={sources.length > 0 || summary.totalTrends > 0}
               onFollowCreators={() => setIsFollowOpen(true)}
-              hasSearch={Boolean(search.trim())}
+              hasSearch
               isRefreshing={isRefreshing}
-              onClearSearch={() => setSearch('')}
+              onClearSearch={() => {
+                setSearch('');
+                handleClearPlatforms();
+                handleSourceChange('all');
+                handleContentTypeChange('all');
+              }}
               onRefresh={handleRefresh}
               publishingHref={publishingHref}
               sourceHealthHref={sourceHealthHref}
