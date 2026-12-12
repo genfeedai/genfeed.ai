@@ -20,21 +20,21 @@ export function readSelectedIdParam(param = SELECTED_ID_PARAM): string | null {
   return id && id.length > 0 ? id : null;
 }
 
-export function writeSelectedIdParam(
-  id: string | null,
-  param = SELECTED_ID_PARAM,
+/**
+ * Rewrites the address's search params in place: no navigation, no server
+ * round trip, no scroll. The Next.js router still sees the new params.
+ */
+export function replaceSearchParams(
+  update: (params: URLSearchParams) => void,
 ): void {
   if (typeof window === 'undefined') {
     return;
   }
   const url = new URL(window.location.href);
-  if ((url.searchParams.get(param) ?? null) === id) {
+  const before = url.search;
+  update(url.searchParams);
+  if (url.search === before) {
     return;
-  }
-  if (id === null) {
-    url.searchParams.delete(param);
-  } else {
-    url.searchParams.set(param, id);
   }
   window.history.replaceState(
     window.history.state,
@@ -44,6 +44,19 @@ export function writeSelectedIdParam(
   for (const listener of listeners) {
     listener();
   }
+}
+
+export function writeSelectedIdParam(
+  id: string | null,
+  param = SELECTED_ID_PARAM,
+): void {
+  replaceSearchParams((params) => {
+    if (id === null) {
+      params.delete(param);
+    } else {
+      params.set(param, id);
+    }
+  });
 }
 
 function subscribe(listener: () => void): () => void {

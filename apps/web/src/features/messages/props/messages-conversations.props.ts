@@ -7,11 +7,11 @@ import type { SocialMessagesService } from '@genfeedai/services/social/messages.
 
 export interface UseMessagesConversationsParams {
   readonly getMessagesService: () => Promise<SocialMessagesService>;
-  readonly onClearSelectedConversationParam: () => void;
-  /** Called after the inbox's read state may have changed (thread read, realtime refresh). */
   readonly onSyncResult?: (event: SocialInboxSyncRealtimeEvent) => void;
+  /** Called after the inbox's read state may have changed (thread read, realtime refresh). */
   readonly onUnreadStateChange?: () => void;
   readonly query: SocialInboxQuery;
+  /** The conversation the address names; it changes on Back or an in-app link. */
   readonly requestedConversationId: string | null;
   readonly scopedOrganizationId?: string;
 }

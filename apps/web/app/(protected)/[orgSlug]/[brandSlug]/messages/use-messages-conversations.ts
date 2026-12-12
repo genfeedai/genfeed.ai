@@ -1,6 +1,10 @@
-import type { IPaginatedResponse } from '@genfeedai/contracts/interfaces';
+import { MESSAGES_CONVERSATION_QUERY_PARAM } from '@genfeedai/contracts/constants';
 import type { SocialConversationModel } from '@genfeedai/models/social/social-conversation.model';
 import type { SocialMessageModel } from '@genfeedai/models/social/social-message.model';
+import {
+  readSelectedIdParam,
+  writeSelectedIdParam,
+} from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import {
   startTransition,
@@ -26,17 +30,27 @@ export type { UseMessagesConversationsParams } from '@/features/messages/props/m
 
 export function useMessagesConversations({
   getMessagesService,
-  onClearSelectedConversationParam,
   onSyncResult,
   onUnreadStateChange,
   query,
   requestedConversationId,
   scopedOrganizationId,
 }: UseMessagesConversationsParams) {
-  const [conversations, setConversations] = useState<SocialConversationModel[]>(
-    [],
+  const [listedConversations, setListedConversations] = useState<
+    SocialConversationModel[]
+  >([]);
+  // The open conversation when the current inbox page does not list it: a
+  // deep link, or a conversation a filter change no longer matches.
+  const [pinnedConversation, setPinnedConversation] =
+    useState<SocialConversationModel | null>(null);
+  // Selection is local state, so a switch renders at once; the address only
+  // mirrors it.
+  const [selectedId, setSelectedId] = useState<string | null>(
+    requestedConversationId,
   );
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [observedRequestedId, setObservedRequestedId] = useState(
+    requestedConversationId,
+  );
   const [conversationPagination, setConversationPagination] =
     useState<MessagesPaginationState>(EMPTY_MESSAGES_PAGINATION);
   const [messages, setMessages] = useState<SocialMessageModel[]>([]);
@@ -48,11 +62,51 @@ export function useMessagesConversations({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [acknowledgeableCursor, setAcknowledgeableCursor] =
     useState<MessagesAcknowledgeableCursor | null>(null);
-  // Read when a transcript request starts: the conversation snapshot taken
-  // before that request bounds what the transcript is guaranteed to show.
+
+  // A changed address is navigation the page did not make (Back, a
+  // notification link) unless it is the echo of a selection already shown.
+  // During rapid switching an older echo can land after a newer selection, so
+  // an id is followed only while the live address still names it.
+  if (requestedConversationId !== observedRequestedId) {
+    setObservedRequestedId(requestedConversationId);
+    if (
+      requestedConversationId &&
+      requestedConversationId !== selectedId &&
+      isLiveConversationParam(requestedConversationId)
+    ) {
+      setSelectedId(requestedConversationId);
+    }
+  }
+
+  const conversations = useMemo(
+    () =>
+      pinnedConversation &&
+      !listedConversations.some(
+        (conversation) => conversation.id === pinnedConversation.id,
+      )
+        ? [pinnedConversation, ...listedConversations]
+        : listedConversations,
+    [listedConversations, pinnedConversation],
+  );
+
+  // Read by async work when it starts or settles: the conversation snapshot
+  // taken before a transcript request bounds what the transcript is
+  // guaranteed to show, and a result for an older selection or query is
+  // dropped.
   const conversationsRef = useRef(conversations);
   conversationsRef.current = conversations;
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
+  const queryRef = useRef(query);
+  queryRef.current = query;
 
+  const selectConversation = useCallback((conversationId: string | null) => {
+    setSelectedId(conversationId);
+    writeSelectedIdParam(conversationId, MESSAGES_CONVERSATION_QUERY_PARAM);
+  }, []);
+
+  // The inbox list depends on the query alone: switching conversations never
+  // refetches it. Rows stay on screen while a reload is in flight.
   const loadConversations = useCallback(
     async (signal?: AbortSignal) => {
       setIsLoadingConversations(true);
@@ -66,56 +120,23 @@ export function useMessagesConversations({
         }
 
         const { items, ...pagination } = result;
-        let nextConversations = items;
+        const openId = selectedIdRef.current;
+        const openConversation = conversationsRef.current.find(
+          (conversation) => conversation.id === openId,
+        );
 
-        if (
-          requestedConversationId &&
-          !items.some(
-            (conversation) => conversation.id === requestedConversationId,
-          )
-        ) {
-          try {
-            const requestedConversation = await service.getConversation(
-              requestedConversationId,
-              signal,
-            );
-            nextConversations = [requestedConversation, ...items];
-          } catch (selectionError: unknown) {
-            if (isAbortLike(selectionError)) {
-              return;
-            }
-
-            onClearSelectedConversationParam();
-          }
-        }
-
-        if (signal?.aborted) {
-          return;
-        }
-
-        setConversations(nextConversations);
+        setListedConversations(items);
         setConversationPagination(pagination);
-        setSelectedId((current) => {
+        setPinnedConversation((pinned) => {
           if (
-            requestedConversationId &&
-            nextConversations.some(
-              (conversation) => conversation.id === requestedConversationId,
-            )
+            !openId ||
+            items.some((conversation) => conversation.id === openId)
           ) {
-            return requestedConversationId;
+            return null;
           }
-
-          if (
-            current &&
-            nextConversations.some(
-              (conversation) => conversation.id === current,
-            )
-          ) {
-            return current;
-          }
-
-          return nextConversations[0]?.id ?? null;
+          return pinned?.id === openId ? pinned : (openConversation ?? null);
         });
+        setSelectedId((current) => current ?? items[0]?.id ?? null);
       } catch (err: unknown) {
         if (!isAbortLike(err)) {
           setLoadError(getMessagesErrorMessage(err));
@@ -126,12 +147,7 @@ export function useMessagesConversations({
         }
       }
     },
-    [
-      getMessagesService,
-      onClearSelectedConversationParam,
-      query,
-      requestedConversationId,
-    ],
+    [getMessagesService, query],
   );
 
   // use-effect-audit: ignore abortable work
@@ -154,38 +170,65 @@ export function useMessagesConversations({
     }
 
     const controller = new AbortController();
+    const { signal } = controller;
     setIsLoadingMessages(true);
     setLoadError(null);
-    const sequenceBeforeTranscript = readInboundSequence(
-      conversationsRef.current,
-      selectedId,
+    const knownConversation = conversationsRef.current.find(
+      (conversation) => conversation.id === selectedId,
     );
 
-    getMessagesService()
-      .then((service) =>
-        service.listMessagesPage(
-          selectedId,
-          { limit: 50, page: messagePage },
-          controller.signal,
-        ),
-      )
-      .then((result: IPaginatedResponse<SocialMessageModel>) => {
-        if (!controller.signal.aborted) {
-          const { items: nextMessages, ...pagination } = result;
-          setMessages(nextMessages);
-          setMessagePagination(pagination);
-          setAcknowledgeableCursor(
-            toAcknowledgeableCursor(selectedId, sequenceBeforeTranscript),
+    const loadThread = async () => {
+      const service = await getMessagesService();
+      let sequenceBeforeTranscript = knownConversation?.inboundSequence;
+
+      if (!knownConversation) {
+        let conversation: SocialConversationModel;
+        try {
+          conversation = await service.getConversation(selectedId, signal);
+        } catch (lookupError: unknown) {
+          if (signal.aborted || isAbortLike(lookupError)) {
+            return;
+          }
+          // The address named a conversation this inbox cannot open.
+          writeSelectedIdParam(null, MESSAGES_CONVERSATION_QUERY_PARAM);
+          setSelectedId((current) =>
+            current === selectedId
+              ? (conversationsRef.current[0]?.id ?? null)
+              : current,
           );
+          return;
         }
-      })
+        if (signal.aborted) {
+          return;
+        }
+        setPinnedConversation(conversation);
+        sequenceBeforeTranscript = conversation.inboundSequence;
+      }
+
+      const result = await service.listMessagesPage(
+        selectedId,
+        { limit: 50, page: messagePage },
+        signal,
+      );
+      if (signal.aborted) {
+        return;
+      }
+      const { items: nextMessages, ...pagination } = result;
+      setMessages(nextMessages);
+      setMessagePagination(pagination);
+      setAcknowledgeableCursor(
+        toAcknowledgeableCursor(selectedId, sequenceBeforeTranscript),
+      );
+    };
+
+    loadThread()
       .catch((err: unknown) => {
         if (!isAbortLike(err)) {
           setLoadError(getMessagesErrorMessage(err));
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) {
+        if (!signal.aborted) {
           setIsLoadingMessages(false);
         }
       });
@@ -210,19 +253,33 @@ export function useMessagesConversations({
           })
         : Promise.resolve(null),
     ]);
+    // A switch or a filter change while this ran makes the result stale.
+    if (selectedIdRef.current !== selectedId || queryRef.current !== query) {
+      return;
+    }
     const { items: nextConversations, ...nextConversationPagination } =
       conversationResult;
-    const refreshedConversations = selectedConversationResult
-      ? [
-          selectedConversationResult,
-          ...nextConversations.filter(
-            (conversation) => conversation.id !== selectedConversationResult.id,
-          ),
-        ]
-      : nextConversations;
 
     startTransition(() => {
-      setConversations(refreshedConversations);
+      // The fresh conversation replaces its row in place, so the list keeps
+      // the server's order.
+      setListedConversations(
+        selectedConversationResult
+          ? nextConversations.map((conversation) =>
+              conversation.id === selectedConversationResult.id
+                ? selectedConversationResult
+                : conversation,
+            )
+          : nextConversations,
+      );
+      setPinnedConversation(
+        selectedConversationResult &&
+          !nextConversations.some(
+            (conversation) => conversation.id === selectedConversationResult.id,
+          )
+          ? selectedConversationResult
+          : null,
+      );
       setConversationPagination(nextConversationPagination);
       if (messageResult && selectedId) {
         const { items: nextMessages, ...nextMessagePagination } = messageResult;
@@ -279,12 +336,15 @@ export function useMessagesConversations({
         if (controller.signal.aborted) {
           return;
         }
-        setConversations((current) =>
+        setListedConversations((current) =>
           current.map((conversation) =>
             conversation.id === readConversation.id
               ? readConversation
               : conversation,
           ),
+        );
+        setPinnedConversation((pinned) =>
+          pinned?.id === readConversation.id ? readConversation : pinned,
         );
         onUnreadStateChange?.();
       })
@@ -330,21 +390,23 @@ export function useMessagesConversations({
     messages,
     organizationId,
     refreshSelectedThread,
+    selectConversation,
     selectedConversation,
     selectedId,
     setLoadError,
     setMessagePage,
-    setSelectedId,
   };
 }
 
-function readInboundSequence(
-  conversations: readonly SocialConversationModel[],
-  conversationId: string,
-): number | undefined {
-  return conversations.find(
-    (conversation) => conversation.id === conversationId,
-  )?.inboundSequence;
+/**
+ * Whether the live address still names this conversation. Without a window
+ * (server render) the router's search params are the address.
+ */
+function isLiveConversationParam(conversationId: string): boolean {
+  return (
+    typeof window === 'undefined' ||
+    readSelectedIdParam(MESSAGES_CONVERSATION_QUERY_PARAM) === conversationId
+  );
 }
 
 function toAcknowledgeableCursor(

@@ -459,6 +459,7 @@ describe('SocialMessagesPage', () => {
     mocks.brandContext.isBrandScopeResolved = true;
     mocks.workspaceNavPanel = null;
     mocks.searchParams = new URLSearchParams();
+    window.history.replaceState(null, '', '/acme/demo/messages');
     mocks.markRead.mockImplementation(async (id: string) => {
       const listed = await mocks.listPage.mock.results.at(-1)?.value;
       const current =
@@ -648,10 +649,9 @@ describe('SocialMessagesPage', () => {
     });
     expect(conversationButton).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(conversationButton);
-    expect(mocks.replace).toHaveBeenCalledWith(
-      '/acme/demo/messages?socialConversation=conversation-1',
-      { scroll: false },
-    );
+    // The address follows the selection in place, without a navigation.
+    expect(window.location.search).toBe('?socialConversation=conversation-1');
+    expect(mocks.replace).not.toHaveBeenCalled();
 
     const automationLink = screen.getByRole('link', { name: /Automation/i });
     expect(automationLink).toHaveAttribute(
@@ -800,6 +800,140 @@ describe('SocialMessagesPage', () => {
     await waitFor(() =>
       expect(mocks.refreshInboxIndicators).toHaveBeenCalled(),
     );
+  });
+
+  describe('switching conversations', () => {
+    const second = {
+      ...conversation,
+      id: 'conversation-2',
+      needsReview: false,
+      participantHandle: '@morgan',
+      participantName: 'Morgan',
+      status: 'open',
+      unreadCount: 0,
+    };
+    const openWith = (name: string) =>
+      screen.getByRole('button', {
+        name: `Open social conversation with ${name}`,
+      });
+    // Next.js syncs `useSearchParams` from the address after the page writes
+    // it; a rerender with the new params stands in for that echo.
+    const echoAddress = (
+      rendered: ReturnType<typeof render>,
+      conversationId: string,
+    ) => {
+      mocks.searchParams = new URLSearchParams(
+        `socialConversation=${conversationId}`,
+      );
+      rendered.rerender(<SocialMessagesPage />);
+    };
+
+    beforeEach(() => {
+      mocks.listPage.mockResolvedValue({
+        hasNext: false,
+        hasPrevious: false,
+        items: [conversation, second],
+        page: 1,
+        pageSize: 50,
+        total: 2,
+        totalPages: 1,
+      });
+    });
+
+    it('opens another thread without reloading or blanking the inbox list', async () => {
+      const rendered = render(<SocialMessagesPage />);
+      await screen.findByRole('button', {
+        name: 'Open social conversation with Morgan',
+      });
+      await waitFor(() =>
+        expect(mocks.listMessagesPage).toHaveBeenCalledWith(
+          'conversation-1',
+          { limit: 50, page: 1 },
+          expect.any(AbortSignal),
+        ),
+      );
+
+      fireEvent.click(openWith('Morgan'));
+      expect(openWith('Morgan')).toHaveAttribute('aria-pressed', 'true');
+      expect(window.location.search).toBe('?socialConversation=conversation-2');
+      echoAddress(rendered, 'conversation-2');
+
+      await waitFor(() =>
+        expect(mocks.listMessagesPage).toHaveBeenCalledWith(
+          'conversation-2',
+          { limit: 50, page: 1 },
+          expect.any(AbortSignal),
+        ),
+      );
+      expect(screen.queryByText('Loading messages')).toBeNull();
+      expect(openWith('Taylor')).toBeInTheDocument();
+      expect(mocks.listPage).toHaveBeenCalledTimes(1);
+      expect(mocks.getConversation).not.toHaveBeenCalled();
+      expect(mocks.replace).not.toHaveBeenCalled();
+    });
+
+    it('keeps the newest selection when an older address echo lands late', async () => {
+      const rendered = render(<SocialMessagesPage />);
+      await screen.findByRole('button', {
+        name: 'Open social conversation with Morgan',
+      });
+
+      fireEvent.click(openWith('Morgan'));
+      fireEvent.click(openWith('Taylor'));
+      echoAddress(rendered, 'conversation-2');
+
+      expect(openWith('Taylor')).toHaveAttribute('aria-pressed', 'true');
+      expect(window.location.search).toBe('?socialConversation=conversation-1');
+      echoAddress(rendered, 'conversation-1');
+      expect(openWith('Taylor')).toHaveAttribute('aria-pressed', 'true');
+      expect(mocks.listPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('follows navigation it did not make, fetching an unlisted conversation once', async () => {
+      const linked = {
+        ...second,
+        id: 'conversation-linked',
+        participantName: 'Jordan',
+      };
+      mocks.getConversation.mockResolvedValue(linked);
+      const rendered = render(<SocialMessagesPage />);
+      await screen.findByRole('button', {
+        name: 'Open social conversation with Morgan',
+      });
+
+      window.history.pushState(
+        null,
+        '',
+        '/acme/demo/messages?socialConversation=conversation-2',
+      );
+      echoAddress(rendered, 'conversation-2');
+      expect(openWith('Morgan')).toHaveAttribute('aria-pressed', 'true');
+
+      window.history.pushState(
+        null,
+        '',
+        '/acme/demo/messages?socialConversation=conversation-linked',
+      );
+      echoAddress(rendered, 'conversation-linked');
+      expect(
+        await screen.findByRole('button', {
+          name: 'Open social conversation with Jordan',
+        }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      expect(mocks.getConversation).toHaveBeenCalledTimes(1);
+      expect(mocks.getConversation).toHaveBeenCalledWith(
+        'conversation-linked',
+        expect.any(AbortSignal),
+      );
+      await waitFor(() =>
+        expect(mocks.listMessagesPage).toHaveBeenCalledWith(
+          'conversation-linked',
+          { limit: 50, page: 1 },
+          expect.any(AbortSignal),
+        ),
+      );
+      expect(mocks.listPage).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('never acknowledges a reply that a receipt response reports before the transcript shows it', async () => {
