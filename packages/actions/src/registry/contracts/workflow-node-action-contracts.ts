@@ -18,6 +18,7 @@ import {
   nullableSchema,
   STRING_SCHEMA,
 } from './schema-builders';
+import { STORY_ACTION_CONTRACTS } from './story-action-contracts';
 
 type InputField =
   | 'activeWordColor'
@@ -1492,6 +1493,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         ],
       ),
     },
+    ...STORY_ACTION_CONTRACTS,
     videoStitch: {
       inputSchema: inputSchema([
         'audioCodec',

@@ -54,6 +54,15 @@ const API = 'apps/server/api/src';
 
 export const GENERATION_TYPES: readonly GenerationTypeEntry[] = [
   {
+    id: 'guest-story-film',
+    marker: 'runStructuredCompletion',
+    enumRefs: {},
+    path: 'none',
+    smoke: null,
+    source: `${API}/events/event-film-media.service.ts`,
+    note: 'GAP: A guest story has no organization or brand. Only the pinned story prompt and the buyer’s story answers belong in this order (#12965).',
+  },
+  {
     enumRefs: {},
     id: 'native-media-assessment',
     path: 'exempt',

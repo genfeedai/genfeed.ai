@@ -105,6 +105,7 @@ export class EventOrdersService {
         expiresAt: { gt: new Date() },
         isDeleted: false,
         status: { not: 'pending' },
+        film: null,
         tokenHash: this.links.hashToken(token),
       },
     });
@@ -241,13 +242,14 @@ export class EventOrdersService {
       include: {
         order: {
           include: {
+            film: true,
             images: { orderBy: [{ lookKey: 'asc' }, { position: 'asc' }] },
           },
         },
       },
       where: { stripeSessionId: sessionId },
     });
-    if (!checkout || checkout.order.isDeleted) {
+    if (!checkout || checkout.order.isDeleted || checkout.order.film) {
       throw new NotFoundException('Checkout');
     }
     const { order } = checkout;
@@ -303,6 +305,7 @@ export class EventOrdersService {
         expiresAt: { gt: new Date() },
         isDeleted: false,
         slug: dto.slug,
+        film: null,
         status: { in: ['generating', 'ready'] },
       },
     });

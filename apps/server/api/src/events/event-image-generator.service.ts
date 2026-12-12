@@ -19,6 +19,7 @@ const DOWNLOAD_MAX_BYTES = 25 * 1024 * 1024;
 /** The image models an event look may name, by their model key. */
 const EVENT_IMAGE_MODELS: readonly string[] = [
   MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
+  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
 ];
 
 export interface EventImageRequest {
@@ -27,7 +28,8 @@ export interface EventImageRequest {
   prompt: string;
   /** Prediction to resume instead of starting a new one, after a restart. */
   resumePredictionId?: string | null;
-  sourceUrl: string;
+  sourceUrl?: string;
+  portrait?: boolean;
   /** Called once the provider accepted the job, so a restart can resume it. */
   onSubmitted: (predictionId: string) => Promise<void>;
 }
@@ -71,20 +73,50 @@ export class EventImageGeneratorService {
   async generate(request: EventImageRequest): Promise<EventImageResult> {
     const predictionId =
       request.resumePredictionId ?? (await this.submit(request));
-    const outputUrl = await this.waitForOutput(predictionId);
+    const data = await this.download(predictionId, false);
+    return { data, extension: 'jpg' };
+  }
+
+  async animate(
+    request: Pick<
+      EventImageRequest,
+      'prompt' | 'resumePredictionId' | 'onSubmitted'
+    > & { sourceUrl: string; seconds: number },
+  ): Promise<Buffer> {
+    let id = request.resumePredictionId;
+    if (!id) {
+      id = await this.replicateService.runModel(
+        MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+        {
+          duration: request.seconds,
+          prompt: request.prompt,
+          start_image: request.sourceUrl,
+        },
+        undefined,
+        undefined,
+        undefined,
+        false,
+      );
+      await request.onSubmitted(id);
+    }
+    return this.download(id, true);
+  }
+
+  private async download(predictionId: string, video: boolean) {
+    const outputUrl = await this.waitForOutput(predictionId, video);
     const { data } = await downloadBounded(outputUrl, {
       createError: (reason) =>
         new Error(
           reason === 'failed'
-            ? 'Generated photo download failed'
-            : 'Generated photo is too large',
+            ? 'Generated media download failed'
+            : 'Generated media is too large',
         ),
-      deadlineMs: 60_000,
+      deadlineMs: video ? 180_000 : 60_000,
       destination: { allowedSchemes: ['https:'] },
-      maxBytes: DOWNLOAD_MAX_BYTES,
-      timeoutError: new Error('Generated photo download timed out'),
+      maxBytes: video ? 150 * 1024 * 1024 : DOWNLOAD_MAX_BYTES,
+      timeoutError: new Error('Generated media download timed out'),
     });
-    return { data, extension: 'jpg' };
+    return data;
   }
 
   private async submit(request: EventImageRequest): Promise<string> {
@@ -104,8 +136,8 @@ export class EventImageGeneratorService {
     const predictionId = await this.replicateService.runModel(
       identifier,
       {
-        aspect_ratio: 'match_input_image',
-        image_input: [request.sourceUrl],
+        aspect_ratio: request.portrait ? '9:16' : 'match_input_image',
+        ...(request.sourceUrl ? { image_input: [request.sourceUrl] } : {}),
         output_format: 'jpg',
         prompt,
         // 2K keeps a phone-sized photo sharp for stories and prints.
@@ -120,8 +152,11 @@ export class EventImageGeneratorService {
     return predictionId;
   }
 
-  private async waitForOutput(predictionId: string): Promise<string> {
-    const deadline = Date.now() + POLL_DEADLINE_MS;
+  private async waitForOutput(
+    predictionId: string,
+    video: boolean,
+  ): Promise<string> {
+    const deadline = Date.now() + (video ? 25 * 60_000 : POLL_DEADLINE_MS);
     while (Date.now() < deadline) {
       const prediction = (await this.replicateService.getPrediction(
         predictionId,
@@ -130,23 +165,23 @@ export class EventImageGeneratorService {
       if (prediction.status === 'succeeded') {
         const url = readOutputUrl(prediction.output);
         if (!url) {
-          throw new Error('Replicate returned no image');
+          throw new Error('Replicate returned no media');
         }
         return url;
       }
       if (prediction.status === 'failed' || prediction.status === 'canceled') {
-        this.loggerService.warn('Event image prediction did not succeed', {
+        this.loggerService.warn('Event media prediction did not succeed', {
           predictionId,
           status: prediction.status,
         });
         throw new Error(
           typeof prediction.error === 'string' && prediction.error
             ? prediction.error
-            : `Image generation ${prediction.status}`,
+            : `Media generation ${prediction.status}`,
         );
       }
       await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
     }
-    throw new Error('Image generation timed out');
+    throw new Error('Media generation timed out');
   }
 }

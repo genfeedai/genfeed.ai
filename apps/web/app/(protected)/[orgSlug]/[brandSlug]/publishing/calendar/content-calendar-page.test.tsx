@@ -543,20 +543,19 @@ async function renderLoaded() {
 }
 
 describe('ContentCalendarPage', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   beforeEach(() => {
-    // The queued release is upcoming, while the March example is overdue.
+    // The scheduled release must still be editable when the drag begins.
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-11T12:00:00.000Z'));
+    vi.setSystemTime(new Date('2026-03-13T12:00:00Z'));
     vi.clearAllMocks();
     calendarRenderProps.length = 0;
     findArticlesMock.mockResolvedValue([]);
     findReleasesMock.mockResolvedValue([release()]);
     listSlotsMock.mockResolvedValue([]);
     listCadencesMock.mockResolvedValue([]);
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
   });
 
   it('keeps the calendar available after loading an empty schedule', async () => {

@@ -1,0 +1,9 @@
+{
+  "key": "story-film-style-paper-cut",
+  "label": "Cut-paper theatre",
+  "type": "video",
+  "description": "Layered paper silhouettes with soft shadows.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/story-film-style-paper-cut.webp",
+  "prompt": "Build the illustration from overlapping pieces of hand-cut paper in pine green, burnt orange, cream and ink blue. Show fine fibres along cut edges, tiny pencil expressions and soft shadows between layers. Keep the background simple.",
+  "values": {}
+}

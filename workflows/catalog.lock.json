@@ -82,7 +82,7 @@
     },
     {
       "path": "keyframe-contact-sheet/workflow.json",
-      "sha256": "0af5a4109c3d7e95397922674d2b72889a3bf2faac9c328a60599d8b180a4a64"
+      "sha256": "4c103c83272a48a337d57da6701ba9f8560872475ffbdba96e1d735f7335029b"
     },
     {
       "path": "launch-kit/workflow.json",
@@ -141,6 +141,46 @@
       "sha256": "7580fb8e33ad9f308bb2133a1650160dddef806cbeeca533283b6960f9aa4236"
     },
     {
+      "path": "story-credits-song/workflow.json",
+      "sha256": "50b016cb73d8afef5acb2d1568519801015bc0bddc986f5c80140cb48d369653"
+    },
+    {
+      "path": "story-film-illustration/workflow.json",
+      "sha256": "7804780920655d4067920f174d99b61cb79ff89cf346b60955195a4fe1b36353"
+    },
+    {
+      "path": "story-film-motion/workflow.json",
+      "sha256": "d090556bbe5d853388e19f3fe13427936de0aecef2359992b4859072f20e56d6"
+    },
+    {
+      "path": "story-film-poster/workflow.json",
+      "sha256": "bbbb258c0b1866b3e298bd565e84afb43923888ad8e63f8e5a099d3c6e2c30f2"
+    },
+    {
+      "path": "story-film-render/workflow.json",
+      "sha256": "ada82b29ce69e9f257078f23dedeaf0fa21cc23c44119ba0a400edd8b7d0a693"
+    },
+    {
+      "path": "story-film-scenes/workflow.json",
+      "sha256": "27e969f2566af29f27476a7c26a4157d3496afcde1dde333500b5fb54c844264"
+    },
+    {
+      "path": "story-film-script/workflow.json",
+      "sha256": "c819caa3f66cda23ecc1cc8897b92b73f3d1a7e3a5de3f6ccaacdc1e6ecd04f9"
+    },
+    {
+      "path": "story-film-speech/workflow.json",
+      "sha256": "a53c9320df551aa0825f53ff125e9677ece5162e9acbb8f09b3cea5ab81cf032"
+    },
+    {
+      "path": "story-picture-book/workflow.json",
+      "sha256": "a4f22c0a7a97449fd398ef78d5ed15d20d0cf3fd040eab7508f9733fdc819d2c"
+    },
+    {
+      "path": "story-radio-play/workflow.json",
+      "sha256": "070a170f828f65a586b82937b2810ef4b2ac1e2115ed3d64ac5c0b8b190ff0f9"
+    },
+    {
       "path": "talking-influencer-reel/workflow.json",
       "sha256": "2cb43915d695e29227c4b2df98a5ad8c5163a6fe5fe0ce7281978e4b61695e97"
     },
@@ -182,7 +222,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "03f97bec08463bda291f41f66b572dc5e351a199",
-  "sourceCommittedAt": "2026-12-12T00:23:18.000Z",
+  "sourceCommit": "c782b436d6cec1740ee140271d96c8049d137deb",
+  "sourceCommittedAt": "2026-12-12T10:13:10.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

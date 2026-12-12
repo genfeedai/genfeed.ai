@@ -1,0 +1,19 @@
+{
+  "key": "story-film-scenes-couple",
+  "label": "Couple story arc",
+  "type": "video",
+  "description": "Six story beats to distribute across the selected film length.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/story-film-scenes-couple.webp",
+  "prompt": "Distribute these six beats in order across the full scene count. Allow more space for the turning point in a longer film. Open on a small object from the pair’s present-day routine. Follow it back to the place they met and the first detail that caught their eye. Let their funny memory change the way they see that object. Show how their everyday gesture turns into a tradition. Give the object a new use in a playful glimpse of their wish. Return to the opening view with a dedication in the narrator’s voice.",
+  "values": {
+    "filmType": "couple",
+    "beats": [
+      "Open on a small object from the pair’s present-day routine.",
+      "Follow it back to the place they met and the first detail that caught their eye.",
+      "Let their funny memory change the way they see that object.",
+      "Show how their everyday gesture turns into a tradition.",
+      "Give the object a new use in a playful glimpse of their wish.",
+      "Return to the opening view with a dedication in the narrator’s voice."
+    ]
+  }
+}

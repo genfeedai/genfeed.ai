@@ -8527,6 +8527,7 @@ model EventOrder {
 
   checkouts EventOrderCheckout[]
   images    EventOrderImage[]
+  film      EventFilm?
 
   @@index([email, slug, isDeleted])
   @@index([status, isDeleted])
@@ -8540,6 +8541,9 @@ model EventOrderCheckout {
   orderId         String
   order           EventOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   stripeSessionId String?    @unique
+  filmTier        String?
+  filmAddons      String[]   @default([])
+  paymentIntentId String?    @unique
   lookKeys        String[]   @default([])
   /// Photos in the pack this checkout buys, split across `lookKeys`.
   photos          Int        @default(0)
@@ -11274,4 +11278,62 @@ model BenchmarkVote {
   @@unique([matchId, voterKey], map: "benchmark_votes_match_voter_key")
   @@index([seasonId, createdAt(sort: Asc)], map: "benchmark_votes_season_created_idx")
   @@map("benchmark_votes")
+}
+
+
+/// A private event order has either a film or photo packs. No organization or credits.
+model EventFilm {
+  orderId         String          @id
+  order           EventOrder      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  names           String[]
+  recipient       String
+  filmType        String
+  letter          String?
+  sourceKeys      String[]
+  answers         Json
+  addons          String[]        @default([])
+  checkoutLock    DateTime?
+  catalogCommit   String
+  attempts        Int             @default(0)
+  approvedAt      DateTime?
+  emailPhase      String?
+  tier            String
+  phase           String          @default("poster")
+  regenerations   Int             @default(0)
+  reviewUntil     DateTime?
+  nextRunAt       DateTime?       @default(now())
+  reminderAt      DateTime?
+  reminderCount   Int             @default(0)
+  unsubscribedAt  DateTime?
+  items           EventFilmItem[]
+
+  @@index([nextRunAt])
+  @@index([reminderAt])
+  @@map("event_films")
+}
+
+/// Durable checkpoints for the script, stills, speech, animated clips and export.
+model EventFilmItem {
+  id           String    @id @default(cuid())
+  orderId      String
+  film         EventFilm @relation(fields: [orderId], references: [orderId], onDelete: Cascade)
+  workflowKey  String
+  runId        String
+  nodeId       String
+  kind         String
+  position     Int       @default(0)
+  narration    String?
+  imagePrompt  String?
+  motionPrompt String?
+  durationMs   Int?
+  attempts     Int       @default(0)
+  predictionId String?
+  storageKey   String?
+  costCents    Int       @default(0)
+  failureKind  String?
+  completedAt  DateTime?
+
+  @@unique([orderId, kind, position])
+  @@index([runId])
+  @@map("event_film_items")
 }

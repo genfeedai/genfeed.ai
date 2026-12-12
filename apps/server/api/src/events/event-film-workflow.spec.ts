@@ -1,0 +1,137 @@
+import { filmInputs } from '@api/events/event-film-catalog';
+import type { FilmOrder } from '@api/events/event-film-media.service';
+import {
+  type FilmAction,
+  runFilmWorkflow,
+} from '@api/events/event-film-workflow';
+import { describe, expect, it } from 'vitest';
+
+describe('pinned story workflows', () => {
+  it.each(['en', 'de', 'fr', 'es'])(
+    'renders the %s graph through the review gate, including all child flows',
+    async (locale) => {
+      const order = {
+        locale,
+        film: {
+          names: ['Noa', 'Mia'],
+          filmType: 'couple',
+          recipient: 'partner',
+          tier: 'classic',
+          answers: {
+            answers: ['partner'],
+            descriptions: ['red hair', 'blue eyes'],
+          },
+        },
+      } as unknown as FilmOrder;
+      const base = filmInputs(order);
+      const scenes = Array.from({ length: base.sceneCount }, (_, i) => ({
+        imagePrompt: `snow ${i}`,
+        narration: `line ${i}`,
+        motionPrompt: i % 3 === 0 ? 'falling snow' : null,
+        imageUrl: `still-${i}`,
+      }));
+      const scriptJson = JSON.stringify({ scenes });
+      const execute: FilmAction = async ({
+        action,
+        input,
+        position,
+        workflowKey,
+      }) => {
+        switch (action) {
+          case 'llm':
+            expect(input.prompt).toContain(locale);
+            return {
+              model: input.model,
+              content: 'words',
+              text: workflowKey === 'story-film-script' ? scriptJson : 'words',
+            };
+          case 'imageGen':
+            expect(input.prompt).toContain('red hair');
+            expect(input.brandId).toBe('event');
+            return {
+              id: 'image',
+              provider: 'replicate',
+              model: input.model,
+              status: 'completed',
+              imageUrl: `still-${position}`,
+            };
+          case 'story.poster-overlay':
+            expect(input.title).toContain('Noa');
+            expect(input.imageUrl).toBe('still-0');
+            return { posterUrl: 'poster' };
+          case 'videoGen':
+            expect(input.prompt).toBe('falling snow');
+            return {
+              id: 'movie',
+              provider: 'replicate',
+              model: input.model,
+              status: 'completed',
+              videoUrl: `clip-${position}`,
+            };
+          case 'musicSource':
+            return { sourceType: 'upload', musicUrl: input.uploadUrl };
+          case 'textToSpeech':
+            expect(input.voiceId).toBe(base.voice.voiceId);
+            expect(typeof input.text).toBe('string');
+            return {
+              id: 'voice',
+              status: 'completed',
+              audioUrl: `speech-${position}`,
+              duration: 5,
+            };
+          case 'story.compose-film':
+            expect(input.clips).toHaveLength(4);
+            expect(input.narration).toHaveLength(13);
+            expect(input.musicUrl).toBe('music');
+            return { videoUrl: 'movie', tvVideoUrl: 'tv' };
+          case 'story.picture-book':
+            expect(input.scenes).toEqual(scenes);
+            return { pdfUrl: 'book' };
+          case 'story.radio-mix':
+            expect(input.narrationUrl).toBe('speech-0');
+            return { audioUrl: 'radio' };
+          case 'story.generate-song':
+            expect(input.lyrics).toBe('words');
+            return { songUrl: 'song' };
+          default:
+            throw new Error(action);
+        }
+      };
+      const run = (key: string) =>
+        runFilmWorkflow(
+          `story-${key}`,
+          {
+            ...base,
+            scriptJson,
+            scenes,
+            motionScenes: scenes.filter((s) => s.motionPrompt),
+            lines: [...scenes.map((s) => s.narration), 'Dear Mia'],
+            musicUrl: 'music',
+            songUrl: 'song',
+            printable: 0,
+          },
+          'order',
+          execute,
+        );
+      expect(await run('film-poster')).toMatchObject({ posterUrl: 'poster' });
+      expect(await run('film-script')).toMatchObject({ scriptJson });
+      expect(await run('film-scenes')).toMatchObject({
+        reviewGate: 'review',
+        scriptJson,
+        illustrations: expect.arrayContaining([
+          expect.objectContaining({
+            index: 11,
+            result: { imageUrl: 'still-11' },
+          }),
+        ]),
+      });
+      expect(await run('film-render')).toMatchObject({
+        videoUrl: 'movie',
+        tvVideoUrl: 'tv',
+      });
+      expect(await run('picture-book')).toMatchObject({ pdfUrl: 'book' });
+      expect(await run('radio-play')).toMatchObject({ audioUrl: 'radio' });
+      expect(await run('credits-song')).toMatchObject({ songUrl: 'song' });
+    },
+  );
+});

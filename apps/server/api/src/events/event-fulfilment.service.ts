@@ -13,7 +13,10 @@ import {
 import { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
-import type { StripeCheckoutSession } from '@api/services/integrations/stripe/services/stripe.service';
+import type {
+  StripeCharge,
+  StripeCheckoutSession,
+} from '@api/services/integrations/stripe/services/stripe.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { FileInputType } from '@genfeedai/contracts';
 import {
@@ -89,7 +92,7 @@ export class EventFulfilmentService {
     const isFirstPayment = await this.markPaid(session, orderId, checkoutId);
     if (isFirstPayment) {
       void this.captureFirstPayment(orderId);
-      this.advanceInBackground(orderId);
+      if (!isFirstPayment.filmTier) this.advanceInBackground(orderId);
     }
   }
 
@@ -102,6 +105,7 @@ export class EventFulfilmentService {
     try {
       // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
       const order = await this.prisma.eventOrder.findUniqueOrThrow({
+        include: { film: true },
         where: { id: orderId },
       });
       const attribution =
@@ -118,6 +122,13 @@ export class EventFulfilmentService {
           event: order.slug,
           locale: order.locale,
           looks: order.lookKeys.length,
+          ...(order.film
+            ? {
+                product: 'film',
+                tier: order.film.tier,
+                addons: order.film.addons,
+              }
+            : {}),
         },
       });
     } catch (error: unknown) {
@@ -155,6 +166,29 @@ export class EventFulfilmentService {
       .finally(() => this.inFlight.delete(orderId));
   }
 
+  async revokeFilm(charge: StripeCharge) {
+    const paymentIntentId =
+      typeof charge.payment_intent === 'string'
+        ? charge.payment_intent
+        : charge.payment_intent?.id;
+    if (!paymentIntentId || !charge.refunded) return;
+    const checkout = await this.prisma.eventOrderCheckout.findUnique({
+      where: { paymentIntentId },
+    });
+    if (!checkout?.filmTier) return;
+    // tenant-scope-ignore: one anonymous order identified by the refunded Stripe payment.
+    await this.prisma.eventOrder.update({
+      where: { id: checkout.orderId },
+      data: {
+        isDeleted: true,
+        status: 'refunded',
+        film: {
+          update: { phase: 'refunded', nextRunAt: null, reminderAt: null },
+        },
+      },
+    });
+  }
+
   async advance(orderId: string): Promise<void> {
     // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
     const order = await this.prisma.eventOrder.findFirst({
@@ -162,6 +196,7 @@ export class EventFulfilmentService {
         id: orderId,
         isDeleted: false,
         status: { in: ['paid', 'generating'] },
+        film: null,
       },
     });
     if (!order) {
@@ -189,7 +224,7 @@ export class EventFulfilmentService {
     session: StripeCheckoutSession,
     orderId: string,
     checkoutId: string,
-  ): Promise<boolean> {
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const now = new Date();
       // tenant-scope-ignore: event orders belong to no organization; the checkout is addressed by its own id and Stripe session id.
@@ -219,6 +254,43 @@ export class EventFulfilmentService {
         throw new Error(`Event order ${orderId} has an unknown event`);
       }
 
+      if (checkout.filmTier) {
+        if (
+          order.isDeleted ||
+          session.amount_total !== checkout.amountCents ||
+          session.currency !== order.currency
+        )
+          throw new Error('Film payment mismatch');
+        const intent =
+          typeof session.payment_intent === 'string'
+            ? session.payment_intent
+            : session.payment_intent?.id;
+        if (!intent) throw new Error('Missing film payment intent');
+        await tx.eventOrderCheckout.update({
+          where: { id: checkout.id },
+          data: { paymentIntentId: intent },
+        });
+        // tenant-scope-ignore: a paid event order belongs to no organization.
+        await tx.eventOrder.update({
+          where: { id: orderId },
+          data: {
+            amountCents: { increment: checkout.amountCents },
+            paidAt: order.paidAt ?? now,
+            status: 'generating',
+            expiresAt: new Date(now.getTime() + config.linkTtlDays * DAY_MS),
+            deliveryEmailSentAt: null,
+            film: {
+              update: {
+                tier: checkout.filmTier,
+                addons: { push: checkout.filmAddons },
+                reminderAt: null,
+                ...(!order.paidAt ? { phase: 'script', nextRunAt: now } : {}),
+              },
+            },
+          },
+        });
+        return checkout;
+      }
       const added = checkout.lookKeys.filter(
         (key) => !order.lookKeys.includes(key),
       );
@@ -258,7 +330,7 @@ export class EventFulfilmentService {
         ),
         skipDuplicates: true,
       });
-      return true;
+      return checkout;
     });
   }
 

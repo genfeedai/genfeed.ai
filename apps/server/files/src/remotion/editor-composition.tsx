@@ -44,8 +44,8 @@ function StillLayer({ clip }: { clip: IEditorClip }) {
       src={clip.ingredientUrl}
       style={{
         height: '100%',
-        objectFit: 'cover',
-        transform: `scale(${editorStillScale(frame, clip.durationFrames)})`,
+        objectFit: clip.stillMotion ?? 'cover',
+        transform: `scale(${editorStillScale(frame, clip.durationFrames)}) translateY(${clip.stillMotion ? (-2 * frame) / clip.durationFrames : 0}%)`,
         width: '100%',
       }}
     />
@@ -119,6 +119,15 @@ export function EditorComposition({ snapshot }: EditorCompositionProps) {
                       top: `${overlay.position.y}%`,
                       transform: 'translate(-50%, -50%)',
                       whiteSpace: 'pre-wrap',
+                      ...(overlay.layout === 'card'
+                        ? {
+                            width: '82%',
+                            textAlign: 'center',
+                            lineHeight: 1.28,
+                            overflowWrap: 'anywhere',
+                            whiteSpace: 'normal',
+                          }
+                        : {}),
                     }}
                   >
                     {overlay.text}

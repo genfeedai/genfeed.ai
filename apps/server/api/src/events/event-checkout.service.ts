@@ -1,7 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { AddEventLooksDto } from '@api/events/dto/add-event-looks.dto';
 import type { CreateEventCheckoutDto } from '@api/events/dto/create-event-checkout.dto';
+import type { FilmCheckoutDto } from '@api/events/dto/event-film.dto';
 import { normalizeEventEmail } from '@api/events/event-email.util';
+import { filmQuote } from '@api/events/event-film-pricing';
 import { DEFAULT_EVENT_LOCALE } from '@api/events/event-locale.util';
 import { findEventLookGeneration } from '@api/events/event-look-generation';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
@@ -15,6 +17,8 @@ import {
   type EventPack,
   type EventPageConfig,
   type EventSlug,
+  type FilmAddon,
+  type FilmTier,
   findEventPack,
   getEventCurrency,
   getEventPackMaxLooks,
@@ -26,6 +30,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -164,6 +169,7 @@ export class EventCheckoutService {
       where: {
         expiresAt: { gt: new Date() },
         isDeleted: false,
+        film: null,
         status: { in: ['generating', 'ready', 'failed'] },
         tokenHash: this.links.hashToken(token),
       },
@@ -202,6 +208,107 @@ export class EventCheckoutService {
     return { url };
   }
 
+  /** A film has a separate private order, including when started from a paid photo. */
+  async filmCheckout(token: string, dto: FilmCheckoutDto) {
+    this.assertStripeConfigured();
+    const now = new Date();
+    // tenant-scope-ignore: an anonymous film is addressed only by its private token.
+    const order = await this.prisma.eventOrder.findFirst({
+      where: {
+        tokenHash: this.links.hashToken(token),
+        isDeleted: false,
+        expiresAt: { gt: now },
+      },
+      include: {
+        film: true,
+        checkouts: {
+          where: { status: 'open' },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+      },
+    });
+    if (!order?.film) throw new NotFoundException('Film');
+    const { film } = order;
+    const currency = order.currency === 'eur' ? 'eur' : 'usd';
+    const { addons, amountCents } = filmQuote(
+      film,
+      dto,
+      currency,
+      Boolean(order.paidAt),
+    );
+    const config = resolveEventConfig(order.slug);
+    const orderId = order.id;
+    const url = this.links.filmUrl(orderId, order.locale);
+    // One active Stripe session per order. A delayed payment must settle before another purchase.
+    // sql-risk-audit: ignore bulk-write-tenant-review -- Claim one private order for checkout.
+    const lock = await this.prisma.eventFilm.updateMany({
+      where: {
+        orderId,
+        phase: {
+          in: order.paidAt ? ['script', 'scenes', 'review'] : ['preview'],
+        },
+        OR: [
+          { checkoutLock: null },
+          { checkoutLock: { lt: new Date(now.getTime() - 120_000) } },
+        ],
+      },
+      data: { checkoutLock: now },
+    });
+    if (!lock.count) throw new ConflictException('Film checkout unavailable');
+    try {
+      const previous = order.checkouts[0];
+      if (previous?.stripeSessionId) {
+        const sessions = this.stripeService.stripe.checkout.sessions;
+        const existing = await sessions.retrieve(previous.stripeSessionId);
+        if (existing.status === 'complete')
+          throw new ConflictException('Payment pending');
+        if (existing.status === 'open') {
+          if (
+            existing.url &&
+            previous.filmTier === dto.tier &&
+            previous.amountCents === amountCents &&
+            previous.filmAddons.join() === addons.join()
+          )
+            return { url: existing.url };
+          await sessions.expire(previous.stripeSessionId);
+        }
+        await this.prisma.eventOrderCheckout.update({
+          where: { id: previous.id, status: 'open' },
+          data: { status: 'expired' },
+        });
+      }
+      const checkout = await this.prisma.eventOrderCheckout.create({
+        data: { orderId, amountCents, filmTier: dto.tier, filmAddons: addons },
+      });
+      return {
+        url: await this.createSession({
+          config,
+          currency,
+          orderId,
+          checkoutId: checkout.id,
+          amountCents,
+          email: order.email,
+          photos: 0,
+          film: {
+            tier: dto.tier,
+            addons,
+            extras: Math.max(0, film.names.length - 2),
+            isAddition: Boolean(order.paidAt),
+          },
+          cancelUrl: url,
+          successUrl: `${url}?session_id={CHECKOUT_SESSION_ID}`,
+        }),
+      };
+    } finally {
+      // sql-risk-audit: ignore bulk-write-tenant-review -- Release only this checkout lease.
+      await this.prisma.eventFilm.updateMany({
+        where: { orderId, checkoutLock: now },
+        data: { checkoutLock: null },
+      });
+    }
+  }
+
   private async createSession(input: {
     amountCents: number;
     cancelUrl: string;
@@ -212,36 +319,74 @@ export class EventCheckoutService {
     orderId: string;
     photos: number;
     successUrl: string;
+    film?: {
+      tier: FilmTier;
+      addons: FilmAddon[];
+      extras: number;
+      isAddition: boolean;
+    };
     utm?: CreateEventCheckoutDto['attribution'];
   }): Promise<string> {
-    const { config } = input;
+    const { config, film } = input;
+    const products = film
+      ? [
+          ...(film.isAddition
+            ? []
+            : [
+                {
+                  sku: film.tier,
+                  cents: config.film.tiers[film.tier].prices[input.currency],
+                  quantity: 1,
+                },
+              ]),
+          ...film.addons.map((key) => ({
+            sku: key,
+            cents: config.film.addons[key][input.currency],
+            quantity: key === 'extraPerson' ? film.extras : 1,
+          })),
+        ]
+      : [{ sku: 'photos', cents: input.amountCents, quantity: 1 }];
     const customerId = await this.resolveCustomerId(input.email);
     const session = await this.stripeService.stripe.checkout.sessions.create({
-      allow_promotion_codes: true,
+      allow_promotion_codes: !film,
       cancel_url: input.cancelUrl,
       // One customer per buyer, so every purchase of an address sits on one
       // record. Without one, Stripe makes a new guest customer each time.
       ...(customerId
         ? { customer: customerId }
         : { customer_email: input.email }),
-      line_items: [
-        {
+      line_items: await Promise.all(
+        products.map(async (product) => ({
           price_data: {
             currency: input.currency,
-            product: await this.ensureProductId(config),
-            unit_amount: input.amountCents,
+            product: await this.ensureProductId(config, product.sku),
+            unit_amount: product.cents,
           },
-          quantity: 1,
-        },
-      ],
+          quantity: product.quantity,
+        })),
+      ),
       payment_intent_data: {
-        description: `${config.label} photos: ${input.photos} ${input.photos === 1 ? 'photo' : 'photos'}`,
+        ...(film
+          ? {
+              metadata: {
+                type: 'event-film',
+                orderId: input.orderId,
+                checkoutId: input.checkoutId,
+              },
+            }
+          : {}),
+        description: film
+          ? `${config.label} story film · ${film.tier}`
+          : `${config.label} photos: ${input.photos} ${input.photos === 1 ? 'photo' : 'photos'}`,
       },
       metadata: {
         checkoutId: input.checkoutId,
         orderId: input.orderId,
         slug: config.slug as EventSlug,
         type: 'event-pack',
+        ...(film
+          ? { product: 'film', tier: film.tier, addons: film.addons.join(',') }
+          : {}),
         ...(input.utm?.utmSource ? { utmSource: input.utm.utmSource } : {}),
         ...(input.utm?.utmCampaign
           ? { utmCampaign: input.utm.utmCampaign }
@@ -319,8 +464,14 @@ export class EventCheckoutService {
   }
 
   /** One named catalog product per event, made on first use, so a checkout never mints a product of its own. */
-  private async ensureProductId(config: EventPageConfig): Promise<string> {
-    const id = eventProductId(config.slug);
+  private async ensureProductId(
+    config: EventPageConfig,
+    sku: string,
+  ): Promise<string> {
+    const id =
+      sku === 'photos'
+        ? eventProductId(config.slug)
+        : `event-${config.slug}-film-${sku}`;
     const { products } = this.stripeService.stripe;
     try {
       await products.retrieve(id);
@@ -329,7 +480,10 @@ export class EventCheckoutService {
         await products.create({
           id,
           metadata: { eventSlug: config.slug, type: 'event-pack' },
-          name: `${config.label} photos`,
+          name:
+            sku === 'photos'
+              ? `${config.label} photos`
+              : `${config.label} story film · ${sku}`,
         });
       } catch (error: unknown) {
         // A second checkout may have made it a moment ago; anything else shows when the session is created.

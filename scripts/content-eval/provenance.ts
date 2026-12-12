@@ -204,6 +204,13 @@ export async function meteredCall<TResult>(
     response = await context.dispatcher.completeStructured(request);
   } catch (error: unknown) {
     const failure = error instanceof EvalDispatchError ? error : null;
+    // The report keeps only isFailed, so the provider's reason goes to the
+    // run log; without it a rejected judge cannot be told from a bad key.
+    console.warn(
+      `content-eval: ${request.role} call to ${request.model} failed: ${String(
+        error instanceof Error ? error.message : error,
+      ).slice(0, 500)}`,
+    );
     // A charge that crosses the cap throws SpendCapExceededError from here,
     // which outranks the dispatch failure.
     const provenance = charge(failure?.usage ?? null, {

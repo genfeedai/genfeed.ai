@@ -1,0 +1,335 @@
+{
+  "key": "story-film-render",
+  "label": "Story Film Render",
+  "category": "generation",
+  "description": "Animate only approved key scenes. Time the remaining camera moves to narration, then add a letter if supplied, name credits, an optional song and the Genfeed slate. Export portrait and TV films.",
+  "icon": "film",
+  "inputVariables": [
+    {
+      "key": "scenes",
+      "label": "Ordered approved scenes including imageUrl and narration",
+      "type": "json",
+      "required": true
+    },
+    {
+      "key": "motionScenes",
+      "label": "Ordered key scenes with sceneIndex, imageUrl and motionPrompt",
+      "type": "json",
+      "required": true
+    },
+    {
+      "key": "lines",
+      "label": "Approved lines in scene order, followed only by a purchased adult letter of up to 400 characters",
+      "type": "json",
+      "required": true
+    },
+    {
+      "key": "voice",
+      "label": "Narrator settings",
+      "type": "json",
+      "required": true,
+      "description": "An object with brandId, voiceId, language, speed and settings from the locale preset."
+    },
+    {
+      "key": "musicUrl",
+      "label": "Licensed instrumental bed",
+      "type": "audio",
+      "required": true
+    },
+    {
+      "key": "title",
+      "label": "Localized title",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "names",
+      "label": "Display names in credits order",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "locale",
+      "label": "Narration language",
+      "type": "select",
+      "required": true,
+      "validation": {
+        "options": [
+          "en",
+          "de",
+          "fr",
+          "es"
+        ]
+      }
+    },
+    {
+      "key": "songUrl",
+      "label": "Purchased closing song",
+      "type": "audio",
+      "required": false
+    }
+  ],
+  "nodes": [
+    {
+      "id": "motionScenes",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Ordered key scenes with sceneIndex, imageUrl and motionPrompt",
+        "config": {
+          "inputName": "motionScenes",
+          "inputType": "json",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "voice",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 165
+      },
+      "data": {
+        "label": "Narrator settings",
+        "config": {
+          "inputName": "voice",
+          "inputType": "json",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "lines",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 330
+      },
+      "data": {
+        "label": "Approved lines in scene order, followed only by a purchased adult letter of up to 400 characters",
+        "config": {
+          "inputName": "lines",
+          "inputType": "json",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "animate",
+      "type": "genfeedAction",
+      "position": {
+        "x": 350,
+        "y": 0
+      },
+      "data": {
+        "label": "Animate selected scenes",
+        "config": {
+          "actionId": "workflow.for-each",
+          "parameters": {
+            "childWorkflowId": "story-film-motion",
+            "itemInputKey": "scene",
+            "mode": "await",
+            "failureMode": "fail-fast",
+            "maxConcurrency": 3
+          }
+        }
+      }
+    },
+    {
+      "id": "narrator",
+      "type": "genfeedAction",
+      "position": {
+        "x": 325,
+        "y": 195
+      },
+      "data": {
+        "label": "Bind the narrator to each line",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {}
+        }
+      }
+    },
+    {
+      "id": "read",
+      "type": "genfeedAction",
+      "position": {
+        "x": 675,
+        "y": 345
+      },
+      "data": {
+        "label": "Record the story and any closing letter",
+        "config": {
+          "actionId": "workflow.for-each",
+          "parameters": {
+            "childWorkflowId": "story-film-speech",
+            "itemInputKey": "item",
+            "mode": "await",
+            "failureMode": "fail-fast",
+            "maxConcurrency": 3
+          }
+        }
+      }
+    },
+    {
+      "id": "musicUrl",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 510
+      },
+      "data": {
+        "label": "Licensed instrumental bed",
+        "config": {
+          "inputName": "musicUrl",
+          "inputType": "audio",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "music",
+      "type": "genfeedAction",
+      "position": {
+        "x": 350,
+        "y": 510
+      },
+      "data": {
+        "label": "Use the licensed score",
+        "config": {
+          "actionId": "musicSource",
+          "parameters": {
+            "sourceType": "upload"
+          }
+        }
+      }
+    },
+    {
+      "id": "compose",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1040,
+        "y": 235
+      },
+      "data": {
+        "label": "Time and mix both editions",
+        "config": {
+          "actionId": "story.compose-film",
+          "parameters": {
+            "format": "mp4",
+            "portrait": {
+              "width": 1080,
+              "height": 1920
+            },
+            "landscape": {
+              "width": 1920,
+              "height": 1080
+            },
+            "stillMotion": "pan-and-zoom",
+            "endSlate": "Genfeed"
+          }
+        },
+        "inputVariableKeys": [
+          "scenes",
+          "motionScenes",
+          "title",
+          "names",
+          "locale",
+          "songUrl"
+        ]
+      }
+    },
+    {
+      "id": "output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1390,
+        "y": 235
+      },
+      "data": {
+        "label": "Collect videoUrl and tvVideoUrl",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {}
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "motionScenes-animate-items",
+      "source": "motionScenes",
+      "target": "animate",
+      "targetHandle": "items"
+    },
+    {
+      "id": "voice-animate-baseInput",
+      "source": "voice",
+      "target": "animate",
+      "targetHandle": "baseInput"
+    },
+    {
+      "id": "voice-narrator-context",
+      "source": "voice",
+      "target": "narrator",
+      "targetHandle": "context"
+    },
+    {
+      "id": "lines-read-items",
+      "source": "lines",
+      "target": "read",
+      "targetHandle": "items"
+    },
+    {
+      "id": "narrator-read-baseInput",
+      "source": "narrator",
+      "target": "read",
+      "targetHandle": "baseInput"
+    },
+    {
+      "id": "musicUrl-music-uploadUrl",
+      "source": "musicUrl",
+      "target": "music",
+      "targetHandle": "uploadUrl"
+    },
+    {
+      "id": "animate-results-compose-clips",
+      "source": "animate",
+      "sourceHandle": "results",
+      "target": "compose",
+      "targetHandle": "clips"
+    },
+    {
+      "id": "read-results-compose-narration",
+      "source": "read",
+      "sourceHandle": "results",
+      "target": "compose",
+      "targetHandle": "narration"
+    },
+    {
+      "id": "music-musicUrl-compose-musicUrl",
+      "source": "music",
+      "sourceHandle": "musicUrl",
+      "target": "compose",
+      "targetHandle": "musicUrl"
+    },
+    {
+      "id": "compose-videoUrl-output-videoUrl",
+      "source": "compose",
+      "sourceHandle": "videoUrl",
+      "target": "output",
+      "targetHandle": "videoUrl"
+    },
+    {
+      "id": "compose-tvVideoUrl-output-tvVideoUrl",
+      "source": "compose",
+      "sourceHandle": "tvVideoUrl",
+      "target": "output",
+      "targetHandle": "tvVideoUrl"
+    }
+  ]
+}
