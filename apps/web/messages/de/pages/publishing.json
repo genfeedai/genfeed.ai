@@ -918,6 +918,35 @@
       "approveFirst": "Genehmigen Sie die Ausgabe vor dem Versand.",
       "noSubscribers": "Fügen Sie vor dem Versand Abonnenten hinzu.",
       "failed": "Das hat nicht funktioniert. Versuchen Sie es erneut."
+    },
+    "module": {
+      "title": "Newsletter",
+      "loading": "Newsletter wird geladen…",
+      "issues": "Ausgaben",
+      "write": "Schreiben",
+      "writeIssue": "Ausgabe schreiben",
+      "loadingIssues": "Ausgaben werden geladen…",
+      "loadError": "Newsletter-Ausgaben konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "firstIssue": "Schreibe deine erste Ausgabe",
+      "firstIssueDescription": "Beginne mit einer leeren Seite. Speichere den Entwurf, sieh ihn dir an und gib ihn vor dem Versand frei.",
+      "writeDescription": "Speichere einen Entwurf, um ihn anzusehen, freizugeben, zu planen oder an die Abonnenten dieser Marke zu senden.",
+      "subject": "Betreff",
+      "body": "Inhalt",
+      "save": "Entwurf speichern",
+      "saveError": "Die Ausgabe konnte nicht gespeichert werden. Dein Entwurf ist noch hier. Versuche es erneut.",
+      "reports": "Newsletter-Analyse",
+      "noSends": "In diesem Zeitraum wurden keine Ausgaben versendet",
+      "noSendsDescription": "Zustellungen, Klicks und geschätzte Öffnungen erscheinen nach dem Versand. Ändere den Zeitraum, um ältere Sendungen zu finden.",
+      "issuesLabel": "Ausgaben",
+      "status": {
+        "proposed": "Vorgeschlagen",
+        "draft": "Entwurf",
+        "ready_for_review": "Zur Prüfung bereit",
+        "approved": "Freigegeben",
+        "published": "Veröffentlicht",
+        "archived": "Archiviert"
+      }
     }
   },
   "batch": {

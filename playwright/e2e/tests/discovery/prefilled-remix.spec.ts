@@ -685,7 +685,9 @@ test.describe('Discovery prefilled remix handoff', () => {
       `${BRAND_BASE}/discovery/ads?platform=meta&source=saved`,
     );
     await expect(
-      authenticatedPage.getByText('No ads match the current filters.'),
+      authenticatedPage.getByText('No ads match the current filters', {
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(
       authenticatedPage.getByRole('button', { name: 'Filters' }),

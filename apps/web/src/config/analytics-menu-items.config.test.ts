@@ -103,18 +103,17 @@ describe('ANALYTICS_MENU_ITEMS', () => {
     expect(labelsInGroup('')).toEqual([
       'Overview',
       'Posts',
-      'Newsletter',
       'Brands',
       'Streaks',
     ]);
   });
 
-  it('always lists Overview, Posts and Newsletter; the rest waits for its release', () => {
+  it('always lists Overview and Posts; the rest waits for its release', () => {
     expect(
       ANALYTICS_MENU_ITEMS.filter((item) => !item.releaseItemId).map(
         (item) => item.label,
       ),
-    ).toEqual(['Overview', 'Posts', 'Newsletter']);
+    ).toEqual(['Overview', 'Posts']);
   });
 
   it('puts derived analysis destinations under Intelligence', () => {
@@ -147,6 +146,7 @@ describe('ANALYTICS_MENU_ITEMS', () => {
     const unreachableSegments = collectTopLevelAnalyticsSegments().filter(
       (segment) =>
         !CANONICAL_ROOT_ALIASES.has(segment) &&
+        segment !== 'newsletter' &&
         !hrefs.has(`/analytics/${segment}`),
     );
 

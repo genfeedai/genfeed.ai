@@ -1,225 +1,707 @@
-import { CardPadding, CardVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import {
   CHRISTMAS_FILM,
   FILM_ADDONS,
   FILM_RECIPIENTS,
   FILM_TIERS,
+  type FilmAddon,
   type FilmRecipient,
+  type FilmTier,
   getEventCurrency,
 } from '@genfeedai/contracts/constants';
+import { cn } from '@genfeedai/helpers';
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import Card from '@ui/card/Card';
+import { Badge } from '@ui/primitives/badge';
+import { Button } from '@ui/primitives/button';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
+import FaqGrid from '@web-components/content/FaqGrid';
+import SectionHeader from '@web-components/marketing/SectionHeader';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { localizedPath } from '@website-src/i18n/locale-pages';
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarCheck,
+  Check,
+  Clock,
+  Gift,
+  type LucideIcon,
+  Mail,
+  Music,
+  PenLine,
+  Radio,
+  ShieldCheck,
+  UserPlus,
+} from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { filmDuration, formatPrice } from './christmas-format';
 import { filmCopy } from './film-copy';
 import { FilmStart } from './film-start';
 
-function PaperWinter() {
-  return (
-    <svg
-      viewBox="0 0 480 530"
-      className="mx-auto w-full max-w-sm drop-shadow-2xl"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="twilight" x1="0" x2="0.7" y1="0" y2="1">
-          <stop stopColor="#111935" />
-          <stop offset="1" stopColor="#495c81" />
-        </linearGradient>
-        <clipPath id="arch">
-          <path d="M22 509V235a218 218 0 0 1 436 0v274Z" />
-        </clipPath>
-        <path
-          id="pine"
-          d="M0 0l-22 64 10-4-22 46 12-4-23 42H45l-23-42 12 4-22-46 10 4Z"
-        />
-        <path id="star" d="M0-12 3-3 10 0 3 3 0 12-3 3-10 0-3-3Z" />
-      </defs>
-      <g clipPath="url(#arch)">
-        <rect width="480" height="530" fill="url(#twilight)" />
-        <circle cx="286" cy="158" r="67" fill="#ffefc1" />
-        <circle cx="286" cy="158" r="83" fill="#ffefc1" opacity=".09" />
-        <g fill="#fbe09b">
-          {Array.from({ length: 48 }, (_, i) => i).map((i) => (
-            <use
-              key={`snow-${i * 37}`}
-              href="#star"
-              transform={`translate(${(i * 173) % 470},${(i * 73) % 385}) scale(${((i % 5) + 1) * 0.1})`}
-            />
-          ))}
-        </g>
-        <path
-          fill="#8ca6c3"
-          d="M0 300 84 212l80 95 59-66 37 40 122-119 110 128v241H0Z"
-        />
-        <path
-          fill="#efeee9"
-          d="m306 236 76-74 74 79-47-29-8 30-28-38-25 34-4-17Z"
-        />
-        <path fill="#dbe4ed" d="M0 347Q100 357 215 322T480 347V530H0Z" />
-        <g fill="#26465a">
-          <use href="#pine" transform="translate(103,173) scale(1.3)" />
-          <use href="#pine" transform="translate(374,238)" />
-          <use href="#pine" transform="translate(415,214)" />
-        </g>
-        <path fill="#b14739" d="M181 374v-76l45-47 46 47v76Z" />
-        <path fill="#73373c" d="M272 298h59v76h-59Z" />
-        <path fill="#34405c" d="m226 251 63 1 52 50h-69Z" />
-        <path
-          fill="none"
-          stroke="#fff4dd"
-          strokeWidth="13"
-          strokeLinejoin="round"
-          d="m173 307 53-56 55 54m-55-54h68l46 46"
-        />
-        <g fill="#ffda85">
-          <path d="M215 320h22v48h-22zm74-5h25v24h-25zm-72-25h17v16h-17Z" />
-          <use href="#star" x="226" y="215" />
-        </g>
-        <path fill="#f9f0e2" d="M0 364Q90 331 222 365T480 350V530H0Z" />
-        <path
-          fill="#b6cade"
-          d="M220 363Q340 399 218 436T214 520H388Q215 473 290 439T228 363Z"
-        />
-        <g fill="#122d42">
-          <use href="#pine" transform="translate(35,137) scale(2.4)" />
-          <use href="#pine" transform="translate(112,300) scale(1.7)" />
-          <use href="#pine" transform="translate(439,200) scale(2.2)" />
-          <use href="#pine" transform="translate(365,337) scale(1.2)" />
-        </g>
-      </g>
-      <path
-        fill="none"
-        stroke="#edcd86"
-        strokeWidth="2"
-        d="M12 519V235a228 228 0 0 1 456 0v284Z"
-      />
-    </svg>
-  );
-}
-export function FilmLanding({
-  locale,
-  recipient,
-}: {
+export interface FilmLandingProps {
   locale: MarketingLocale;
   recipient?: FilmRecipient;
-}) {
+}
+
+export interface FilmHeroProps extends FilmLandingProps {
+  /** The standalone top bar floats over the hero, so the hero clears it. */
+  isStandalone?: boolean;
+}
+
+type FilmPhrase = Parameters<ReturnType<typeof filmCopy>['t']>[0];
+
+/** Anchor of the film versions, for the hero's second button. */
+const VERSIONS_ID = 'film-versions';
+
+const SECTION = 'container mx-auto px-6 py-16 md:py-24';
+
+const GOLD =
+  'text-[#f4b942]'; /* design-system-allow-content-color -- Christmas gold */
+
+const RED_STEP =
+  'bg-[#c8102e] text-white'; /* design-system-allow-content-color -- Christmas red */
+
+/** Frames from example films, drawn with the template and style of a paid film. */
+const film = (path: string) =>
+  cdnAsset(`/assets/events/christmas/film/${path}`);
+
+type Scene =
+  | 'couple-market'
+  | 'couple-window'
+  | 'family-morning'
+  | 'grand-kitchen'
+  | 'grand-ornament'
+  | 'hero-tv'
+  | 'kid-forest'
+  | 'kid-moon';
+
+const scene = (key: Scene) => film(`scenes/${key}.webp`);
+
+/** The gallery leads with one large frame, then four smaller ones. */
+const GALLERY: Scene[] = [
+  'grand-ornament',
+  'couple-market',
+  'kid-moon',
+  'family-morning',
+  'grand-kitchen',
+];
+
+/** Short animated moments; each poster is the clip's first frame. */
+const CLIPS = ['couple-window', 'kid-forest'] as const;
+
+/** An example photo beside the character drawn from it. */
+const CAST = ['couple', 'grandparents', 'family'] as const;
+
+const FACTS: { icon: LucideIcon; key: FilmPhrase }[] = [
+  { icon: Gift, key: 'factFree' },
+  { icon: PenLine, key: 'factReview' },
+  { icon: Clock, key: 'factFast' },
+  { icon: ShieldCheck, key: 'factRefund' },
+];
+
+const STEPS: { body: FilmPhrase; image: string; title: FilmPhrase }[] = [
+  { body: 'step1Body', image: film('photos/family.webp'), title: 'step1Title' },
+  {
+    body: 'step2Body',
+    image: film('posters/cp-market.webp'),
+    title: 'step2Title',
+  },
+  { body: 'step3Body', image: scene('grand-kitchen'), title: 'step3Title' },
+  { body: 'step4Body', image: scene('family-morning'), title: 'step4Title' },
+];
+
+const RECIPIENT_SCENES: Record<FilmRecipient, Scene> = {
+  everything: 'couple-window',
+  grandparents: 'grand-ornament',
+  kids: 'kid-moon',
+  mum: 'grand-kitchen',
+  parents: 'family-morning',
+  partner: 'couple-market',
+};
+
+/** A longer film has more scenes, so its strip shows more frames. */
+const TIER_FRAMES: Record<FilmTier, Scene[]> = {
+  classic: ['couple-market', 'couple-window', 'kid-moon'],
+  extended: ['couple-market', 'couple-window', 'kid-moon', 'family-morning'],
+  keepsake: [
+    'couple-market',
+    'couple-window',
+    'kid-moon',
+    'family-morning',
+    'grand-ornament',
+  ],
+};
+
+/** What every film length includes; the lengths differ in scenes only. */
+const INCLUDED: FilmPhrase[] = [
+  'incNarration',
+  'incAnimated',
+  'incReview',
+  'incMp4',
+];
+
+const ADDON_ICONS: Record<FilmAddon, LucideIcon> = {
+  book: BookOpen,
+  extraPerson: UserPlus,
+  letter: Mail,
+  radio: Radio,
+  song: Music,
+};
+
+const FAQ: { answer: FilmPhrase; question: FilmPhrase }[] = [
+  { answer: 'freeA', question: 'freeQ' },
+  { answer: 'photoA', question: 'photoQ' },
+  { answer: 'editA', question: 'editQ' },
+  { answer: 'timeA', question: 'timeQ' },
+  { answer: 'deliverA', question: 'deliverQ' },
+  { answer: 'guarantee', question: 'refundQ' },
+];
+
+const MOST_CHOSEN_TIER: FilmTier = 'keepsake';
+
+function isBeforeCutoff(): boolean {
+  return Date.now() <= Date.parse(CHRISTMAS_FILM.cutoff);
+}
+
+function ExampleBadge({ label }: { label: string }) {
+  return (
+    <Badge
+      casing="normal"
+      className="absolute left-3 top-3 z-10"
+      shape="pill"
+      size="lg"
+      variant="overlay"
+    >
+      {label}
+    </Badge>
+  );
+}
+
+/** The film's sample once there is one; until then an example frame. */
+function FilmShowcase({ locale }: { locale: MarketingLocale }) {
+  const { t } = filmCopy(locale);
+  return (
+    <figure className="relative aspect-[16/10] w-full overflow-hidden rounded-3xl border border-border bg-card">
+      {CHRISTMAS_FILM.sampleUrl ? (
+        <video
+          className="size-full object-cover"
+          controls
+          playsInline
+          poster={scene('hero-tv')}
+          preload="metadata"
+          src={CHRISTMAS_FILM.sampleUrl}
+        >
+          <track kind="captions" />
+        </video>
+      ) : (
+        <Image
+          alt=""
+          className="object-cover"
+          fill
+          priority
+          sizes="(max-width: 1024px) 100vw, 55vw"
+          src={scene('hero-tv')}
+        />
+      )}
+      <ExampleBadge label={t('example')} />
+    </figure>
+  );
+}
+
+/** The film offer above the fold: promise, free poster, price and deadline. */
+export function FilmHero({
+  isStandalone = false,
+  locale,
+  recipient,
+}: FilmHeroProps) {
+  const { t, gift, example } = filmCopy(locale);
+  const currency = getEventCurrency(locale);
+  const fromPrice = formatPrice(
+    Math.min(
+      ...FILM_TIERS.map((k) => CHRISTMAS_FILM.tiers[k].prices[currency]),
+    ),
+    locale,
+  );
+  return (
+    <section
+      className={cn(
+        'container mx-auto grid items-center gap-10 px-6 pb-14 md:pb-20 lg:grid-cols-[1fr_1.15fr] lg:gap-14',
+        isStandalone ? 'pt-28 md:pt-36' : 'pt-10 md:pt-16',
+      )}
+    >
+      <div className="min-w-0">
+        <Text as="p" className={GOLD} variant="eyebrow">
+          {t('preview')}
+        </Text>
+        <Heading as="h1" className="mt-4 font-serif font-normal" size="display">
+          {recipient ? gift(recipient) : t('title')}
+        </Heading>
+        <Text as="p" className="mt-6 max-w-xl" variant="lede">
+          {recipient ? example(recipient) : t('intro')}
+        </Text>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <FilmStart
+            className="w-full sm:w-auto"
+            locale={locale}
+            recipient={recipient}
+            size={ButtonSize.PUBLIC}
+          />
+          <Button
+            asChild
+            className="w-full sm:w-auto"
+            size={ButtonSize.PUBLIC}
+            variant={ButtonVariant.SECONDARY}
+          >
+            <a href={`#${VERSIONS_ID}`}>{t('seePrices')}</a>
+          </Button>
+        </div>
+        <Text
+          as="p"
+          className="mt-5 flex items-center gap-2"
+          color="subtle-70"
+          size="sm"
+        >
+          <CalendarCheck
+            aria-hidden="true"
+            className={cn('size-4 shrink-0', GOLD)}
+          />
+          <span>
+            {t('from')} {fromPrice} ·{' '}
+            {t(isBeforeCutoff() ? 'deadline' : 'late')}
+          </span>
+        </Text>
+        <ul className="mt-6 grid gap-x-6 gap-y-2.5 text-sm sm:grid-cols-2">
+          {FACTS.map(({ icon: Icon, key }) => (
+            <li className="flex items-center gap-2.5" key={key}>
+              <Icon
+                aria-hidden="true"
+                className={cn('size-4 shrink-0', GOLD)}
+              />
+              <span>{t(key)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <FilmShowcase locale={locale} />
+    </section>
+  );
+}
+
+/** Frames from example films, then two moments in motion. */
+function FilmScenes({ locale }: { locale: MarketingLocale }) {
+  const { t } = filmCopy(locale);
+  return (
+    <section className={SECTION}>
+      <SectionHeader
+        className="mb-10 md:mb-14"
+        description={t('scenesLede')}
+        title={t('scenesTitle')}
+      />
+      <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+        {GALLERY.map((key, index) => (
+          <li
+            className={cn(
+              'relative aspect-[16/10] overflow-hidden rounded-2xl bg-card',
+              index === 0 &&
+                'col-span-2 md:row-span-2 md:aspect-auto md:rounded-3xl',
+            )}
+            key={key}
+          >
+            <Image
+              alt=""
+              className="object-cover"
+              fill
+              sizes={
+                index === 0
+                  ? '(max-width: 768px) 100vw, 50vw'
+                  : '(max-width: 768px) 50vw, 25vw'
+              }
+              src={scene(key)}
+            />
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-16 md:mt-24">
+        <SectionHeader
+          className="mb-10 md:mb-14"
+          description={t('motionLede')}
+          title={t('motionTitle')}
+        />
+        <ul className="grid gap-4 md:grid-cols-2">
+          {CLIPS.map((clip) => (
+            <li
+              className="relative aspect-video overflow-hidden rounded-3xl border border-border bg-card"
+              key={clip}
+            >
+              <video
+                autoPlay
+                className="size-full object-cover"
+                data-film-clip={clip}
+                loop
+                muted
+                playsInline
+                poster={film(`clips/${clip}.webp`)}
+                preload="metadata"
+                src={film(`clips/${clip}.mp4`)}
+              />
+              <ExampleBadge label={t('example')} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/** Where the photo comes in: an example photo beside the character drawn from it. */
+function FilmCast({ locale }: { locale: MarketingLocale }) {
+  const { t } = filmCopy(locale);
+  return (
+    <div className="border-y border-border bg-card/40">
+      <section className={SECTION}>
+        <SectionHeader
+          className="mb-10 md:mb-14"
+          description={t('photoLede')}
+          title={t('photoTitle')}
+        />
+        <ul className="grid gap-6 md:grid-cols-3 md:gap-4">
+          {CAST.map((who) => (
+            <li className="grid grid-cols-2 gap-2" key={who}>
+              {[
+                { label: t('yourPhoto'), src: film(`photos/${who}.webp`) },
+                { label: t('inFilm'), src: film(`characters/${who}.webp`) },
+              ].map(({ label, src }) => (
+                <figure
+                  className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-card"
+                  key={src}
+                >
+                  <Image
+                    alt=""
+                    className="object-cover"
+                    fill
+                    sizes="(max-width: 768px) 50vw, 16vw"
+                    src={src}
+                  />
+                  <Badge
+                    casing="normal"
+                    className="absolute bottom-2.5 left-2.5"
+                    shape="pill"
+                    size="lg"
+                    variant="overlay"
+                  >
+                    {label}
+                  </Badge>
+                </figure>
+              ))}
+            </li>
+          ))}
+        </ul>
+        <Text as="p" className="mt-6 text-center" color="subtle-70" size="sm">
+          {t('photoNote')}
+        </Text>
+      </section>
+    </div>
+  );
+}
+
+/** The film offer below the hero: scenes, photos, steps, recipients, versions and extras. */
+export function FilmOffer({ locale, recipient }: FilmLandingProps) {
   const { t, gift, example } = filmCopy(locale);
   const currency = getEventCurrency(locale);
   return (
-    <section className="container mx-auto space-y-14 px-6 pb-12 pt-28">
-      <div className="grid items-center gap-8 md:grid-cols-[1.3fr_1fr]">
-        <div className="space-y-5">
-          <p className="text-sm font-semibold tracking-label">{t('preview')}</p>
-          <h1 className="text-balance font-serif text-5xl leading-tight tracking-tight md:text-7xl">
-            {recipient ? gift(recipient) : t('title')}
-          </h1>
-          <p className="max-w-xl text-lg leading-relaxed text-foreground/80">
-            {recipient ? example(recipient) : t('intro')}
-          </p>
-          <FilmStart locale={locale} recipient={recipient} />
-          <p className="text-sm">
-            {t(
-              Date.now() <= Date.parse(CHRISTMAS_FILM.cutoff)
-                ? 'deadline'
-                : 'late',
-            )}
-            <br />
-            {t('guarantee')}
-          </p>
-        </div>
-        {CHRISTMAS_FILM.sampleUrl ? (
-          <video
-            controls
-            playsInline
-            preload="metadata"
-            className="mx-auto max-h-[60vh] rounded-3xl"
-            src={CHRISTMAS_FILM.sampleUrl}
-          >
-            <track kind="captions" />
-          </video>
-        ) : (
-          <PaperWinter />
-        )}
-      </div>
-      <div className="grid gap-8 md:grid-cols-2">
-        <div>
-          <h2 className="font-serif text-3xl">{t('how')}</h2>
-          <p className="mt-4 leading-relaxed text-foreground/80">
-            {t('steps')}
-          </p>
-        </div>
-        <div>
-          <h2 className="font-serif text-3xl">{t('who')}</h2>
-          <div className="mt-4 grid gap-2">
-            {FILM_RECIPIENTS.map((r) => (
-              <Link
-                className="underline underline-offset-4"
-                key={r}
-                href={localizedPath(`/christmas/${r}`, locale)}
-              >
-                {gift(r)}
-              </Link>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div>
-        <h2 className="font-serif text-3xl">{t('versions')}</h2>
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
-          {FILM_TIERS.map((k) => (
+    <>
+      <FilmScenes locale={locale} />
+
+      <FilmCast locale={locale} />
+
+      <section className={SECTION}>
+        <SectionHeader className="mb-10 md:mb-14" title={t('how')} />
+        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {STEPS.map(({ body, image, title }, index) => (
             <Card
-              key={k}
+              as="li"
+              className="overflow-hidden"
+              key={title}
+              padding={CardPadding.NONE}
               variant={CardVariant.BORDERED}
-              padding={CardPadding.XL}
-              isSelected={k === 'keepsake'}
-              className="relative"
             >
-              {k === 'keepsake' && (
-                <span className="absolute right-4 top-4 text-xs font-semibold">
-                  {t('popular')}
+              <div className="relative aspect-[4/3] bg-card">
+                <Image
+                  alt=""
+                  className="object-cover object-top"
+                  fill
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                  src={image}
+                />
+                <span
+                  className={cn(
+                    'absolute left-3 top-3 flex size-9 items-center justify-center rounded-full text-sm font-semibold',
+                    RED_STEP,
+                  )}
+                >
+                  {index + 1}
                 </span>
-              )}
-              <strong className="text-3xl">{filmDuration(k)}</strong>
-              <p>
-                {CHRISTMAS_FILM.tiers[k].scenes} {t('scenes')} ·{' '}
-                {formatPrice(CHRISTMAS_FILM.tiers[k].prices[currency], locale)}
-              </p>
+              </div>
+              <div className="p-6">
+                <Heading as="h3" size="xl">
+                  {t(title)}
+                </Heading>
+                <Text
+                  as="p"
+                  className="mt-2 leading-relaxed"
+                  color="muted"
+                  size="sm"
+                >
+                  {t(body)}
+                </Text>
+              </div>
             </Card>
           ))}
-        </div>
+        </ol>
+      </section>
+
+      <section className={cn(SECTION, 'pt-0 md:pt-0')}>
+        <SectionHeader className="mb-10 md:mb-14" title={t('who')} />
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {FILM_RECIPIENTS.map((r) => (
+            <li key={r}>
+              <Link
+                aria-current={r === recipient ? 'page' : undefined}
+                className="block h-full"
+                href={localizedPath(`/christmas/${r}`, locale)}
+              >
+                <Card
+                  className="h-full overflow-hidden"
+                  isInteractive
+                  isSelected={r === recipient}
+                  padding={CardPadding.NONE}
+                  variant={CardVariant.BORDERED}
+                >
+                  <div className="relative aspect-video bg-card">
+                    <Image
+                      alt=""
+                      className="object-cover"
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      src={scene(RECIPIENT_SCENES[r])}
+                    />
+                  </div>
+                  <div className="p-6">
+                    <span className="flex items-start justify-between gap-4">
+                      <Heading
+                        as="h3"
+                        className="font-serif font-normal"
+                        size="xl"
+                      >
+                        {gift(r)}
+                      </Heading>
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="mt-1 size-4 shrink-0 text-muted-foreground"
+                      />
+                    </span>
+                    <Text
+                      as="p"
+                      className="mt-3 leading-relaxed"
+                      color="muted"
+                      size="sm"
+                    >
+                      {example(r)}
+                    </Text>
+                  </div>
+                </Card>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="border-y border-border bg-card/40">
+        <section className={cn(SECTION, 'scroll-mt-20')} id={VERSIONS_ID}>
+          <SectionHeader
+            className="mb-10 md:mb-14"
+            description={t('versionsLede')}
+            title={t('versions')}
+          />
+          <ul className="grid gap-4 md:grid-cols-3">
+            {FILM_TIERS.map((k) => {
+              const isMostChosen = k === MOST_CHOSEN_TIER;
+              return (
+                <Card
+                  as="li"
+                  className="overflow-hidden"
+                  isSelected={isMostChosen}
+                  key={k}
+                  padding={CardPadding.NONE}
+                  variant={CardVariant.BORDERED}
+                >
+                  <div aria-hidden="true" className="flex h-28 gap-1 p-2">
+                    {TIER_FRAMES[k].map((frame) => (
+                      <div
+                        className="relative flex-1 overflow-hidden rounded-lg bg-card"
+                        key={frame}
+                      >
+                        <Image
+                          alt=""
+                          className="object-cover"
+                          fill
+                          sizes="(max-width: 768px) 20vw, 7vw"
+                          src={scene(frame)}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="px-6 pb-6 pt-4 md:px-8 md:pb-8">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-4xl font-semibold tabular-nums">
+                        {filmDuration(k)}
+                      </span>
+                      {isMostChosen ? (
+                        <Badge
+                          casing="normal"
+                          shape="pill"
+                          size="lg"
+                          variant="inverse"
+                        >
+                          {t('popular')}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <Text as="p" className="mt-1" color="muted" size="sm">
+                      {CHRISTMAS_FILM.tiers[k].scenes} {t('scenes')}
+                    </Text>
+                    <p className="mt-6 text-3xl font-semibold tabular-nums">
+                      {formatPrice(
+                        CHRISTMAS_FILM.tiers[k].prices[currency],
+                        locale,
+                      )}
+                    </p>
+                    <ul className="mt-6 space-y-3 border-t border-border pt-6 text-sm">
+                      {INCLUDED.map((key) => (
+                        <li className="flex items-start gap-2.5" key={key}>
+                          <Check
+                            aria-hidden="true"
+                            className={cn('mt-0.5 size-4 shrink-0', GOLD)}
+                          />
+                          <span>{t(key)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </Card>
+              );
+            })}
+          </ul>
+          <div className="mt-10 flex flex-col items-center gap-3 text-center">
+            <FilmStart
+              className="w-full sm:w-auto"
+              locale={locale}
+              recipient={recipient}
+              size={ButtonSize.PUBLIC}
+            />
+            <Text as="p" color="subtle-70" size="sm">
+              {t('preview')}
+            </Text>
+          </div>
+        </section>
       </div>
-      <div className="grid gap-10 md:grid-cols-2">
-        <div>
-          <h2 className="mb-4 font-serif text-3xl">{t('extras')}</h2>
-          {FILM_ADDONS.map((k) => (
-            <p
-              key={k}
-              className="flex justify-between gap-3 border-b border-border py-3"
+
+      <section className={SECTION}>
+        <SectionHeader
+          className="mb-10 md:mb-14"
+          description={t('extrasLede')}
+          title={t('extras')}
+        />
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {FILM_ADDONS.map((k) => {
+            const Icon = ADDON_ICONS[k];
+            return (
+              <Card
+                as="li"
+                className="flex flex-col"
+                key={k}
+                padding={CardPadding.LG}
+                variant={CardVariant.BORDERED}
+              >
+                <Icon aria-hidden="true" className={cn('size-6', GOLD)} />
+                <Text as="p" className="mt-4 flex-1" weight="medium">
+                  {t(k)}
+                </Text>
+                <Text
+                  as="p"
+                  className="mt-3 tabular-nums"
+                  color="muted"
+                  size="sm"
+                >
+                  {formatPrice(CHRISTMAS_FILM.addons[k][currency], locale)}
+                </Text>
+              </Card>
+            );
+          })}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+/** Answers and the money-back promise, closing the film offer. */
+export function FilmClose({ locale, recipient }: FilmLandingProps) {
+  const { t } = filmCopy(locale);
+  return (
+    <>
+      <section className={SECTION}>
+        <SectionHeader className="mb-10 md:mb-14" title={t('faq')} />
+        <FaqGrid
+          items={FAQ.map(({ answer, question }) => ({
+            answer: t(answer),
+            question: t(question),
+          }))}
+        />
+      </section>
+
+      <section className="container mx-auto px-6 pb-16 md:pb-24">
+        <div className="relative isolate overflow-hidden rounded-3xl border border-border">
+          <Image
+            alt=""
+            className="-z-10 object-cover"
+            fill
+            sizes="(max-width: 1280px) 100vw, 1280px"
+            src={scene('couple-window')}
+          />
+          <div className="absolute inset-0 -z-10 bg-background/70" />
+          <div className="mx-auto flex max-w-3xl flex-col items-center px-6 py-16 text-center md:px-12 md:py-28">
+            <ShieldCheck aria-hidden="true" className={cn('size-12', GOLD)} />
+            <Heading
+              as="h2"
+              className="mt-6 font-serif font-normal"
+              size="section"
             >
-              <span>{t(k)}</span>
-              <strong>
-                {formatPrice(CHRISTMAS_FILM.addons[k][currency], locale)}
-              </strong>
-            </p>
-          ))}
-        </div>
-        <div>
-          <h2 className="mb-4 font-serif text-3xl">{t('faq')}</h2>
-          {(['photo', 'time'] as const).map((k) => (
-            <details key={k} className="border-b border-border py-3">
-              <summary className="cursor-pointer font-semibold">
-                {t(`${k}Q`)}
-              </summary>
-              <p className="py-2">{t(`${k}A`)}</p>
-            </details>
-          ))}
-          <div className="mt-6">
-            <FilmStart locale={locale} recipient={recipient} />
+              {t('guaranteeTitle')}
+            </Heading>
+            <Text as="p" className="mt-5 max-w-xl" variant="lede">
+              {t('guarantee')}
+            </Text>
+            <FilmStart
+              className="mt-8 w-full sm:w-auto"
+              locale={locale}
+              recipient={recipient}
+              size={ButtonSize.PUBLIC}
+            />
+            <Text as="p" className="mt-4" color="subtle-70" size="sm">
+              {t(isBeforeCutoff() ? 'deadline' : 'late')}
+            </Text>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </>
   );
 }

@@ -918,6 +918,35 @@
       "approveFirst": "Aprueba el número antes de enviar.",
       "noSubscribers": "Añade suscriptores antes de enviar.",
       "failed": "No funcionó. Inténtalo de nuevo."
+    },
+    "module": {
+      "title": "Newsletter",
+      "loading": "Cargando newsletter…",
+      "issues": "Ediciones",
+      "write": "Escribir",
+      "writeIssue": "Escribir edición",
+      "loadingIssues": "Cargando ediciones…",
+      "loadError": "No se pudieron cargar las ediciones.",
+      "retry": "Reintentar",
+      "firstIssue": "Escribe tu primera edición",
+      "firstIssueDescription": "Empieza con una página en blanco. Guarda el borrador, revísalo y apruébalo antes de enviarlo.",
+      "writeDescription": "Guarda un borrador para revisarlo, aprobarlo, programarlo o enviarlo a los suscriptores de esta marca.",
+      "subject": "Asunto",
+      "body": "Contenido",
+      "save": "Guardar borrador",
+      "saveError": "No se pudo guardar esta edición. Tu borrador sigue aquí. Reinténtalo.",
+      "reports": "Analítica del newsletter",
+      "noSends": "No se enviaron ediciones en este período",
+      "noSendsDescription": "Las entregas, los clics y las aperturas estimadas aparecen después de un envío. Cambia las fechas para encontrar envíos anteriores.",
+      "issuesLabel": "ediciones",
+      "status": {
+        "proposed": "Propuesta",
+        "draft": "Borrador",
+        "ready_for_review": "Lista para revisión",
+        "approved": "Aprobada",
+        "published": "Publicada",
+        "archived": "Archivada"
+      }
     }
   },
   "batch": {

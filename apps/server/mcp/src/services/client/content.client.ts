@@ -26,6 +26,10 @@ import type {
   ArticleSearchResult,
 } from '@mcp/shared/interfaces/article.interface';
 import type {
+  SaveCharacterParams,
+  SavedCharacterResponse,
+} from '@mcp/shared/interfaces/character.interface';
+import type {
   AssetRemovalResponse,
   PostRemovalResponse,
 } from '@mcp/shared/interfaces/content-removal.interface';
@@ -238,6 +242,29 @@ export class ContentClient {
         return { assetId, verified: stillThere.length === 0 };
       },
       this.base.failWithDetail('Failed to delete asset'),
+    );
+  }
+
+  saveCharacter(params: SaveCharacterParams): Promise<SavedCharacterResponse> {
+    return this.base.request(
+      'saving a Library image as a character',
+      async (http) => {
+        const response = await http.post<{
+          data: Partial<SavedCharacterResponse> & { id: string };
+        }>('/personas/from-sheet', params);
+        const persona = response.data.data;
+        return {
+          brandId: String(persona.brandId ?? params.brandId ?? ''),
+          handle: String(persona.handle ?? params.handle),
+          id: persona.id,
+          label: String(persona.label ?? params.label),
+          referenceIngredientIds: persona.referenceIngredientIds ?? [
+            params.assetId,
+          ],
+          status: String(persona.status ?? ''),
+        };
+      },
+      this.base.failWithDetail('Failed to save the character'),
     );
   }
 

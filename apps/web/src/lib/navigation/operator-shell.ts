@@ -35,6 +35,7 @@ const KNOWN_PROTECTED_PREFIXES = [
   'settings',
   'agents',
   'publishing',
+  'newsletter',
   'analytics',
   'library',
   'agent',

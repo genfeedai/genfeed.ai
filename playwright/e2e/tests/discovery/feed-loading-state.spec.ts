@@ -18,7 +18,7 @@ test('discovery waits for all three feeds before showing an empty desk', async (
     route.fulfill({ json: { videos: [] } }),
   );
   await expectHeldList(page, {
-    empty: page.getByText('No saved posts yet', { exact: true }),
+    empty: page.getByText('Personalize your discovery feed', { exact: true }),
     endpoint: '/v1/trends/content',
     loading: page.getByTestId('desk-light-table-skeleton'),
     path: brandPath('/discovery/feed'),

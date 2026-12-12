@@ -150,7 +150,6 @@
     "apps/web/src/features/trainings/list/components/TrainingsTableActions.tsx": 1,
     "apps/web/src/features/trainings/list/components/TrainingsTableColumns.tsx": 8,
     "apps/web/src/features/trainings/list/trainings-list.tsx": 3,
-    "apps/web/src/features/trends/desk/desk-empty-states.tsx": 7,
     "apps/web/src/features/trends/desk/desk-sources-menu.tsx": 7,
     "apps/web/src/features/trends/desk/desk-table-view.tsx": 1,
     "apps/web/src/features/trends/following/FollowSourceModal.tsx": 7,

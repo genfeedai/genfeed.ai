@@ -1742,7 +1742,7 @@ describe('AppProtectedLayout', () => {
     },
   );
 
-  it('shows customers only Overview, Posts and Newsletter in Analytics (#5502)', () => {
+  it('shows customers only Overview and Posts in Analytics (#5502)', () => {
     mockPathname.value = '/analytics/overview';
     mockBrandState.settings.hasOrganizationBilling = true;
     mockBrandState.settings.isReleasePreviewEnabled = false;
@@ -1754,11 +1754,7 @@ describe('AppProtectedLayout', () => {
     );
 
     const items: MenuItemConfig[] = appSidebarSpy.mock.lastCall?.[0].items;
-    expect(items.map((item) => item.label)).toEqual([
-      'Overview',
-      'Posts',
-      'Newsletter',
-    ]);
+    expect(items.map((item) => item.label)).toEqual(['Overview', 'Posts']);
   });
 
   it('lists only the current Studio app in its nav (#5502)', () => {

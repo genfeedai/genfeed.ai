@@ -1,0 +1,70 @@
+import '@testing-library/jest-dom/vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import NewsletterAnalyticsPage from './NewsletterAnalyticsPage';
+
+const mocks = vi.hoisted(() => ({
+  isError: false,
+  refetch: vi.fn(),
+  data: {
+    sends: [],
+    totals: {},
+    growth: [],
+    topLinks: [],
+    sources: [],
+    recentActivity: [],
+  },
+}));
+vi.mock('@contexts/analytics/analytics-context', () => ({
+  useAnalyticsContext: () => ({
+    dateRange: {
+      startDate: new Date('2026-12-01'),
+      endDate: new Date('2026-12-07'),
+    },
+    refreshTrigger: 0,
+  }),
+}));
+vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
+  useCollectionScope: () => ({ brandId: 'brand-1' }),
+}));
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({ href: (path: string) => `/acme/brand${path}` }),
+}));
+vi.mock('@/features/newsletter/hooks/use-newsletter-module', () => ({
+  useNewsletterAnalytics: () => ({ ...mocks, isLoading: false }),
+}));
+vi.mock('@ui/kpi/kpi-section/KPISection', () => ({
+  default: () => <div>Metrics</div>,
+}));
+vi.mock('@ui/display/table/Table', () => ({
+  default: () => <div>Report table</div>,
+}));
+vi.mock('next-intl', async () => ({
+  useTranslations: (await import('../../../../tests/next-intl.stub'))
+    .translateFromCatalog,
+}));
+
+beforeEach(() => {
+  mocks.isError = false;
+  vi.clearAllMocks();
+});
+describe('Newsletter reports', () => {
+  it('offers authoring when there are no sends in the selected range', () => {
+    render(<NewsletterAnalyticsPage />);
+    expect(screen.getByText('No issues sent in this period')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Write issue' })).toHaveAttribute(
+      'href',
+      '/acme/brand/newsletter/write',
+    );
+  });
+  it('offers retry on a failed report without showing an empty report', () => {
+    mocks.isError = true;
+    render(<NewsletterAnalyticsPage />);
+    expect(
+      screen.queryByText('No issues sent in this period'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Report table')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(mocks.refetch).toHaveBeenCalled();
+  });
+});

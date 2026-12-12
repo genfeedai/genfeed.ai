@@ -22,6 +22,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import type { DiscoveryDeskItem } from '@/features/trends/props/discovery-desk.props';
 import {
+  deduplicateDeskItems,
   isObservedTrendContent,
   toDeskItemFromSourcePost,
   toDeskItemFromTrend,
@@ -128,7 +129,11 @@ export function useDiscoveryDeskItems(): UseDiscoveryDeskItemsReturn {
     isReady: isBrandReady,
     queryFn: async () => {
       const service = await getTrendsService();
-      return service.getViralVideos({ brandId, limit: VIRAL_VIDEOS_LIMIT });
+      return service.getViralVideos({
+        brandId,
+        relevance: 'brand',
+        limit: VIRAL_VIDEOS_LIMIT,
+      });
     },
     queryKey: viralVideosQueryKey,
   });
@@ -139,7 +144,7 @@ export function useDiscoveryDeskItems(): UseDiscoveryDeskItemsReturn {
         .filter((source) => source.sourceType === SocialSourceType.POST)
         .map((source) => source.id),
     );
-    return [
+    return deduplicateDeskItems([
       ...trendContent.items
         .filter(isObservedTrendContent)
         .map(toDeskItemFromTrend),
@@ -149,7 +154,7 @@ export function useDiscoveryDeskItems(): UseDiscoveryDeskItemsReturn {
         }),
       ),
       ...viralVideos.map(toDeskItemFromViralVideo),
-    ];
+    ]);
   }, [
     trendContent.items,
     followingFeed.posts,

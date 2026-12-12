@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { DISCOVERY_MENU_ITEMS } from './discovery-menu-items.config';
 
 describe('DISCOVERY_MENU_ITEMS', () => {
-  it('renders exactly Feed, Trends, Ads', () => {
+  it('renders personalized feed, trends and ads', () => {
     expect(DISCOVERY_MENU_ITEMS.map((item) => item.label)).toEqual([
-      'Feed',
+      'For you',
       'Trends',
       'Ads',
     ]);
@@ -22,7 +22,7 @@ describe('DISCOVERY_MENU_ITEMS', () => {
   });
 
   it('keeps Feed active whatever the source filter is', () => {
-    const feed = DISCOVERY_MENU_ITEMS.find((item) => item.label === 'Feed');
+    const feed = DISCOVERY_MENU_ITEMS.find((item) => item.label === 'For you');
 
     expect(feed?.matchSearchParams).toBeUndefined();
     expect(feed?.matchPaths).toEqual(['/discovery', '/discovery/feed']);

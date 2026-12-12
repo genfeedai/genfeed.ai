@@ -155,7 +155,7 @@ describe('routes.constant', () => {
       '/publishing/posts/article-1',
     );
     expect(createArtifactEditorRoute('newsletter', 'newsletter-1')).toBe(
-      '/publishing/posts/newsletter-1',
+      '/newsletter/issues/newsletter-1',
     );
     expect(createArtifactEditorRoute('post', 'post-1')).toBe(
       '/publishing/posts/post-1',

@@ -54,17 +54,26 @@ test.describe('Core Automation Loop', () => {
     await expect(
       automationPage.getByTestId('workspace-canvas-layout'),
     ).toBeVisible();
-    // The page title is an sr-only h1 owned by SectionTopbar; the library's
-    // "All workflows" section heading also contains "Workflows", so scope the
-    // title assertion to the topbar and match it exactly.
     await expect(
       automationPage
         .getByRole('main')
         .getByRole('heading', { exact: true, level: 1, name: 'Workflows' }),
     ).toBeVisible();
-    await expect(
-      automationPage.getByRole('heading', { name: 'All workflows' }),
-    ).toBeVisible();
+    const library = automationPage.getByRole('region', {
+      exact: true,
+      name: 'All workflows',
+    });
+    await expect(library).toBeVisible();
+    const workflow = testWorkflows[0];
+    const openWorkflow = library.getByRole('link', {
+      exact: true,
+      name: `Open ${workflow.name}`,
+    });
+    await expect(openWorkflow).toBeVisible();
+    await expect(openWorkflow).toHaveAttribute(
+      'href',
+      `${WORKFLOWS_ROUTE}/${workflow.id}`,
+    );
     await expect(
       automationPage.getByRole('link', { name: 'New Workflow' }).first(),
     ).toHaveAttribute('href', /\/automation\/workflows\/new$/);

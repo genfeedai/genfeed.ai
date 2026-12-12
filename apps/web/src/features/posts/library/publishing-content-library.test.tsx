@@ -333,7 +333,7 @@ describe('PublishingContentLibrary', () => {
   it.each([
     ['Social launch copy', '/publishing/posts/post-1'],
     ['Launch guide', '/publishing/posts/article-1'],
-    ['Founder weekly', '/publishing/posts/newsletter-1'],
+    ['Founder weekly', '/newsletter/issues/newsletter-1'],
   ])('opens %s through its canonical editor route', (title, route) => {
     render(<PublishingContentLibrary />);
 
