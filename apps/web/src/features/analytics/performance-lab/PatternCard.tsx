@@ -1,9 +1,11 @@
 'use client';
 
+import { CardGap, CardPadding, CardVariant } from '@genfeedai/contracts';
 import type {
   ICreativePattern,
   PatternType,
 } from '@genfeedai/contracts/interfaces';
+import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Progress } from '@ui/primitives/progress';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
@@ -79,7 +81,7 @@ export default function PatternCard({ pattern }: PatternCardProps) {
   const previewExamples = pattern.examples.slice(0, 3);
 
   return (
-    <div className="flex flex-col gap-4 border border-border bg-card p-4 transition-colors duration-200 hover:border-border-strong hover:bg-card">
+    <Card gap={CardGap.LG} variant={CardVariant.BORDERED}>
       {/* Header row: type badge + source badge + sample size */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
@@ -104,11 +106,11 @@ export default function PatternCard({ pattern }: PatternCardProps) {
       </div>
 
       {/* Formula block */}
-      <div className="bg-tertiary border border-border px-3 py-2">
+      <Card padding={CardPadding.SM} variant={CardVariant.INSET}>
         <p className="text-xs font-mono text-foreground/70 leading-relaxed break-words">
           {pattern.formula}
         </p>
-      </div>
+      </Card>
 
       {/* Score bar */}
       <ScoreBar score={pattern.avgPerformanceScore} />
@@ -138,6 +140,6 @@ export default function PatternCard({ pattern }: PatternCardProps) {
       <div className="pt-1 border-t border-border">
         <UsePatternButton pattern={pattern} />
       </div>
-    </div>
+    </Card>
   );
 }

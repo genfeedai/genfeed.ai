@@ -2505,6 +2505,7 @@
         "enableScheduleFor": "Enable schedule for {name}",
         "openWorkflow": "Open {name}",
         "sectionAll": "All workflows",
+        "sectionsLabel": "Workflow sections",
         "sectionRecent": "Recent",
         "sectionFavorites": "Favorites",
         "sectionMostUsed": "Most used by your team",
@@ -2541,7 +2542,7 @@
           "save": "Failed to save the schedule"
         },
         "loading": "Loading schedule…",
-        "nextRun": "Next run {nextRun}",
+        "nextRun": "Next run",
         "paused": "Paused",
         "recurring": {
           "description": "Run this workflow automatically on the cadence and timezone below.",
@@ -3014,6 +3015,25 @@
         "waiting": "Waiting"
       },
       "refresh": "Refresh"
+    },
+    "hookRemix": {
+      "brand": "Brand",
+      "cancel": "Cancel",
+      "create": "Create Remix",
+      "createFailed": "Failed to create hook remix",
+      "ctaClip": "CTA Clip",
+      "description": "Extract the viral hook from this video and combine it with your CTA clip to create a new remix.",
+      "hookDuration": "Hook Duration: {seconds}s",
+      "loadingClips": "Loading clips...",
+      "seconds": "{seconds}s",
+      "selectBrand": "Select a brand",
+      "selectBrandFirst": "Select a brand first",
+      "selectCtaClip": "Select a CTA clip",
+      "source": "Source",
+      "sourceValue": "{title} by @{handle}",
+      "title": "Hook Remix",
+      "untitled": "Untitled",
+      "views": "Views"
     },
     "outliers": {
       "empty": "No outliers match these filters",

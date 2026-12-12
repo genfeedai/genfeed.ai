@@ -4,7 +4,12 @@ import ExpertStepHeader from '@app/(onboarding)/onboarding/(wizard)/_expert/expe
 import FirstSystemItemRow from '@app/(onboarding)/onboarding/(wizard)/_expert/first-system-item-row';
 import { useCompleteOnboarding } from '@app/(onboarding)/onboarding/(wizard)/_expert/use-complete-onboarding.hook';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   ExpertFirstSystemItemAction,
@@ -14,6 +19,7 @@ import type {
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { ExpertPathService } from '@services/content/expert-path.service';
 import { logger } from '@services/core/logger.service';
+import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { ArrowRight, Sparkles } from 'lucide-react';
@@ -178,7 +184,11 @@ export default function FirstSystemContent() {
       />
 
       {readiness && !readiness.isReady && !hasPlan ? (
-        <div className="max-w-2xl space-y-3 border border-border bg-tertiary p-6">
+        <Card
+          className="max-w-2xl"
+          padding={CardPadding.XL}
+          variant={CardVariant.INSET}
+        >
           <p className="text-sm font-medium text-foreground">
             {translate('firstSystem.missingTitle')}
           </p>
@@ -204,7 +214,7 @@ export default function FirstSystemContent() {
               </li>
             ) : null}
           </ul>
-        </div>
+        </Card>
       ) : null}
 
       {readiness?.isReady && !hasPlan ? (

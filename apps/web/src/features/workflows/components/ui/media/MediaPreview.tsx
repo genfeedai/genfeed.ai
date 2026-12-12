@@ -29,7 +29,7 @@ export function MediaPreview({
   loop = true,
 }: MediaPreviewProps): React.JSX.Element {
   const containerClass = cn(
-    'overflow-hidden bg-black/20', // design-system-allow-content-color
+    'overflow-hidden bg-black/20', // design-system-allow-content-color -- media letterbox
     className,
   );
 

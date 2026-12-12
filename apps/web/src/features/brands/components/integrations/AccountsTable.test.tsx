@@ -158,7 +158,7 @@ describe('AccountsTable', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('spins only the Reconnect icon of the account that is reconnecting', () => {
+  it('shows the refresh spinner only on the Reconnect icon of the account that is reconnecting', () => {
     render(
       <AccountsTable
         accountHealth={[]}
@@ -180,8 +180,12 @@ describe('AccountsTable', () => {
       name: 'Reconnect',
     });
 
-    expect(alphaReconnect.querySelector('svg')).not.toHaveClass('animate-spin');
-    expect(bravoReconnect.querySelector('svg')).toHaveClass('animate-spin');
+    expect(
+      alphaReconnect.querySelector('.genfeed-loader-refresh-spoke'),
+    ).toBeNull();
+    expect(
+      bravoReconnect.querySelectorAll('.genfeed-loader-refresh-spoke'),
+    ).toHaveLength(8);
   });
 
   it('shows Connected for a fully linked account with no health data', () => {

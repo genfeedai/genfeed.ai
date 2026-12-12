@@ -15,6 +15,11 @@ import FacebookLiveDialog from '@/features/brands/components/integrations/Facebo
 
 const startLive = vi.fn();
 const endLive = vi.fn();
+const copyToClipboard = vi.hoisted(() => vi.fn(async () => true));
+
+vi.mock('@genfeedai/services/core/clipboard.service', () => ({
+  ClipboardService: { getInstance: () => ({ copyToClipboard }) },
+}));
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -125,8 +130,20 @@ describe('FacebookLiveDialog', () => {
     expect(
       await screen.findByDisplayValue(started.streamUrl ?? ''),
     ).toBeVisible();
-    expect(screen.getByDisplayValue('KEY-1')).toBeInTheDocument();
+    expect(screen.getByLabelText('Stream key')).toHaveValue('KEY-1');
+    expect(screen.getByLabelText('Stream key')).toHaveAccessibleDescription(
+      /Shown once/,
+    );
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Paste both into your streaming software',
+    );
     expect(startLive).toHaveBeenCalledWith('cred-1', { title: 'Launch day' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy stream key' }));
+    expect(
+      await screen.findByRole('button', { name: 'Copied' }),
+    ).toBeInTheDocument();
+    expect(copyToClipboard).toHaveBeenCalledWith('KEY-1');
   });
 
   it('ends the live video and drops the key from the screen', async () => {
@@ -154,6 +171,9 @@ describe('FacebookLiveDialog', () => {
     expect(
       screen.getByRole('link', { name: 'View the video on Facebook' }),
     ).toHaveAttribute('href', started.permalinkUrl);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The live video has ended',
+    );
   });
 
   it('tells the user when the live video could not start', async () => {

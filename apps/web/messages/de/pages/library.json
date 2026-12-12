@@ -762,6 +762,7 @@
       "pending_approval": "Ausstehend"
     },
     "dialog": {
+      "noTeammates": "Keine Teammitglieder zum Fragen",
       "title": "{count, plural, one {Prüfung anfordern} other {Prüfung für # Assets anfordern}}",
       "description": "Jede Person erhält das Asset und einen Thread mit Ihnen. Es können nur Personen mit Zugriff auf die Marke des Assets ausgewählt werden.",
       "noAccess": "{role} · kein Zugriff auf diese Marke",

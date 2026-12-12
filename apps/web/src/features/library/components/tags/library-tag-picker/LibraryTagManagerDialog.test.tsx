@@ -169,9 +169,15 @@ describe('LibraryTagManagerDialog', () => {
   it('lists tags with where they are visible and how many assets carry them', () => {
     open();
 
-    expect(screen.getByText('This brand · 4')).toBeInTheDocument();
-    expect(screen.getByText('All brands · 12')).toBeInTheDocument();
-    expect(screen.getByText('Default · 0')).toBeInTheDocument();
+    const rows = screen.getAllByRole('listitem');
+    const badges = (row: HTMLElement) =>
+      Array.from(row.querySelectorAll('[data-slot="badge"]'), (badge) =>
+        badge.textContent?.trim(),
+      );
+    expect(badges(rows[0])).toEqual(['This brand', '4']);
+    expect(badges(rows[1])).toEqual(expect.arrayContaining(['12']));
+    expect(badges(rows[1])).toContain('All brands');
+    expect(badges(rows[2])).toEqual(['enhanced', 'Default', '0', 'Read-only']);
   });
 
   it('returns focus to the menu trigger when it closes', async () => {
@@ -326,6 +332,16 @@ describe('LibraryTagManagerDialog', () => {
     libraryTags.tags = [];
     open();
 
-    expect(screen.getByText(/No tags yet/)).toBeInTheDocument();
+    expect(screen.getByTestId('empty-state')).toHaveTextContent('No tags yet');
+  });
+
+  it('announces that tags are loading', () => {
+    libraryTags.isLoading = true;
+    open();
+
+    expect(
+      screen.getByRole('status', { name: 'Loading tags…' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
 });

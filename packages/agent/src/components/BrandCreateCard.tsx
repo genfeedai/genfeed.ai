@@ -1,5 +1,6 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, CardGap, CardVariant } from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
@@ -53,7 +54,7 @@ export function BrandCreateCard({
   }
 
   return (
-    <div className="my-2 border border-border bg-background p-4">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="mb-3 flex items-center gap-2">
         <Sparkles className="size-5 text-muted-foreground" />
         <h3 className="text-sm font-semibold">
@@ -116,6 +117,6 @@ export function BrandCreateCard({
       >
         {isCreating ? 'Creating…' : 'Create Brand'}
       </Button>
-    </div>
+    </Card>
   );
 }

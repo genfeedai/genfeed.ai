@@ -166,11 +166,17 @@ describe('Campaign setup', () => {
   });
   it('prefills examples without submitting an AI request', () => {
     render(<CampaignCreateDialog onClose={vi.fn()} />);
-    fireEvent.click(
-      screen.getByRole('button', { name: /setup.examplesList.launch.title/ }),
-    );
+    const example = screen.getByRole('radio', {
+      name: /setup.examplesList.launch.title/,
+    });
+    expect(example).not.toBeChecked();
+    fireEvent.click(example);
     expect(screen.getByLabelText('setup.idea')).toHaveValue(
       'setup.examplesList.launch.idea',
+    );
+    expect(example).toBeChecked();
+    expect(screen.getByLabelText('setup.idea')).toHaveAccessibleDescription(
+      'setup.brandContext',
     );
     expect(mocks.generatePlan).not.toHaveBeenCalled();
   });
@@ -215,11 +221,40 @@ describe('Campaign setup', () => {
       isError: false,
     });
     render(<CampaignGenerateDialog campaign={campaign} onClose={vi.fn()} />);
-    expect(screen.getByText('accounts.empty')).toBeInTheDocument();
+    expect(screen.getByTestId('empty-state')).toHaveTextContent(
+      'accounts.empty',
+    );
     expect(screen.getByRole('button', { name: 'generate' })).toBeDisabled();
     expect(
       screen.getByRole('link', { name: 'accounts.manage' }),
     ).toHaveAttribute('href', '/org/brand/settings/profile');
+  });
+  it('announces account loading through the shared loader', () => {
+    mocks.accounts.mockReturnValue({
+      eligibleAccounts: [],
+      isPending: true,
+      isError: false,
+    });
+    render(<CampaignGenerateDialog campaign={campaign} onClose={vi.fn()} />);
+    expect(
+      screen.getByRole('status', { name: 'accounts.loading' }),
+    ).toBeInTheDocument();
+  });
+  it('offers a retry when accounts cannot be loaded', () => {
+    const refetch = vi.fn();
+    mocks.accounts.mockReturnValue({
+      eligibleAccounts: [],
+      isPending: false,
+      isError: true,
+      refetch,
+    });
+    render(<CampaignGenerateDialog campaign={campaign} onClose={vi.fn()} />);
+    expect(screen.getByText('accounts.failed')).toHaveAttribute(
+      'data-slot',
+      'alert-description',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'accounts.retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
   });
   it('keeps failed generation retryable instead of displaying success', async () => {
     mocks.generate.mockResolvedValue({

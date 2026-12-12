@@ -309,6 +309,15 @@ describe('ApiKeyConnectDialog', () => {
     expect(screen.queryByText('Form closed')).not.toBeInTheDocument();
   });
 
+  it('titles the inline form as a page, without opening a dialog', () => {
+    render(<InlineHarness target={GHOST} />);
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Connect Ghost' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('accepts a site address typed without https://', () => {
     render(<Harness target={GHOST} />);
 

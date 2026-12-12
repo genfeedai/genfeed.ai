@@ -3,6 +3,7 @@
 import type { TrainingSchema } from '@genfeedai/client/schemas';
 import { ButtonVariant, TrainingCategory } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { DropzoneSurface } from '@ui/primitives/dropzone-surface';
 import FormControl from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
 import { OptionSelect } from '@ui/primitives/option-select';
@@ -152,36 +153,33 @@ export default function TrainingFormInputs({
           {translate('trainingImages', { count: filesCount, max: maxFiles })}
         </h4>
 
-        <div
-          {...getRootProps({
-            className: `file-uploader !max-w-full bg-primary/10 border-primary/10 border-2 border-dashed p-4 text-center cursor-pointer transition-[border-color,background-color] ${
-              isDragActive ? 'border-primary bg-primary/20' : ''
-            }`,
-          })}
+        <DropzoneSurface
+          icon={Image}
+          inputProps={getInputProps({ name: 'file' })}
+          isDragActive={isDragActive}
+          rootProps={getRootProps()}
         >
-          <Input type="file" {...getInputProps({ name: 'file' })} />
-          <div className="flex flex-col items-center gap-2">
-            <Image className="text-4xl opacity-50" />
-            {isDragActive ? (
-              <p className="text-sm">{translate('dropTheImagesHere')}</p>
-            ) : (
-              <>
-                <p className="text-sm font-medium">
-                  {translate('dropImagesHereOrClick')}
-                </p>
-                <p className="text-xs opacity-70">
-                  {translate('uploadRequirements', {
-                    max: maxFiles,
-                    size: maxSize,
-                  })}
-                </p>
-                <p className="text-xs opacity-70">
-                  {translate('supportedJpgJpegPngWebp')}
-                </p>
-              </>
-            )}
-          </div>
-        </div>
+          {isDragActive ? (
+            <p className="text-sm font-medium">
+              {translate('dropTheImagesHere')}
+            </p>
+          ) : (
+            <>
+              <p className="text-sm font-medium">
+                {translate('dropImagesHereOrClick')}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {translate('uploadRequirements', {
+                  max: maxFiles,
+                  size: maxSize,
+                })}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {translate('supportedJpgJpegPngWebp')}
+              </p>
+            </>
+          )}
+        </DropzoneSurface>
       </div>
     </div>
   );

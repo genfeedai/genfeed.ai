@@ -23,10 +23,10 @@ export default function NewsletterContextReview({ contextPreview }: Props) {
             <div className="text-sm font-medium text-foreground">
               Selected continuity issues
             </div>
-            <div className="mt-3 space-y-2">
+            <div className="divide-y divide-border">
               {contextPreview.selectedContext.length > 0 ? (
                 contextPreview.selectedContext.map((item) => (
-                  <div key={item.id} className="rounded bg-muted/20 p-3">
+                  <div key={item.id} className="py-3 first:pt-0 last:pb-0">
                     <div className="flex items-center justify-between gap-3">
                       <div className="text-sm font-medium text-foreground">
                         {item.label}
@@ -59,12 +59,12 @@ export default function NewsletterContextReview({ contextPreview }: Props) {
             <div className="text-sm font-medium text-foreground">
               Context sources
             </div>
-            <div className="mt-3 space-y-2">
+            <div className="divide-y divide-border">
               {contextPreview.contextSources.length > 0 ? (
                 contextPreview.contextSources.slice(0, 5).map((source) => (
                   <div
                     key={`${source.label}-${source.url ?? 'internal'}`}
-                    className="rounded bg-muted/20 p-3"
+                    className="py-3 first:pt-0 last:pb-0"
                   >
                     <div className="text-sm font-medium text-foreground">
                       {source.label}

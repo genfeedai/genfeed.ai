@@ -8,7 +8,7 @@ import Container from '@ui/layout/container/Container';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { Toggle } from '@ui/primitives/toggle';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Suspense, useMemo } from 'react';
@@ -293,30 +293,23 @@ function WorkflowTemplatesPageContent() {
           <section
             aria-label={translate('sections.browseByType')}
             data-testid="templates-browse-section"
-            className="flex items-center gap-2 overflow-x-auto pb-1"
+            className="overflow-x-auto pb-1"
           >
-            {categoryOptions.map((option) => {
-              const active = selectedCategory === option.id;
-              return (
-                <Toggle
-                  key={option.id}
-                  size="sm"
-                  className="shrink-0 rounded-lg bg-muted px-3 text-xs data-[state=on]:bg-foreground data-[state=on]:text-background"
-                  aria-label={option.label}
-                  pressed={active}
-                  data-testid={
-                    option.id === 'all'
-                      ? undefined
-                      : 'workflow-template-type-tile'
-                  }
-                  onPressedChange={() =>
-                    dispatch({ type: 'SET_CATEGORY', category: option.id })
-                  }
-                >
-                  {option.label}
-                </Toggle>
-              );
-            })}
+            <SegmentedControl
+              ariaLabel={translate('sections.browseByType')}
+              onValueChange={(category) =>
+                dispatch({ type: 'SET_CATEGORY', category })
+              }
+              options={categoryOptions.map((option) => ({
+                label: option.label,
+                testId:
+                  option.id === 'all'
+                    ? undefined
+                    : 'workflow-template-type-tile',
+                value: option.id,
+              }))}
+              value={selectedCategory}
+            />
           </section>
         ) : null}
         <CollectionSection

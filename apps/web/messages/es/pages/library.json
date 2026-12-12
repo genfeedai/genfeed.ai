@@ -762,6 +762,7 @@
       "pending_approval": "Pendiente"
     },
     "dialog": {
+      "noTeammates": "No hay compañeros a quienes preguntar",
       "title": "{count, plural, one {Solicitar revisión} other {Solicitar revisión de # recursos}}",
       "description": "Cada persona recibe el recurso y un hilo contigo. Solo se pueden elegir personas con acceso a la marca del recurso.",
       "noAccess": "{role} · sin acceso a esta marca",

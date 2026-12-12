@@ -11,6 +11,7 @@ import {
 } from '@ui/primitives/popover';
 import { Progress } from '@ui/primitives/progress';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
+import PromptBarNotice from '@ui/prompt-bars/components/shell/PromptBarNotice';
 import PromptBarCompactSelect from '@ui/prompt-bars/components/toolbar/PromptBarCompactSelect';
 import PromptBarIconButton from '@ui/prompt-bars/components/toolbar/PromptBarIconButton';
 import PromptBarSendButton from '@ui/prompt-bars/components/toolbar/PromptBarSendButton';
@@ -86,14 +87,17 @@ export default function ClipperInputForm({
       <CreativeAppPromptBar
         banner={
           error || isDraftSaveFailed ? (
-            <div className="grid gap-1 px-3.5 py-2.5 text-sm text-destructive">
-              {error ? <p role="alert">{error}</p> : null}
+            <>
+              {error ? <PromptBarNotice>{error}</PromptBarNotice> : null}
               {isDraftSaveFailed ? (
-                <p data-testid="clipper-draft-save-state" role="status">
+                <PromptBarNotice
+                  data-testid="clipper-draft-save-state"
+                  tone="warning"
+                >
                   {t('draftSaveFailed')}
-                </p>
+                </PromptBarNotice>
               ) : null}
-            </div>
+            </>
           ) : undefined
         }
         beforeBody={
