@@ -448,7 +448,7 @@ describe('DiscoveryTrends', () => {
     await screen.findByText('AI video');
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'For this brand', exact: true }),
+      screen.getByRole('button', { name: 'For this brand' }),
     ).toHaveAttribute('aria-pressed', 'true');
     for (const read of [
       mocks.getTrendsDiscovery,
@@ -571,9 +571,10 @@ describe('DiscoveryTrends', () => {
       </QueryClientProvider>,
     );
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Market', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Market' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('filters the content gallery by the selected hashtag', async () => {
