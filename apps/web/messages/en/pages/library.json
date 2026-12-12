@@ -762,6 +762,7 @@
       "pending_approval": "Pending"
     },
     "dialog": {
+      "noTeammates": "No teammates to ask",
       "title": "{count, plural, one {Request review} other {Request review for # assets}}",
       "description": "Each person gets the asset and a thread with you. Only people with access to the asset's brand can be chosen.",
       "noAccess": "{role} · no access to this brand",
@@ -792,12 +793,8 @@
     "position": "{current} of {total}",
     "previous": "Previous",
     "next": "Next",
-    "prompt": "Prompt",
-    "download": "Download",
-    "share": "Copy link",
     "thumbnails": "Preview thumbnails",
     "showAsset": "Preview {name}",
-    "video": "Video",
     "navigation": "Media preview. Use left and right arrow keys to browse."
   }
 }

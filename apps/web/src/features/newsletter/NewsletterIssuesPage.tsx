@@ -9,6 +9,7 @@ import Container from '@ui/layout/container/Container';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { FileText } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -44,7 +45,7 @@ export default function NewsletterIssuesPage() {
       }
     >
       {issues.isLoading ? (
-        <p role="status">{translate('loadingIssues')}</p>
+        <InlineMessage tone="muted">{translate('loadingIssues')}</InlineMessage>
       ) : issues.isError ? (
         <div role="alert">
           <p>{translate('loadError')}</p>

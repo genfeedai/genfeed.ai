@@ -3,17 +3,13 @@ import {
   elementBlacklistSchema,
 } from '@genfeedai/client/schemas';
 import { ButtonVariant, ModalEnum, ModelCategory } from '@genfeedai/contracts';
-import {
-  hasFormErrors,
-  parseFormErrors,
-} from '@genfeedai/helpers/ui/form-error/form-error.helper';
 import type { ElementBlacklist } from '@genfeedai/models/elements/blacklist.model';
 import type { ModalBlacklistProps } from '@genfeedai/props/modals/modal.props';
 import { BlacklistsService } from '@genfeedai/services/elements/blacklists.service';
 import { normalizeElementKey } from '@ui/display/element-scope-badge/element-row-sidebar';
 import ModalActions from '@ui/modals/actions/ModalActions';
+import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
 import Modal from '@ui/modals/modal/Modal';
-import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import FormControl from '@ui/primitives/field';
@@ -72,15 +68,7 @@ export default function ModalBlacklist({
   return (
     <Modal id={ModalEnum.BLACKLIST} title={t('blacklist')}>
       <Form ref={formRef} onSubmit={onSubmit}>
-        {hasFormErrors(form.formState.errors) && (
-          <Alert variant="destructive">
-            <div className="space-y-1">
-              {parseFormErrors(form.formState.errors).map((error) => (
-                <div key={error}>{error}</div>
-              ))}
-            </div>
-          </Alert>
-        )}
+        <ModalFormErrors errors={form.formState.errors} />
 
         <FormControl label={translate('label')}>
           <Input
@@ -94,7 +82,10 @@ export default function ModalBlacklist({
           />
         </FormControl>
 
-        <FormControl label={translate('key')}>
+        <FormControl
+          label={translate('key')}
+          helpText={translate('uniqueIdentifierLowercaseAlphanumericWith')}
+        >
           <Input
             type="text"
             name="key"
@@ -104,13 +95,12 @@ export default function ModalBlacklist({
             isRequired={true}
             isDisabled={isSubmitting}
           />
-
-          <p className="text-xs text-foreground/70 mt-1">
-            {translate('uniqueIdentifierLowercaseAlphanumericWith')}
-          </p>
         </FormControl>
 
-        <FormControl label={translate('type')}>
+        <FormControl
+          label={translate('type')}
+          helpText={translate('modelCategoryThisBlacklistApplies')}
+        >
           <SelectField
             name="category"
             control={form.control}
@@ -124,10 +114,6 @@ export default function ModalBlacklist({
             <option value={ModelCategory.TEXT}>{translate('textVoice')}</option>
             <option value={ModelCategory.MUSIC}>{translate('music')}</option>
           </SelectField>
-
-          <p className="text-xs text-foreground/70 mt-1">
-            {translate('modelCategoryThisBlacklistApplies')}
-          </p>
         </FormControl>
 
         <FormControl label={translate('description')}>

@@ -4,6 +4,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { PostAnalyticsService } from '@genfeedai/services/analytics/publication-analytics.service';
 import { getApiErrorMessage } from '@genfeedai/utils/error/error-handler.util';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -117,9 +118,11 @@ export default function TrackPostLinkModal({
             </Field>
             {isLinkedIn ? (
               <>
-                <p className="text-sm text-muted-foreground">
-                  {translate('linkedInNotice')}
-                </p>
+                <Alert variant="note">
+                  <AlertDescription>
+                    {translate('linkedInNotice')}
+                  </AlertDescription>
+                </Alert>
                 <Field label={translate('optionalTitle')}>
                   <Input
                     name="title"
@@ -144,9 +147,9 @@ export default function TrackPostLinkModal({
               </>
             ) : null}
             {error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
             ) : null}
             <DialogFooter>
               <Button

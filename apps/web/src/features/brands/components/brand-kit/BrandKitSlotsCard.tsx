@@ -18,6 +18,7 @@ import Card from '@ui/card/Card';
 import Masonry from '@ui/display/masonry/Masonry';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { BrandKitSlotsCardProps } from '@/features/brands/props/brand-kit-slots.props';
@@ -169,9 +170,9 @@ export default function BrandKitSlotsCard({
             })}
           </Masonry>
           {hasDownloadFailed ? (
-            <p role="status" className="text-xs text-destructive">
+            <InlineMessage role="status" size="xs" tone="error">
               {t('downloadFailed')}
-            </p>
+            </InlineMessage>
           ) : null}
         </div>
       </Card>
@@ -203,13 +204,10 @@ export default function BrandKitSlotsCard({
             <p className="text-2xs text-muted-foreground">{t('fillHelp')}</p>
           ) : null}
           {fillStatus ? (
-            <p
+            <InlineMessage
               role="status"
-              className={
-                fillStatus.failed.length > 0
-                  ? 'text-xs text-destructive'
-                  : 'text-xs text-muted-foreground'
-              }
+              size="xs"
+              tone={fillStatus.failed.length > 0 ? 'error' : 'muted'}
             >
               {fillStatus.filled > 0
                 ? t('filled', { count: fillStatus.filled })
@@ -220,7 +218,7 @@ export default function BrandKitSlotsCard({
               {fillStatus.failed.length > 0
                 ? t('fillFailed', { slots: fillStatus.failed.join(', ') })
                 : null}
-            </p>
+            </InlineMessage>
           ) : null}
           <Masonry gap={12} maxColumns={2} minColumnWidth={280}>
             {BRAND_KIT_PLATFORM_SLOTS.map((spec) => {

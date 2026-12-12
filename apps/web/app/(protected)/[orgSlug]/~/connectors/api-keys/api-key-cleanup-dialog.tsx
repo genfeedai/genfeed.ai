@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, CardEmptySize } from '@genfeedai/contracts';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import type { ApiKey } from '@genfeedai/models/auth/api-key.model';
 import { Button } from '@ui/primitives/button';
@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
-import { Label } from '@ui/primitives/label';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type {
@@ -65,7 +65,7 @@ export default function ApiKeyCleanupDialog({
 
   return (
     <Dialog onOpenChange={(open) => (open ? undefined : onClose())} open>
-      <DialogContent className="max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{translate('cleanup.title')}</DialogTitle>
           <DialogDescription>
@@ -74,9 +74,10 @@ export default function ApiKeyCleanupDialog({
         </DialogHeader>
         <DialogBody className="flex flex-col gap-2">
           {stale.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {translate('cleanup.nothing')}
-            </p>
+            <EmptyState
+              description={translate('cleanup.nothing')}
+              size={CardEmptySize.SM}
+            />
           ) : null}
           {stale.map(
             ({
@@ -86,26 +87,25 @@ export default function ApiKeyCleanupDialog({
               apiKey: ApiKey;
               reason: ApiKeyStaleReason;
             }) => (
-              <Label
-                className="flex cursor-pointer items-center gap-3 rounded-md px-1 py-1.5 font-normal hover:bg-muted/40"
+              <Checkbox
+                isChecked={pickedIds.includes(apiKey.id)}
                 key={apiKey.id}
-              >
-                <Checkbox
-                  isChecked={pickedIds.includes(apiKey.id)}
-                  onCheckedChange={() => toggle(apiKey.id)}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">
-                    {apiKey.label ?? translate('list.untitled')}
+                label={
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-sm font-medium">
+                      {apiKey.label ?? translate('list.untitled')}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      <span className="font-mono">
+                        {formatApiKeyTail(apiKey.keyLastFour)}
+                      </span>
+                      {' · '}
+                      {describeReason(reason)}
+                    </span>
                   </span>
-                  <span className="block truncate font-mono text-xs text-muted-foreground">
-                    {formatApiKeyTail(apiKey.keyLastFour)}
-                  </span>
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {describeReason(reason)}
-                </span>
-              </Label>
+                }
+                onCheckedChange={() => toggle(apiKey.id)}
+              />
             ),
           )}
         </DialogBody>

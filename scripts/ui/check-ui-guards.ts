@@ -90,6 +90,15 @@ const checks = [
     required: true,
   },
   {
+    // Tailwind v4 draws a border, divide, ring or outline width with no color
+    // in currentColor (white in dark mode). Evaluates every class string an
+    // expression can produce, consts, maps, helpers and cva variants included.
+    // No baseline.
+    command: ['bun', 'run', 'scripts/ui/hand-built/colorless-border.ts'],
+    name: 'Colorless borders (every border, ring and outline has a color)',
+    required: true,
+  },
+  {
     // One AST drift guard for hand-built UI, one file per area under
     // scripts/ui/hand-built/areas with its own shrink-only baseline.
     command: ['bun', 'run', 'scripts/ui/hand-built/check-hand-built.ts'],

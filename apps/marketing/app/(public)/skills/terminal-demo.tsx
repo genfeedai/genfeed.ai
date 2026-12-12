@@ -32,6 +32,7 @@ export default function TerminalDemo({
               <span className="text-muted-foreground">{line.prompt}</span>
             )}
             {line.prompt && <span className="text-muted-foreground">$</span>}
+            {/* ui-guard-allow:inline-message-hand-built -- terminal output syntax colouring, not a message */}
             <span
               className={
                 line.command.startsWith('#')

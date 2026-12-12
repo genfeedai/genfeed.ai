@@ -68,6 +68,7 @@ function AccountGridTile({
 
   if (item.kind === 'gap' && item.gapAt) {
     return (
+      // ui-guard-allow:hand-built-card -- an open posting slot in the media grid, sized and dashed like its sibling upcoming tiles; not a content card
       <div
         className="flex aspect-square flex-col items-center justify-center border border-dashed border-border bg-muted/40 p-2 text-center text-xs text-muted-foreground"
         data-testid="account-grid-gap"
@@ -92,26 +93,20 @@ function AccountGridTile({
 
   if (lane.kind === 'cards') {
     return (
-      <div
-        aria-label={title}
-        className="cursor-pointer text-left"
+      <Button
+        ariaLabel={title}
+        className="block w-full cursor-pointer text-left"
         data-testid="account-grid-tile"
         onClick={() => onSelectRelease(release.id)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            onSelectRelease(release.id);
-          }
-        }}
-        role="button"
-        tabIndex={0}
+        variant={ButtonVariant.UNSTYLED}
+        withWrapper={false}
       >
         <TargetPreview
           credential={target.credential ?? lane.credential}
           release={release}
           target={target}
         />
-      </div>
+      </Button>
     );
   }
 
@@ -126,12 +121,11 @@ function AccountGridTile({
     <Button
       ariaLabel={title}
       className={cn(
-        'relative block w-full overflow-hidden border bg-muted text-left',
+        'relative block w-full overflow-hidden border border-border bg-muted text-left',
         aspectClass,
         tone === 'failed' && 'border-destructive',
         tone === 'review' && 'border-warning',
-        tone === 'upcoming' && 'border-dashed border-border',
-        tone === 'published' && 'border-border',
+        tone === 'upcoming' && 'border-dashed',
       )}
       data-testid="account-grid-tile"
       onClick={() => onSelectRelease(release.id)}

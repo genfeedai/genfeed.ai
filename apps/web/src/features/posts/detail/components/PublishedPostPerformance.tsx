@@ -7,6 +7,7 @@ import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-c
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { AnalyticsService } from '@services/analytics/analytics.service';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { Eye, Heart } from 'lucide-react';
 import Link from 'next/link';
@@ -91,7 +92,9 @@ export default function PublishedPostPerformance({
         <Skeleton height={80} width="100%" />
       ) : null}
       {!validSelection ? (
-        <p role="alert">{translate('invalidSelection')}</p>
+        <InlineMessage tone="error">
+          {translate('invalidSelection')}
+        </InlineMessage>
       ) : null}
       {query.isError ? (
         <div role="status">

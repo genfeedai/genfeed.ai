@@ -147,13 +147,13 @@ function ComparisonSliderComponent({
 
       <div
         className={
-          'pointer-events-none absolute bottom-0 top-0 w-0.5 bg-white shadow-lg' /* design-system-allow-content-color */
+          'pointer-events-none absolute bottom-0 top-0 w-0.5 bg-white shadow-lg' /* design-system-allow-content-color -- slider handle drawn over two images */
         }
         style={{ left: `${position}%`, transform: 'translateX(-50%)' }}
       >
         <div
           className={
-            'absolute left-1/2 top-1/2 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white shadow-lg' /* design-system-allow-content-color */
+            'absolute left-1/2 top-1/2 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white shadow-lg' /* design-system-allow-content-color -- slider handle drawn over two images */
           }
         >
           <ChevronsLeftRight

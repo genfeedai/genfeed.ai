@@ -12,6 +12,7 @@ import TableDateCell from '@ui/display/table/TableDateCell';
 import type { BadgeProps } from '@ui/primitives/badge';
 import { Badge } from '@ui/primitives/badge';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { ArrowRight, Check, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -101,12 +102,16 @@ export default function ReviewInboxApprovalsTable({
               </span>
             )}
             {item.reasons.map((reason) => (
-              <span
-                className="break-words text-xs text-warning"
+              <InlineMessage
+                as="span"
+                className="break-words"
                 key={reason.code}
+                role="none"
+                size="xs"
+                tone="warning"
               >
                 {reason.message}
-              </span>
+              </InlineMessage>
             ))}
           </span>
         ),

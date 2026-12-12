@@ -10,6 +10,9 @@ import {
 import {
   ButtonSize,
   ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
   IngredientCategory,
 } from '@genfeedai/contracts';
 import {
@@ -18,6 +21,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import Card from '@ui/card/Card';
 import SaveAsCharacter from '@ui/characters/SaveAsCharacter';
 import { Button } from '@ui/primitives/button';
 import { Toggle } from '@ui/primitives/toggle';
@@ -127,7 +131,7 @@ export function GenerationActionCanvas({
   }
 
   return (
-    <div className="space-y-2 border border-border bg-card/40 p-2.5">
+    <Card gap={CardGap.SM} padding={CardPadding.SM} variant={CardVariant.INSET}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <LayoutGrid className="size-3.5 shrink-0 text-muted-foreground" />
@@ -238,6 +242,6 @@ export function GenerationActionCanvas({
           })}
         </p>
       ) : null}
-    </div>
+    </Card>
   );
 }

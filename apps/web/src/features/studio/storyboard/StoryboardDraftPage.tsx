@@ -5,6 +5,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -310,19 +311,15 @@ export default function StoryboardDraftPage({
       notices={
         <>
           {pipeline?.state === 'ready' && !editorSeed.href ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              {editorSeed.reason}
-            </p>
+            <InlineMessage tone="muted">{editorSeed.reason}</InlineMessage>
           ) : null}
           {navigationError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {navigationError}
-            </p>
+            <InlineMessage tone="error">{navigationError}</InlineMessage>
           ) : null}
           {draft.snapshot?.storageError ? (
-            <p role="alert" className="text-sm text-destructive">
+            <InlineMessage tone="error">
               {draft.snapshot.storageError}
-            </p>
+            </InlineMessage>
           ) : null}
           {draft.queue && draft.snapshot ? (
             <StoryboardConflictReview

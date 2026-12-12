@@ -34,7 +34,12 @@ export interface BaseButtonProps
 export interface ButtonRefreshProps {
   onClick: () => void;
   isRefreshing?: boolean;
+  /** Disables the button, for example while a refresh is in flight. */
+  isDisabled?: boolean;
+  /** Accessible name and tooltip; callers translate it. @default 'Refresh' */
+  label?: string;
   className?: string;
+  /** @default ButtonVariant.GHOST */
   variant?: ButtonVariant;
 }
 

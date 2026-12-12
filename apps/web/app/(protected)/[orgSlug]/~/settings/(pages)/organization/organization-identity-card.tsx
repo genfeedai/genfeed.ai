@@ -16,6 +16,7 @@ import { OrganizationsService } from '@services/organization/organizations.servi
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import { EditableText } from '@ui/primitives/editable-text';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import { Sparkles, Upload } from 'lucide-react';
@@ -142,9 +143,7 @@ export default function OrganizationIdentityCard({
         />
       ) : null}
       {generateError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {generateError}
-        </p>
+        <InlineMessage tone="error">{generateError}</InlineMessage>
       ) : null}
     </SettingsSection>
   );
@@ -254,7 +253,7 @@ function OrganizationIdentityEditor({
         >
           <div
             className={cn(
-              'absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity' /* design-system-allow-content-color */,
+              'absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity' /* design-system-allow-content-color -- scrim over the uploaded logo */,
               hoverRevealClassName({ focus: 'within' }),
             )}
           >
@@ -303,16 +302,8 @@ function OrganizationIdentityEditor({
           </p>
         </div>
       </div>
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-      {notice ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {notice}
-        </p>
-      ) : null}
+      {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+      {notice ? <InlineMessage tone="muted">{notice}</InlineMessage> : null}
       {canEdit ? null : (
         <p className="text-sm text-muted-foreground">
           {translate('ownerOnly')}

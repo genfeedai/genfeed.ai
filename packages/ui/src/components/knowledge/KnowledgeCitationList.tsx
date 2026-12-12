@@ -77,6 +77,7 @@ export default function KnowledgeCitationList({
           className="space-y-1.5 rounded-md border border-warning/40 bg-warning/5 p-2"
           data-testid="knowledge-conflicts"
         >
+          {/* ui-guard-allow:inline-message-hand-built -- section heading label, not a message */}
           <p className="text-2xs font-semibold uppercase tracking-label text-warning">
             {translate('conflictsTitle')}
           </p>

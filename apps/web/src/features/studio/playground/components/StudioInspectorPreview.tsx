@@ -4,6 +4,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { RotateCcw } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -38,7 +39,7 @@ export default function StudioInspectorPreview({
   if (hasPreviewError || isPreviewUnsupported || isPreviewLoading) {
     return (
       <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-md bg-foreground/5 px-4 text-center">
-        <p role="status" className="text-xs text-muted-foreground">
+        <InlineMessage size="xs" tone="muted">
           {translate(
             isPreviewLoading
               ? 'inspector.previewLoading'
@@ -46,7 +47,7 @@ export default function StudioInspectorPreview({
                 ? 'inspector.previewUnsupported'
                 : 'inspector.previewFailed',
           )}
-        </p>
+        </InlineMessage>
         {!isPreviewUnsupported ? (
           <Button
             icon={<RotateCcw className="size-3.5" />}

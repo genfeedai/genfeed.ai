@@ -413,11 +413,7 @@ function BlindArenaDeck({
             Waiting for first recorded matches
           </Text>
         </div>
-        <Heading
-          as="h3"
-          className="mt-4 tracking-[-0.02em] sm:text-3xl"
-          size="2xl"
-        >
+        <Heading as="h3" className="mt-4 tracking-tight sm:text-3xl" size="2xl">
           Vote blind against the LLM judge panel
         </Heading>
         <Text className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">
@@ -466,7 +462,7 @@ function BlindArenaDeck({
               Match {(matchIndex % matches.length) + 1} of {matches.length}
             </Text>
           </div>
-          <Heading as="h3" className="mt-3 tracking-[-0.02em]" size="2xl">
+          <Heading as="h3" className="mt-3 tracking-tight" size="2xl">
             {activeTask?.title ?? activeMatch.taskId}
           </Heading>
         </div>

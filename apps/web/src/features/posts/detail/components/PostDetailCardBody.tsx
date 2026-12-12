@@ -13,6 +13,7 @@ import Card from '@ui/card/Card';
 import HtmlContent from '@ui/display/html-content/HtmlContent';
 import { Alert } from '@ui/primitives/alert';
 import FormControl from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Eye, Heart, MessageSquare } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -101,9 +102,9 @@ export default function PostDetailCardBody({
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between mb-2">
             {publishedDisplay && (
-              <span className="text-xs text-success">
+              <InlineMessage as="span" role="none" size="xs" tone="success">
                 {translateText('publishedOn', { date: publishedDisplay })}
-              </span>
+              </InlineMessage>
             )}
           </div>
 
@@ -137,11 +138,14 @@ export default function PostDetailCardBody({
                   isTwitter ? (
                     <div className="flex w-full items-center justify-between gap-2">
                       <span>{translate('tweetFieldLabel')}</span>
-                      <span
-                        className={`text-xs ${isTweetOverLimit ? 'text-destructive' : 'text-foreground/60'}`}
+                      <InlineMessage
+                        as="span"
+                        role="none"
+                        size="xs"
+                        tone={isTweetOverLimit ? 'error' : 'muted'}
                       >
                         {tweetLength} / {tweetLimit}
-                      </span>
+                      </InlineMessage>
                     </div>
                   ) : undefined
                 }

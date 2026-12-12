@@ -2,6 +2,7 @@
 
 import type { PromptBarSuggestionItem } from '@genfeedai/props/prompt-bars/prompt-bar-suggestion-item.props';
 import PromptEmptyState from '@ui/layout/prompt-empty-state/PromptEmptyState';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import PromptBarSuggestions from '@ui/prompt-bars/components/suggestions/PromptBarSuggestions';
 import {
   Film,
@@ -219,13 +220,9 @@ export default function StudioPlaygroundEmptyState({
           />
         </div>
         {isLoading ? (
-          <p
-            aria-live="polite"
-            className="text-center text-xs text-muted-foreground"
-            role="status"
-          >
+          <InlineMessage className="text-center" size="xs" tone="muted">
             {translate('agentProposals.loading')}
-          </p>
+          </InlineMessage>
         ) : null}
         {!isBrandApproved ? (
           <p

@@ -1,5 +1,6 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { LibraryAsset } from '@genfeedai/contracts/interfaces';
+import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Plus } from 'lucide-react';
 import {
@@ -36,6 +37,7 @@ import { usePanelNavigationStore } from '~store/use-panel-navigation-store';
 import type { ExtensionMessage } from '~types/extension';
 
 import '~style.css';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 
@@ -275,9 +277,9 @@ function SidePanelContent() {
       </div>
     ) : authState.status === 'blocked' ? (
       <div className="flex h-screen flex-col items-center justify-center gap-3 bg-background p-6">
-        <p role="alert" className="text-sm text-muted-foreground">
-          {authState.error}
-        </p>
+        <Alert className="max-w-sm" size="sm" variant="destructive">
+          <AlertDescription>{authState.error}</AlertDescription>
+        </Alert>
         <div className="flex flex-wrap gap-2">
           <Button type="button" onClick={retryAuth}>
             Retry
@@ -341,7 +343,9 @@ function SidePanelContent() {
           onTabChange={setActiveTab}
         />
         {workspace.status === 'refreshing' && (
-          <p role="status">Checking your Genfeed workspace…</p>
+          <InlineMessage tone="muted">
+            Checking your Genfeed workspace…
+          </InlineMessage>
         )}
         <main
           inert={workspace.status !== 'ready'}

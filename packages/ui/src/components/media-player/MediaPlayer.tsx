@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn';
 import { Button } from '@genfeedai/ui/primitives/button';
+import { InlineMessage } from '@genfeedai/ui/primitives/inline-message';
 import { Loader2, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import type { ReactNode, SyntheticEvent } from 'react';
 import { useMediaPlayback } from './media-playback';
@@ -144,9 +145,9 @@ export default function MediaPlayer({
   );
 
   const failure = isErrored ? (
-    <span className="shrink-0 text-xs text-destructive" role="alert">
+    <InlineMessage as="span" className="shrink-0" size="xs" tone="error">
       Preview failed
-    </span>
+    </InlineMessage>
   ) : null;
 
   return (

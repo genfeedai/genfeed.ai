@@ -1,12 +1,20 @@
-import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
+import {
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+  ComponentSize,
+} from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createBrandAppRoute,
 } from '@genfeedai/contracts/constants';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import type { PublicationInsightDetailsProps } from '@genfeedai/props/extension/publication-insights.props';
+import Card from '@ui/card/Card';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   Select,
   SelectContent,
@@ -81,28 +89,33 @@ function PublicationInsightDetails({
       )}
       {sample ? (
         <>
-          <dl className="grid min-w-0 grid-cols-2 gap-2">
+          <div className="grid min-w-0 grid-cols-2 gap-2">
             {(['views', 'likes', 'comments', 'shares', 'saves'] as const).map(
-              (name) => (
-                <div
-                  key={name}
-                  className="min-w-0 border border-border bg-background p-2"
-                >
-                  <dt className="capitalize text-muted-foreground">{name}</dt>
-                  <dd>
-                    {sample.metrics[name].availability === 'observed'
-                      ? sample.metrics[name].value
-                      : 'Unavailable'}
-                  </dd>
-                  {sample.metrics[name].availability !== 'observed' && (
-                    <dd className="capitalize text-muted-foreground">
-                      {sample.metrics[name].availability}
-                    </dd>
-                  )}
-                </div>
-              ),
+              (name) => {
+                const metric = sample.metrics[name];
+                const isObserved = metric.availability === 'observed';
+                return (
+                  <Card
+                    className="min-w-0"
+                    gap={CardGap.NONE}
+                    key={name}
+                    padding={CardPadding.SM}
+                    variant={CardVariant.INSET}
+                  >
+                    <span className="capitalize text-muted-foreground">
+                      {name}
+                    </span>
+                    <span>{isObserved ? metric.value : 'Unavailable'}</span>
+                    {!isObserved && (
+                      <span className="capitalize text-muted-foreground">
+                        {metric.availability}
+                      </span>
+                    )}
+                  </Card>
+                );
+              },
             )}
-          </dl>
+          </div>
           <p>Sample date: {formatShortDate(sample.date)}</p>
           <p>Last saved: {formatShortDate(sample.updatedAt)}</p>
         </>
@@ -173,8 +186,8 @@ function PublicationInsightDetails({
             : 'Open Genfeed to connect the original account'}
         </a>
       )}
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {error && <InlineMessage tone="error">{error}</InlineMessage>}
+      {notice && <InlineMessage tone="muted">{notice}</InlineMessage>}
     </div>
   );
 }
@@ -200,16 +213,21 @@ export function PublicationInsightsPanel() {
       : null;
   const data = state.pageData;
   return (
-    <section className="min-w-0 space-y-3 border border-border bg-card p-3 text-foreground">
+    <Card
+      as="section"
+      className="min-w-0"
+      padding={CardPadding.SM}
+      variant={CardVariant.BORDERED}
+    >
       <h3 className="text-sm font-semibold">Publication analytics</h3>
       {!state.snapshot || !state.lookup ? (
         <p className="text-xs">Open a published post to view its analytics.</p>
       ) : (
         <>
           {state.isLoading && (
-            <p role="status" className="text-xs">
+            <InlineMessage size="xs" tone="muted">
               Loading publication analytics
-            </p>
+            </InlineMessage>
           )}
           {data?.total === 0 && (
             <p className="text-xs">
@@ -307,9 +325,9 @@ export function PublicationInsightsPanel() {
           {state.error && (
             <>
               {!state.insight && (
-                <p role="alert" className="text-xs">
+                <InlineMessage size="xs" tone="error">
                   {state.error}
-                </p>
+                </InlineMessage>
               )}
               <Button
                 withWrapper={false}
@@ -323,6 +341,6 @@ export function PublicationInsightsPanel() {
           )}
         </>
       )}
-    </section>
+    </Card>
   );
 }

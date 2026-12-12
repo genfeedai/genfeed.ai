@@ -762,6 +762,7 @@
       "pending_approval": "Pendiente"
     },
     "dialog": {
+      "noTeammates": "No hay compañeros a quienes preguntar",
       "title": "{count, plural, one {Solicitar revisión} other {Solicitar revisión de # recursos}}",
       "description": "Cada persona recibe el recurso y un hilo contigo. Solo se pueden elegir personas con acceso a la marca del recurso.",
       "noAccess": "{role} · sin acceso a esta marca",
@@ -792,12 +793,8 @@
     "position": "{current} de {total}",
     "previous": "Anterior",
     "next": "Siguiente",
-    "prompt": "Prompt",
-    "download": "Descargar",
-    "share": "Copiar enlace",
     "thumbnails": "Miniaturas de vista previa",
     "showAsset": "Ver {name}",
-    "video": "Vídeo",
     "navigation": "Vista previa. Usa las flechas izquierda y derecha para navegar."
   }
 }

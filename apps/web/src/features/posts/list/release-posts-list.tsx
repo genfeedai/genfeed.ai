@@ -33,6 +33,7 @@ import { ErrorFallback } from '@ui/error/ErrorFallback';
 import Loading from '@ui/loading/default/Loading';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -737,11 +738,16 @@ export default function ReleasePostsList({
                       </span>
                     ) : null}
                     {outcome.failed > 0 ? (
-                      <span className="text-destructive">
+                      <InlineMessage
+                        as="span"
+                        role="none"
+                        size="xs"
+                        tone="error"
+                      >
                         {translateRail('outcome.failed', {
                           count: outcome.failed,
                         })}
-                      </span>
+                      </InlineMessage>
                     ) : null}
                     {outcome.pending > 0 ? (
                       <span>

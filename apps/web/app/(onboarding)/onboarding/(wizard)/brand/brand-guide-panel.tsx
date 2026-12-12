@@ -1,6 +1,7 @@
 'use client';
 import { BrandOsRevisionStatus, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { useTranslations } from 'next-intl';
@@ -122,7 +123,7 @@ export default function BrandGuidePanel({
           {t('review.title')}
         </h2>
         <p>{t('review.description')}</p>
-        {notice && <p role="status">{notice}</p>}
+        {notice && <InlineMessage tone="muted">{notice}</InlineMessage>}
         <BrandOsSettingsCard
           key={brandId}
           brandId={brandId}
@@ -140,7 +141,9 @@ export default function BrandGuidePanel({
           }
         />
       </section>
-      {errorMessage && <p role="alert">{errorMessage}</p>}
+      {errorMessage && (
+        <InlineMessage tone="error">{errorMessage}</InlineMessage>
+      )}
       <p>{t('preview.connectionOptional')}</p>
       <div className="flex flex-wrap gap-2">
         <Button

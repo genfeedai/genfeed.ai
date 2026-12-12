@@ -35,7 +35,7 @@ export function AgentSidebarContent({
           aria-label="Back to overview"
         >
           <ArrowLeft className="size-4 text-muted-foreground transition-colors duration-200 group-hover:text-foreground/80" />
-          <span className="text-sm font-medium tracking-[-0.01em] text-foreground/90">
+          <span className="text-sm font-medium tracking-normal text-foreground/90">
             {translate('title')}
           </span>
         </Link>

@@ -762,6 +762,7 @@
       "pending_approval": "En attente"
     },
     "dialog": {
+      "noTeammates": "Aucun coéquipier à solliciter",
       "title": "{count, plural, one {Demander une relecture} other {Demander une relecture pour # éléments}}",
       "description": "Chaque personne reçoit l’élément et un fil de discussion avec vous. Seules les personnes ayant accès à la marque de l’élément peuvent être choisies.",
       "noAccess": "{role} · sans accès à cette marque",
@@ -792,12 +793,8 @@
     "position": "{current} sur {total}",
     "previous": "Précédent",
     "next": "Suivant",
-    "prompt": "Prompt",
-    "download": "Télécharger",
-    "share": "Copier le lien",
     "thumbnails": "Miniatures",
     "showAsset": "Voir {name}",
-    "video": "Vidéo",
     "navigation": "Aperçu du média. Utilisez les flèches gauche et droite pour naviguer."
   }
 }

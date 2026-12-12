@@ -10,6 +10,7 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import GenerationHarnessReceipt from '@ui/ingredients/tabs/prompts/GenerationHarnessReceipt';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { Image, ImagePlus, Video } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -295,9 +296,9 @@ export function GenerationActionCard({
     />
   ) : null;
   const referenceNoticeLine = referenceNotice ? (
-    <p className="text-xs text-warning" role="status">
+    <InlineMessage size="xs" tone="warning">
       {referenceNotice}
-    </p>
+    </InlineMessage>
   ) : null;
   const referenceCanvas = (
     <GenerationActionCanvas

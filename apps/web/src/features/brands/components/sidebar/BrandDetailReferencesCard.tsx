@@ -39,7 +39,7 @@ export default function BrandDetailReferencesCard({
 
                 <div
                   className={cn(
-                    'absolute inset-0 flex items-start justify-end bg-black/0 p-1.5 transition-opacity [@media(hover:hover)]:group-hover:bg-black/20' /* design-system-allow-content-color */,
+                    'absolute inset-0 flex items-start justify-end bg-black/0 p-1.5 transition-opacity [@media(hover:hover)]:group-hover:bg-black/20' /* design-system-allow-content-color -- hover scrim over a reference image */,
                     hoverRevealClassName(),
                   )}
                 >

@@ -9,6 +9,7 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import { BrandsService } from '@services/social/brands.service';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import {
@@ -226,12 +227,9 @@ export default function BrandVideoFinishingEditor({
               />
             </Field>
             {isEndCardImageMissing ? (
-              <p
-                role="alert"
-                className="text-sm text-destructive sm:col-span-2"
-              >
+              <InlineMessage tone="error" className="sm:col-span-2">
                 {t('finishing.endCardImageRequired')}
-              </p>
+              </InlineMessage>
             ) : null}
           </div>
         ) : null}
@@ -294,13 +292,12 @@ export default function BrandVideoFinishingEditor({
             {t('finishing.lutUploadHelp')}
           </p>
           {lutStatus ? (
-            <p
-              role={
+            <InlineMessage
+              tone={
                 lutStatus === 'error' || lutStatus === 'invalidFile'
-                  ? 'alert'
-                  : 'status'
+                  ? 'error'
+                  : 'muted'
               }
-              className="text-sm text-muted-foreground"
             >
               {lutStatus === 'invalidFile'
                 ? t('finishing.lutInvalidFile', {
@@ -311,7 +308,7 @@ export default function BrandVideoFinishingEditor({
                   : lutStatus === 'removed'
                     ? t('finishing.lutRemoved')
                     : t('finishing.lutError')}
-            </p>
+            </InlineMessage>
           ) : null}
         </div>
 

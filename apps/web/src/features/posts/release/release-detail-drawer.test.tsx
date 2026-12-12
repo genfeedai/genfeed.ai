@@ -15,7 +15,13 @@ import type {
   IChannelTarget,
   IReleaseGroup,
 } from '@genfeedai/contracts/interfaces';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -682,9 +688,12 @@ describe('ReleaseDetailDrawer', () => {
       'preview',
     );
 
-    expect(screen.getByTestId('release-summary')).toHaveTextContent(
-      '1 channel · Published',
+    const summary = within(screen.getByTestId('release-summary'));
+    expect(summary.getByText('1 channel')).toHaveAttribute(
+      'data-slot',
+      'badge',
     );
+    expect(summary.getByRole('term')).toHaveTextContent('Published');
     expect(screen.getByTestId('release-summary')).not.toHaveTextContent(
       'Scheduled',
     );

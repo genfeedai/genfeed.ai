@@ -130,7 +130,6 @@ function LibraryCanvasInner({
             nodeColor="hsl(var(--muted))"
             nodeStrokeColor="hsl(var(--border-strong, var(--border)))"
             maskColor="hsl(var(--background) / 0.55)"
-            style={{ backgroundColor: 'hsl(var(--muted))' }}
             className="!m-3 overflow-hidden rounded-lg !bg-muted !shadow-dropdown"
           />
         </ReactFlow>

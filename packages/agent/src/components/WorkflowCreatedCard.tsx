@@ -3,8 +3,15 @@ import type {
   AgentUiActionHandler,
   AgentUiActionOf,
 } from '@genfeedai/agent/models/agent-chat.model';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
+import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { CircleCheck, Clock, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
@@ -57,7 +64,11 @@ export function WorkflowCreatedCard({
       </div>
 
       <div className="space-y-3 p-4">
-        <div className="border border-border bg-card/40 p-3">
+        <Card
+          gap={CardGap.NONE}
+          padding={CardPadding.SM}
+          variant={CardVariant.INSET}
+        >
           <div className="text-sm font-medium text-foreground">
             {action.workflowName || 'Recurring automation'}
           </div>
@@ -73,7 +84,7 @@ export function WorkflowCreatedCard({
               {`${formatShortDate(action.nextRunAt, { timeZone: 'UTC' })} UTC`}
             </p>
           ) : null}
-        </div>
+        </Card>
 
         {(action.ctas?.length ?? 0) > 0 ? (
           <div className="flex flex-wrap gap-2">

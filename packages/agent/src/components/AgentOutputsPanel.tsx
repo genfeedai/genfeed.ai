@@ -220,7 +220,7 @@ export function AgentOutputsPanel({
           <p className="mt-4 text-2xs font-semibold uppercase tracking-label text-muted-foreground">
             {translate('outputs')}
           </p>
-          <h2 className="mt-3 text-lg font-semibold tracking-[-0.02em] text-foreground">
+          <h2 className="mt-3 text-lg font-semibold tracking-tight text-foreground">
             {emptyTitle}
           </h2>
           <p className="mt-2 text-sm leading-6 text-foreground/60">
@@ -460,7 +460,7 @@ export function AgentOutputsPanel({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="min-w-0 break-words text-sm font-semibold tracking-[-0.01em] text-foreground">
+                    <p className="min-w-0 break-words text-sm font-semibold tracking-normal text-foreground">
                       {group.title}
                     </p>
                     {group.status ? (

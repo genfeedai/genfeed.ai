@@ -38,7 +38,7 @@ export default function ModalPresetFields({
         />
       </FormControl>
 
-      <FormControl label={t('key')}>
+      <FormControl label={t('key')} helpText={t('keyHelp')}>
         <Input
           type="text"
           name="key"
@@ -48,8 +48,6 @@ export default function ModalPresetFields({
           isRequired={true}
           isDisabled={isSubmitting}
         />
-
-        <p className="text-xs text-foreground/70 mt-1">{t('keyHelp')}</p>
       </FormControl>
 
       <FormControl label={t('type')}>

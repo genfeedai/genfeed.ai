@@ -14,6 +14,7 @@ import { SocialSourcesService } from '@services/social/social-sources.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -152,12 +153,9 @@ export default function AccountHistoryImportPanel({
       </div>
 
       {status ? (
-        <p
-          role={status === 'error' ? 'alert' : 'status'}
-          className="text-sm text-muted-foreground"
-        >
+        <InlineMessage tone={status === 'error' ? 'error' : 'muted'}>
           {translate(status)}
-        </p>
+        </InlineMessage>
       ) : null}
     </div>
   );
