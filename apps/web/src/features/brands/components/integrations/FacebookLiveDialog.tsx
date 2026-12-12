@@ -49,6 +49,11 @@ export default function FacebookLiveDialog({
   // The control that opened the dialog (Go live on a row). Radix returns focus
   // only to a DialogTrigger, and this dialog is opened by state.
   const openerRef = useRef<HTMLElement | null>(null);
+  // Bumped when the dialog closes. The dialog is modal, so another Page can
+  // only open it after that: a start or end still in flight then belongs to a
+  // dialog that is gone, and its answer (a stream key above all) must not land
+  // on the one showing now.
+  const generationRef = useRef(0);
 
   if (!connection) {
     return null;
@@ -57,8 +62,14 @@ export default function FacebookLiveDialog({
   const service = async () =>
     new ServicesService('facebook', (await resolveAuthToken(getToken)) ?? '');
 
+  const trackRequest = () => {
+    const generation = generationRef.current;
+    return () => generationRef.current === generation;
+  };
+
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
+      generationRef.current += 1;
       setTitle('');
       setDescription('');
       setLive(null);
@@ -73,20 +84,29 @@ export default function FacebookLiveDialog({
     if (title.trim() === '' || isBusy) {
       return;
     }
+    const isCurrent = trackRequest();
     setIsBusy(true);
     setHasError(false);
     try {
-      setLive(
-        await (await service()).postStartFacebookLive(connection.credentialId, {
+      const started = await (await service()).postStartFacebookLive(
+        connection.credentialId,
+        {
           ...(description.trim() ? { description: description.trim() } : {}),
           title: title.trim(),
-        }),
+        },
       );
+      if (isCurrent()) {
+        setLive(started);
+      }
     } catch (error) {
       logger.error('Failed to start a Facebook live video', error);
-      setHasError(true);
+      if (isCurrent()) {
+        setHasError(true);
+      }
     } finally {
-      setIsBusy(false);
+      if (isCurrent()) {
+        setIsBusy(false);
+      }
     }
   };
 
@@ -94,6 +114,7 @@ export default function FacebookLiveDialog({
     if (!live || isBusy) {
       return;
     }
+    const isCurrent = trackRequest();
     setIsBusy(true);
     setHasError(false);
     try {
@@ -101,20 +122,27 @@ export default function FacebookLiveDialog({
         connection.credentialId,
         live.postId,
       );
+      if (ended.state === 'ended') {
+        NotificationsService.getInstance().success(translate('ended'));
+      }
+      if (!isCurrent()) {
+        return;
+      }
       setLive({
         ...live,
         ...ended,
         streamKey: undefined,
         streamUrl: undefined,
       });
-      if (ended.state === 'ended') {
-        NotificationsService.getInstance().success(translate('ended'));
-      }
     } catch (error) {
       logger.error('Failed to end a Facebook live video', error);
-      setHasError(true);
+      if (isCurrent()) {
+        setHasError(true);
+      }
     } finally {
-      setIsBusy(false);
+      if (isCurrent()) {
+        setIsBusy(false);
+      }
     }
   };
 

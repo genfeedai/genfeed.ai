@@ -82,7 +82,7 @@ vi.mock('next-intl', async () => {
 });
 
 // Each scope's pages module names its scope, so a test sees which loader ran:
-// three scopes share page names such as General.
+// Brand and Organization share page names such as Usage.
 // The brand stub keeps a draft, as a brand's profile form does.
 vi.mock('./BrandSettingsPages', async () => {
   const { useState } = await import('react');
@@ -281,6 +281,15 @@ describe('SettingsModal', () => {
       'flex-wrap',
       'md:flex-nowrap',
     );
+    // A long title and the page's buttons share the row only from md up.
+    expect(screen.getByTestId('settings-modal-title-row')).toHaveClass(
+      'flex-wrap',
+      'md:flex-nowrap',
+    );
+    expect(screen.getByTestId('settings-modal-title')).toHaveClass(
+      'max-md:basis-full',
+    );
+    expect(screen.getByTestId('page-header-primary')).toHaveClass('flex-wrap');
   });
 
   it('filters the menu with the search field', () => {

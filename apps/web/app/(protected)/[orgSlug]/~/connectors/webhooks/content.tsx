@@ -398,7 +398,7 @@ export default function SettingsWebhooksPage() {
     }
 
     const targetOrgId = editingOrgId;
-    if (!targetOrgId) {
+    if (!targetOrgId || !settings) {
       return;
     }
 
@@ -461,6 +461,7 @@ export default function SettingsWebhooksPage() {
     isEventsMixed,
     modalScope,
     queryClient,
+    settings,
   ]);
 
   const testDelivery = useCallback(async () => {
@@ -547,12 +548,15 @@ export default function SettingsWebhooksPage() {
     ];
   }, [isAllOrganizations, modalScope, organizationId, organizations, settings]);
 
-  const editingRow =
-    editingTarget && editingTarget !== 'all'
-      ? (rows.find((entry) => entry.id === editingTarget) ?? null)
-      : null;
   // A row opens once its organization's settings have loaded; editing before
   // that would start from an empty form and save it over the real endpoint.
+  // An editor already open steps back to the table while they reload, as
+  // when the scope switches to All organizations.
+  const editingRow =
+    editingTarget && editingTarget !== 'all'
+      ? (rows.find((entry) => entry.id === editingTarget && entry.settings) ??
+        null)
+      : null;
   const openRow = (item: WebhookRow) => {
     if (item.settings) setEditingTarget(item.id);
   };

@@ -17,7 +17,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
-import type { ApiKey } from '@genfeedai/models/auth/api-key.model';
+import { ApiKey } from '@genfeedai/models/auth/api-key.model';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { updateCachedQueries } from '@hooks/auth/update-cached-queries/update-cached-queries';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
@@ -479,6 +479,19 @@ function AuthorizedApiKeysContent({
       if (!service || !isCurrent()) return;
       await service.patch(apiKey.id, { scopes });
       if (!isCurrent()) return;
+      // Into the cached pages before the lock lifts: if the refresh fails or a
+      // later refresh cancels it, the next change still starts from what was
+      // saved, never from the scopes this save replaced.
+      await updateCachedQueries<IPagedItems<ApiKey>>(
+        queryClient,
+        { queryKey: scopeKey },
+        (current) => ({
+          ...current,
+          items: current.items.map((item) =>
+            item.id === apiKey.id ? new ApiKey({ ...item, scopes }) : item,
+          ),
+        }),
+      );
       await refreshApiKeys();
     } catch (error) {
       if (!isCurrent() || isCancelledRequest(error)) return;

@@ -265,6 +265,32 @@ describe('SettingsWebhooksPage', () => {
     expect(await screen.findByTestId('webhook-edit-page')).toBeInTheDocument();
   });
 
+  it('steps back from an open editor whose settings are gone after a scope switch', async () => {
+    mocks.getSettings.mockResolvedValue(savedSettings);
+    const view = render(<SettingsWebhooksPage />, {
+      wrapper: queryClientWrapper(),
+    });
+    fireEvent.click(
+      await screen.findByText('https://hooks.example.com/genfeed'),
+    );
+    expect(await screen.findByTestId('webhook-edit-page')).toBeInTheDocument();
+
+    // All organizations, before any organization's settings have come back.
+    mocks.modalScope = {
+      fulfilledSettings: [],
+      getSettingsForOrganization: () => null,
+      isAllOrganizations: true,
+      isLoadingAllSettings: true,
+      organizations: [{ id: 'org-1', label: 'Acme', logoUrl: null }],
+      refreshAllSettings: vi.fn(),
+    };
+    view.rerender(<SettingsWebhooksPage />);
+
+    expect(screen.queryByTestId('webhook-edit-page')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(mocks.patchSettings).not.toHaveBeenCalled();
+  });
+
   it('paints the cached endpoint at once when coming back', async () => {
     mocks.getSettings.mockResolvedValue(savedSettings);
     const client = createTestQueryClient();

@@ -630,6 +630,44 @@ describe('SettingsApiKeysPage', () => {
       ).toBeChecked();
     });
 
+    it('builds the next change on a save whose refresh failed', async () => {
+      renderPage();
+      const panel = await openPanel('Weekly batch');
+      // The save goes through; the list read after it does not.
+      mocks.findAllApiKeys.mockRejectedValue(new Error('offline'));
+      fireEvent.click(
+        within(
+          within(panel).getByRole('radiogroup', { name: 'Images' }),
+        ).getByRole('radio', { name: 'None' }),
+      );
+      await waitFor(() => expect(mocks.patchApiKey).toHaveBeenCalledTimes(1));
+      const images = () =>
+        within(screen.getByTestId('api-key-panel')).getByRole('radiogroup', {
+          name: 'Images',
+        });
+      await waitFor(() =>
+        expect(
+          within(images()).getByRole('radio', { name: 'Read' }),
+        ).toBeEnabled(),
+      );
+      expect(
+        within(images()).getByRole('radio', { name: 'None' }),
+      ).toBeChecked();
+
+      fireEvent.click(
+        within(
+          within(screen.getByTestId('api-key-panel')).getByRole('radiogroup', {
+            name: 'Videos',
+          }),
+        ).getByRole('radio', { name: 'Read' }),
+      );
+
+      await waitFor(() => expect(mocks.patchApiKey).toHaveBeenCalledTimes(2));
+      expect(mocks.patchApiKey).toHaveBeenLastCalledWith('key-weekly', {
+        scopes: ['videos:read'],
+      });
+    });
+
     it('puts the toggle back when the save fails', async () => {
       mocks.patchApiKey.mockRejectedValueOnce(new Error('nope'));
       renderPage();

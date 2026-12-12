@@ -300,15 +300,17 @@ export function ModalPageHeading({
   trail,
 }: ModalPageHeaderProps): ReactElement {
   const ids = MODAL_TEST_IDS[testId];
+  // Below md the title takes a line of its own and the page's buttons wrap
+  // under it, so a long label (German Brands) never pushes them off the window.
   return (
     <div
-      className="flex min-w-0 flex-1 items-center gap-3"
+      className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 md:flex-nowrap"
       data-testid={testId === 'settings-modal' ? ids.titleRow : undefined}
     >
       <div className="sr-only" ref={refs.titleElement} />
       <h1
         className={cn(
-          'min-w-0 flex-1 truncate text-foreground',
+          'min-w-0 flex-1 truncate text-foreground max-md:basis-full',
           testId === 'settings-modal'
             ? 'text-sm font-medium'
             : 'text-xl font-semibold',
@@ -320,18 +322,18 @@ export function ModalPageHeading({
       </h1>
       {trail}
       <div
-        className="flex items-center gap-1 empty:hidden"
+        className="flex flex-wrap items-center gap-1 empty:hidden"
         data-testid={ids.iconActions}
         ref={refs.iconActionsElement}
       />
       <div
-        className="flex items-center gap-2 empty:hidden"
+        className="flex flex-wrap items-center gap-2 empty:hidden"
         data-modal-controls=""
         data-testid="page-header-secondary"
         ref={refs.secondaryElement}
       />
       <div
-        className="flex items-center gap-2 empty:hidden"
+        className="flex flex-wrap items-center gap-2 empty:hidden"
         data-modal-controls=""
         data-testid="page-header-primary"
         ref={refs.primaryElement}
