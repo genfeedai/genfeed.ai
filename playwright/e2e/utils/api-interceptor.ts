@@ -27,6 +27,7 @@ import type {
   IAgentBrandContextSnapshot,
   IBrandInterviewStartResult,
   IBrandMemoryInsight,
+  IBrandSubscriberStats,
   IByokProviderStatus,
   ICostReportSummary,
   ICreditsBreakdown,
@@ -34,6 +35,9 @@ import type {
   IEntityStatsTotals,
   IExpertPathStatus,
   ILibrarySummary,
+  INewsletterAnalytics,
+  INewsletterSettings,
+  INewsletterUsage,
   IReferralProgram,
   ISystemNotificationOverview,
   ITrendHashtag,
@@ -2175,6 +2179,80 @@ export function buildUnhandledApiMockBody(url: string): unknown {
   }
   if (/^(?:\/v1)?\/referrals\/me\/?$/.test(parsedUrl.pathname)) {
     return buildReferralProgramMockBody();
+  }
+  // Newsletter singleton endpoints use reports/raw data or one JSON:API
+  // resource. A collection fallback is not the API's empty response contract.
+  const newsletter = parsedUrl.pathname.match(
+    /^(?:\/v1)?\/brands\/([^/]+)\/newsletter\/(analytics|settings|usage|subscribers\/stats)\/?$/,
+  );
+  if (newsletter) {
+    const brandId = decodeURIComponent(newsletter[1]);
+    switch (newsletter[2]) {
+      case 'analytics': {
+        const to = parsedUrl.searchParams.get('to') ?? new Date().toISOString();
+        const from = parsedUrl.searchParams.get('from') ?? to;
+        const data: INewsletterAnalytics = {
+          from,
+          to,
+          sends: [],
+          growth: [],
+          topLinks: [],
+          sources: [],
+          recentActivity: [],
+          totals: {
+            subscribers: 0,
+            activeSubscribers: 0,
+            sends: 0,
+            sent: 0,
+            delivered: 0,
+            uniqueOpens: 0,
+            uniqueClicks: 0,
+            unsubscribed: 0,
+            bounced: 0,
+            complained: 0,
+            openRate: 0,
+            clickRate: 0,
+          },
+        };
+        return { data };
+      }
+      case 'settings': {
+        const settings: INewsletterSettings = {
+          brandId,
+          senderName: null,
+          replyTo: null,
+          postalAddress: null,
+          footerText: null,
+          isWelcomeEnabled: false,
+          welcomeSubject: null,
+          welcomeBody: null,
+          isAttributionEnabled: true,
+          paidPriceCredits: null,
+        };
+        return wrapInJsonApi(settings, 'newsletter-settings', brandId);
+      }
+      case 'usage': {
+        const data: INewsletterUsage = {
+          plan: 'unlimited',
+          subscribers: 0,
+          subscriberLimit: null,
+          emailsThisMonth: 0,
+          emailLimit: null,
+        };
+        return { data };
+      }
+      case 'subscribers/stats': {
+        const data: IBrandSubscriberStats = {
+          total: 0,
+          active: 0,
+          pending: 0,
+          unsubscribed: 0,
+          bounced: 0,
+          complained: 0,
+        };
+        return { data };
+      }
+    }
   }
   // The prompt slot report is one object, not a collection, so the empty
   // list below would crash its renderer.

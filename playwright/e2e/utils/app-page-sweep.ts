@@ -153,6 +153,9 @@ export const protectedRouteBuckets: RouteBucket[] = [
   routeBucket('protected edit library', protectedRoutes, (route) =>
     /^\/test-org\/brand-1\/(edit|library)(\/|$)/.test(route),
   ),
+  routeBucket('protected newsletter', protectedRoutes, (route) =>
+    /^\/test-org\/brand-1\/newsletter(\/|$)/.test(route),
+  ),
   routeBucket('protected automation', protectedRoutes, (route) =>
     route.startsWith('/test-org/brand-1/automation'),
   ),
@@ -436,6 +439,11 @@ async function startMockApiServer(): Promise<Server | null> {
     }
 
     if (/^\/v1\/admin\/model-pricing\/?(?:\?|$)/.test(url)) {
+      jsonResponse(response, buildUnhandledApiMockBody(url));
+      return;
+    }
+
+    if (/^\/v1\/brands\/[^/]+\/newsletter\//.test(url)) {
       jsonResponse(response, buildUnhandledApiMockBody(url));
       return;
     }
