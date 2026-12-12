@@ -24,6 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { Toggle } from '@ui/primitives/toggle';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useRef, useState } from 'react';
@@ -243,28 +244,29 @@ function LibraryMediaSession({
             }}
           >
             {items.map((asset, assetIndex) => (
-              <Button
-                variant={ButtonVariant.GHOST}
-                withWrapper={false}
+              <Toggle
+                variant="outline"
                 key={asset.id}
                 type="button"
                 aria-label={translate('showAsset', {
                   name: asset.metadataLabel || translate('untitled'),
                 })}
-                aria-pressed={assetIndex === index}
-                onClick={() => navigate(assetIndex)}
-                className="relative h-14 w-20 shrink-0 overflow-hidden rounded-md border-2 border-transparent aria-pressed:border-primary focus-visible:ring-2 focus-visible:ring-ring"
+                pressed={assetIndex === index}
+                onPressedChange={() => navigate(assetIndex)}
+                className="relative h-14 w-20 shrink-0 overflow-hidden"
               >
-                <LightboxThumbnail
-                  item={asset}
-                  isVideo={isVideoIngredient(asset)}
-                />
+                <span className="relative block h-10 w-16 overflow-hidden">
+                  <LightboxThumbnail
+                    item={asset}
+                    isVideo={isVideoIngredient(asset)}
+                  />
+                </span>
                 {isVideoIngredient(asset) ? (
                   <span className="absolute inset-x-0 bottom-0 bg-background/90 text-center text-2xs">
                     {translate('video')}
                   </span>
                 ) : null}
-              </Button>
+              </Toggle>
             ))}
           </div>
         </DialogBody>
