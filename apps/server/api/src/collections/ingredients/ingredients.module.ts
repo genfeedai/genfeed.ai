@@ -56,6 +56,7 @@ import { Module } from '@nestjs/common';
   exports: [
     IngredientCharacterFilterService,
     IngredientGenerationCancellationService,
+    IngredientTagsService,
     IngredientsService,
   ],
   imports: [

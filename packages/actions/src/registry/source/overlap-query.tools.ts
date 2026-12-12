@@ -1,4 +1,4 @@
-import { LIBRARY_SHELF_ORDER } from '@genfeedai/contracts';
+import { LIBRARY_ASSET_SORTS, LIBRARY_SHELF_ORDER } from '@genfeedai/contracts';
 import {
   OUTLIER_ACCOUNT_SIZES,
   OUTLIER_NICHES,
@@ -227,9 +227,9 @@ export const OVERLAP_QUERY_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      "List library assets of one type, newest first, for one brand: brandId, else the thread brand, else your current brand; with none of those it lists the whole organization. Failed, archived and rejected assets are left out. Types image, video, music and avatar return id, category, status, url, label or prompt, origin, tags (id and label) and createdAt. Type character lists the active named characters the brand can use, including characters another organization granted to yours for use only (handle, label, description, whether a reference image exists, and who granted it). A revoked grant disappears on the next call. Type voice lists the organization's own saved personal voices (id, name, provider, previewUrl, isBrandDefault); pass that id as voiceId when generating voice. With source account it browses the voices of the ElevenLabs account the organization connected, with search and paging, and reports connection status (connected, disconnected or invalid): personal voices need the customer's own connected account and never fall back to a platform account. Stock catalog voices are not listed here. Type digital_twin lists the digital twins the caller recorded of themselves (newest first, or one with twinId), after re-reading training and consent at HeyGen: id, name, status (UPLOADING, TRAINING, AWAITING_CONSENT, CONSENT_REJECTED, READY or FAILED), consent (pending, accepted or rejected), consentLinkExpiresAt, failure, previewImageUrl, voiceId, isBrandDefault and nextStep. Only READY twins can be used; relay nextStep, and never call a twin ready before status is READY.",
+      "List library assets of one type, newest first unless sort says otherwise, for one brand: brandId, else the thread brand, else your current brand; with none of those it lists the whole organization. Failed, archived and rejected assets are left out. Types image, video, music and avatar return id, category, status, url, label or prompt, description, folderId, origin, tags (id and label) and createdAt. Type character lists the active named characters the brand can use, including characters another organization granted to yours for use only (handle, label, description, whether a reference image exists, and who granted it). A revoked grant disappears on the next call. Type voice lists the organization's own saved personal voices (id, name, provider, previewUrl, isBrandDefault); pass that id as voiceId when generating voice. With source account it browses the voices of the ElevenLabs account the organization connected, with search and paging, and reports connection status (connected, disconnected or invalid): personal voices need the customer's own connected account and never fall back to a platform account. Stock catalog voices are not listed here. Type digital_twin lists the digital twins the caller recorded of themselves (newest first, or one with twinId), after re-reading training and consent at HeyGen: id, name, status (UPLOADING, TRAINING, AWAITING_CONSENT, CONSENT_REJECTED, READY or FAILED), consent (pending, accepted or rejected), consentLinkExpiresAt, failure, previewImageUrl, voiceId, isBrandDefault and nextStep. Only READY twins can be used; relay nextStep, and never call a twin ready before status is READY.",
     mcpDescription:
-      "List Library assets newest-first. Brand scope: brandId, thread brand, current brand, else organization. Excludes failed/archived/rejected. image/video/music/avatar return id, category, status, url, label/prompt, origin, tags (id/label), createdAt. character returns active usable characters, including use-only grants from other organizations: handle, label, description, reference-image presence, grantor. Revocations disappear next call. Type voice lists the organization's own saved personal voices (id, name, provider, previewUrl, isBrandDefault); pass that id as voiceId when generating voice. With source account it browses the voices of the ElevenLabs account the organization connected, with search and paging, and reports connection status (connected, disconnected or invalid): personal voices need the customer's own connected account and never fall back to a platform account. Stock catalog voices are not listed here. Type digital_twin lists the digital twins the caller recorded of themselves (newest first, or one with twinId), after re-reading training and consent at HeyGen: id, name, status (UPLOADING, TRAINING, AWAITING_CONSENT, CONSENT_REJECTED, READY or FAILED), consent (pending, accepted or rejected), consentLinkExpiresAt, failure, previewImageUrl, voiceId, isBrandDefault and nextStep. Only READY twins can be used; relay nextStep, and never call a twin ready before status is READY.",
+      "List Library assets, newest first or by sort; q searches names. Brand scope: brandId, thread brand, current brand, else organization. Excludes failed/archived/rejected. image/video/music/avatar return id, category, status, url, label/prompt, description, folderId, origin, tags (id/label), createdAt. character returns active usable characters, including use-only grants from other organizations: handle, label, description, reference-image presence, grantor. Revocations disappear next call. Type voice lists the organization's own saved personal voices (id, name, provider, previewUrl, isBrandDefault); pass that id as voiceId when generating voice. With source account it browses the voices of the ElevenLabs account the organization connected, with search and paging, and reports connection status (connected, disconnected or invalid): personal voices need the customer's own connected account and never fall back to a platform account. Stock catalog voices are not listed here. Type digital_twin lists the digital twins the caller recorded of themselves (newest first, or one with twinId), after re-reading training and consent at HeyGen: id, name, status (UPLOADING, TRAINING, AWAITING_CONSENT, CONSENT_REJECTED, READY or FAILED), consent (pending, accepted or rejected), consentLinkExpiresAt, failure, previewImageUrl, voiceId, isBrandDefault and nextStep. Only READY twins can be used; relay nextStep, and never call a twin ready before status is READY.",
     name: 'get_assets',
     parameters: {
       properties: {
@@ -262,9 +262,21 @@ export const OVERLAP_QUERY_TOOLS: SourceTool[] = [
           enum: ['UPLOADED', 'GENERATED', 'IMPORTED', 'UNKNOWN'],
           type: 'string',
         },
+        folderId: {
+          description:
+            'Only assets filed in this Library folder; null for assets in no folder. Not used with type character.',
+          anyOf: [{ minLength: 1, type: 'string' }, { type: 'null' }],
+        },
         q: {
           description:
-            'Type character: optional handle or label prefix filter. Type voice with source account: optional voice name search.',
+            'Types image, video, music and avatar: only assets whose name contains this text, ignoring case. Type character: optional handle or label prefix filter. Type voice with source account: optional voice name search.',
+          type: 'string',
+        },
+        sort: {
+          default: 'newest',
+          description:
+            'Order of types image, video, music and avatar: newest (default), oldest, updated (recently changed first) or name (A to Z).',
+          enum: [...LIBRARY_ASSET_SORTS],
           type: 'string',
         },
         source: {

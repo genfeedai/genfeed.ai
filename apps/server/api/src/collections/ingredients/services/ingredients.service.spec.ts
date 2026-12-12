@@ -13,6 +13,7 @@ import {
   IngredientCategory,
   IngredientOrigin,
   IngredientStatus,
+  LibraryAssetSort,
   LibraryShelf,
 } from '@genfeedai/contracts';
 import {
@@ -861,6 +862,60 @@ describe('IngredientsService', () => {
     });
   });
 
+  describe('bulkRestoreScoped', () => {
+    let updateManyMock: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      vi.clearAllMocks();
+      updateManyMock = vi.fn().mockResolvedValue({ count: 0 });
+      ingredientDelegate.updateMany = updateManyMock;
+    });
+
+    it('restores only trashed, unpurged, editable assets of the organization', async () => {
+      ingredientDelegate.findMany.mockResolvedValue([
+        {
+          id: 'mine',
+          userId: 'user-1',
+          scope: AssetScope.USER,
+          brandId: 'brand-1',
+        },
+        {
+          id: 'other-brand',
+          userId: 'other-user',
+          scope: AssetScope.BRAND,
+          brandId: 'brand-2',
+        },
+      ]);
+
+      const result = await service.bulkRestoreScoped({
+        ids: ['mine', 'other-brand', 'foreign'],
+        organizationId: 'org-1',
+        editor: { brandId: 'brand-1', userId: 'user-1' },
+      });
+
+      const trashedWhere = {
+        isDeleted: true,
+        organizationId: 'org-1',
+        storagePurgedAt: null,
+      };
+      expect(ingredientDelegate.findMany).toHaveBeenCalledWith({
+        select: { id: true, userId: true, scope: true, brandId: true },
+        where: {
+          ...trashedWhere,
+          id: { in: ['mine', 'other-brand', 'foreign'] },
+        },
+      });
+      expect(updateManyMock).toHaveBeenCalledWith({
+        data: { isDeleted: false },
+        where: { ...trashedWhere, id: { in: ['mine'] } },
+      });
+      expect(result).toEqual({
+        failed: ['other-brand', 'foreign'],
+        restored: ['mine'],
+      });
+    });
+  });
+
   describe('character reference re-sync on soft delete', () => {
     const editor = { brandId: 'brand-1', userId: 'user-1' };
     const editable = {
@@ -1132,7 +1187,7 @@ describe('IngredientsService', () => {
 
       expect(ingredientDelegate.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          orderBy: { createdAt: 'desc' },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip: 10,
           take: 5,
           where: {
@@ -1252,6 +1307,60 @@ describe('IngredientsService', () => {
         metadata: { select: { result: true } },
         tags: { where: { isDeleted: false } },
       });
+    });
+
+    it('sorts by name and filters by folder and a case-insensitive name search', async () => {
+      await service.listLibraryAssets({
+        category: IngredientCategory.IMAGE,
+        folderId: 'folder-1',
+        labelQuery: 'launch',
+        limit: 10,
+        offset: 0,
+        organizationId,
+        sort: LibraryAssetSort.NAME,
+      });
+
+      const arg = ingredientDelegate.findMany.mock.calls.at(-1)?.[0] as {
+        orderBy: unknown;
+        where: Record<string, unknown>;
+      };
+      expect(arg.orderBy).toEqual([
+        { metadata: { label: 'asc' } },
+        { createdAt: 'desc' },
+        { id: 'desc' },
+      ]);
+      expect(arg.where).toMatchObject({
+        folderId: 'folder-1',
+        isDeleted: false,
+        metadata: { label: { contains: 'launch', mode: 'insensitive' } },
+        organizationId,
+      });
+    });
+
+    it('lists assets in no folder for folderId null and leaves folders alone when unset', async () => {
+      await service.listLibraryAssets({
+        category: IngredientCategory.IMAGE,
+        folderId: null,
+        limit: 10,
+        offset: 0,
+        organizationId,
+      });
+      const filed = ingredientDelegate.findMany.mock.calls.at(-1)?.[0] as {
+        where: Record<string, unknown>;
+      };
+      expect(filed.where).toMatchObject({ folderId: null });
+
+      await service.listLibraryAssets({
+        category: IngredientCategory.IMAGE,
+        limit: 10,
+        offset: 0,
+        organizationId,
+      });
+      const all = ingredientDelegate.findMany.mock.calls.at(-1)?.[0] as {
+        where: Record<string, unknown>;
+      };
+      expect(all.where).not.toHaveProperty('folderId');
+      expect(all.where).not.toHaveProperty('metadata');
     });
 
     it('omits the origin filter when none is given', async () => {
