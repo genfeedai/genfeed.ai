@@ -20,6 +20,7 @@ import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import FaqGrid from '@web-components/content/FaqGrid';
 import SectionHeader from '@web-components/marketing/SectionHeader';
@@ -273,10 +274,15 @@ export function FilmHero({
             aria-hidden="true"
             className={cn('size-4 shrink-0', GOLD)}
           />
-          <span>
-            {t('from')} {fromPrice} ·{' '}
-            {t(isBeforeCutoff() ? 'deadline' : 'late')}
-          </span>
+          <MetaLine
+            isInline
+            items={[
+              <>
+                {t('from')} {fromPrice}
+              </>,
+              t(isBeforeCutoff() ? 'deadline' : 'late'),
+            ]}
+          />
         </Text>
         <ul className="mt-6 grid gap-x-6 gap-y-2.5 text-sm sm:grid-cols-2">
           {FACTS.map(({ icon: Icon, key }) => (

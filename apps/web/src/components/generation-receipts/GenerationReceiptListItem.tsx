@@ -5,6 +5,7 @@ import type {
 } from '@genfeedai/props/content/branded-generation-receipt.props';
 import type { BadgeProps } from '@ui/primitives/badge';
 import { Badge } from '@ui/primitives/badge';
+import { MetaLine } from '@ui/typography/meta-line';
 import { FileText, Film, ImageIcon } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -86,22 +87,25 @@ export default function GenerationReceiptListItem({
             className="font-medium underline-offset-4 hover:underline"
             href={href}
           >
-            {`${kindLabel} · ${receipt.id}`}
+            <MetaLine isInline items={[kindLabel, receipt.id]} />
           </Link>
           <Badge variant={STATUS_VARIANT[status]}>
             {t(`status.${status}`)}
           </Badge>
         </div>
-        <p className="text-xs text-muted-foreground">
-          {t('model', { model: receipt.execution?.model ?? t('noModel') })} ·{' '}
-          {costLabel} ·{' '}
-          <time dateTime={receipt.createdAt}>
-            {format.dateTime(new Date(receipt.createdAt), {
-              dateStyle: 'medium',
-              timeStyle: 'short',
-            })}
-          </time>
-        </p>
+        <MetaLine
+          as="p"
+          items={[
+            t('model', { model: receipt.execution?.model ?? t('noModel') }),
+            costLabel,
+            <time dateTime={receipt.createdAt} key="created">
+              {format.dateTime(new Date(receipt.createdAt), {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })}
+            </time>,
+          ]}
+        />
       </div>
     </li>
   );

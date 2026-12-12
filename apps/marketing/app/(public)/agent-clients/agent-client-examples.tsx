@@ -18,7 +18,7 @@ export default function AgentClientExamples({
   return (
     <section className="container mx-auto px-6 py-12 sm:py-20">
       <div className="mb-10 flex max-w-2xl flex-col gap-4">
-        <Text as="p" variant="eyebrow">
+        <Text as="p" variant="eyebrow" color="gray-800">
           {examples.eyebrow}
         </Text>
         <Heading as="h2" size="section">

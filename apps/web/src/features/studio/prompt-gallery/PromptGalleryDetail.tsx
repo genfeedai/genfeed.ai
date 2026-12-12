@@ -7,6 +7,7 @@ import { CopyButton } from '@ui/buttons/CopyButton';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Button } from '@ui/primitives/button';
 import { Pre } from '@ui/primitives/pre';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ChevronLeft } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -118,9 +119,12 @@ export default function PromptGalleryDetail({
         <div className="flex min-w-0 flex-col gap-4">
           <div>
             <h2 className="text-lg font-semibold">{title}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {kindLabel(prompt.mediaType)} · {prompt.description}
-            </p>
+            <MetaLine
+              as="p"
+              className="mt-1"
+              size="sm"
+              items={[kindLabel(prompt.mediaType), prompt.description]}
+            />
           </div>
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">

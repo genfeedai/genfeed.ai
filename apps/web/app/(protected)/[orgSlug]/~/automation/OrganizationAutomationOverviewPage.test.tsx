@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import '@testing-library/jest-dom/vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -285,7 +286,9 @@ describe('OrganizationAutomationOverviewPage', () => {
     const [moonrise, solar] = screen.getAllByTestId(
       'organization-automation-brand-card',
     );
-    expect(within(moonrise).getByText('@moonrise · 2 platforms')).toBeVisible();
+    expect(
+      within(moonrise).getByText(metaLineText('@moonrise · 2 platforms')),
+    ).toBeVisible();
     expect(within(solar).getByText('@solar')).toBeVisible();
   });
 

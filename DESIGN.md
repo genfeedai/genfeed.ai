@@ -634,9 +634,16 @@ or `weight` prop still overrides it.
 
 | role      | classes                                                    | use |
 |-----------|------------------------------------------------------------|-----|
-| `eyebrow` | 11px, 500, uppercase, `tracking-label`, `text-gray-800`     | kicker above a `display` or `section` headline |
+| `eyebrow` | 11px, 500, uppercase, `tracking-label`, `text-muted-foreground` | every small uppercase label; marketing passes `color="gray-800"` |
 | `lede`    | 16px → 18px at `md`, 28px leading, `text-muted-foreground`, `text-pretty`; renders a `p` | the paragraph under a marketing headline |
 | `meta`    | 12px / 16px, `text-gray-800`                               | captions, dates and fine print in marketing cells |
+
+A line of short facts (`Image · 1080×1350 · 2d ago`) is `MetaLine`
+(`@ui/typography/meta-line`): pass `items`, and it drops empty ones, joins the
+rest with an `aria-hidden` dot and owns the muted `text-xs` style. Add
+`isTruncated` for one truncated line and `isInline` to take the surrounding
+type. A joined string for a `title`, `aria-label`, toast or export stays a
+string.
 
 **11px is a hard floor.** Anything that wants to be smaller wants to be uppercase
 instead. Use `text-2xs` (11px/14px); `text-[10px]` is not a size, it is a bug.

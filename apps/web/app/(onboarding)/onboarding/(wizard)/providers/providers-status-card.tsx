@@ -1,6 +1,7 @@
 import { CardGap, CardPadding } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
+import { Text } from '@ui/typography/text';
 import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ProvidersStatusCardProps } from '@/features/onboarding/props/providers-status-card.props';
@@ -42,9 +43,9 @@ export default function ProvidersStatusCard({
           billing.
         </p>
         <p className="mt-3">{translate('keyValidationNotice')}</p>
-        <p className="mt-3 text-xs uppercase tracking-label text-muted-foreground">
+        <Text as="p" variant="eyebrow" size="xs" className="mt-3">
           {accessStatusLabel}
-        </p>
+        </Text>
       </div>
     </Card>
   );

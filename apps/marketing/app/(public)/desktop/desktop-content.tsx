@@ -8,6 +8,7 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import DesktopMacDownloadCard from '@public/desktop/desktop-mac-download-card';
 import { EnvironmentService } from '@services/core/environment.service';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import {
   CtaSection,
   NeuralGrid,
@@ -91,9 +92,7 @@ export default function DesktopContent({
   const hasMacBuild = downloadUrl !== null && version !== null;
 
   /** "v0.2.0 · 148 MB", collapsing cleanly when GitHub omits the size. */
-  const buildDetail = hasMacBuild
-    ? [`v${version}`, fileSize].filter(Boolean).join(' · ')
-    : null;
+  const buildDetail = hasMacBuild ? [`v${version}`, fileSize] : null;
 
   return (
     <MarketingEntrance hero={false} sections={false}>
@@ -108,8 +107,9 @@ export default function DesktopContent({
                   Download for macOS
                   {buildDetail ? (
                     <span className="hidden sm:inline">
+                      {/* ui-guard-allow:meta-line-separator -- the dot hides with the suffix below sm */}
                       {' · '}
-                      {buildDetail}
+                      <MetaLine isInline items={buildDetail} />
                     </span>
                   ) : null}
                 </a>

@@ -20,6 +20,7 @@ import {
 } from '@ui/primitives/select';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -370,10 +371,14 @@ export default function BrandWritingVoiceEditor({
                                   platform.value,
                                   'size-4 shrink-0',
                                 )}
-                                <span className="truncate">
-                                  {platform.label}
-                                  {isConfigured ? ' · configured' : ''}
-                                </span>
+                                <MetaLine
+                                  isInline
+                                  isTruncated
+                                  items={[
+                                    platform.label,
+                                    isConfigured ? 'configured' : null,
+                                  ]}
+                                />
                               </span>
                             </SelectItem>
                           );

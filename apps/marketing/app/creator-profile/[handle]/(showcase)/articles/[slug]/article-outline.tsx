@@ -68,7 +68,7 @@ export default function ArticleOutline({
 
   return (
     <nav aria-label="On this page" className="space-y-3 text-sm">
-      <Text as="p" variant="eyebrow">
+      <Text as="p" variant="eyebrow" color="gray-800">
         On this page
       </Text>
       <ol className="space-y-2 border-l border-border">

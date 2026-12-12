@@ -1,9 +1,8 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
-
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
-
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type {
@@ -31,14 +30,12 @@ export function useWorkflowTemplateItems({
     return translate(`sources.${source}`);
   }
 
-  function factsLine(item: CatalogItem): string {
+  function factsLine(item: CatalogItem): (string | null)[] {
     return [
       sourceLabel(item.source),
       item.category ? categoryLabel(item.category, translate) : null,
       cadenceLabel(item.schedule, translate),
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    ];
   }
 
   function renderPrimaryAction(item: CatalogItem) {
@@ -175,7 +172,7 @@ export function useWorkflowTemplateItems({
         </p>
         <div className="mt-2 flex items-center justify-between gap-2">
           <span className="min-w-0 truncate text-xs text-muted-foreground">
-            {factsLine(item)}
+            <MetaLine isInline items={factsLine(item)} />
           </span>
           {renderPrimaryAction(item)}
         </div>

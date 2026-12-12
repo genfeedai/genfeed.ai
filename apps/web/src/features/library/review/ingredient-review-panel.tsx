@@ -27,6 +27,7 @@ import { Button } from '@ui/primitives/button';
 import { buttonVariants } from '@ui/primitives/button.variants';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { Textarea } from '@ui/primitives/textarea';
+import { Text } from '@ui/typography/text';
 import { Check, ExternalLink, MessageSquare, UserCheck, X } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -172,9 +173,9 @@ export default function IngredientReviewPanel({
   return (
     <section aria-label={translate('section')} className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-2xs uppercase tracking-label text-muted-foreground">
+        <Text as="h3" variant="eyebrow">
           {translate('section')}
-        </h3>
+        </Text>
         <LibraryReviewBadge state={summary} />
       </div>
 

@@ -3,12 +3,12 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { useChromeCopy } from '@website-src/i18n/locale-context';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import type { ComponentType, ReactNode, SVGProps } from 'react';
 import { createPortal } from 'react-dom';
-
 import type { TopbarPublicMegaMenuFooter } from './TopbarPublicDesktopDropdown';
 import { isLinkActive } from './topbar-link.helper';
 
@@ -122,9 +122,9 @@ export default function TopbarPublicMobileMenu({
           <ul className="grid grid-cols-2 gap-x-6 gap-y-6 pt-6 sm:grid-cols-4">
             {dropdowns.map((dropdown) => (
               <li key={dropdown.label} className="min-w-0">
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-label text-foreground/60">
+                <Text variant="eyebrow" size="xs" className="mb-1 block">
                   {dropdown.label}
-                </span>
+                </Text>
                 <ul>
                   {dropdown.items.slice(0, MOBILE_ITEM_LIMIT).map((item) => (
                     <li key={item.href}>

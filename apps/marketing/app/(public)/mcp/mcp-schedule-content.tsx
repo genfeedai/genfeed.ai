@@ -92,7 +92,7 @@ export default function McpScheduleContent(): React.ReactElement {
             {MCP_SCHEDULE_STEPS.map((step, index) => (
               <li key={step.title}>
                 <Card className="h-full" padding={CardPadding.LG}>
-                  <Text as="p" variant="eyebrow">
+                  <Text as="p" variant="eyebrow" color="gray-800">
                     Step {index + 1}
                   </Text>
                   <Heading as="h3" className="mt-2 mb-2" size="md">

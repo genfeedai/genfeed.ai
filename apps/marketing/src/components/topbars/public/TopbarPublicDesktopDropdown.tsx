@@ -197,9 +197,9 @@ export default function TopbarPublicDesktopDropdown({
         // shortest column as a tall empty box.
         <div className="min-w-0 self-start" key={groupLabel}>
           {groupLabel && (
-            <div className="px-3 pb-2 text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+            <Text as="div" variant="eyebrow" className="px-3 pb-2">
               {groupLabel}
-            </div>
+            </Text>
           )}
           <ul className="flex flex-col gap-0.5">{items.map(renderItem)}</ul>
         </div>

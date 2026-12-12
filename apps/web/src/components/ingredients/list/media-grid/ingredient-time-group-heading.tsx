@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { MetaLine } from '@ui/typography/meta-line';
 import type { IngredientTimeGroupHeadingProps } from '@/props/content/ingredient.props';
 
 const PINNED_SECTION_TOP = 'var(--pinned-topbar-height, 0px)';
@@ -27,8 +28,15 @@ export default function IngredientTimeGroupHeading({
           : PINNED_SECTION_TOP,
       }}
     >
-      {label}
-      <span className="text-foreground/60"> · {count}</span>
+      <MetaLine
+        isInline
+        items={[
+          label,
+          <span className="text-foreground/60" key="count">
+            {count}
+          </span>,
+        ]}
+      />
     </h3>
   );
 }

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PublishedPostPerformance from './PublishedPostPerformance';
 
@@ -81,7 +82,9 @@ describe('published destination performance', () => {
     expect(screen.getByText(/1 of 2 destinations/)).toHaveTextContent(
       'Impressions: 800',
     );
-    expect(screen.getByText(/youtube · Views unavailable/)).toBeVisible();
+    expect(
+      screen.getByText(metaLineText(/youtube · Views unavailable/)),
+    ).toBeVisible();
     expect(screen.getByRole('link')).toHaveAttribute(
       'href',
       '/org/brand/analytics/posts?postId=post&startDate=2026-01-01&endDate=2026-01-07',

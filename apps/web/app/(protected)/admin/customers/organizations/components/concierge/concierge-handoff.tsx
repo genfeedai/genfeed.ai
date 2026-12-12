@@ -21,6 +21,7 @@ import {
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
 import { Skeleton } from '@ui/primitives/skeleton';
+import { MetaLine } from '@ui/typography/meta-line';
 import { format } from 'date-fns';
 import { Ban, Mail, RotateCw, Search } from 'lucide-react';
 import Link from 'next/link';
@@ -390,19 +391,26 @@ export default function ConciergeHandoff({
           <div>
             <DefinitionTerm>{translate('creditsLabel')}</DefinitionTerm>
             <DefinitionDetail>
-              {translate('preparation.availableCredits', {
-                amount: account.readiness?.availableCredits ?? 0,
-              })}
-              {preparation?.grant
-                ? translate('preparation.promisedCredits', {
-                    amount: preparation.grant.amount,
-                  })
-                : ''}
-              {preparation?.preparationCredits
-                ? ` · ${translate('preparation.reimbursedCredits', {
-                    amount: preparation.preparationCredits,
-                  })}`
-                : ''}
+              <MetaLine
+                isInline
+                items={[
+                  <>
+                    {translate('preparation.availableCredits', {
+                      amount: account.readiness?.availableCredits ?? 0,
+                    })}
+                    {preparation?.grant
+                      ? translate('preparation.promisedCredits', {
+                          amount: preparation.grant.amount,
+                        })
+                      : ''}
+                  </>,
+                  preparation?.preparationCredits
+                    ? translate('preparation.reimbursedCredits', {
+                        amount: preparation.preparationCredits,
+                      })
+                    : null,
+                ]}
+              />
             </DefinitionDetail>
           </div>
         )}

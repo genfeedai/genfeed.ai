@@ -1,4 +1,5 @@
 import { Badge } from '@ui/primitives/badge';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import type { ActiveRunsPanelProps } from '@/features/automation/props/active-runs-panel.props';
 import WorkflowExecutionCard from './WorkflowExecutionCard';
@@ -17,9 +18,9 @@ export default function ActiveRunsPanel({
       {isHeadingVisible ? (
         <div className="flex items-center gap-2">
           <Badge status="running">{translate('running')}</Badge>
-          <h2 className="text-sm font-semibold uppercase tracking-label text-muted-foreground">
+          <Text as="h2" variant="eyebrow" size="sm">
             {translate('activeRuns')}
-          </h2>
+          </Text>
           <span className="text-xs text-muted-foreground">
             ({executions.length})
           </span>

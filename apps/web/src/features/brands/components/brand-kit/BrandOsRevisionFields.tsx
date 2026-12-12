@@ -28,6 +28,7 @@ import {
 } from '@ui/primitives/select';
 import { StatusDot } from '@ui/primitives/status-dot';
 import { Textarea } from '@ui/primitives/textarea';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Undo2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -540,10 +541,13 @@ export default function BrandOsRevisionFields({
             </div>
             <CollapsibleContent>
               <div className="space-y-2">
-                <p className="text-xs text-muted-foreground">
-                  {t(`groups.${group}`)}
-                  {valueKind === 'string[]' ? ` · ${t('onePerLine')}` : ''}
-                </p>
+                <MetaLine
+                  as="p"
+                  items={[
+                    t(`groups.${group}`),
+                    valueKind === 'string[]' ? t('onePerLine') : null,
+                  ]}
+                />
                 {editor}
               </div>
             </CollapsibleContent>

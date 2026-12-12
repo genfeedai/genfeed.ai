@@ -11,6 +11,7 @@ import { logger } from '@genfeedai/services/core/logger.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
 import { useSyncedState } from '@hooks/utils/use-synced-state/use-synced-state';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -110,9 +111,9 @@ export default function IngredientTagsControl({
       aria-label={translate('sectionLabel')}
       className="flex flex-col gap-2"
     >
-      <div className="text-2xs uppercase tracking-label text-muted-foreground">
+      <Text as="div" variant="eyebrow">
         {translate('sectionLabel')}
-      </div>
+      </Text>
       <div className="flex flex-wrap items-center gap-1.5">
         {assetTags.map((tag) => (
           <LibraryTagChip

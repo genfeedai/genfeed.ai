@@ -42,6 +42,7 @@ vi.mock('next/image', () => ({
   ),
 }));
 
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import Popup from '../src/popup';
 
 beforeEach(() => {
@@ -60,7 +61,9 @@ beforeEach(() => {
 describe('verified popup workspace', () => {
   it('displays verified account and workspace with the side panel CTA', () => {
     render(<Popup />);
-    expect(screen.getByText(/Demo · Vincent · user-1/)).toBeInTheDocument();
+    expect(
+      screen.getByText(metaLineText(/Demo · Vincent · user-1/)),
+    ).toBeInTheDocument();
     expect(screen.getByText('Open Side Panel')).toBeInTheDocument();
   });
   it('uses the canonical CDN logo', () => {

@@ -20,6 +20,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { preloadButtonTooltip } from '@ui/primitives/button-tooltip';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import type { ReactNode } from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -514,7 +515,9 @@ describe('persisted storyboard plan editor', () => {
       renderEditor();
       const meter = within(screen.getByTestId('topbar-leading'));
       expect(meter.getByText('10s / 10s')).toBeInTheDocument();
-      expect(meter.getByText('2 shots · 9:16')).toBeInTheDocument();
+      expect(
+        meter.getByText(metaLineText('2 shots · 9:16')),
+      ).toBeInTheDocument();
     });
     it('names the breadcrumb leaf and the sidebar after the plan title as it is edited', async () => {
       renderEditor();

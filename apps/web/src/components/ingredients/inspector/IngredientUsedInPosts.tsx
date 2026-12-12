@@ -5,6 +5,7 @@ import type { IPost } from '@genfeedai/contracts/interfaces';
 import { IngredientsService } from '@genfeedai/services/content/ingredients.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { Text } from '@ui/typography/text';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { IngredientUsedInPostsProps } from '@/props/content/ingredient.props';
@@ -43,9 +44,9 @@ export default function IngredientUsedInPosts({
       aria-label={translate('usedInPosts')}
       className={className ?? 'flex min-w-0 flex-col gap-2'}
     >
-      <h4 className="text-2xs uppercase tracking-label text-muted-foreground">
+      <Text as="h4" variant="eyebrow">
         {translate('usedInPosts')}
-      </h4>
+      </Text>
       <ul className="flex min-w-0 flex-col gap-1">
         {posts.map((post) => (
           <li key={post.id}>

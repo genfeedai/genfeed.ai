@@ -1,3 +1,4 @@
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import '@testing-library/jest-dom/vitest';
 import {
   fireEvent,
@@ -142,7 +143,9 @@ describe('BrandRssSources', () => {
     expect(row.getByText('Draft')).toBeVisible();
     expect(row.getByText('Approval')).toBeVisible();
     expect(screen.getByText('HTTP 500 from origin')).toBeVisible();
-    expect(screen.getByText(/Never · 4 items imported/)).toBeVisible();
+    expect(
+      screen.getByText(metaLineText(/Never · 4 items imported/)),
+    ).toBeVisible();
   });
 
   it('shows the empty state with no sources', () => {

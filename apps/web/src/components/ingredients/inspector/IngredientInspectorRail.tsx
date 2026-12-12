@@ -52,6 +52,7 @@ import MediaPlayer from '@ui/media-player/MediaPlayer';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import IngredientQuickActions from '@ui/quick-actions/actions/IngredientQuickActions';
+import { Text } from '@ui/typography/text';
 import { format } from 'date-fns';
 import {
   Box,
@@ -118,9 +119,9 @@ function InspectorField({
 
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5">
-      <dt className="shrink-0 text-2xs uppercase tracking-label text-muted-foreground">
+      <Text as="dt" variant="eyebrow" className="shrink-0">
         {label}
-      </dt>
+      </Text>
       <dd className="min-w-0 truncate text-right text-xs text-foreground/80">
         {Icon ? (
           <Icon
@@ -154,9 +155,9 @@ function InspectorNote({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="text-2xs uppercase tracking-label text-muted-foreground">
+      <Text as="div" variant="eyebrow">
         {label}
-      </div>
+      </Text>
       <p
         className={cn(
           'min-w-0 select-text whitespace-pre-wrap break-words text-xs leading-relaxed',
@@ -410,9 +411,9 @@ export default function IngredientInspectorRail({
         {ingredient.origin &&
         ingredient.origin !== IngredientOrigin.GENERATED ? (
           <div className="flex items-baseline justify-between gap-3 py-1.5">
-            <dt className="shrink-0 text-2xs uppercase tracking-label text-muted-foreground">
+            <Text as="dt" variant="eyebrow" className="shrink-0">
               {translate('origin')}
-            </dt>
+            </Text>
             <dd className="min-w-0">
               <IngredientOriginBadge origin={ingredient.origin} />
             </dd>

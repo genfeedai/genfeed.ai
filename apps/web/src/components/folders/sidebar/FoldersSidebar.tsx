@@ -10,10 +10,10 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import DropZoneFolder from '@ui/drag-drop/zone-folder/DropZoneFolder';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { ChevronRight, Folder, Plus } from 'lucide-react';
 import { memo, useMemo, useState } from 'react';
 import type { FoldersSidebarProps } from '@/props/content/folders-sidebar.props';
-
 import { buildFolderTree, getFolderAncestorIds } from './folder-tree.util';
 
 /** Indent per nesting level, in pixels, applied to the row rather than the label. */
@@ -148,9 +148,7 @@ function FoldersSidebar({
     return (
       <div className="mt-3">
         <div className="mb-1 flex items-center justify-between gap-1 px-1">
-          <span className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
-            Folders
-          </span>
+          <Text variant="eyebrow">Folders</Text>
           {onCreateFolder ? (
             <Button
               ariaLabel="New folder"
@@ -192,9 +190,9 @@ function FoldersSidebar({
     <div className="w-full space-y-3">
       <div className="px-1">
         <div>
-          <div className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+          <Text as="div" variant="eyebrow">
             Folders
-          </div>
+          </Text>
           <div className="mt-1 text-sm font-medium text-foreground">
             Organize reusable assets
           </div>

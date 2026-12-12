@@ -12,6 +12,7 @@ import {
 import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { Sparkles } from 'lucide-react';
 import { type ReactElement, useCallback } from 'react';
 
@@ -88,9 +89,9 @@ export function BrandInterviewOfferCard({
           padding={CardPadding.SM}
           variant={CardVariant.INSET}
         >
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Current completeness
-          </p>
+          </Text>
           <p className="mt-1 text-sm font-semibold text-foreground">
             {completenessScore}%
           </p>
@@ -104,9 +105,9 @@ export function BrandInterviewOfferCard({
           padding={CardPadding.SM}
           variant={CardVariant.INSET}
         >
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             First question
-          </p>
+          </Text>
           <p className="mt-1 text-sm text-foreground">
             {currentQuestion.questionText}
           </p>

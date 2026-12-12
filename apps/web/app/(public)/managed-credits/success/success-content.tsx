@@ -17,6 +17,7 @@ import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
+import { Text } from '@ui/typography/text';
 import {
   CircleCheck,
   Clipboard,
@@ -298,9 +299,9 @@ function KeyBlock({
   return (
     <div className="border-t border-border pt-5">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text as="p" variant="eyebrow" size="xs">
           {label}
-        </p>
+        </Text>
         <Button
           variant={ButtonVariant.SECONDARY}
           size={ButtonSize.SM}

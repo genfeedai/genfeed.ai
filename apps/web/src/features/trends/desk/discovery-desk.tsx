@@ -19,6 +19,7 @@ import {
   AlertTitle,
 } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import { LayoutGrid, TableProperties, TrendingUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useReducer, useState } from 'react';
@@ -441,19 +442,29 @@ function SignalDesk() {
           />
         }
       >
-        <p className="mb-4 text-sm text-muted-foreground">
-          {translateDesk('overviewDescription')}{' '}
-          <a
-            className="underline"
-            href={href(`${APP_ROUTES.DISCOVERY.TRENDS}?relevance=market`)}
-          >
-            {translateDesk('browseMarket')}
-          </a>
-          {' · '}
-          <a className="underline" href={href(APP_ROUTES.SETTINGS.PROFILE)}>
-            {translateDesk('editContext')}
-          </a>
-        </p>
+        <MetaLine
+          as="p"
+          className="mb-4"
+          size="sm"
+          items={[
+            <span key="description">
+              {translateDesk('overviewDescription')}{' '}
+              <a
+                className="underline"
+                href={href(`${APP_ROUTES.DISCOVERY.TRENDS}?relevance=market`)}
+              >
+                {translateDesk('browseMarket')}
+              </a>
+            </span>,
+            <a
+              className="underline"
+              href={href(APP_ROUTES.SETTINGS.PROFILE)}
+              key="context"
+            >
+              {translateDesk('editContext')}
+            </a>,
+          ]}
+        />
         <ResearchScanLimitAlert status={trendsScanStatus} />
 
         {sources.some((source) => source.lastSyncStatus === 'failed') ? (

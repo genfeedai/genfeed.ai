@@ -26,6 +26,7 @@ import MediaLightbox from '@ui/layouts/lightbox/MediaLightbox';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
+import { MetaLine } from '@ui/typography/meta-line';
 import {
   Clapperboard,
   ExternalLink,
@@ -336,9 +337,7 @@ export function StudioProjectCard({
         ) : null}
 
         {action.facts?.length ? (
-          <p className="text-2xs leading-4 text-muted-foreground">
-            {action.facts.join(' · ')}
-          </p>
+          <MetaLine as="p" size="2xs" items={action.facts} />
         ) : null}
 
         <div className="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-2.5">

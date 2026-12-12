@@ -5,6 +5,7 @@ import type { PublicModelSampleOutput } from '@genfeedai/contracts/interfaces';
 import { ClipboardService } from '@services/core/clipboard.service';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 
@@ -13,7 +14,7 @@ interface ModelSampleOutputsSectionProps {
   outputs: readonly PublicModelSampleOutput[];
 }
 
-function formatMeta(output: PublicModelSampleOutput): string | null {
+function formatMeta(output: PublicModelSampleOutput): string[] {
   const parts: string[] = [];
   if (output.width && output.height) {
     parts.push(`${output.width}×${output.height}`);
@@ -21,7 +22,7 @@ function formatMeta(output: PublicModelSampleOutput): string | null {
   if (output.duration) {
     parts.push(`${Math.round(output.duration)}s`);
   }
-  return parts.length > 0 ? parts.join(' · ') : null;
+  return parts;
 }
 
 export default function ModelSampleOutputsSection({
@@ -111,11 +112,11 @@ export default function ModelSampleOutputsSection({
                     <Badge variant="outline">
                       {item.category === 'VIDEO' ? 'Video' : 'Image'}
                     </Badge>
-                    {meta ? (
-                      <span className="font-mono text-2xs tabular-nums text-foreground/60">
-                        {meta}
-                      </span>
-                    ) : null}
+                    <MetaLine
+                      className="font-mono tabular-nums"
+                      items={meta}
+                      size="2xs"
+                    />
                   </div>
                   {promptText ? (
                     <Button

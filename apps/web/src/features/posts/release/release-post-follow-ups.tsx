@@ -31,6 +31,7 @@ import {
 } from '@ui/primitives/select';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { Textarea } from '@ui/primitives/textarea';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -266,12 +267,15 @@ export default function ReleasePostFollowUps({
                 <Badge variant="outline">{translate('unverified')}</Badge>
               ) : null}
             </div>
-            <p className="text-xs text-muted-foreground">
-              {translate('destination')} ·{' '}
-              {account
-                ? `${account.handle ?? account.label} · ${account.platform}`
-                : followUp.destinationCredentialId}
-            </p>
+            <MetaLine
+              as="p"
+              items={[
+                translate('destination'),
+                ...(account
+                  ? [account.handle ?? account.label, account.platform]
+                  : [followUp.destinationCredentialId]),
+              ]}
+            />
             {followUp.commentary ? (
               <p className="whitespace-pre-wrap text-sm text-foreground">
                 {followUp.commentary}
@@ -285,12 +289,18 @@ export default function ReleasePostFollowUps({
                   ? translate('dueAfter', { minutes: followUp.delayMinutes })
                   : null}
             </p>
-            <p className="text-xs text-muted-foreground">
-              {followUp.missedTimePolicy ===
-              PostFollowUpMissedTimePolicy.PUBLISH_LATE
-                ? `${translate('window')} · ${followUp.missedTimeWindowMinutes}`
-                : `${translate('ifMissed')} · ${translate(`missed.${followUp.missedTimePolicy}`)}`}
-            </p>
+            <MetaLine
+              as="p"
+              items={[
+                ...(followUp.missedTimePolicy ===
+                PostFollowUpMissedTimePolicy.PUBLISH_LATE
+                  ? [translate('window'), followUp.missedTimeWindowMinutes]
+                  : [
+                      translate('ifMissed'),
+                      translate(`missed.${followUp.missedTimePolicy}`),
+                    ]),
+              ]}
+            />
             <p className="text-xs text-muted-foreground">
               {followUp.supportReason}
             </p>
@@ -428,7 +438,10 @@ export default function ReleasePostFollowUps({
                   key={account.credentialId}
                   value={account.credentialId}
                 >
-                  {account.handle ?? account.label} · {account.platform}
+                  <MetaLine
+                    isInline
+                    items={[account.handle ?? account.label, account.platform]}
+                  />
                 </SelectItem>
               ))}
             </SelectContent>

@@ -2,9 +2,10 @@ import type { IContentPlan } from '@genfeedai/contracts/interfaces';
 import { parsePlanSeedSummary } from '@helpers/content/content-plan-seed.helper';
 import type { TableColumn } from '@props/ui/display/table.props';
 import { Badge } from '@ui/primitives/badge';
+import { MetaLine } from '@ui/typography/meta-line';
 import { format } from 'date-fns';
 import { useTranslations } from 'next-intl';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
 function formatPeriod(plan: IContentPlan): string {
   try {
@@ -25,7 +26,7 @@ function formatPeriod(plan: IContentPlan): string {
 function resolveSeedSummary(
   plan: IContentPlan,
   translate: ReturnType<typeof useTranslations>,
-): { kind: 'cold-start' | 'grounded' | 'unknown'; seedSummary?: string } {
+): { kind: 'cold-start' | 'grounded' | 'unknown'; seedSummary?: ReactNode } {
   const { seeds } = plan;
   if (!seeds) {
     return parsePlanSeedSummary(plan.description);
@@ -53,7 +54,8 @@ function resolveSeedSummary(
 
   return {
     kind: seeds.isColdStart ? 'cold-start' : 'grounded',
-    seedSummary: parts.length > 0 ? parts.join(' · ') : undefined,
+    seedSummary:
+      parts.length > 0 ? <MetaLine isInline items={parts} /> : undefined,
   };
 }
 

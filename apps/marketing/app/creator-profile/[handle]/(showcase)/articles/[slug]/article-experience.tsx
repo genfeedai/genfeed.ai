@@ -226,6 +226,7 @@ function EffectPreview({
           as="div"
           className="absolute left-3 top-3 bg-background/80 px-2 py-1 backdrop-blur-sm"
           variant="eyebrow"
+          color="gray-800"
         >
           {isApplied ? effect.label : 'Before'}
         </Text>
@@ -262,7 +263,7 @@ function FilmmakingEffectLab(): React.ReactElement {
           <Sparkles className="size-4" aria-hidden="true" />
         </div>
         <div>
-          <Text as="p" className="mb-1" variant="eyebrow">
+          <Text as="p" className="mb-1" variant="eyebrow" color="gray-800">
             Interactive filmmaking lexicon
           </Text>
           <Heading

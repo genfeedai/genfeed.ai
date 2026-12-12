@@ -127,13 +127,9 @@ export default function FAQContent({
             <div className="hidden lg:block">
               <div className="sticky top-24 space-y-6">
                 <Card padding={CardPadding.XL}>
-                  <Heading
-                    as="h3"
-                    className="mb-4 uppercase tracking-label text-muted-foreground"
-                    size="sm"
-                  >
+                  <Text as="h3" variant="eyebrow" className="mb-4">
                     {copy.jumpTo}
-                  </Heading>
+                  </Text>
                   <nav className="space-y-1">
                     {faqs.map((category) => (
                       // Plain fragment links: the page stays server-rendered and
@@ -176,13 +172,9 @@ export default function FAQContent({
 
                 {/* Quick contact */}
                 <Card padding={CardPadding.XL}>
-                  <Heading
-                    as="h3"
-                    className="mb-4 uppercase tracking-label text-muted-foreground"
-                    size="sm"
-                  >
+                  <Text as="h3" variant="eyebrow" className="mb-4">
                     {copy.contactUs}
-                  </Heading>
+                  </Text>
                   <a
                     href="mailto:hello@genfeed.ai"
                     className="flex items-center gap-3 text-sm text-muted-foreground hover:text-foreground transition-colors"

@@ -14,6 +14,7 @@ import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { Text } from '@ui/typography/text';
 import { Megaphone, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useMemo } from 'react';
@@ -164,9 +165,9 @@ export function BrandVoiceProfileCard({
             padding={CardPadding.SM}
             variant={CardVariant.INSET}
           >
-            <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+            <Text as="p" variant="eyebrow">
               {label}
-            </p>
+            </Text>
             <p className="mt-1 text-sm text-foreground">{value}</p>
           </Card>
         ))}
@@ -176,9 +177,9 @@ export function BrandVoiceProfileCard({
           padding={CardPadding.SM}
           variant={CardVariant.INSET}
         >
-          <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             Sample Output
-          </p>
+          </Text>
           <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">
             {profile.sampleOutput || 'Not set'}
           </p>

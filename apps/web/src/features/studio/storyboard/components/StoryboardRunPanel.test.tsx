@@ -7,6 +7,7 @@ import {
 import { Metadata } from '@genfeedai/models/content/metadata.model';
 import { Video } from '@genfeedai/models/ingredients/video.model';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useStoryboardAssets } from '@/features/studio/storyboard/hooks/use-storyboard-assets';
 import StoryboardRunPanel from './StoryboardRunPanel';
@@ -145,7 +146,9 @@ describe('StoryboardRunPanel', () => {
         'Lead with proof, then invite the audience to try Northstar.',
       ),
     ).toBeVisible();
-    expect(screen.getByText('Product · Brand Default')).toBeVisible();
+    expect(
+      screen.getByText(metaLineText('Product · Brand Default')),
+    ).toBeVisible();
   });
 
   it('does not treat an empty identity object as a paired avatar and voice', () => {

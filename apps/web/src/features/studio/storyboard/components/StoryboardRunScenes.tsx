@@ -18,6 +18,7 @@ import Field from '@ui/primitives/field';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Textarea } from '@ui/primitives/textarea';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
@@ -305,11 +306,23 @@ export default function StoryboardRunScenes({
           <ul className="space-y-1 text-xs">
             {pipeline.quote.items.map((line) => (
               <li key={line.key}>
-                {line.sceneId
-                  ? `${t('scene', { ordinal: storyboard.findIndex((scene) => scene.id === line.sceneId) + 1 })} · `
-                  : ''}
-                {line.stage} · {line.model} · {line.billingMode} ·{' '}
-                {line.credits}
+                <MetaLine
+                  isInline
+                  items={[
+                    line.sceneId
+                      ? t('scene', {
+                          ordinal:
+                            storyboard.findIndex(
+                              (scene) => scene.id === line.sceneId,
+                            ) + 1,
+                        })
+                      : null,
+                    line.stage,
+                    line.model,
+                    line.billingMode,
+                    line.credits,
+                  ]}
+                />
               </li>
             ))}
           </ul>

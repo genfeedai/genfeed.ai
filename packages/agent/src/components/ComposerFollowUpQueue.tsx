@@ -9,6 +9,8 @@ import {
 } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import { ArrowUp, ChevronDown, ChevronUp, RefreshCw, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
@@ -58,10 +60,15 @@ export function ComposerFollowUpQueue({
       role="region"
     >
       <div className="flex min-w-0 items-center gap-1 px-1 py-0.5">
-        <p className="min-w-0 flex-1 truncate text-2xs font-medium uppercase tracking-label text-muted-foreground">
-          {translate('count', { count: queue.length })}
-          {isBusy ? ` · ${translate('sendNowHint')}` : null}
-        </p>
+        <Text as="p" variant="eyebrow" className="min-w-0 flex-1 truncate">
+          <MetaLine
+            isInline
+            items={[
+              translate('count', { count: queue.length }),
+              isBusy ? translate('sendNowHint') : null,
+            ]}
+          />
+        </Text>
         <Button
           ariaLabel={isExpanded ? translate('collapse') : translate('expand')}
           className="shrink-0"
@@ -93,9 +100,14 @@ export function ComposerFollowUpQueue({
                 key={item.id}
               >
                 <p className="min-w-0 flex-1 truncate px-1 text-xs leading-5 text-foreground/80">
-                  {item.content}
-                  {isSending ? ` · ${translate('sending')}` : null}
-                  {isFailed ? ` · ${translate('failed')}` : null}
+                  <MetaLine
+                    isInline
+                    items={[
+                      item.content,
+                      isSending ? translate('sending') : null,
+                      isFailed ? translate('failed') : null,
+                    ]}
+                  />
                 </p>
                 <Button
                   ariaLabel={translate('moveUp')}

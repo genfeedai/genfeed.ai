@@ -11,6 +11,7 @@ import {
   SegmentedControl,
   type SegmentedControlOption,
 } from '@ui/primitives/segmented-control';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useMemo, useState } from 'react';
 
 type ModelSectionTab = 'pricing' | 'outputs' | 'history' | 'specs';
@@ -32,8 +33,6 @@ export default function ModelDetailTabs({
       : model.defaultDuration
         ? `${model.defaultDuration} seconds`
         : '-';
-  const ratiosLabel =
-    model.aspectRatios.length > 0 ? model.aspectRatios.join(' · ') : '-';
 
   const sampleOutputs = useMemo(
     () =>
@@ -137,7 +136,11 @@ export default function ModelDetailTabs({
             <div className="flex justify-between gap-4 border-b border-foreground/10 py-2 text-sm">
               <span className="text-foreground/60">Aspect ratios</span>
               <span className="text-right font-medium text-foreground">
-                {ratiosLabel}
+                {model.aspectRatios.length > 0 ? (
+                  <MetaLine isInline items={model.aspectRatios} />
+                ) : (
+                  '-'
+                )}
               </span>
             </div>
             <div className="flex justify-between gap-4 border-b border-foreground/10 py-2 text-sm">

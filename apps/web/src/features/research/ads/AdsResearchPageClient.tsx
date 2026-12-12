@@ -15,6 +15,7 @@ import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import DateText from '@ui/time/DateText';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Columns2, Eye, Megaphone, Table } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -426,19 +427,26 @@ export default function AdsResearchPageClient() {
           aria-label={translate('overview.coverageLabel')}
         >
           {watchlist.advertisers.map((advertiser) => (
-            <p key={advertiser.id}>
-              {advertiser.advertiserName || advertiser.advertiserHandle} ·{' '}
-              {advertiser.platform} ·{' '}
-              {translate(`overview.freshness.${advertiser.freshnessState}`)} ·{' '}
-              {translate('overview.lastScan')}{' '}
-              <DateText
-                value={advertiser.lastSuccessfulAt}
-                emptyLabel={translate('overview.notRecorded')}
-              />
-              {advertiser.lastIngestionErrorCode
-                ? ` · ${advertiser.lastIngestionErrorCode}`
-                : ''}
-            </p>
+            <MetaLine
+              as="p"
+              key={advertiser.id}
+              isInline
+              items={[
+                advertiser.advertiserName || advertiser.advertiserHandle,
+                advertiser.platform,
+                translate(`overview.freshness.${advertiser.freshnessState}`),
+                <>
+                  {translate('overview.lastScan')}{' '}
+                  <DateText
+                    value={advertiser.lastSuccessfulAt}
+                    emptyLabel={translate('overview.notRecorded')}
+                  />
+                </>,
+                advertiser.lastIngestionErrorCode
+                  ? advertiser.lastIngestionErrorCode
+                  : null,
+              ]}
+            />
           ))}
         </div>
       ) : null}

@@ -2,6 +2,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { MetaLine } from '@ui/typography/meta-line';
 import type { ReactElement } from 'react';
 import type { ImportedSourceCardProps } from '~models/imported-source.model';
 import {
@@ -127,14 +128,17 @@ export function ImportedSourceCard({
   return (
     <article className="space-y-2 rounded-xl border border-border p-3">
       <p className="text-sm font-medium">{snapshot.title}</p>
-      <p className="text-xs text-muted-foreground">
-        {[SOURCE_KIND_LABELS[snapshot.kind], sourceHost(source), author]
-          .filter(Boolean)
-          .join(' · ')}
-      </p>
-      <p className="text-xs text-muted-foreground">
-        {`${SOURCE_BASIS_LABELS[snapshot.contentBasis]} · Imported ${formatShortDate(snapshot.capturedAt, { hasTime: false })}`}
-      </p>
+      <MetaLine
+        as="p"
+        items={[SOURCE_KIND_LABELS[snapshot.kind], sourceHost(source), author]}
+      />
+      <MetaLine
+        as="p"
+        items={[
+          SOURCE_BASIS_LABELS[snapshot.contentBasis],
+          `Imported ${formatShortDate(snapshot.capturedAt, { hasTime: false })}`,
+        ]}
+      />
       {snapshot.capturedText ? (
         <p className="line-clamp-3 text-sm text-foreground">
           {snapshot.capturedText}

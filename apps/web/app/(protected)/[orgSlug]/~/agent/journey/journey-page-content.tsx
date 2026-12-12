@@ -13,6 +13,7 @@ import { MetricCardGrid } from '@ui/dashboard/MetricCardGrid';
 import { SkeletonList } from '@ui/display/skeleton/skeleton';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
@@ -156,11 +157,17 @@ export default function JourneyPageContent() {
                       {mission.whyItMatters}
                     </p>
                     {isRecommended ? (
-                      <p className="mt-3 text-xs font-medium uppercase tracking-label text-primary/80">
+                      <Text
+                        as="p"
+                        variant="eyebrow"
+                        size="xs"
+                        color="primary"
+                        className="mt-3"
+                      >
                         {translate('remainingCredits', {
                           count: remainingJourneyCredits,
                         })}
-                      </p>
+                      </Text>
                     ) : null}
                   </div>
 

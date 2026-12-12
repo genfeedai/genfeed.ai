@@ -7,6 +7,7 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
+import { Text } from '@ui/typography/text';
 import { Sparkles } from 'lucide-react';
 import { type ReactElement, useCallback, useState } from 'react';
 
@@ -70,11 +71,8 @@ export function BrandCreateCard({
       )}
 
       <div className="flex flex-col gap-1.5 mb-3">
-        <Label
-          className="text-2xs uppercase tracking-label text-muted-foreground"
-          htmlFor="brand-create-name"
-        >
-          Brand Name
+        <Label htmlFor="brand-create-name">
+          <Text variant="eyebrow">Brand Name</Text>
         </Label>
         <Input
           id="brand-create-name"
@@ -86,11 +84,8 @@ export function BrandCreateCard({
       </div>
 
       <div className="flex flex-col gap-1.5 mb-3">
-        <Label
-          className="text-2xs uppercase tracking-label text-muted-foreground"
-          htmlFor="brand-create-description"
-        >
-          Description
+        <Label htmlFor="brand-create-description">
+          <Text variant="eyebrow">Description</Text>
         </Label>
         <Textarea
           id="brand-create-description"

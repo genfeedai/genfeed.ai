@@ -33,6 +33,7 @@ import {
 import { Textarea } from '@ui/primitives/textarea';
 import PostingSetPicker from '@ui/publisher/PostingSetPicker';
 import PostingSignaturePicker from '@ui/publisher/PostingSignaturePicker';
+import { Text } from '@ui/typography/text';
 import { Calendar, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -538,11 +539,8 @@ export function PublishPostCard({
       />
 
       <div className="flex flex-col gap-1.5 mb-3">
-        <Label
-          htmlFor="publish-caption"
-          className="text-2xs uppercase tracking-label text-muted-foreground"
-        >
-          {translate('caption')}
+        <Label htmlFor="publish-caption">
+          <Text variant="eyebrow">{translate('caption')}</Text>
         </Label>
         <Textarea
           id="publish-caption"
@@ -555,9 +553,9 @@ export function PublishPostCard({
 
       {targetProposals.length > 0 ? (
         <div className="mb-3">
-          <span className="mb-1 block text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text variant="eyebrow" className="mb-1 block">
             {translate('channels')}
-          </span>
+          </Text>
           <AccountPicker
             ariaLabel={translate('channels')}
             className="mb-3"
@@ -596,13 +594,12 @@ export function PublishPostCard({
                   </div>
 
                   <div className="flex flex-col gap-1.5 mb-2">
-                    <Label
-                      htmlFor={`publish-caption-${target.id}`}
-                      className="text-2xs uppercase tracking-label text-muted-foreground"
-                    >
-                      {translate('channelCaption', {
-                        platform: target.label,
-                      })}
+                    <Label htmlFor={`publish-caption-${target.id}`}>
+                      <Text variant="eyebrow">
+                        {translate('channelCaption', {
+                          platform: target.label,
+                        })}
+                      </Text>
                     </Label>
                     <Textarea
                       id={`publish-caption-${target.id}`}
@@ -623,9 +620,9 @@ export function PublishPostCard({
                   </div>
 
                   <div className="mb-2">
-                    <span className="mb-1 block text-2xs font-medium uppercase tracking-label text-muted-foreground">
+                    <Text variant="eyebrow" className="mb-1 block">
                       {translate('visibility')}
-                    </span>
+                    </Text>
                     <Select
                       value={visibilityByTarget[target.id] ?? target.visibility}
                       onValueChange={(value) => {
@@ -666,9 +663,9 @@ export function PublishPostCard({
 
                   {settingFields.length > 0 ? (
                     <div className="mb-2 space-y-2">
-                      <span className="block text-2xs font-medium uppercase tracking-label text-muted-foreground">
+                      <Text variant="eyebrow" className="block">
                         {translate('channelSettings')}
-                      </span>
+                      </Text>
                       {settingFields.map((field) => {
                         const fieldId = `${target.id}-${field.key}`;
                         return (
@@ -677,12 +674,11 @@ export function PublishPostCard({
                             key={field.key}
                           >
                             {field.type === 'boolean' ? null : (
-                              <Label
-                                htmlFor={fieldId}
-                                className="text-2xs uppercase tracking-label text-muted-foreground"
-                              >
-                                {field.label}
-                                {field.required ? ' *' : ''}
+                              <Label htmlFor={fieldId}>
+                                <Text variant="eyebrow">
+                                  {field.label}
+                                  {field.required ? ' *' : ''}
+                                </Text>
                               </Label>
                             )}
                             <PublishTargetSettingField
@@ -737,9 +733,9 @@ export function PublishPostCard({
         </div>
       ) : (
         <div className="mb-3">
-          <span className="mb-1 block text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text variant="eyebrow" className="mb-1 block">
             {translate('platforms')}
-          </span>
+          </Text>
           <AccountPicker
             ariaLabel={translate('platforms')}
             items={availablePlatforms.map((platform) => ({
@@ -770,9 +766,9 @@ export function PublishPostCard({
       )}
 
       <div className="mb-4">
-        <span className="mb-1 block text-2xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text variant="eyebrow" className="mb-1 block">
           {translate('visibility')}
-        </span>
+        </Text>
         <Select
           value={visibility}
           onValueChange={(value) =>
@@ -793,12 +789,11 @@ export function PublishPostCard({
       </div>
 
       <div className="flex flex-col gap-1.5 mb-4">
-        <Label
-          htmlFor="publish-schedule"
-          className="text-2xs uppercase tracking-label text-muted-foreground"
-        >
-          <Calendar className="mr-1 inline size-3.5" />
-          {translate('scheduleForLater')}
+        <Label htmlFor="publish-schedule">
+          <Text variant="eyebrow">
+            <Calendar className="mr-1 inline size-3.5" />
+            {translate('scheduleForLater')}
+          </Text>
         </Label>
         <Input
           id="publish-schedule"

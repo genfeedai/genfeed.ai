@@ -12,6 +12,7 @@ import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Textarea } from '@ui/primitives/textarea';
+import { MetaLine } from '@ui/typography/meta-line';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -98,7 +99,10 @@ function MotionProjectViewBody({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="gen-heading-sm">{project.label}</h2>
               <InlineMessage as="span" tone="muted">
-                {current?.status} · {current?.progress ?? 0}%
+                <MetaLine
+                  isInline
+                  items={[current?.status, <>{current?.progress ?? 0}%</>]}
+                />
               </InlineMessage>
             </div>
             <OptionTileGroup

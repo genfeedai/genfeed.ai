@@ -22,6 +22,8 @@ import Card from '@ui/card/Card';
 import { Badge, type BadgeProps } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import { ArrowUpRight, Sparkles, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
@@ -170,9 +172,9 @@ export function AgentStudioDelegationsPanel({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
-          <h3 className="text-xs font-semibold uppercase tracking-label text-foreground">
+          <Text as="h3" variant="eyebrow" size="xs" color="default">
             {translate('heading', { count: items.length })}
-          </h3>
+          </Text>
         </div>
         {activeCount > 0 ? (
           <Badge casing="normal" shape="pill" size="sm" variant="info">
@@ -196,12 +198,15 @@ export function AgentStudioDelegationsPanel({
                     <p className="truncate text-xs font-semibold text-foreground">
                       {item.title}
                     </p>
-                    <p className="mt-0.5 text-2xs text-muted-foreground">
-                      {translate(getRoleLabelKey(item.role))}
-                      {item.model
-                        ? ` · ${item.model}`
-                        : ` · ${item.runtimeKey}`}
-                    </p>
+                    <MetaLine
+                      as="p"
+                      className="mt-0.5"
+                      size="2xs"
+                      items={[
+                        translate(getRoleLabelKey(item.role)),
+                        item.model ? item.model : item.runtimeKey,
+                      ]}
+                    />
                   </div>
                   <Badge
                     casing="normal"

@@ -40,6 +40,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useBrandOsDirtyNavigation } from '@/features/brands/hooks/use-brand-os-dirty-navigation';
@@ -682,16 +683,21 @@ export default function BrandOsSettingsCard({
         <p className="text-sm text-muted-foreground">{t('membersReadOnly')}</p>
       )}
       {selected && (
-        <p className="text-xs text-muted-foreground">
-          {t('revisionDetails', {
-            version: selected.version,
-            status: t(`statuses.${selected.status.toLowerCase()}`),
-            date: formatShortDate(selected.updatedAt),
-          })}
-          {selected.approvedAt
-            ? ` · ${t('approvedDate', { date: formatShortDate(selected.approvedAt) })}`
-            : ''}
-        </p>
+        <MetaLine
+          as="p"
+          items={[
+            t('revisionDetails', {
+              version: selected.version,
+              status: t(`statuses.${selected.status.toLowerCase()}`),
+              date: formatShortDate(selected.updatedAt),
+            }),
+            selected.approvedAt
+              ? t('approvedDate', {
+                  date: formatShortDate(selected.approvedAt),
+                })
+              : null,
+          ]}
+        />
       )}
     </>
   );

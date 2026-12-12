@@ -3,6 +3,7 @@
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import { Label } from '@ui/primitives/label';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import type { MotionQuoteReviewProps } from '@/features/motion/props/motion-composer.props';
@@ -29,17 +30,23 @@ export default function MotionQuoteReview({
       data-testid="motion-quote-review"
     >
       <p className="font-medium">{t('reviewQuote')}</p>
-      <p>
-        {quote.modelKey}
-        {quote.isByok ? ' · BYOK' : ''} · {quote.settings.width}×
-        {quote.settings.height} ·{' '}
-        {quote.outputRequests
-          .map(
-            (output) =>
-              `${output.format}${output.frame === undefined ? '' : ` @${output.frame}`}`,
-          )
-          .join(', ')}
-      </p>
+      <MetaLine
+        as="p"
+        isInline
+        items={[
+          quote.modelKey,
+          quote.isByok ? 'BYOK' : null,
+          <>
+            {quote.settings.width}×{quote.settings.height}
+          </>,
+          quote.outputRequests
+            .map(
+              (output) =>
+                `${output.format}${output.frame === undefined ? '' : ` @${output.frame}`}`,
+            )
+            .join(', '),
+        ]}
+      />
       <dl className="grid grid-cols-2 gap-2">
         <dt>{t('authoring')}</dt>
         <dd>{quote.authoringCredits}</dd>

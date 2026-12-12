@@ -84,7 +84,9 @@ export default function DoneWithYouScope(): React.ReactElement {
                   className="flex items-center justify-between p-4"
                   href={item.href}
                 >
-                  <Text variant="eyebrow">{item.label}</Text>
+                  <Text variant="eyebrow" color="gray-800">
+                    {item.label}
+                  </Text>
                   <Text size="sm" weight="semibold">
                     →
                   </Text>

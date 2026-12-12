@@ -11,6 +11,7 @@ import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import {
   WEBSITE_ANALYTICS_EVENTS,
@@ -88,20 +89,25 @@ function OutlierRow({
         >
           {video.title}
         </Link>
-        <Text className="text-xs text-muted-foreground">
-          {compactNumber.format(video.views)} views ·{' '}
-          {new Date(video.publishedAt).toLocaleDateString('en', {
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-          })}
-        </Text>
+        <MetaLine
+          items={[
+            <>
+              {compactNumber.format(video.views)}
+              {' views'}
+            </>,
+            new Date(video.publishedAt).toLocaleDateString('en', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            }),
+          ]}
+        />
       </div>
       <div className="grid gap-0.5 sm:text-right">
         <Text className="text-2xl font-semibold tabular-nums">
           {video.ratio}x
         </Text>
-        <Text className="text-xs uppercase tracking-label text-muted-foreground">
+        <Text variant="eyebrow" size="xs">
           {tierLabel(video)}
         </Text>
         <Text className="text-xs text-muted-foreground">

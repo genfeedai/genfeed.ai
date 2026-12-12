@@ -5,6 +5,7 @@ import { formatElapsedTime } from '@genfeedai/helpers/formatting/date/date.helpe
 import { Badge } from '@genfeedai/ui/primitives/badge';
 import { Button } from '@genfeedai/ui/primitives/button';
 import { SimpleTooltip } from '@genfeedai/ui/primitives/tooltip';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Clock3, X } from 'lucide-react';
 import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -176,10 +177,15 @@ function HistorySidebar({
               <p className="text-2xs text-foreground truncate">
                 {item.prompt?.substring(0, 60) || 'No prompt'}
               </p>
-              <p className="text-2xs text-muted-foreground mt-0.5">
-                {formatElapsedTime(item.timestamp, 'ago')}
-                {item.model ? ` · ${item.model}` : ''}
-              </p>
+              <MetaLine
+                as="p"
+                className="mt-0.5"
+                size="2xs"
+                items={[
+                  formatElapsedTime(item.timestamp, 'ago'),
+                  item.model ? item.model : null,
+                ]}
+              />
             </div>
           </div>
         ))}

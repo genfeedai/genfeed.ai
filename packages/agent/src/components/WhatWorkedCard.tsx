@@ -24,6 +24,7 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import { LightboxThumbnail } from '@ui/layouts/lightbox/LightboxMedia';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ExternalLink, Film, Image as ImageIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type ReactElement, useMemo, useState } from 'react';
@@ -139,15 +140,14 @@ function ItemRow({
         <p className="truncate text-sm font-medium text-foreground">
           {item.title}
         </p>
-        <p className="text-xs text-muted-foreground">
-          {[
+        <MetaLine
+          as="p"
+          items={[
             translate(item.source === 'own' ? 'ownPost' : 'outlierPost'),
             platform,
             posted ? translate('posted', { date: posted }) : undefined,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
+          ]}
+        />
         <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
           {stats.map(([label, value]) => (
             <div className="flex items-baseline gap-1.5" key={label}>

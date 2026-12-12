@@ -13,9 +13,11 @@ import {
   DialogFooter,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { Form } from '@ui/primitives/form';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import Spinner from '@ui/primitives/spinner';
+import { MetaLine } from '@ui/typography/meta-line';
 import { WEBSITE_ANALYTICS_EVENTS } from '@website-src/analytics/analytics-events';
 import { countLabel, fillCopy } from '@website-src/i18n/copy/christmas';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
@@ -427,16 +429,22 @@ export function ChristmasFlowProvider({
                   onClick={() => setStep('checkout')}
                   size={ButtonSize.PUBLIC}
                 >
-                  {copy.looksStep.continue}
-                  {selected.length > 0 ? ` · ${price}` : ''}
+                  <MetaLine
+                    isInline
+                    items={[
+                      copy.looksStep.continue,
+                      selected.length > 0 ? price : null,
+                    ]}
+                  />
                 </Button>
               </DialogFooter>
             </>
           ) : null}
 
           {step === 'checkout' ? (
-            <form
+            <Form
               className="flex min-h-0 flex-1 flex-col"
+              spacing="none"
               noValidate
               onSubmit={(event) => void handlePay(event)}
             >
@@ -498,7 +506,7 @@ export function ChristmasFlowProvider({
                   )}
                 </Button>
               </DialogFooter>
-            </form>
+            </Form>
           ) : null}
         </DialogContent>
       </Dialog>

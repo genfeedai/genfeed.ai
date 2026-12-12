@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
+import { Text } from '@ui/typography/text';
 import type { ChangeEvent, ReactElement } from 'react';
 
 type WorkflowExecuteCardInputsFormProps = {
@@ -36,12 +37,11 @@ export function WorkflowExecuteCardInputsForm({
         const fieldId = `workflow-input-${key}`;
         return (
           <div key={key} className="flex flex-col gap-1.5">
-            <Label
-              className="text-2xs uppercase tracking-label text-muted-foreground"
-              htmlFor={fieldId}
-            >
-              {label}
-              {field.required ? ' *' : ''}
+            <Label htmlFor={fieldId}>
+              <Text variant="eyebrow">
+                {label}
+                {field.required ? ' *' : ''}
+              </Text>
             </Label>
             {field.description && (
               <p className="mb-1 text-xs text-muted-foreground">

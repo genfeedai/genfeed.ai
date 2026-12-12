@@ -34,6 +34,7 @@ import {
 } from '@ui/primitives/select';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
+import { MetaLine } from '@ui/typography/meta-line';
 import { getIngredientDisplayLabel } from '@utils/media/ingredient-type.util';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -257,13 +258,18 @@ export default function OrganizationIdentityDefaultsCard() {
                   value={heyGenAvatarValue(avatar.avatarRef)}
                   disabled={!avatar.avatarRef.readiness.usable}
                 >
-                  {avatar.name} ·{' '}
-                  {avatar.avatarRef.ownership === 'public'
-                    ? translate('publicPreset')
-                    : translate('personalConnection')}
-                  {avatar.avatarRef.readiness.reason
-                    ? ` · ${avatar.avatarRef.readiness.reason}`
-                    : ''}
+                  <MetaLine
+                    isInline
+                    items={[
+                      avatar.name,
+                      avatar.avatarRef.ownership === 'public'
+                        ? translate('publicPreset')
+                        : translate('personalConnection'),
+                      avatar.avatarRef.readiness.reason
+                        ? avatar.avatarRef.readiness.reason
+                        : null,
+                    ]}
+                  />
                 </SelectItem>
               ))}
               {avatars.map((avatar) => (

@@ -4,6 +4,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import NextImage from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -246,12 +247,17 @@ export default function StoryboardAnimatic({
         />
       ) : null}
       <InlineMessage size="xs" tone="muted">
-        {current
-          ? translate('shotStatus', { ordinal: current.shot.ordinal })
-          : translate('noShots')}
-        {current
-          ? ` · ${formatStoryboardTimecode(current.start)}–${formatStoryboardTimecode(current.end)}`
-          : ''}
+        <MetaLine
+          isInline
+          items={[
+            current
+              ? translate('shotStatus', { ordinal: current.shot.ordinal })
+              : translate('noShots'),
+            current
+              ? `${formatStoryboardTimecode(current.start)}–${formatStoryboardTimecode(current.end)}`
+              : null,
+          ]}
+        />
       </InlineMessage>
       <p className="whitespace-pre-wrap break-words text-sm">
         {current?.shot.dialogue || translate('noDialogue')}

@@ -2,6 +2,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
+import { Text } from '@ui/typography/text';
 import { Clipboard, Download, RefreshCw } from 'lucide-react';
 import type { ReactElement } from 'react';
 
@@ -37,9 +38,9 @@ export function AgentGeneratedTextCard({
     >
       {(title || hasActions) && (
         <div className="flex items-center justify-between gap-2 border-b border-foreground/10 px-3 py-2">
-          <p className="truncate text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow" className="truncate">
             {title || 'Generated Content'}
-          </p>
+          </Text>
           {hasActions && (
             <div
               className={cn(

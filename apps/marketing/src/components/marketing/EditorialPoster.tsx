@@ -44,7 +44,7 @@ export default function EditorialPoster({
       <div className="relative flex min-h-[420px] flex-col justify-between gap-10">
         <div className="space-y-5">
           {eyebrow ? (
-            <Text as="div" variant="eyebrow">
+            <Text as="div" variant="eyebrow" color="gray-800">
               {eyebrow}
             </Text>
           ) : null}
@@ -79,7 +79,7 @@ export default function EditorialPoster({
             <div className="grid gap-3 border-t border-border pt-5 sm:grid-cols-2">
               {items.map((item) => (
                 <div key={item.label} className="space-y-1">
-                  <Text as="p" variant="eyebrow">
+                  <Text as="p" variant="eyebrow" color="gray-800">
                     {item.label}
                   </Text>
                   <Text
@@ -100,6 +100,7 @@ export default function EditorialPoster({
               as="div"
               className="flex items-center justify-between gap-3 border-t border-border pt-4"
               variant="eyebrow"
+              color="gray-800"
             >
               {footer}
             </Text>

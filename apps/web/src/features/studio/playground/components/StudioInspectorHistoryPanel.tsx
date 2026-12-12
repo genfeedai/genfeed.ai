@@ -2,6 +2,7 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import IngredientVersionHistory from '@/components/ingredients/inspector/IngredientVersionHistory';
@@ -36,9 +37,9 @@ export default function StudioInspectorHistoryPanel({
         <div className="flex flex-col gap-3">
           {siblingJobs.length > 0 ? (
             <div className="flex flex-col gap-1.5">
-              <p className="text-2xs uppercase tracking-label text-muted-foreground">
+              <Text as="p" variant="eyebrow">
                 {translate('inspector.runSiblings')}
-              </p>
+              </Text>
               <ul className="flex flex-col gap-1">
                 {siblingJobs.map((sibling) => (
                   <li key={sibling.id}>
@@ -60,9 +61,9 @@ export default function StudioInspectorHistoryPanel({
             </p>
           ) : childAssets.length > 0 ? (
             <div className="flex flex-col gap-1.5">
-              <p className="text-2xs uppercase tracking-label text-muted-foreground">
+              <Text as="p" variant="eyebrow">
                 {translate('inspector.childAssets')}
-              </p>
+              </Text>
               <ul className="flex flex-col gap-1">
                 {childAssets.map((child) => (
                   <li

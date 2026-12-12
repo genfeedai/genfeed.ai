@@ -1,6 +1,8 @@
 'use client';
 
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import type {
   BrandVideoKitValue,
   BrandVideoRevisionDiffProps,
@@ -46,11 +48,15 @@ export default function BrandVideoRevisionDiff({
   const changes = diffVideoKit(approved, draft, finishingBaseline);
   if (changes.length === 0) return null;
 
-  function format(value: BrandVideoKitValue): string {
+  function format(value: BrandVideoKitValue): ReactNode {
     if (value === null) return t('diff.empty');
     if (typeof value === 'boolean') return t(value ? 'diff.on' : 'diff.off');
     if (Array.isArray(value))
-      return value.length ? value.join(' · ') : t('diff.empty');
+      return value.length ? (
+        <MetaLine isInline items={value} />
+      ) : (
+        t('diff.empty')
+      );
     if (typeof value === 'string' && OPTION_VALUES.has(value))
       return t(`options.${value}`);
     return String(value);

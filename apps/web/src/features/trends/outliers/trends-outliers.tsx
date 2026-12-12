@@ -26,6 +26,7 @@ import Container from '@ui/layout/container/Container';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
+import { MetaLine } from '@ui/typography/meta-line';
 import { TrendingUp } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -296,11 +297,11 @@ export default function TrendsOutliers({
                 {post.captionExcerpt ||
                   translate('videoBy', { handle: post.creator.handle })}
               </div>
-              <div className="truncate text-xs text-muted-foreground">
-                {[`@${post.creator.handle}`, post.format]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </div>
+              <MetaLine
+                as="div"
+                isTruncated
+                items={[`@${post.creator.handle}`, post.format]}
+              />
             </div>
           </div>
         ),

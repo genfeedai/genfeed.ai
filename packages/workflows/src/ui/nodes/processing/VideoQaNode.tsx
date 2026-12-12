@@ -19,6 +19,7 @@ import { Input } from '@genfeedai/ui/primitives/input';
 import { Label } from '@genfeedai/ui/primitives/label';
 import Spinner from '@genfeedai/ui/primitives/spinner';
 import Card from '@ui/card/Card';
+import { MetaLine } from '@ui/typography/meta-line';
 import type { NodeProps } from '@xyflow/react';
 import { ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
@@ -152,14 +153,18 @@ function VideoQaNodeComponent(props: NodeProps) {
                   value: formatMetricSeconds(report.durationSeconds),
                 })}
               </div>
-              <div>
-                {report.width && report.height
-                  ? `${report.width}×${report.height}`
-                  : translate('resolutionFallback')}
-                {report.frameRate !== null
-                  ? ` · ${report.frameRate.toFixed(2)} fps`
-                  : ''}
-              </div>
+              <MetaLine
+                as="div"
+                isInline
+                items={[
+                  report.width && report.height
+                    ? `${report.width}×${report.height}`
+                    : translate('resolutionFallback'),
+                  report.frameRate !== null
+                    ? `${report.frameRate.toFixed(2)} fps`
+                    : null,
+                ]}
+              />
               <div>
                 {report.loudnessLufs !== null
                   ? translate('loudness', {

@@ -12,6 +12,7 @@ import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { useCampaignActivations } from '@/features/campaigns/hooks/use-campaign-activations';
@@ -113,14 +114,21 @@ export default function CampaignDetailAds({
           <ul className="grid gap-3 text-sm">
             {activations.map((activation) => (
               <li key={activation.id} className="flex items-center gap-2">
-                <PlatformBadge
-                  platform={activation.platform}
-                  size={ComponentSize.SM}
+                <MetaLine
+                  isInline
+                  items={[
+                    <>
+                      <PlatformBadge
+                        platform={activation.platform}
+                        size={ComponentSize.SM}
+                      />
+                      {activation.status}
+                    </>,
+                    activation.externalCampaignId
+                      ? activation.externalCampaignId
+                      : null,
+                  ]}
                 />
-                {activation.status}
-                {activation.externalCampaignId
-                  ? ` · ${activation.externalCampaignId}`
-                  : ''}
               </li>
             ))}
           </ul>

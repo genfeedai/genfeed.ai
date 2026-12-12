@@ -88,7 +88,7 @@ export default function CommunityFeaturedHero({
         )}
       </div>
       <div className="space-y-4">
-        <Text as="p" size="sm" variant="eyebrow">
+        <Text as="p" size="sm" variant="eyebrow" color="gray-800">
           Featured {kind}
         </Text>
         <Heading

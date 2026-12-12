@@ -9,6 +9,7 @@ import {
   PopoverContent,
 } from '@genfeedai/ui/primitives/popover';
 import FormSearchbar from '@genfeedai/ui/primitives/searchbar';
+import { Text } from '@ui/typography/text';
 import { useReactFlow } from '@xyflow/react';
 import { Plus } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -274,9 +275,9 @@ function ConnectionDropMenuComponent() {
               if (!nodes || nodes.length === 0) return null;
               return (
                 <div key={category} className="mb-1">
-                  <div className="text-2xs font-semibold text-muted-foreground uppercase tracking-label px-2 py-1">
+                  <Text as="div" variant="eyebrow" className="px-2 py-1">
                     {CATEGORY_LABELS[category as ExtendedNodeCategory]}
-                  </div>
+                  </Text>
                   {nodes.map((node) => {
                     const currentIndex = flatIndex++;
                     return (

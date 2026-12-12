@@ -1,4 +1,5 @@
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { Text } from '@ui/typography/text';
 import type { ReactElement } from 'react';
 import { AutoFillToggle } from '~components/settings/AutoFillToggle';
 import { BrandSelector } from '~components/settings/BrandSelector';
@@ -21,29 +22,29 @@ export function SettingsPanel(): ReactElement {
 
       <div className="space-y-4 p-4">
         <section>
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="h3" variant="eyebrow" size="xs" className="mb-2">
             Account and workspace
-          </h3>
+          </Text>
           <OrganizationSelector />
         </section>
         <section>
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="h3" variant="eyebrow" size="xs" className="mb-2">
             Active Brand
-          </h3>
+          </Text>
           <BrandSelector />
         </section>
 
         <section>
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="h3" variant="eyebrow" size="xs" className="mb-2">
             Connected Accounts
-          </h3>
+          </Text>
           <ConnectedAccounts />
         </section>
 
         <section>
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="h3" variant="eyebrow" size="xs" className="mb-2">
             Preferences
-          </h3>
+          </Text>
           {isPreferencesLoaded ? (
             <div className="space-y-3">
               <ThemeSelector />

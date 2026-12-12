@@ -21,6 +21,7 @@ import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { MetaLine } from '@ui/typography/meta-line';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -316,19 +317,25 @@ export default function AnalyticsPostsList() {
       ) : null}
       {trackingResult ? (
         <InlineMessage tone="muted">
-          {!trackingResult.created
-            ? translateTrack('alreadyImported')
-            : translateTrack('imported')}
-          {' · '}
-          {translateTrack(
-            trackingResult.analyticsAvailability === 'eligible'
-              ? 'tracking'
-              : trackingResult.analyticsAvailability === 'api-access-required'
-                ? 'linkedInNotice'
-                : trackingResult.analyticsAvailability === 'missing-credential'
-                  ? 'connectAccount'
-                  : 'unavailable',
-          )}
+          <MetaLine
+            isInline
+            items={[
+              !trackingResult.created
+                ? translateTrack('alreadyImported')
+                : translateTrack('imported'),
+              translateTrack(
+                trackingResult.analyticsAvailability === 'eligible'
+                  ? 'tracking'
+                  : trackingResult.analyticsAvailability ===
+                      'api-access-required'
+                    ? 'linkedInNotice'
+                    : trackingResult.analyticsAvailability ===
+                        'missing-credential'
+                      ? 'connectAccount'
+                      : 'unavailable',
+              ),
+            ]}
+          />
         </InlineMessage>
       ) : null}
       {isWinnersView ? (

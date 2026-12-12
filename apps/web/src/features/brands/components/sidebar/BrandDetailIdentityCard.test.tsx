@@ -452,11 +452,11 @@ describe('BrandDetailIdentityCard.tsx', () => {
     render(<BrandDetailIdentityCard {...props} />);
     expect(
       screen.getByRole('button', {
-        name: 'Processing · Personal HeyGen · Processing',
+        name: 'Processing Personal HeyGen Processing',
       }),
     ).toBeDisabled();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Founder · Personal HeyGen' }),
+      screen.getByRole('button', { name: 'Founder Personal HeyGen' }),
     );
     fireEvent.click(screen.getByTestId('save-brand-identity'));
     await waitFor(() =>

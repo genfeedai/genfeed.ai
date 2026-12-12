@@ -13,6 +13,7 @@ import TableDateCell from '@ui/display/table/TableDateCell';
 import { Badge } from '@ui/primitives/badge';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ExternalLink, FileText } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -58,10 +59,8 @@ function getPostTitle(post: IPost, untitled: string): string {
 }
 
 /** Who owns the post, so an operator can tell accounts apart at a glance. */
-function getPostOwner(post: IPost): string {
-  return [post.organization?.label, post.brand?.label, post.user?.email]
-    .filter(Boolean)
-    .join(' · ');
+function getPostOwner(post: IPost): (string | undefined)[] {
+  return [post.organization?.label, post.brand?.label, post.user?.email];
 }
 
 /**
@@ -115,7 +114,7 @@ export default function AdminPostsTable({
         ),
         subtext: (post: IPost) => (
           <span className="line-clamp-1 font-mono text-xs">
-            {getPostOwner(post)}
+            <MetaLine isInline items={getPostOwner(post)} />
           </span>
         ),
       },

@@ -29,6 +29,7 @@ import {
   GridFrameRow,
 } from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
 import FaqGrid from '@web-components/content/FaqGrid';
@@ -253,15 +254,14 @@ export default function DevelopersContent(): React.ReactElement {
                   <Text as="p" size="sm" color="muted">
                     {group.description}
                   </Text>
-                  <Text as="p" className="mt-auto" size="xs" color="muted">
-                    <code>{group.mcp}</code>
-                    {group.cli ? (
-                      <>
-                        {' · '}
-                        <code>{group.cli}</code>
-                      </>
-                    ) : null}
-                  </Text>
+                  <MetaLine
+                    as="p"
+                    className="mt-auto"
+                    items={[
+                      <code key="mcp">{group.mcp}</code>,
+                      group.cli ? <code key="cli">{group.cli}</code> : null,
+                    ]}
+                  />
                   <a
                     className={LINK}
                     href={group.docsHref}

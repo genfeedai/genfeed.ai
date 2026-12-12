@@ -43,6 +43,7 @@ import {
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import DateText from '@ui/time/DateText';
+import { Text } from '@ui/typography/text';
 import { ArrowRight, Check, RefreshCw, TriangleAlert } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -547,9 +548,9 @@ function UpcomingScheduleBlock({
       data-testid="operational-home-upcoming"
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+        <Text as="p" variant="eyebrow">
           {translate('home.schedule.title')}
-        </p>
+        </Text>
         <Button asChild size={ButtonSize.SM} variant={ButtonVariant.GHOST}>
           <Link href={calendarHref}>
             {translate('home.schedule.open')}

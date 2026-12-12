@@ -60,7 +60,7 @@ describe('session work context', () => {
       />,
     );
     const link = await screen.findByRole('link', {
-      name: 'Interview source · Video · 42s',
+      name: 'Interview source Video 42s',
     });
     expect(link).toHaveAttribute(
       'href',

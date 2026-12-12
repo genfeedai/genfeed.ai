@@ -22,6 +22,7 @@ import Field from '@ui/primitives/field';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
+import { MetaLine } from '@ui/typography/meta-line';
 import { RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -317,8 +318,17 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
             <ul>
               {quote.items.map((line) => (
                 <li key={line.key}>
-                  {line.format} · {line.model} · {line.credits} {t('credits')}{' '}
-                  {line.billingMode === 'byok' ? t('byok') : ''}
+                  <MetaLine
+                    isInline
+                    items={[
+                      line.format,
+                      line.model,
+                      <>
+                        {line.credits} {t('credits')}{' '}
+                        {line.billingMode === 'byok' ? t('byok') : ''}
+                      </>,
+                    ]}
+                  />
                 </li>
               ))}
             </ul>

@@ -88,6 +88,7 @@ import { Progress } from '@ui/primitives/progress';
 import { Skeleton } from '@ui/primitives/skeleton';
 import Spinner from '@ui/primitives/spinner';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { BookOpen, ExternalLink, Maximize2, Music } from 'lucide-react';
 import Image from 'next/image';
@@ -286,11 +287,11 @@ function BrandList({
                   {item.title}
                 </Text>
                 {(handle || item.description) && (
-                  <Text as="p" size="xs" color="muted" className="truncate">
-                    {[handle && `@${handle}`, item.description]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </Text>
+                  <MetaLine
+                    as="p"
+                    isTruncated
+                    items={[handle && `@${handle}`, item.description]}
+                  />
                 )}
               </div>
               {item.status && item.status.toLowerCase() !== 'active' ? (

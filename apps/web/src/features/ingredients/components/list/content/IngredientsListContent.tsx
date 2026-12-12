@@ -49,6 +49,7 @@ import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { Text } from '@ui/typography/text';
 import {
   Eye,
   Film,
@@ -840,9 +841,9 @@ export default function IngredientsListContent({
 
           {viewMode === 'grid' && nonVisualIngredients.length > 0 ? (
             <section className="flex flex-col gap-2">
-              <h3 className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+              <Text as="h3" variant="eyebrow">
                 {translate('otherAssets')}
-              </h3>
+              </Text>
               <AppTable
                 density="compact"
                 enableDragScroll

@@ -25,6 +25,7 @@ import Card from '@ui/card/Card';
 import SaveAsCharacter from '@ui/characters/SaveAsCharacter';
 import { Button } from '@ui/primitives/button';
 import { Toggle } from '@ui/primitives/toggle';
+import { Text } from '@ui/typography/text';
 import {
   Check,
   ExternalLink,
@@ -135,9 +136,7 @@ export function GenerationActionCanvas({
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <LayoutGrid className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
-            {translate('title')}
-          </span>
+          <Text variant="eyebrow">{translate('title')}</Text>
           <span className="text-2xs text-muted-foreground/70">
             {translate('assetCount', { count: assets.length })}
           </span>

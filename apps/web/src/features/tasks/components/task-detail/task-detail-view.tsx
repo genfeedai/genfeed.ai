@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { Text } from '@ui/typography/text';
 import { CheckCheck, ChevronDown, MessageSquarePlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useMemo } from 'react';
@@ -30,9 +31,9 @@ import TaskSubTasks from './task-sub-tasks';
 function Section({ children, title }: { children: ReactNode; title: string }) {
   return (
     <section className="space-y-2">
-      <h3 className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+      <Text as="h3" variant="eyebrow" size="xs">
         {title}
-      </h3>
+      </Text>
       {children}
     </section>
   );

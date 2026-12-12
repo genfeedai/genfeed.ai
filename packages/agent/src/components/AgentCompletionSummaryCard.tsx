@@ -21,6 +21,8 @@ import { keyListItems } from '@genfeedai/helpers/ui/list/key-list-items';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import {
   CircleCheck,
   Clipboard,
@@ -62,10 +64,10 @@ function renderOutputPreview(
         padding={CardPadding.SM}
         variant={CardVariant.INSET}
       >
-        <div className="flex items-center gap-2 text-2xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text as="div" variant="eyebrow" className="flex items-center gap-2">
           <Sparkles className="size-3.5" />
           {variant.title ?? 'Text'}
-        </div>
+        </Text>
         <p className="line-clamp-6 whitespace-pre-wrap text-sm leading-5 text-foreground/90">
           {variant.textContent}
         </p>
@@ -170,16 +172,19 @@ export function AgentCompletionSummaryCard({
     <div className="flex min-w-0 items-center gap-2">
       <CircleCheck className="size-3.5 shrink-0 text-success" />
       <div className="min-w-0 flex-1 basis-32">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="text-sm font-medium text-foreground/90">
-            {action.title || 'Done'}
-          </span>
-          {!isExpanded && oneLiner ? (
-            <span className="min-w-0 truncate text-xs text-muted-foreground">
-              · {oneLiner}
-            </span>
-          ) : null}
-        </div>
+        <MetaLine
+          as="div"
+          isTruncated
+          items={[
+            <span
+              className="text-sm font-medium text-foreground/90"
+              key="title"
+            >
+              {action.title || 'Done'}
+            </span>,
+            !isExpanded && oneLiner ? oneLiner : null,
+          ]}
+        />
       </div>
 
       {action.primaryCta ? (

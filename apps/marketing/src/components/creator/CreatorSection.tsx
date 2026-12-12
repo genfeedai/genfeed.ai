@@ -1,6 +1,7 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import type { CreatorSectionProps } from '@props/content/creator.props';
 import { buttonVariants } from '@ui/primitives/button.variants';
+import { Text } from '@ui/typography/text';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 
@@ -23,9 +24,9 @@ export default function CreatorSection({
 
   return (
     <section className="space-y-3">
-      <h2 className="px-1 text-xs font-medium uppercase tracking-label text-foreground/50">
+      <Text as="h2" variant="eyebrow" size="xs" className="px-1">
         {title}
-      </h2>
+      </Text>
       {children}
       {href ? (
         <Link

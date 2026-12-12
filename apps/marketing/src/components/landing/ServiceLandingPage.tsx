@@ -210,6 +210,7 @@ export default function ServiceLandingPage({
                     as="p"
                     className="mb-4 flex items-center gap-2"
                     variant="eyebrow"
+                    color="gray-800"
                   >
                     <CalendarRange className="size-4" />
                     {config.fitLabel}

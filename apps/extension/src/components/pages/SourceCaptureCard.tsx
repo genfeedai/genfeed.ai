@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import { MetaLine } from '@ui/typography/meta-line';
 import type { ReactElement } from 'react';
 import type {
   ImportedSourceKind,
@@ -42,9 +43,7 @@ export function SourceCaptureCard({
     >
       <div className="space-y-1">
         <p className="text-sm font-medium">{preview.title}</p>
-        <p className="text-xs text-muted-foreground">
-          {[preview.host, preview.authorLabel].filter(Boolean).join(' · ')}
-        </p>
+        <MetaLine as="p" items={[preview.host, preview.authorLabel]} />
         <p className="text-xs text-muted-foreground">
           {SOURCE_BASIS_LABELS[preview.basis]}
         </p>

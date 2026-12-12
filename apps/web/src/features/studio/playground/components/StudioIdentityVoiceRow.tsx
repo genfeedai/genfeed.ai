@@ -9,6 +9,7 @@ import { Progress } from '@ui/primitives/progress';
 import Spinner from '@ui/primitives/spinner';
 import { Toggle } from '@ui/primitives/toggle';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Check, Pause, Play } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
@@ -73,8 +74,10 @@ export default function StudioIdentityVoiceRow({
         <SimpleTooltip label={name}>
           <p className="truncate text-sm font-medium">{name}</p>
         </SimpleTooltip>
-        <p className="truncate text-xs text-muted-foreground">
-          {[
+        <MetaLine
+          as="p"
+          isTruncated
+          items={[
             gender
               ? translate(
                   gender === 'male'
@@ -83,10 +86,8 @@ export default function StudioIdentityVoiceRow({
                 )
               : null,
             source,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
+          ]}
+        />
       </div>
       <div className="hidden min-w-0 items-center gap-2 sm:flex">
         {previewUrl ? (

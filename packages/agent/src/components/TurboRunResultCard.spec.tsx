@@ -4,6 +4,7 @@ import type { AgentApiService } from '@genfeedai/agent/services/agent-api.servic
 import { TurboRunItemStatus, TurboRunStatus } from '@genfeedai/contracts';
 import type { ITurboRunSummary } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
@@ -44,7 +45,9 @@ describe('TurboRunResultCard', () => {
     expect(screen.getByText('Turbo run started')).toBeInTheDocument();
     expect(
       screen.getByText(
-        '20 requested · 12 ready · 1 failed · 5 credits · Instagram · X · LinkedIn',
+        metaLineText(
+          '20 requested · 12 ready · 1 failed · 5 credits · Instagram · X · LinkedIn',
+        ),
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Creating posts');
@@ -172,7 +175,7 @@ describe('TurboRunResultCard', () => {
     );
 
     expect(
-      screen.getByText('20 requested · 0 ready · 20 failed · X'),
+      screen.getByText(metaLineText('20 requested · 0 ready · 20 failed · X')),
     ).toBeInTheDocument();
     expect(screen.getByTestId('turbo-run-result').className).toMatch(
       /border-destructive/,

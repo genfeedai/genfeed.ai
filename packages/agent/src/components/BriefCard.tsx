@@ -11,6 +11,8 @@ import {
 } from '@genfeedai/contracts/constants';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
 
@@ -58,11 +60,11 @@ export function BriefCard({
       data-testid="brief-card"
     >
       <div className="space-y-1 px-3 py-2.5">
-        <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text as="p" variant="eyebrow">
           {translate('title')}
-        </p>
+        </Text>
         <h3 className="text-sm font-medium text-foreground">{action.hook}</h3>
-        <p className="text-xs text-muted-foreground">{meta.join(' · ')}</p>
+        <MetaLine as="p" items={meta} />
       </div>
 
       <section
@@ -83,17 +85,20 @@ export function BriefCard({
               <span className="w-4 shrink-0 tabular-nums text-muted-foreground">
                 {index + 1}
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="font-medium text-foreground">
-                  {scene.title}
-                </span>
-                {scene.description ? (
-                  <span className="text-muted-foreground">
-                    {' · '}
-                    {scene.description}
-                  </span>
-                ) : null}
-              </span>
+              <MetaLine
+                isInline
+                className="min-w-0 flex-1"
+                items={[
+                  <span className="font-medium text-foreground" key="title">
+                    {scene.title}
+                  </span>,
+                  scene.description ? (
+                    <span className="text-muted-foreground" key="description">
+                      {scene.description}
+                    </span>
+                  ) : null,
+                ]}
+              />
               {scene.startSeconds !== undefined &&
               scene.endSeconds !== undefined ? (
                 <span
@@ -122,13 +127,19 @@ export function BriefCard({
               {translate('reference')}
             </dt>
             <dd className="min-w-0 text-foreground">
-              {action.reference.title ?? action.reference.id}
-              <span className="text-muted-foreground">
-                {' · '}
-                {translate(
-                  action.reference.source === 'own' ? 'ownPost' : 'outlierPost',
-                )}
-              </span>
+              <MetaLine
+                isInline
+                items={[
+                  action.reference.title ?? action.reference.id,
+                  <span className="text-muted-foreground" key="source">
+                    {translate(
+                      action.reference.source === 'own'
+                        ? 'ownPost'
+                        : 'outlierPost',
+                    )}
+                  </span>,
+                ]}
+              />
             </dd>
           </div>
         ) : null}

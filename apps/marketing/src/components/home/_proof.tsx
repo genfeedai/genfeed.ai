@@ -30,7 +30,7 @@ export function HomeProofView({
     >
       <div className="container mx-auto px-6">
         <div className="flex max-w-3xl flex-col gap-5" data-reveal="up">
-          <Text as="p" variant="eyebrow">
+          <Text as="p" variant="eyebrow" color="gray-800">
             Published with Genfeed
           </Text>
           <Heading as="h2" id="home-proof-heading" size="section">

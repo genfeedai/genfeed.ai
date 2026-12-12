@@ -22,6 +22,7 @@ import {
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
 import { Pre } from '@ui/primitives/pre';
+import { Text } from '@ui/typography/text';
 import { Check, Circle, Copy, ExternalLink } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -345,19 +346,19 @@ export default function ActivityDetailPanel({
 
         <Collapsible>
           <CollapsibleTrigger
-            className="py-0 text-2xs uppercase tracking-label text-muted-foreground hover:no-underline"
+            className="py-0 hover:no-underline"
             data-testid="activity-technical-toggle"
           >
-            {translate('detailTechnical')}
+            <Text variant="eyebrow">{translate('detailTechnical')}</Text>
           </CollapsibleTrigger>
           <CollapsibleContent className="mt-3 flex flex-col gap-4">
             <FactList facts={technicalFacts} />
             {fields.raw ? (
               <section className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-2xs uppercase tracking-label text-muted-foreground">
+                  <Text as="h3" variant="eyebrow">
                     {translate('detailValue')}
-                  </h3>
+                  </Text>
                   <Button
                     icon={<Copy className="size-3.5" />}
                     onClick={() =>

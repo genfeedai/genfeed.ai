@@ -14,6 +14,7 @@ import { BrandedGenerationReceiptsService } from '@services/ai/branded-generatio
 import Container from '@ui/layout/container/Container';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -265,7 +266,13 @@ function ReceiptHistory(
                     `/settings/agent/receipts?receiptId=${encodeURIComponent(receiptId)}&revision=${item.revision}`,
                   )}
                 >
-                  {t('revision', { revision: item.revision })} · {item.state}
+                  <MetaLine
+                    isInline
+                    items={[
+                      t('revision', { revision: item.revision }),
+                      item.state,
+                    ]}
+                  />
                 </Link>
               </li>
             ))}

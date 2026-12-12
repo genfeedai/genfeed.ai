@@ -49,6 +49,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import { MetaLine } from '@ui/typography/meta-line';
 import { getIngredientDisplayLabel } from '@utils/media/ingredient-type.util';
 import { Library, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -1007,10 +1008,13 @@ export default function RemixBriefInspector(): ReactElement {
                           <p className="truncate text-sm text-foreground">
                             {reference.assetId}
                           </p>
-                          <p className="text-xs text-muted-foreground">
-                            {formatSnakeCaseLabel(reference.role)} ·{' '}
-                            {formatSnakeCaseLabel(reference.source)}
-                          </p>
+                          <MetaLine
+                            as="p"
+                            items={[
+                              formatSnakeCaseLabel(reference.role),
+                              formatSnakeCaseLabel(reference.source),
+                            ]}
+                          />
                         </div>
                         {reference.source === 'explicit' ? (
                           <Button
