@@ -1,0 +1,92 @@
+import { eventEmailLocale } from '@api/events/event-email.copy';
+import type { FilmOrder } from '@api/events/event-film-media.service';
+import { CHRISTMAS_FILM, filmTier } from '@genfeedai/contracts/constants';
+import * as presets from '@genfeedai/contracts/constants/preset-catalog.generated';
+import { readRecord } from '@genfeedai/utils/data/extract.util';
+import { z } from 'zod';
+
+const presetSchema = z.object({
+  key: z.string(),
+  prompt: z.string(),
+  values: z.record(z.string(), z.unknown()),
+});
+function preset(key: string) {
+  const group = key.startsWith('christmas-')
+    ? presets.SEASONAL_FILM_PRESET_DATA
+    : presets.STORY_FILM_PRESET_DATA;
+  if (!Array.isArray(group)) throw new Error('Missing story catalog');
+  return presetSchema.parse(group.find((entry) => entry.key === key));
+}
+
+const NARRATORS = {
+  en: 'JBFqnCBsd6RMkjVDRZzb',
+  de: 'onwK4e9ZLuTAKqWW03F9',
+  es: 'Xb7hH8MSUJpSbSDYk0k2',
+  fr: 'Xb7hH8MSUJpSbSDYk0k2',
+};
+
+export function filmInputs(
+  { film, locale: language }: FilmOrder,
+  referenceImage?: string,
+) {
+  const locale = eventEmailLocale(language);
+  const seasonal = preset(`christmas-film-${film.filmType}`);
+  const narrator = preset(`story-film-narrator-${locale}`);
+  const style = preset(String(seasonal.values.styleKey));
+  const title = z.string().parse(readRecord(seasonal.values.title)[locale]);
+  const questions = z
+    .array(z.object({ key: z.string() }))
+    .parse(preset(String(seasonal.values.questionsKey)).values.questions);
+  const data = readRecord(film.answers);
+  const answers = z.array(z.string()).parse(data.answers);
+  const storyAnswers = Object.fromEntries(
+    questions.flatMap((q, i) =>
+      [
+        'letter',
+        'groupPhoto',
+        'portraits',
+        'descriptions',
+        'photoMode',
+      ].includes(q.key)
+        ? []
+        : [[q.key, answers[i] ?? '']],
+    ),
+  );
+  const names = film.names.join(' & ');
+  const cast = JSON.stringify({
+    names: film.names,
+    descriptions: data.descriptions,
+    people: storyAnswers.people,
+    extraPeople: storyAnswers.extraPeople,
+    pets: storyAnswers.pets,
+  });
+  return {
+    brandId: 'event',
+    locale,
+    names,
+    filmType: film.filmType,
+    title: title.replace('{{names}}', () => names),
+    sceneCount: CHRISTMAS_FILM.tiers[filmTier(film.tier)].scenes,
+    answersJson: JSON.stringify({
+      ...storyAnswers,
+      names: film.names,
+      recipient: film.recipient,
+    }),
+    sceneTemplate: preset(String(seasonal.values.scenesKey)).prompt,
+    occasion: seasonal.prompt,
+    imagePrompt: seasonal.prompt,
+    art: {
+      brandId: 'event',
+      style: style.prompt,
+      characters: cast,
+      ...(referenceImage ? { referenceImage } : {}),
+    },
+    voice: {
+      brandId: 'event',
+      voiceId: NARRATORS[locale],
+      language: locale,
+      speed: narrator.values.speed,
+      settings: narrator.values.settings,
+    },
+  };
+}

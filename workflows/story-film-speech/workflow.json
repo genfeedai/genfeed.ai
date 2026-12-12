@@ -1,0 +1,144 @@
+{
+  "key": "story-film-speech",
+  "label": "Story Film Speech",
+  "category": "generation",
+  "description": "Read a story, approved line or letter and return the recording with its measured duration.",
+  "icon": "mic",
+  "inputVariables": [
+    {
+      "key": "item",
+      "label": "Narration, line or letter",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "context",
+      "label": "Voice settings with brandId, voiceId, language, settings and speed",
+      "type": "json",
+      "required": true
+    }
+  ],
+  "nodes": [
+    {
+      "id": "item",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Narration, line or letter",
+        "config": {
+          "inputName": "item",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "context",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 160
+      },
+      "data": {
+        "label": "Voice settings with brandId, voiceId, language, settings and speed",
+        "config": {
+          "inputName": "context",
+          "inputType": "json",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "read",
+      "type": "genfeedAction",
+      "position": {
+        "x": 350,
+        "y": 80
+      },
+      "data": {
+        "label": "Read the text",
+        "config": {
+          "actionId": "textToSpeech",
+          "parameters": {
+            "model": "elevenlabs/eleven_multilingual_v2"
+          }
+        }
+      }
+    },
+    {
+      "id": "output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 700,
+        "y": 80
+      },
+      "data": {
+        "label": "Collect audioUrl and duration",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {}
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "item-read-text",
+      "source": "item",
+      "target": "read",
+      "targetHandle": "text"
+    },
+    {
+      "id": "context-brandId-read-brandId",
+      "source": "context",
+      "sourceHandle": "brandId",
+      "target": "read",
+      "targetHandle": "brandId"
+    },
+    {
+      "id": "context-voiceId-read-voiceId",
+      "source": "context",
+      "sourceHandle": "voiceId",
+      "target": "read",
+      "targetHandle": "voiceId"
+    },
+    {
+      "id": "context-language-read-language",
+      "source": "context",
+      "sourceHandle": "language",
+      "target": "read",
+      "targetHandle": "language"
+    },
+    {
+      "id": "context-speed-read-speed",
+      "source": "context",
+      "sourceHandle": "speed",
+      "target": "read",
+      "targetHandle": "speed"
+    },
+    {
+      "id": "context-settings-read-settings",
+      "source": "context",
+      "sourceHandle": "settings",
+      "target": "read",
+      "targetHandle": "settings"
+    },
+    {
+      "id": "read-audioUrl-output-audioUrl",
+      "source": "read",
+      "sourceHandle": "audioUrl",
+      "target": "output",
+      "targetHandle": "audioUrl"
+    },
+    {
+      "id": "read-duration-output-duration",
+      "source": "read",
+      "sourceHandle": "duration",
+      "target": "output",
+      "targetHandle": "duration"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "key": "christmas-film-couple",
+  "label": "Christmas film · Couple",
+  "type": "video",
+  "description": "A narrated Christmas story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/christmas-film-couple.webp",
+  "prompt": "Follow a paper star through a Christmas evening. Let its folds echo how the couple met. When a point bends, their familiar gesture repairs it. End with its shadow turning on a warm wall.",
+  "values": {
+    "filmType": "couple",
+    "questionsKey": "story-film-questions-couple",
+    "scenesKey": "story-film-scenes-couple",
+    "styleKey": "story-film-style-watercolor",
+    "title": {
+      "en": "A Christmas film for {{names}}",
+      "de": "Ein Weihnachtsfilm für {{names}}",
+      "fr": "Un film de Noël pour {{names}}",
+      "es": "Una película de Navidad para {{names}}"
+    },
+    "sample": {
+      "en": "{{names}} found a star folded from paper. Each crease held a little piece of their story.",
+      "de": "{{names}} fanden einen Stern aus Papier. In jeder Falte steckte ein Stück ihrer Geschichte.",
+      "fr": "{{names}} ont trouvé une étoile en papier. Chaque pli cachait un peu de leur histoire.",
+      "es": "{{names}} encontraron una estrella de papel. Cada pliegue guardaba un trocito de su historia."
+    }
+  }
+}

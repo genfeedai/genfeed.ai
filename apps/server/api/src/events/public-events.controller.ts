@@ -1,5 +1,11 @@
 import { AddEventLooksDto } from '@api/events/dto/add-event-looks.dto';
 import { CreateEventCheckoutDto } from '@api/events/dto/create-event-checkout.dto';
+import {
+  FilmApprovalDto,
+  FilmCheckoutDto,
+  FilmPreviewDto,
+  FilmRegenerationDto,
+} from '@api/events/dto/event-film.dto';
 import { ResendEventOrderDto } from '@api/events/dto/resend-event-order.dto';
 import { UploadEventPhotoDto } from '@api/events/dto/upload-event-photo.dto';
 import {
@@ -7,6 +13,7 @@ import {
   resolveEventConfig,
 } from '@api/events/event-checkout.service';
 import { EventClaimService } from '@api/events/event-claim.service';
+import { EventFilmsService } from '@api/events/event-films.service';
 import { EventOrdersService } from '@api/events/event-orders.service';
 import { EventTurnstileService } from '@api/events/event-turnstile.service';
 import { EVENT_UPLOAD_MAX_BYTES } from '@api/events/event-upload-image.util';
@@ -43,12 +50,68 @@ const PRIVATE_NO_STORE = 'private, no-store';
 @Controller('public/events')
 export class PublicEventsController {
   constructor(
+    private readonly films: EventFilmsService,
     private readonly uploads: EventUploadsService,
     private readonly checkout: EventCheckoutService,
     private readonly orders: EventOrdersService,
     private readonly claims: EventClaimService,
     private readonly turnstile: EventTurnstileService,
   ) {}
+
+  @Post('films/preview')
+  @SkipRoles()
+  @Header('Cache-Control', PRIVATE_NO_STORE)
+  @RateLimit([
+    { limit: 5, scope: 'ip', windowMs: 3600_000 },
+    { limit: 300, scope: 'global', windowMs: 3600_000 },
+  ])
+  async filmPreview(@Body() dto: FilmPreviewDto, @Ip() ip: string) {
+    await this.turnstile.assertHuman(dto.turnstileToken, ip);
+    return this.films.preview(dto);
+  }
+
+  @Get('films/:token')
+  @Header('Cache-Control', PRIVATE_NO_STORE)
+  @Header('X-Robots-Tag', 'noindex, nofollow')
+  @RateLimit({ limit: 120, scope: 'ip', windowMs: 600_000 })
+  film(@Param('token') token: string) {
+    return this.films.view(token);
+  }
+
+  @Post('films/:token/checkout')
+  @SkipRoles()
+  @Header('Cache-Control', PRIVATE_NO_STORE)
+  @RateLimit({ limit: 15, scope: 'ip', windowMs: 600_000 })
+  filmCheckout(@Param('token') token: string, @Body() dto: FilmCheckoutDto) {
+    return this.checkout.filmCheckout(token, dto);
+  }
+
+  @Post('films/:token/approve')
+  @SkipRoles()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RateLimit({ limit: 10, scope: 'ip', windowMs: 600_000 })
+  approve(@Param('token') token: string, @Body() dto: FilmApprovalDto) {
+    return this.films.review(token, { lines: dto.lines });
+  }
+
+  @Post('films/:token/regenerate')
+  @SkipRoles()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RateLimit({ limit: 10, scope: 'ip', windowMs: 600_000 })
+  regenerateScene(
+    @Param('token') token: string,
+    @Body() dto: FilmRegenerationDto,
+  ) {
+    return this.films.review(token, { position: dto.position });
+  }
+
+  @Post('films/:token/unsubscribe')
+  @SkipRoles()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RateLimit({ limit: 10, scope: 'ip', windowMs: 600_000 })
+  unsubscribe(@Param('token') token: string) {
+    return this.films.unsubscribe(token);
+  }
 
   @Post('uploads')
   @SkipRoles()
@@ -156,6 +219,7 @@ export class PublicEventsController {
   config(@Param('slug') slug: string) {
     const config = resolveEventConfig(slug);
     return {
+      film: config.film,
       label: config.label,
       linkTtlDays: config.linkTtlDays,
       looks: config.looks,

@@ -58,6 +58,7 @@ const GROUP_EXPORTS = {
   b2b: 'B2B_PLAYBOOK_DATA',
   cinematic: 'CINEMATIC_SHORT_DATA',
   seasonal: 'SEASONAL_PRESET_DATA',
+  'story-film': 'STORY_FILM_PRESET_DATA',
   studio: 'STUDIO_SYSTEM_PRESET_DATA',
 } as const;
 type Group = keyof typeof GROUP_EXPORTS;
@@ -166,6 +167,12 @@ export function renderGenerated(
       if (typeof cover === 'string') covers[key] = cover;
       return preset;
     });
+    if (group === 'seasonal') {
+      // Keep the existing photo collection stable when a season also offers films.
+      const photos = items.filter((item) => item.type !== 'video');
+      const films = items.filter((item) => item.type === 'video');
+      return `export const SEASONAL_PRESET_DATA = ${JSON.stringify(photos, null, 2)} as const;\n\nexport const SEASONAL_FILM_PRESET_DATA = ${JSON.stringify(films, null, 2)} as const;\n`;
+    }
     return `export const ${GROUP_EXPORTS[group]} = ${JSON.stringify(items, null, 2)} as const;\n`;
   });
   blocks.push(

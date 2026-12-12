@@ -1,0 +1,26 @@
+{
+  "key": "christmas-film-kids",
+  "label": "Christmas film · Children",
+  "type": "video",
+  "description": "A narrated Christmas story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/christmas-film-kids.webp",
+  "prompt": "A tiny brass bell has lost its Christmas chime. Carry it into the chosen adventure world. Let the child solve that world’s puzzle and bring the sound home for a quiet Christmas morning.",
+  "values": {
+    "filmType": "kids",
+    "questionsKey": "story-film-questions-kids",
+    "scenesKey": "story-film-scenes-kids",
+    "styleKey": "story-film-style-paper-cut",
+    "title": {
+      "en": "A Christmas film for {{names}}",
+      "de": "Ein Weihnachtsfilm für {{names}}",
+      "fr": "Un film de Noël pour {{names}}",
+      "es": "Una película de Navidad para {{names}}"
+    },
+    "sample": {
+      "en": "A little bell waited for {{names}}. It had lost its chime, but a trail of golden dots led away from it.",
+      "de": "Ein Glöckchen wartete auf {{names}}. Sein Klang war verschwunden, doch eine goldene Spur führte von ihm weg.",
+      "fr": "Une clochette attendait {{names}}. Elle avait perdu sa voix, mais une piste dorée partait de là.",
+      "es": "Una campanita esperaba a {{names}}. Había perdido su sonido, pero de allí salía un rastro de puntos dorados."
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "key": "story-film-narrator-es",
+  "label": "Spanish story narrator",
+  "type": "video",
+  "description": "Warm Spanish narration for an illustrated film or audio story.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/story-film-narrator-es.webp",
+  "prompt": "Narra con calidez y cercanía. Respeta los acentos de los nombres y deja una pausa breve entre escenas.",
+  "values": {
+    "language": "es",
+    "model": "elevenlabs/eleven_multilingual_v2",
+    "speed": 0.96,
+    "settings": {
+      "stability": 0.62,
+      "similarityBoost": 0.75
+    }
+  }
+}

@@ -1492,6 +1492,82 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         ],
       ),
     },
+    'story.poster-overlay': {
+      inputSchema: closedObjectSchema(
+        {
+          imageUrl: NON_EMPTY_STRING_SCHEMA,
+          locale: STRING_SCHEMA,
+          title: NON_EMPTY_STRING_SCHEMA,
+          printable: INTEGER_SCHEMA,
+        },
+        ['imageUrl', 'title'],
+      ),
+      outputSchema: objectOutput({ posterUrl: NON_EMPTY_STRING_SCHEMA }),
+    },
+    'story.compose-film': {
+      inputSchema: closedObjectSchema(
+        {
+          scenes: arraySchema(JSON_DOCUMENT_SCHEMA),
+          format: STRING_SCHEMA,
+          portrait: JSON_DOCUMENT_SCHEMA,
+          landscape: JSON_DOCUMENT_SCHEMA,
+          stillMotion: STRING_SCHEMA,
+          endSlate: STRING_SCHEMA,
+          motionScenes: arraySchema(JSON_DOCUMENT_SCHEMA),
+          clips: arraySchema(JSON_DOCUMENT_SCHEMA),
+          narration: arraySchema(JSON_DOCUMENT_SCHEMA),
+          musicUrl: STRING_SCHEMA,
+          title: STRING_SCHEMA,
+          names: STRING_SCHEMA,
+          locale: STRING_SCHEMA,
+          songUrl: STRING_SCHEMA,
+        },
+        ['scenes', 'narration', 'title'],
+      ),
+      outputSchema: objectOutput({
+        videoUrl: NON_EMPTY_STRING_SCHEMA,
+        tvVideoUrl: NON_EMPTY_STRING_SCHEMA,
+      }),
+    },
+    'story.picture-book': {
+      inputSchema: closedObjectSchema(
+        {
+          pageCount: INTEGER_SCHEMA,
+          scenes: arraySchema(JSON_DOCUMENT_SCHEMA),
+          locale: STRING_SCHEMA,
+          title: STRING_SCHEMA,
+        },
+        ['scenes', 'title'],
+      ),
+      outputSchema: objectOutput({ pdfUrl: NON_EMPTY_STRING_SCHEMA }),
+    },
+    'story.radio-mix': {
+      inputSchema: closedObjectSchema(
+        {
+          format: STRING_SCHEMA,
+          durationSeconds: INTEGER_SCHEMA,
+          narrationUrl: NON_EMPTY_STRING_SCHEMA,
+          musicUrl: STRING_SCHEMA,
+          locale: STRING_SCHEMA,
+          scriptJson: STRING_SCHEMA,
+        },
+        ['narrationUrl'],
+      ),
+      outputSchema: objectOutput({ audioUrl: NON_EMPTY_STRING_SCHEMA }),
+    },
+    'story.generate-song': {
+      inputSchema: closedObjectSchema(
+        {
+          model: STRING_SCHEMA,
+          format: STRING_SCHEMA,
+          durationSeconds: INTEGER_SCHEMA,
+          lyrics: NON_EMPTY_STRING_SCHEMA,
+          locale: STRING_SCHEMA,
+        },
+        ['lyrics'],
+      ),
+      outputSchema: objectOutput({ songUrl: NON_EMPTY_STRING_SCHEMA }),
+    },
     videoStitch: {
       inputSchema: inputSchema([
         'audioCodec',

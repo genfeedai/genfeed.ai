@@ -1,0 +1,204 @@
+import { EditorTrackType, IngredientFormat } from '@genfeedai/contracts';
+import { CHRISTMAS_FILM, filmTier } from '@genfeedai/contracts/constants';
+import {
+  EDITOR_RENDERER_VERSION,
+  type IEditorClip,
+  type IEditorRenderJobParams,
+  type IEditorTrack,
+} from '@genfeedai/contracts/interfaces';
+import type { EventFilm, EventFilmItem } from '@genfeedai/prisma';
+
+const FPS = 24;
+const TITLE = 3 * FPS;
+const SLATE = 2 * FPS;
+
+export type FilmWithItems = EventFilm & { items: EventFilmItem[] };
+
+function track(type: EditorTrackType, volume: number): IEditorTrack {
+  return {
+    id: type,
+    name: type,
+    type,
+    volume,
+    isMuted: false,
+    isLocked: false,
+    clips: [],
+  };
+}
+
+function segment(
+  id: string,
+  startFrame: number,
+  durationFrames: number,
+): IEditorClip {
+  return {
+    id,
+    startFrame,
+    durationFrames,
+    sourceStartFrame: 0,
+    sourceEndFrame: durationFrames,
+    effects: [],
+    ingredientId: id,
+    ingredientUrl: '',
+  };
+}
+
+export function filmTimeline(film: FilmWithItems) {
+  const tier = CHRISTMAS_FILM.tiers[filmTier(film.tier)];
+  const voices = film.items
+    .filter((i) => i.kind === 'speech')
+    .sort((a, b) => a.position - b.position);
+  const song = film.items.find((row) => row.kind === 'song');
+  const credits = Math.max(
+    3 * FPS,
+    Math.ceil(((song?.durationMs ?? 0) * FPS) / 1000),
+  );
+  if (voices.length !== tier.scenes + Number(film.addons.includes('letter')))
+    throw new Error('Missing narration');
+  const durations = voices.map((voice, i) =>
+    Math.max(
+      i === tier.scenes ? 4 * FPS : 5 * FPS,
+      Math.ceil((((voice.durationMs ?? 0) + 500) * FPS) / 1000),
+    ),
+  );
+  // Share spare time across the scenes. Never cut a spoken word to hit a nominal length.
+  let spare =
+    tier.seconds * FPS -
+    TITLE -
+    SLATE -
+    3 * FPS -
+    durations.slice(0, tier.scenes).reduce((sum, n) => sum + n, 0);
+  for (let i = 0; i < tier.scenes && spare > 0; i++) {
+    const frames = Math.ceil(spare / (tier.scenes - i));
+    durations[i] += frames;
+    spare -= frames;
+  }
+  return {
+    song,
+    credits,
+    durations,
+    voices,
+    total: TITLE + SLATE + credits + durations.reduce((sum, n) => sum + n, 0),
+  };
+}
+
+export function filmRender(
+  film: FilmWithItems,
+  title: string,
+  base: string,
+  tv = false,
+): IEditorRenderJobParams {
+  const { durations, voices, total, song, credits } = filmTimeline(film);
+  const video = track(EditorTrackType.VIDEO, 0);
+  const audio = track(EditorTrackType.AUDIO, 100);
+  const music = track(EditorTrackType.AUDIO, 16);
+  const titles = track(EditorTrackType.TEXT, 100);
+  const sourceStorageKeys: Record<string, string> = {};
+  const assetManifest: IEditorRenderJobParams['assetManifest'] = [];
+  function asset(
+    layer: IEditorTrack,
+    item: EventFilmItem | undefined,
+    start: number,
+    length: number,
+  ) {
+    if (!item?.storageKey || layer.type === EditorTrackType.TEXT)
+      throw new Error('Missing film media');
+    const clip = segment(item.id, start, length);
+    clip.ingredientUrl = `${base}/${item.storageKey.replace(INGREDIENTS, '')}`;
+    if (item.kind === 'still') {
+      clip.mediaType = 'image';
+      clip.stillMotion = tv ? 'contain' : 'cover';
+    }
+    layer.clips.push(clip);
+    sourceStorageKeys[clip.id] = item.storageKey;
+    assetManifest.push({
+      clipId: clip.id,
+      ingredientId: clip.id,
+      ingredientUrl: clip.ingredientUrl,
+      trackId: layer.id,
+      type: layer.type,
+    });
+  }
+  function card(
+    id: string,
+    text: string,
+    start: number,
+    duration: number,
+    size: number,
+  ) {
+    titles.clips.push({
+      ...segment(id, start, duration),
+      textOverlay: {
+        text,
+        position: { x: 50, y: 50 },
+        color: '#ffe7b0',
+        fontFamily: 'Georgia, serif',
+        fontSize: size,
+        fontWeight: 500,
+        layout: 'card',
+      },
+    });
+  }
+  card('title', title, 0, TITLE, film.names.join('').length > 25 ? 58 : 82);
+  let cursor = TITLE;
+  for (const [index, voice] of voices.entries()) {
+    const frames = durations[index];
+    asset(
+      audio,
+      voice,
+      cursor,
+      Math.min(frames, Math.ceil(((voice.durationMs ?? 0) * FPS) / 1000) + 4),
+    );
+    if (index === CHRISTMAS_FILM.tiers[filmTier(film.tier)].scenes) {
+      card('letter', film.letter ?? '', cursor, frames, tv ? 40 : 44);
+    } else {
+      const clip = film.items.find(
+        (i) => i.kind === 'clip' && i.position === index,
+      );
+      const moving = clip
+        ? Math.min(frames, Math.floor(((clip.durationMs ?? 5000) * FPS) / 1000))
+        : 0;
+      const hold = frames - moving;
+      if (hold > 0)
+        asset(
+          video,
+          film.items.find((i) => i.kind === 'still' && i.position === index),
+          cursor,
+          hold,
+        );
+      if (clip) asset(video, clip, cursor + hold, moving);
+    }
+    cursor += frames;
+  }
+  asset(
+    music,
+    film.items.find((i) => i.kind === 'music'),
+    0,
+    song ? cursor : total,
+  );
+  card('credits', film.names.join(' · '), cursor, credits, 56);
+  if (song) asset(audio, song, cursor, credits);
+  cursor += credits;
+  card('slate', 'Genfeed', cursor, SLATE, 56);
+
+  return {
+    assetManifest,
+    sourceStorageKeys,
+    rendererVersion: EDITOR_RENDERER_VERSION,
+    snapshot: {
+      projectId: film.orderId,
+      version: 1,
+      totalDurationFrames: total,
+      settings: {
+        format: tv ? IngredientFormat.LANDSCAPE : IngredientFormat.PORTRAIT,
+        width: tv ? 1920 : 1080,
+        height: tv ? 1080 : 1920,
+        fps: FPS,
+        backgroundColor: '#161429',
+      },
+      tracks: [video, audio, music, titles],
+    },
+  };
+}
+
+const INGREDIENTS = /^ingredients\//;
