@@ -55,8 +55,9 @@ export const probeImageMimeType = traced(
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
     try {
+      // Same request as the files service download, with no Accept header, so
+      // content negotiation cannot serve the probe a different type.
       const response = await fetchImpl(url, {
-        headers: { Accept: 'image/*' },
         method: 'GET',
         signal: controller.signal,
       });
