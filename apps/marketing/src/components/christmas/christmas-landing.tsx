@@ -4,7 +4,10 @@ import {
   CardPadding,
   CardVariant,
 } from '@genfeedai/contracts';
-import type { EventPageConfig } from '@genfeedai/contracts/constants';
+import type {
+  EventPageConfig,
+  FilmRecipient,
+} from '@genfeedai/contracts/constants';
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
@@ -34,8 +37,10 @@ import {
 import ChristmasLegalLinks from './christmas-legal-links';
 import ChristmasPageViewed from './christmas-page-viewed';
 import ChristmasTile from './christmas-tile';
+import { FilmLanding } from './film-landing';
 
 export interface ChristmasLandingProps {
+  recipient?: FilmRecipient;
   config: EventPageConfig;
   copy: ChristmasCopy;
   /**
@@ -63,6 +68,7 @@ const SECTION = 'container mx-auto px-6 pb-16 md:pb-24';
 export default function ChristmasLanding({
   config,
   copy,
+  recipient,
   isStandalone = false,
   locale,
 }: ChristmasLandingProps): React.ReactElement {
@@ -91,6 +97,7 @@ export default function ChristmasLanding({
       <div className="relative isolate overflow-hidden">
         <ChristmasBackdrop />
         <ChristmasLights className="absolute inset-x-0 top-0" />
+        <FilmLanding locale={locale} recipient={recipient} />
         <section
           className={`container mx-auto flex flex-col gap-10 px-6 pb-16 md:flex-row md:items-center md:gap-14 md:pb-24 ${
             // The standalone bar floats over the hero, so the hero clears it.
@@ -103,9 +110,9 @@ export default function ChristmasLanding({
             >
               {copy.hero.kicker}
             </p>
-            <h1 className="mt-3 text-5xl font-semibold leading-none tracking-tight sm:text-6xl md:text-7xl">
+            <h2 className="mt-3 text-5xl font-semibold leading-none tracking-tight sm:text-6xl md:text-7xl">
               {copy.hero.title}
-            </h1>
+            </h2>
             <p className="mt-5 max-w-md text-lg text-foreground/70">
               {copy.hero.lead}
             </p>

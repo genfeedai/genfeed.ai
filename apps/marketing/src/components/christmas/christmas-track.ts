@@ -16,6 +16,7 @@ type EventPageEvent = Extract<WebsiteAnalyticsEvent, `event_${string}`>;
 const AD_FUNNEL_EVENTS: ReadonlySet<EventPageEvent> = new Set([
   WEBSITE_ANALYTICS_EVENTS.EVENT_CHECKOUT_STARTED,
   WEBSITE_ANALYTICS_EVENTS.EVENT_PHOTO_UPLOADED,
+  WEBSITE_ANALYTICS_EVENTS.EVENT_PREVIEW_VIEWED,
 ]);
 
 /** The data layer event for a paid order, counted once per thank-you page view. */
@@ -23,7 +24,7 @@ export const CHRISTMAS_PURCHASE_EVENT = 'event_purchase';
 
 type AdFunnelProperties = Pick<
   EventPageAnalyticsProperties,
-  'currency' | 'lookCount' | 'photos' | 'value'
+  'currency' | 'lookCount' | 'photos' | 'value' | 'product' | 'tier' | 'addons'
 >;
 
 function pushAdFunnelEvent(
@@ -32,6 +33,9 @@ function pushAdFunnelEvent(
 ): void {
   // Only code-authored numbers and codes: never an email, a token or a session id.
   pushGoogleTagManagerEvent(event, {
+    ...(properties.product ? { product: properties.product } : {}),
+    ...(properties.tier ? { tier: properties.tier } : {}),
+    ...(properties.addons ? { addons: properties.addons.join(',') } : {}),
     currency: properties.currency?.toUpperCase(),
     lookCount: properties.lookCount,
     photos: properties.photos,

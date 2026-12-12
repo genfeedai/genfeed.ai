@@ -1,7 +1,12 @@
 import {
   EVENT_PAGES,
+  type EventFilmView,
   type EventPageConfig,
   type EventSlug,
+  type FilmAddon,
+  type FilmRecipient,
+  type FilmTier,
+  type FilmType,
 } from '@genfeedai/contracts/constants';
 import { EnvironmentService } from '@services/core/environment.service';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
@@ -211,4 +216,55 @@ export function resendEventLink(input: {
   turnstileToken?: string;
 }): Promise<void> {
   return request<void>('orders/resend', jsonInit('POST', input));
+}
+
+export function previewFilm(input: {
+  locale: MarketingLocale;
+  filmType: FilmType;
+  recipient: FilmRecipient;
+  tier: FilmTier;
+  names: string[];
+  answers: string[];
+  descriptions?: string[];
+  letter?: string;
+  email?: string;
+  photoOrderToken?: string;
+  uploadIds?: string[];
+  attribution?: EventAttribution;
+  turnstileToken?: string;
+}) {
+  return request<{ token: string }>('films/preview', jsonInit('POST', input));
+}
+export function getFilm(token: string, sessionId?: string | null) {
+  return request<EventFilmView>(
+    `films/${encodeURIComponent(token)}${sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : ''}`,
+    {
+      cache: 'no-store',
+    },
+  );
+}
+export function filmCheckout(
+  token: string,
+  tier: FilmTier,
+  addons: FilmAddon[],
+) {
+  return request<{ url: string }>(
+    `films/${encodeURIComponent(token)}/checkout`,
+    jsonInit('POST', { tier, addons }),
+  );
+}
+export function updateFilm(
+  token: string,
+  change: { lines: string[] } | { position: number } | 'unsubscribe',
+) {
+  const action =
+    change === 'unsubscribe'
+      ? 'unsubscribe'
+      : 'lines' in change
+        ? 'approve'
+        : 'regenerate';
+  return request<void>(
+    `films/${encodeURIComponent(token)}/${action}`,
+    jsonInit('POST', typeof change === 'string' ? {} : change),
+  );
 }

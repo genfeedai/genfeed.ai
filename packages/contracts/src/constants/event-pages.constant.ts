@@ -118,6 +118,7 @@ export function filmAddonAllowed(key: FilmAddon, type: FilmType) {
 }
 
 export interface EventFilmView {
+  names: string[];
   tier: FilmTier;
   phase: string;
   filmType: FilmType;
@@ -131,7 +132,8 @@ export interface EventFilmView {
   videoUrl?: string;
   reviewUntil?: string;
   regenerations: number;
-  scenes?: { narration: string; url: string }[];
+  purchase?: { amountCents: number; addons: FilmAddon[] };
+  scenes?: { id: string; narration: string; url: string }[];
   paid: boolean;
   amountCents: number;
   currency: EventCurrency;

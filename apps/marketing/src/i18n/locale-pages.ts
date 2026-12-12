@@ -44,7 +44,28 @@ export const LOCALIZED_PAGES: LocalizedPages = {
   '/': { locales: ['fr', 'de', 'es'], title: 'Home' },
   '/agent': { locales: ['fr', 'de', 'es'], title: 'Agent' },
   '/chatgpt': { locales: ALL_LANGUAGES, title: 'ChatGPT' },
-  '/christmas': { locales: ALL_LANGUAGES, title: 'Christmas photos' },
+  '/christmas': { locales: ALL_LANGUAGES, title: 'Christmas films and photos' },
+  '/christmas/partner': {
+    locales: ALL_LANGUAGES,
+    title: 'Christmas film for your partner',
+  },
+  '/christmas/kids': {
+    locales: ALL_LANGUAGES,
+    title: 'Christmas film for kids',
+  },
+  '/christmas/mum': { locales: ALL_LANGUAGES, title: 'Christmas film for mum' },
+  '/christmas/parents': {
+    locales: ALL_LANGUAGES,
+    title: 'Christmas film for parents',
+  },
+  '/christmas/grandparents': {
+    locales: ALL_LANGUAGES,
+    title: 'Christmas film for grandparents',
+  },
+  '/christmas/everything': {
+    locales: ALL_LANGUAGES,
+    title: 'Christmas film for someone who has everything',
+  },
   '/claude': { locales: ALL_LANGUAGES, title: 'Claude' },
   '/claude-code': { locales: ALL_LANGUAGES, title: 'Claude Code' },
   '/claude-cowork': { locales: ALL_LANGUAGES, title: 'Claude Cowork' },
