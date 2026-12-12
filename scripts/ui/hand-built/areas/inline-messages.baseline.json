@@ -9,12 +9,6 @@
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/agents/AgentWorkflowRunDialog.tsx": {
       "inline-message-hand-built": 2
     },
-    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/references/character-references-dialog.tsx": {
-      "inline-message-hand-built": 1
-    },
-    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/voices/elevenlabs-account-voices-dialog.tsx": {
-      "inline-message-hand-built": 2
-    },
     "apps/web/src/components/analytics/trends/trend-video-gallery.tsx": {
       "inline-message-hand-built": 1
     },
@@ -52,9 +46,6 @@
       "inline-message-hand-built": 1
     },
     "apps/web/src/components/layouts/protected/impersonation-banner.tsx": {
-      "inline-message-hand-built": 1
-    },
-    "apps/web/src/components/menus/organization-switcher/CreateOrganizationDialog.tsx": {
       "inline-message-hand-built": 1
     },
     "apps/web/src/components/modals/content/batch/ModalPostBatchResultsView.tsx": {
@@ -99,14 +90,8 @@
     "apps/web/src/components/workspace-shell/AgentDockHistory.tsx": {
       "inline-message-hand-built": 1
     },
-    "apps/web/src/components/workspace-shell/AgentThreadHandoffDialog.tsx": {
-      "inline-message-hand-built": 2
-    },
     "apps/web/src/components/workspace-shell/AgentThreadLightView.tsx": {
       "inline-message-hand-built": 5
-    },
-    "apps/web/src/components/workspace-shell/AgentThreadShareDialog.tsx": {
-      "inline-message-hand-built": 1
     },
     "apps/web/src/components/workspace-shell/AgentThreadsPanel.tsx": {
       "inline-message-hand-built": 1
@@ -139,9 +124,6 @@
       "inline-message-hand-built": 1
     },
     "apps/web/src/features/library/components/tags/library-tag-picker/LibraryTagManagerDialog.tsx": {
-      "inline-message-hand-built": 1
-    },
-    "apps/web/src/features/library/overview/library-media-dialog.tsx": {
       "inline-message-hand-built": 1
     },
     "apps/web/src/features/newsletter/subscribers/NewsletterAddSubscribersDialog.tsx": {

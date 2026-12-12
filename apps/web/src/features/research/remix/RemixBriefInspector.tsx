@@ -961,16 +961,10 @@ export default function RemixBriefInspector(): ReactElement {
                     <AvatarIdentityFields
                       avatarAssetId={editor.avatarAssetId}
                       onAvatarAssetIdChange={(avatarAssetId) =>
-                        setEditor((current) => ({
-                          ...current,
-                          avatarAssetId,
-                        }))
+                        setEditor((current) => ({ ...current, avatarAssetId }))
                       }
                       onSpeechVoiceIdChange={(speechVoiceId) =>
-                        setEditor((current) => ({
-                          ...current,
-                          speechVoiceId,
-                        }))
+                        setEditor((current) => ({ ...current, speechVoiceId }))
                       }
                       speechVoiceId={editor.speechVoiceId}
                     />
