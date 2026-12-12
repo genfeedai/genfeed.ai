@@ -227,7 +227,7 @@ export function GenerationActionCardControls({
         <DialogPortal>
           <DialogOverlay
             className={
-              'bg-black/60 backdrop-blur-[1px]' /* design-system-allow-content-color */
+              'bg-black/60 backdrop-blur-[1px]' /* design-system-allow-content-color -- scrim over generated media */
             }
           />
           <DialogContent className="max-w-2xl overflow-hidden border-border-strong bg-popover p-0">

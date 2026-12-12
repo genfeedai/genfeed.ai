@@ -47,12 +47,22 @@ describe('app chrome color guard', () => {
     ]);
   });
 
-  it('continues to honour the content-color escape marker', () => {
+  it('honours the content-color escape marker only with a reason', () => {
+    expect(
+      findRawChromeColorTokens(
+        'bg-black text-white // design-system-allow-content-color -- scrim over media',
+      ),
+    ).toEqual([]);
     expect(
       findRawChromeColorTokens(
         'bg-black text-white // design-system-allow-content-color',
       ),
-    ).toEqual([]);
+    ).toEqual(['bg-black', 'text-white']);
+    expect(
+      findPaletteColorTokens(
+        'text-emerald-300 /* design-system-allow-content-color */',
+      ),
+    ).toEqual(['text-emerald-300']);
   });
 
   it('guards the whole web app and shared UI packages', () => {

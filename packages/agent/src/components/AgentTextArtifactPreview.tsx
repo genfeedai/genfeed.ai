@@ -213,7 +213,7 @@ export function AgentTextArtifactPreview({
         <DialogPortal>
           <DialogOverlay
             className={
-              'bg-black/60 backdrop-blur-[1px]' /* design-system-allow-content-color */
+              'bg-black/60 backdrop-blur-[1px]' /* design-system-allow-content-color -- scrim over artifact preview media */
             }
           />
           <DialogContent className="max-w-3xl overflow-hidden border-border-strong bg-popover p-0">

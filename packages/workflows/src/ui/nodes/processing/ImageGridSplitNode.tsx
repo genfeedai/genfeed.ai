@@ -274,7 +274,7 @@ function OutputGallery({
             </Button>
             <div
               className={
-                `absolute inset-0 flex items-center justify-center gap-1 bg-black/50 transition ${hoverRevealClassName()}` /* design-system-allow-content-color */
+                `absolute inset-0 flex items-center justify-center gap-1 bg-black/50 transition ${hoverRevealClassName()}` /* design-system-allow-content-color -- scrim and label over image tiles */
               }
             >
               <Button
@@ -292,7 +292,7 @@ function OutputGallery({
             </div>
             <div
               className={
-                'absolute bottom-0 left-0 right-0 bg-black/50 text-white text-2xs text-center py-0.5' /* design-system-allow-content-color */
+                'absolute bottom-0 left-0 right-0 bg-black/50 text-white text-2xs text-center py-0.5' /* design-system-allow-content-color -- scrim and label over image tiles */
               }
             >
               {index + 1}

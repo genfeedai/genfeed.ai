@@ -184,6 +184,13 @@ export const APP_CHROME_COLOR_SURFACES: Array<{
 ].map((root) => ({ root }));
 
 const APP_CHROME_COLOR_ALLOW_MARKER = 'design-system-allow-content-color';
+/** The marker counts only with a reason: `design-system-allow-content-color -- scrim over media`. */
+const APP_CHROME_COLOR_ALLOW_PATTERN =
+  /design-system-allow-content-color\s+--\s+\S/u;
+
+function hasContentColorAllowance(line: string): boolean {
+  return APP_CHROME_COLOR_ALLOW_PATTERN.test(line);
+}
 
 function isExcludedSourceFile(relativePath: string): boolean {
   return (
@@ -206,7 +213,7 @@ function isRawChromeColorToken(token: string): boolean {
 }
 
 export function findRawChromeColorTokens(line: string): string[] {
-  if (line.includes(APP_CHROME_COLOR_ALLOW_MARKER)) {
+  if (hasContentColorAllowance(line)) {
     return [];
   }
 
@@ -279,7 +286,7 @@ const PALETTE_COLOR_PATTERN =
 const ALLOWED_DARK_VARIANT_UTILITIES = new Set(['invert', 'prose-invert']);
 
 export function findPaletteColorTokens(line: string): string[] {
-  if (line.includes(APP_CHROME_COLOR_ALLOW_MARKER)) {
+  if (hasContentColorAllowance(line)) {
     return [];
   }
 
@@ -1042,7 +1049,7 @@ export function formatDesignSystemRegressions(
         finding.kind === 'palette-color'
           ? 'use a status token (success/warning/destructive/info), a platform token (*-platform-*), a categorical token (*-categorical-*) or the neutral ladder; no dark: overrides'
           : finding.kind === 'raw-chrome-color'
-            ? `use a semantic foreground/background token, or mark genuine content color with ${APP_CHROME_COLOR_ALLOW_MARKER}`
+            ? `use a semantic foreground/background token, or mark genuine content color with ${APP_CHROME_COLOR_ALLOW_MARKER} -- <reason>`
             : finding.kind === 'undersized-control-height'
               ? 'use h-control-sm (the 32px minimum control-scale token)'
               : finding.kind === 'heavy-weight'

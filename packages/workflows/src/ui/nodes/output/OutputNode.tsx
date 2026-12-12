@@ -104,7 +104,7 @@ function DownloadNodeComponent(props: NodeProps) {
             {activeType === 'video' ? (
               <div
                 className={
-                  'relative aspect-video min-h-[120px] w-full overflow-hidden rounded-md bg-black/20' /* design-system-allow-content-color */
+                  'relative aspect-video min-h-[120px] w-full overflow-hidden rounded-md bg-black/20' /* design-system-allow-content-color -- media letterbox and its caption */
                 }
               >
                 <VideoPlayer
@@ -127,7 +127,7 @@ function DownloadNodeComponent(props: NodeProps) {
             ) : activeType === 'image' ? (
               <div
                 className={
-                  'relative aspect-[4/3] min-h-[120px] w-full overflow-hidden rounded-md bg-black/20' /* design-system-allow-content-color */
+                  'relative aspect-[4/3] min-h-[120px] w-full overflow-hidden rounded-md bg-black/20' /* design-system-allow-content-color -- media letterbox and its caption */
                 }
               >
                 <Image
@@ -179,14 +179,14 @@ function DownloadNodeComponent(props: NodeProps) {
         ) : isConnected && isRunning ? (
           <div
             className={
-              'relative flex h-20 flex-col items-center justify-center bg-black/20' /* design-system-allow-content-color */
+              'relative flex h-20 flex-col items-center justify-center bg-black/20' /* design-system-allow-content-color -- media letterbox and its caption */
             }
           >
             <div className="flex flex-col items-center gap-2">
               <Spinner className="size-8 text-primary" />
               <span
                 className={
-                  'text-xs text-white/80' /* design-system-allow-content-color */
+                  'text-xs text-white/80' /* design-system-allow-content-color -- media letterbox and its caption */
                 }
               >
                 Generating…
