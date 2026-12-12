@@ -11,7 +11,6 @@
 import {
   AGENT_CHAT_MODEL_KEYS,
   LLM_DEFAULTS,
-  LOWEST_COST_AGENT_CHAT_MODEL_KEY,
 } from '@genfeedai/contracts/constants';
 import { UsageError } from '../cli';
 import {
@@ -27,12 +26,15 @@ const MEDIA_FIXTURE_PLACEHOLDER =
   'scripts/content-eval/media/tasks/bench-45dfc2b';
 
 /**
- * Read from the live catalog so the smoke never runs on a retired model: the
- * cheapest chat model writes, and the production judge (`LLM_DEFAULTS.background`)
- * judges, from another family.
+ * Read from the live catalog so the smoke never runs on a retired model. The
+ * production text model writes, as customers get it, and two strong judges
+ * from other families grade, so one judge's order bias cannot decide alone.
  */
-export const SMOKE_TEXT_MODEL: string = LOWEST_COST_AGENT_CHAT_MODEL_KEY;
-export const SMOKE_TEXT_JUDGE: string = LLM_DEFAULTS.background;
+export const SMOKE_TEXT_MODEL: string = LLM_DEFAULTS.productTextFallback;
+export const SMOKE_TEXT_JUDGES = [
+  AGENT_CHAT_MODEL_KEYS.CLAUDE_SONNET_5_5,
+  AGENT_CHAT_MODEL_KEYS.GPT_6_1_TERRA,
+] as const;
 
 /** Three families, none of them a media contestant's (bench rule). */
 export const SMOKE_MEDIA_JUDGES = [
@@ -159,7 +161,7 @@ export function buildSmokePlan(options: SmokePlanOptions): SmokePlan {
           '--suite=product-ab',
           `--fixture=${SMOKE_TEXT_FIXTURE}`,
           `--models=${SMOKE_TEXT_MODEL}`,
-          `--judge=${SMOKE_TEXT_JUDGE}`,
+          `--judge=${SMOKE_TEXT_JUDGES.join(',')}`,
           ...(options.kelderBrandId
             ? [`--brands=kelder:${options.kelderBrandId}`]
             : []),
@@ -178,7 +180,7 @@ export function buildSmokePlan(options: SmokePlanOptions): SmokePlan {
           '--suite=harness-ab',
           `--fixture=${SMOKE_TEXT_FIXTURE}`,
           `--models=${SMOKE_TEXT_MODEL}`,
-          `--judge=${SMOKE_TEXT_JUDGE}`,
+          `--judge=${SMOKE_TEXT_JUDGES.join(',')}`,
         ],
         id: 'text',
         requiresEnv: [],

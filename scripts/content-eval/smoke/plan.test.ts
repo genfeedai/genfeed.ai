@@ -7,7 +7,7 @@ import {
   MIN_SMOKE_CREDITS,
   plannedCredits,
   SMOKE_MEDIA_JUDGES,
-  SMOKE_TEXT_JUDGE,
+  SMOKE_TEXT_JUDGES,
   SMOKE_TEXT_MODEL,
 } from './plan';
 
@@ -97,7 +97,7 @@ describe('buildSmokePlan', () => {
     expect(() =>
       assertCrossFamily({
         generatorRegistryKeys: [SMOKE_TEXT_MODEL],
-        judgeRegistryKeys: [SMOKE_TEXT_JUDGE],
+        judgeRegistryKeys: [...SMOKE_TEXT_JUDGES],
       }),
     ).not.toThrow();
     expect(
@@ -110,7 +110,7 @@ describe('buildSmokePlan', () => {
     // GPT-5.6 Luna, both retired from the catalog by then.
     for (const key of [
       SMOKE_TEXT_MODEL,
-      SMOKE_TEXT_JUDGE,
+      SMOKE_TEXT_JUDGES,
       ...SMOKE_MEDIA_JUDGES,
     ]) {
       expect(RETIRED_AGENT_CHAT_MODEL_KEYS.has(key)).toBe(false);
