@@ -228,22 +228,22 @@ export default function LibraryOverview({
                   isInteractive
                   padding={CardPadding.NONE}
                 >
-                <div className="relative aspect-square bg-muted">
-                  <RecentAssetThumbnail item={item} />
-                </div>
-                <div className="space-y-1 p-3">
-                  <p className="truncate text-sm font-medium">
-                    {item.metadataLabel || translate('untitled')}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {item.category} ·{' '}
-                    <time dateTime={String(item.createdAt)}>
-                      {new Date(item.createdAt).toLocaleDateString(locale, {
-                        timeZone: 'UTC',
-                      })}
-                    </time>
-                  </p>
-                </div>
+                  <div className="relative aspect-square bg-muted">
+                    <RecentAssetThumbnail item={item} />
+                  </div>
+                  <div className="space-y-1 p-3">
+                    <p className="truncate text-sm font-medium">
+                      {item.metadataLabel || translate('untitled')}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.category} ·{' '}
+                      <time dateTime={String(item.createdAt)}>
+                        {new Date(item.createdAt).toLocaleDateString(locale, {
+                          timeZone: 'UTC',
+                        })}
+                      </time>
+                    </p>
+                  </div>
                 </Card>
               </Link>
             ))}
