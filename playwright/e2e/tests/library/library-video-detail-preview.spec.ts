@@ -83,16 +83,12 @@ test.describe('Library video — detail panel preview', () => {
       waitUntil: 'domcontentloaded',
     });
 
-    const tile = page.locator('[data-masonry-item]').first();
+    const tile = page.getByTestId(`masonry-ingredient-${VIDEO_ID}`);
     await expect(tile).toBeVisible();
-    // The tile's centre is the video, which shows a round sound button on
-    // hover, and the corners hold the selection and action controls. A click
-    // a quarter of the way down the video opens the asset.
-    const box = await tile.boundingBox();
-    if (!box) throw new Error('The video tile has no box.');
-    await tile.click({
-      position: { x: box.width / 2, y: box.height * 0.25 },
-    });
+    // Hovering a video tile plays it and lays a sound button over it, so a
+    // pointer click depends on where it lands; Enter on the tile opens it.
+    await tile.focus();
+    await tile.press('Enter');
 
     const panel = page.getByRole('complementary', { name: 'Asset details' });
     const player = panel.getByLabel('Video player');
