@@ -1,6 +1,7 @@
 'use client';
 import { ButtonVariant } from '@genfeedai/contracts';
 import type {
+  GoogleSearchConsoleSearchAnalyticsRow,
   OrganicSearchReport,
   SearchMetrics,
 } from '@genfeedai/contracts/interfaces';
@@ -256,7 +257,7 @@ function SearchMetricsTable({ report }: { report: OrganicSearchReport }) {
           onValueChange={setGroup}
         />
       </div>
-      <AppTable<SearchMetrics>
+      <AppTable<GoogleSearchConsoleSearchAnalyticsRow>
         ariaLabel={t(group)}
         columns={[
           {
@@ -270,7 +271,8 @@ function SearchMetricsTable({ report }: { report: OrganicSearchReport }) {
             className: 'text-right tabular-nums',
             header: t(metric),
             key: metric,
-            render: (row: SearchMetrics) => value(row, metric),
+            render: (row: GoogleSearchConsoleSearchAnalyticsRow) =>
+              value(row, metric),
           })),
         ]}
         density="compact"

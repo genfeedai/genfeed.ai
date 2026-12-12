@@ -142,7 +142,7 @@ function ClipBlock({
 }: ClipBlockProps) {
   const translateText = useTranslations('pages.studioEditorPanels.timeline');
 
-  const clipRef = useRef<HTMLDivElement>(null);
+  const clipRef = useRef<HTMLFieldSetElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState<'start' | 'end' | null>(null);
   const dragStartRef = useRef({ duration: 0, startFrame: 0, x: 0 });
@@ -222,11 +222,10 @@ function ClipBlock({
         : 'bg-foreground/20';
 
   return (
-    <div
+    <fieldset
       ref={clipRef}
-      role="group"
       aria-label={translateText('timelineClip')}
-      className={`absolute top-1 bottom-1 ${bgColor} ${
+      className={`absolute top-1 bottom-1 m-0 min-w-0 border-0 p-0 ${bgColor} ${
         isSelected ? 'ring-2 ring-primary ring-offset-1' : ''
       } ${isDragging || isResizing ? 'opacity-80' : ''} ${
         isLocked ? 'cursor-not-allowed opacity-60' : 'cursor-move'
@@ -274,7 +273,7 @@ function ClipBlock({
           {clip.textOverlay?.text || 'Clip'}
         </span>
       )}
-    </div>
+    </fieldset>
   );
 }
 
