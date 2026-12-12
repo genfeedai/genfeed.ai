@@ -29,6 +29,7 @@ import {
   ThreadListSubtitle,
 } from '@ui/lists/thread-list/ThreadList';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Rocket } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -179,7 +180,7 @@ export default function TurboProjectsList() {
       titleVisibility="sr-only"
     >
       <div className="flex flex-col gap-2">
-        {error && <p role="alert">{error}</p>}
+        {error && <InlineMessage tone="error">{error}</InlineMessage>}
         {isEmpty && isSearching ? (
           <CreativeProjectsEmptyState icon={Rocket} title={t('emptySearch')} />
         ) : null}

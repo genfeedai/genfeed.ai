@@ -7,6 +7,7 @@ import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-c
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { AnalyticsService } from '@services/analytics/analytics.service';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { buildAnalyticsPerformanceQuery } from '@/features/analytics/reporting-selection';
@@ -161,9 +162,9 @@ export default function AnalyticsReportingFilters() {
         </Link>
       ) : null}
       {accounts.isError ? (
-        <p role="status" className="text-xs text-muted-foreground">
+        <InlineMessage size="xs" tone="muted">
           {translate('accountChoicesError')}
-        </p>
+        </InlineMessage>
       ) : null}
     </div>
   );

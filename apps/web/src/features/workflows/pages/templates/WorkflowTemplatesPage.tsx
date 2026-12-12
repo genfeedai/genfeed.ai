@@ -8,6 +8,7 @@ import Container from '@ui/layout/container/Container';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Toggle } from '@ui/primitives/toggle';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -238,9 +239,9 @@ function WorkflowTemplatesPageContent() {
     <Container {...catalogChrome}>
       {previewOnly ? (
         <div className="mb-4 flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <p role="status" className="text-sm sm:min-w-56 sm:flex-1">
+          <InlineMessage className="sm:min-w-56 sm:flex-1" tone="muted">
             {translate('subscriptionRequired')}
-          </p>
+          </InlineMessage>
           {selection ? (
             <Button
               variant={ButtonVariant.SECONDARY}
@@ -258,9 +259,9 @@ function WorkflowTemplatesPageContent() {
         </div>
       ) : !isBootstrapping && actionError && !actionError.subscriptionScope ? (
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <p className="text-sm text-destructive" role="alert">
+          <InlineMessage tone="error">
             {actionError.detail ?? translate(`errors.${actionError.key}`)}
-          </p>
+          </InlineMessage>
           {actionError.key === 'bootstrap' && templateId ? (
             <Button
               variant={ButtonVariant.SECONDARY}

@@ -9,6 +9,7 @@ import Container from '@ui/layout/container/Container';
 import SelectionToolbar from '@ui/lists/selection-toolbar/SelectionToolbar';
 import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Toggle } from '@ui/primitives/toggle';
 import {
   CalendarClock,
@@ -277,7 +278,9 @@ export default function WorkflowLibraryPage() {
 
   const errorState = error ? (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="text-destructive">{error}</span>
+      <InlineMessage as="span" tone="error">
+        {error}
+      </InlineMessage>
       <Button
         label={translate('actions.retry')}
         onClick={() => {

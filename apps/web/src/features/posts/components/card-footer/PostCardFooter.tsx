@@ -4,6 +4,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers';
 import MediaLightbox from '@ui/layouts/lightbox/MediaLightbox';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { StatusDot } from '@ui/primitives/status-dot';
 import { ImageIcon, Sparkles, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -106,9 +107,10 @@ export default function PostCardFooter({
 
         {onSave && (
           <div className="flex items-center gap-2">
-            <p
-              role="status"
-              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+            <InlineMessage
+              className="flex items-center gap-1.5"
+              size="xs"
+              tone="muted"
             >
               <StatusDot
                 size="xs"
@@ -119,7 +121,7 @@ export default function PostCardFooter({
                 : isDirty
                   ? translate('unsaved')
                   : translate('saved')}
-            </p>
+            </InlineMessage>
             {isDirty && (
               <Button
                 label={translate('save')}

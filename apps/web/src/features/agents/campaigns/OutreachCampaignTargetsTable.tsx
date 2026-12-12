@@ -10,6 +10,7 @@ import type { CampaignTarget } from '@services/automation/outreach-campaigns.ser
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
 import { Badge } from '@ui/primitives/badge';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { ExternalLink } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -94,9 +95,9 @@ export default function OutreachCampaignTargetsTable({
         // The reply itself opens from the row's icon action.
         render: (target: CampaignTarget) =>
           target.errorMessage ? (
-            <span className="text-sm text-destructive">
+            <InlineMessage as="span" role="none" tone="error">
               {target.errorMessage}
-            </span>
+            </InlineMessage>
           ) : (
             '-'
           ),

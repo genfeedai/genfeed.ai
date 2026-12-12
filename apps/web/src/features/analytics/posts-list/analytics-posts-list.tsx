@@ -20,6 +20,7 @@ import SearchField from '@ui/content/search-field/SearchField';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -314,7 +315,7 @@ export default function AnalyticsPostsList() {
         />
       ) : null}
       {trackingResult ? (
-        <p role="status" className="text-sm text-muted-foreground">
+        <InlineMessage tone="muted">
           {!trackingResult.created
             ? translateTrack('alreadyImported')
             : translateTrack('imported')}
@@ -328,7 +329,7 @@ export default function AnalyticsPostsList() {
                   ? 'connectAccount'
                   : 'unavailable',
           )}
-        </p>
+        </InlineMessage>
       ) : null}
       {isWinnersView ? (
         <AnalyticsWinnersTable

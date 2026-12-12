@@ -39,6 +39,7 @@ import {
   DefinitionRow,
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import {
@@ -974,9 +975,9 @@ export default function RemixBriefInspector(): ReactElement {
                       speechVoiceId={editor.speechVoiceId}
                     />
                     {!isAvatarIdentityComplete ? (
-                      <p className="text-xs text-warning">
+                      <InlineMessage role="none" size="xs" tone="warning">
                         {translate('identity.incomplete')}
-                      </p>
+                      </InlineMessage>
                     ) : null}
                   </div>
                 ) : null}

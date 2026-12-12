@@ -10,6 +10,7 @@ import Container from '@ui/layout/container/Container';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Textarea } from '@ui/primitives/textarea';
 import { PenLine } from 'lucide-react';
@@ -82,7 +83,7 @@ export default function NewsletterWritePage() {
             onChange={(event) => setContent(event.target.value)}
           />
         </Field>
-        {error ? <p role="alert">{error}</p> : null}
+        {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
         <Button
           type="submit"
           label={translate('save')}
