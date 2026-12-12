@@ -241,7 +241,7 @@ export default function ModalPostSetupTab({
             name="globalDescription"
             control={form.control}
             placeholder={translate('descriptionPlaceholder')}
-            className="border border-input px-3 py-2 h-32"
+            className="h-32"
             isRequired={true}
             isDisabled={isLoading || isGenerating}
           />

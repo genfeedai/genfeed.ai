@@ -8,6 +8,7 @@ import {
 } from '@genfeedai/contracts';
 import { closeModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import InsetSurface from '@ui/display/inset-surface/InsetSurface';
 import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
 import { Alert } from '@ui/primitives/alert';
@@ -85,10 +86,14 @@ export default function ModalPostRemix({
       onClose={handleModalClosed}
     >
       <div className="space-y-4">
-        <div className="flex items-center gap-2 text-sm text-foreground/70 bg-background/50 p-3">
+        <InsetSurface
+          className="flex items-center gap-2 text-sm text-foreground/70"
+          density="compact"
+          tone="muted"
+        >
           <Copy className="size-5 text-primary" />
           <span>{translate('createAVariantOfThis')}</span>
-        </div>
+        </InsetSurface>
 
         {post.status === PostStatus.PUBLIC && (
           <Alert size="sm" variant="success">

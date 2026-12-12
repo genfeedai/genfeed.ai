@@ -5,6 +5,7 @@ import type {
   ComposerDestination,
   ModalPostDestinationsProps,
 } from '@genfeedai/props/modals/modal.props';
+import CardIcon from '@ui/card/icon/CardIcon';
 import AccountPicker from '@ui/display/connected-account/AccountPicker';
 import FormControl from '@ui/primitives/field';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
@@ -34,10 +35,20 @@ export default function ModalPostDestinations({
 }: ModalPostDestinationsProps) {
   const translate = useTranslations('ui.postComposer');
 
+  let status: string | undefined;
+  if (destination !== null) {
+    status = translate('handoff');
+  } else if (credentials.length === 0) {
+    status = translate('noAccounts');
+  } else if (selectedCredentialIds.length === 0) {
+    status = translate('draftOnly');
+  }
+
   return (
     <FormControl
-      label={translate('destinations')}
+      description={status}
       helpText={translate('destinationsDescription')}
+      label={translate('destinations')}
     >
       <div className="space-y-4">
         {credentials.length > 0 ? (
@@ -89,11 +100,7 @@ export default function ModalPostDestinations({
                 <OptionTile
                   ariaLabel={translate(value)}
                   description={translate(`${value}Hint`)}
-                  icon={
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-card">
-                      <Icon className="size-4" />
-                    </span>
-                  }
+                  icon={<CardIcon icon={Icon} />}
                   key={value}
                   title={translate(value)}
                   value={value}
@@ -102,17 +109,6 @@ export default function ModalPostDestinations({
             })}
           </OptionTileGroup>
         </div>
-
-        {credentials.length === 0 && destination === null ? (
-          <p className="text-xs text-foreground/60">
-            {translate('noAccounts')}
-          </p>
-        ) : null}
-        {credentials.length > 0 &&
-        destination === null &&
-        selectedCredentialIds.length === 0 ? (
-          <p className="text-xs text-foreground/60">{translate('draftOnly')}</p>
-        ) : null}
       </div>
     </FormControl>
   );
