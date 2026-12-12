@@ -406,7 +406,7 @@ export class AgentAnalyticsToolHandler {
   ): Promise<AgentToolResult> {
     if (params.metric === 'organic_search') {
       const brandId = readOptionalString(params.brandId) ?? ctx.brandId;
-      if (!brandId || !this.organic)
+      if (!brandId || !this.organic || !this.agentScopeContextService)
         throw new BadRequestException('Select a brand for Search Console.');
       assertContextBrandMatches(
         ctx,
@@ -414,6 +414,11 @@ export class AgentAnalyticsToolHandler {
         'Search Console must match the selected brand.',
       );
       this.assertResourceScope(ctx, brandId, 'selected brand');
+      await this.agentScopeContextService.assertBrandAuthorized(brandId, {
+        userId: ctx.userId,
+        organizationId: ctx.organizationId,
+        ...ctx.apiKeyContext,
+      });
       const data = await this.organic.read({
         brandId,
         organizationId: ctx.organizationId,
