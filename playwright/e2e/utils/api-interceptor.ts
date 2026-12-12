@@ -1625,6 +1625,13 @@ async function handleBrandsRoute(route: Route): Promise<void> {
     primaryColor: '#111827',
   };
 
+  const { pathname, searchParams } = new URL(url);
+  // Newsletter reports have their own payload, even under the brand analytics route matcher.
+  if (method === 'GET' && /\/brands\/[^/]+\/newsletter\//.test(pathname)) {
+    await route.fulfill({ json: buildUnhandledApiMockBody(url) });
+    return;
+  }
+
   if (method === 'GET' && url.includes('/analytics/timeseries')) {
     await route.fulfill({
       body: JSON.stringify(
@@ -1650,8 +1657,6 @@ async function handleBrandsRoute(route: Route): Promise<void> {
     });
     return;
   }
-
-  const { pathname, searchParams } = new URL(url);
 
   if (method === 'GET' && /\/brands\/[^/]+\/agent-context\/?$/.test(pathname)) {
     const snapshot: IAgentBrandContextSnapshot = {
