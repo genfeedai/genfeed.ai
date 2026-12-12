@@ -121,3 +121,45 @@ export const radioMix = traced(
     }
   },
 );
+
+/** Loops a pooled score to the film's length, with a soft start and ending. */
+export const fitScore = traced(
+  'fitScore',
+  async (music: Buffer, seconds: number) => {
+    if (!Number.isFinite(seconds) || seconds < 5 || seconds > 900)
+      throw new Error('Invalid score length');
+    const binary = await storyEncoder();
+    if (!binary) throw new Error('Story audio requires FFmpeg');
+    const dir = await mkdtemp(join(tmpdir(), 'score-'));
+    try {
+      await writeFile(join(dir, 'music'), music);
+      await execute(
+        binary,
+        [
+          '-nostdin',
+          '-v',
+          'error',
+          '-protocol_whitelist',
+          'file',
+          '-stream_loop',
+          '-1',
+          '-i',
+          'music',
+          '-af',
+          `afade=t=in:d=1,afade=t=out:st=${seconds - 4}:d=4`,
+          '-t',
+          String(seconds),
+          '-b:a',
+          '160k',
+          '-c:a',
+          'libmp3lame',
+          'score.mp3',
+        ],
+        { cwd: dir, timeout: 180000, maxBuffer: 1024 * 1024 },
+      );
+      return await readFile(join(dir, 'score.mp3'));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+);

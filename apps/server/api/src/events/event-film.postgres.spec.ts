@@ -31,9 +31,19 @@ vi.mock('@libs/security/bounded-download', async (importOriginal) => ({
   }),
 }));
 vi.mock('@api/collections/workflows/utils/story-audio', () => ({
+  fitScore: async () => Buffer.from('score'),
   generateSong: async () => Buffer.from('song'),
   radioMix: async (voice: Buffer, music: Buffer) =>
     Buffer.concat([voice, music.subarray(0, 4)]),
+}));
+vi.mock('@api/events/event-film-catalog', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@api/events/event-film-catalog')>()),
+  filmScore: () => ({
+    key: 'carol',
+    mood: 'tender',
+    title: 'Carol',
+    url: 'https://cdn.genfeed.ai/score.mp3',
+  }),
 }));
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');

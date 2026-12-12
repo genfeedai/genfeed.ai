@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
+  fitScore,
   generateSong,
   radioMix,
 } from '@api/collections/workflows/utils/story-audio';
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { exportStory } from '@api/collections/workflows/utils/story-export';
 import { eventEmailLocale } from '@api/events/event-email.copy';
-import { musicBox } from '@api/events/event-film-music';
+import { filmScore } from '@api/events/event-film-catalog';
 import { type FilmWithItems, filmEdition } from '@api/events/event-film-render';
 import {
   embeddedImage,
@@ -354,17 +355,27 @@ export class EventFilmMediaService {
         };
       }
       case 'musicSource': {
-        const music = await checkpoint('music', async () => ({
-          costCents: 0,
-          storageKey: await this.store(
-            musicBox(
-              CHRISTMAS_FILM.tiers[filmTier(film.tier)].scenes * 16 + 55,
+        const music = await checkpoint('music', async () => {
+          const { data } = await downloadBounded(filmScore(order).url, {
+            destination: { allowedSchemes: ['https:'] },
+            deadlineMs: 60000,
+            maxBytes: 25 * 1024 * 1024,
+            createError: () => new Error('Score download failed'),
+            timeoutError: new Error('Score download expired'),
+          });
+          return {
+            costCents: 0,
+            storageKey: await this.store(
+              await fitScore(
+                data,
+                CHRISTMAS_FILM.tiers[filmTier(film.tier)].scenes * 16 + 55,
+              ),
+              'musics',
+              'audio/mpeg',
+              'mp3',
             ),
-            'musics',
-            'audio/wav',
-            'wav',
-          ),
-        }));
+          };
+        });
         return { musicUrl: await this.url(music), sourceType: 'upload' };
       }
       case 'story.compose-film': {

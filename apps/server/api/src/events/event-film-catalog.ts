@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { eventEmailLocale } from '@api/events/event-email.copy';
 import type { FilmOrder } from '@api/events/event-film-media.service';
 import { CHRISTMAS_FILM, filmTier } from '@genfeedai/contracts/constants';
@@ -30,21 +31,14 @@ const NARRATORS = {
   fr: 'Xb7hH8MSUJpSbSDYk0k2',
 };
 
-export function filmInputs(
-  { film, locale: language }: FilmOrder,
-  referenceImage?: string,
-) {
-  const locale = eventEmailLocale(language);
+/** Story answers by question key, without the photo and letter fields. */
+function storyAnswers(film: FilmOrder['film']): Record<string, string> {
   const seasonal = preset(`christmas-film-${film.filmType}`);
-  const narrator = preset(`story-film-narrator-${locale}`);
-  const style = preset(film.styleKey);
-  const title = z.string().parse(readRecord(seasonal.values.title)[locale]);
   const questions = z
     .array(z.object({ key: z.string() }))
     .parse(preset(String(seasonal.values.questionsKey)).values.questions);
-  const data = readRecord(film.answers);
-  const answers = z.array(z.string()).parse(data.answers);
-  const storyAnswers = Object.fromEntries(
+  const answers = z.array(z.string()).parse(readRecord(film.answers).answers);
+  return Object.fromEntries(
     questions.flatMap((q, i) =>
       [
         'letter',
@@ -57,13 +51,48 @@ export function filmInputs(
         : [[q.key, answers[i] ?? '']],
     ),
   );
+}
+
+const scoreSchema = z
+  .array(
+    z.object({
+      key: z.string(),
+      mood: z.string(),
+      title: z.string(),
+      url: z.string().url(),
+    }),
+  )
+  .min(1);
+
+/** A pooled carol matching the film's chosen tone, stable for the order. */
+export function filmScore({ film, id }: FilmOrder) {
+  const tracks = scoreSchema.parse(preset('story-film-music').values.tracks);
+  const tone = storyAnswers(film).tone;
+  const fitting = tracks.filter((track) => track.mood === tone);
+  const pool = fitting.length ? fitting : tracks;
+  return pool[
+    createHash('sha256').update(id).digest().readUInt32BE(0) % pool.length
+  ];
+}
+
+export function filmInputs(
+  { film, locale: language }: FilmOrder,
+  referenceImage?: string,
+) {
+  const locale = eventEmailLocale(language);
+  const seasonal = preset(`christmas-film-${film.filmType}`);
+  const narrator = preset(`story-film-narrator-${locale}`);
+  const style = preset(film.styleKey);
+  const title = z.string().parse(readRecord(seasonal.values.title)[locale]);
+  const data = readRecord(film.answers);
+  const answers = storyAnswers(film);
   const names = film.names.join(' & ');
   const cast = JSON.stringify({
     names: film.names,
     descriptions: data.descriptions,
-    people: storyAnswers.people,
-    extraPeople: storyAnswers.extraPeople,
-    pets: storyAnswers.pets,
+    people: answers.people,
+    extraPeople: answers.extraPeople,
+    pets: answers.pets,
   });
   return {
     brandId: 'event',
@@ -73,7 +102,7 @@ export function filmInputs(
     title: title.replace('{{names}}', () => names),
     sceneCount: CHRISTMAS_FILM.tiers[filmTier(film.tier)].scenes,
     answersJson: JSON.stringify({
-      ...storyAnswers,
+      ...answers,
       names: film.names,
       recipient: film.recipient,
     }),
