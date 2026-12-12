@@ -23,7 +23,6 @@ import type {
   AdsResearchFilters,
   AdsResearchItem,
   AdsResearchResponse,
-  IAnalyticsPeriodOverview,
   IChannelTarget,
   ILibrarySummary,
   ISocialSource,
@@ -1056,37 +1055,11 @@ export async function mockEmptyContentLibrary(
 // Analytics Mocks
 // ----------------------------------------------------------------------------
 
-export async function mockAnalyticsPeriod(
-  page: Page,
-  overrides: Partial<IAnalyticsPeriodOverview> = {},
-): Promise<void> {
-  const attributes: IAnalyticsPeriodOverview = {
-    totalPosts: 0,
-    totalViews: 0,
-    totalEngagement: 0,
-    totalImpressions: null,
-    avgEngagementRate: 0,
-    coveredDestinations: 0,
-    eligibleDestinations: 0,
-    viewDestinations: 0,
-    publishedDestinations: 0,
-    measurementTimezone: 'UTC',
-    growth: { engagement: 0, posts: 0, views: 0 },
-    ...overrides,
-  };
-  await routeApiPattern(page, '/analytics/overview**', (route) =>
-    route.fulfill({
-      json: { data: { attributes, id: 'period', type: 'analytics' } },
-    }),
-  );
-}
-
 /**
  * Mock for analytics/dashboard data
  */
 export async function mockAnalyticsData(page: Page): Promise<void> {
   const periodEnd = '2025-03-01T12:00:00.000Z';
-  const periodStart = '2025-02-01T12:00:00.000Z';
   await routeApiPattern(page, '/auth/bootstrap/overview**', async (route) => {
     await route.fulfill({
       body: JSON.stringify({
@@ -1136,53 +1109,8 @@ export async function mockAnalyticsData(page: Page): Promise<void> {
       status: 200,
     });
   });
-  await routeApiPattern(page, '/analytics/**', async (route) => {
-    // The reporting filters need the account list from the shared interceptor.
-    if (
-      /\/analytics\/accounts\/?$/.test(new URL(route.request().url()).pathname)
-    ) {
-      await route.fallback();
-      return;
-    }
-    await route.fulfill({
-      body: JSON.stringify({
-        data: {
-          attributes: {
-            avatarsGenerated: 8,
-            creditsUsed: 2500,
-            imagesGenerated: 156,
-            musicGenerated: 12,
-            periodEnd,
-            periodStart,
-            storageUsed: 1024 * 1024 * 500, // 500MB
-            videosGenerated: 42,
-          },
-          id: 'mock-analytics',
-          type: 'analytics',
-        },
-      }),
-      contentType: 'application/json',
-      status: 200,
-    });
-  });
-
-  await mockAnalyticsPeriod(page);
-
-  // AnalyticsAdminController serializes brand leaderboard rows as a collection.
-  // An empty-state overview still reads it, so it must beat /analytics/**.
-  await routeApiPattern(page, '/analytics/brands/leaderboard**', (route) =>
-    route.fulfill({ json: { data: [] } }),
-  );
-
-  // `/analytics/top` (AnalyticsService.getTopContent, used by useTopPosts) is a
-  // JSON:API *collection* — registered after the broad `/analytics/**` handler
-  // above so it wins (Playwright matches routes in reverse registration order).
-  // Without this, the generic single-resource body deserializes as an object
-  // and `deserializeCollection` throws "expected data to be an array", which
-  // AnalyticsPostsList surfaces as a "could not be loaded" error state.
-  // Attribute names match the real, now-fixed server contract
-  // (`AnalyticsTopPostSerializer` / `analyticsResponseProjection.
-  // buildTopContent`) — see genfeedai/genfeed.ai#5404.
+  // Override only the ranking. The shared interceptor owns account choices,
+  // overview, and leaderboard responses, each with a distinct JSON:API shape.
   await routeApiPattern(page, '/analytics/top**', async (route) => {
     await route.fulfill({
       body: JSON.stringify({

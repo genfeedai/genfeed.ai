@@ -25,6 +25,7 @@ import type {
   IAccountAnalyticsDetail,
   IAccountAnalyticsList,
   IAgentBrandContextSnapshot,
+  IAnalyticsPeriodOverview,
   IBrandInterviewStartResult,
   IBrandMemoryInsight,
   IBrandSubscriberStats,
@@ -1235,6 +1236,29 @@ function createMockAccountAnalytics(credentialId: string): IAccountAnalytics {
   };
 }
 
+export function buildAnalyticsPeriodOverview(
+  overrides: Partial<IAnalyticsPeriodOverview> = {},
+) {
+  return wrapInJsonApi<IAnalyticsPeriodOverview>(
+    {
+      totalPosts: 0,
+      totalViews: 0,
+      totalEngagement: 0,
+      totalImpressions: null,
+      avgEngagementRate: 0,
+      eligibleDestinations: 0,
+      coveredDestinations: 0,
+      viewDestinations: 0,
+      publishedDestinations: 0,
+      growth: { engagement: 0, posts: 0, views: 0 },
+      measurementTimezone: 'UTC',
+      ...overrides,
+    },
+    'analytics-overview',
+    'mock-period-overview',
+  );
+}
+
 async function handleAnalyticsRoutes(route: Route): Promise<void> {
   const url = route.request().url();
 
@@ -1302,6 +1326,11 @@ async function handleAnalyticsRoutes(route: Route): Promise<void> {
   }
 
   const { pathname } = new URL(url);
+
+  if (pathname.endsWith('/analytics/overview')) {
+    await route.fulfill({ json: buildAnalyticsPeriodOverview() });
+    return;
+  }
 
   if (pathname.endsWith('/analytics/brands')) {
     // The API always sends period totals beside the page of brands.
