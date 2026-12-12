@@ -12,12 +12,12 @@ describe('PromptBarComposer', () => {
 
     expect(screen.getByTestId('prompt-bar-composer')).toHaveClass(
       'rounded-[var(--radius-workspace-composer)]',
-      'bg-accent',
+      'bg-composer',
       'border',
       'border-border',
     );
     expect(screen.getByTestId('prompt-bar-composer').className).not.toMatch(
-      /(^|\s)shadow-/,
+      /(^|\s)(shadow|opacity)-/,
     );
     expect(screen.getByText('References')).toBeInTheDocument();
     expect(screen.getByTestId('prompt-bar-body')).toHaveTextContent('Editor');

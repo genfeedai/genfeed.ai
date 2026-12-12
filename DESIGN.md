@@ -511,8 +511,8 @@ Four planes, one step apart, and no fifth:
    in Dark so they lift off the card plane, white in Light.
 3. `bg-tertiary` / `accent` — one step above the card: fills nested *inside* a
    card, inputs, chips, and the hover state of a row that sits on a card. The
-   prompt bar and its suggestion chips sit on `accent` (`gray-200`): the one
-   input that has to read against the black canvas from across the page.
+   prompt bar uses `bg-composer`, which draws `accent` at 80% opacity in Dark
+   and at full opacity in Light. Suggestion chips keep the solid `accent` fill.
    `accent` is `gray-200` in both themes; `tertiary` is `gray-200` in Light and
    `#1A1A1A` in Dark, half a step below `gray-200` so a filled input stays
    quieter than its hover.
@@ -738,10 +738,10 @@ render identically. The rule is that a raised surface must have **an edge and a
 plane shift** — a card that differs from the canvas by 1.09:1 and has no edge is
 invisible, which is exactly what the previous `#080808`-on-`#030303` card was.
 
-The docked composer is the exception: it carries no shadow, blur or glass. A
-translucent bar over the canvas is the canvas, so it vanished on black; the bar
-separates by plane only (the solid `accent` fill, `border` and radius from
-`PROMPT_BAR_SURFACE_CLASS`). It never changes size or animates on its own.
+The docked composer uses the shared `PROMPT_BAR_SURFACE_CLASS` for its fill,
+border and radius. Apply opacity to the background alone so the editor, controls
+and border stay crisp. Collapsed Studio keeps its inset fill only in Light.
+The shell has no shadow or blur and never changes size or animates on its own.
 
 Reserve plain `border` for structural dividers (the menu sidebar's right
 edge, the topbar's bottom edge, header separators) where there is no elevation
