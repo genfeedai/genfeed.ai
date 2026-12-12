@@ -13,6 +13,7 @@ import {
 } from '@services/billing/managed-credits.service';
 import { CopyButton } from '@ui/buttons/CopyButton';
 import Card from '@ui/card/Card';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
 import { CircleCheck, Key, TriangleAlert } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
@@ -249,7 +250,7 @@ function ManagedCreditsSuccessContentInner() {
               />
 
               {state.copyError ? (
-                <p className="text-sm text-warning">{state.copyError}</p>
+                <InlineMessage tone="warning">{state.copyError}</InlineMessage>
               ) : null}
             </div>
           ) : null}

@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { PostingSetPickerProps } from '@genfeedai/props/publisher/posting-set-picker.props';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import {
   EMPTY_SELECT_ITEM_VALUE,
@@ -96,7 +97,9 @@ export default function PostingSetPicker({
           </div>
         )}
         {expandError ? (
-          <p className="text-xs text-destructive">{expandError}</p>
+          <InlineMessage size="xs" tone="error">
+            {expandError}
+          </InlineMessage>
         ) : null}
         {children}
         <div className="flex flex-col gap-2">
@@ -125,7 +128,9 @@ export default function PostingSetPicker({
           />
         </div>
         {saveError ? (
-          <p className="text-xs text-destructive">{saveError}</p>
+          <InlineMessage size="xs" tone="error">
+            {saveError}
+          </InlineMessage>
         ) : null}
       </div>
     );
@@ -168,7 +173,9 @@ export default function PostingSetPicker({
         </p>
       ) : null}
       {expandError ? (
-        <p className="text-xs text-destructive">{expandError}</p>
+        <InlineMessage size="xs" tone="error">
+          {expandError}
+        </InlineMessage>
       ) : null}
       <div className="flex items-end gap-2">
         <Input
@@ -190,7 +197,9 @@ export default function PostingSetPicker({
         />
       </div>
       {saveError ? (
-        <p className="text-xs text-destructive">{saveError}</p>
+        <InlineMessage size="xs" tone="error">
+          {saveError}
+        </InlineMessage>
       ) : null}
     </div>
   );

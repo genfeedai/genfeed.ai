@@ -27,6 +27,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { ExternalLink } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -199,16 +200,13 @@ export default function AgentConnect({
             />
           )}
         </div>
-        <p
-          className="text-xs text-muted-foreground sm:text-right"
-          role="status"
-        >
+        <InlineMessage className="sm:text-right" size="xs" tone="muted">
           {isCopied
             ? t('copied')
             : openUrl
               ? t('pasteHint', { agent })
               : t('pasteHintGeneric')}
-        </p>
+        </InlineMessage>
         <p className="text-xs text-muted-foreground sm:text-right">
           <Button
             label={t('useHere')}

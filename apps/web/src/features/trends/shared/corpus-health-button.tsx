@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { CircleCheck, CircleDashed, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -128,9 +129,9 @@ export default function CorpusHealthButton({
           </DialogHeader>
           <DialogBody className="flex flex-col gap-6">
             {isUnavailable ? (
-              <p role="alert" className="text-sm text-warning">
+              <InlineMessage role="alert" tone="warning">
                 {translate('healthError')}
-              </p>
+              </InlineMessage>
             ) : (
               <div className="min-w-0 overflow-x-auto">
                 <div className="min-w-[640px]">
@@ -179,9 +180,13 @@ export default function CorpusHealthButton({
                         </div>
                         {receipt.reason &&
                         !receipt.outcome.endsWith('available') ? (
-                          <p className="mt-1.5 text-sm text-warning">
+                          <InlineMessage
+                            className="mt-1.5"
+                            role="none"
+                            tone="warning"
+                          >
                             {translate(`reasons.${receipt.reason}`)}
-                          </p>
+                          </InlineMessage>
                         ) : null}
                       </li>
                     ))}
@@ -217,10 +222,10 @@ export default function CorpusHealthButton({
                         platform={failure.platform}
                         state={PlatformStatusState.DEGRADED}
                       />
-                      <span className="text-sm text-warning">
+                      <InlineMessage as="span" role="none" tone="warning">
                         {failure.provider}:{' '}
                         {translate(`previewReasons.${failure.reason}`)}
-                      </span>
+                      </InlineMessage>
                       <span className="tabular-nums text-xs text-muted-foreground">
                         {timestamp(failure.latestObservedAt, notRecorded)}
                       </span>

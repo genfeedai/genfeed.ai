@@ -7,6 +7,7 @@ import { Pre } from '@genfeedai/ui';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import DateText from '@ui/time/DateText';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -64,9 +65,9 @@ export default function ExecutionNodeResultItem({
             })}
           </span>
           {result.retryCount > 0 && (
-            <span className="text-warning">
+            <InlineMessage as="span" role="none" tone="warning">
               {translate('accounting.retries', { count: result.retryCount })}
-            </span>
+            </InlineMessage>
           )}
           {isExpanded ? (
             <ChevronDown className="size-4" />

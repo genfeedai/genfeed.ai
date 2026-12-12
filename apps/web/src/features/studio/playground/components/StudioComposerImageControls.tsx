@@ -6,6 +6,7 @@ import {
   IMAGE_EDIT_SIZES,
   isImageEditSize,
 } from '@genfeedai/contracts/constants';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import PromptBarCompactSelect from '@ui/prompt-bars/components/toolbar/PromptBarCompactSelect';
 import { useTranslations } from 'next-intl';
@@ -57,16 +58,16 @@ export default function StudioComposerImageControls({
             value={settings.aspectRatio}
           />
           {droppedEditingControls ? (
-            <p role="status" className="text-xs text-muted-foreground">
+            <InlineMessage size="xs" tone="muted">
               {translate('editImage.removedFluxControls')}
-            </p>
+            </InlineMessage>
           ) : null}
         </div>
       ) : null}
       {isMaiEdit && droppedEditingControls ? (
-        <p role="status" className="mt-2 text-xs text-muted-foreground">
+        <InlineMessage className="mt-2" size="xs" tone="muted">
           {translate('editImage.removedEditControls')}
-        </p>
+        </InlineMessage>
       ) : null}
       {type === 'image-edit' ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -142,13 +143,13 @@ export default function StudioComposerImageControls({
               : translate('editImage.maskSemantics')}
           </p>
           {isEditSourceMissing || isEditingModelUnavailable ? (
-            <p role="status" className="text-xs text-destructive">
+            <InlineMessage role="status" size="xs" tone="error">
               {isEditSourceMissing
                 ? editSources.length > editSourceLimit
                   ? translate('editImage.overLimit', { limit: editSourceLimit })
                   : translate('editImage.chooseSource')
                 : translate('editImage.modelUnavailable')}
-            </p>
+            </InlineMessage>
           ) : null}
         </div>
       ) : null}

@@ -24,6 +24,7 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import SelectedAvatarPreview from '@ui/display/selected-avatar-preview/SelectedAvatarPreview';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   Select,
   SelectContent,
@@ -332,9 +333,9 @@ export default function OrganizationIdentityDefaultsCard() {
         </SettingsRow>
 
         {heygen.error ? (
-          <p role="status" className="text-xs text-muted-foreground">
+          <InlineMessage size="xs" tone="muted">
             {heygen.error}
-          </p>
+          </InlineMessage>
         ) : null}
         {heygen.isReconnectRequired ? (
           <Button
@@ -350,9 +351,9 @@ export default function OrganizationIdentityDefaultsCard() {
         ) : null}
         {orgDefaultVoiceRef?.provider === VoiceProvider.HEYGEN &&
         !orgDefaultVoiceRef.connection ? (
-          <p role="status" className="text-xs text-muted-foreground">
+          <InlineMessage size="xs" tone="muted">
             {translate('reselectVoice')}
-          </p>
+          </InlineMessage>
         ) : null}
         <p className="text-xs text-muted-foreground">
           {translate('summary', {

@@ -11,6 +11,7 @@ import { useThemeLogo } from '@hooks/ui/use-theme-logo/use-theme-logo';
 import { EnvironmentService } from '@services/core/environment.service';
 import { CopyButton } from '@ui/buttons/CopyButton';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import Spinner from '@ui/primitives/spinner';
 import {
@@ -836,11 +837,7 @@ function CopyKeyFallback({
           withWrapper={false}
         />
       </div>
-      {copyError && (
-        <p className="text-sm text-destructive" role="alert">
-          {copyError}
-        </p>
-      )}
+      {copyError && <InlineMessage tone="error">{copyError}</InlineMessage>}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from '@ui/primitives/hover-card';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { buildTargetPreview } from '@/components/previews/preview.helpers';
 import { useReleaseWithPostMedia } from '@/features/posts/release/use-release-target-post';
@@ -53,11 +54,11 @@ function LoadedPostPreview({
   return (
     <>
       {!post ? (
-        <p className="mb-2 text-xs text-muted-foreground" role="status">
+        <InlineMessage className="mb-2" size="xs" tone="muted">
           {isError
             ? 'Full post preview unavailable. Open the post to review it.'
             : 'Loading post preview…'}
-        </p>
+        </InlineMessage>
       ) : null}
       {post ? (
         <PlatformPreview presentation="compact" post={post} />

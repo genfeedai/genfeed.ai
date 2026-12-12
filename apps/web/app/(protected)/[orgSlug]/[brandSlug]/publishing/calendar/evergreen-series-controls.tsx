@@ -17,6 +17,7 @@ import { ReleaseGroupsService } from '@services/content/release-groups.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import DateText from '@ui/time/DateText';
@@ -244,11 +245,7 @@ export default function EvergreenSeriesControls({
         </p>
       </div>
 
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
 
       {!isExhausted ? (
         <>
@@ -302,9 +299,7 @@ export default function EvergreenSeriesControls({
               )}
             </div>
           ) : previewError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {previewError}
-            </p>
+            <InlineMessage tone="error">{previewError}</InlineMessage>
           ) : null}
 
           <div className="flex flex-wrap gap-2">

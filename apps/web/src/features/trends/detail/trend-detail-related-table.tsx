@@ -76,6 +76,7 @@ export default function TrendDetailRelatedTable({
               header: translate('columns.growth'),
               key: 'growthRate',
               render: (item) => (
+                // ui-guard-allow:inline-message-hand-built -- growth percentage is a tinted metric, not a message
                 <span
                   className={
                     item.growthRate > 0 ? 'text-success' : 'text-destructive'

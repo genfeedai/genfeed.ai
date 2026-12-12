@@ -27,6 +27,7 @@ export default function StoryboardRuntimeRail({
       aria-label={translate('ariaLabel')}
       className="flex min-w-0 items-center gap-3 text-xs"
     >
+      {/* ui-guard-allow:inline-message-hand-built -- budget metric, tinted only when over budget */}
       <span
         className={cn(
           'whitespace-nowrap font-medium tabular-nums',

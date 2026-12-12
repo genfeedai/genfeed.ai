@@ -501,6 +501,7 @@ export default function AnalyticsOrganizationsList({
         header: translate('analyticsList.columns.growth'),
         key: 'growth',
         render: (org) => (
+          // ui-guard-allow:inline-message-hand-built -- tinted growth figure (signed delta), not a message
           <span
             className={`font-mono ${
               org.growth > 0

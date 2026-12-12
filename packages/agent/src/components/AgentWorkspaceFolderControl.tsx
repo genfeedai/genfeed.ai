@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { ChevronsUpDown, Folder } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -108,12 +109,14 @@ export function AgentWorkspaceFolderControl(): ReactElement | null {
         </DropdownMenuContent>
       </DropdownMenu>
       {error ? (
-        <p
-          className="min-w-0 text-2xs text-warning"
+        <InlineMessage
+          size="xs"
+          tone="warning"
+          className="min-w-0"
           data-testid="agent-workspace-folder-error"
         >
           {error}
-        </p>
+        </InlineMessage>
       ) : null}
     </div>
   );

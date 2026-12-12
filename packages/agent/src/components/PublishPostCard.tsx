@@ -19,6 +19,7 @@ import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
@@ -824,9 +825,9 @@ export function PublishPostCard({
             : translate('confirmPublish')}
       </Button>
       {phase === 'awaiting' ? (
-        <p className="mt-2 text-xs text-muted-foreground" role="status">
+        <InlineMessage size="xs" tone="muted" className="mt-2">
           {translate('awaitingResult')}
-        </p>
+        </InlineMessage>
       ) : null}
     </Card>
   );

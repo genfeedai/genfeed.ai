@@ -6,6 +6,7 @@ import type { GenerationHarnessSettingsCardProps } from '@genfeedai/props/ui/gen
 import GenerationToggleRow from '@ui/dropdowns/generation-setup/GenerationToggleRow';
 import GenerationTriStateControl from '@ui/dropdowns/generation-setup/GenerationTriStateControl';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 
 function getBrandHintKey(
@@ -47,9 +48,7 @@ export default function GenerationHarnessSettingsCard({
         </div>
       ) : null}
       {isLoading ? (
-        <p className="text-sm" role="status">
-          {translate('loading')}
-        </p>
+        <InlineMessage tone="muted">{translate('loading')}</InlineMessage>
       ) : null}
       {settings ? (
         <>
@@ -88,9 +87,7 @@ export default function GenerationHarnessSettingsCard({
       ) : null}
       {error ? (
         <div className="space-y-2">
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
+          <InlineMessage tone="error">{error}</InlineMessage>
           <Button
             size={ButtonSize.SM}
             variant={ButtonVariant.SECONDARY}

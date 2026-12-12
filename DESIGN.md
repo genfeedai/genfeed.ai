@@ -939,6 +939,20 @@ its place only where it tells the viewer something.
 `rounded-md`, `body-md` type. Placeholders use `text-gray-800`, never
 lower. Focus lifts the border to `foreground/50` and draws no ring.
 
+### Inline message
+
+One line of status, help or error copy (a form error, "Saving…", a hint under a
+control, a quota warning) is `InlineMessage` from `@ui/primitives/inline-message`.
+`tone` is `error`, `warning`, `success`, `muted` or `default`; `size` is `sm`
+(default) or `xs`. The live role follows the tone: `alert` for `error`, `status`
+otherwise, and `role="none"` for static help already wired through
+`aria-describedby`. `as="span"` keeps it inline inside a row of other text.
+`className` is for layout only. A notice with a title or actions is `Alert`; a
+whole empty or loading region is `EmptyState` or `Loading`. `Field` renders its
+help, description and error through it. A `<p>` or `<span>` with
+`role="alert|status"` or a `text-destructive|warning|success` tone fails the
+`inline-messages` hand-built guard.
+
 ### Dropdown
 
 `bg-elevated` panel with `shadow-dropdown`. Items are `rounded-sm` (4px), at least
