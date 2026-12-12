@@ -279,7 +279,7 @@ function featuredSection() {
 
 function digestRow() {
   const row = within(allSection())
-    .getAllByTestId('workflow-template-row')
+    .getAllByTestId('workflow-template-card')
     .find((candidate) => within(candidate).queryByText('Daily digest'));
   if (!row) {
     throw new Error('Daily digest row not rendered');
@@ -386,12 +386,12 @@ describe('WorkflowTemplatesPage', () => {
     });
   });
 
-  it('renders Featured, Browse by type and All in order', async () => {
+  it('keeps pins and the gallery with compact category filters', async () => {
     await renderLoadedPage();
 
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
-    ).toEqual(['Featured', 'Browse by type', 'All templates']);
+    ).toEqual(['Featured', 'All templates']);
   });
 
   it('reloads every template source from the Refresh button', async () => {
@@ -490,7 +490,7 @@ describe('WorkflowTemplatesPage', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
-    ).toEqual(['Browse by type', 'All templates']);
+    ).toEqual(['All templates']);
   });
 
   it('shows the code showcase in rank order when nothing is pinned', async () => {
@@ -517,27 +517,11 @@ describe('WorkflowTemplatesPage', () => {
     ]);
     render(<WorkflowTemplatesPage />);
 
-    await waitFor(() => {
-      expect(
-        within(featuredSection()).getByText('First showcase'),
-      ).toBeInTheDocument();
-    });
-
+    const all = await screen.findByRole('region', { name: 'All templates' });
+    expect(await within(all).findByText('First showcase')).toBeVisible();
+    expect(screen.getAllByText('First showcase')).toHaveLength(1);
     expect(
-      within(featuredSection())
-        .getAllByTestId('workflow-template-card')
-        .map((card) => within(card).getByRole('heading').textContent),
-    ).toEqual(['First showcase', 'Second showcase']);
-    expect(
-      within(featuredSection()).queryByText('Plain template'),
-    ).not.toBeInTheDocument();
-    expect(
-      within(featuredSection()).queryByText('Daily digest'),
-    ).not.toBeInTheDocument();
-    expect(
-      within(featuredSection()).getAllByRole('link', {
-        name: 'Use template',
-      })[0],
+      within(all).getAllByRole('link', { name: 'Use template' })[0],
     ).toHaveAttribute(
       'href',
       '/demo/FUDNEWS/automation/workflows/templates?template=first',
@@ -546,8 +530,8 @@ describe('WorkflowTemplatesPage', () => {
 
     expect(
       within(allSection())
-        .getAllByTestId('workflow-template-row')
-        .map((row) => row.querySelector('p')?.textContent),
+        .getAllByTestId('workflow-template-card')
+        .map((row) => within(row).getByRole('heading').textContent),
     ).toEqual([
       'First showcase',
       'Second showcase',
@@ -691,14 +675,20 @@ describe('WorkflowTemplatesPage', () => {
     expect(screen.getAllByTestId('section-topbar')).toHaveLength(1);
   });
 
-  it('lists All as rows with no view switch', async () => {
+  it('puts a clickable full-width preview above each workflow title', async () => {
     await renderLoadedPage();
 
     const all = allSection();
-    expect(within(all).getAllByTestId('workflow-template-row')).toHaveLength(2);
-    expect(
-      within(all).queryByTestId('workflow-template-card'),
-    ).not.toBeInTheDocument();
+    expect(within(all).getAllByTestId('workflow-template-card')).toHaveLength(
+      2,
+    );
+    for (const tile of within(all).getAllByTestId('workflow-template-card')) {
+      const media = within(tile).getByRole('button', { name: /^Preview / });
+      expect(
+        media.compareDocumentPosition(within(tile).getByRole('heading')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
     expect(screen.queryByRole('button', { name: /^(List|Grid)$/ })).toBeNull();
   });
 
@@ -720,6 +710,7 @@ describe('WorkflowTemplatesPage', () => {
       within(browse).getByRole('button', { name: 'Social Media' }),
     );
 
+    expect(screen.queryByText('Founder thread')).toBeNull();
     const all = allSection();
     expect(within(all).getByText('Social blast')).toBeInTheDocument();
     expect(within(all).queryByText('Daily digest')).not.toBeInTheDocument();
@@ -769,7 +760,7 @@ describe('WorkflowTemplatesPage', () => {
     await renderLoadedPage();
 
     for (const row of within(allSection()).getAllByTestId(
-      'workflow-template-row',
+      'workflow-template-card',
     )) {
       expect(visibleActions(row).sort()).toEqual([
         'More actions',
@@ -783,7 +774,11 @@ describe('WorkflowTemplatesPage', () => {
     );
     expect(featuredCards).toHaveLength(1);
     for (const card of featuredCards) {
-      expect(visibleActions(card)).toEqual(['Use template', 'More actions']);
+      expect(visibleActions(card)).toEqual([
+        'Preview Founder thread',
+        'More actions',
+        'Use template',
+      ]);
     }
 
     expect(
@@ -1024,7 +1019,7 @@ describe('WorkflowTemplatesPage', () => {
 
     const socialRow = () =>
       within(allSection())
-        .getAllByTestId('workflow-template-row')
+        .getAllByTestId('workflow-template-card')
         .find((row) => within(row).queryByText('Social blast')) as HTMLElement;
     expect(
       within(socialRow()).getByText(
@@ -1215,9 +1210,7 @@ describe('WorkflowTemplatesPage', () => {
         await within(allSection()).findByText('Fashion Camera Loop'),
       ).toBeVisible();
       expect(
-        within(allSection()).getByRole('img', {
-          name: 'Preview of Fashion Camera Loop',
-        }),
+        within(allSection()).getByLabelText('Preview of Fashion Camera Loop'),
       ).toHaveAttribute('src', expect.stringContaining('fashion-camera-loop'));
       expect(
         screen.queryByRole('link', { name: 'Use template' }),

@@ -178,8 +178,9 @@ export function buildCatalogItems({
 export function buildFeaturedItems(
   featured: FeaturedWorkflow[],
   untitledLabel: string,
+  filters?: WorkflowTemplateCatalogFilter,
 ): CatalogItem[] {
-  return featured.map((workflow) => ({
+  const items = featured.map<CatalogItem>((workflow) => ({
     description: workflow.description ?? '',
     edges: workflow.edges,
     featuredWorkflowId: workflow.id,
@@ -193,33 +194,7 @@ export function buildFeaturedItems(
     source: 'available',
     title: workflow.label ?? untitledLabel,
   }));
-}
-
-/**
- * Featured fallback when nothing is pinned (#5510): the code showcase, in
- * `featuredRank` order. "Use" opens the template, the same path as All.
- */
-export function buildShowcaseFeaturedItems(
-  templates: WorkflowTemplate[],
-  href: (path: string) => string,
-): CatalogItem[] {
-  return templates
-    .flatMap((template) => {
-      const featuredRank = readFeaturedRank(template.featuredRank);
-      if (featuredRank === null) {
-        return [];
-      }
-      return [
-        {
-          ...toTemplateCatalogItem(template, href),
-          featuredRank,
-          id: `showcase-${template.id}`,
-        },
-      ];
-    })
-    .sort(
-      (left, right) => (left.featuredRank ?? 0) - (right.featuredRank ?? 0),
-    );
+  return filters ? filterCatalogItems(items, filters) : items;
 }
 
 export function buildTypeTiles(

@@ -2,7 +2,7 @@ import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/co
 import type { WorkflowSummary } from '@/features/workflows/services/workflow-api';
 
 /**
- * Props for the library's row and card. They reference the app-local
+ * Props for the library's gallery tile. They reference the app-local
  * `WorkflowSummary`, which `packages/props` cannot import, so they live beside
  * the feature like the other workflow feature props.
  */
@@ -34,9 +34,4 @@ export interface WorkflowFactLineProps {
 export interface WorkflowScheduleSwitchProps {
   workflow: WorkflowSummary;
   onToggleSchedule: (isEnabled: boolean) => void;
-}
-
-export interface WorkflowOpenActionProps {
-  name: string;
-  href: string;
 }

@@ -4,7 +4,7 @@ import type { WorkflowCardPreviewProps } from './workflow-card-preview.props';
 export interface WorkflowTemplateCardPreviewProps
   extends Pick<WorkflowCardPreviewProps, 'edges' | 'name' | 'nodes'> {
   previewId?: string;
-  compact?: boolean;
+  inDetails?: boolean;
   /** Shown instead of the workflow graph when present (#5498). */
   exampleOutput?: WorkflowTemplateExampleOutput | null;
 }

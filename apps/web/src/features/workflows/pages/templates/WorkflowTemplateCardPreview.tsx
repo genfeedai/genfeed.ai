@@ -16,7 +16,6 @@ import type {
 import WorkflowCardPreview from '../library/WorkflowCardPreview';
 import { templateIllustration } from './workflow-template-preview';
 
-/** Card widths: the Featured carousel caps at 26rem, the grid at a third. */
 const EXAMPLE_IMAGE_SIZES = '(min-width: 768px) 26rem, 85vw';
 
 /** Share of the card that must be on screen before the video plays. */
@@ -85,34 +84,22 @@ export default function WorkflowTemplateCardPreview({
   edges,
   exampleOutput: verifiedOutput,
   previewId,
-  compact,
+  inDetails,
   name,
   nodes,
 }: WorkflowTemplateCardPreviewProps) {
   const translate = useTranslations('pages.workflows.templates');
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
-  const exampleOutput = verifiedOutput ?? templateIllustration(previewId);
-  const isPoster =
-    compact &&
-    exampleOutput?.mediaType === MediaType.VIDEO &&
-    !!exampleOutput.posterUrl;
+  const illustration = verifiedOutput
+    ? undefined
+    : templateIllustration(previewId);
+  const tile = illustration?.tile;
+  const exampleOutput = verifiedOutput ?? illustration;
   if (!exampleOutput || exampleOutput.url === failedUrl) {
-    if (compact && !failedUrl)
-      return (
-        <WorkflowCardPreview
-          name={name}
-          thumbnail="/app-catalog/automation.webp"
-          nodes={nodes}
-          edges={edges}
-        />
-      );
     return <WorkflowCardPreview name={name} nodes={nodes} edges={edges} />;
   }
-
-  const imageUrl = isPoster
-    ? (exampleOutput.posterUrl ?? exampleOutput.url)
-    : exampleOutput.url;
+  const imageUrl = exampleOutput.url;
   const label = !verifiedOutput
     ? translate('exampleOutput.previewAlt', { name })
     : translate(
@@ -125,14 +112,14 @@ export default function WorkflowTemplateCardPreview({
 
   return (
     <div
-      className="relative aspect-video overflow-hidden rounded-md border border-border bg-background"
+      className="relative aspect-video overflow-hidden rounded-xl bg-muted"
       data-testid={
         verifiedOutput
           ? 'workflow-template-example-output'
           : 'workflow-template-illustration'
       }
     >
-      {exampleOutput.mediaType === MediaType.VIDEO && !isPoster ? (
+      {exampleOutput.mediaType === MediaType.VIDEO ? (
         <WorkflowTemplateExampleVideo
           // A new video remounts, so playback restarts on the new source.
           key={exampleOutput.url}
@@ -140,6 +127,28 @@ export default function WorkflowTemplateCardPreview({
           label={label}
           onError={markFailed}
         />
+      ) : tile ? (
+        <div
+          data-rows={tile.rows}
+          className="absolute top-1/2 aspect-square w-full -translate-y-[36%] data-[rows=8]:-translate-y-1/2 overflow-hidden motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
+        >
+          <Image
+            unoptimized
+            src={tile.atlasUrl}
+            alt={label}
+            loading="lazy"
+            width={tile.columns * 256}
+            height={tile.rows * 256}
+            className="absolute max-w-none"
+            style={{
+              height: `${tile.rows * 100}%`,
+              left: `${-tile.column * 100}%`,
+              top: `${-tile.row * 100}%`,
+              width: `${tile.columns * 100}%`,
+            }}
+            onError={markFailed}
+          />
+        </div>
       ) : (
         <Image
           unoptimized={
@@ -147,14 +156,14 @@ export default function WorkflowTemplateCardPreview({
           }
           src={imageUrl}
           alt={label}
-          className="object-cover object-center outline-media"
+          className="object-cover object-center motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
           fill
           loading="lazy"
           sizes={EXAMPLE_IMAGE_SIZES}
           onError={markFailed}
         />
       )}
-      {!verifiedOutput && !compact ? (
+      {!verifiedOutput && inDetails ? (
         <Badge
           casing="normal"
           variant="secondary"

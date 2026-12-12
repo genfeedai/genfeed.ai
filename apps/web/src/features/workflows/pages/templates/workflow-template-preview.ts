@@ -1,24 +1,20 @@
 import { MediaType } from '@genfeedai/contracts';
 import type { WorkflowTemplateExampleOutput } from '@genfeedai/contracts/interfaces';
+import {
+  type GenerationSetupLookPreviewTile,
+  getGenerationSetupLookPreviewTile,
+} from '@/features/studio/constants/generation-setup-look-preview.constant';
 
 // Owned illustrations are kept separate from verified workflow outputs.
 // Never turn an arbitrary template key or workflow metadata into an asset URL.
-const showcasePrefix = /^showcase-/;
+
+type Illustration = WorkflowTemplateExampleOutput & {
+  tile?: GenerationSetupLookPreviewTile;
+};
+const SYSTEM_PREFIX = /^system-/;
 const covers = [
   [
-    /^template-(founder-|research-|provider-|weekly-article)/,
-    '/storyboard-presets/founderStory.webp',
-  ],
-  [
-    /^template-(youtube-|single-image|daily-image|motivational|story-film-(illustration|poster))/,
-    '/workflow-previews/editorial.webp',
-  ],
-  [
-    /^template-(multi-platform-resize|image-series|carousel-)/,
-    '/workflow-previews/keyframes.webp',
-  ],
-  [
-    /^template-(virtual-staging|floor-plan|instagram-remix|ad-remix|model-comparison)/,
+    /^template-(virtual-staging|floor-plan|ad-remix|model-comparison)/,
     '/storyboard-presets/beforeAfter.webp',
   ],
   [
@@ -26,46 +22,77 @@ const covers = [
     '/storyboard-presets/productLaunch.webp',
   ],
   [
-    /^template-(local-|compose-|localize-|talking-|generate-speaking|avatar-)/,
-    '/app-catalog/editor.webp',
-  ],
-  [
-    /^template-(story-|social-media-video|scheduled-video)/,
-    '/app-catalog/storyboard.webp',
-  ],
-  [/^template-.*trend/, '/app-catalog/discovery.webp'],
-  [
-    /^template-(release|daily-brand|content-|weekly-brand)/,
-    '/app-catalog/messages.webp',
+    /^template-(founder-x|research-|provider-|weekly-article)/,
+    '/storyboard-presets/founderStory.webp',
   ],
 ] as const;
 
-export function templateIllustration(
-  itemId?: string,
-): WorkflowTemplateExampleOutput | undefined {
-  const id = itemId?.replace(showcasePrefix, 'template-');
-  if (!id) return;
+const shots = [
+  [/^template-founder-editorial/, 'style', 'sketch'],
+  [/^template-youtube-shorts/, 'style', 'comic'],
+  [/^template-youtube-recap/, 'camera', 'wide-angle'],
+  [/^template-youtube-livestream/, 'lighting', 'rim-light'],
+  [/^template-youtube-thumbnail-variations/, 'style', 'digital-art'],
+  [/^template-(youtube-|single-image)/, 'lighting', 'neon'],
+  [
+    /^template-(one-shot-director|compose-video|local-footage|localize)/,
+    'lighting',
+    'cinematic',
+  ],
+  [
+    /^template-(founder-newsletter|release-|motivational)/,
+    'style',
+    'minimalist',
+  ],
+  [/^template-instagram/, 'camera', 'fisheye'],
+  [/^template-(avatar-|talking-|generate-speaking)/, 'camera', 'portrait'],
+  [/^template-(social-media-video|scheduled-video)/, 'scene', 'urban-street'],
+  [
+    /^template-(multi-platform-resize|image-series|carousel-)/,
+    'camera',
+    'drone',
+  ],
+  [/^template-story-film-(motion|render)/, 'style', 'cinematic'],
+  [/^template-story-film-(poster|illustration)/, 'style', 'oil-painting'],
+  [/^template-story-film-(script|scenes)/, 'style', 'noir'],
+  [/^template-story-(credits|radio|film-speech)/, 'mood', 'dreamy'],
+  [/^template-(story-|daily-image)/, 'style', 'anime'],
+  [/^template-(weekly-brand|content-|daily-brand)/, 'scene', 'city-skyline'],
+  [/^template-.*trend/, 'lighting', 'golden-hour'],
+] as const;
+
+// Pick a stable crop from bundled artwork for workflows without a poster.
+function coverTile(id: string) {
+  const match = shots.find(([pattern]) => pattern.test(id));
+  if (match) return getGenerationSetupLookPreviewTile(match[1], match[2], true);
+}
+
+export function templateIllustration(id?: string): Illustration | undefined {
+  if (!id || id.startsWith('featured-')) return;
+  const key = id.replace(SYSTEM_PREFIX, 'template-');
   if (
-    id === 'template-fashion-camera-loop' ||
-    id === 'template-camera-motion-test'
+    key === 'template-fashion-camera-loop' ||
+    key === 'template-camera-motion-test'
   ) {
     return {
       mediaType: MediaType.VIDEO,
       posterUrl:
-        id === 'template-camera-motion-test'
+        key === 'template-camera-motion-test'
           ? '/workflow-previews/editorial.webp'
           : '/workflow-previews/fashion-camera-loop.webp',
       url:
-        id === 'template-camera-motion-test'
+        key === 'template-camera-motion-test'
           ? '/workflow-previews/camera-motion-test.mp4'
           : '/workflow-previews/fashion-camera-loop.mp4',
     };
   }
-  if (id === 'template-keyframe-contact-sheet')
+  if (key === 'template-keyframe-contact-sheet')
     return {
       mediaType: MediaType.IMAGE,
       url: '/workflow-previews/keyframes.webp',
     };
-  const url = covers.find(([pattern]) => pattern.test(id))?.[1];
+  const url = covers.find(([pattern]) => pattern.test(key))?.[1];
   if (url) return { mediaType: MediaType.IMAGE, url };
+  const tile = coverTile(key);
+  if (tile) return { mediaType: MediaType.IMAGE, url: tile.atlasUrl, tile };
 }

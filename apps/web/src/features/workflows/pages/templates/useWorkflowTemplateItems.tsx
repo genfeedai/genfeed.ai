@@ -1,8 +1,8 @@
-import { ButtonSize, ButtonVariant, CardGap } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
-import Card from '@ui/card/Card';
+
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
-import ListRow from '@ui/lists/list-row/ListRow';
+
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -45,7 +45,7 @@ export function useWorkflowTemplateItems({
     if (previewOnly && !item.systemEntry?.installedWorkflowId)
       return (
         <Button
-          size={ButtonSize.SM}
+          size={ButtonSize.XS}
           variant={ButtonVariant.SECONDARY}
           onClick={() => setDetailsItem(item)}
         >
@@ -57,8 +57,8 @@ export function useWorkflowTemplateItems({
       const isCopying = featuredWorkflowId === copyingFeaturedWorkflowId;
       return (
         <Button
-          variant={ButtonVariant.DEFAULT}
-          size={ButtonSize.SM}
+          variant={ButtonVariant.SECONDARY}
+          size={ButtonSize.XS}
           disabled={isCopying}
           onClick={() => void copyFeaturedWorkflow(featuredWorkflowId)}
         >
@@ -73,8 +73,8 @@ export function useWorkflowTemplateItems({
       return (
         <Button
           asChild
-          variant={ButtonVariant.DEFAULT}
-          size={ButtonSize.SM}
+          variant={ButtonVariant.SECONDARY}
+          size={ButtonSize.XS}
           withWrapper={false}
         >
           <Link href={item.href}>{translate('actions.useTemplate')}</Link>
@@ -90,8 +90,8 @@ export function useWorkflowTemplateItems({
     const isInstalling = entry.canonicalId === installingCanonicalId;
     return (
       <Button
-        variant={ButtonVariant.DEFAULT}
-        size={ButtonSize.SM}
+        variant={ButtonVariant.SECONDARY}
+        size={ButtonSize.XS}
         disabled={isInstalling}
         onClick={() => void installSystemEntry(entry, true)}
       >
@@ -140,77 +140,53 @@ export function useWorkflowTemplateItems({
     return undefined;
   }
 
-  function renderItemActions(item: CatalogItem) {
-    if (previewOnly) return renderPrimaryAction(item);
-    return (
-      <CollectionItemActions
-        overflow={overflowActions(item)}
-        primary={renderPrimaryAction(item)}
-      />
-    );
-  }
-
   function renderTemplateCard(item: CatalogItem) {
     return (
-      <Card
-        className="h-full"
-        label={item.title}
-        description={item.description}
-        gap={CardGap.LG}
-        bodyClassName="h-full justify-between"
+      <article
+        className="group min-w-0"
+        aria-label={item.title}
         data-testid="workflow-template-card"
       >
-        <WorkflowTemplateCardPreview
-          previewId={item.id}
-          name={item.title}
-          exampleOutput={item.exampleOutput}
-          nodes={item.nodes}
-          edges={item.edges}
-        />
-        <div className="flex items-center justify-between gap-2">
+        <Button
+          variant={ButtonVariant.UNSTYLED}
+          withWrapper={false}
+          ariaLabel={translate('actions.preview', { name: item.title })}
+          onClick={() => setDetailsItem(item)}
+          className="block w-full text-left"
+        >
+          <WorkflowTemplateCardPreview
+            name={item.title}
+            previewId={item.id}
+            exampleOutput={item.exampleOutput}
+            nodes={item.nodes}
+            edges={item.edges}
+          />
+        </Button>
+        <div className="mt-2.5 flex items-start justify-between gap-2">
+          <h3 className="line-clamp-2 min-w-0 text-sm font-semibold leading-5 text-foreground">
+            {item.title}
+          </h3>
+          {!previewOnly ? (
+            <CollectionItemActions overflow={overflowActions(item)} />
+          ) : null}
+        </div>
+        <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
+          {item.description}
+        </p>
+        <div className="mt-2 flex items-center justify-between gap-2">
           <span className="min-w-0 truncate text-xs text-muted-foreground">
             {factsLine(item)}
           </span>
-          {renderItemActions(item)}
+          {renderPrimaryAction(item)}
         </div>
-      </Card>
-    );
-  }
-
-  function renderTemplateRow(item: CatalogItem) {
-    return (
-      <ListRow
-        leading={
-          <Button
-            variant={ButtonVariant.UNSTYLED}
-            withWrapper={false}
-            ariaLabel={translate('actions.preview', { name: item.title })}
-            onClick={() => setDetailsItem(item)}
-            className="w-14 shrink-0 self-center sm:w-28"
-          >
-            <WorkflowTemplateCardPreview
-              name={item.title}
-              previewId={item.id}
-              compact
-              exampleOutput={item.exampleOutput}
-              nodes={item.nodes}
-              edges={item.edges}
-            />
-          </Button>
-        }
-        title={item.title}
-        description={item.description}
-        meta={factsLine(item)}
-        trailing={renderItemActions(item)}
-        data-testid="workflow-template-row"
-      />
+      </article>
     );
   }
 
   return {
     sourceLabel,
     renderTemplateCard,
-    renderTemplateRow,
+
     detailsInstallAction,
   };
 }
