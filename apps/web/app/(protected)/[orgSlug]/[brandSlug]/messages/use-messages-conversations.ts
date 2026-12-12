@@ -17,6 +17,7 @@ import {
 import type {
   MessagesAcknowledgeableCursor,
   MessagesInboxRefreshParts,
+  MessagesThreadPage,
   UseMessagesConversationsParams,
 } from '@/features/messages/props/messages-conversations.props';
 import type { MessagesRealtimeBatch } from '@/features/messages/props/messages-realtime.props';
@@ -34,6 +35,12 @@ import {
 import { useMessagesRealtime } from './use-messages-realtime';
 
 export type { UseMessagesConversationsParams } from '@/features/messages/props/messages-conversations.props';
+
+/** Transcript pages kept for switching back to a conversation. */
+export const MESSAGES_THREAD_CACHE_SIZE = 20;
+/** How long a pointer or focus rests on a row before its thread prefetches. */
+export const MESSAGES_PREFETCH_INTENT_MS = 120;
+const MESSAGES_THREAD_PAGE_SIZE = 50;
 
 export function useMessagesConversations({
   getMessagesService,
@@ -118,6 +125,21 @@ export function useMessagesConversations({
     promise: Promise<void>;
     startedAt: number;
   } | null>(null);
+  // Transcript pages already loaded (least recently stored first), so a
+  // conversation opened again shows at once while it revalidates; and the
+  // prefetches in flight, so a hover and the click after it share a request.
+  const threadPagesRef = useRef(new Map<string, MessagesThreadPage>());
+  const threadPrefetchesRef = useRef(
+    new Map<string, Promise<MessagesThreadPage>>(),
+  );
+  const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showThreadPage = useCallback((page: MessagesThreadPage) => {
+    const { items, ...pagination } = page.transcript;
+    setMessages(items);
+    setMessagePagination(pagination);
+    setAcknowledgeableCursor(page.cursor);
+  }, []);
 
   const replaceConversationRows = useCallback(
     (rows: readonly SocialConversationModel[]) => {
@@ -134,10 +156,24 @@ export function useMessagesConversations({
     [],
   );
 
-  const selectConversation = useCallback((conversationId: string | null) => {
-    setSelectedId(conversationId);
-    writeSelectedIdParam(conversationId, MESSAGES_CONVERSATION_QUERY_PARAM);
-  }, []);
+  const selectConversation = useCallback(
+    (conversationId: string | null) => {
+      // Applied with the selection, so the new thread's first frame is its
+      // cached transcript or the loading state, never the previous thread.
+      if (conversationId && conversationId !== selectedIdRef.current) {
+        const cached = threadPagesRef.current.get(
+          threadPageKey(conversationId, 1),
+        );
+        if (cached) {
+          showThreadPage(cached);
+        }
+        setIsLoadingMessages(!cached);
+      }
+      setSelectedId(conversationId);
+      writeSelectedIdParam(conversationId, MESSAGES_CONVERSATION_QUERY_PARAM);
+    },
+    [showThreadPage],
+  );
 
   // The inbox list depends on the query alone: switching conversations never
   // refetches it. Rows stay on screen while a reload is in flight.
@@ -208,13 +244,25 @@ export function useMessagesConversations({
 
     const controller = new AbortController();
     const { signal } = controller;
-    setIsLoadingMessages(true);
+    const pageKey = threadPageKey(selectedId, messagePage);
+    // A cached page shows at once and revalidates without a loading state.
+    const cached = threadPagesRef.current.get(pageKey);
+    if (cached) {
+      showThreadPage(cached);
+    }
+    setIsLoadingMessages(!cached);
     setLoadError(null);
     const knownConversation = conversationsRef.current.find(
       (conversation) => conversation.id === selectedId,
     );
 
-    const loadThread = async () => {
+    const loadThread = async (): Promise<MessagesThreadPage | null> => {
+      const prefetched = await threadPrefetchesRef.current
+        .get(pageKey)
+        ?.catch(() => null);
+      if (prefetched) {
+        return prefetched;
+      }
       const service = await getMessagesService();
       let sequenceBeforeTranscript = knownConversation?.inboundSequence;
 
@@ -224,7 +272,7 @@ export function useMessagesConversations({
           conversation = await service.getConversation(selectedId, signal);
         } catch (lookupError: unknown) {
           if (signal.aborted || isAbortLike(lookupError)) {
-            return;
+            return null;
           }
           // The address named a conversation this inbox cannot open.
           writeSelectedIdParam(null, MESSAGES_CONVERSATION_QUERY_PARAM);
@@ -233,34 +281,37 @@ export function useMessagesConversations({
               ? (conversationsRef.current[0]?.id ?? null)
               : current,
           );
-          return;
+          return null;
         }
         if (signal.aborted) {
-          return;
+          return null;
         }
         setPinnedConversation(conversation);
         sequenceBeforeTranscript = conversation.inboundSequence;
       }
 
-      const result = await service.listMessagesPage(
+      const transcript = await service.listMessagesPage(
         selectedId,
-        { limit: 50, page: messagePage },
+        { limit: MESSAGES_THREAD_PAGE_SIZE, page: messagePage },
         signal,
       );
-      if (signal.aborted) {
-        return;
-      }
-      const { items: nextMessages, ...pagination } = result;
-      setMessages(nextMessages);
-      setMessagePagination(pagination);
-      setAcknowledgeableCursor(
-        toAcknowledgeableCursor(selectedId, sequenceBeforeTranscript),
-      );
+      const page = {
+        cursor: toAcknowledgeableCursor(selectedId, sequenceBeforeTranscript),
+        transcript,
+      };
+      rememberThreadPage(threadPagesRef.current, pageKey, page);
+      return page;
     };
 
     loadThread()
+      .then((page) => {
+        if (page && !signal.aborted) {
+          showThreadPage(page);
+        }
+      })
       .catch((err: unknown) => {
-        if (!isAbortLike(err)) {
+        // A failed revalidation keeps the cached transcript on screen.
+        if (!isAbortLike(err) && !cached) {
           setLoadError(getMessagesErrorMessage(err));
         }
       })
@@ -271,7 +322,7 @@ export function useMessagesConversations({
       });
 
     return () => controller.abort();
-  }, [getMessagesService, messagePage, selectedId]);
+  }, [getMessagesService, messagePage, selectedId, showThreadPage]);
 
   const fetchInbox = useCallback(
     async (
@@ -293,12 +344,31 @@ export function useMessagesConversations({
           ? service.getConversation(threadId).then(async (conversation) => ({
               conversation,
               transcript: await service.listMessagesPage(threadId, {
-                limit: 50,
+                limit: MESSAGES_THREAD_PAGE_SIZE,
                 page: messagePage,
               }),
             }))
           : null,
       ]);
+      const threadPage =
+        threadResult && threadId
+          ? {
+              cursor: toAcknowledgeableCursor(
+                threadId,
+                threadResult.conversation.inboundSequence,
+              ),
+              transcript: threadResult.transcript,
+            }
+          : null;
+      // Kept even when stale for the screen: it is still that thread's
+      // freshest page for the next time it opens.
+      if (threadPage && threadId) {
+        rememberThreadPage(
+          threadPagesRef.current,
+          threadPageKey(threadId, messagePage),
+          threadPage,
+        );
+      }
       // A switch or a filter change while this ran makes the result stale.
       if (selectedIdRef.current !== selectedId || queryRef.current !== query) {
         return;
@@ -342,17 +412,8 @@ export function useMessagesConversations({
         } else if (freshConversation) {
           replaceConversationRows([freshConversation]);
         }
-        if (threadResult && threadId) {
-          const { items: nextMessages, ...nextMessagePagination } =
-            threadResult.transcript;
-          setMessages(nextMessages);
-          setMessagePagination(nextMessagePagination);
-          setAcknowledgeableCursor(
-            toAcknowledgeableCursor(
-              threadId,
-              threadResult.conversation.inboundSequence,
-            ),
-          );
+        if (threadPage) {
+          showThreadPage(threadPage);
         }
       });
     },
@@ -362,6 +423,7 @@ export function useMessagesConversations({
       query,
       replaceConversationRows,
       selectedId,
+      showThreadPage,
     ],
   );
 
@@ -441,6 +503,74 @@ export function useMessagesConversations({
     [getMessagesService, refreshInbox, replaceConversationRows],
   );
 
+  // Loads the first transcript page of a listed conversation the pointer or
+  // focus rests on. Its read cursor is the listed row's, read before the
+  // transcript is requested, like an opened thread's.
+  const prefetchThread = useCallback(
+    (conversationId: string) => {
+      const pageKey = threadPageKey(conversationId, 1);
+      const listed = conversationsRef.current.find(
+        (conversation) => conversation.id === conversationId,
+      );
+      if (
+        !listed ||
+        threadPagesRef.current.has(pageKey) ||
+        threadPrefetchesRef.current.has(pageKey)
+      ) {
+        return;
+      }
+      const sequenceBeforeTranscript = listed.inboundSequence;
+      const request = getMessagesService()
+        .then((service) =>
+          service.listMessagesPage(conversationId, {
+            limit: MESSAGES_THREAD_PAGE_SIZE,
+            page: 1,
+          }),
+        )
+        .then((transcript) => {
+          const page = {
+            cursor: toAcknowledgeableCursor(
+              conversationId,
+              sequenceBeforeTranscript,
+            ),
+            transcript,
+          };
+          rememberThreadPage(threadPagesRef.current, pageKey, page);
+          return page;
+        });
+      threadPrefetchesRef.current.set(pageKey, request);
+      request
+        .catch(() => {
+          // Opening the conversation loads it again.
+        })
+        .finally(() => {
+          if (threadPrefetchesRef.current.get(pageKey) === request) {
+            threadPrefetchesRef.current.delete(pageKey);
+          }
+        });
+    },
+    [getMessagesService],
+  );
+
+  // A row's pointer or focus intent; null when it leaves. Only the latest
+  // intent waits, so sweeping across the list fetches nothing.
+  const prefetchConversation = useCallback(
+    (conversationId: string | null) => {
+      if (prefetchTimerRef.current !== null) {
+        clearTimeout(prefetchTimerRef.current);
+        prefetchTimerRef.current = null;
+      }
+      if (!conversationId || conversationId === selectedIdRef.current) {
+        return;
+      }
+      prefetchTimerRef.current = setTimeout(() => {
+        prefetchTimerRef.current = null;
+        prefetchThread(conversationId);
+      }, MESSAGES_PREFETCH_INTENT_MS);
+    },
+    [prefetchThread],
+  );
+
   const selectedConversation = useMemo(
     () =>
       selectedId
@@ -514,6 +644,7 @@ export function useMessagesConversations({
   // reuses it instead of fetching again.
   const handleRealtimeRefresh = useCallback(
     async (batch: MessagesRealtimeBatch) => {
+      forgetChangedThreadPages(threadPagesRef.current, batch);
       const inFlight = refreshInFlightRef.current;
       if (inFlight && inFlight.startedAt >= batch.receivedAt) {
         await inFlight.promise.catch(() => undefined);
@@ -572,6 +703,7 @@ export function useMessagesConversations({
     messagePagination,
     messages,
     organizationId,
+    prefetchConversation,
     refreshSelectedThread,
     selectConversation,
     selectedConversation,
@@ -599,4 +731,48 @@ function toAcknowledgeableCursor(
   return inboundSequence === undefined
     ? null
     : { conversationId, inboundSequence };
+}
+
+function threadPageKey(conversationId: string, page: number): string {
+  return `${conversationId}:${page}`;
+}
+
+/** Stores a transcript page as the most recent, evicting the oldest over the cap. */
+function rememberThreadPage(
+  cache: Map<string, MessagesThreadPage>,
+  key: string,
+  page: MessagesThreadPage,
+): void {
+  cache.delete(key);
+  cache.set(key, page);
+  for (const oldest of cache.keys()) {
+    if (cache.size <= MESSAGES_THREAD_CACHE_SIZE) {
+      break;
+    }
+    cache.delete(oldest);
+  }
+}
+
+/**
+ * Drops cached transcripts a realtime batch may have changed: every one for an
+ * inbox-wide batch, otherwise those of conversations with a message event.
+ */
+function forgetChangedThreadPages(
+  cache: Map<string, MessagesThreadPage>,
+  batch: MessagesRealtimeBatch,
+): void {
+  if (batch.isInboxWide) {
+    cache.clear();
+    return;
+  }
+  const changedIds = new Set(
+    batch.events
+      .filter((event) => event.kind !== 'conversation-updated')
+      .map((event) => event.conversationId),
+  );
+  for (const key of [...cache.keys()]) {
+    if (changedIds.has(key.slice(0, key.lastIndexOf(':')))) {
+      cache.delete(key);
+    }
+  }
 }

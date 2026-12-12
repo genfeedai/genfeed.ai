@@ -74,12 +74,14 @@ const ConversationRow = memo(function ConversationRow({
   conversation,
   isDisabled,
   isSelected,
+  onPrefetch,
   onSelect,
 }: {
   brandLabel?: string;
   conversation: SocialConversationModel;
   isDisabled: boolean;
   isSelected: boolean;
+  onPrefetch: (conversationId: string | null) => void;
   onSelect: (conversationId: string) => void;
 }) {
   const translate = useTranslations('common.messages');
@@ -103,7 +105,11 @@ const ConversationRow = memo(function ConversationRow({
         conversationSidebarRowClassName({ isSelected }),
         'flex min-h-[4.5rem] items-start gap-2.5 px-2.5 py-2 text-left',
       )}
+      onBlur={() => onPrefetch(null)}
       onClick={() => onSelect(conversation.id)}
+      onFocus={() => onPrefetch(conversation.id)}
+      onPointerEnter={() => onPrefetch(conversation.id)}
+      onPointerLeave={() => onPrefetch(null)}
     >
       <Avatar
         alt={`${participantLabel} profile picture`}
@@ -208,6 +214,7 @@ export function MessagesConversationSidebar({
   onNextPage,
   onOAuthConnect,
   onPlatformChange,
+  onPrefetch,
   onPreviousPage,
   onSearchChange,
   onSelect,
@@ -239,6 +246,7 @@ export function MessagesConversationSidebar({
       isDisabled={isBusy}
       isSelected={conversation.id === selectedId}
       key={conversation.id}
+      onPrefetch={onPrefetch}
       onSelect={onSelect}
     />
   );

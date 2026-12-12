@@ -15,6 +15,7 @@ import { cloneElement, isValidElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessagesRealtimeBatch } from '@/features/messages/props/messages-realtime.props';
 import SocialMessagesPage from './page';
+import { MESSAGES_PREFETCH_INTENT_MS } from './use-messages-conversations';
 
 assertSourceHasExport(
   'app/(protected)/[orgSlug]/[brandSlug]/messages/page.tsx',
@@ -960,6 +961,157 @@ describe('SocialMessagesPage', () => {
         ),
       );
       expect(mocks.listPage).toHaveBeenCalledTimes(1);
+    });
+
+    describe('thread cache and prefetch', () => {
+      const morganMessage = {
+        ...messages[0],
+        body: 'Morgan asked about pricing.',
+        conversationId: 'conversation-2',
+        id: 'message-m1',
+      };
+      const transcriptPage = (items: readonly unknown[]) => ({
+        hasNext: false,
+        hasPrevious: false,
+        items,
+        page: 1,
+        pageSize: 50,
+        total: items.length,
+        totalPages: 1,
+      });
+      type TranscriptPage = ReturnType<typeof transcriptPage>;
+      const holdNextTranscript = () => {
+        let release: (page: TranscriptPage) => void = () => undefined;
+        mocks.listMessagesPage.mockImplementationOnce(
+          () =>
+            new Promise<TranscriptPage>((resolve) => {
+              release = resolve;
+            }),
+        );
+        return (page: TranscriptPage) => release(page);
+      };
+
+      beforeEach(() => {
+        mocks.listMessagesPage.mockImplementation(async (id: string) =>
+          transcriptPage(id === 'conversation-2' ? [morganMessage] : messages),
+        );
+      });
+
+      it('shows a conversation opened again from its cached transcript while it revalidates', async () => {
+        render(<SocialMessagesPage />);
+        await screen.findByText('Here is a drafted answer.');
+        fireEvent.click(openWith('Morgan'));
+        await screen.findByText('Morgan asked about pricing.');
+
+        const release = holdNextTranscript();
+        fireEvent.click(openWith('Taylor'));
+
+        // The cached transcript is on the first frame, with no loading state.
+        expect(
+          screen.getByText('Here is a drafted answer.'),
+        ).toBeInTheDocument();
+        expect(screen.queryByText('Loading messages')).toBeNull();
+        await waitFor(() =>
+          expect(mocks.listMessagesPage).toHaveBeenLastCalledWith(
+            'conversation-1',
+            { limit: 50, page: 1 },
+            expect.any(AbortSignal),
+          ),
+        );
+
+        await act(async () => {
+          release(
+            transcriptPage([
+              ...messages,
+              { ...messages[0], body: 'A newer reply.', id: 'message-9' },
+            ]),
+          );
+        });
+        expect(await screen.findByText('A newer reply.')).toBeInTheDocument();
+      });
+
+      it('prefetches the thread a row rests under and opens it at once, acknowledging the listed cursor', async () => {
+        const unreadSecond = { ...second, inboundSequence: 7, unreadCount: 2 };
+        mocks.listPage.mockResolvedValue(
+          transcriptPage([conversation, unreadSecond]),
+        );
+        render(<SocialMessagesPage />);
+        await screen.findByText('Here is a drafted answer.');
+
+        fireEvent.pointerEnter(openWith('Morgan'));
+        await waitFor(() =>
+          expect(mocks.listMessagesPage).toHaveBeenCalledWith(
+            'conversation-2',
+            { limit: 50, page: 1 },
+          ),
+        );
+        await act(async () => {
+          await mocks.listMessagesPage.mock.results.at(-1)?.value;
+        });
+
+        fireEvent.click(openWith('Morgan'));
+        expect(
+          screen.getByText('Morgan asked about pricing.'),
+        ).toBeInTheDocument();
+        expect(screen.queryByText('Loading messages')).toBeNull();
+        await waitFor(() =>
+          expect(mocks.markRead).toHaveBeenCalledWith(
+            'conversation-2',
+            7,
+            expect.any(AbortSignal),
+          ),
+        );
+      });
+
+      it('fetches nothing for a row the pointer only passes over', async () => {
+        render(<SocialMessagesPage />);
+        await screen.findByText('Here is a drafted answer.');
+
+        vi.useFakeTimers();
+        try {
+          fireEvent.pointerEnter(openWith('Morgan'));
+          fireEvent.pointerLeave(openWith('Morgan'));
+          await act(() =>
+            vi.advanceTimersByTimeAsync(MESSAGES_PREFETCH_INTENT_MS * 2),
+          );
+        } finally {
+          vi.useRealTimers();
+        }
+        await act(async () => {
+          await mocks.getService.mock.results.at(-1)?.value;
+        });
+
+        expect(mocks.listMessagesPage).not.toHaveBeenCalledWith(
+          'conversation-2',
+          expect.anything(),
+        );
+      });
+
+      it('drops a cached transcript that a realtime message changed', async () => {
+        render(<SocialMessagesPage />);
+        await screen.findByText('Here is a drafted answer.');
+        fireEvent.click(openWith('Morgan'));
+        await screen.findByText('Morgan asked about pricing.');
+        fireEvent.click(openWith('Taylor'));
+        await waitFor(() =>
+          expect(mocks.listMessagesPage).toHaveBeenLastCalledWith(
+            'conversation-1',
+            { limit: 50, page: 1 },
+            expect.any(AbortSignal),
+          ),
+        );
+
+        await act(async () => {
+          await mocks.realtimeRefresh?.(
+            conversationBatch('conversation-2', 'message-created'),
+          );
+        });
+        holdNextTranscript();
+        fireEvent.click(openWith('Morgan'));
+
+        expect(screen.getByText('Loading messages')).toBeInTheDocument();
+        expect(screen.queryByText('Morgan asked about pricing.')).toBeNull();
+      });
     });
   });
 

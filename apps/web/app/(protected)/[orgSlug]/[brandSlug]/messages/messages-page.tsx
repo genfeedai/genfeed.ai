@@ -384,6 +384,7 @@ export default function MessagesPage() {
     loadError,
     messagePagination,
     messages,
+    prefetchConversation,
     refreshSelectedThread,
     selectedConversation,
     selectedId,
@@ -614,6 +615,7 @@ export default function MessagesPage() {
       onCredentialIdChange={filters.setCredentialId}
       onNextPage={() => filters.stepConversationPage(1)}
       onPlatformChange={filters.setPlatform}
+      onPrefetch={prefetchConversation}
       onPreviousPage={() => filters.stepConversationPage(-1)}
       onSearchChange={filters.setSearch}
       onSelect={selectConversation}
