@@ -373,7 +373,7 @@ function SignalDesk() {
     <>
       <Container
         icon={TrendingUp}
-        label="For you"
+        label={translateDesk('forYou')}
         leading={
           <>
             <SearchField
@@ -442,35 +442,33 @@ function SignalDesk() {
         }
       >
         <p className="mb-4 text-sm text-muted-foreground">
-          Brand topics, followed sources and saved references. Rankings use
-          available engagement since publication; this is not measured
-          acceleration.{' '}
+          {translateDesk('overviewDescription')}{' '}
           <a
             className="underline"
             href={href(`${APP_ROUTES.DISCOVERY.TRENDS}?relevance=market`)}
           >
-            Browse market trends
+            {translateDesk('browseMarket')}
           </a>
           {' · '}
           <a className="underline" href={href(APP_ROUTES.SETTINGS.PROFILE)}>
-            Edit brand context
+            {translateDesk('editContext')}
           </a>
         </p>
         <ResearchScanLimitAlert status={trendsScanStatus} />
 
         {sources.some((source) => source.lastSyncStatus === 'failed') ? (
           <Alert variant="destructive">
-            <AlertTitle>Some followed sources couldn’t sync</AlertTitle>
+            <AlertTitle>{translateDesk('sourceFailureTitle')}</AlertTitle>
             <AlertDescription>
-              {sources
-                .filter((source) => source.lastSyncStatus === 'failed')
-                .map(
-                  (source) =>
-                    source.handle || source.displayName || source.platform,
-                )
-                .join(', ')}
-              . Open Sources to inspect the last attempt. Available observations
-              remain visible.
+              {translateDesk('sourceFailureDescription', {
+                sources: sources
+                  .filter((source) => source.lastSyncStatus === 'failed')
+                  .map(
+                    (source) =>
+                      source.handle || source.displayName || source.platform,
+                  )
+                  .join(', '),
+              })}
             </AlertDescription>
           </Alert>
         ) : null}

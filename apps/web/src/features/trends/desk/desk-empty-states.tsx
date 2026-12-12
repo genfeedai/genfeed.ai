@@ -18,21 +18,22 @@ export function DiscoveryReadinessCards({
 }: {
   summary: TrendsSummary;
 }) {
+  const translate = useTranslations('common.trends.desk.readiness');
   return (
     <MetricCardGrid className="mb-5" columns={3}>
       <MetricCard
-        label="Source coverage"
+        label={translate('coverage')}
         value={summary.connectedPlatforms.length}
         size="sm"
       />
       <MetricCard
-        label="Locked sources"
+        label={translate('locked')}
         value={summary.lockedPlatforms.length}
         size="sm"
       />
       <MetricCard
-        label="Feed state"
-        value={summary.totalItems ? 'Ready' : 'Waiting'}
+        label={translate('state')}
+        value={summary.totalItems ? translate('ready') : translate('waiting')}
         size="sm"
       />
     </MetricCardGrid>
@@ -69,10 +70,10 @@ export function DeskEmptyState({
       <EmptyState
         surface="card"
         icon={TrendingUp}
-        title="No matching signals"
-        description="No loaded signals match these filters. Clear filters to return to the collected feed."
+        title={translateDesk('emptyState.filteredTitle')}
+        description={translateDesk('emptyState.filteredDescription')}
         action={{
-          label: 'Clear filters',
+          label: translateDesk('emptyState.clearFilters'),
           onClick: onClearSearch,
         }}
       />
@@ -109,7 +110,7 @@ export function DeskEmptyState({
           </Button>
           <Button
             isLoading={isRefreshing}
-            label="Refresh"
+            label={translateDesk('refresh')}
             onClick={onRefresh}
             size={ButtonSize.SM}
             variant={ButtonVariant.GHOST}
@@ -119,13 +120,13 @@ export function DeskEmptyState({
       icon={TrendingUp}
       title={
         hasSources
-          ? 'No collected brand signals yet'
-          : 'Personalize your discovery feed'
+          ? translateDesk('emptyState.collectedTitle')
+          : translateDesk('emptyState.setupTitle')
       }
       description={
         hasSources
-          ? 'Your configured sources have no matching observations in this collection. Check source health and last sync before running another scan.'
-          : 'Follow a source or configure brand topics to collect relevant observations. Refresh reads existing results; it does not run a scan.'
+          ? translateDesk('emptyState.collectedDescription')
+          : translateDesk('emptyState.setupDescription')
       }
     />
   );

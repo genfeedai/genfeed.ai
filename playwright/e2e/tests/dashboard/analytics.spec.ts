@@ -1,5 +1,5 @@
 import { waitRealTime } from '@e2e/utils/real-time';
-import type { Page, Route } from '@playwright/test';
+import type { Page, Route, TestInfo } from '@playwright/test';
 import { createPlaywrightApiRoutePattern } from '../../config/environment';
 import {
   mockActiveSubscription,
@@ -48,6 +48,12 @@ async function interceptApi(
   return seen;
 }
 
+async function captureEvidence(page: Page, testInfo: TestInfo, name: string) {
+  const path = testInfo.outputPath(`${name}.png`);
+  await page.screenshot({ path, fullPage: true });
+  await testInfo.attach(name, { path, contentType: 'image/png' });
+}
+
 test.describe('Dashboard Analytics', () => {
   test.beforeEach(async ({ authenticatedPage }) => {
     await mockActiveSubscription(authenticatedPage, {
@@ -84,7 +90,9 @@ test.describe('Dashboard Analytics', () => {
       );
     });
 
-    test('should display activity items', async ({ authenticatedPage }) => {
+    test('should display activity items', async ({
+      authenticatedPage,
+    }, testInfo) => {
       const dashboardPage = new DashboardPage(authenticatedPage);
 
       await dashboardPage.goto();
@@ -100,6 +108,7 @@ test.describe('Dashboard Analytics', () => {
       await expect(dashboardPage.activityItem.nth(2)).toContainText(
         'Subscription credits',
       );
+      await captureEvidence(authenticatedPage, testInfo, 'workspace-activity');
     });
 
     test('should show activity timestamps', async ({ authenticatedPage }) => {
@@ -216,7 +225,7 @@ test.describe('Dashboard Analytics', () => {
   test.describe('Error Handling', () => {
     test('should handle overview bootstrap API error', async ({
       authenticatedPage,
-    }) => {
+    }, testInfo) => {
       const dashboardPage = new DashboardPage(authenticatedPage);
 
       const seen = await interceptApi(
@@ -238,18 +247,33 @@ test.describe('Dashboard Analytics', () => {
 
       // The attention queue degrades to its inline error line instead of
       // crashing the page; the other surfaces stay available.
-      await expect(
-        authenticatedPage
-          .getByTestId('operational-home-needs-you')
-          .getByRole('alert'),
-      ).toContainText('Approval state is temporarily unavailable.');
+      const inlineError = authenticatedPage
+        .getByTestId('operational-home-needs-you')
+        .getByRole('alert', { includeHidden: true });
+      await expect(inlineError).toContainText(
+        'Approval state is temporarily unavailable.',
+      );
+      const debugDialog = authenticatedPage.getByRole('dialog', {
+        name: 'Request failed',
+      });
+      if (await debugDialog.isVisible()) {
+        await debugDialog
+          .getByRole('button', { name: 'Close', exact: true })
+          .click();
+      }
+      await expect(inlineError).toBeVisible();
       await expect(dashboardPage.activityItem).toHaveCount(3);
       expect(seen.length).toBeGreaterThan(0);
+      await captureEvidence(
+        authenticatedPage,
+        testInfo,
+        'workspace-review-error',
+      );
     });
 
     test('should handle activities API error', async ({
       authenticatedPage,
-    }) => {
+    }, testInfo) => {
       const dashboardPage = new DashboardPage(authenticatedPage);
 
       const seen = await interceptApi(
@@ -269,12 +293,29 @@ test.describe('Dashboard Analytics', () => {
       await dashboardPage.goto();
       await assertNoErrorBoundaryFallback(authenticatedPage, dashboardPage.url);
 
-      await expect(
-        dashboardPage.activitySection.getByRole('alert'),
-      ).toContainText('Recent activity is temporarily unavailable.');
+      const inlineError = dashboardPage.activitySection.getByRole('alert', {
+        includeHidden: true,
+      });
+      await expect(inlineError).toContainText(
+        'Recent activity is temporarily unavailable.',
+      );
+      const debugDialog = authenticatedPage.getByRole('dialog', {
+        name: 'Request failed',
+      });
+      if (await debugDialog.isVisible()) {
+        await debugDialog
+          .getByRole('button', { name: 'Close', exact: true })
+          .click();
+      }
+      await expect(inlineError).toBeVisible();
       await expect(dashboardPage.activityItem).toHaveCount(0);
       await expectSeededAttention(dashboardPage);
       expect(seen.length).toBeGreaterThan(0);
+      await captureEvidence(
+        authenticatedPage,
+        testInfo,
+        'workspace-activity-error',
+      );
     });
   });
 
@@ -310,7 +351,7 @@ test.describe('Dashboard Analytics', () => {
   test.describe('Responsive Analytics', () => {
     test('should display analytics on mobile viewport', async ({
       authenticatedPage,
-    }) => {
+    }, testInfo) => {
       const dashboardPage = new DashboardPage(authenticatedPage);
 
       await authenticatedPage.setViewportSize({ height: 667, width: 375 });
@@ -320,6 +361,7 @@ test.describe('Dashboard Analytics', () => {
 
       await expectSeededAttention(dashboardPage);
       await expect(dashboardPage.activitySection).toBeVisible();
+      await captureEvidence(authenticatedPage, testInfo, 'workspace-mobile');
     });
 
     test('should display analytics on tablet viewport', async ({

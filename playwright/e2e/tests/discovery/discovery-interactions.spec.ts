@@ -1,3 +1,4 @@
+import type { Page, TestInfo } from '@playwright/test';
 import {
   mockActiveSubscription,
   mockAdsDiscovery,
@@ -41,6 +42,12 @@ import {
  * explicitly-named accessibility test.
  */
 
+async function captureEvidence(page: Page, testInfo: TestInfo, name: string) {
+  const path = testInfo.outputPath(`${name}.png`);
+  await page.screenshot({ path, fullPage: true });
+  await testInfo.attach(name, { path, contentType: 'image/png' });
+}
+
 const BASE = '/test-org/brand-1/discovery';
 
 test.describe('Discovery — deep interactions', () => {
@@ -54,9 +61,36 @@ test.describe('Discovery — deep interactions', () => {
     await mockAnalyticsData(authenticatedPage);
   });
 
+  test('partial source failure keeps followed findings available on mobile', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    await mockDiscoveryDeskFollowingFeed(page);
+    await page.route('**/v1/trends/content?**', (route) =>
+      route.fulfill({
+        status: 500,
+        json: { errors: [{ title: 'Source unavailable' }] },
+      }),
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertRouteRenders(page, `${BASE}/feed`);
+    const inlineError = page
+      .getByRole('alert', { includeHidden: true })
+      .filter({ hasText: 'A discovery source is unavailable' });
+    await expect(inlineError).toBeAttached();
+    const debugDialog = page.getByRole('dialog', { name: 'Request failed' });
+    if (await debugDialog.isVisible())
+      await debugDialog
+        .getByRole('button', { name: 'Close', exact: true })
+        .click();
+    await expect(inlineError).toBeVisible();
+    await expect(page.getByText('Creator collab teaser')).toBeVisible();
+    await expect(page.getByTestId('empty-state')).toHaveCount(0);
+    await captureEvidence(page, testInfo, 'discovery-partial-source-mobile');
+  });
+
   test('Desk renders, search filters visible rows, and refresh re-fetches', async ({
     authenticatedPage,
-  }) => {
+  }, testInfo) => {
     await mockDiscoveryDeskFollowingFeed(authenticatedPage);
     await authenticatedPage.clock.install();
 
@@ -99,11 +133,12 @@ test.describe('Discovery — deep interactions', () => {
     await refetched;
 
     await assertNoErrorBoundaryFallback(authenticatedPage, `${BASE}/feed`);
+    await captureEvidence(authenticatedPage, testInfo, 'discovery-feed');
   });
 
   test('Desk Source filter narrows visible rows and updates the URL', async ({
     authenticatedPage,
-  }) => {
+  }, testInfo) => {
     await mockDiscoveryDeskFollowingFeed(authenticatedPage);
 
     await assertRouteRenders(authenticatedPage, `${BASE}/feed`);
@@ -151,6 +186,11 @@ test.describe('Discovery — deep interactions', () => {
     ).toBeVisible();
 
     await assertNoErrorBoundaryFallback(authenticatedPage, `${BASE}/feed`);
+    await captureEvidence(
+      authenticatedPage,
+      testInfo,
+      'discovery-source-filter',
+    );
   });
 
   test('Source Outliers lists videos that beat their creator and plays one on its platform', async ({
@@ -244,7 +284,7 @@ test.describe('Discovery — deep interactions', () => {
 
   test('Ads page renders, refresh re-fetches, and the platform filter switches with observable state', async ({
     authenticatedPage,
-  }) => {
+  }, testInfo) => {
     await mockAdsResearchResults(authenticatedPage);
     await authenticatedPage.clock.install();
 
@@ -314,6 +354,7 @@ test.describe('Discovery — deep interactions', () => {
     ).toBeHidden();
 
     await assertNoErrorBoundaryFallback(authenticatedPage, `${BASE}/ads`);
+    await captureEvidence(authenticatedPage, testInfo, 'discovery-ads');
   });
 
   test('Ads search shows saved competitor ads on the same wall, filtered from the one Filters menu', async ({

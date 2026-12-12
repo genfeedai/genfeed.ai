@@ -9,12 +9,14 @@ import { ApiKey } from '@genfeedai/models/auth/api-key.model';
 import { describe, expect, it } from 'vitest';
 import {
   getActivityBadge,
+  summarizeWorkspaceActivity,
+} from '@/features/home/workspace-activity.helpers';
+import {
   getCredentialBadge,
   getVerifiedMcpConnection,
   getVerifiedMcpConnections,
   summarizeCredentialHealth,
   summarizeUpcomingSchedule,
-  summarizeWorkspaceActivity,
 } from './operational-home.helpers';
 
 const NOW = Date.parse('2026-07-26T12:00:00.000Z');

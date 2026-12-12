@@ -151,26 +151,24 @@ export default function DiscoveryTrends() {
       />
 
       <Container bodyClassName="space-y-8" moduleChrome={false}>
-        <fieldset className="flex gap-2" aria-label="Research scope">
+        <fieldset className="flex gap-2" aria-label={discovery('scopeLabel')}>
           <Button
             aria-pressed={relevance === 'brand'}
             variant={ButtonVariant.SECONDARY}
             onClick={() => setRelevance('brand')}
           >
-            For this brand
+            {discovery('forBrand')}
           </Button>
           <Button
             aria-pressed={relevance === 'market'}
             variant={ButtonVariant.SECONDARY}
             onClick={() => setRelevance('market')}
           >
-            Market
+            {discovery('marketView')}
           </Button>
         </fieldset>
         <p className="text-sm text-muted-foreground">
-          Popular now · {videoTimeframe}. Available source observations;
-          coverage varies by provider. Growth is shown only when a comparison
-          was measured.
+          {discovery('popularNow', { window: videoTimeframe })}
         </p>
         <p className="text-sm text-muted-foreground">
           {relevance === 'brand'
@@ -185,8 +183,10 @@ export default function DiscoveryTrends() {
         {corpusHealth ? (
           <div className="space-y-1 text-sm text-muted-foreground">
             <p>
-              {corpusHealth.summary.freshSegments} of{' '}
-              {corpusHealth.summary.totalSegments} source segments fresh.
+              {discovery('coverage', {
+                fresh: corpusHealth.summary.freshSegments,
+                total: corpusHealth.summary.totalSegments,
+              })}
             </p>
             {corpusHealth.providerFailures.map((failure) => (
               <p

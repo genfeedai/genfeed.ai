@@ -39,6 +39,7 @@ const MENU_LABEL_KEYS: Readonly<Record<string, string>> = {
   Webhooks: 'webhooks',
   Ads: 'ads',
   Feed: 'feed',
+  'For you': 'forYou',
   Trends: 'trends',
   Assets: 'assets',
   Imported: 'imported',

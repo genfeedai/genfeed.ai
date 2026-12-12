@@ -37,7 +37,6 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import SocialMediaPlayer from '@/components/analytics/trends/social-media-player';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
-import { getDeskRankingReason } from '@/features/trends/desk/desk-items';
 import DeskMediaPreview from '@/features/trends/desk/desk-media-preview';
 import { hasDeskMedia } from '@/features/trends/desk/desk-media-source';
 import type {
@@ -107,6 +106,21 @@ function DeskLightCard({
       size="sm"
     />
   );
+  const topic = item.matchedTrends[0] || item.trendTopic;
+  const reason =
+    item.source === 'following'
+      ? translateCard('followingReason')
+      : item.source === 'imported'
+        ? translateCard('savedReason')
+        : topic
+          ? translateCard('topicReason', { topic })
+          : translateCard('brandReason');
+  const metricLabels = {
+    views: translateCard('metrics.views'),
+    likes: translateCard('metrics.likes'),
+    comments: translateCard('metrics.comments'),
+    shares: translateCard('metrics.shares'),
+  };
   const isMediaTile = hasDeskMedia(item) && !hasMediaFailed;
 
   return (
@@ -212,22 +226,31 @@ function DeskLightCard({
           <p className="line-clamp-2 font-medium">{label}</p>
         ) : null}
         <p className="text-xs text-muted-foreground">
-          {handle} · {getDeskRankingReason(item)}
+          {handle} · {reason}
         </p>
         <p className="text-xs text-muted-foreground">
-          Published{' '}
-          <DateText value={item.publishedAt} emptyLabel="date unavailable" />
-          {' · '}Observed{' '}
-          <DateText value={item.observedAt} emptyLabel="time unavailable" />
+          {translateCard('published')}{' '}
+          <DateText
+            value={item.publishedAt}
+            emptyLabel={translateCard('dateUnavailable')}
+          />
+          {' · '}
+          {translateCard('observed')}{' '}
+          <DateText
+            value={item.observedAt}
+            emptyLabel={translateCard('timeUnavailable')}
+          />
         </p>
         <p className="text-xs text-muted-foreground">
           {Object.entries(item.metrics)
             .flatMap(([unit, value]) =>
               value === undefined
                 ? []
-                : [`${formatCompactNumber(value)} ${unit}`],
+                : [
+                    `${formatCompactNumber(value)} ${metricLabels[unit as keyof typeof metricLabels]}`,
+                  ],
             )
-            .join(' · ') || 'Measurements unavailable'}
+            .join(' · ') || translateCard('metricsUnavailable')}
         </p>
       </div>
       <div

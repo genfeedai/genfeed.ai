@@ -239,10 +239,3 @@ export function deduplicateDeskItems(
       return true;
     });
 }
-
-export function getDeskRankingReason(item: DiscoveryDeskItem): string {
-  if (item.source === 'following') return 'From a source you follow';
-  if (item.source === 'imported') return 'Saved reference';
-  const topic = item.matchedTrends[0] || item.trendTopic;
-  return topic ? `Brand topic: ${topic}` : 'Brand-relevant research';
-}

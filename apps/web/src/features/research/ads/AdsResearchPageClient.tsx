@@ -256,18 +256,18 @@ export default function AdsResearchPageClient() {
       advertiser.lastIngestionStatus === 'error',
   );
   const emptyTitle = hasLoadFailure
-    ? 'Couldn’t load ads research'
+    ? translate('overview.failedTitle')
     : hasActiveFilters
-      ? 'No ads match the current filters'
+      ? translate('overview.filteredTitle')
       : source === 'saved'
-        ? 'No saved creatives yet'
+        ? translate('overview.savedTitle')
         : source === 'my_accounts'
-          ? 'No owned ads available'
+          ? translate('overview.ownedTitle')
           : watchlist.advertisers.length === 0
-            ? 'Choose a competitor to research'
+            ? translate('overview.competitorsTitle')
             : hasSourceFailure
-              ? 'Competitor coverage is unavailable'
-              : 'No tracked ads available';
+              ? translate('overview.unavailableTitle')
+              : translate('overview.emptyTitle');
   const headerRight = (
     <SubbarControls
       secondaryActions={
@@ -415,24 +415,24 @@ export default function AdsResearchPageClient() {
       <ResearchScanLimitAlert status={watchlist.scanStatus} />
       {watchlist.loadError ? (
         <Alert variant="destructive">
-          Couldn’t load the competitor watchlist. Refresh results or open
-          Competitors to retry.
+          {translate('overview.watchlistError')}
         </Alert>
       ) : null}
       {watchlist.advertisers.length > 0 ? (
         <div
           className="mb-4 space-y-1 text-xs text-muted-foreground"
           role="region"
-          aria-label="Competitor coverage"
+          aria-label={translate('overview.coverageLabel')}
         >
           {watchlist.advertisers.map((advertiser) => (
             <p key={advertiser.id}>
               {advertiser.advertiserName || advertiser.advertiserHandle} ·{' '}
-              {advertiser.platform} · {advertiser.freshnessState} · Last
-              successful scan:{' '}
+              {advertiser.platform} ·{' '}
+              {translate(`overview.freshness.${advertiser.freshnessState}`)} ·{' '}
+              {translate('overview.lastScan')}{' '}
               <DateText
                 value={advertiser.lastSuccessfulAt}
-                emptyLabel="not recorded"
+                emptyLabel={translate('overview.notRecorded')}
               />
               {advertiser.lastIngestionErrorCode
                 ? ` · ${advertiser.lastIngestionErrorCode}`
@@ -530,31 +530,33 @@ export default function AdsResearchPageClient() {
           actions={
             !hasLoadFailure && !hasActiveFilters && source === 'my_accounts' ? (
               <Button asChild size={ButtonSize.SM}>
-                <Link href={credentialsHref}>Manage connections</Link>
+                <Link href={credentialsHref}>
+                  {translate('overview.manageConnections')}
+                </Link>
               </Button>
             ) : undefined
           }
           description={
             hasLoadFailure
-              ? 'Available results stay visible when a source fails. Refresh reads existing results without spending a scan.'
+              ? translate('overview.failedDescription')
               : hasActiveFilters
-                ? 'Clear filters to inspect the available collection.'
+                ? translate('overview.filteredDescription')
                 : source === 'saved'
-                  ? 'Save a creative from competitor research to keep its reference and remix it later.'
+                  ? translate('overview.savedDescription')
                   : source === 'my_accounts'
-                    ? 'Manage owned ad accounts and their source coverage.'
-                    : 'This is the currently collected archive, not evidence that competitors have no ads. Watching or rescanning a competitor uses one scan; opening this page does not.'
+                    ? translate('overview.ownedDescription')
+                    : translate('overview.archiveDescription')
           }
           action={{
             label: hasLoadFailure
-              ? 'Refresh results'
+              ? translate('overview.refresh')
               : hasActiveFilters
-                ? 'Clear filters'
+                ? translate('overview.clearFilters')
                 : source === 'my_accounts'
-                  ? 'Manage connections'
+                  ? translate('overview.manageConnections')
                   : source === 'saved'
-                    ? 'Browse competitor ads'
-                    : 'Choose competitors',
+                    ? translate('overview.browseAds')
+                    : translate('overview.chooseCompetitors'),
             onClick: () => {
               if (hasLoadFailure) {
                 refetch();

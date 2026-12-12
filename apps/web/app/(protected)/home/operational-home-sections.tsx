@@ -4,7 +4,6 @@ import {
   ButtonVariant,
   ComponentSize,
   normalizeReviewDecision,
-  PageScope,
   ReviewDecision,
   TargetExecutionState,
   WorkflowExecutionStatus,
@@ -16,7 +15,6 @@ import {
   createPublishingApprovalsRoute,
 } from '@genfeedai/contracts/constants';
 import type {
-  IActivity,
   ICredential,
   IWorkflowExecution,
 } from '@genfeedai/contracts/interfaces';
@@ -44,19 +42,12 @@ import {
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import DateText from '@ui/time/DateText';
-import { ArrowRight, Check, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Check, RefreshCw } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
-import {
-  getActivityDescription,
-  getActivityDestinationPath,
-  getActivityDetailText,
-  getActivityLifecycleText,
-} from '@/features/activities/activities-list.utils';
-import ActivityThumbnailCell from '@/features/activities/components/ActivityThumbnailCell';
 import AccountCell from '@/features/brands/components/integrations/AccountCell';
 import type {
   NeedsYouItem,
@@ -64,6 +55,12 @@ import type {
   PublishingSurfaceProps,
   ReviewInboxItem,
 } from '@/features/home/props/operational-home-sections.props';
+import WorkspaceActivitySurface from '@/features/home/workspace-activity-surface';
+import {
+  EmptyLine,
+  ErrorLine,
+  SurfaceTitleLink,
+} from '@/features/home/workspace-surface-parts';
 import PublishingContentChannels from '@/features/posts/library/publishing-content-channels';
 import { createPublishingContentAccounts } from '@/features/posts/library/publishing-content-library.helpers';
 import PublishingPostHoverPreview from '@/features/posts/library/publishing-post-hover-preview';
@@ -71,90 +68,24 @@ import {
   badgeVariantForTone,
   releaseStatusBadge,
 } from '@/features/posts/shared/release-status.helpers';
-import { useActivities } from '@/hooks/data/activities/use-activities/use-activities';
 import { useOverviewBootstrap } from '@/hooks/data/overview/use-overview-bootstrap';
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';
-import { useActivityMessageFormatter } from '@/hooks/i18n/useActivityMessageFormatter';
 import OpenRunButton from './open-run-button';
 import {
-  getActivityBadge,
   getCredentialBadge,
   needsAttentionCredential,
   summarizeUpcomingSchedule,
-  summarizeWorkspaceActivity,
   type UpcomingScheduleDay,
 } from './operational-home.helpers';
 import { useHomePublications } from './use-home-publications';
 
 const CREDENTIAL_ROW_LIMIT = 5;
-const ACTIVITY_ROW_LIMIT = 5;
 const NEEDS_YOU_LIMIT = 5;
 const WORKFLOW_UNAVAILABLE_LABEL = 'Workflow unavailable';
 const UPCOMING_SCHEDULE_DAYS = 7;
 
 function toLocalDayKey(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
-}
-
-function ErrorLine({
-  description,
-  onRetry,
-}: {
-  description: string;
-  onRetry: () => Promise<void>;
-}) {
-  const translate = useTranslations('common');
-
-  return (
-    <div
-      className="mx-4 my-3 flex flex-wrap items-center gap-3 border-l-2 border-destructive py-1 pl-3 text-sm text-foreground/70 sm:mx-5"
-      role="alert"
-    >
-      <TriangleAlert
-        aria-hidden="true"
-        className="size-4 shrink-0 text-destructive"
-      />
-      <span className="min-w-0 flex-1">{description}</span>
-      <Button
-        onClick={() => {
-          void onRetry();
-        }}
-        size={ButtonSize.SM}
-        variant={ButtonVariant.SECONDARY}
-      >
-        <RefreshCw aria-hidden="true" className="size-3.5" />
-        {translate('actions.retry')}
-      </Button>
-    </div>
-  );
-}
-
-function EmptyLine({ description }: { description: ReactNode }) {
-  return (
-    <div
-      className="flex flex-1 items-center px-4 py-3 text-sm text-muted-foreground sm:px-5"
-      data-testid="workspace-empty-state"
-    >
-      {description}
-    </div>
-  );
-}
-
-function SurfaceTitleLink({
-  children,
-  href,
-}: {
-  children: ReactNode;
-  href: string;
-}) {
-  return (
-    <Link
-      href={href}
-      className="transition-colors hover:text-foreground/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-    >
-      {children}
-    </Link>
-  );
 }
 
 function isAwaitingReview(item: ReviewInboxItem): boolean {
@@ -761,7 +692,7 @@ function CredentialHealthSurface({
         />
       ) : credentials.length > 0 &&
         credentials.every(needsAttentionCredential) ? (
-        <EmptyLine description="Account problems are listed in the attention queue above." />
+        <EmptyLine description={translate('home.credentials.attentionAbove')} />
       ) : credentials.length === 0 ? (
         <div className="flex flex-col items-start gap-3 px-4 py-3 sm:px-5">
           <p className="text-sm text-muted-foreground">
@@ -797,143 +728,6 @@ function CredentialHealthSurface({
                 />
               );
             })}
-        </div>
-      )}
-    </WorkspaceSurface>
-  );
-}
-
-function ActivitySurface({
-  activityHref,
-  orgSlug,
-  brandSlug,
-}: {
-  activityHref: string;
-  orgSlug: string;
-  brandSlug?: string;
-}) {
-  const translate = useTranslations('common');
-  const activityMessageFormatter = useActivityMessageFormatter();
-  // Brand pages (`/:org/:brand/…`) read only that brand's activity; the
-  // org-level home (`/:org/~/…`) has no brand and reads the organization feed.
-  const { brandId } = useCollectionScope();
-  const { filteredActivities, isError, isLoading, refresh } = useActivities({
-    limit: 50,
-    scope: brandId ? PageScope.BRAND : PageScope.ORGANIZATION,
-  });
-  const [module, setModule] = useState('all');
-  const recentActivities = summarizeWorkspaceActivity(filteredActivities)
-    .filter(
-      (activity) =>
-        module === 'all' ||
-        getActivityDestinationPath(activity)?.startsWith(`/${module}`),
-    )
-    .slice(0, ACTIVITY_ROW_LIMIT);
-  const { brands } = useBrand();
-
-  return (
-    <WorkspaceSurface
-      data-testid="operational-home-activity"
-      isLoading={isLoading}
-      loadingRows={{ count: ACTIVITY_ROW_LIMIT, size: 'media' }}
-      density="compact"
-      flush
-      title={
-        <SurfaceTitleLink href={activityHref}>
-          {translate('home.activity.title')}
-        </SurfaceTitleLink>
-      }
-    >
-      <fieldset
-        className="flex flex-wrap gap-2 px-4 py-2"
-        aria-label="Activity modules"
-      >
-        {['all', 'library', 'publishing', 'automation', 'discovery'].map(
-          (value) => (
-            <Button
-              key={value}
-              aria-pressed={module === value}
-              size={ButtonSize.SM}
-              variant={ButtonVariant.GHOST}
-              onClick={() => setModule(value)}
-            >
-              {value === 'all' ? 'All activity' : value}
-            </Button>
-          ),
-        )}
-        <Button asChild size={ButtonSize.SM} variant={ButtonVariant.GHOST}>
-          <Link href={activityHref}>Full history</Link>
-        </Button>
-      </fieldset>
-      {isError ? (
-        <ErrorLine
-          description={translate('home.activity.unavailable')}
-          onRetry={refresh}
-        />
-      ) : recentActivities.length === 0 ? (
-        <EmptyLine description={translate('home.activity.empty')} />
-      ) : (
-        <div>
-          {recentActivities.map((activity: IActivity) => {
-            const badge = getActivityBadge(activity);
-            const assetPath = getActivityDestinationPath(activity);
-            const activityBrandSlug =
-              brandSlug ||
-              brands.find((brand) => brand.id === activity.brandId)?.slug;
-            const assetHref =
-              assetPath && activityBrandSlug
-                ? createBrandAppRoute(orgSlug, activityBrandSlug, assetPath)
-                : undefined;
-            const detail = [
-              !brandSlug ? activity.brandLabel : undefined,
-              new Date(activity.createdAt).toLocaleDateString(),
-              getActivityLifecycleText(activity),
-              getActivityDetailText(activity, (reason) =>
-                translate(
-                  `notificationInbox.generationFailureReasons.${reason}`,
-                ),
-              ),
-            ]
-              .filter(Boolean)
-              .join(' · ');
-            return (
-              <ListRow
-                data-testid="operational-home-activity-row"
-                density="compact"
-                key={activity.id}
-                leading={
-                  assetHref ? (
-                    <Link
-                      href={assetHref}
-                      aria-label={`Open ${getActivityDescription(activity, activityMessageFormatter)}`}
-                    >
-                      <ActivityThumbnailCell activity={activity} />
-                    </Link>
-                  ) : undefined
-                }
-                description={detail || undefined}
-                meta={
-                  <DateText
-                    emptyLabel={translate('home.timeUnavailable')}
-                    value={activity.createdAt}
-                  />
-                }
-                title={
-                  assetHref ? (
-                    <Link href={assetHref}>
-                      {getActivityDescription(
-                        activity,
-                        activityMessageFormatter,
-                      )}
-                    </Link>
-                  ) : (
-                    getActivityDescription(activity, activityMessageFormatter)
-                  )
-                }
-                trailing={<Badge status={badge.status} />}
-              />
-            );
-          })}
         </div>
       )}
     </WorkspaceSurface>
@@ -1050,7 +844,7 @@ export default function OperationalHomeSections({
         />
       </div>
 
-      <ActivitySurface
+      <WorkspaceActivitySurface
         activityHref={activityHref}
         orgSlug={orgSlug}
         brandSlug={brandSlug}
