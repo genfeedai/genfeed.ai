@@ -8,6 +8,11 @@
  * the sum of the caps can never exceed what the operator allowed.
  */
 
+import {
+  AGENT_CHAT_MODEL_KEYS,
+  LLM_DEFAULTS,
+  LOWEST_COST_AGENT_CHAT_MODEL_KEY,
+} from '@genfeedai/contracts/constants';
 import { UsageError } from '../cli';
 import {
   SMOKE_MEDIUMS,
@@ -21,15 +26,19 @@ export const SMOKE_TEXT_FIXTURE =
 const MEDIA_FIXTURE_PLACEHOLDER =
   'scripts/content-eval/media/tasks/bench-45dfc2b';
 
-/** Cheapest cross-family pair in the registry (lowest-cost-models.constant.ts). */
-export const SMOKE_TEXT_MODEL = 'deepseek/deepseek-v4-flash-0731';
-export const SMOKE_TEXT_JUDGE = 'openai/gpt-5.6-luna';
+/**
+ * Read from the live catalog so the smoke never runs on a retired model: the
+ * cheapest chat model writes, and the production judge (`LLM_DEFAULTS.background`)
+ * judges, from another family.
+ */
+export const SMOKE_TEXT_MODEL: string = LOWEST_COST_AGENT_CHAT_MODEL_KEY;
+export const SMOKE_TEXT_JUDGE: string = LLM_DEFAULTS.background;
 
 /** Three families, none of them a media contestant's (bench rule). */
 export const SMOKE_MEDIA_JUDGES = [
-  'anthropic/claude-sonnet-5',
-  'openai/gpt-5.6-terra',
-  'google/gemini-3.5-flash-lite',
+  AGENT_CHAT_MODEL_KEYS.CLAUDE_SONNET_5_5,
+  AGENT_CHAT_MODEL_KEYS.GPT_6_1_TERRA,
+  AGENT_CHAT_MODEL_KEYS.GEMINI_3_5_FLASH_LITE,
 ] as const;
 
 export const SMOKE_IMAGE_MODEL = 'black-forest-labs/flux-schnell';

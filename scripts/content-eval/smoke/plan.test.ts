@@ -1,3 +1,4 @@
+import { RETIRED_AGENT_CHAT_MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 import { parseCliArgs, UsageError } from '../cli';
 import { assertCrossFamily } from '../families';
@@ -102,6 +103,18 @@ describe('buildSmokePlan', () => {
     expect(
       new Set(SMOKE_MEDIA_JUDGES.map((key) => key.split('/')[0])).size,
     ).toBe(3);
+  });
+
+  it('runs no retired model', () => {
+    // The first live baseline wrote with DeepSeek V4 Flash and judged with
+    // GPT-5.6 Luna, both retired from the catalog by then.
+    for (const key of [
+      SMOKE_TEXT_MODEL,
+      SMOKE_TEXT_JUDGE,
+      ...SMOKE_MEDIA_JUDGES,
+    ]) {
+      expect(RETIRED_AGENT_CHAT_MODEL_KEYS.has(key)).toBe(false);
+    }
   });
 
   it('needs the product API key only for live media cells', () => {
