@@ -6,6 +6,7 @@ import { buildUntrustedAgentPromptHref } from '@genfeedai/utils/url/desktop-loop
 import type { ArticleGenerationBlockProps } from '@props/content/public-article.props';
 import { EnvironmentService } from '@services/core/environment.service';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { copyText } from '@web-components/creator/copy-text';
 import { Check, Copy, Sparkles } from 'lucide-react';
@@ -46,18 +47,21 @@ export default function ArticleGenerationBlock({
     <figure className="not-prose my-10 border border-border bg-card">
       <div className="space-y-3 p-4 md:p-5">
         <Text as="p" size="sm" weight="semibold">
-          <span>{generation.label}</span>
-          {generation.modelKey && generation.modelLabel ? (
-            <>
-              {' · '}
-              <Link
-                className="font-medium text-muted-foreground hover:text-primary"
-                href={modelCatalogHref(generation.modelKey)}
-              >
-                {generation.modelLabel}
-              </Link>
-            </>
-          ) : null}
+          <MetaLine
+            isInline
+            items={[
+              <span key="label">{generation.label}</span>,
+              generation.modelKey && generation.modelLabel ? (
+                <Link
+                  className="font-medium text-muted-foreground hover:text-primary"
+                  href={modelCatalogHref(generation.modelKey)}
+                  key="model"
+                >
+                  {generation.modelLabel}
+                </Link>
+              ) : null,
+            ]}
+          />
         </Text>
         {generation.description ? (
           <Text as="p" color="muted" size="sm">

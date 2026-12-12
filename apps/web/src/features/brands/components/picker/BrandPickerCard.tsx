@@ -1,9 +1,9 @@
 'use client';
 
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import DateText from '@ui/time/DateText';
+import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Fragment } from 'react';
@@ -41,20 +41,15 @@ export function BrandFacts({ brand, className }: BrandFactsProps) {
   }
 
   return (
-    <p
-      className={cn(
-        'min-w-0 truncate text-xs text-muted-foreground',
-        className,
-      )}
+    <MetaLine
+      as="p"
+      className={className}
       data-testid="org-brand-facts"
-    >
-      {facts.map((fact, index) => (
-        <Fragment key={fact.id}>
-          {index > 0 ? <span aria-hidden="true"> · </span> : null}
-          {fact.node}
-        </Fragment>
+      isTruncated
+      items={facts.map((fact) => (
+        <Fragment key={fact.id}>{fact.node}</Fragment>
       ))}
-    </p>
+    />
   );
 }
 

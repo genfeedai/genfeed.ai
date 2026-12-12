@@ -89,7 +89,7 @@ function FinishedPiece({
         </Card>
         <Card padding={CardPadding.LG}>
           <div className="flex flex-col gap-4">
-            <Text as="p" variant="eyebrow">
+            <Text as="p" variant="eyebrow" color="gray-800">
               You ask
             </Text>
             <Text as="p" size="lg">

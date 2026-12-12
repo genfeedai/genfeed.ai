@@ -20,6 +20,7 @@ import { EmptyState } from '@ui/primitives/empty-state';
 import { Progress } from '@ui/primitives/progress';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
 import DateText from '@ui/time/DateText';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Check, TriangleAlert } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
@@ -197,9 +198,14 @@ export default function ScheduledReleaseBatchReview({
           <div>
             <DefinitionTerm>{translate('factPosts')}</DefinitionTerm>
             <DefinitionDetail>
-              {windowLabel
-                ? `${posts.length} · ${windowLabel}`
-                : String(posts.length)}
+              <MetaLine
+                isInline
+                items={[
+                  ...(windowLabel
+                    ? [posts.length, windowLabel]
+                    : [String(posts.length)]),
+                ]}
+              />
             </DefinitionDetail>
           </div>
           <div>

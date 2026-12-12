@@ -2,6 +2,7 @@
 
 import { formatPlatformLabel } from '@genfeedai/contracts';
 import { getPlatformPreviewIcon } from '@ui/posts/platform-preview/platform-preview-icons';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import type { ReleaseHistoryViewProps } from '@/features/posts/props/release-drawer.props';
 import {
@@ -40,10 +41,15 @@ export default function ReleaseHistoryView({
                   >
                     <span className="absolute -left-[21px] top-1.5 size-2 rounded-full bg-muted-foreground" />
                     <p className="text-foreground">{entry.label}</p>
-                    <p className="text-xs text-muted-foreground">
-                      <time dateTime={entry.at}>{formatInstant(entry.at)}</time>
-                      {entry.detail ? ` · ${entry.detail}` : ''}
-                    </p>
+                    <MetaLine
+                      as="p"
+                      items={[
+                        <time dateTime={entry.at} key="at">
+                          {formatInstant(entry.at)}
+                        </time>,
+                        entry.detail ? entry.detail : null,
+                      ]}
+                    />
                   </li>
                 ))}
               </ol>

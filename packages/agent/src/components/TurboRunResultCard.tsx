@@ -32,6 +32,7 @@ import PlatformPreview from '@ui/posts/platform-preview/PlatformPreview';
 import { resolvePreviewAuthor } from '@ui/posts/platform-preview/preview-author';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import { CircleCheck, CircleX, Layers } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
@@ -309,15 +310,13 @@ export function TurboRunResultCard({
   // Previews open by default so drafts are visible; operator can collapse.
   const [isCollapsed, setIsCollapsed] = useState(false);
 
-  const metricsLine = [
+  const metrics = [
     totalPosts > 0 ? `${totalPosts} requested` : null,
     completedCount != null ? `${completedCount} ready` : null,
     failedCount != null && failedCount > 0 ? `${failedCount} failed` : null,
     creditsUsed > 0 ? formatCreditCost(creditsUsed, { unit: 'credits' }) : null,
-    platformLabels.length > 0 ? platformLabels.join(' · ') : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+    ...platformLabels,
+  ].filter((metric): metric is string => Boolean(metric));
 
   return (
     <div
@@ -352,9 +351,11 @@ export function TurboRunResultCard({
               compact
             />
           ) : null}
-          {isCollapsed && (action.description || metricsLine) ? (
+          {isCollapsed && (action.description || metrics.length > 0) ? (
             <p className="truncate text-xs leading-5 text-foreground/70">
-              {action.description?.trim() || metricsLine}
+              {action.description?.trim() || (
+                <MetaLine isInline items={metrics} />
+              )}
             </p>
           ) : null}
         </div>
@@ -377,11 +378,7 @@ export function TurboRunResultCard({
               {action.description}
             </p>
           ) : null}
-          {metricsLine ? (
-            <p className="text-2xs leading-4 text-muted-foreground">
-              {metricsLine}
-            </p>
-          ) : null}
+          <MetaLine as="p" className="leading-4" items={metrics} size="2xs" />
 
           {previewItems.length > 0 ? (
             <div className="space-y-2.5">

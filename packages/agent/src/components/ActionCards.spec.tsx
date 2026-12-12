@@ -6,6 +6,7 @@ import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { PostVisibility } from '@genfeedai/contracts';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@hooks/data/content/use-posting-sets/use-posting-sets', () => ({
@@ -69,7 +70,9 @@ describe('ReviewGateCard', () => {
 
     expect(screen.getByText('Review drafts')).toBeInTheDocument();
     expect(screen.getByText('Post A')).toBeInTheDocument();
-    expect(screen.getByText('post · instagram')).toBeInTheDocument();
+    expect(
+      screen.getByText(metaLineText('post · instagram')),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /approve \(0\)/i }),
     ).toBeDisabled();

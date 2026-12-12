@@ -10,6 +10,7 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
+import { Text } from '@ui/typography/text';
 import { Building2, CircleCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -179,14 +180,9 @@ export function BrandIdentityConfirmationCard({
                 ? translate('confirmCreateTitle')
                 : translate('confirmRenameTitle'))}
           </h3>
-          <InlineMessage
-            role="none"
-            size="xs"
-            tone="warning"
-            className="mt-0.5 font-medium uppercase tracking-label"
-          >
+          <Text as="p" variant="eyebrow" color="warning" className="mt-0.5">
             {translate('awaitingConfirmation')}
-          </InlineMessage>
+          </Text>
         </div>
       </div>
 
@@ -210,11 +206,8 @@ export function BrandIdentityConfirmationCard({
 
       <div className="grid gap-3">
         <div className="flex flex-col gap-1.5">
-          <Label
-            className="text-2xs uppercase tracking-label text-muted-foreground"
-            htmlFor={labelInputId}
-          >
-            {translate('labelField')}
+          <Label htmlFor={labelInputId}>
+            <Text variant="eyebrow">{translate('labelField')}</Text>
           </Label>
           <Input
             id={labelInputId}
@@ -226,11 +219,8 @@ export function BrandIdentityConfirmationCard({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label
-            className="text-2xs uppercase tracking-label text-muted-foreground"
-            htmlFor={slugInputId}
-          >
-            {translate('slugField')}
+          <Label htmlFor={slugInputId}>
+            <Text variant="eyebrow">{translate('slugField')}</Text>
           </Label>
           <Input
             id={slugInputId}
@@ -243,11 +233,8 @@ export function BrandIdentityConfirmationCard({
 
         {operation === 'create' ? (
           <div className="flex flex-col gap-1.5">
-            <Label
-              className="text-2xs uppercase tracking-label text-muted-foreground"
-              htmlFor={descriptionInputId}
-            >
-              {translate('descriptionField')}
+            <Label htmlFor={descriptionInputId}>
+              <Text variant="eyebrow">{translate('descriptionField')}</Text>
             </Label>
             <Textarea
               id={descriptionInputId}

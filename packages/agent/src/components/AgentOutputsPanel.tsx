@@ -11,6 +11,7 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
+import { Text } from '@ui/typography/text';
 import {
   Check,
   Columns3,
@@ -217,9 +218,9 @@ export function AgentOutputsPanel({
           <div className="gen-shell-surface mx-auto flex size-14 items-center justify-center rounded-lg">
             <Image className="size-5 text-muted-foreground" />
           </div>
-          <p className="mt-4 text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow" className="mt-4">
             {translate('outputs')}
-          </p>
+          </Text>
           <h2 className="mt-3 text-lg font-semibold tracking-tight text-foreground">
             {emptyTitle}
           </h2>
@@ -464,6 +465,7 @@ export function AgentOutputsPanel({
                       {group.title}
                     </p>
                     {group.status ? (
+                      // ui-guard-allow:eyebrow-hand-built -- status chip, coloured by gen-shell-chip
                       <span
                         className="gen-shell-chip px-2 py-0.5 text-2xs uppercase tracking-label"
                         data-tone="neutral"

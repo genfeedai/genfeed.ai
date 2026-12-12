@@ -35,7 +35,7 @@ function SectionHeading({
 }) {
   return (
     <div className="mb-10 flex max-w-2xl flex-col gap-4">
-      <Text as="p" variant="eyebrow">
+      <Text as="p" variant="eyebrow" color="gray-800">
         {eyebrow}
       </Text>
       <Heading as="h2" size="section">
@@ -76,7 +76,7 @@ export default function AppProductContent({ product }: AppProductContentProps) {
         <section className="gsap-section mx-auto max-w-6xl px-6 pb-24">
           <div className="grid gap-12 border-y border-border py-14 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-24 lg:py-20">
             <div className="flex flex-col gap-5">
-              <Text as="p" variant="eyebrow">
+              <Text as="p" variant="eyebrow" color="gray-800">
                 What it is
               </Text>
               <Heading as="h2" size="section">

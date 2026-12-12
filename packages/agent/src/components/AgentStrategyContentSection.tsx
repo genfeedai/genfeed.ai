@@ -5,6 +5,7 @@ import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 
@@ -47,9 +48,9 @@ export function AgentStrategyContentSection({
   const selectionLabels = useTranslations('ui.selectionGroups');
   return (
     <section className="space-y-4 border border-border p-4">
-      <h3 className="text-xs font-semibold uppercase tracking-label text-muted-foreground">
+      <Text as="h3" variant="eyebrow" size="xs">
         Content Strategy
-      </h3>
+      </Text>
 
       <div className="space-y-1">
         <Label htmlFor="strategy-label" className="text-xs text-foreground">

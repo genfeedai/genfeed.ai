@@ -17,6 +17,7 @@ import {
   PopoverTrigger,
 } from '@ui/primitives/popover';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
+import { Text } from '@ui/typography/text';
 import { Check, Mic, UserRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
@@ -576,9 +577,9 @@ export default function StudioIdentityFields({
         {isAvatarType ? (
           <div className="flex min-h-0 flex-1">
             <aside className="hidden w-48 shrink-0 flex-col gap-2.5 border-r border-border p-3 sm:flex">
-              <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+              <Text as="p" variant="eyebrow">
                 {translate('identityPairing')}
-              </p>
+              </Text>
               {pairingSlot(
                 'avatar',
                 translate('identityTabAvatar'),

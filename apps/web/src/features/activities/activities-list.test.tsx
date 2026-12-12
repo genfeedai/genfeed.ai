@@ -11,6 +11,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import type { AnchorHTMLAttributes, ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ActivitiesList from '@/features/activities/activities-list';
@@ -507,7 +508,9 @@ describe('ActivitiesList', () => {
     expect(screen.getByText('Cold brew season is here.')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Instagram @northwind.coffee · Scheduled → Publishing → Published',
+        metaLineText(
+          'Instagram @northwind.coffee · Scheduled → Publishing → Published',
+        ),
       ),
     ).toBeInTheDocument();
     expect(

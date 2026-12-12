@@ -6,6 +6,7 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { CopyButton } from '@ui/buttons/CopyButton';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { ExternalLink, Eye, Globe } from 'lucide-react';
 import Image from 'next/image';
 import NextLink from 'next/link';
@@ -61,9 +62,9 @@ export default function ArticlePublicPageCard({
   if (!isHostedOnWebsite || !publicUrl) {
     return (
       <Card gap={CardGap.SM}>
-        <h3 className="text-sm font-semibold text-foreground/60 uppercase tracking-label">
+        <Text as="h3" variant="eyebrow" size="sm">
           {translate('title')}
-        </h3>
+        </Text>
         <p className="text-sm text-foreground/70">{translate('notHosted')}</p>
       </Card>
     );
@@ -72,9 +73,9 @@ export default function ArticlePublicPageCard({
   return (
     <Card>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-foreground/60 uppercase tracking-label">
+        <Text as="h3" variant="eyebrow" size="sm">
           {translate('title')}
-        </h3>
+        </Text>
         <span className="text-xs font-medium text-foreground/60">
           {isPublished ? translate('live') : translate('notLive')}
         </span>
@@ -143,9 +144,9 @@ export default function ArticlePublicPageCard({
           </div>
         )}
         <div className="space-y-1 p-3">
-          <p className="text-xs uppercase tracking-label text-foreground/50">
+          <Text as="p" variant="eyebrow" size="xs">
             {translate('shareDomain')}
-          </p>
+          </Text>
           <p className="line-clamp-2 text-sm font-semibold">
             {title || translate('untitled')}
           </p>

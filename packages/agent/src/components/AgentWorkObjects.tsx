@@ -11,6 +11,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -200,12 +201,18 @@ export function AgentWorkObjects({
               href={href(asset.href)}
               className="rounded-md border border-border px-2 py-1 text-xs text-foreground"
             >
-              {asset.title} · {translate(asset.kind)}
-              {asset.duration
-                ? ` · ${Math.round(asset.duration)}s`
-                : asset.width && asset.height
-                  ? ` · ${asset.width} × ${asset.height}`
-                  : ''}
+              <MetaLine
+                isInline
+                items={[
+                  asset.title,
+                  translate(asset.kind),
+                  asset.duration
+                    ? `${Math.round(asset.duration)}s`
+                    : asset.width && asset.height
+                      ? `${asset.width} × ${asset.height}`
+                      : null,
+                ]}
+              />
             </Link>
           ))}
         </div>

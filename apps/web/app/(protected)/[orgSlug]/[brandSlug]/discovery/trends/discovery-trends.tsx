@@ -11,6 +11,7 @@ import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Flame } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -20,7 +21,6 @@ import {
 import TrendVideoGallery from '@/components/analytics/trends/trend-video-gallery';
 import HookRemixModal from '@/features/trends/list/components/HookRemixModal';
 import CorpusHealthButton from '@/features/trends/shared/corpus-health-button';
-
 import TrendingTopicsSection from './TrendingTopicsSection';
 import TrendsPageHeader from './TrendsPageHeader';
 import { useDiscoveryTrends } from './useDiscoveryTrends';
@@ -188,11 +188,19 @@ export default function DiscoveryTrends() {
               })}
             </p>
             {corpusHealth.providerFailures.map((failure) => (
-              <p
+              <MetaLine
+                as="p"
                 key={`${failure.platform}:${failure.provider}:${failure.reason}`}
-              >
-                {failure.platform} · {failure.provider}: {failure.message}
-              </p>
+                isInline
+                items={[
+                  failure.platform,
+                  <>
+                    {failure.provider}
+                    {': '}
+                    {failure.message}
+                  </>,
+                ]}
+              />
             ))}
           </div>
         ) : null}

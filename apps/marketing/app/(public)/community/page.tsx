@@ -62,13 +62,7 @@ export default async function CommunityPage(): Promise<React.ReactElement> {
       </script>
       <div className="mx-auto w-full max-w-7xl px-4 pb-24 pt-12 sm:px-6">
         <header className="mx-auto mb-16 max-w-3xl text-center">
-          <Text
-            as="p"
-            className="mb-3 uppercase tracking-label"
-            color="muted"
-            size="sm"
-            weight="medium"
-          >
+          <Text as="p" variant="eyebrow" size="sm" className="mb-3">
             Community
           </Text>
           <Heading as="h1" className="mb-4 sm:text-5xl" size="section">

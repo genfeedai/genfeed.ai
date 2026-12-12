@@ -11,6 +11,7 @@ import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Badge } from '@ui/primitives/badge';
 import { DefinitionList } from '@ui/primitives/definition-list';
+import { Text } from '@ui/typography/text';
 import { Copy, Play } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -190,9 +191,7 @@ function AnalyticsPostCard({
 
         {audience ? (
           <div className="flex items-center gap-2 text-left">
-            <span className="text-2xs uppercase tracking-label text-foreground/50">
-              {translateSource('audience')}
-            </span>
+            <Text variant="eyebrow">{translateSource('audience')}</Text>
             <Badge
               variant={audience === 'unavailable' ? 'outline' : 'secondary'}
             >

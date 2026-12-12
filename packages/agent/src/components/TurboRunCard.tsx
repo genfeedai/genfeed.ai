@@ -12,6 +12,7 @@ import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
+import { Text } from '@ui/typography/text';
 import { DollarSign, Layers } from 'lucide-react';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
 
@@ -144,11 +145,8 @@ export function TurboRunCard({
       {/* Stack controls — never put count + CTAs on one nowrap row (that was
           forcing the conversation track past the viewport). */}
       <div className="mb-3 min-w-0 space-y-1.5">
-        <Label
-          htmlFor="run-count"
-          className="text-2xs uppercase tracking-label text-muted-foreground"
-        >
-          Number of items
+        <Label htmlFor="run-count">
+          <Text variant="eyebrow">Number of items</Text>
         </Label>
         <Input
           id="run-count"
@@ -162,9 +160,9 @@ export function TurboRunCard({
       </div>
 
       <div className="mb-3 min-w-0">
-        <span className="mb-1 block text-2xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text variant="eyebrow" className="mb-1 block">
           Platforms
-        </span>
+        </Text>
         <div className="flex min-w-0 flex-wrap gap-2">
           {AVAILABLE_PLATFORMS.map((platform) => (
             <Label

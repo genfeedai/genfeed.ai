@@ -86,9 +86,9 @@ export default function SkillsContent({ initialRegistry }: SkillsContentProps) {
             className="gsap-section"
           >
             <div className="text-center mb-16">
-              <div className="text-muted-foreground text-xs font-semibold uppercase tracking-label mb-6">
+              <Text as="div" variant="eyebrow" size="xs" className="mb-6">
                 {category.label}
-              </div>
+              </Text>
               <Heading as="h2" className="mb-6" size="section">
                 {category.title}
               </Heading>
@@ -131,9 +131,9 @@ export default function SkillsContent({ initialRegistry }: SkillsContentProps) {
         {registry && registry.skills.length > 0 && (
           <WebSection bg="bordered" className="gsap-section">
             <div className="text-center mb-16">
-              <div className="text-muted-foreground text-xs font-semibold uppercase tracking-label mb-6">
+              <Text as="div" variant="eyebrow" size="xs" className="mb-6">
                 Premium
-              </div>
+              </Text>
               <Heading as="h2" className="mb-6" size="section">
                 Pro Skills
               </Heading>
@@ -179,9 +179,9 @@ export default function SkillsContent({ initialRegistry }: SkillsContentProps) {
           <WebSection maxWidth="lg" className="gsap-section">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
               <div className="flex flex-col justify-center">
-                <div className="text-muted-foreground text-xs font-semibold uppercase tracking-label mb-6">
+                <Text as="div" variant="eyebrow" size="xs" className="mb-6">
                   Quick start
-                </div>
+                </Text>
                 <Heading as="h2" className="mb-4" size="section">
                   One command
                 </Heading>

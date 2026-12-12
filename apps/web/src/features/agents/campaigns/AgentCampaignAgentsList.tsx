@@ -1,6 +1,7 @@
 'use client';
 
 import type { AgentStrategy } from '@services/automation/agent-strategies.service';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 
 type Props = {
@@ -44,9 +45,9 @@ export default function AgentCampaignAgentsList({
                   <span className="block truncate text-sm font-medium text-foreground">
                     {strategy?.label ?? translate('agents.unavailable')}
                   </span>
-                  <span className="block text-xs uppercase tracking-label text-muted-foreground">
+                  <Text variant="eyebrow" size="xs" className="block">
                     {strategy?.agentType ?? translate('agents.unavailableRole')}
-                  </span>
+                  </Text>
                 </span>
                 <span className="shrink-0 font-mono text-2xs text-muted-foreground">
                   {agentId}

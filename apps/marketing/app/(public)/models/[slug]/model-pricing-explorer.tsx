@@ -28,6 +28,8 @@ import {
   TableRow,
 } from '@ui/primitives/table';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import { useMemo, useState } from 'react';
 import { groupRowsByProvider } from './model-provider-groups';
 
@@ -339,11 +341,12 @@ export default function ModelPricingExplorer({
               </Select>
             </div>
           ) : null}
-          <span className="text-xs text-muted-foreground">
-            {activeRows.length} active{' '}
-            {activeRows.length === 1 ? 'offer' : 'offers'}
-            {promoOffer ? ' · 1 active promotion' : ''}
-          </span>
+          <MetaLine
+            items={[
+              `${activeRows.length} active ${activeRows.length === 1 ? 'offer' : 'offers'}`,
+              promoOffer ? '1 active promotion' : null,
+            ]}
+          />
         </div>
 
         <div className="inline-flex items-center gap-2.5">
@@ -379,25 +382,35 @@ export default function ModelPricingExplorer({
       {/* 4 flat summary stat cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div className="rounded-lg border border-border bg-gray-100 p-4">
-          <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="div" variant="eyebrow">
             Best provider rate
-          </div>
+          </Text>
           <div className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
             {lowestEffective !== null
               ? `${formatUsd(lowestEffective)}/${primaryUnitShort}`
               : '-'}
           </div>
           <div className="mt-1 text-xs text-muted-foreground">
-            {cheapestRow
-              ? `${providerLabel(cheapestRow.offer.provider)}${promoOffer?.id === cheapestRow.offer.id ? ' promo active' : ' · lowest verified'}`
-              : 'Verified provider rate'}
+            {cheapestRow ? (
+              <MetaLine
+                isInline
+                items={[
+                  `${providerLabel(cheapestRow.offer.provider)}${promoOffer?.id === cheapestRow.offer.id ? ' promo active' : ''}`,
+                  promoOffer?.id === cheapestRow.offer.id
+                    ? null
+                    : 'lowest verified',
+                ]}
+              />
+            ) : (
+              'Verified provider rate'
+            )}
           </div>
         </div>
 
         <div className="rounded-lg border border-border bg-gray-100 p-4">
-          <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="div" variant="eyebrow">
             Provider spread
-          </div>
+          </Text>
           <div className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
             {lowestEffective !== null && highestEffective !== null
               ? spreadSavingsPct > 0
@@ -415,25 +428,32 @@ export default function ModelPricingExplorer({
         </div>
 
         <div className="rounded-lg border border-border bg-gray-100 p-4">
-          <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="div" variant="eyebrow">
             Live providers
-          </div>
+          </Text>
           <div className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
             {new Set(activeRows.map((row) => row.offer.provider)).size}
           </div>
           <div className="mt-1 text-xs text-muted-foreground">
-            {[
-              ...new Set(
-                activeRows.map((row) => providerLabel(row.offer.provider)),
-              ),
-            ].join(' · ') || providerLabel(model.provider)}
+            {activeRows.length > 0 ? (
+              <MetaLine
+                isInline
+                items={[
+                  ...new Set(
+                    activeRows.map((row) => providerLabel(row.offer.provider)),
+                  ),
+                ]}
+              />
+            ) : (
+              providerLabel(model.provider)
+            )}
           </div>
         </div>
 
         <div className="rounded-lg border border-border bg-gray-100 p-4">
-          <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="div" variant="eyebrow">
             Promo &amp; sync status
-          </div>
+          </Text>
           <div className="mt-1.5 text-2xl font-semibold text-foreground">
             {promoOffer
               ? `-${Math.round(promoOffer.promoDiscountPct ?? 0)}%`
@@ -453,9 +473,15 @@ export default function ModelPricingExplorer({
           <Heading as="h2" size="md">
             Price variation
           </Heading>
-          <span className="text-xs text-muted-foreground">
-            USD per {primaryUnitShort} · Verified provider rates
-          </span>
+          <MetaLine
+            items={[
+              <>
+                {'USD per '}
+                {primaryUnitShort}
+              </>,
+              'Verified provider rates',
+            ]}
+          />
         </div>
 
         <div className="rounded-lg border border-border bg-gray-100 p-4">
@@ -608,8 +634,13 @@ export default function ModelPricingExplorer({
                 {hoveredBucket ? (
                   <output className="pointer-events-none absolute right-2 top-2 block rounded-md border border-border bg-background/90 px-3 py-2 text-xs shadow-sm">
                     <div className="font-semibold text-foreground">
-                      {hoveredBucket.label}
-                      {hoveredBucket.isPromo ? ' · Promo' : ''}
+                      <MetaLine
+                        isInline
+                        items={[
+                          hoveredBucket.label,
+                          hoveredBucket.isPromo ? 'Promo' : null,
+                        ]}
+                      />
                     </div>
                     {Object.entries(hoveredBucket.providers).map(
                       ([provider, value]) => (
@@ -657,9 +688,12 @@ export default function ModelPricingExplorer({
           <Heading as="h2" size="md">
             Providers serving this model
           </Heading>
-          <span className="text-xs text-muted-foreground">
-            Cheapest compatible verified offer wins · Automatic failover
-          </span>
+          <MetaLine
+            items={[
+              'Cheapest compatible verified offer wins',
+              'Automatic failover',
+            ]}
+          />
         </div>
 
         {providerGroups.length > 1 ? (
@@ -742,7 +776,11 @@ export default function ModelPricingExplorer({
                         <Badge
                           variant={group.isCheapest ? 'default' : 'secondary'}
                         >
-                          {group.isCheapest ? 'Active · Cheapest' : 'Fallback'}
+                          {group.isCheapest ? (
+                            <MetaLine isInline items={['Active', 'Cheapest']} />
+                          ) : (
+                            'Fallback'
+                          )}
                         </Badge>
                       ) : (
                         <Badge variant="outline">Inactive</Badge>
@@ -887,9 +925,9 @@ function ProviderInspectorCard({
   return (
     <div className="grid gap-4 rounded-lg border border-border bg-gray-100 p-4 sm:grid-cols-3">
       <div>
-        <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text as="div" variant="eyebrow">
           Selected provider
-        </div>
+        </Text>
         <div className="mt-1 text-sm font-medium text-foreground">
           {providerLabel(provider)}
         </div>
@@ -904,34 +942,41 @@ function ProviderInspectorCard({
       </div>
 
       <div>
-        <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text as="div" variant="eyebrow">
           Verified tiers
-        </div>
+        </Text>
         <div className="mt-1 text-xs text-foreground">
-          {tiers.size > 0
-            ? [...tiers.values()]
+          {tiers.size > 0 ? (
+            <MetaLine
+              isInline
+              items={[...tiers.values()]
                 .slice(0, 4)
                 .map(
                   (tier) =>
                     `${tier.label}: ${formatUsd(tier.unitPriceUsd)}/${unitShort}`,
-                )
-                .join(' · ')
-            : '-'}
+                )}
+            />
+          ) : (
+            '-'
+          )}
         </div>
       </div>
 
       <div>
-        <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text as="div" variant="eyebrow">
           Verification &amp; source
-        </div>
-        <div className="mt-1 text-xs text-foreground">
-          {verifiedAt ? `Verified ${formatDateShort(verifiedAt)}` : '-'}
-          {sources.map((offer) => (
-            <span key={offer.id}>
-              {' · '}
+        </Text>
+        <MetaLine
+          as="div"
+          className="mt-1"
+          color="default"
+          items={[
+            verifiedAt ? `Verified ${formatDateShort(verifiedAt)}` : '-',
+            ...sources.map((offer) => (
               <a
                 className="underline underline-offset-4 hover:text-foreground"
                 href={offer.sourceUrl ?? undefined}
+                key={offer.id}
                 rel="noreferrer"
                 target="_blank"
               >
@@ -939,9 +984,9 @@ function ProviderInspectorCard({
                   ? `Provider page (${offer.endpoint.split('/').at(-1)})`
                   : 'Provider page'}
               </a>
-            </span>
-          ))}
-        </div>
+            )),
+          ]}
+        />
       </div>
     </div>
   );

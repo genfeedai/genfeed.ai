@@ -20,6 +20,8 @@ import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import { MessageSquare, RefreshCw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { memo, useMemo } from 'react';
@@ -158,46 +160,50 @@ const ConversationRow = memo(function ConversationRow({
             </Badge>
           ) : null}
         </span>
-        <span className="mt-1 flex min-w-0 items-center gap-1.5 text-2xs font-medium text-muted-foreground">
-          <span className="shrink-0 uppercase tracking-label">
-            {conversation.conversationType === SocialConversationType.DM
-              ? 'DM'
-              : 'Comment'}
-          </span>
-          {brandLabel ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="min-w-0 truncate">{brandLabel}</span>
-            </>
-          ) : null}
-          {isReadOnly ? (
-            <>
-              <span aria-hidden="true">·</span>
+        <MetaLine
+          className="mt-1 flex min-w-0 items-center gap-1.5 font-medium"
+          items={[
+            <Text
+              key="type"
+              variant="eyebrow"
+              color="inherit"
+              className="shrink-0"
+            >
+              {conversation.conversationType === SocialConversationType.DM
+                ? 'DM'
+                : 'Comment'}
+            </Text>,
+            brandLabel ? (
+              <span className="min-w-0 truncate" key="brand">
+                {brandLabel}
+              </span>
+            ) : null,
+            isReadOnly ? (
               <InlineMessage
                 as="span"
                 className="shrink-0"
+                key="read-only"
                 role="none"
                 size="xs"
                 tone="warning"
               >
                 {translate('conversation.readOnly')}
               </InlineMessage>
-            </>
-          ) : needsReview ? (
-            <>
-              <span aria-hidden="true">·</span>
+            ) : needsReview ? (
               <InlineMessage
                 as="span"
                 className="shrink-0"
+                key="review"
                 role="none"
                 size="xs"
                 tone="warning"
               >
                 {translate('conversation.needsReviewCompact')}
               </InlineMessage>
-            </>
-          ) : null}
-        </span>
+            ) : null,
+          ]}
+          size="2xs"
+        />
       </span>
     </Button>
   );
@@ -354,9 +360,7 @@ export function MessagesConversationSidebar({
       className="flex h-full min-h-0 flex-col pt-1"
     >
       <div className="flex items-center justify-between px-3 py-1.5">
-        <span className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
-          {translate('title')}
-        </span>
+        <Text variant="eyebrow">{translate('title')}</Text>
         {pagination.total > 0 ? (
           <span className="text-2xs tabular-nums text-muted-foreground">
             {pagination.total}

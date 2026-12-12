@@ -4,6 +4,7 @@ import { ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import DateText from '@ui/time/DateText';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import type { GenerationRowProps } from '@/features/admin/props/generations.props';
 import GenerationStatusBadge from './generation-status-badge';
@@ -15,9 +16,6 @@ export default function GenerationRow({
   onOpen,
 }: GenerationRowProps) {
   const t = useTranslations('pages.adminGenerations');
-  const owner = [generation.userLabel, generation.organizationLabel]
-    .filter(Boolean)
-    .join(' · ');
   const prompt =
     generation.compiled || generation.enhanced || generation.original;
 
@@ -48,7 +46,11 @@ export default function GenerationRow({
           </p>
         </div>
         <div className="col-span-full flex flex-row flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground sm:col-span-1 sm:flex-col sm:items-end sm:text-right">
-          {owner ? <span className="truncate">{owner}</span> : null}
+          <MetaLine
+            isInline
+            isTruncated
+            items={[generation.userLabel, generation.organizationLabel]}
+          />
           <DateText value={generation.createdAt} />
           {generation.credits !== null ? (
             <span className="tabular-nums">

@@ -14,6 +14,7 @@ import BrandCompletenessCard from '@ui/card/brand-completeness-card/BrandComplet
 import Card from '@ui/card/Card';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Alert } from '@ui/primitives/alert';
+import { Text } from '@ui/typography/text';
 import { LayoutGrid } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useMemo } from 'react';
@@ -79,9 +80,9 @@ export function AgentSetupPanel({
       data-testid="agent-setup-panel"
     >
       <div className="gen-shell-toolbar shrink-0 p-4">
-        <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+        <Text as="p" variant="eyebrow">
           Setup
-        </p>
+        </Text>
         <h2 className="mt-1 text-base font-semibold text-foreground">
           Finish setting up
         </h2>

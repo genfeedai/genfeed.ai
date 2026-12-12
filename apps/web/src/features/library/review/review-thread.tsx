@@ -22,6 +22,7 @@ import Card from '@ui/card/Card';
 import { Avatar } from '@ui/primitives/avatar';
 import { Button } from '@ui/primitives/button';
 import { Textarea } from '@ui/primitives/textarea';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ArrowUp, MessageSquare } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -159,14 +160,19 @@ export default function ReviewThread({
               <li className="flex gap-2" key={message.id}>
                 <Avatar name={name} size="sm" src={author?.avatarUrl} />
                 <div className="flex min-w-0 flex-col">
-                  <span className="text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground/80">
-                      {name}
-                    </span>
-                    {formatTime(message.createdAt)
-                      ? ` · ${formatTime(message.createdAt)}`
-                      : ''}
-                  </span>
+                  <MetaLine
+                    items={[
+                      <span
+                        className="font-medium text-foreground/80"
+                        key="author"
+                      >
+                        {name}
+                      </span>,
+                      formatTime(message.createdAt)
+                        ? formatTime(message.createdAt)
+                        : null,
+                    ]}
+                  />
                   <span className="whitespace-pre-wrap break-words text-sm">
                     {splitMentions(message.content).map((part, index) =>
                       part.isMention ? (

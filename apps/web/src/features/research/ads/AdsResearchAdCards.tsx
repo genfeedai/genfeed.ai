@@ -13,6 +13,7 @@ import Table from '@ui/display/table/Table';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Bookmark, BookmarkCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -55,12 +56,15 @@ function AdGridCard({
     [item.headline, item.body, item.explanation].find(
       (text) => text && text !== item.title,
     ) || undefined;
-  const stat = [
-    `${getMetricLabel(metric)} ${formatMetric(metricValue)}`,
-    longevityLabel,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const stat = (
+    <MetaLine
+      isInline
+      items={[
+        `${getMetricLabel(metric)} ${formatMetric(metricValue)}`,
+        longevityLabel,
+      ]}
+    />
+  );
 
   return (
     <AdsMediaTile

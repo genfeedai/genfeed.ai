@@ -27,6 +27,7 @@ import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import ArticleCover from '@web-components/creator/article-cover';
 import ContentPageLayout from '@web-components/creator/ContentPageLayout';
@@ -312,24 +313,29 @@ export default function ArticleDetail({
                 />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold text-foreground">
-                    {authorLabel
-                      ? `${authorLabel} · ${brandLabel}`
-                      : brandLabel}
+                    <MetaLine
+                      isInline
+                      items={[
+                        ...(authorLabel
+                          ? [authorLabel, brandLabel]
+                          : [brandLabel]),
+                      ]}
+                    />
                   </span>
-                  <span className="block text-xs text-muted-foreground">
-                    @{handle}
-                    {article.publishedAt ? (
-                      <>
-                        {' · '}
-                        <time dateTime={article.publishedAt}>
+                  <MetaLine
+                    className="block"
+                    items={[
+                      <span key="handle">@{handle}</span>,
+                      article.publishedAt ? (
+                        <time dateTime={article.publishedAt} key="published">
                           {formatArticlePublishedAt(article.publishedAt)}
                         </time>
-                      </>
-                    ) : null}
-                    {article.readingTime
-                      ? ` · ${article.readingTime} min read`
-                      : null}
-                  </span>
+                      ) : null,
+                      article.readingTime
+                        ? `${article.readingTime} min read`
+                        : null,
+                    ]}
+                  />
                 </span>
               </Link>
               <div className="flex items-center gap-4">

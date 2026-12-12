@@ -29,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Power, PowerOff, ToggleLeft, ToggleRight } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -253,12 +254,20 @@ export default function ModelDetailContent() {
     {
       header: t('variant'),
       key: 'variant',
-      render: ({ rate }) =>
-        rate
-          ? Object.entries(rate.when)
-              .map(([name, value]) => `${name}: ${value}`)
-              .join(' · ') || t('allSupportedSettings')
-          : t('priceUnavailable'),
+      render: ({ rate }) => {
+        if (!rate) {
+          return t('priceUnavailable');
+        }
+        const settings = Object.entries(rate.when).map(
+          ([name, value]) => `${name}: ${value}`,
+        );
+        return (
+          <MetaLine
+            isInline
+            items={settings.length ? settings : [t('allSupportedSettings')]}
+          />
+        );
+      },
     },
     {
       header: t('component'),
@@ -269,8 +278,10 @@ export default function ModelDetailContent() {
       header: t('providerPricePerUnit'),
       key: 'providerPrice',
       render: ({ rate }) =>
-        rate
-          ? [
+        rate ? (
+          <MetaLine
+            isInline
+            items={[
               t(rate.isPerOutput ? 'unitPricePerOutput' : 'unitPrice', {
                 price: usd(rate.unitPriceUsd),
                 unit: rate.unit,
@@ -284,10 +295,9 @@ export default function ModelDetailContent() {
               rate.roundUnitsTo
                 ? t('roundsTo', { count: rate.roundUnitsTo })
                 : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')
-          : null,
+            ]}
+          />
+        ) : null,
     },
     {
       header: t('withMargin'),
@@ -394,9 +404,7 @@ export default function ModelDetailContent() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold">{model.label}</h1>
-            <p className="text-sm text-muted-foreground">
-              {model.key} · {model.category}
-            </p>
+            <MetaLine as="p" size="sm" items={[model.key, model.category]} />
           </div>
           <div className="flex items-center gap-3">
             <a
@@ -533,7 +541,10 @@ export default function ModelDetailContent() {
                 )
                 .map((item) => (
                   <SelectItem key={item.id} value={item.id}>
-                    {item.provider} · {item.label} · {item.key}
+                    <MetaLine
+                      isInline
+                      items={[item.provider, item.label, item.key]}
+                    />
                   </SelectItem>
                 ))}
             </SelectContent>

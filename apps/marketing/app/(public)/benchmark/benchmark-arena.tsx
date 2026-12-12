@@ -25,6 +25,7 @@ import {
   TableRow,
 } from '@ui/primitives/table';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { ArrowRight, Scale, Sparkles, Trophy, Users } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
@@ -445,15 +446,26 @@ function BlindArenaDeck({
         </div>
         {sessionStats.voted > 0 ? (
           <div className="rounded-full border border-border px-4 py-1.5 text-sm text-muted-foreground tabular-nums">
-            {sessionStats.voted} voted · {sessionStats.agreed}/
-            {sessionStats.voted} matched judges
+            <MetaLine
+              isInline
+              items={[
+                <>
+                  {sessionStats.voted}
+                  {' voted'}
+                </>,
+                <>
+                  {sessionStats.agreed}/{sessionStats.voted}
+                  {' matched judges'}
+                </>,
+              ]}
+            />
           </div>
         ) : null}
       </div>
 
       {activeTask ? (
         <div className="mt-6">
-          <Text className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text variant="eyebrow" size="xs">
             Prompt
           </Text>
           <Text className="mt-2 border-l border-border-strong pl-4 font-mono text-sm leading-6 text-foreground">
@@ -637,7 +649,7 @@ function BlindArenaDeck({
 
           {activeMatch.votes.length > 0 ? (
             <div className="space-y-3">
-              <Text className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+              <Text variant="eyebrow" size="xs">
                 Automated judge rationales
               </Text>
               <div className="grid gap-3 md:grid-cols-3">

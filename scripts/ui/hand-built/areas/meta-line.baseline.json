@@ -1,0 +1,21 @@
+{
+  "files": {
+    "apps/marketing/src/components/christmas/christmas-add-looks-dialog.tsx": {
+      "meta-line-separator": 1
+    },
+    "apps/web/app/(protected)/[orgSlug]/~/connectors/api-keys/api-key-cleanup-dialog.tsx": {
+      "meta-line-separator": 1
+    },
+    "apps/web/src/components/modals/ingredients/upload/UploadRequirements.tsx": {
+      "meta-line-join": 1
+    },
+    "apps/web/src/components/modals/models/ModelProviderContractDetails.tsx": {
+      "meta-line-join": 2,
+      "meta-line-separator": 1
+    },
+    "apps/web/src/components/workspace-shell/AgentThreadHandoffDialog.tsx": {
+      "meta-line-separator": 1
+    }
+  },
+  "version": 1
+}

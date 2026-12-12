@@ -35,7 +35,7 @@ describe('NewsletterArchiveContent', () => {
     ).toHaveAttribute('href', '/newsletter/issue-2');
     expect(screen.getByText('November 2, 2026')).toBeInTheDocument();
     expect(screen.getByText('4 min read')).toBeInTheDocument();
-    expect(screen.getByText('Paid subscribers')).toBeInTheDocument();
+    expect(screen.getByText(/Paid subscribers/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Older issues' })).toHaveAttribute(
       'href',
       '/newsletter?page=2',

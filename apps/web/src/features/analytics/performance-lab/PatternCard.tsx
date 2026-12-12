@@ -9,6 +9,7 @@ import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Progress } from '@ui/primitives/progress';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import UsePatternButton from '@/features/analytics/performance-lab/UsePatternButton';
 import type {
@@ -55,9 +56,7 @@ function ScoreBar({ score }: ScoreBarProps) {
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between">
-        <span className="text-2xs text-foreground/50 uppercase tracking-label">
-          {translate('avgScore')}
-        </span>
+        <Text variant="eyebrow">{translate('avgScore')}</Text>
         <span className="text-xs font-mono font-medium text-foreground/80">
           {clampedScore}
         </span>
@@ -118,9 +117,7 @@ export default function PatternCard({ pattern }: PatternCardProps) {
       {/* Example texts */}
       {previewExamples.length > 0 && (
         <div className="space-y-1.5">
-          <span className="text-2xs text-muted-foreground uppercase tracking-label">
-            {translate('examples')}
-          </span>
+          <Text variant="eyebrow">{translate('examples')}</Text>
           <ul className="space-y-1">
             {previewExamples.map((example) => (
               <SimpleTooltip

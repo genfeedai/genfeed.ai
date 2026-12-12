@@ -7,6 +7,7 @@ import {
   DropdownMenuSeparator,
 } from '@ui/primitives/dropdown-menu';
 import { Input } from '@ui/primitives/input';
+import { Text } from '@ui/typography/text';
 import { Check, ImageIcon } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -109,8 +110,8 @@ export default function GenerationSetupSubmenuList({
             <Fragment key={option.value}>
               {option.group &&
               option.group !== visibleOptions[index - 1]?.group ? (
-                <DropdownMenuLabel className="px-3 pb-1 pt-2 text-2xs font-medium uppercase tracking-label text-muted-foreground">
-                  {option.group}
+                <DropdownMenuLabel className="px-3 pb-1 pt-2">
+                  <Text variant="eyebrow">{option.group}</Text>
                 </DropdownMenuLabel>
               ) : null}
               <DropdownMenuItem

@@ -13,6 +13,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ChevronDown, CircleAlert, CircleCheck, Clock } from 'lucide-react';
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react';
 
@@ -175,49 +176,36 @@ function TimelineWorkGroupInner({
       <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden whitespace-nowrap text-xs text-gray-900">
         <Clock className="size-3.5 shrink-0 text-gray-800" />
         {/* Duration is secondary type — never the text-muted fill token */}
-        <span className="shrink-0 font-medium text-gray-900">
-          {durationPhrase}
-        </span>
-        {isTerminal ? (
-          <>
-            <span aria-hidden="true" className="text-gray-700">
-              ·
-            </span>
-            <InlineMessage
-              as="span"
-              className="inline-flex shrink-0 items-center gap-1"
-              role="none"
-              size="xs"
-              tone={terminalStatus === 'failed' ? 'error' : 'default'}
-            >
-              {terminalStatus === 'failed' ? (
-                <CircleAlert className="size-3.5 text-destructive" />
-              ) : (
-                <CircleCheck className="size-3.5 text-success" />
-              )}
-              {statusLabel}
-            </InlineMessage>
-            {stepCount > 0 ? (
-              <>
-                <span aria-hidden="true" className="text-gray-700">
-                  ·
-                </span>
-                <span className="shrink-0 text-2xs text-gray-800">
-                  {stepCount} step{stepCount !== 1 ? 's' : ''}
-                </span>
-              </>
-            ) : null}
-          </>
-        ) : stepCount > 0 ? (
-          <>
-            <span aria-hidden="true" className="text-gray-700">
-              ·
-            </span>
-            <span className="shrink-0 text-2xs text-gray-800">
-              {stepCount} step{stepCount !== 1 ? 's' : ''}
-            </span>
-          </>
-        ) : null}
+        <MetaLine
+          isInline
+          items={[
+            <span className="shrink-0 font-medium text-gray-900" key="duration">
+              {durationPhrase}
+            </span>,
+            isTerminal ? (
+              <InlineMessage
+                as="span"
+                className="inline-flex shrink-0 items-center gap-1"
+                key="status"
+                role="none"
+                size="xs"
+                tone={terminalStatus === 'failed' ? 'error' : 'default'}
+              >
+                {terminalStatus === 'failed' ? (
+                  <CircleAlert className="size-3.5 text-destructive" />
+                ) : (
+                  <CircleCheck className="size-3.5 text-success" />
+                )}
+                {statusLabel}
+              </InlineMessage>
+            ) : null,
+            stepCount > 0 ? (
+              <span className="shrink-0 text-2xs text-gray-800" key="steps">
+                {stepCount} step{stepCount !== 1 ? 's' : ''}
+              </span>
+            ) : null,
+          ]}
+        />
       </div>
       {isCollapsible && stepCount > 0 ? (
         <ChevronDown

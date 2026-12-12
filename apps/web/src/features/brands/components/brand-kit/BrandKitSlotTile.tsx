@@ -4,6 +4,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { ASSET_ORIGINAL_FORMAT_SVG } from '@genfeedai/contracts/constants';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ImageOff } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -78,18 +79,21 @@ export default function BrandKitSlotTile({
           {isDefault ? <Badge variant="secondary">{t('default')}</Badge> : null}
         </span>
         {platformSpec ? (
-          <span className="text-2xs text-muted-foreground">
-            {t('size', {
-              height: platformSpec.height,
-              width: platformSpec.width,
-            })}
-            {platformSpec.safeArea
-              ? ` · ${t('safeArea', {
-                  height: platformSpec.safeArea.height,
-                  width: platformSpec.safeArea.width,
-                })}`
-              : ''}
-          </span>
+          <MetaLine
+            size="2xs"
+            items={[
+              t('size', {
+                height: platformSpec.height,
+                width: platformSpec.width,
+              }),
+              platformSpec.safeArea
+                ? t('safeArea', {
+                    height: platformSpec.safeArea.height,
+                    width: platformSpec.safeArea.width,
+                  })
+                : null,
+            ]}
+          />
         ) : null}
         {isManager || (asset && onDownload) ? (
           <span className="flex flex-wrap gap-1">

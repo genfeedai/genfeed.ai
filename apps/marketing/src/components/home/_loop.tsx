@@ -144,7 +144,7 @@ export default function HomeLoop({
     <section id="loop" className="gen-section-spacing border-b border-border">
       <div className="container mx-auto px-6">
         <div className="mb-10 flex max-w-3xl flex-col gap-4" data-reveal="up">
-          <Text as="p" variant="eyebrow">
+          <Text as="p" variant="eyebrow" color="gray-800">
             {copy.loop.eyebrow}
           </Text>
           <Heading as="h2" id="home-loop-heading" size="section">

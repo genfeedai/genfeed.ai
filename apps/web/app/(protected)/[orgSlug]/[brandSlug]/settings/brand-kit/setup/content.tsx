@@ -27,6 +27,8 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import { Check, Circle, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -345,9 +347,9 @@ function InterviewStepsSidebar({
       <nav aria-label={translate('interviewSteps')} className="space-y-4">
         {groups.map(({ group, items }) => (
           <div key={group} className="space-y-1.5">
-            <p className="px-1 text-2xs font-medium uppercase tracking-label text-muted-foreground">
+            <Text as="p" variant="eyebrow" className="px-1">
               {GROUP_LABELS[group]}
-            </p>
+            </Text>
             <ul className="space-y-1">
               {items.map((step, index) => {
                 const isSelected = step.fieldKey === selectedFieldKey;
@@ -391,14 +393,18 @@ function InterviewStepsSidebar({
                           </span>
                         ) : null}
                         {step.status === 'current' ? (
-                          <span className="mt-0.5 block text-2xs font-medium uppercase tracking-label text-primary">
+                          <Text
+                            variant="eyebrow"
+                            color="primary"
+                            className="mt-0.5 block"
+                          >
                             {translate('current')}
-                          </span>
+                          </Text>
                         ) : null}
                         {step.status === 'skipped' ? (
-                          <span className="mt-0.5 block text-2xs uppercase tracking-label text-muted-foreground">
+                          <Text variant="eyebrow" className="mt-0.5 block">
                             {translate('skipped')}
-                          </span>
+                          </Text>
                         ) : null}
                       </span>
                     </Button>
@@ -651,9 +657,9 @@ export default function BrandGuidedSetupPage() {
         <Card>
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div className="space-y-2">
-              <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+              <Text as="p" variant="eyebrow">
                 {translate('brandContext')}
-              </p>
+              </Text>
               <h1 className="text-xl font-semibold tracking-tight text-balance">
                 {translate('interviewTitle', {
                   brand: brand.label || translate('thisBrand'),
@@ -699,9 +705,9 @@ export default function BrandGuidedSetupPage() {
         <Card>
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div className="space-y-2">
-              <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+              <Text as="p" variant="eyebrow">
                 {translate('brandContext')}
-              </p>
+              </Text>
               <h1 className="text-xl font-semibold tracking-tight text-balance">
                 {translate('interviewComplete')}
               </h1>
@@ -736,18 +742,22 @@ export default function BrandGuidedSetupPage() {
           <div className="mb-6 space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1">
-                <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+                <Text as="p" variant="eyebrow">
                   {translate('brandContext')}
-                </p>
+                </Text>
                 <h1 className="text-xl font-semibold tracking-tight text-balance">
                   {brand.label || 'Brand interview'}
                 </h1>
-                <p className="text-sm text-muted-foreground">
-                  {progress
-                    ? `${progress.answeredFields} of ${progress.totalFields} answered`
-                    : 'One question at a time. Drafts survive refresh.'}
-                  {isEditingPastAnswer ? ' · Editing a previous answer' : ''}
-                </p>
+                <MetaLine
+                  as="p"
+                  size="sm"
+                  items={[
+                    progress
+                      ? `${progress.answeredFields} of ${progress.totalFields} answered`
+                      : 'One question at a time. Drafts survive refresh.',
+                    isEditingPastAnswer ? 'Editing a previous answer' : null,
+                  ]}
+                />
               </div>
             </div>
             {progress ? (
@@ -761,10 +771,16 @@ export default function BrandGuidedSetupPage() {
           {activeQuestion ? (
             <Form spacing="section" onSubmit={handleFormSubmit}>
               <div className="space-y-2">
-                <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
-                  {GROUP_LABELS[activeQuestion.group] ?? activeQuestion.group}
-                  {activeQuestion.isRequired ? ' · required' : ''}
-                </p>
+                <Text as="p" variant="eyebrow">
+                  <MetaLine
+                    isInline
+                    items={[
+                      GROUP_LABELS[activeQuestion.group] ??
+                        activeQuestion.group,
+                      activeQuestion.isRequired ? 'required' : null,
+                    ]}
+                  />
+                </Text>
                 <h2 className="text-lg font-semibold leading-snug text-foreground">
                   {activeQuestion.questionText}
                 </h2>

@@ -153,7 +153,7 @@ export default function HomePublishScene({
         {/* When and where it goes. */}
         <div className="flex flex-col gap-4 border-t border-border pt-4 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-1">
           <div className="flex flex-col gap-2">
-            <Text as="p" variant="eyebrow">
+            <Text as="p" variant="eyebrow" color="gray-800">
               {copy.when}
             </Text>
             <span className="flex items-center gap-1.5">
@@ -189,7 +189,7 @@ export default function HomePublishScene({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Text as="p" variant="eyebrow">
+            <Text as="p" variant="eyebrow" color="gray-800">
               {copy.channels}
             </Text>
             <ul className="flex flex-col">

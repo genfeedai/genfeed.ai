@@ -8,6 +8,7 @@ import type { KnowledgeSelection } from '@genfeedai/contracts/interfaces';
 import type { KnowledgeReferenceSectionProps } from '@props/content/knowledge-library.props';
 import { Checkbox } from '@ui/primitives/checkbox';
 import { Label } from '@ui/primitives/label';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { useKnowledgeLibrary } from '@/features/library/knowledge/hooks/use-knowledge-library';
@@ -89,9 +90,9 @@ export default function KnowledgeReferenceSection({
       className="flex flex-col gap-2"
       data-testid="knowledge-reference-section"
     >
-      <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+      <Text as="p" variant="eyebrow">
         {translate('title')}
-      </p>
+      </Text>
       <Label className="flex items-start gap-2 text-sm font-normal leading-normal">
         <Checkbox
           aria-label={translate('auto')}
@@ -116,9 +117,9 @@ export default function KnowledgeReferenceSection({
         <div className="flex flex-col gap-2 pl-6">
           {spaces.length > 0 ? (
             <fieldset className="flex flex-col gap-1">
-              <legend className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+              <Text as="legend" variant="eyebrow">
                 {translate('spaces')}
-              </legend>
+              </Text>
               {spaces.map((space) => {
                 const label = space.isInbox ? translate('inbox') : space.title;
                 return (
@@ -143,9 +144,9 @@ export default function KnowledgeReferenceSection({
             </fieldset>
           ) : null}
           <fieldset className="flex max-h-48 flex-col gap-1 overflow-y-auto">
-            <legend className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+            <Text as="legend" variant="eyebrow">
               {translate('sources')}
-            </legend>
+            </Text>
             {isLoading ? (
               <span className="text-xs text-muted-foreground">
                 {translate('loading')}

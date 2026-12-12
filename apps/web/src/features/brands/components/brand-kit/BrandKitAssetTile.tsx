@@ -5,6 +5,7 @@ import type { BrandKitAssetTileProps } from '@props/pages/brand-detail.props';
 import { logger } from '@services/core/logger.service';
 import { Button } from '@ui/primitives/button';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Check, ImageOff } from 'lucide-react';
 import Image from 'next/image';
 import { useState } from 'react';
@@ -95,10 +96,17 @@ export default function BrandKitAssetTile({
 
       <SimpleTooltip label={previewUrl ?? caption}>
         <figcaption className="truncate text-2xs text-muted-foreground">
-          <span className="font-medium text-foreground/80">{asset.role}</span>
-          {caption === asset.role ? '' : ` · ${caption}`}
-          {dimensions ? ` · ${dimensions}` : ''}
-          {statusLabel ? ` · ${statusLabel}` : ''}
+          <MetaLine
+            isInline
+            items={[
+              <span className="font-medium text-foreground/80" key="role">
+                {asset.role}
+              </span>,
+              caption === asset.role ? null : caption,
+              dimensions ? dimensions : null,
+              statusLabel ? statusLabel : null,
+            ]}
+          />
         </figcaption>
       </SimpleTooltip>
     </figure>

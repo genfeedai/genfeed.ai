@@ -6,6 +6,7 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
+import { Text } from '@ui/typography/text';
 import { Maximize2 } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -62,9 +63,9 @@ export default function PromptGalleryTile({
         />
       ) : (
         <div className="absolute inset-0 flex flex-col gap-2 p-4">
-          <span className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text variant="eyebrow" size="xs">
             {kind}
-          </span>
+          </Text>
           <p className="line-clamp-6 text-sm text-muted-foreground">
             {prompt.text}
           </p>

@@ -10,6 +10,7 @@ import { OutlierBaselinesService } from '@services/analytics/outlier-baselines.s
 import { logger } from '@services/core/logger.service';
 import TableRowSummary from '@ui/display/table/TableRowSummary';
 import { Badge } from '@ui/primitives/badge';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import type { OutlierBaselinePanelProps } from '@/features/analytics/props/analytics-outliers.props';
@@ -154,11 +155,18 @@ export default function OutlierBaselinePanel({
                 <ul className="space-y-1 text-sm">
                   {contributors.map((post) => (
                     <li key={post.id}>
-                      {post.logicalPostId} ·{' '}
-                      {post.views == null
-                        ? '—'
-                        : formatCompactNumber(post.views)}{' '}
-                      {translate('views')}
+                      <MetaLine
+                        isInline
+                        items={[
+                          post.logicalPostId,
+                          <>
+                            {post.views == null
+                              ? '—'
+                              : formatCompactNumber(post.views)}{' '}
+                            {translate('views')}
+                          </>,
+                        ]}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -176,7 +184,13 @@ export default function OutlierBaselinePanel({
                 <ul className="space-y-1 text-sm">
                   {excluded.map((post) => (
                     <li key={post.id}>
-                      {post.logicalPostId} · {post.exclusionReasons.join(', ')}
+                      <MetaLine
+                        isInline
+                        items={[
+                          post.logicalPostId,
+                          post.exclusionReasons.join(', '),
+                        ]}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -194,13 +208,18 @@ export default function OutlierBaselinePanel({
                 <ul className="space-y-1 text-sm">
                   {unknown.map((post) => (
                     <li key={post.id}>
-                      {post.logicalPostId}
-                      {post.isPinnedUnknown
-                        ? ` · ${translate('pinnedUnknown')}`
-                        : ''}
-                      {post.isPromotedUnknown
-                        ? ` · ${translate('promotedUnknown')}`
-                        : ''}
+                      <MetaLine
+                        isInline
+                        items={[
+                          post.logicalPostId,
+                          post.isPinnedUnknown
+                            ? translate('pinnedUnknown')
+                            : null,
+                          post.isPromotedUnknown
+                            ? translate('promotedUnknown')
+                            : null,
+                        ]}
+                      />
                     </li>
                   ))}
                 </ul>

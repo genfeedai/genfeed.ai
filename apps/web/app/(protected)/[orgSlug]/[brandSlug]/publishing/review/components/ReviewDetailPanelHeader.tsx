@@ -1,6 +1,7 @@
 import { ComponentSize } from '@genfeedai/contracts';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { Badge } from '@ui/primitives/badge';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import type { ReviewDetailPanelHeaderProps } from '@/features/posts/props/review-detail-panel-header.props';
 import { getReviewItemBadgeStatus } from './review-item.helpers';
@@ -20,9 +21,9 @@ export default function ReviewDetailPanelHeader({
   return (
     <div className="flex flex-col gap-3 px-4 pt-4 lg:flex-row lg:items-start lg:justify-between">
       <div className="min-w-0">
-        <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+        <Text as="p" variant="eyebrow">
           {translate('approvalQueue.title')}
-        </p>
+        </Text>
         <h2 className="mt-1 line-clamp-2 text-base font-semibold text-foreground">
           {title}
         </h2>

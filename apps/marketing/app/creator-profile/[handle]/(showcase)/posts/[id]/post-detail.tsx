@@ -25,6 +25,7 @@ import { Badge } from '@ui/primitives/badge';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
 import ContentPageLayout from '@web-components/creator/ContentPageLayout';
 import CopyLinkButton from '@web-components/creator/CopyLinkButton';
 import CreatorPostMedia from '@web-components/creator/CreatorPostMedia';
@@ -156,7 +157,12 @@ export default function PostDetail({
 
           <header className="mb-8">
             <Badge className="mb-4" size="lg" variant="secondary">
-              {platformLabel ? `Post · ${platformLabel}` : 'Post'}
+              <MetaLine
+                isInline
+                items={[
+                  ...(platformLabel ? ['Post', platformLabel] : ['Post']),
+                ]}
+              />
             </Badge>
             <Heading
               as="h1"
@@ -180,20 +186,18 @@ export default function PostDetail({
                   <span className="block truncate text-sm font-semibold text-foreground">
                     {name}
                   </span>
-                  <span className="block text-xs text-muted-foreground">
-                    @{handle}
-                    {publishedAt ? (
-                      <>
-                        {' · '}
-                        <time dateTime={publishedAt}>
+                  <MetaLine
+                    className="block"
+                    items={[
+                      <span key="handle">@{handle}</span>,
+                      publishedAt ? (
+                        <time dateTime={publishedAt} key="published">
                           {postDateFormatter.format(new Date(publishedAt))}
                         </time>
-                      </>
-                    ) : null}
-                    {bodyHtml
-                      ? ` · ${postReadingMinutes(text)} min read`
-                      : null}
-                  </span>
+                      ) : null,
+                      bodyHtml ? `${postReadingMinutes(text)} min read` : null,
+                    ]}
+                  />
                 </span>
               </Link>
               <div className="flex items-center gap-2">

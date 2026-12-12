@@ -11,6 +11,7 @@ import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
+import { Text } from '@ui/typography/text';
 import { Check, FastForward, MessageSquare, Pencil } from 'lucide-react';
 import { type ReactElement, useCallback, useState } from 'react';
 
@@ -98,11 +99,8 @@ export function EngagementOpportunityCard({
       )}
 
       <div className="flex flex-col gap-1.5 mb-3">
-        <Label
-          htmlFor="engagement-reply"
-          className="text-2xs uppercase tracking-label text-muted-foreground"
-        >
-          Draft Reply
+        <Label htmlFor="engagement-reply">
+          <Text variant="eyebrow">Draft Reply</Text>
         </Label>
         {isEditing ? (
           <Textarea

@@ -75,9 +75,10 @@ export default function ProofTestimonials({
               </Text>
               <Text
                 as="div"
-                className="mt-4 uppercase tracking-label text-success"
+                variant="eyebrow"
                 size="xs"
-                weight="semibold"
+                color="success"
+                className="mt-4"
               >
                 {testimonial.metricValue}
               </Text>

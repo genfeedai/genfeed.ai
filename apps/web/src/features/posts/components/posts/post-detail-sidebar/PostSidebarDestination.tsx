@@ -7,6 +7,7 @@ import AccountPicker from '@ui/display/connected-account/AccountPicker';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Badge } from '@ui/primitives/badge';
 import DateText from '@ui/time/DateText';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import { Fragment, type ReactNode } from 'react';
 import ReleaseTargetStateBadge from '@/features/posts/shared/ReleaseTargetStateBadge';
@@ -163,16 +164,12 @@ export default function PostSidebarDestination({
         </div>
       </div>
 
-      {facts.length > 0 ? (
-        <p className="text-xs text-muted-foreground">
-          {facts.map((fact, index) => (
-            <Fragment key={fact.id}>
-              {index > 0 ? ' · ' : null}
-              {fact.node}
-            </Fragment>
-          ))}
-        </p>
-      ) : null}
+      <MetaLine
+        as="p"
+        items={facts.map((fact) => (
+          <Fragment key={fact.id}>{fact.node}</Fragment>
+        ))}
+      />
     </div>
   );
 }

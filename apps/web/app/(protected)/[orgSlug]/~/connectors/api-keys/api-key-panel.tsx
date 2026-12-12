@@ -14,6 +14,7 @@ import {
   DefinitionRow,
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
+import { Text } from '@ui/typography/text';
 import { RefreshCw, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ApiKeyPanelProps } from '@/features/settings/props/api-keys-content.props';
@@ -142,9 +143,9 @@ export default function ApiKeyPanel({
       </DefinitionList>
 
       <div className="flex flex-col gap-2">
-        <h4 className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text as="h4" variant="eyebrow" size="xs">
           {translate('panel.permissions')}
-        </h4>
+        </Text>
         <ApiKeyPermissionEditor
           isDisabled={Boolean(pendingLevels) || isMutating}
           levels={levels}

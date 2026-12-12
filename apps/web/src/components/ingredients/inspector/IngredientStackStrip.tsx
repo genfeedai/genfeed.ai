@@ -4,6 +4,7 @@ import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { IngredientsService } from '@genfeedai/services/content/ingredients.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import type { IngredientStackStripProps } from '@/props/content/ingredient.props';
 import { IngredientLineageItem } from './IngredientLineageStrip';
@@ -41,9 +42,9 @@ export default function IngredientStackStrip({
       aria-label={translate('label')}
       className={cn('flex min-w-0 flex-col gap-2', className)}
     >
-      <h4 className="text-2xs uppercase tracking-label text-muted-foreground">
+      <Text as="h4" variant="eyebrow">
         {translate('count', { count: slides.length })}
-      </h4>
+      </Text>
       <ul className="flex min-w-0 gap-2 overflow-x-auto pb-1 scrollbar-thin">
         {slides.map((slide) => (
           <IngredientLineageItem ingredient={slide} key={slide.id} />

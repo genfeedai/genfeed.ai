@@ -9,6 +9,7 @@ import type {
 import type { ModelPricingAttentionPanelProps } from '@props/admin/model-fix-prompt.props';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import {
   CircleAlert,
   ClipboardCopy,
@@ -23,11 +24,10 @@ import { useFixModelPricing } from './use-fix-model-pricing';
 function reasonsFor(
   row: AdminModelPricingRow,
   level: ModelPricingAttentionLevel,
-): string {
+): string[] {
   return row.attention
     .filter((item) => item.level === level)
-    .map((item) => item.reason)
-    .join(' · ');
+    .map((item) => item.reason);
 }
 
 /**
@@ -117,7 +117,7 @@ export default function ModelPricingAttentionPanel({
                 <li key={row.id}>
                   <span className="font-medium">{row.key}</span>
                   {' — '}
-                  {reasonsFor(row, 'red')}
+                  <MetaLine isInline items={reasonsFor(row, 'red')} />
                 </li>
               ))}
             </ul>
@@ -159,7 +159,7 @@ export default function ModelPricingAttentionPanel({
                 <li key={row.id}>
                   <span className="font-medium">{row.key}</span>
                   {' — '}
-                  {reasonsFor(row, 'orange')}
+                  <MetaLine isInline items={reasonsFor(row, 'orange')} />
                 </li>
               ))}
             </ul>

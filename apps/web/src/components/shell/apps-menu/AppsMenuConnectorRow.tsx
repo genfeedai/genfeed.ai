@@ -6,6 +6,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import DateText from '@ui/time/DateText';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Plug } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -54,12 +55,16 @@ export default function AppsMenuConnectorRow({
       icon={Plug}
       subtitle={
         isConnected ? (
-          <>
-            {agentName ?? translate('mcp.unknownAgent')}
-            {' · '}
-            {translate('mcp.verified')}{' '}
-            <DateText value={connection.verifiedAt} />
-          </>
+          <MetaLine
+            isInline
+            items={[
+              agentName ?? translate('mcp.unknownAgent'),
+              <span key="verified">
+                {translate('mcp.verified')}{' '}
+                <DateText value={connection.verifiedAt} />
+              </span>,
+            ]}
+          />
         ) : (
           translate('mcp.subtitle')
         )

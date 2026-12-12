@@ -29,6 +29,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from '@ui/primitives/hover-card';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ArrowUpRight, ClipboardList, ExternalLink, X } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -281,17 +282,20 @@ export default function ActivitiesList({
             </span>
           );
         },
-        subtext: (a: IActivity) =>
-          a.postGroup
-            ? [getPostAccountText(a), getPostTrail(a), a.postGroup.error]
-                .filter(Boolean)
-                .join(' · ')
-            : [
-                getActivityLifecycleText(a),
-                getActivityDetailText(a, translateGenerationFailure),
-              ]
-                .filter(Boolean)
-                .join(' · '),
+        subtext: (a: IActivity) => {
+          const details = (
+            a.postGroup
+              ? [getPostAccountText(a), getPostTrail(a), a.postGroup.error]
+              : [
+                  getActivityLifecycleText(a),
+                  getActivityDetailText(a, translateGenerationFailure),
+                ]
+          ).filter(Boolean);
+
+          return details.length ? (
+            <MetaLine isInline items={details} />
+          ) : undefined;
+        },
       },
       {
         header: translate('columnStatus'),

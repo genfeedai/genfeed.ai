@@ -12,6 +12,7 @@ import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
+import { Text } from '@ui/typography/text';
 import { Check, X } from 'lucide-react';
 import NextImage from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -251,9 +252,9 @@ export function AgentCreativeDecisionInbox({
           <Badge shape="pill" size="sm" variant="default">
             {translate('needsYou', { count: items.length })}
           </Badge>
-          <span className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text variant="eyebrow">
             {translate(getDecisionKindKey(current.kind))}
-          </span>
+          </Text>
         </div>
         <span className="text-2xs text-muted-foreground">
           {translate('keysHint', {

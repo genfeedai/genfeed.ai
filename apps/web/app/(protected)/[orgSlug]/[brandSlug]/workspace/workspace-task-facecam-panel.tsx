@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import { Text } from '@ui/typography/text';
 import type { WorkspaceTaskFacecamPanelProps } from '@/features/workspace/props/workspace-task-facecam-panel.props';
 
 export function WorkspaceTaskFacecamPanel({
@@ -27,9 +28,9 @@ export function WorkspaceTaskFacecamPanel({
   return (
     <Card variant={CardVariant.DEFAULT} padding={CardPadding.SM}>
       <div className="flex items-center justify-between">
-        <p className="text-2xs font-semibold uppercase tracking-label text-foreground/60">
+        <Text as="p" variant="eyebrow">
           Facecam settings
-        </p>
+        </Text>
         {isLoading ? (
           <span className="text-2xs text-muted-foreground">
             Loading avatars & voices…

@@ -4,6 +4,7 @@ import { CardGap, CardPadding, CardVariant } from '@genfeedai/contracts';
 import { getExpertPositioningRatingLabel } from '@genfeedai/contracts/constants';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import type { PositioningScorecardProps } from '@/features/onboarding/props/expert-path.props';
 
@@ -23,9 +24,9 @@ export default function PositioningScorecard({
       variant={CardVariant.INSET}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <p className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text as="p" variant="eyebrow" size="xs">
           {translate('scoreTitle')}
-        </p>
+        </Text>
         <div className="flex items-center gap-3">
           <span className="text-3xl font-semibold tabular-nums text-foreground">
             {translate('scoreOutOf', { score: score.totalScore })}

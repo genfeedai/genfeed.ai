@@ -5,6 +5,7 @@ import {
   getBrowserTimezone,
 } from '@helpers/formatting/timezone/timezone.helper';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { Text } from '@ui/typography/text';
 import { ImageIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -76,9 +77,9 @@ export default function ReviewDetailPanel({
 
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="space-y-3 border-b border-border px-4 py-4">
-          <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             {translate('detail.preview')}
-          </p>
+          </Text>
           {targetPreview ? <TargetPreview {...targetPreview} /> : null}
           {item.status === TurboRunItemStatus.FAILED && item.error ? (
             <InlineMessage
@@ -100,9 +101,9 @@ export default function ReviewDetailPanel({
 
           {item.prompt?.trim() && item.prompt.trim() !== caption ? (
             <div className="pt-2">
-              <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+              <Text as="p" variant="eyebrow">
                 {translate('detail.prompt')}
-              </p>
+              </Text>
               <p className="mt-1.5 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
                 {item.prompt}
               </p>

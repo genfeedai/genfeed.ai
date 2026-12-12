@@ -6,6 +6,7 @@ import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
+import { Text } from '@ui/typography/text';
 import { FileText } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useState } from 'react';
@@ -82,9 +83,9 @@ export function AiTextActionCard({
       )}
 
       <div className="mb-3">
-        <p className="mb-1 block text-2xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text as="p" variant="eyebrow" className="mb-1 block">
           Choose action
-        </p>
+        </Text>
         <OptionTileGroup
           ariaLabel={selectionLabels('chooseAction')}
           columns={2}

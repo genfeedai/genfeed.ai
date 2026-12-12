@@ -5,6 +5,7 @@ import {
 } from '@genfeedai/ui';
 import { DATE_FORMATS } from '@helpers/formatting/date/date.helper';
 import { formatDateInTimezone } from '@helpers/formatting/timezone/timezone.helper';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import type { ReviewPublishOutcomePanelProps } from '@/features/posts/props/review-publish-outcome-panel.props';
 
@@ -64,9 +65,9 @@ export default function ReviewPublishOutcomePanel({
       </DefinitionList>
 
       <div className="space-y-3 pt-1">
-        <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+        <Text as="p" variant="eyebrow">
           {translate('outcome.performance')}
-        </p>
+        </Text>
         <DefinitionList className="text-sm">
           <div className="flex items-start justify-between gap-4">
             <DefinitionTerm>{translate('outcome.views')}</DefinitionTerm>

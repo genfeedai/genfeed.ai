@@ -4,6 +4,7 @@ import type { ConnectedAccountData } from '@genfeedai/props/ui/display/connected
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import { renderCaptionEntities } from '@ui/posts/platform-preview/PlatformPreviewCaption';
 import DateText from '@ui/time/DateText';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 
 export interface PostDetailComment {
@@ -65,17 +66,18 @@ export default function PostDetailComments({
                 {author.name ? (
                   <span className="font-medium">{author.name}</span>
                 ) : null}
-                <span className="text-xs text-muted-foreground">
-                  {translate(
-                    comment.kind === 'first-comment' ? 'firstComment' : 'reply',
-                  )}
-                  {comment.date ? (
-                    <>
-                      {' · '}
-                      <DateText value={comment.date} />
-                    </>
-                  ) : null}
-                </span>
+                <MetaLine
+                  items={[
+                    translate(
+                      comment.kind === 'first-comment'
+                        ? 'firstComment'
+                        : 'reply',
+                    ),
+                    comment.date ? (
+                      <DateText key="date" value={comment.date} />
+                    ) : null,
+                  ]}
+                />
               </p>
               <p className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-6 text-foreground/90">
                 {renderCaptionEntities(comment.text)}

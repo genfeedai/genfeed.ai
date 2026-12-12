@@ -1,5 +1,6 @@
 import { formatCompactNumberIntl } from '@genfeedai/helpers/formatting/format/format.helper';
 import type { CreatorReachProps } from '@props/content/creator.props';
+import { MetaLine } from '@ui/typography/meta-line';
 
 /**
  * What the creator's posts have reached across every connected platform, one
@@ -26,21 +27,17 @@ export default function CreatorReach({
   }
 
   return (
-    <p
-      className="text-sm tabular-nums text-foreground/60"
+    <MetaLine
+      as="p"
+      className="tabular-nums"
       data-testid="creator-reach"
-    >
-      {items.map((item, index) => (
+      size="sm"
+      items={items.map((item) => (
         <span key={item.label}>
-          {index > 0 ? (
-            <span aria-hidden="true" className="mx-1.5 text-foreground/40">
-              ·
-            </span>
-          ) : null}
           <span className="font-medium text-foreground">{item.value}</span>{' '}
           {item.label}
         </span>
       ))}
-    </p>
+    />
   );
 }

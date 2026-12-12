@@ -32,6 +32,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import {
   Fragment,
@@ -293,9 +294,9 @@ export function AgentChatTimeline({
                 <CollapsibleContent>
                   {reasoning ? (
                     <div className="py-1">
-                      <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+                      <Text as="p" variant="eyebrow">
                         {translate('thinking')}
-                      </p>
+                      </Text>
                       <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-muted-foreground">
                         {reasoning}
                       </p>

@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
 import { Skeleton } from '@ui/primitives/skeleton';
+import { MetaLine } from '@ui/typography/meta-line';
 import {
   Check,
   ChevronDown,
@@ -224,22 +225,35 @@ export default function PostComposerActions({
         className="overflow-hidden rounded-lg border border-border-strong bg-card"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2 pl-3 pr-2">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-agent">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-agent">
             <Sparkles className="size-3.5" />
-            <span>
-              {pendingLabel ??
-                (threadProposal
-                  ? translate('proposedThread', {
-                      count: threadProposal.posts.length,
-                    })
-                  : `${proposal?.label} · ${targetLabel}`)}
-            </span>
-            <span className="font-normal text-muted-foreground">
-              {pendingLabel
-                ? `· ${translate('writing')}`
-                : `· ${translate(`tones.${threadProposal?.tone ?? proposal?.tone ?? tone}`)}`}
-            </span>
-          </p>
+            <MetaLine
+              className="flex items-center gap-1.5"
+              isInline
+              items={[
+                <span key="title">
+                  {pendingLabel ??
+                    (threadProposal ? (
+                      translate('proposedThread', {
+                        count: threadProposal.posts.length,
+                      })
+                    ) : (
+                      <MetaLine
+                        isInline
+                        items={[proposal?.label, targetLabel]}
+                      />
+                    ))}
+                </span>,
+                <span className="font-normal text-muted-foreground" key="state">
+                  {pendingLabel
+                    ? translate('writing')
+                    : translate(
+                        `tones.${threadProposal?.tone ?? proposal?.tone ?? tone}`,
+                      )}
+                </span>,
+              ]}
+            />
+          </div>
           {proposal && !pendingLabel
             ? proposalActions(
                 translate('replaceText'),

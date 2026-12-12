@@ -22,12 +22,7 @@ export default function HomeHeroAgentLogos({
       className="mt-12 flex flex-col items-center gap-4"
       data-testid="home-hero-agents"
     >
-      <Text
-        as="p"
-        className="font-semibold uppercase tracking-label"
-        color="muted"
-        size="xs"
-      >
+      <Text as="p" variant="eyebrow" size="xs">
         {copy.hero.agentsLabel}
       </Text>
       <ul className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-8 gap-y-4">

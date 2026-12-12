@@ -9,6 +9,7 @@ import HtmlContent from '@ui/display/html-content/HtmlContent';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { MetaLine } from '@ui/typography/meta-line';
 import PublicListPage from '@web-components/content/PublicListPage';
 import { ArrowLeft, Eye, FileText, ImageIcon } from 'lucide-react';
 import Image from 'next/image';
@@ -129,20 +130,21 @@ export default function IngredientPosts({
                     />
                   )}
 
-                  <div className="flex items-center gap-2 text-xs text-foreground/50">
-                    {post.platform && (
-                      <PlatformBadge
-                        platform={post.platform}
-                        size={ComponentSize.SM}
-                      />
-                    )}
-                    {(post.totalViews ?? 0) > 0 && (
-                      <>
-                        <span>•</span>
-                        <span>{post.totalViews} views</span>
-                      </>
-                    )}
-                  </div>
+                  <MetaLine
+                    as="div"
+                    items={[
+                      post.platform ? (
+                        <PlatformBadge
+                          key="platform"
+                          platform={post.platform}
+                          size={ComponentSize.SM}
+                        />
+                      ) : null,
+                      (post.totalViews ?? 0) > 0
+                        ? `${post.totalViews} views`
+                        : null,
+                    ]}
+                  />
                 </div>
               </Card>
             ))}

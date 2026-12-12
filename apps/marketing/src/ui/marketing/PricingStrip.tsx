@@ -81,7 +81,9 @@ export default function PricingStrip({
                     {subtitle}
                   </Badge>
                 ) : (
-                  <Text variant="eyebrow">{subtitle}</Text>
+                  <Text variant="eyebrow" color="gray-800">
+                    {subtitle}
+                  </Text>
                 )}
               </div>
 

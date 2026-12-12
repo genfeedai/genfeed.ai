@@ -104,7 +104,7 @@ export default function FeaturesPage({
         <section className="gsap-section bg-gray-100 py-16 md:py-32">
           <div className="container mx-auto px-6">
             <div className="mb-14 flex max-w-3xl flex-col gap-5">
-              <Text as="p" variant="eyebrow">
+              <Text as="p" variant="eyebrow" color="gray-800">
                 {copy.showcase.eyebrow}
               </Text>
               <Heading as="h2" size="section">

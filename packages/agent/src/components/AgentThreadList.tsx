@@ -4,6 +4,7 @@ import type { AgentApiService } from '@genfeedai/agent/services/agent-api.servic
 import { CardEmptySize } from '@genfeedai/contracts';
 import { ConversationSidebarSection } from '@genfeedai/ui';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { Text } from '@ui/typography/text';
 import { type ReactElement, useMemo } from 'react';
 import { AgentThreadListEmptyState } from './AgentThreadListEmptyState';
 import { AgentThreadListErrorBanner } from './AgentThreadListErrorBanner';
@@ -212,9 +213,7 @@ export function AgentThreadList({
 
       {showTitle ? (
         <div className="flex w-full items-center gap-2 px-3 py-1.5">
-          <span className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
-            Conversations
-          </span>
+          <Text variant="eyebrow">Conversations</Text>
         </div>
       ) : null}
 

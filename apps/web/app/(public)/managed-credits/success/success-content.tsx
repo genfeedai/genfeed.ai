@@ -16,6 +16,7 @@ import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
+import { Text } from '@ui/typography/text';
 import { CircleCheck, Key, TriangleAlert } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -281,9 +282,9 @@ function KeyBlock({
   return (
     <div className="border-t border-border pt-5">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="text-xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text as="p" variant="eyebrow" size="xs">
           {label}
-        </p>
+        </Text>
         <CopyButton
           copiedLabel={translate('copied')}
           isSilent

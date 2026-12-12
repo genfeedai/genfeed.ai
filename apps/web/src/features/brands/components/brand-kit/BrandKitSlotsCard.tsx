@@ -19,6 +19,7 @@ import Masonry from '@ui/display/masonry/Masonry';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { BrandKitSlotsCardProps } from '@/features/brands/props/brand-kit-slots.props';
@@ -209,15 +210,17 @@ export default function BrandKitSlotsCard({
               size="xs"
               tone={fillStatus.failed.length > 0 ? 'error' : 'muted'}
             >
-              {fillStatus.filled > 0
-                ? t('filled', { count: fillStatus.filled })
-                : null}
-              {fillStatus.filled > 0 && fillStatus.failed.length > 0
-                ? ' · '
-                : null}
-              {fillStatus.failed.length > 0
-                ? t('fillFailed', { slots: fillStatus.failed.join(', ') })
-                : null}
+              <MetaLine
+                isInline
+                items={[
+                  fillStatus.filled > 0
+                    ? t('filled', { count: fillStatus.filled })
+                    : null,
+                  fillStatus.failed.length > 0
+                    ? t('fillFailed', { slots: fillStatus.failed.join(', ') })
+                    : null,
+                ]}
+              />
             </InlineMessage>
           ) : null}
           <Masonry gap={12} maxColumns={2} minColumnWidth={280}>

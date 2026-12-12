@@ -34,6 +34,7 @@ import {
 import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { Text } from '@ui/typography/text';
 import { Copy, Ellipsis, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -214,9 +215,9 @@ const PostsGrid = memo(
                   <h3 className="line-clamp-2 text-base font-semibold text-foreground">
                     {title}
                   </h3>
-                  <p className="mt-1 text-xs uppercase tracking-label text-muted-foreground">
+                  <Text as="p" variant="eyebrow" size="xs" className="mt-1">
                     {platformLabel}
-                  </p>
+                  </Text>
                 </div>
               </>
             );

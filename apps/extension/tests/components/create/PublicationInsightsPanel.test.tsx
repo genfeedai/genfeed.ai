@@ -66,6 +66,7 @@ function insight(patch: Partial<PublicationInsight> = {}): PublicationInsight {
 }
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import type { ComponentProps, PropsWithChildren } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublicationInsightsPanel } from '~components/create/PublicationInsightsPanel';
@@ -333,10 +334,10 @@ describe('publication detail and explicit recovery', () => {
       },
     });
     expect(
-      screen.getByRole('option', { name: /Post · Parent/ }),
+      screen.getByRole('option', { name: /Post Parent/ }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('option', { name: /Reply · Reply text/ }),
+      screen.getByRole('option', { name: /Reply Reply text/ }),
     ).toBeInTheDocument();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'reply' },
@@ -403,10 +404,12 @@ describe('explicit recovery after the server shrinks publication pages', () => {
         page >= pages,
       );
       expect(
-        screen.getByText(`Page ${page} / ${pages} · ${total} publications`),
+        screen.getByText(
+          metaLineText(`Page ${page} / ${pages} · ${total} publications`),
+        ),
       ).toBeInTheDocument();
       expect(
-        screen.queryByRole('option', { name: /Post ·|Reply ·/ }),
+        screen.queryByRole('option', { name: /^(Post|Reply) / }),
       ).toBeNull();
       expect(screen.queryByText('0')).toBeNull();
       expect(screen.queryByText(/Sample date:/)).toBeNull();

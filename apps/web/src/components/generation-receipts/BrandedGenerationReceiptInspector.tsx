@@ -6,6 +6,7 @@ import type {
 } from '@genfeedai/props/content/branded-generation-receipt.props';
 import GenerationFeedback from '@ui/components/generation-receipts/GenerationFeedback';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import BrandIdentitySnapshotView from '@/components/generation-receipts/BrandIdentitySnapshotView';
 import {
@@ -36,16 +37,23 @@ function recordedLayers(
       <ul className="space-y-3 text-sm">
         {layers.map((layer, index) => (
           <li key={`${layer.kind}:${layer.id ?? index}`}>
-            <p>
-              {layer.kind} · {layer.id} · {layer.version} · {layer.status}
-            </p>
+            <MetaLine
+              as="p"
+              isInline
+              items={[layer.kind, layer.id, layer.version, layer.status]}
+            />
             <p className="break-all text-xs text-muted-foreground">
               {layer.contentHash}
             </p>
-            <p>
-              {layer.reasonCode} · {layer.omittedIds.join(', ')} ·{' '}
-              {layer.evidenceIds.join(', ')}
-            </p>
+            <MetaLine
+              as="p"
+              isInline
+              items={[
+                layer.reasonCode,
+                layer.omittedIds.join(', '),
+                layer.evidenceIds.join(', '),
+              ]}
+            />
           </li>
         ))}
       </ul>
@@ -66,14 +74,26 @@ function recordedChecks(
       <ul className="space-y-3 text-sm">
         {validation?.checks.map((check) => (
           <li key={check.ruleId}>
-            <p>
-              {check.ruleId} · {check.category} · {check.severity} ·{' '}
-              {check.result}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {check.method} · {check.evaluatorId} · {check.evaluatorVersion} ·{' '}
-              {check.reasonCode} · {check.evidenceIds.join(', ')}
-            </p>
+            <MetaLine
+              as="p"
+              isInline
+              items={[
+                check.ruleId,
+                check.category,
+                check.severity,
+                check.result,
+              ]}
+            />
+            <MetaLine
+              as="p"
+              items={[
+                check.method,
+                check.evaluatorId,
+                check.evaluatorVersion,
+                check.reasonCode,
+                check.evidenceIds.join(', '),
+              ]}
+            />
             {check.proof ? (
               <p className="text-xs">
                 {summarizeBrandProof(check.proof, translateProof)}
@@ -108,18 +128,23 @@ function SavedPrompts(state: BrandedGenerationReceiptInspectorState) {
         const revealed = state.prompts[stage];
         return (
           <div key={stage} className="space-y-2">
-            <p className="text-sm">
-              {stage} · {reference?.retention ?? t('promptNotRecorded')}
-            </p>
+            <MetaLine
+              as="p"
+              size="sm"
+              color="inherit"
+              items={[stage, reference?.retention ?? t('promptNotRecorded')]}
+            />
             {reference?.retention === 'pending' ? (
               <p className="text-sm text-muted-foreground">
                 {t('promptPending')}
               </p>
             ) : null}
             {reference?.retention === 'unavailable' ? (
-              <p className="text-sm text-muted-foreground">
-                {t('promptUnavailable')} · {reference.reasonCode}
-              </p>
+              <MetaLine
+                as="p"
+                size="sm"
+                items={[t('promptUnavailable'), reference.reasonCode]}
+              />
             ) : null}
             {reference?.retention === 'retained' && !revealed ? (
               <Button
@@ -147,9 +172,11 @@ function SavedPrompts(state: BrandedGenerationReceiptInspectorState) {
                     {revealed.text}
                   </pre>
                 ) : (
-                  <p className="text-sm text-muted-foreground">
-                    {t('promptUnavailable')} · {revealed.reasonCode}
-                  </p>
+                  <MetaLine
+                    as="p"
+                    size="sm"
+                    items={[t('promptUnavailable'), revealed.reasonCode]}
+                  />
                 )}
               </>
             ) : null}
@@ -185,48 +212,77 @@ function recordedLearning(
       <h3 className="text-sm font-medium">{label}</h3>
       <ul className="space-y-3 text-sm">
         <li>
-          <p>
-            {brandFeedback} · {learning?.brandFeedback.status ?? unknown} ·{' '}
-            {learning?.brandFeedback.reasonCode}
-          </p>
-          <p className="break-words text-xs text-muted-foreground">
-            {learning?.brandFeedback.profileId} ·{' '}
-            {learning?.brandFeedback.profileVersion} ·{' '}
-            {learning?.brandFeedback.contributionHash} ·{' '}
-            {learning?.brandFeedback.sourceIds.join(', ')}
-          </p>
+          <MetaLine
+            as="p"
+            isInline
+            items={[
+              brandFeedback,
+              learning?.brandFeedback.status ?? unknown,
+              learning?.brandFeedback.reasonCode,
+            ]}
+          />
+          <MetaLine
+            as="p"
+            className="break-words"
+            items={[
+              learning?.brandFeedback.profileId,
+              learning?.brandFeedback.profileVersion,
+              learning?.brandFeedback.contributionHash,
+              learning?.brandFeedback.sourceIds.join(', '),
+            ]}
+          />
         </li>
         <li>
-          <p>
-            {globalRelease} · {learning?.global.status ?? unknown} ·{' '}
-            {learning?.global.reasonCode}
-          </p>
-          <p className="break-words text-xs text-muted-foreground">
-            {learning?.global.releaseId} · {learning?.global.releaseRevision} ·{' '}
-            {learning?.global.policyId} · {learning?.global.policyVersion} ·{' '}
-            {learning?.global.descriptorHash} ·{' '}
-            {learning?.global.contributionHash}
-          </p>
+          <MetaLine
+            as="p"
+            isInline
+            items={[
+              globalRelease,
+              learning?.global.status ?? unknown,
+              learning?.global.reasonCode,
+            ]}
+          />
+          <MetaLine
+            as="p"
+            className="break-words"
+            items={[
+              learning?.global.releaseId,
+              learning?.global.releaseRevision,
+              learning?.global.policyId,
+              learning?.global.policyVersion,
+              learning?.global.descriptorHash,
+              learning?.global.contributionHash,
+            ]}
+          />
         </li>
         <li>
-          <p>
-            {accountPolicy} ·{' '}
-            {learning?.privateAccount.application?.status ?? unknown} ·{' '}
-            {learning?.privateAccount.application?.appliedArmId} ·{' '}
-            {learning?.privateAccount.application?.reasonCodes.join(', ')}
-          </p>
-          <p className="break-words text-xs text-muted-foreground">
-            {learning?.privateAccount.policyVersionId} ·{' '}
-            {learning?.privateAccount.decisionId} ·{' '}
-            {learning?.privateAccount.descriptorHash} ·{' '}
-            {learning?.privateAccount.application?.privatePolicyApplied === true
-              ? 'privatePolicyApplied'
-              : null}{' '}
-            ·{' '}
-            {learning?.privateAccount.application?.sharedReleaseApplied === true
-              ? 'sharedReleaseApplied'
-              : null}
-          </p>
+          <MetaLine
+            as="p"
+            isInline
+            items={[
+              accountPolicy,
+              learning?.privateAccount.application?.status ?? unknown,
+              learning?.privateAccount.application?.appliedArmId,
+              learning?.privateAccount.application?.reasonCodes.join(', '),
+            ]}
+          />
+          <MetaLine
+            as="p"
+            className="break-words"
+            items={[
+              learning?.privateAccount.policyVersionId,
+              learning?.privateAccount.decisionId,
+              learning?.privateAccount.descriptorHash,
+              learning?.privateAccount.application?.privatePolicyApplied ===
+              true
+                ? 'privatePolicyApplied'
+                : null,
+              learning?.privateAccount.application?.sharedReleaseApplied ===
+              true
+                ? 'sharedReleaseApplied'
+                : null,
+            ]}
+          />
         </li>
       </ul>
     </section>
@@ -243,23 +299,44 @@ function SavedMetadata({
         <div>
           <dt>{t('revision', { revision: receipt.revision })}</dt>
           <dd>
-            {receipt.state} · {receipt.mode} · {receipt.compliance}
+            <MetaLine
+              isInline
+              items={[receipt.state, receipt.mode, receipt.compliance]}
+            />
           </dd>
         </div>
         <div>
           <dt>{t('identity')}</dt>
           <dd>
-            {receipt.snapshot
-              ? `${receipt.snapshot.identity.name} · ${t('brandRevision', { version: receipt.snapshot.revisionVersion })} · ${receipt.snapshot.contentHash}`
-              : t('unknown')}
+            <MetaLine
+              isInline
+              items={[
+                ...(receipt.snapshot
+                  ? [
+                      receipt.snapshot.identity.name,
+                      t('brandRevision', {
+                        version: receipt.snapshot.revisionVersion,
+                      }),
+                      receipt.snapshot.contentHash,
+                    ]
+                  : [t('unknown')]),
+              ]}
+            />
           </dd>
         </div>
         <div>
           <dt>{t('budget')}</dt>
           <dd>
-            {receipt.budget.generationAttemptsUsed} /{' '}
-            {receipt.budget.maximumGenerationAttempts} ·{' '}
-            {receipt.budget.automaticPaidRetries}
+            <MetaLine
+              isInline
+              items={[
+                <>
+                  {receipt.budget.generationAttemptsUsed}
+                  {' /'} {receipt.budget.maximumGenerationAttempts}
+                </>,
+                receipt.budget.automaticPaidRetries,
+              ]}
+            />
           </dd>
         </div>
       </dl>
@@ -274,11 +351,22 @@ function SavedMetadata({
       )}
       <section className="space-y-2">
         <h3 className="text-sm font-medium">{t('artifact')}</h3>
-        <p className="break-words text-sm">
-          {receipt.artifact
-            ? `${receipt.artifact.kind} · ${receipt.artifact.id} · ${receipt.artifact.version} · ${receipt.artifact.contentHash}`
-            : t('unknown')}
-        </p>
+        <MetaLine
+          as="p"
+          className="break-words"
+          size="sm"
+          color="inherit"
+          items={[
+            ...(receipt.artifact
+              ? [
+                  receipt.artifact.kind,
+                  receipt.artifact.id,
+                  receipt.artifact.version,
+                  receipt.artifact.contentHash,
+                ]
+              : [t('unknown')]),
+          ]}
+        />
         {recordedDetails(t('details'), {
           execution: receipt.execution,
           resolutionHash: receipt.resolutionHash,
@@ -299,10 +387,16 @@ function SavedMetadata({
         <ul className="space-y-1 text-sm">
           {receipt.costs.map((cost) => (
             <li key={cost.id}>
-              {cost.stage} · {cost.status} ·{' '}
-              {cost.status === 'known'
-                ? (cost.credits ?? `${cost.amount} ${cost.currency}`)
-                : t('unknown')}
+              <MetaLine
+                isInline
+                items={[
+                  cost.stage,
+                  cost.status,
+                  cost.status === 'known'
+                    ? (cost.credits ?? `${cost.amount} ${cost.currency}`)
+                    : t('unknown'),
+                ]}
+              />
             </li>
           ))}
         </ul>

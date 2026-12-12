@@ -181,7 +181,7 @@ describe('GenerationReceiptListItem', () => {
     );
 
     expect(
-      screen.getByRole('link', { name: 'Image · image-receipt' }),
+      screen.getByRole('link', { name: 'Image image-receipt' }),
     ).toHaveAttribute(
       'href',
       '/acme/moonrise/settings/agent/receipts?receiptId=image-receipt',
@@ -234,7 +234,7 @@ describe('GenerationReceiptListItem', () => {
     );
 
     expect(
-      screen.getByRole('link', { name: 'Video · video-receipt' }),
+      screen.getByRole('link', { name: 'Video video-receipt' }),
     ).toBeInTheDocument();
     expect(screen.getByTestId('video:Video')).toHaveAttribute(
       'data-src',

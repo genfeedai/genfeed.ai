@@ -12,6 +12,7 @@ import { CopyButton } from '@ui/buttons/CopyButton';
 import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { MetaLine } from '@ui/typography/meta-line';
 import { GitBranch, Megaphone, Send } from 'lucide-react';
 import NextImage from 'next/image';
 import Link from 'next/link';
@@ -87,9 +88,7 @@ export default function StoryboardRunPanel({
     'aspectRatio' in run.draft.output
       ? run.draft.output.aspectRatio
       : undefined,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ];
   const buildVariantGroup = (
     variantId: string,
     content: string | undefined,
@@ -123,7 +122,7 @@ export default function StoryboardRunPanel({
           <h2 className="mt-2 text-sm font-semibold text-foreground">
             {run.sourceSnapshot.title}
           </h2>
-          <p className="mt-1 text-xs text-muted-foreground">{outputSummary}</p>
+          <MetaLine as="p" className="mt-1" items={outputSummary} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {run.execution ? (
@@ -234,8 +233,13 @@ export default function StoryboardRunPanel({
             key={`${reference.assetId}:${reference.role}`}
             variant="secondary"
           >
-            {formatSnakeCaseLabel(reference.role)} ·{' '}
-            {formatSnakeCaseLabel(reference.source)}
+            <MetaLine
+              isInline
+              items={[
+                formatSnakeCaseLabel(reference.role),
+                formatSnakeCaseLabel(reference.source),
+              ]}
+            />
           </Badge>
         ))}
       </div>
@@ -300,13 +304,15 @@ export default function StoryboardRunPanel({
                                         ordinal: index + 1,
                                         asset: assetIndex + 1,
                                       })
-                                    : `Output ${index + 1} · Asset ${assetIndex + 1}`
+                                    : // ui-guard-allow:meta-line-separator -- plain-string fallback for a missing translation
+                                      `Output ${index + 1} · Asset ${assetIndex + 1}`
                                 : translate.has?.('run.outputAssetUnavailable')
                                   ? translate('run.outputAssetUnavailable', {
                                       ordinal: index + 1,
                                       asset: assetIndex + 1,
                                     })
-                                  : `Output ${index + 1} · Asset ${assetIndex + 1} unavailable`}
+                                  : // ui-guard-allow:meta-line-separator -- plain-string fallback for a missing translation
+                                    `Output ${index + 1} · Asset ${assetIndex + 1} unavailable`}
                             </span>
                           </div>
                         );

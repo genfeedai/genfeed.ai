@@ -30,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import { Text } from '@ui/typography/text';
 import { PlugZap, Send } from 'lucide-react';
 import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -149,9 +150,9 @@ export default function NewsletterDeliveryCard({
   return (
     <Card variant={CardVariant.INSET} gap={CardGap.LG}>
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold uppercase tracking-label text-foreground/60">
+        <Text as="h3" variant="eyebrow" size="sm">
           {translate('title')}
-        </h3>
+        </Text>
         <p className="text-sm text-foreground/70">
           {accounts.length > 0
             ? translate('newsletterIntro')

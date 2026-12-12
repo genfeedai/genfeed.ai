@@ -5,6 +5,7 @@ import { createLibraryAssetRoute } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
 import { CopyButton } from '@ui/buttons/CopyButton';
+import { Text } from '@ui/typography/text';
 import { ScopeSelector } from '@/components/assets/ScopeSelector';
 import type { IngredientTabsSharingProps } from '@/props/content/ingredient.props';
 
@@ -22,9 +23,9 @@ export default function IngredientTabsSharing({
   return (
     <div className="space-y-5">
       <div className="space-y-1">
-        <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+        <Text as="p" variant="eyebrow">
           Access Control
-        </p>
+        </Text>
         <p className="mt-1 text-sm text-muted-foreground">
           Choose who can access this asset and whether a public link should be
           exposed.

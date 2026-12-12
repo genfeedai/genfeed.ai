@@ -4,6 +4,7 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import * as formatHelper from '@genfeedai/helpers/formatting/format/format.helper';
 import type { MultiSelectDropdownOption } from '@genfeedai/props/ui/forms/button.props';
 import { Checkbox } from '@ui/primitives/checkbox';
+import { Text } from '@ui/typography/text';
 import type { ReactNode } from 'react';
 
 type MultiSelectOptionsListProps = {
@@ -41,12 +42,14 @@ export default function MultiSelectOptionsList({
         formatHelper.capitalize(optionGroup ?? '');
 
       elements.push(
-        <div
+        <Text
+          as="div"
+          variant="eyebrow"
           key={`group-${optionGroup}`}
-          className={`px-3 ${lastGroup ? 'pt-3' : 'pt-2'} pb-1 text-2xs font-semibold uppercase tracking-label text-foreground/50`}
+          className={`px-3 ${lastGroup ? 'pt-3' : 'pt-2'} pb-1`}
         >
           {headerLabel}
-        </div>,
+        </Text>,
       );
     }
 

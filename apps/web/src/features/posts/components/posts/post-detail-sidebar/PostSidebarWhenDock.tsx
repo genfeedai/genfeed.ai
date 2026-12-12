@@ -18,12 +18,12 @@ import {
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
+import { MetaLine } from '@ui/typography/meta-line';
 import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { PostSidebarWhenDockProps } from '@/props/components/post-detail-sidebar.props';
-
 import { getPlatformLabel } from './PostSidebarDestination';
 
 type PublishMode = 'now' | 'schedule';
@@ -163,10 +163,13 @@ export default function PostSidebarWhenDock({
               onScheduleChange(value ? value.toISOString() : '')
             }
           />
-          <p className="text-xs text-muted-foreground">
-            {translate('scheduledTime')} ·{' '}
-            {browserTimezone || translate('localTimezone')}
-          </p>
+          <MetaLine
+            as="p"
+            items={[
+              translate('scheduledTime'),
+              browserTimezone || translate('localTimezone'),
+            ]}
+          />
         </div>
       ) : null}
 

@@ -3,8 +3,8 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { ChevronDown } from 'lucide-react';
-
 import { useCallback, useSyncExternalStore } from 'react';
 
 const COLLAPSED_GROUPS_KEY = 'genfeed:sidebar:collapsed';
@@ -121,9 +121,9 @@ export default function CollapsibleGroup({
             headerClassName,
           )}
         >
-          <span className="text-2xs font-semibold uppercase tracking-label">
+          <Text variant="eyebrow" color="inherit">
             {label}
-          </span>
+          </Text>
           {actions && <div className="ml-auto">{actions}</div>}
         </div>
         <div className={contentClassName}>{children}</div>
@@ -151,9 +151,9 @@ export default function CollapsibleGroup({
               isCollapsed && '-rotate-90',
             )}
           />
-          <span className="text-2xs font-semibold uppercase tracking-label">
+          <Text variant="eyebrow" color="inherit">
             {label}
-          </span>
+          </Text>
         </Button>
         {actions && !isCollapsed && <div className="ml-auto">{actions}</div>}
       </div>

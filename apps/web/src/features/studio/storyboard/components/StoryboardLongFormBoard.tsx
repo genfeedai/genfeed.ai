@@ -34,6 +34,7 @@ import { EditableText } from '@ui/primitives/editable-text';
 import Field from '@ui/primitives/field';
 import { SelectField } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -458,15 +459,18 @@ export default function StoryboardLongFormBoard({
                             </p>
                           )}
                           <div className="flex min-w-0 flex-col gap-2">
-                            <p className="text-xs text-muted-foreground">
-                              {translate(`kinds.${cutaway.kind}`)} ·{' '}
-                              {translate('cutawayTiming', {
-                                at: formatStoryboardTimecode(
-                                  start + cutaway.startSeconds,
-                                ),
-                                seconds: Math.round(cutaway.durationSeconds),
-                              })}
-                            </p>
+                            <MetaLine
+                              as="p"
+                              items={[
+                                translate(`kinds.${cutaway.kind}`),
+                                translate('cutawayTiming', {
+                                  at: formatStoryboardTimecode(
+                                    start + cutaway.startSeconds,
+                                  ),
+                                  seconds: Math.round(cutaway.durationSeconds),
+                                }),
+                              ]}
+                            />
                             <Textarea
                               aria-label={translate('cutawayBrief')}
                               value={cutaway.brief}

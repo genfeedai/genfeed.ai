@@ -23,6 +23,7 @@ import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagina
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
+import { MetaLine } from '@ui/typography/meta-line';
 import { format } from 'date-fns';
 import {
   CirclePlay,
@@ -195,7 +196,7 @@ function CampaignProgress({
   );
 }
 
-function useCampaignFacts(campaign: AgentCampaign): string {
+function useCampaignFacts(campaign: AgentCampaign): (string | null)[] {
   const translate = useTranslations('common.agentCampaign.collection');
   const translateTime = useTranslations('common.agentCampaign.relativeTime');
   const facts = [
@@ -211,7 +212,7 @@ function useCampaignFacts(campaign: AgentCampaign): string {
       : null,
   ];
 
-  return facts.filter(Boolean).join(' · ');
+  return facts;
 }
 
 function CampaignStatusBadge({ campaign }: AgentCampaignItemProps) {
@@ -259,7 +260,7 @@ function CampaignRow({ campaign, isNeedsYou = false }: AgentCampaignItemProps) {
       meta={
         <>
           <CampaignStatusBadge campaign={campaign} />
-          <span className="truncate">{facts}</span>
+          <MetaLine isInline isTruncated items={facts} />
         </>
       }
       title={campaign.label}

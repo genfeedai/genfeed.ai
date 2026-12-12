@@ -25,6 +25,8 @@ import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { Skeleton } from '@ui/primitives/skeleton';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSocialWarmupEnrollment } from '@/features/brands/hooks/use-social-warmup-enrollment/use-social-warmup-enrollment';
@@ -330,22 +332,26 @@ export default function SocialWarmupProgram({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
-          <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             {translate('readiness')}
-          </p>
-          <p className="text-sm">
-            {translate('currentDay', { day: model.currentDay })}
-            <span className="text-muted-foreground"> · </span>
-            {model.currentPhaseTitle}
-          </p>
+          </Text>
+          <MetaLine
+            as="p"
+            color="inherit"
+            items={[
+              translate('currentDay', { day: model.currentDay }),
+              model.currentPhaseTitle,
+            ]}
+            size="sm"
+          />
         </div>
         <div className="space-y-1">
-          <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             {translate('progress', {
               completed: model.progress.completed,
               total: model.progress.total,
             })}
-          </p>
+          </Text>
           <Progress
             aria-label={translate('progress', {
               completed: model.progress.completed,
@@ -358,9 +364,9 @@ export default function SocialWarmupProgram({
 
       {model.nextAction ? (
         <Card padding={CardPadding.SM}>
-          <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+          <Text as="p" variant="eyebrow">
             {translate('nextAction')}
-          </p>
+          </Text>
           <Button
             className="mt-1"
             onClick={() => handleFocusCheck(model.nextAction?.id ?? '')}

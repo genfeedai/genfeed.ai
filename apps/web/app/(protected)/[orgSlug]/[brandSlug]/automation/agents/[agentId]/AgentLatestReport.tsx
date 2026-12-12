@@ -5,6 +5,7 @@ import Card from '@ui/card/Card';
 import CollectionSection from '@ui/collection/CollectionSection';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import DateText from '@ui/time/DateText';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import type { AgentLatestReportProps } from '@/features/automation/props/agent-latest-report.props';
 import { useAgentPerformance } from './use-agent-performance';
@@ -36,15 +37,17 @@ export default function AgentLatestReport({ agentId }: AgentLatestReportProps) {
         <InlineMessage tone="muted">{detail('loadingReport')}</InlineMessage>
       ) : report ? (
         <Card padding={CardPadding.SM} gap={CardGap.SM}>
-          <p className="text-xs text-muted-foreground">
-            {detail(
-              report.reportType === 'daily'
-                ? 'activityDailyReport'
-                : 'activityWeeklyReport',
-            )}
-            {' · '}
-            <DateText value={report.periodEnd} />
-          </p>
+          <MetaLine
+            as="p"
+            items={[
+              detail(
+                report.reportType === 'daily'
+                  ? 'activityDailyReport'
+                  : 'activityWeeklyReport',
+              ),
+              <DateText key="period" value={report.periodEnd} />,
+            ]}
+          />
           {report.summary ? (
             <p className="text-foreground">{report.summary}</p>
           ) : null}

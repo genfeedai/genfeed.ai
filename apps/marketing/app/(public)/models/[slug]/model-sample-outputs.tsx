@@ -4,13 +4,14 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { PublicModelSampleOutput } from '@genfeedai/contracts/interfaces';
 import { CopyButton } from '@ui/buttons/CopyButton';
 import { Badge } from '@ui/primitives/badge';
+import { MetaLine } from '@ui/typography/meta-line';
 
 interface ModelSampleOutputsSectionProps {
   modelLabel: string;
   outputs: readonly PublicModelSampleOutput[];
 }
 
-function formatMeta(output: PublicModelSampleOutput): string | null {
+function formatMeta(output: PublicModelSampleOutput): string[] {
   const parts: string[] = [];
   if (output.width && output.height) {
     parts.push(`${output.width}×${output.height}`);
@@ -18,7 +19,7 @@ function formatMeta(output: PublicModelSampleOutput): string | null {
   if (output.duration) {
     parts.push(`${Math.round(output.duration)}s`);
   }
-  return parts.length > 0 ? parts.join(' · ') : null;
+  return parts;
 }
 
 export default function ModelSampleOutputsSection({
@@ -100,11 +101,11 @@ export default function ModelSampleOutputsSection({
                     <Badge variant="outline">
                       {item.category === 'VIDEO' ? 'Video' : 'Image'}
                     </Badge>
-                    {meta ? (
-                      <span className="font-mono text-2xs tabular-nums text-foreground/60">
-                        {meta}
-                      </span>
-                    ) : null}
+                    <MetaLine
+                      className="font-mono tabular-nums"
+                      items={meta}
+                      size="2xs"
+                    />
                   </div>
                   {promptText ? (
                     <CopyButton

@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@genfeedai/ui/primitives/select';
+import { Text } from '@ui/typography/text';
 import type { NodeProps } from '@xyflow/react';
 import { useTranslations } from 'next-intl';
 import { memo, useCallback, useMemo } from 'react';
@@ -154,9 +155,9 @@ function CastPromptNodeComponent(props: NodeProps) {
             <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
               {vocabulary.map((entry) => (
                 <div key={entry.kind} className="space-y-1">
-                  <div className="text-2xs uppercase tracking-label text-muted-foreground">
+                  <Text as="div" variant="eyebrow">
                     {entry.label}
-                  </div>
+                  </Text>
                   <p className="text-xs leading-snug text-foreground/90">
                     {entry.text}
                   </p>

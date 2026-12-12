@@ -29,6 +29,7 @@ import {
 } from '@ui/primitives/select';
 import PostingSetPicker from '@ui/publisher/PostingSetPicker';
 import PostingSignaturePicker from '@ui/publisher/PostingSignaturePicker';
+import { Text } from '@ui/typography/text';
 import { Calendar, Clock, DollarSign } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
@@ -408,9 +409,9 @@ export function SchedulePostCard({
       />
 
       <div className="mb-3">
-        <span className="mb-1 block text-2xs font-medium uppercase tracking-label text-muted-foreground">
+        <Text variant="eyebrow" className="mb-1 block">
           {translate('timezone')}
-        </span>
+        </Text>
         <Select value={timezone} onValueChange={setTimezone}>
           <SelectTrigger aria-label={translate('timezoneAria')}>
             <SelectValue placeholder={translate('timezone')} />
@@ -426,12 +427,11 @@ export function SchedulePostCard({
       </div>
 
       <div className="flex flex-col gap-1.5 mb-3">
-        <Label
-          className="text-2xs uppercase tracking-label text-muted-foreground"
-          htmlFor="schedule-post-date-time"
-        >
-          <Clock className="mr-1 inline size-3.5" />
-          Date & Time
+        <Label htmlFor="schedule-post-date-time">
+          <Text variant="eyebrow">
+            <Clock className="mr-1 inline size-3.5" />
+            Date & Time
+          </Text>
         </Label>
         <Input
           id="schedule-post-date-time"
@@ -443,9 +443,9 @@ export function SchedulePostCard({
 
       {targetProposals.length > 0 ? (
         <div className="mb-3">
-          <span className="mb-1 block text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text variant="eyebrow" className="mb-1 block">
             {translate('channels')}
-          </span>
+          </Text>
           <AccountPicker
             ariaLabel={translate('channels')}
             className="mb-3"
@@ -531,9 +531,9 @@ export function SchedulePostCard({
         </div>
       ) : availablePlatforms.length > 0 ? (
         <div className="mb-3">
-          <div className="mb-1 text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <Text as="div" variant="eyebrow" className="mb-1">
             {translate('channels')}
-          </div>
+          </Text>
           <AccountPicker
             ariaLabel={translate('channels')}
             items={availablePlatforms.map((platform) => ({

@@ -25,7 +25,7 @@ export default function HeroProofRail({
         className,
       )}
     >
-      <Text as="p" variant="eyebrow">
+      <Text as="p" variant="eyebrow" color="gray-800">
         {title}
       </Text>
       <div className="mt-4 space-y-4">
