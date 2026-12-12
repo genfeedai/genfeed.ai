@@ -84,6 +84,7 @@ export default function ChristmasResendDialog({
             <Form noValidate onSubmit={(event) => void handleSubmit(event)}>
               <Input
                 autoComplete="email"
+                className="h-11 md:h-8"
                 hasError={Boolean(error)}
                 id="christmas-resend-email"
                 inputMode="email"
