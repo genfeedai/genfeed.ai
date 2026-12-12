@@ -18,6 +18,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogInlineProvider,
   DialogTitle,
 } from '@ui/primitives/dialog';
 import Field from '@ui/primitives/field';
@@ -25,7 +26,7 @@ import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import { Textarea } from '@ui/primitives/textarea';
 import { useTranslations } from 'next-intl';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 
 /**
  * Go live on a connected Facebook Page. Starting creates the live video and
@@ -45,6 +46,14 @@ export default function FacebookLiveDialog({
   const [live, setLive] = useState<IFacebookLiveVideo | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [hasError, setHasError] = useState(false);
+  // The control that opened the dialog (Go live on a row). Radix returns focus
+  // only to a DialogTrigger, and this dialog is opened by state.
+  const openerRef = useRef<HTMLElement | null>(null);
+  // Bumped when the dialog closes. The dialog is modal, so another Page can
+  // only open it after that: a start or end still in flight then belongs to a
+  // dialog that is gone, and its answer (a stream key above all) must not land
+  // on the one showing now.
+  const generationRef = useRef(0);
 
   if (!connection) {
     return null;
@@ -53,8 +62,14 @@ export default function FacebookLiveDialog({
   const service = async () =>
     new ServicesService('facebook', (await resolveAuthToken(getToken)) ?? '');
 
+  const trackRequest = () => {
+    const generation = generationRef.current;
+    return () => generationRef.current === generation;
+  };
+
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
+      generationRef.current += 1;
       setTitle('');
       setDescription('');
       setLive(null);
@@ -69,20 +84,29 @@ export default function FacebookLiveDialog({
     if (title.trim() === '' || isBusy) {
       return;
     }
+    const isCurrent = trackRequest();
     setIsBusy(true);
     setHasError(false);
     try {
-      setLive(
-        await (await service()).postStartFacebookLive(connection.credentialId, {
+      const started = await (await service()).postStartFacebookLive(
+        connection.credentialId,
+        {
           ...(description.trim() ? { description: description.trim() } : {}),
           title: title.trim(),
-        }),
+        },
       );
+      if (isCurrent()) {
+        setLive(started);
+      }
     } catch (error) {
       logger.error('Failed to start a Facebook live video', error);
-      setHasError(true);
+      if (isCurrent()) {
+        setHasError(true);
+      }
     } finally {
-      setIsBusy(false);
+      if (isCurrent()) {
+        setIsBusy(false);
+      }
     }
   };
 
@@ -90,6 +114,7 @@ export default function FacebookLiveDialog({
     if (!live || isBusy) {
       return;
     }
+    const isCurrent = trackRequest();
     setIsBusy(true);
     setHasError(false);
     try {
@@ -97,20 +122,27 @@ export default function FacebookLiveDialog({
         connection.credentialId,
         live.postId,
       );
+      if (ended.state === 'ended') {
+        NotificationsService.getInstance().success(translate('ended'));
+      }
+      if (!isCurrent()) {
+        return;
+      }
       setLive({
         ...live,
         ...ended,
         streamKey: undefined,
         streamUrl: undefined,
       });
-      if (ended.state === 'ended') {
-        NotificationsService.getInstance().success(translate('ended'));
-      }
     } catch (error) {
       logger.error('Failed to end a Facebook live video', error);
-      setHasError(true);
+      if (isCurrent()) {
+        setHasError(true);
+      }
     } finally {
-      setIsBusy(false);
+      if (isCurrent()) {
+        setIsBusy(false);
+      }
     }
   };
 
@@ -120,124 +152,147 @@ export default function FacebookLiveDialog({
     });
   };
 
+  // Always a modal of its own, even on a Connectors page that renders its
+  // other dialogs in place: the stream key belongs over the account table.
   return (
-    <Dialog onOpenChange={handleOpenChange} open={open}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{translate('title')}</DialogTitle>
-          <DialogDescription>
-            {translate('description', {
-              page: connection.name ?? connection.label ?? '',
-            })}
-          </DialogDescription>
-        </DialogHeader>
+    <DialogInlineProvider isInline={false}>
+      <Dialog onOpenChange={handleOpenChange} open={open}>
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            const opener = openerRef.current;
+            openerRef.current = null;
+            if (opener?.isConnected) {
+              event.preventDefault();
+              opener.focus();
+            }
+          }}
+          onOpenAutoFocus={() => {
+            openerRef.current =
+              document.activeElement instanceof HTMLElement
+                ? document.activeElement
+                : null;
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{translate('title')}</DialogTitle>
+            <DialogDescription>
+              {translate('description', {
+                page: connection.name ?? connection.label ?? '',
+              })}
+            </DialogDescription>
+          </DialogHeader>
 
-        <DialogBody>
-          {live === null ? (
-            <Form onSubmit={handleStart}>
-              <Field
-                htmlFor="facebook-live-title"
-                isRequired
-                label={translate('titleLabel')}
-              >
-                <Input
-                  autoComplete="off"
-                  name="title"
-                  onChange={(event) => setTitle(event.target.value)}
-                  value={title}
-                />
-              </Field>
-              <Field
-                htmlFor="facebook-live-description"
-                label={translate('descriptionLabel')}
-              >
-                <Textarea
-                  name="description"
-                  onChange={(event) => setDescription(event.target.value)}
-                  value={description}
-                />
-              </Field>
-              {hasError ? (
-                <Alert variant="destructive">{translate('startError')}</Alert>
-              ) : null}
-              <DialogFooter>
-                <Button
-                  isDisabled={title.trim() === '' || isBusy}
-                  isLoading={isBusy}
-                  type="submit"
-                  variant={ButtonVariant.DEFAULT}
+          <DialogBody>
+            {live === null ? (
+              <Form onSubmit={handleStart}>
+                <Field
+                  htmlFor="facebook-live-title"
+                  isRequired
+                  label={translate('titleLabel')}
                 >
-                  {translate('start')}
-                </Button>
-              </DialogFooter>
-            </Form>
-          ) : live.state === 'live' ? (
-            <div className="flex flex-col gap-4">
-              {live.streamUrl && live.streamKey ? (
-                <>
-                  <p className="text-sm text-muted-foreground">
-                    {translate('encoderHelp')}
-                  </p>
-                  <Field
-                    htmlFor="facebook-live-stream-url"
-                    label={translate('streamUrlLabel')}
-                  >
-                    <Input isReadOnly value={live.streamUrl} />
-                  </Field>
+                  <Input
+                    autoComplete="off"
+                    name="title"
+                    onChange={(event) => setTitle(event.target.value)}
+                    value={title}
+                  />
+                </Field>
+                <Field
+                  htmlFor="facebook-live-description"
+                  label={translate('descriptionLabel')}
+                >
+                  <Textarea
+                    name="description"
+                    onChange={(event) => setDescription(event.target.value)}
+                    value={description}
+                  />
+                </Field>
+                {hasError ? (
+                  <Alert variant="destructive">{translate('startError')}</Alert>
+                ) : null}
+                <DialogFooter>
                   <Button
-                    onClick={() => void handleCopy(live.streamUrl ?? '')}
-                    size={ButtonSize.SM}
-                    variant={ButtonVariant.SECONDARY}
+                    isDisabled={title.trim() === '' || isBusy}
+                    isLoading={isBusy}
+                    type="submit"
+                    variant={ButtonVariant.DEFAULT}
                   >
-                    {translate('copyUrl')}
+                    {translate('start')}
                   </Button>
-                  <Field
-                    helpText={translate('streamKeyHelp')}
-                    htmlFor="facebook-live-stream-key"
-                    label={translate('streamKeyLabel')}
-                  >
-                    <Input isReadOnly type="password" value={live.streamKey} />
-                  </Field>
+                </DialogFooter>
+              </Form>
+            ) : live.state === 'live' ? (
+              <div className="flex flex-col gap-4">
+                {live.streamUrl && live.streamKey ? (
+                  <>
+                    <p className="text-sm text-muted-foreground">
+                      {translate('encoderHelp')}
+                    </p>
+                    <Field
+                      htmlFor="facebook-live-stream-url"
+                      label={translate('streamUrlLabel')}
+                    >
+                      <Input isReadOnly value={live.streamUrl} />
+                    </Field>
+                    <Button
+                      onClick={() => void handleCopy(live.streamUrl ?? '')}
+                      size={ButtonSize.SM}
+                      variant={ButtonVariant.SECONDARY}
+                    >
+                      {translate('copyUrl')}
+                    </Button>
+                    <Field
+                      helpText={translate('streamKeyHelp')}
+                      htmlFor="facebook-live-stream-key"
+                      label={translate('streamKeyLabel')}
+                    >
+                      <Input
+                        isReadOnly
+                        type="password"
+                        value={live.streamKey}
+                      />
+                    </Field>
+                    <Button
+                      onClick={() => void handleCopy(live.streamKey ?? '')}
+                      size={ButtonSize.SM}
+                      variant={ButtonVariant.SECONDARY}
+                    >
+                      {translate('copyKey')}
+                    </Button>
+                  </>
+                ) : null}
+                {hasError ? (
+                  <Alert variant="destructive">{translate('endError')}</Alert>
+                ) : null}
+                <DialogFooter>
                   <Button
-                    onClick={() => void handleCopy(live.streamKey ?? '')}
-                    size={ButtonSize.SM}
-                    variant={ButtonVariant.SECONDARY}
+                    isDisabled={isBusy}
+                    isLoading={isBusy}
+                    onClick={() => void handleEnd()}
+                    variant={ButtonVariant.DESTRUCTIVE}
                   >
-                    {translate('copyKey')}
+                    {translate('end')}
                   </Button>
-                </>
-              ) : null}
-              {hasError ? (
-                <Alert variant="destructive">{translate('endError')}</Alert>
-              ) : null}
-              <DialogFooter>
-                <Button
-                  isDisabled={isBusy}
-                  isLoading={isBusy}
-                  onClick={() => void handleEnd()}
-                  variant={ButtonVariant.DESTRUCTIVE}
-                >
-                  {translate('end')}
-                </Button>
-              </DialogFooter>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-4">
-              <p className="text-sm">{translate('endedDescription')}</p>
-              {live.permalinkUrl ? (
-                <a
-                  className="text-sm underline"
-                  href={live.permalinkUrl}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  {translate('viewVideo')}
-                </a>
-              ) : null}
-            </div>
-          )}
-        </DialogBody>
-      </DialogContent>
-    </Dialog>
+                </DialogFooter>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-4">
+                <p className="text-sm">{translate('endedDescription')}</p>
+                {live.permalinkUrl ? (
+                  <a
+                    className="text-sm underline"
+                    href={live.permalinkUrl}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    {translate('viewVideo')}
+                  </a>
+                ) : null}
+              </div>
+            )}
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
+    </DialogInlineProvider>
   );
 }

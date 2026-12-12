@@ -45,6 +45,7 @@ const mocks = vi.hoisted(() => ({
   turboRunItemAction: vi.fn(async () => ({})),
   cancelExecution: vi.fn(async () => undefined),
   executions: [] as IWorkflowExecution[],
+  reviewInboxReadyCount: 0,
   publications: [] as IReleaseGroup[],
   publicationsIsError: false,
   publicationsIsLoading: false,
@@ -202,7 +203,7 @@ vi.mock('@/hooks/data/overview/use-overview-bootstrap', () => ({
       approvedCount: 0,
       changesRequestedCount: 0,
       pendingCount: 0,
-      readyCount: 0,
+      readyCount: mocks.reviewInboxReadyCount,
       recentItems: mocks.reviewInboxRecentItems,
       rejectedCount: 0,
     },
@@ -303,6 +304,7 @@ describe('OperationalHomeContent', () => {
     mocks.overviewIsError = false;
     mocks.overviewIsLoading = false;
     mocks.reviewInboxRecentItems = [];
+    mocks.reviewInboxReadyCount = 0;
     mocks.upcomingReleases = null;
   });
 
@@ -731,6 +733,126 @@ describe('OperationalHomeContent', () => {
       within(needsYou).queryByRole('button', { name: 'Approve' }),
     ).not.toBeInTheDocument();
     expect(needsYou).toHaveTextContent('Nothing is waiting for review.');
+  });
+
+  it('keeps an empty attention queue on the neutral card frame', () => {
+    render(<OperationalHomeContent />);
+
+    const needsYou = screen.getByTestId('operational-home-needs-you');
+    const frame = needsYou.querySelector(
+      '[data-slot="workspace-surface-body"]',
+    );
+    expect(frame).toHaveClass('bg-card');
+    expect(frame).not.toHaveClass('border-warning/50');
+    expect(frame).not.toHaveClass('border-destructive/50');
+    expect(
+      within(needsYou).queryByTestId('operational-home-needs-you-count'),
+    ).not.toBeInTheDocument();
+    expect(
+      within(needsYou).queryByTestId('operational-home-needs-you-alert'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('flags a queue with waiting reviews in amber with the full count', () => {
+    mocks.reviewInboxRecentItems = Array.from({ length: 7 }, (_, index) =>
+      buildReviewItem(`item_${index + 1}`),
+    );
+
+    render(<OperationalHomeContent />);
+
+    const needsYou = screen.getByTestId('operational-home-needs-you');
+    expect(
+      needsYou.querySelector('[data-slot="workspace-surface-body"]'),
+    ).toHaveClass('border-warning/50');
+    // The count covers every waiting item, not only the five rows shown.
+    const count = within(needsYou).getByTestId(
+      'operational-home-needs-you-count',
+    );
+    expect(count).toHaveTextContent('7');
+    expect(count).toHaveAttribute('aria-hidden', 'true');
+    expect(needsYou).toHaveTextContent('7 items need attention');
+    expect(
+      within(needsYou).getByTestId('operational-home-needs-you-alert'),
+    ).toHaveClass('text-warning');
+    // The review status sits on the right, beside the approve action.
+    const [firstRow] = within(needsYou).getAllByTestId(
+      'operational-home-needs-you-row',
+    );
+    const approve = within(firstRow).getByRole('button', { name: 'Approve' });
+    expect(approve.parentElement).toHaveTextContent('Ready to review');
+  });
+
+  it('marks failed runs and lost accounts as blocking in red', () => {
+    mocks.reviewInboxRecentItems = [buildReviewItem('item_1')];
+    mocks.executions = [
+      {
+        id: 'exec_1',
+        status: WorkflowExecutionStatus.FAILED,
+        createdAt: '2026-09-24T12:01:00Z',
+        error: 'Provider rejected the prompt',
+        workflow: { label: 'Daily trends digest' },
+      },
+    ] as IWorkflowExecution[];
+    mocks.brandState.credentials = [
+      {
+        id: 'cred_lapsed',
+        brandId: 'brand_1',
+        platform: CredentialPlatform.TWITTER,
+        externalName: 'Lapsed Account',
+        externalId: 'profile_2',
+        isConnected: false,
+      } as ICredential,
+    ];
+
+    render(<OperationalHomeContent />);
+
+    const needsYou = screen.getByTestId('operational-home-needs-you');
+    expect(
+      within(needsYou).getByTestId('operational-home-needs-you-count'),
+    ).toHaveTextContent('3');
+    expect(
+      within(needsYou).getByTestId('operational-home-needs-you-alert'),
+    ).toHaveClass('text-destructive');
+    expect(
+      needsYou.querySelector('[data-slot="workspace-surface-body"]'),
+    ).toHaveClass('border-destructive/50');
+    // Blockers lead, each with its status beside its action.
+    const [failedRow, credentialRow, reviewRow] = within(
+      needsYou,
+    ).getAllByTestId('operational-home-needs-you-row');
+    expect(failedRow).toHaveTextContent('Daily trends digest');
+    expect(failedRow).toHaveTextContent(/failed/i);
+    expect(credentialRow).toHaveTextContent('Lapsed Account');
+    expect(reviewRow).toHaveTextContent('Ready to review');
+  });
+
+  it('keeps blockers visible past the row cap and counts every ready review', () => {
+    mocks.reviewInboxRecentItems = Array.from({ length: 6 }, (_, index) =>
+      buildReviewItem(`item_${index + 1}`),
+    );
+    mocks.reviewInboxReadyCount = 12;
+    mocks.executions = [
+      {
+        id: 'exec_1',
+        status: WorkflowExecutionStatus.FAILED,
+        createdAt: '2026-09-24T12:01:00Z',
+        error: 'Provider rejected the prompt',
+        workflow: { label: 'Daily trends digest' },
+      },
+    ] as IWorkflowExecution[];
+
+    render(<OperationalHomeContent />);
+
+    const needsYou = screen.getByTestId('operational-home-needs-you');
+    const rows = within(needsYou).getAllByTestId(
+      'operational-home-needs-you-row',
+    );
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toHaveTextContent('Daily trends digest');
+    expect(
+      within(needsYou).getByTestId('operational-home-needs-you-count'),
+    ).toHaveTextContent('13');
+    expect(needsYou).toHaveTextContent('13 items need attention');
   });
 
   it('caps the attention queue at five rows and links to the rest', () => {

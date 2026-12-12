@@ -576,6 +576,98 @@ describe('SettingsApiKeysPage', () => {
       expect(mocks.patchApiKey).not.toHaveBeenCalled();
     });
 
+    it('keeps a save in flight across Rotate opened and cancelled', async () => {
+      const save = deferred<{ id: string }>();
+      mocks.patchApiKey.mockReturnValueOnce(save.promise);
+      renderPage();
+      const panel = await openPanel('Weekly batch');
+      fireEvent.click(
+        within(
+          within(panel).getByRole('radiogroup', { name: 'Images' }),
+        ).getByRole('radio', { name: 'None' }),
+      );
+      await waitFor(() => expect(mocks.patchApiKey).toHaveBeenCalledTimes(1));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Rotate' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+      // The panel came back while the save still runs: it shows the level
+      // being saved and takes no second change built on the old scopes.
+      const images = within(screen.getByTestId('api-key-panel')).getByRole(
+        'radiogroup',
+        { name: 'Images' },
+      );
+      expect(within(images).getByRole('radio', { name: 'None' })).toBeChecked();
+      fireEvent.click(within(images).getByRole('radio', { name: 'Write' }));
+      expect(mocks.patchApiKey).toHaveBeenCalledTimes(1);
+
+      mocks.findAllApiKeys.mockResolvedValue(
+        paginatedResponse([
+          new ApiKey({
+            ...apiKeys()[0],
+            scopes: ['videos:read', 'videos:create'],
+          }),
+        ]),
+      );
+      await act(async () => save.resolve({ id: 'key-weekly' }));
+
+      await waitFor(() =>
+        expect(
+          within(
+            within(screen.getByTestId('api-key-panel')).getByRole(
+              'radiogroup',
+              { name: 'Images' },
+            ),
+          ).getByRole('radio', { name: 'Read' }),
+        ).toBeEnabled(),
+      );
+      expect(
+        within(
+          within(screen.getByTestId('api-key-panel')).getByRole('radiogroup', {
+            name: 'Images',
+          }),
+        ).getByRole('radio', { name: 'None' }),
+      ).toBeChecked();
+    });
+
+    it('builds the next change on a save whose refresh failed', async () => {
+      renderPage();
+      const panel = await openPanel('Weekly batch');
+      // The save goes through; the list read after it does not.
+      mocks.findAllApiKeys.mockRejectedValue(new Error('offline'));
+      fireEvent.click(
+        within(
+          within(panel).getByRole('radiogroup', { name: 'Images' }),
+        ).getByRole('radio', { name: 'None' }),
+      );
+      await waitFor(() => expect(mocks.patchApiKey).toHaveBeenCalledTimes(1));
+      const images = () =>
+        within(screen.getByTestId('api-key-panel')).getByRole('radiogroup', {
+          name: 'Images',
+        });
+      await waitFor(() =>
+        expect(
+          within(images()).getByRole('radio', { name: 'Read' }),
+        ).toBeEnabled(),
+      );
+      expect(
+        within(images()).getByRole('radio', { name: 'None' }),
+      ).toBeChecked();
+
+      fireEvent.click(
+        within(
+          within(screen.getByTestId('api-key-panel')).getByRole('radiogroup', {
+            name: 'Videos',
+          }),
+        ).getByRole('radio', { name: 'Read' }),
+      );
+
+      await waitFor(() => expect(mocks.patchApiKey).toHaveBeenCalledTimes(2));
+      expect(mocks.patchApiKey).toHaveBeenLastCalledWith('key-weekly', {
+        scopes: ['videos:read'],
+      });
+    });
+
     it('puts the toggle back when the save fails', async () => {
       mocks.patchApiKey.mockRejectedValueOnce(new Error('nope'));
       renderPage();

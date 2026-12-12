@@ -19,6 +19,7 @@ import type {
   IWorkflowExecution,
 } from '@genfeedai/contracts/interfaces';
 import { getWorkflowExecutionLabel } from '@genfeedai/helpers/automation/workflow-execution.helper';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import {
   getPublishingPostHref,
   getPublishingReleaseHref,
@@ -42,7 +43,7 @@ import {
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import DateText from '@ui/time/DateText';
-import { ArrowRight, Check, RefreshCw } from 'lucide-react';
+import { ArrowRight, Check, RefreshCw, TriangleAlert } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -100,7 +101,7 @@ function buildNeedsYouItems({
   credentials: ICredential[];
   failedExecutions: IWorkflowExecution[];
   reviewInbox: OverviewBootstrapPayload['reviewInbox'];
-}): NeedsYouItem[] {
+}): { hasBlockingItem: boolean; items: NeedsYouItem[]; total: number } {
   const reviewItems: NeedsYouItem[] = reviewInbox.recentItems
     .filter(isAwaitingReview)
     .map((item) => ({
@@ -120,10 +121,19 @@ function buildNeedsYouItems({
       key: `credential-${credential.id}`,
       type: 'credential',
     }));
-  const allItems = [...reviewItems, ...failedItems, ...credentialItems];
-  const items = allItems.slice(0, NEEDS_YOU_LIMIT);
+  const blockingItems = [...failedItems, ...credentialItems];
+  // Blockers lead, so the five rows shown always include what turned the
+  // queue red. `recentItems` is a sample; `readyCount` counts every completed
+  // item still waiting on a decision.
+  const allItems = [...blockingItems, ...reviewItems];
 
-  return items;
+  return {
+    hasBlockingItem: blockingItems.length > 0,
+    items: allItems.slice(0, NEEDS_YOU_LIMIT),
+    total:
+      blockingItems.length +
+      Math.max(reviewInbox.readyCount, reviewItems.length),
+  };
 }
 
 function getExecutionTimestamp(execution: IWorkflowExecution): string {
@@ -195,11 +205,17 @@ function NeedsYouSurface({
   const credentialsHref = brandSlug
     ? createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.SETTINGS.PROFILE)
     : brandSetupHref;
-  const needsYouItems = buildNeedsYouItems({
+  const {
+    hasBlockingItem,
+    items: needsYouItems,
+    total: needsYouTotal,
+  } = buildNeedsYouItems({
     credentials,
     failedExecutions,
     reviewInbox,
   });
+  const hasAttention =
+    !isLoading && !isError && Boolean(brandSlug) && needsYouTotal > 0;
 
   const handleApprove = async (item: ReviewInboxItem) => {
     setApprovingItemId(item.id);
@@ -216,10 +232,41 @@ function NeedsYouSurface({
       isLoading={isLoading}
       density="compact"
       flush
+      tone={
+        hasAttention ? (hasBlockingItem ? 'critical' : 'attention') : 'default'
+      }
       title={
-        <SurfaceTitleLink href={reviewHref}>
-          {translate('home.approvals.title')}
-        </SurfaceTitleLink>
+        <span className="flex items-center gap-2">
+          {hasAttention ? (
+            <TriangleAlert
+              aria-hidden="true"
+              className={cn(
+                'size-4 shrink-0',
+                hasBlockingItem ? 'text-destructive' : 'text-warning',
+              )}
+              data-testid="operational-home-needs-you-alert"
+            />
+          ) : null}
+          <SurfaceTitleLink href={reviewHref}>
+            {translate('home.approvals.title')}
+          </SurfaceTitleLink>
+          {hasAttention ? (
+            <>
+              <Badge
+                aria-hidden="true"
+                data-testid="operational-home-needs-you-count"
+                isSolid
+                shape="pill"
+                size="sm"
+                value={needsYouTotal}
+                variant={hasBlockingItem ? 'destructive' : 'warning'}
+              />
+              <span className="sr-only">
+                {translate('home.approvals.count', { count: needsYouTotal })}
+              </span>
+            </>
+          ) : null}
+        </span>
       }
     >
       {isError ? (
@@ -309,9 +356,6 @@ function NeedsYouSurface({
                           />
                         ) : null}
                         <span>{item.format}</span>
-                        <Badge variant="info">
-                          {translate('home.approvals.readyToReview')}
-                        </Badge>
                       </span>
                     }
                     title={
@@ -324,21 +368,26 @@ function NeedsYouSurface({
                       </Link>
                     }
                     trailing={
-                      <Button
-                        ariaLabel={translate('home.approvals.approve')}
-                        className="size-8"
-                        disabled={isApproving}
-                        isLoading={isApproving}
-                        onClick={() => {
-                          void handleApprove(item);
-                        }}
-                        size={ButtonSize.ICON}
-                        tooltip={translate('home.approvals.approvePost')}
-                        variant={ButtonVariant.GHOST}
-                        withWrapper={false}
-                      >
-                        <Check aria-hidden="true" className="size-4" />
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Badge casing="normal" variant="secondary">
+                          {translate('home.approvals.readyToReview')}
+                        </Badge>
+                        <Button
+                          ariaLabel={translate('home.approvals.approve')}
+                          className="size-8"
+                          disabled={isApproving}
+                          isLoading={isApproving}
+                          onClick={() => {
+                            void handleApprove(item);
+                          }}
+                          size={ButtonSize.ICON}
+                          tooltip={translate('home.approvals.approvePost')}
+                          variant={ButtonVariant.GHOST}
+                          withWrapper={false}
+                        >
+                          <Check aria-hidden="true" className="size-4" />
+                        </Button>
+                      </div>
                     }
                   />
                 </PublishingPostHoverPreview>
@@ -368,10 +417,13 @@ function NeedsYouSurface({
                     WORKFLOW_UNAVAILABLE_LABEL,
                   )}
                   trailing={
-                    <OpenRunButton
-                      href={runHref(execution.id)}
-                      label={translate('home.approvals.openItem')}
-                    />
+                    <div className="flex items-center gap-2">
+                      <Badge status="failed" />
+                      <OpenRunButton
+                        href={runHref(execution.id)}
+                        label={translate('home.approvals.openItem')}
+                      />
+                    </div>
                   }
                 />
               );
