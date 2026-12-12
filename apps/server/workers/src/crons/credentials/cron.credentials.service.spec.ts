@@ -136,7 +136,6 @@ describe('CronCredentialsService token refresh', () => {
           },
         },
         refresher('google-search-console'),
-        { review: vi.fn() },
       ] as unknown as Ctor),
     );
   });

@@ -196,7 +196,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/services/email-product-signals/email-product-signals.service.spec.ts',
   'apps/server/api/src/services/harness/harness-winner-promotion.service.spec.ts',
   'apps/server/api/src/services/integrations/crun/crun-generation-lifecycle.spec.ts',
-  'apps/server/api/src/services/integrations/google-search-console/controllers/google-search-console.controller.spec.ts',
   'apps/server/api/src/services/integrations/llm/llm-dispatcher.service.spec.ts',
   'apps/server/api/src/services/integrations/replicate/replicate.contract.spec.ts',
   'apps/server/api/src/services/media-localization/media-localization.service.spec.ts',

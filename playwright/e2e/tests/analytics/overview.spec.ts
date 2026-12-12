@@ -270,9 +270,8 @@ test.describe('Analytics Overview', () => {
     );
     await page.goto(OVERVIEW_ROUTE);
     await page.getByText('Organic search', { exact: true }).click();
-    await page
-      .getByLabel('Choose a property')
-      .selectOption({ label: property });
+    await page.getByRole('combobox', { name: 'Choose a property' }).click();
+    await page.getByRole('option', { name: property, exact: true }).click();
     await expect(
       page.getByRole('cell', { name: 'studio product photography' }),
     ).toBeVisible();

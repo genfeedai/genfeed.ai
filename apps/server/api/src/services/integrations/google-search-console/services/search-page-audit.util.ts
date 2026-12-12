@@ -1,5 +1,6 @@
 import { fetchKnowledgeBytes } from '@api/collections/contexts/utils/knowledge-bounded-fetch.util';
 import type { SearchPageAudit } from '@genfeedai/contracts/interfaces';
+import { traced } from '@libs/tracing/traced';
 import { load } from 'cheerio';
 
 const NO_INDEX = /noindex|\bnone\b/i;
@@ -65,26 +66,29 @@ export function inspectSearchHtml(page: string, html: string): SearchPageAudit {
   return { page, title, canonical, issues, internalLinks: urls.size };
 }
 
-export async function auditSearchPage(page: string): Promise<SearchPageAudit> {
-  try {
-    const result = await fetchKnowledgeBytes({
-      referenceUrl: page,
-      maxBytes: 2_000_000,
-      timeoutMs: 6000,
-    });
-    if (result.mimeType !== 'text/html')
-      return { page, issues: ['Non-HTML response'] };
-    const audit = inspectSearchHtml(page, result.bytes.toString('utf8'));
-    if (result.finalUrl !== page) audit.issues.push('Redirected');
-    return audit;
-  } catch (error) {
-    return {
-      page,
-      issues: [
-        error instanceof Error && error.message.includes('(404)')
-          ? 'Page returned 404'
-          : 'Could not inspect page',
-      ],
-    };
-  }
-}
+export const auditSearchPage = traced(
+  'auditSearchPage',
+  async (page: string): Promise<SearchPageAudit> => {
+    try {
+      const result = await fetchKnowledgeBytes({
+        referenceUrl: page,
+        maxBytes: 2_000_000,
+        timeoutMs: 6000,
+      });
+      if (result.mimeType !== 'text/html')
+        return { page, issues: ['Non-HTML response'] };
+      const audit = inspectSearchHtml(page, result.bytes.toString('utf8'));
+      if (result.finalUrl !== page) audit.issues.push('Redirected');
+      return audit;
+    } catch (error) {
+      return {
+        page,
+        issues: [
+          error instanceof Error && error.message.includes('(404)')
+            ? 'Page returned 404'
+            : 'Could not inspect page',
+        ],
+      };
+    }
+  },
+);

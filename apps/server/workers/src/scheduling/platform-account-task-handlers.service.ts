@@ -1,6 +1,7 @@
 import { AdminRecapService } from '@api/services/admin-recap/admin-recap.service';
 import { Injectable } from '@nestjs/common';
 import { CronCredentialsService } from '@workers/crons/credentials/cron.credentials.service';
+import { CronOrganicSearchService } from '@workers/crons/credentials/cron.organic-search.service';
 import { CronCreditsService } from '@workers/crons/credits/cron.credits.service';
 import { CronLifecycleEmailsService } from '@workers/crons/lifecycle-emails/cron.lifecycle-emails.service';
 import { CronNotificationRetentionService } from '@workers/crons/notification-retention/cron.notification-retention.service';
@@ -22,6 +23,7 @@ export class PlatformAccountTaskHandlers {
     private readonly oauthClientCleanup: CronOAuthClientCleanupService,
     private readonly queueMetrics: QueueMetricsService,
     private readonly adminRecap: AdminRecapService,
+    private readonly search: CronOrganicSearchService,
   ) {}
 
   createHandlers() {
@@ -33,7 +35,7 @@ export class PlatformAccountTaskHandlers {
       [PLATFORM_SCHEDULED_TASKS.CREATOR_SUBSCRIPTION_RENEWAL]: () =>
         this.credits.renewCreatorSubscriptions(),
       [PLATFORM_SCHEDULED_TASKS.ORGANIC_SEARCH_SYNC]: () =>
-        this.credentials.syncOrganicSearch(),
+        this.search.syncOrganicSearch(),
       [PLATFORM_SCHEDULED_TASKS.CREDENTIAL_TOKEN_REFRESH]: () =>
         this.credentials.refreshExpiringTokens(),
       [PLATFORM_SCHEDULED_TASKS.LIFETIME_DEAL_CREDIT_GRANT]: () =>

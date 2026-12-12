@@ -8,6 +8,19 @@ import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { ServicesService } from '@services/external/services.service';
 import { Button } from '@ui/primitives/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@ui/primitives/collapsible';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@ui/primitives/select';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -27,17 +40,15 @@ const service = (token: string) =>
 
 export default function OrganicSearchPanel({ onBrief }: PanelProps) {
   const t = useTranslations('common.organicSearch');
-  const [open, setOpen] = useState(false);
   return (
-    <details
-      className="mb-4 rounded-xl border border-border bg-card p-4"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary className="cursor-pointer text-sm font-medium">
+    <Collapsible className="mb-4 border-b">
+      <CollapsibleTrigger>
         {onBrief ? t('briefs') : t('title')}
-      </summary>
-      {open ? <ScopedReport onBrief={onBrief} /> : null}
-    </details>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <ScopedReport onBrief={onBrief} />
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -84,37 +95,42 @@ function Report({
     <div className="mt-4 space-y-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         {properties.length > 1 ? (
-          <select
-            aria-label={t('property')}
+          <Select
             value={siteUrl ?? ''}
-            onChange={(event) => setSite(event.target.value)}
-            className="rounded-md border bg-background p-2"
+            onValueChange={(value) => {
+              setSite(value);
+              setWeekly(false);
+            }}
           >
-            <option disabled value="">
-              {t('property')}
-            </option>
-            {properties.map((property) => (
-              <option key={property} value={property}>
-                {property}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              aria-label={t('property')}
+              className="w-auto max-w-full"
+            >
+              <SelectValue placeholder={t('property')} />
+            </SelectTrigger>
+            <SelectContent>
+              {properties.map((property) => (
+                <SelectItem key={property} value={property}>
+                  {property}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         ) : (
           <strong>{properties[0]}</strong>
         )}
-        {[7, 28, 90].map((period) => (
-          <Button
-            key={period}
-            label={t('days', { days: period })}
-            variant={
-              period === days ? ButtonVariant.DEFAULT : ButtonVariant.SECONDARY
-            }
-            onClick={() => {
-              setDays(period);
-              setWeekly(false);
-            }}
-          />
-        ))}
+        <SegmentedControl
+          ariaLabel={t('days', { days })}
+          options={[7, 28, 90].map((period) => ({
+            value: String(period),
+            label: t('days', { days: period }),
+          }))}
+          value={String(days)}
+          onValueChange={(value) => {
+            setDays(Number(value));
+            setWeekly(false);
+          }}
+        />
         <Link className="underline" href={connectors('socials')}>
           {t('connect')}
         </Link>
@@ -174,28 +190,30 @@ function Report({
             </div>
           ))}
           {!onBrief ? (
-            <details>
-              <summary className="cursor-pointer">{t('audit')}</summary>
-              {report.sitemaps === null ? (
-                <p>{t('unavailable')}</p>
-              ) : report.sitemaps.length === 0 ? (
-                <p>{t('noSitemap')}</p>
-              ) : (
-                report.sitemaps.map((map) => (
-                  <p className="break-all py-2" key={map.path}>
-                    {map.path} · {t('errors')} {map.errors} · {t('warnings')}{' '}
-                    {map.warnings}
-                  </p>
-                ))
-              )}
-              {report.audits.map((audit) => (
-                <div className="border-t py-2" key={audit.page}>
-                  <p className="break-all">{audit.page}</p>
-                  <p>{audit.indexing ?? t('unavailable')}</p>
-                  <p>{audit.issues.join(' · ') || t('passed')}</p>
-                </div>
-              ))}
-            </details>
+            <Collapsible>
+              <CollapsibleTrigger>{t('audit')}</CollapsibleTrigger>
+              <CollapsibleContent>
+                {report.sitemaps === null ? (
+                  <p>{t('unavailable')}</p>
+                ) : report.sitemaps.length === 0 ? (
+                  <p>{t('noSitemap')}</p>
+                ) : (
+                  report.sitemaps.map((map) => (
+                    <p className="break-all py-2" key={map.path}>
+                      {map.path} · {t('errors')} {map.errors} · {t('warnings')}{' '}
+                      {map.warnings}
+                    </p>
+                  ))
+                )}
+                {report.audits.map((audit) => (
+                  <div className="border-t py-2" key={audit.page}>
+                    <p className="break-all">{audit.page}</p>
+                    <p>{audit.indexing ?? t('unavailable')}</p>
+                    <p>{audit.issues.join(' · ') || t('passed')}</p>
+                  </div>
+                ))}
+              </CollapsibleContent>
+            </Collapsible>
           ) : null}
         </>
       ) : null}
@@ -218,7 +236,7 @@ function SearchMetricsTable({ report }: { report: OrganicSearchReport }) {
     <>
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {metrics.map((metric) => (
-          <div key={metric} className="rounded-lg bg-muted p-3">
+          <div key={metric} className="border-l pl-3">
             <dt>{t(metric)}</dt>
             <dd className="text-xl font-semibold tabular-nums">
               {value(report.current, metric)}
@@ -229,17 +247,13 @@ function SearchMetricsTable({ report }: { report: OrganicSearchReport }) {
           </div>
         ))}
       </dl>
-      <div className="flex flex-wrap gap-1">
-        {dimensions.map((key) => (
-          <Button
-            key={key}
-            variant={
-              group === key ? ButtonVariant.DEFAULT : ButtonVariant.SECONDARY
-            }
-            label={t(key)}
-            onClick={() => setGroup(key)}
-          />
-        ))}
+      <div className="overflow-x-auto">
+        <SegmentedControl
+          ariaLabel={t('title')}
+          value={group}
+          options={dimensions.map((key) => ({ label: t(key), value: key }))}
+          onValueChange={setGroup}
+        />
       </div>
       <div className="max-h-80 overflow-auto">
         <table className="w-full text-right tabular-nums">
