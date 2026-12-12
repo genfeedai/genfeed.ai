@@ -247,6 +247,9 @@ export default function ReleasePostFollowUps({
       <p className="text-xs text-muted-foreground">{translate('hint')}</p>
 
       {followUps.map((followUp) => {
+        const account = accountHealth.find(
+          (entry) => entry.credentialId === followUp.destinationCredentialId,
+        );
         const manualTask = readManualTask(followUp);
         const isBusy = busyId === followUp.id;
         return (
@@ -262,6 +265,12 @@ export default function ReleasePostFollowUps({
                 <Badge variant="outline">{translate('unverified')}</Badge>
               ) : null}
             </div>
+            <p className="text-xs text-muted-foreground">
+              {translate('destination')} ·{' '}
+              {account
+                ? `${account.handle ?? account.label} · ${account.platform}`
+                : followUp.destinationCredentialId}
+            </p>
             {followUp.commentary ? (
               <p className="whitespace-pre-wrap text-sm text-foreground">
                 {followUp.commentary}
@@ -274,6 +283,12 @@ export default function ReleasePostFollowUps({
                     followUp.delayMinutes !== undefined
                   ? translate('dueAfter', { minutes: followUp.delayMinutes })
                   : null}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {followUp.missedTimePolicy ===
+              PostFollowUpMissedTimePolicy.PUBLISH_LATE
+                ? `${translate('window')} · ${followUp.missedTimeWindowMinutes}`
+                : `${translate('ifMissed')} · ${translate(`missed.${followUp.missedTimePolicy}`)}`}
             </p>
             <p className="text-xs text-muted-foreground">
               {followUp.supportReason}

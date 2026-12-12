@@ -77,10 +77,33 @@ function setup(options: {
   followUp?: FollowUpRow;
   publisher?: Record<string, unknown> | null;
   source?: Record<string, unknown> | null;
+  pendingCount?: number;
 }) {
   const rows = new Map<string, FollowUpRow>();
   const followUp = options.followUp ?? createFollowUp();
+  for (let i = 0; i < (options.pendingCount ?? 0); i++) {
+    const id = `pending-${i}`;
+    rows.set(
+      id,
+      createFollowUp({
+        id,
+        sourcePostId: id,
+        delayMinutes: 5,
+        scheduledAt: null,
+        dueAt: null,
+      }),
+    );
+  }
   rows.set(followUp.id, followUp);
+  const sourceFor = (id: unknown) =>
+    String(id).startsWith('pending-')
+      ? createSource({
+          externalId: null,
+          targetExecutionState: TargetExecutionState.SCHEDULED,
+        })
+      : options.source === null
+        ? null
+        : (options.source ?? createSource());
 
   const updateMany = vi.fn(
     async ({
@@ -95,6 +118,9 @@ function setup(options: {
         (where.status as { in?: string[] } | string | undefined) ?? undefined;
       if (
         !row ||
+        ['approvalFingerprint', 'attempts'].some(
+          (key) => key in where && where[key] !== row[key],
+        ) ||
         (typeof allowed === 'string' && row.status !== allowed) ||
         (typeof allowed === 'object' &&
           allowed?.in &&
@@ -120,15 +146,29 @@ function setup(options: {
   );
   const prisma = {
     post: {
-      findFirst: vi
-        .fn()
-        .mockResolvedValue(
-          options.source === null ? null : (options.source ?? createSource()),
-        ),
+      findFirst: vi.fn(async ({ where }) => sourceFor(where.id)),
     },
     postFollowUp: {
-      findMany: vi.fn(async () =>
-        [...rows.values()].filter((row) => row.status === 'scheduled'),
+      findMany: vi.fn(async ({ where, take }) =>
+        [...rows.values()]
+          .filter((row) => {
+            if (row.status !== where.status) return false;
+            const source = sourceFor(row.sourcePostId);
+            if (!where.sourcePost || !source) return true;
+            return where.sourcePost.is.OR.some(
+              (filter: {
+                isDeleted?: boolean;
+                targetExecutionState?: { in: string[] };
+              }) =>
+                (filter.isDeleted !== undefined &&
+                  filter.isDeleted === source.isDeleted) ||
+                filter.targetExecutionState?.in.includes(
+                  String(source.targetExecutionState),
+                ),
+            );
+          })
+          .slice(0, take)
+          .map((row) => ({ ...row })),
       ),
       updateMany,
     },
@@ -189,6 +229,22 @@ describe('PostFollowUpDeliveryService', () => {
     vi.useRealTimers();
   });
 
+  it('does not deliver the old plan when an edit was approved during the sweep', async () => {
+    const { followUp, publishFollowUp, service, xBilling } = setup({});
+    const replacement = createFollowUp({
+      scheduledAt: minutes(90),
+      dueAt: minutes(90),
+    });
+    xBilling.checkCanPublish.mockImplementationOnce(async () => {
+      Object.assign(followUp, replacement);
+      return null;
+    });
+    await service.deliverDueFollowUps();
+    expect(publishFollowUp).not.toHaveBeenCalled();
+    expect(followUp.status).toBe(PostFollowUpStatus.SCHEDULED);
+    expect(followUp.dueAt).toEqual(minutes(90));
+  });
+
   it('publishes an approved repost of a live source with the source’s own id', async () => {
     const { followUp, publishFollowUp, service, xBilling } = setup({});
 
@@ -208,6 +264,13 @@ describe('PostFollowUpDeliveryService', () => {
     expect(xBilling.chargePublished).toHaveBeenCalledWith(
       expect.objectContaining({ postId: 'follow-up:follow-up-1' }),
     );
+  });
+
+  it('delivers a due follow-up behind a full batch of unpublished sources', async () => {
+    const { followUp, rows, service } = setup({ pendingCount: 200 });
+    await service.deliverDueFollowUps();
+    expect(followUp.status).toBe(PostFollowUpStatus.PUBLISHED);
+    expect(rows.get('pending-0')?.status).toBe(PostFollowUpStatus.SCHEDULED);
   });
 
   it('waits while the source has not published', async () => {

@@ -514,7 +514,21 @@ the agent shows the person what will go out, and repeats the same call with
 `confirmed: true` only after they agree. Release drafts, `cancel` and `pause`
 need no confirmation.
 
-The first call also states the brand Policy holds the release would meet, so
+On the standard connection, `schedule_release(action=follow_up)` takes an
+`input.operation`. Use `list` with `brandId` and optionally `sourcePostId`.
+Use `plan` with a `followUp` containing the source post ID (`sourcePostId`),
+`destinationCredentialId`, `action` (`quote`, `repost`, `reshare` or
+`story_promotion`) and either `delayMinutes` or `scheduledAt`. Quotes and
+reshares need `commentary`. A plan alone cannot publish.
+
+Review the source, account, action, text, timing and missed-time policy with the
+person. Use `approve` with the `followUpId` and the exact `reviewFingerprint`
+returned for that plan. Use `update` with `followUpId` and `changes` to edit,
+or `cancel` with `followUpId` to cancel. All follow-up writes require
+`confirmed: true` after the person agrees. If the plan changed, list and
+review it again before approving.
+
+For scheduled releases, the first call also states the brand Policy holds the release would meet, so
 the person's yes is an informed one. A rule that only asks for a review (video,
 platform or format review, a guardrail finding) is named in the message, and
 their yes in the conversation counts as that review. A rule their yes does not
@@ -572,7 +586,7 @@ listed.
 | `get_generation_catalog` | `options`, `presets`, `preset`, `storyboard_capabilities`, `visual_code_catalog`, `visual_code_quote` |
 | `get_content` | `posts`, `release`, `articles`, `article_preview` |
 | `save_post` | `post`, `article`, `article_update`, `campaign`, `track_link` |
-| `schedule_release`, `control_release` | `create`, `update`; `control`, `publish`, `remove_post`, `remove_asset` |
+| `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `remove_post`, `remove_asset` |
 | `check_channel` | `capabilities`, `validate`, `readiness`, `music`, `connection_status`, `linkedin_connection` |
 | `upload_media` | `request`, `complete` |
 | `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok and Instagram videos that beat their creator's typical post) |

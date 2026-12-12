@@ -38,6 +38,7 @@ export function requiresMcpAgentConfirmation(
   args?: Record<string, unknown>,
 ): boolean {
   if (!isMcpAgentConfirmedTool(name)) return false;
+  if (name === 'manage_post_follow_up') return args?.operation !== 'list';
   if (name === 'control_scheduled_release') {
     return (
       args?.action === 'publish-now' ||

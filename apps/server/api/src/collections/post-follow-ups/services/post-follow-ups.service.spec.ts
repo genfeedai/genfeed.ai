@@ -240,6 +240,32 @@ describe('PostFollowUpsService', () => {
       });
     });
 
+    it('rejects approval if the saved words change while checking the source', async () => {
+      const original = row();
+      const saved = row({ commentary: 'Edited while approving' });
+      const { prisma, service } = setup({ row: original });
+      prisma.postFollowUp.updateMany.mockImplementationOnce(
+        async ({ where, data }) => {
+          if (
+            where.commentary !== undefined &&
+            where.commentary !== saved.commentary
+          )
+            return { count: 0 };
+          Object.assign(saved, data);
+          return { count: 1 };
+        },
+      );
+      await expect(
+        service.approve(
+          'org-1',
+          'user-2',
+          original.id,
+          computePostFollowUpFingerprint(original),
+        ),
+      ).rejects.toMatchObject({ status: 409 });
+      expect(saved.status).toBe(PostFollowUpStatus.AWAITING_APPROVAL);
+    });
+
     it('refuses when it changed since the person reviewed it', async () => {
       const { prisma, service } = setup();
 

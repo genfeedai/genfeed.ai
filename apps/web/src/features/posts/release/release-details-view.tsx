@@ -69,6 +69,7 @@ const LIVE_STATUSES = new Set<ReleaseStatus>([
  */
 export default function ReleaseDetailsView({
   accountHealth,
+  brandId,
   editorHref,
   onAddChannel,
   onChangeCampaign,
@@ -83,6 +84,7 @@ export default function ReleaseDetailsView({
   seriesControls,
 }: ReleaseDetailsViewProps): React.JSX.Element {
   const translate = useTranslations('pages.publishing.release');
+  const followUpBrandId = release.brandId ?? brandId;
   const targets = releaseTargets(release);
   const isPending = pendingAction !== null;
   const statusBadge = releaseStatusBadge(release);
@@ -300,13 +302,13 @@ export default function ReleaseDetailsView({
                   target={target}
                 />
 
-                {release.brandId &&
+                {followUpBrandId &&
                 target.executionState !== TargetExecutionState.FAILED &&
                 target.executionState !== TargetExecutionState.CANCELLED &&
                 target.executionState !== TargetExecutionState.SKIPPED ? (
                   <ReleasePostFollowUps
                     accountHealth={accountHealth}
-                    brandId={release.brandId}
+                    brandId={followUpBrandId}
                     target={target}
                   />
                 ) : null}

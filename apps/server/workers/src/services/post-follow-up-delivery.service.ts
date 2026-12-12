@@ -16,8 +16,12 @@ import {
 import {
   type CredentialPlatform,
   fromPrismaCredentialPlatform,
+  TargetExecutionState,
 } from '@genfeedai/contracts';
-import { resolveChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts';
+import {
+  postExecutionStateReadFilter,
+  resolveChannelTargetSettings,
+} from '@genfeedai/contracts/api-types/contracts';
 import {
   buildPostFollowUpManualTask,
   decidePostFollowUpTime,
@@ -199,6 +203,21 @@ export class PostFollowUpDeliveryService {
       where: {
         isDeleted: false,
         OR: [{ lastAttemptAt: null }, { lastAttemptAt: { lte: retryAfter } }],
+        // A batch of unpublished sources with no dueAt would otherwise fill
+        // every sweep. Keep terminal failures so they can be held for review.
+        sourcePost: {
+          is: {
+            OR: [
+              { isDeleted: true },
+              postExecutionStateReadFilter([
+                TargetExecutionState.PUBLISHED,
+                TargetExecutionState.FAILED,
+                TargetExecutionState.CANCELLED,
+                TargetExecutionState.SKIPPED,
+              ]),
+            ],
+          },
+        },
         status: PostFollowUpStatus.SCHEDULED,
       },
     });
@@ -374,6 +393,7 @@ export class PostFollowUpDeliveryService {
       return;
     }
     const attempts = row.attempts + 1;
+    const claimed = { ...row, attempts, status: PostFollowUpStatus.PUBLISHING };
 
     const context = buildFollowUpContext({
       action,
@@ -389,7 +409,7 @@ export class PostFollowUpDeliveryService {
       result = await publishFollowUp(context);
     } catch (error: unknown) {
       await this.settleFailure(
-        row,
+        claimed,
         source,
         mediaCount,
         classifyFollowUpFailure({ attempts, error }),
@@ -400,7 +420,7 @@ export class PostFollowUpDeliveryService {
 
     if (!result.success || !result.externalId) {
       await this.settleFailure(
-        row,
+        claimed,
         source,
         mediaCount,
         classifyFollowUpFailure({ attempts, result }),
@@ -409,7 +429,7 @@ export class PostFollowUpDeliveryService {
       return;
     }
 
-    await this.update(row, {
+    await this.update(claimed, {
       externalId: result.externalId,
       failureCode: null,
       failureMessage: null,
@@ -449,6 +469,8 @@ export class PostFollowUpDeliveryService {
       },
       where: scopedWhere(row.organizationId, {
         id: row.id,
+        approvalFingerprint: row.approvalFingerprint,
+        attempts: row.attempts,
         status: PostFollowUpStatus.SCHEDULED,
       }),
     });
@@ -562,7 +584,7 @@ export class PostFollowUpDeliveryService {
     });
   }
 
-  /** Only a follow-up still SCHEDULED or PUBLISHING (this worker's claim) is written. */
+  /** A stale sweep cannot settle a different plan or a later delivery attempt. */
   private async update(
     row: PostFollowUp,
     data: Parameters<PrismaService['postFollowUp']['updateMany']>[0]['data'],
@@ -571,9 +593,9 @@ export class PostFollowUpDeliveryService {
       data,
       where: scopedWhere(row.organizationId, {
         id: row.id,
-        status: {
-          in: [PostFollowUpStatus.SCHEDULED, PostFollowUpStatus.PUBLISHING],
-        },
+        approvalFingerprint: row.approvalFingerprint,
+        attempts: row.attempts,
+        status: row.status,
       }),
     });
   }

@@ -196,6 +196,7 @@ export default function ReleaseDetailDrawer({
         {activeView === 'details' ? (
           <ReleaseDetailsView
             accountHealth={accountHealth}
+            brandId={brandId}
             editorHref={editorHref}
             onAddChannel={onAddChannel}
             onChangeCampaign={onChangeCampaign}

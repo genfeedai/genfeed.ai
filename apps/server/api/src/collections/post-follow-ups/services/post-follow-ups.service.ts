@@ -240,7 +240,8 @@ export class PostFollowUpsService {
       },
       where: scopedWhere(organizationId, {
         id,
-        status: { in: [...POST_FOLLOW_UP_OPEN_STATUSES] },
+        status: row.status,
+        updatedAt: row.updatedAt,
       }),
     });
     if (updated.count !== 1) {
@@ -304,6 +305,14 @@ export class PostFollowUpsService {
       },
       where: scopedWhere(organizationId, {
         id,
+        // The source lookup yields to concurrent edits. Match the reviewed
+        // fields in the write itself, even for edits in the same millisecond.
+        commentary: row.commentary,
+        delayMinutes: row.delayMinutes,
+        destinationCredentialId: row.destinationCredentialId,
+        missedTimePolicy: row.missedTimePolicy,
+        missedTimeWindowMinutes: row.missedTimeWindowMinutes,
+        scheduledAt: row.scheduledAt,
         status: {
           in: [PostFollowUpStatus.AWAITING_APPROVAL, PostFollowUpStatus.HELD],
         },
@@ -319,14 +328,20 @@ export class PostFollowUpsService {
 
   /** Cancels a follow-up that has not published. It never sends anything. */
   async cancel(organizationId: string, id: string): Promise<IPostFollowUp> {
-    await this.requireOpenRow(organizationId, id);
-    await this.prisma.postFollowUp.updateMany({
+    const row = await this.requireOpenRow(organizationId, id);
+    const updated = await this.prisma.postFollowUp.updateMany({
       data: { heldReason: null, status: PostFollowUpStatus.CANCELLED },
       where: scopedWhere(organizationId, {
         id,
-        status: { in: [...POST_FOLLOW_UP_OPEN_STATUSES] },
+        status: row.status,
+        updatedAt: row.updatedAt,
       }),
     });
+    if (updated.count !== 1) {
+      throw new ConflictException(
+        'This follow-up changed before cancellation. Reload it to check its status.',
+      );
+    }
     return this.get(organizationId, id);
   }
 
@@ -350,7 +365,7 @@ export class PostFollowUpsService {
       manualOutcome: outcome,
       manualOutcomeAt: new Date().toISOString(),
     };
-    await this.prisma.postFollowUp.updateMany({
+    const updated = await this.prisma.postFollowUp.updateMany({
       data: {
         publishedAt: outcome === 'posted' ? new Date() : null,
         receipt: toPrismaJson(receipt),
@@ -362,8 +377,14 @@ export class PostFollowUpsService {
       where: scopedWhere(organizationId, {
         id,
         status: PostFollowUpStatus.MANUAL_TASK,
+        updatedAt: row.updatedAt,
       }),
     });
+    if (updated.count !== 1) {
+      throw new ConflictException(
+        'This manual task changed. Reload it to check the outcome.',
+      );
+    }
     return this.get(organizationId, id);
   }
 

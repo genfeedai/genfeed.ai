@@ -180,6 +180,22 @@ describe('ReleasePostFollowUps', () => {
     mocks.resolveManual.mockResolvedValue(followUp());
   });
 
+  it('shows the saved destination and late window before approval', () => {
+    state.followUps = [
+      followUp({
+        missedTimePolicy: PostFollowUpMissedTimePolicy.PUBLISH_LATE,
+        missedTimeWindowMinutes: 45,
+      }),
+    ];
+    renderPanel();
+    expect(
+      screen.getByText('Account that posts it · @brand · twitter'),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Send late for up to (minutes) · 45'),
+    ).toBeVisible();
+  });
+
   it('plans a quote with the words, the delay and the missed-time policy', async () => {
     renderPanel();
 
