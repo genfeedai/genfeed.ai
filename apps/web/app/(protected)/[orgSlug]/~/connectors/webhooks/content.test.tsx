@@ -17,14 +17,35 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../../../../tests/next-intl.stub'
   );
+  const { createTranslateFromCatalog } = await import(
+    '@ui/tests/next-intl.stub'
+  );
+  const { mergeMessagesWithEnglish } = await import(
+    '../../../../../../i18n/messages'
+  );
+  const { default: connectors } = await import(
+    '../../../../../../messages/de/pages/connectors.json'
+  );
+  const translateGerman = createTranslateFromCatalog(
+    mergeMessagesWithEnglish({
+      pages: { connectors },
+    }) as unknown as Parameters<typeof createTranslateFromCatalog>[0],
+  );
 
-  return { useTranslations: translateFromCatalog };
+  return {
+    useTranslations: (namespace: string) =>
+      (mocks.locale === 'de' ? translateGerman : translateFromCatalog)(
+        namespace,
+      ),
+  };
 });
 
 const mocks = vi.hoisted(() => ({
   getSettings: vi.fn(),
   isReady: true,
+  locale: 'en',
   loggerError: vi.fn(),
+  modalScope: null as null | Record<string, unknown>,
   notificationsError: vi.fn(),
   notificationsSuccess: vi.fn(),
   organizationId: 'org-1',
@@ -40,6 +61,10 @@ vi.mock(
     }),
   }),
 );
+
+vi.mock('@/components/shell/modal-organization-scope.context', () => ({
+  useOptionalModalOrganizationScope: () => mocks.modalScope,
+}));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
@@ -100,6 +125,8 @@ describe('SettingsWebhooksPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.isReady = true;
+    mocks.locale = 'en';
+    mocks.modalScope = null;
   });
 
   const savedSettings = {
@@ -168,7 +195,7 @@ describe('SettingsWebhooksPage', () => {
     ).toBeEnabled();
 
     fireEvent.click(
-      within(page).getByRole('checkbox', { name: 'Target failed' }),
+      within(page).getByRole('checkbox', { name: 'Targets: Failed' }),
     );
     fireEvent.click(within(page).getByRole('button', { name: 'Save' }));
 
@@ -181,6 +208,87 @@ describe('SettingsWebhooksPage', () => {
       ),
     );
     expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+
+  it('names each event checkbox by its group and event in the reader’s language', async () => {
+    mocks.locale = 'de';
+    mocks.getSettings.mockResolvedValue(savedSettings);
+
+    render(<SettingsWebhooksPage />, { wrapper: queryClientWrapper() });
+
+    fireEvent.click(
+      await screen.findByText('https://hooks.example.com/genfeed'),
+    );
+    const page = await screen.findByTestId('webhook-edit-page');
+
+    expect(
+      within(page).getByRole('checkbox', {
+        name: 'Veröffentlichungen: Veröffentlicht',
+      }),
+    ).toBeChecked();
+    expect(
+      within(page).getByRole('checkbox', { name: 'Ziele: Fehlgeschlagen' }),
+    ).not.toBeChecked();
+  });
+
+  it('keeps an organization closed until its settings have loaded', async () => {
+    const organizations = [
+      { id: 'org-1', label: 'Acme', logoUrl: null },
+      { id: 'org-2', label: 'Beta', logoUrl: null },
+    ];
+    mocks.modalScope = {
+      fulfilledSettings: [savedSettings],
+      // Acme's settings came back; Beta's are still on their way.
+      getSettingsForOrganization: (id: string) =>
+        id === 'org-1' ? savedSettings : null,
+      isAllOrganizations: true,
+      isLoadingAllSettings: false,
+      organizations,
+      refreshAllSettings: vi.fn(),
+    };
+
+    render(<SettingsWebhooksPage />, { wrapper: queryClientWrapper() });
+
+    const table = await screen.findByRole('table', { name: 'Endpoints' });
+    const betaRow = within(table).getByText('Beta').closest('tr');
+    if (!betaRow) throw new Error('Beta row missing');
+    fireEvent.click(betaRow);
+    fireEvent.keyDown(betaRow, { key: 'Enter' });
+    expect(
+      within(betaRow).getByRole('button', { name: 'Edit Beta endpoint' }),
+    ).toBeDisabled();
+    expect(screen.queryByTestId('webhook-edit-page')).not.toBeInTheDocument();
+
+    const acmeRow = within(table).getByText('Acme').closest('tr');
+    if (!acmeRow) throw new Error('Acme row missing');
+    fireEvent.keyDown(acmeRow, { key: 'Enter' });
+    expect(await screen.findByTestId('webhook-edit-page')).toBeInTheDocument();
+  });
+
+  it('steps back from an open editor whose settings are gone after a scope switch', async () => {
+    mocks.getSettings.mockResolvedValue(savedSettings);
+    const view = render(<SettingsWebhooksPage />, {
+      wrapper: queryClientWrapper(),
+    });
+    fireEvent.click(
+      await screen.findByText('https://hooks.example.com/genfeed'),
+    );
+    expect(await screen.findByTestId('webhook-edit-page')).toBeInTheDocument();
+
+    // All organizations, before any organization's settings have come back.
+    mocks.modalScope = {
+      fulfilledSettings: [],
+      getSettingsForOrganization: () => null,
+      isAllOrganizations: true,
+      isLoadingAllSettings: true,
+      organizations: [{ id: 'org-1', label: 'Acme', logoUrl: null }],
+      refreshAllSettings: vi.fn(),
+    };
+    view.rerender(<SettingsWebhooksPage />);
+
+    expect(screen.queryByTestId('webhook-edit-page')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(mocks.patchSettings).not.toHaveBeenCalled();
   });
 
   it('paints the cached endpoint at once when coming back', async () => {
