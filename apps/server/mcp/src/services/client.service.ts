@@ -139,7 +139,7 @@ export class ClientService {
   private readonly agent: AgentClient;
   private readonly media: MediaClient;
   private readonly analytics: AnalyticsClient;
-  private readonly content: ContentClient;
+  readonly content: ContentClient;
   private readonly clipper: ClipperClient;
   readonly workspaceApp: WorkspaceAppClient;
   readonly brandKit: BrandKitClient;

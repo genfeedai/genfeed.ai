@@ -6,6 +6,7 @@ import {
 } from '@genfeedai/contracts';
 import type {
   IArticleDeliveryRequest,
+  ILibraryAssetMoveResult,
   IReleaseGroup,
 } from '@genfeedai/contracts/interfaces';
 import type {
@@ -30,6 +31,7 @@ import type {
   SavedCharacterResponse,
 } from '@mcp/shared/interfaces/character.interface';
 import type {
+  AssetMoveParams,
   AssetRemovalResponse,
   PostRemovalResponse,
 } from '@mcp/shared/interfaces/content-removal.interface';
@@ -265,6 +267,25 @@ export class ContentClient {
         };
       },
       this.base.failWithDetail('Failed to save the character'),
+    );
+  }
+
+  /**
+   * Moves Library assets to another brand, of this organization or another
+   * one. The API reports each asset as moved, read back after the move, or
+   * refused with its reason.
+   */
+  moveAssets(params: AssetMoveParams): Promise<ILibraryAssetMoveResult> {
+    return this.base.request(
+      'moving Library assets',
+      async (http) => {
+        const response = await http.post<ILibraryAssetMoveResult>(
+          '/ingredients/moves',
+          { ids: params.assetIds, targetBrandId: params.targetBrandId },
+        );
+        return response.data;
+      },
+      this.base.failWithDetail('Failed to move assets'),
     );
   }
 

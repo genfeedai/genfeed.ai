@@ -124,6 +124,23 @@
     "saveFailed": "No se pudo guardar tu revisión. Inténtalo de nuevo."
   },
   "otherAssets": "Otros recursos",
+  "brandMove": {
+    "action": "Mover a marca",
+    "cancel": "Cancelar",
+    "confirm": "Mover",
+    "confirmDetail": "Una carpeta o etiqueta que la marca no ve se quita. Un recurso que usa una publicación, o que sigue en curso, se queda donde está.",
+    "confirmTitle": "¿Mover {count, plural, one {# recurso} other {# recursos}} a {destination}?",
+    "failed": "No se movió nada. Inténtalo de nuevo.",
+    "loadFailed": "No se pudieron cargar las marcas. Cierra e inténtalo de nuevo.",
+    "loading": "Cargando marcas…",
+    "moveSelected": "{count, plural, one {Mover # recurso seleccionado a otra marca} other {Mover # recursos seleccionados a otra marca}}",
+    "moved": "{count, plural, one {# recurso movido} other {# recursos movidos}} a {destination}",
+    "noMatch": "Ninguna marca coincide.",
+    "overLimit": "Selecciona hasta {limit} recursos para moverlos juntos a otra marca",
+    "partial": "{moved} movidos a {destination}. {refused} se quedaron donde estaban: una publicación los usa, siguen en curso o no puedes editarlos.",
+    "searchLabel": "Buscar marcas",
+    "searchPlaceholder": "Buscar marcas"
+  },
   "folders": {
     "allAssets": "Todos los recursos",
     "loading": "Cargando carpetas…",

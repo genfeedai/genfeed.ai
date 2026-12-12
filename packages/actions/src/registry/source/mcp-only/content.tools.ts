@@ -18,6 +18,12 @@ const REMOVAL_CONFIRMED_PROPERTY = {
   type: 'boolean',
 } as const;
 
+const MOVE_CONFIRMED_PROPERTY = {
+  description:
+    'Set true only after the person has explicitly agreed, in this conversation, to move these exact assets to this brand. Without it nothing moves and the call returns what to confirm.',
+  type: 'boolean',
+} as const;
+
 const ARTICLE_IMAGE_URL_NOTE =
   'Use the hosted https url of a Library asset or of a finished media upload.';
 
@@ -286,6 +292,35 @@ export const MCP_CONTENT_TOOLS: SourceTool[] = [
           maxLength: 120,
           description: 'Display name, for example Vincent',
         },
+      },
+    },
+  },
+  {
+    creditCost: 0,
+    description:
+      'Move up to 100 Library assets (images, videos, audio) by assetIds to targetBrandId, which may be a brand of another organization the person belongs to. Prompts, metadata and generation history go with each asset. A folder or tag the target brand cannot see is let go, and an asset that a post, character, brand or Library element uses, or that is still generating, is refused and stays. Confirm with the person first: the first call moves nothing, and after they agree in this conversation, with the assets and the brand named, you repeat it with confirmed true. Afterwards read back with get_assets in the target brand.',
+    mcpDescription:
+      'Move up to 100 Library assets by assetIds to targetBrandId, in this or another organization the person belongs to. First call moves nothing; after the person agrees, repeat with confirmed true, then read back with get_assets.',
+    name: 'move_library_assets',
+    requiredRole: 'user',
+    parameters: {
+      type: 'object',
+      required: ['assetIds', 'targetBrandId'],
+      properties: {
+        assetIds: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 100,
+          items: { type: 'string', minLength: 1 },
+          description: 'Library asset (ingredient) ids from get_assets',
+        },
+        targetBrandId: {
+          type: 'string',
+          minLength: 1,
+          description:
+            'Brand the assets move to, from get_context(action=brands); its organization is the one the assets join',
+        },
+        confirmed: MOVE_CONFIRMED_PROPERTY,
       },
     },
   },
