@@ -1,6 +1,9 @@
 import { Readable } from 'node:stream';
 import { registerStoryActions } from '@api/collections/workflows/utils/story-actions';
-import { radioMix } from '@api/collections/workflows/utils/story-audio';
+import {
+  radioMix,
+  storyEncoder,
+} from '@api/collections/workflows/utils/story-audio';
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { musicBox } from '@api/events/event-film-music';
 import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
@@ -40,7 +43,13 @@ describe('reusable story actions', () => {
       .stats();
     expect(color.channels[0].mean).toBeGreaterThan(color.channels[1].mean);
   }, 30000);
-  it('mixes real audio and outputs MP3, including the chimes and repeating score', async () => {
+  it('validates encoder availability and mixes real MP3 with a repeating score when installed', async () => {
+    if (!(await storyEncoder())) {
+      await expect(radioMix(musicBox(2), musicBox(1), 5)).rejects.toThrow(
+        'Story audio requires FFmpeg',
+      );
+      return;
+    }
     const mp3 = await radioMix(musicBox(2), musicBox(1), 5);
     expect(mp3.toString('ascii', 0, 3)).toBe('ID3');
     expect(mp3.byteLength).toBeGreaterThan(75000);
