@@ -5,21 +5,17 @@ import {
 import { ButtonSize, ButtonVariant, ModalEnum } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { IElementStyle } from '@genfeedai/contracts/interfaces';
-import {
-  hasFormErrors,
-  parseFormErrors,
-} from '@genfeedai/helpers/ui/form-error/form-error.helper';
 import type { ModalCreateProps } from '@genfeedai/props/modals/modal.props';
 import { StylesService } from '@genfeedai/services/elements/styles.service';
 import { normalizeElementKey } from '@ui/display/element-scope-badge/element-row-sidebar';
 import ModalActions from '@ui/modals/actions/ModalActions';
+import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
 import Modal from '@ui/modals/modal/Modal';
-import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
-import { Checkbox } from '@ui/primitives/checkbox';
 import FormControl from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
+import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { useTranslations } from 'next-intl';
 import type { ChangeEvent } from 'react';
 import ElementPlatformFields from '@/components/modals/elements/shared/ElementPlatformFields';
@@ -68,15 +64,7 @@ export default function ModalStyle({ onConfirm, onClose }: ModalCreateProps) {
   return (
     <Modal id={ModalEnum.STYLE} title={t('style')}>
       <Form ref={formRef} onSubmit={onSubmit}>
-        {hasFormErrors(form.formState.errors) && (
-          <Alert variant="destructive">
-            <div className="space-y-1">
-              {parseFormErrors(form.formState.errors).map((error) => (
-                <div key={error}>{error}</div>
-              ))}
-            </div>
-          </Alert>
-        )}
+        <ModalFormErrors errors={form.formState.errors} />
 
         <FormControl label={translate('label')}>
           <Input
@@ -90,7 +78,10 @@ export default function ModalStyle({ onConfirm, onClose }: ModalCreateProps) {
           />
         </FormControl>
 
-        <FormControl label={translate('key')}>
+        <FormControl
+          label={translate('key')}
+          helpText={translate('uniqueIdentifierLowercaseAlphanumericWith')}
+        >
           <Input
             type="text"
             name="key"
@@ -100,12 +91,12 @@ export default function ModalStyle({ onConfirm, onClose }: ModalCreateProps) {
             isRequired={true}
             isDisabled={isSubmitting}
           />
-          <p className="text-xs text-foreground/70 mt-1">
-            {translate('uniqueIdentifierLowercaseAlphanumericWith')}
-          </p>
         </FormControl>
 
-        <FormControl label={translate('models')}>
+        <FormControl
+          label={translate('models')}
+          helpText={translate('selectOneOrMoreModels')}
+        >
           <div className="flex gap-2 mb-2">
             <Button
               label={translate('selectAll')}
@@ -138,36 +129,21 @@ export default function ModalStyle({ onConfirm, onClose }: ModalCreateProps) {
               }}
             />
           </div>
-          <div className="space-y-2 p-3 bg-tertiary max-h-48 overflow-y-auto">
+          <OptionTileGroup
+            ariaLabel={translate('models')}
+            className="max-h-48 overflow-y-auto"
+            columns={1}
+            isDisabled={isSubmitting}
+            onValueChange={(models) =>
+              form.setValue('models', models, { shouldValidate: true })
+            }
+            type="multiple"
+            value={form.watch('models') ?? []}
+          >
             {Object.values(MODEL_KEYS).map((model: string) => (
-              <Checkbox
-                key={model}
-                name={`model-${model}`}
-                label={model}
-                isChecked={form.watch('models')?.includes(model)}
-                onChange={(e) => {
-                  const checked = (e.target as HTMLInputElement).checked;
-                  const current = form.getValues('models') || [];
-
-                  if (checked) {
-                    form.setValue('models', [...current, model], {
-                      shouldValidate: true,
-                    });
-                  } else {
-                    form.setValue(
-                      'models',
-                      current.filter((modelKey: string) => modelKey !== model),
-                      { shouldValidate: true },
-                    );
-                  }
-                }}
-                isDisabled={isSubmitting}
-              />
+              <OptionTile key={model} size="sm" title={model} value={model} />
             ))}
-          </div>
-          <p className="text-xs text-foreground/70 mt-1">
-            {translate('selectOneOrMoreModels')}
-          </p>
+          </OptionTileGroup>
         </FormControl>
 
         <FormControl label={translate('description')}>

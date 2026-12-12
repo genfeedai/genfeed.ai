@@ -75,7 +75,10 @@ export default function ModalSound({ onConfirm }: ModalSoundProps) {
           />
         </FormControl>
 
-        <FormControl label={translate('key')}>
+        <FormControl
+          label={translate('key')}
+          helpText={translate('uniqueIdentifierLowercaseAlphanumericWith')}
+        >
           <Input
             type="text"
             name="key"
@@ -85,10 +88,6 @@ export default function ModalSound({ onConfirm }: ModalSoundProps) {
             isRequired={true}
             isDisabled={isSubmitting}
           />
-
-          <p className="text-xs text-foreground/70 mt-1">
-            {translate('uniqueIdentifierLowercaseAlphanumericWith')}
-          </p>
         </FormControl>
 
         <FormControl

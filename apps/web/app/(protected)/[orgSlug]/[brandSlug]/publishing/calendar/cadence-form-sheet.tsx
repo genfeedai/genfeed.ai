@@ -11,6 +11,7 @@ import {
   DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
@@ -217,42 +218,42 @@ export default function CadenceFormSheet({
             placeholder="YouTube Short about the brand"
             value={brief}
           />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              isDisabled={isPending || !credentialId}
-              onClick={() => {
-                const hours = Number(intervalHours);
-                onSubmit({
-                  brief: brief || undefined,
-                  brandId,
-                  credentialId,
-                  endsAt: `${endDate}T23:59:59.000Z`,
-                  format,
-                  generateLanding,
-                  intervalMinutes: Number.isFinite(hours)
-                    ? Math.max(15, hours * 60)
-                    : 120,
-                  startsAt: `${startDate}T00:00:00.000Z`,
-                  windowEndMinute: minutesFromTime(windowEnd, 22 * 60),
-                  windowStartMinute: minutesFromTime(windowStart, 8 * 60),
-                });
-              }}
-              size={ButtonSize.SM}
-            >
-              {isEditing ? translate('saveChanges') : translate('saveCadence')}
-            </Button>
-            {isEditing && onDelete ? (
-              <Button
-                isDisabled={isPending}
-                onClick={onDelete}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.DESTRUCTIVE}
-              >
-                {translate('deleteCadence')}
-              </Button>
-            ) : null}
-          </div>
         </DialogBody>
+        <DialogFooter>
+          <Button
+            isDisabled={isPending || !credentialId}
+            onClick={() => {
+              const hours = Number(intervalHours);
+              onSubmit({
+                brief: brief || undefined,
+                brandId,
+                credentialId,
+                endsAt: `${endDate}T23:59:59.000Z`,
+                format,
+                generateLanding,
+                intervalMinutes: Number.isFinite(hours)
+                  ? Math.max(15, hours * 60)
+                  : 120,
+                startsAt: `${startDate}T00:00:00.000Z`,
+                windowEndMinute: minutesFromTime(windowEnd, 22 * 60),
+                windowStartMinute: minutesFromTime(windowStart, 8 * 60),
+              });
+            }}
+            size={ButtonSize.SM}
+          >
+            {isEditing ? translate('saveChanges') : translate('saveCadence')}
+          </Button>
+          {isEditing && onDelete ? (
+            <Button
+              isDisabled={isPending}
+              onClick={onDelete}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.DESTRUCTIVE}
+            >
+              {translate('deleteCadence')}
+            </Button>
+          ) : null}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

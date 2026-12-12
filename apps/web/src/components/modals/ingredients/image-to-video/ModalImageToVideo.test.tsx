@@ -54,6 +54,15 @@ describe('ModalImageToVideo', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('textOnlyMode');
   });
 
+  it('explains how the selected image is used in a note', () => {
+    render(<ModalImageToVideo {...baseProps} />);
+
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'theSelectedImageWillBe',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('should render without crashing', () => {
     const { container } = render(<ModalImageToVideo {...baseProps} />);
     expect(container.firstChild).toBeInTheDocument();

@@ -10,6 +10,7 @@ import type {
   MessagesInboxFiltersState,
   UseMessagesInboxFiltersParams,
 } from '@/features/messages/props/messages-inbox-filters.props';
+import { useDebounce } from '@/hooks/utils/use-debounce/use-debounce';
 import type {
   MessagesInboxView,
   MessagesSurface,
@@ -17,6 +18,9 @@ import type {
 import { ALL_BRANDS_FILTER } from './messages-page.helpers';
 
 export type { UseMessagesInboxFiltersParams } from '@/features/messages/props/messages-inbox-filters.props';
+
+/** Typing settles for this long before the inbox list is searched. */
+export const MESSAGES_SEARCH_DEBOUNCE_MS = 300;
 
 function createInitialFiltersState({
   brandSlug,
@@ -28,6 +32,7 @@ function createInitialFiltersState({
 >): MessagesInboxFiltersState {
   const view = resolveInboxViewStatus(initialInboxView);
   return {
+    appliedSearch: '',
     automationState: 'all',
     brandFilterOverride: null,
     brandFilterRouteKey: brandSlug,
@@ -76,6 +81,34 @@ function messagesInboxFiltersReducer(
   action: MessagesInboxFiltersAction,
 ): MessagesInboxFiltersState {
   switch (action.type) {
+    // A new search starts from its first page. The page resets only once the
+    // typing settles, so a keystroke on page 2 does not fetch page 1 of the
+    // old search first.
+    case 'apply-search':
+      if (state.appliedSearch === action.search) {
+        return state;
+      }
+      return {
+        ...state,
+        appliedSearch: action.search,
+        conversationPage: 1,
+      };
+    // Every filter back to its default; the search text is kept.
+    case 'clear-filters': {
+      const view = resolveInboxViewStatus('inbox');
+      return {
+        ...state,
+        automationState: 'all',
+        brandFilterOverride: null,
+        conversationPage: 1,
+        conversationType: 'all',
+        credentialId: '',
+        needsReviewOnly: view.needsReviewOnly,
+        platform: 'all',
+        status: view.status,
+        unreadOnly: view.unreadOnly,
+      };
+    }
     case 'set-platform':
       return {
         ...state,
@@ -131,7 +164,6 @@ function messagesInboxFiltersReducer(
     case 'set-search':
       return {
         ...state,
-        conversationPage: 1,
         search: action.search,
       };
     case 'set-conversation-page':
@@ -173,6 +205,7 @@ export function useMessagesInboxFilters({
   brandSlug,
   initialConversationType,
   initialInboxView,
+  isBrandScopeResolved = true,
   routeBrandId,
 }: UseMessagesInboxFiltersParams) {
   const [state, dispatch] = useReducer(
@@ -189,33 +222,73 @@ export function useMessagesInboxFilters({
   const brandFilter =
     state.brandFilterOverride ?? routeBrandId ?? ALL_BRANDS_FILTER;
   const inboxView = useMemo(() => deriveInboxView(state), [state]);
+  // A brand route waits for its brand id instead of asking for every brand
+  // first and throwing that answer away.
+  const isQueryReady =
+    !brandSlug ||
+    Boolean(routeBrandId) ||
+    state.brandFilterOverride !== null ||
+    isBrandScopeResolved;
+  const settledSearch = useDebounce(
+    state.search.trim(),
+    MESSAGES_SEARCH_DEBOUNCE_MS,
+  );
+  if (state.appliedSearch !== settledSearch) {
+    dispatch({ search: settledSearch, type: 'apply-search' });
+  }
+  const {
+    appliedSearch,
+    automationState,
+    conversationPage,
+    conversationType,
+    needsReviewOnly,
+    platform,
+    status,
+    unreadOnly,
+  } = state;
+  const credentialId = state.credentialId.trim();
 
-  const query = useMemo((): SocialInboxQuery => {
+  // Keyed on the values it sends, so a keystroke the search has not applied
+  // yet keeps the same query object and does not reload the list.
+  const query = useMemo((): SocialInboxQuery | null => {
+    if (!isQueryReady) {
+      return null;
+    }
     const isOrgWideBrandFilter = brandFilter === ALL_BRANDS_FILTER;
 
     return {
       limit: 50,
-      page: state.conversationPage,
-      ...(state.conversationType !== 'all'
-        ? { conversationType: state.conversationType }
-        : {}),
+      page: conversationPage,
+      ...(conversationType !== 'all' ? { conversationType } : {}),
       // Org-scoped Messages must not inherit a stale session brand.
       ...(isOrgWideBrandFilter
         ? { allBrands: true }
         : { brandId: brandFilter }),
-      ...(state.platform !== 'all' ? { platform: state.platform } : {}),
-      ...(state.status !== 'all' ? { status: state.status } : {}),
-      ...(state.automationState !== 'all'
-        ? { automationState: state.automationState }
-        : {}),
-      ...(state.unreadOnly ? { unread: true } : {}),
-      ...(state.needsReviewOnly ? { needsReview: true } : {}),
-      ...(state.credentialId.trim()
-        ? { credentialId: state.credentialId.trim() }
-        : {}),
-      ...(state.search.trim() ? { search: state.search.trim() } : {}),
+      ...(platform !== 'all' ? { platform } : {}),
+      ...(status !== 'all' ? { status } : {}),
+      ...(automationState !== 'all' ? { automationState } : {}),
+      ...(unreadOnly ? { unread: true } : {}),
+      ...(needsReviewOnly ? { needsReview: true } : {}),
+      ...(credentialId ? { credentialId } : {}),
+      ...(appliedSearch ? { search: appliedSearch } : {}),
     };
-  }, [brandFilter, state]);
+  }, [
+    appliedSearch,
+    automationState,
+    brandFilter,
+    conversationPage,
+    conversationType,
+    credentialId,
+    isQueryReady,
+    needsReviewOnly,
+    platform,
+    status,
+    unreadOnly,
+  ]);
+
+  const clearFilters = useCallback(() => {
+    dispatch({ type: 'clear-filters' });
+  }, []);
 
   const setPlatform = useCallback((platform: SocialPlatform | 'all') => {
     dispatch({ platform, type: 'set-platform' });
@@ -262,6 +335,7 @@ export function useMessagesInboxFilters({
   return {
     automationState: state.automationState,
     brandFilter,
+    clearFilters,
     conversationPage: state.conversationPage,
     conversationType: state.conversationType,
     credentialId: state.credentialId,

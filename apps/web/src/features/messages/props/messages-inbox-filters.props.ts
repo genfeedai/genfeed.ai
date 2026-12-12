@@ -10,6 +10,8 @@ import type {
 } from '@/props/messages/messages-conversation-sidebar.props';
 
 export type MessagesInboxFiltersState = {
+  /** The settled search text the inbox list is queried with. */
+  appliedSearch: string;
   automationState: SocialAutomationState | 'all';
   brandFilterOverride: string | null;
   brandFilterRouteKey: string | undefined;
@@ -24,6 +26,8 @@ export type MessagesInboxFiltersState = {
 };
 
 export type MessagesInboxFiltersAction =
+  | { type: 'apply-search'; search: string }
+  | { type: 'clear-filters' }
   | {
       type: 'set-automation-state';
       automationState: SocialAutomationState | 'all';
@@ -44,5 +48,11 @@ export interface UseMessagesInboxFiltersParams {
   readonly initialConversationType?: MessagesSurface;
   /** Status filter seeded from the `?status=` deep link. */
   readonly initialInboxView?: MessagesInboxView;
+  /**
+   * Whether the brand list has settled. Until it has, a brand route cannot
+   * tell its brand id, so no query is built (an all-brands request would be
+   * thrown away). Defaults to true.
+   */
+  readonly isBrandScopeResolved?: boolean;
   readonly routeBrandId: string | undefined;
 }

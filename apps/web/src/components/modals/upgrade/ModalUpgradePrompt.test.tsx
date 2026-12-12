@@ -1,5 +1,5 @@
 import { ModalEnum, QualityTier, SubscriptionTier } from '@genfeedai/contracts';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ModalUpgradePrompt from '@/components/modals/upgrade/ModalUpgradePrompt';
 
@@ -88,6 +88,15 @@ describe('ModalUpgradePrompt', () => {
     fireEvent.click(screen.getByRole('button', { name: /Buy credits/ }));
     expect(window.location.href).toBe(
       'https://app.test/acme/~/settings/credits',
+    );
+  });
+
+  it('announces the missing credits as a status notice', () => {
+    render(<ModalUpgradePrompt reason="credits" />);
+
+    const prompt = screen.getByTestId(ModalEnum.CREDITS_REQUIRED);
+    expect(within(prompt).getByRole('status')).toHaveTextContent(
+      'This needs more credits than you have left',
     );
   });
 

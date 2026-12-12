@@ -122,6 +122,10 @@ describe('ModalErrorDebug', () => {
     expect(screen.getByText('404 Not Found')).toBeInTheDocument();
     expect(screen.getByText('ERR_NOT_FOUND')).toBeInTheDocument();
     expect(screen.getByText('2024-01-01T12:00:00Z')).toBeInTheDocument();
+
+    const terms = screen.getAllByRole('term').map((term) => term.textContent);
+    expect(terms).toEqual(['URL', 'Method', 'Status', 'Code', 'Time']);
+    expect(screen.getByText('GET').tagName).toBe('DD');
   });
 
   it('should handle close button click', () => {
@@ -223,10 +227,12 @@ describe('ModalErrorDebug', () => {
     }
 
     // Initially expanded
+    expect(expandButton).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText(/"error":/)).toBeInTheDocument();
 
     // Click to collapse
     fireEvent.click(expandButton);
+    expect(expandButton).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText(/"error":/)).not.toBeInTheDocument();
 
     fireEvent.click(expandButton);

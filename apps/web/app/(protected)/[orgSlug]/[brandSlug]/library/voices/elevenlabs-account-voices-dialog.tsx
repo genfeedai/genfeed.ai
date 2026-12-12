@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, CardEmptySize } from '@genfeedai/contracts';
 import type {
   ElevenLabsAccountVoice,
   ElevenLabsAccountVoicePage,
@@ -11,7 +11,9 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { VoicesService } from '@services/ingredients/voices.service';
 import { useQueryClient } from '@tanstack/react-query';
+import InsetSurface from '@ui/display/inset-surface/InsetSurface';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
+import { Alert, AlertActions, AlertTitle } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
@@ -22,7 +24,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { Input } from '@ui/primitives/input';
+import Spinner from '@ui/primitives/spinner';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -206,7 +210,7 @@ export default function ElevenLabsAccountVoicesDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-2xl">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>{translate('title')}</DialogTitle>
           <DialogDescription>{translate('description')}</DialogDescription>
@@ -214,21 +218,23 @@ export default function ElevenLabsAccountVoicesDialog({
 
         <DialogBody className="flex flex-col gap-4">
           {status === 'disconnected' || status === 'invalid' ? (
-            <div className="space-y-3" role="status">
-              <p className="font-medium">{translate(`${status}.title`)}</p>
-              <p className="text-sm text-muted-foreground">
-                {translate(`${status}.body`)}
-              </p>
-              <Button
-                asChild
-                variant={ButtonVariant.SECONDARY}
-                withWrapper={false}
-              >
-                <Link href={connectHref}>{translate('openIntegrations')}</Link>
-              </Button>
-            </div>
+            <EmptyState
+              actions={
+                <Button
+                  asChild
+                  variant={ButtonVariant.SECONDARY}
+                  withWrapper={false}
+                >
+                  <Link href={connectHref}>
+                    {translate('openIntegrations')}
+                  </Link>
+                </Button>
+              }
+              description={translate(`${status}.body`)}
+              title={translate(`${status}.title`)}
+            />
           ) : (
-            <div className="space-y-3">
+            <div className="flex flex-col gap-3">
               <Input
                 aria-label={translate('searchLabel')}
                 placeholder={translate('searchLabel')}
@@ -237,28 +243,32 @@ export default function ElevenLabsAccountVoicesDialog({
               />
 
               {isLoading ? (
-                <p className="text-sm text-muted-foreground" role="status">
-                  {translate('loading')}
-                </p>
+                <Spinner
+                  ariaLabel={translate('loading')}
+                  className="self-center"
+                />
               ) : null}
 
               {hasError && !isLoading ? (
-                <div className="space-y-3" role="alert">
-                  <p className="text-sm">{translate('loadError')}</p>
-                  <Button
-                    label={translate('retry')}
-                    variant={ButtonVariant.SECONDARY}
-                    onClick={() => {
-                      void refetchVoices();
-                    }}
-                  />
-                </div>
+                <Alert variant="destructive">
+                  <AlertTitle>{translate('loadError')}</AlertTitle>
+                  <AlertActions>
+                    <Button
+                      label={translate('retry')}
+                      variant={ButtonVariant.SECONDARY}
+                      onClick={() => {
+                        void refetchVoices();
+                      }}
+                    />
+                  </AlertActions>
+                </Alert>
               ) : null}
 
               {isConnected && !isLoading && !hasError && voices.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {translate('empty')}
-                </p>
+                <EmptyState
+                  description={translate('empty')}
+                  size={CardEmptySize.SM}
+                />
               ) : null}
 
               {isConnected && !isLoading && voices.length > 0 ? (
@@ -268,58 +278,62 @@ export default function ElevenLabsAccountVoicesDialog({
                     const isAvailable = voice.availability === 'available';
 
                     return (
-                      <li
-                        key={voice.externalVoiceId}
-                        className="space-y-2 rounded-md border border-border p-3"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="min-w-0 space-y-1">
-                            <p className="truncate font-medium">{voice.name}</p>
-                            <div className="flex flex-wrap gap-1">
-                              {voice.category ? (
-                                <Badge variant="secondary">
-                                  {voice.category}
-                                </Badge>
-                              ) : null}
-                              {isAvailable ? null : (
-                                <Badge variant="warning">
-                                  {translate(
-                                    `availability.${voice.availability}`,
-                                  )}
-                                </Badge>
-                              )}
+                      <li key={voice.externalVoiceId}>
+                        <InsetSurface
+                          className="flex flex-col gap-2"
+                          density="compact"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0 space-y-1">
+                              <p className="truncate font-medium">
+                                {voice.name}
+                              </p>
+                              <div className="flex flex-wrap gap-1">
+                                {voice.category ? (
+                                  <Badge variant="secondary">
+                                    {voice.category}
+                                  </Badge>
+                                ) : null}
+                                {isAvailable ? null : (
+                                  <Badge variant="warning">
+                                    {translate(
+                                      `availability.${voice.availability}`,
+                                    )}
+                                  </Badge>
+                                )}
+                              </div>
                             </div>
+                            <Button
+                              ariaLabel={translate('importVoice', {
+                                name: voice.name,
+                              })}
+                              isDisabled={!isAvailable || isSaved}
+                              isLoading={importingId === voice.externalVoiceId}
+                              label={translate(isSaved ? 'imported' : 'import')}
+                              onClick={() => {
+                                void importVoice(voice);
+                              }}
+                              size={ButtonSize.SM}
+                              variant={
+                                isSaved
+                                  ? ButtonVariant.GHOST
+                                  : ButtonVariant.SECONDARY
+                              }
+                            />
                           </div>
-                          <Button
-                            ariaLabel={translate('importVoice', {
-                              name: voice.name,
-                            })}
-                            isDisabled={!isAvailable || isSaved}
-                            isLoading={importingId === voice.externalVoiceId}
-                            label={translate(isSaved ? 'imported' : 'import')}
-                            onClick={() => {
-                              void importVoice(voice);
-                            }}
-                            size={ButtonSize.SM}
-                            variant={
-                              isSaved
-                                ? ButtonVariant.GHOST
-                                : ButtonVariant.SECONDARY
-                            }
-                          />
-                        </div>
-                        {voice.restriction ? (
-                          <p className="text-xs text-warning">
-                            {voice.restriction}
-                          </p>
-                        ) : null}
-                        {voice.preview ? (
-                          <MediaPlayer
-                            src={voice.preview}
-                            label={voice.name}
-                            stopOnUnmount
-                          />
-                        ) : null}
+                          {voice.restriction ? (
+                            <Alert role="note" size="sm" variant="warning">
+                              {voice.restriction}
+                            </Alert>
+                          ) : null}
+                          {voice.preview ? (
+                            <MediaPlayer
+                              src={voice.preview}
+                              label={voice.name}
+                              stopOnUnmount
+                            />
+                          ) : null}
+                        </InsetSurface>
                       </li>
                     );
                   })}
