@@ -157,7 +157,7 @@ describe('useMessagesInboxFilters', () => {
     expect(result.current.credentialId).toBe('');
   });
 
-  it('resets conversation page when search changes', () => {
+  it('resets conversation page once the search settles, not while typing', () => {
     vi.useFakeTimers();
     const { result } = renderHook(() =>
       useMessagesInboxFilters({
@@ -168,8 +168,16 @@ describe('useMessagesInboxFilters', () => {
 
     act(() => {
       result.current.stepConversationPage(2);
+    });
+    const pageThreeQuery = result.current.query;
+    act(() => {
       result.current.setSearch('launch');
     });
+
+    // Typing does not ask for page 1 of the old search first.
+    expect(result.current.conversationPage).toBe(3);
+    expect(result.current.query).toBe(pageThreeQuery);
+
     act(() => {
       vi.advanceTimersByTime(MESSAGES_SEARCH_DEBOUNCE_MS);
     });

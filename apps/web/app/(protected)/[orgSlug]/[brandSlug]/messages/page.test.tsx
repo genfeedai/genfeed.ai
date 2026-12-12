@@ -13,11 +13,29 @@ import userEvent from '@testing-library/user-event';
 import type { ChangeEvent, ReactElement, ReactNode } from 'react';
 import { cloneElement, isValidElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MessagesRealtimeBatch } from '@/features/messages/props/messages-realtime.props';
 import SocialMessagesPage from './page';
 
 assertSourceHasExport(
   'app/(protected)/[orgSlug]/[brandSlug]/messages/page.tsx',
 );
+
+/** A realtime batch that names no conversation: a sync or a reconnect. */
+function inboxWideBatch(receivedAt = performance.now()): MessagesRealtimeBatch {
+  return { events: [], isInboxWide: true, receivedAt };
+}
+
+/** A realtime batch of events for one conversation. */
+function conversationBatch(
+  conversationId: string,
+  kind: MessagesRealtimeBatch['events'][number]['kind'],
+): MessagesRealtimeBatch {
+  return {
+    events: [{ conversationId, kind }],
+    isInboxWide: false,
+    receivedAt: performance.now(),
+  };
+}
 
 /** Opens the shared Filters menu and picks `option` in the `facet` submenu. */
 async function chooseFilter(
@@ -69,7 +87,9 @@ const mocks = vi.hoisted(() => ({
   listMessagesPage: vi.fn(),
   markRead: vi.fn(),
   realtimeConnectionState: 'connected' as 'connected' | 'offline',
-  realtimeRefresh: null as ((eventReceivedAt: number) => Promise<void>) | null,
+  realtimeRefresh: null as
+    | ((batch: MessagesRealtimeBatch) => Promise<void>)
+    | null,
   refreshInboxIndicators: vi.fn(),
   searchParams: new URLSearchParams(),
   listPage: vi.fn(),
@@ -360,7 +380,7 @@ vi.mock('./use-messages-realtime', () => ({
   useMessagesRealtime: ({
     onRefresh,
   }: {
-    onRefresh: (eventReceivedAt: number) => Promise<void>;
+    onRefresh: (batch: MessagesRealtimeBatch) => Promise<void>;
   }) => {
     mocks.realtimeRefresh = onRefresh;
     return mocks.realtimeConnectionState;
@@ -508,6 +528,7 @@ describe('SocialMessagesPage', () => {
       total: 1,
       totalPages: 1,
     });
+    mocks.getConversation.mockResolvedValue(conversation);
     mocks.listMessagesPage.mockResolvedValue({
       hasNext: false,
       hasPrevious: false,
@@ -1005,7 +1026,7 @@ describe('SocialMessagesPage', () => {
     expect(mocks.markRead).not.toHaveBeenCalled();
 
     await act(async () => {
-      await mocks.realtimeRefresh?.(performance.now());
+      await mocks.realtimeRefresh?.(inboxWideBatch());
     });
 
     await waitFor(() =>
@@ -1023,16 +1044,16 @@ describe('SocialMessagesPage', () => {
       await screen.findByText('Here is a drafted answer.'),
     ).toBeInTheDocument();
 
-    const eventReceivedAt = performance.now();
+    const batch = inboxWideBatch();
     await act(async () => {
-      await mocks.realtimeRefresh?.(eventReceivedAt);
+      await mocks.realtimeRefresh?.(batch);
     });
     const listCallsAfterRefresh = mocks.listPage.mock.calls.length;
     const threadCallsAfterRefresh = mocks.listMessagesPage.mock.calls.length;
 
     // The same event again (a burst the first refresh covered): no fetch.
     await act(async () => {
-      await mocks.realtimeRefresh?.(eventReceivedAt);
+      await mocks.realtimeRefresh?.(batch);
     });
     expect(mocks.listPage).toHaveBeenCalledTimes(listCallsAfterRefresh);
     expect(mocks.listMessagesPage).toHaveBeenCalledTimes(
@@ -1041,9 +1062,139 @@ describe('SocialMessagesPage', () => {
 
     // A newer event still refreshes.
     await act(async () => {
-      await mocks.realtimeRefresh?.(performance.now());
+      await mocks.realtimeRefresh?.(inboxWideBatch());
     });
     expect(mocks.listPage).toHaveBeenCalledTimes(listCallsAfterRefresh + 1);
+  });
+
+  describe('targeted realtime refresh', () => {
+    const other = {
+      ...conversation,
+      id: 'conversation-2',
+      latestMessageAt: '2026-07-01T08:00:00.000Z',
+      participantName: 'Jordan',
+      unreadCount: 2,
+    };
+
+    beforeEach(() => {
+      mocks.listPage.mockResolvedValue({
+        hasNext: false,
+        hasPrevious: false,
+        items: [{ ...conversation, unreadCount: 0 }, other],
+        page: 1,
+        pageSize: 50,
+        total: 2,
+        totalPages: 1,
+      });
+    });
+
+    async function renderSettledInbox() {
+      render(<SocialMessagesPage />);
+      expect(
+        await screen.findByText('Here is a drafted answer.'),
+      ).toBeInTheDocument();
+      expect(await screen.findByText('Jordan')).toBeInTheDocument();
+      vi.clearAllMocks();
+    }
+
+    it('refetches only the row of another conversation that was updated', async () => {
+      mocks.getConversation.mockResolvedValue({
+        ...other,
+        participantName: 'Jordan Lee',
+        unreadCount: 0,
+      });
+      await renderSettledInbox();
+
+      await act(async () => {
+        await mocks.realtimeRefresh?.(
+          conversationBatch('conversation-2', 'conversation-updated'),
+        );
+      });
+
+      expect(await screen.findByText('Jordan Lee')).toBeInTheDocument();
+      expect(mocks.getConversation).toHaveBeenCalledTimes(1);
+      expect(mocks.getConversation).toHaveBeenCalledWith('conversation-2');
+      expect(mocks.listPage).not.toHaveBeenCalled();
+      expect(mocks.listMessagesPage).not.toHaveBeenCalled();
+      expect(mocks.refreshInboxIndicators).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads the list when an updated row moved', async () => {
+      mocks.getConversation.mockResolvedValue({
+        ...other,
+        latestMessageAt: '2026-07-03T08:00:00.000Z',
+      });
+      await renderSettledInbox();
+
+      await act(async () => {
+        await mocks.realtimeRefresh?.(
+          conversationBatch('conversation-2', 'conversation-updated'),
+        );
+      });
+
+      expect(mocks.getConversation).toHaveBeenCalledTimes(1);
+      expect(mocks.listPage).toHaveBeenCalledTimes(1);
+      expect(mocks.listMessagesPage).not.toHaveBeenCalled();
+    });
+
+    it('reloads the list, not the open thread, for a new message elsewhere', async () => {
+      await renderSettledInbox();
+
+      await act(async () => {
+        await mocks.realtimeRefresh?.(
+          conversationBatch('conversation-2', 'message-created'),
+        );
+      });
+
+      expect(mocks.listPage).toHaveBeenCalledTimes(1);
+      expect(mocks.getConversation).not.toHaveBeenCalled();
+      expect(mocks.listMessagesPage).not.toHaveBeenCalled();
+      expect(mocks.refreshInboxIndicators).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes only the open thread for an edited message, without the unread badge', async () => {
+      mocks.getConversation.mockResolvedValue({
+        ...conversation,
+        unreadCount: 0,
+      });
+      await renderSettledInbox();
+
+      await act(async () => {
+        await mocks.realtimeRefresh?.(
+          conversationBatch('conversation-1', 'message-updated'),
+        );
+      });
+
+      expect(mocks.getConversation).toHaveBeenCalledWith('conversation-1');
+      expect(mocks.listMessagesPage).toHaveBeenCalledTimes(1);
+      expect(mocks.listPage).not.toHaveBeenCalled();
+      expect(mocks.refreshInboxIndicators).not.toHaveBeenCalled();
+    });
+
+    it('loads the list while the open conversation is still being read', async () => {
+      await renderSettledInbox();
+      let releaseConversation: (value: unknown) => void = () => undefined;
+      mocks.getConversation.mockReturnValue(
+        new Promise((resolve) => {
+          releaseConversation = resolve;
+        }),
+      );
+
+      let refreshed: Promise<void> | undefined;
+      act(() => {
+        refreshed = mocks.realtimeRefresh?.(inboxWideBatch());
+      });
+      await waitFor(() => expect(mocks.listPage).toHaveBeenCalledTimes(1));
+      expect(mocks.getConversation).toHaveBeenCalledTimes(1);
+      // The transcript waits for the conversation that bounds its cursor.
+      expect(mocks.listMessagesPage).not.toHaveBeenCalled();
+
+      await act(async () => {
+        releaseConversation({ ...conversation, unreadCount: 0 });
+        await refreshed;
+      });
+      expect(mocks.listMessagesPage).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('does not send a read receipt for an already read conversation', async () => {

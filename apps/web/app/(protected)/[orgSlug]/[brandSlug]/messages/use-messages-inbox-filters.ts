@@ -32,6 +32,7 @@ function createInitialFiltersState({
 >): MessagesInboxFiltersState {
   const view = resolveInboxViewStatus(initialInboxView);
   return {
+    appliedSearch: '',
     automationState: 'all',
     brandFilterOverride: null,
     brandFilterRouteKey: brandSlug,
@@ -80,6 +81,18 @@ function messagesInboxFiltersReducer(
   action: MessagesInboxFiltersAction,
 ): MessagesInboxFiltersState {
   switch (action.type) {
+    // A new search starts from its first page. The page resets only once the
+    // typing settles, so a keystroke on page 2 does not fetch page 1 of the
+    // old search first.
+    case 'apply-search':
+      if (state.appliedSearch === action.search) {
+        return state;
+      }
+      return {
+        ...state,
+        appliedSearch: action.search,
+        conversationPage: 1,
+      };
     // Every filter back to its default; the search text is kept.
     case 'clear-filters': {
       const view = resolveInboxViewStatus('inbox');
@@ -151,7 +164,6 @@ function messagesInboxFiltersReducer(
     case 'set-search':
       return {
         ...state,
-        conversationPage: 1,
         search: action.search,
       };
     case 'set-conversation-page':
@@ -217,11 +229,15 @@ export function useMessagesInboxFilters({
     Boolean(routeBrandId) ||
     state.brandFilterOverride !== null ||
     isBrandScopeResolved;
-  const appliedSearch = useDebounce(
+  const settledSearch = useDebounce(
     state.search.trim(),
     MESSAGES_SEARCH_DEBOUNCE_MS,
   );
+  if (state.appliedSearch !== settledSearch) {
+    dispatch({ search: settledSearch, type: 'apply-search' });
+  }
   const {
+    appliedSearch,
     automationState,
     conversationPage,
     conversationType,

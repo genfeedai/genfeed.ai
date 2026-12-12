@@ -10,6 +10,8 @@ import type {
 } from '@/props/messages/messages-conversation-sidebar.props';
 
 export type MessagesInboxFiltersState = {
+  /** The settled search text the inbox list is queried with. */
+  appliedSearch: string;
   automationState: SocialAutomationState | 'all';
   brandFilterOverride: string | null;
   brandFilterRouteKey: string | undefined;
@@ -24,6 +26,7 @@ export type MessagesInboxFiltersState = {
 };
 
 export type MessagesInboxFiltersAction =
+  | { type: 'apply-search'; search: string }
   | { type: 'clear-filters' }
   | {
       type: 'set-automation-state';

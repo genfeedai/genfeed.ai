@@ -26,3 +26,11 @@ export interface MessagesAcknowledgeableCursor {
   readonly conversationId: string;
   readonly inboundSequence: number;
 }
+
+/** Which parts of the inbox a refresh refetches. */
+export interface MessagesInboxRefreshParts {
+  /** The conversation list page. */
+  readonly isList: boolean;
+  /** The open conversation and its transcript. */
+  readonly isThread: boolean;
+}

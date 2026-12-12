@@ -5,7 +5,10 @@ import type {
 import { useSocketManager } from '@hooks/utils/use-socket-manager/use-socket-manager';
 import { WebSocketPaths } from '@utils/network/websocket.util';
 import { useCallback, useEffect, useRef } from 'react';
-import type { UseMessagesRealtimeParams } from '@/features/messages/props/messages-realtime.props';
+import type {
+  MessagesRealtimeBatch,
+  UseMessagesRealtimeParams,
+} from '@/features/messages/props/messages-realtime.props';
 import { captureMessagesSurfaceEvent } from './messages-surface-telemetry';
 
 type MessagesConnectionState =
@@ -14,10 +17,31 @@ type MessagesConnectionState =
   | 'offline'
   | 'reconnecting';
 
+type MessagesRealtimeEvent =
+  | SocialInboxRealtimeEvent
+  | SocialInboxSyncRealtimeEvent;
+
 function isSyncResultEvent(
-  event: SocialInboxRealtimeEvent | SocialInboxSyncRealtimeEvent | undefined,
+  event: MessagesRealtimeEvent | undefined,
 ): event is SocialInboxSyncRealtimeEvent {
   return event?.kind === 'sync-completed' || event?.kind === 'sync-failed';
+}
+
+function isConversationEvent(
+  event: MessagesRealtimeEvent | undefined,
+): event is SocialInboxRealtimeEvent {
+  return (
+    event !== undefined &&
+    'conversationId' in event &&
+    typeof event.conversationId === 'string' &&
+    (event.kind === 'conversation-updated' ||
+      event.kind === 'message-created' ||
+      event.kind === 'message-updated')
+  );
+}
+
+function emptyBatch(): MessagesRealtimeBatch {
+  return { events: [], isInboxWide: false, receivedAt: 0 };
 }
 
 export function useMessagesRealtime({
@@ -28,7 +52,8 @@ export function useMessagesRealtime({
   const { connectionState, isReady, subscribe } = useSocketManager();
   const previousConnectionState = useRef<MessagesConnectionState | null>(null);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastEventAt = useRef(0);
+  // The events received since the last refresh, answered together.
+  const pendingBatch = useRef<MessagesRealtimeBatch>(emptyBatch());
   // Latest values, read by the long-lived subscription below so that a
   // connection-state change does not resubscribe and drop a pending refresh.
   const latestRefresh = useRef(onRefresh);
@@ -38,13 +63,13 @@ export function useMessagesRealtime({
   const latestConnectionState = useRef(connectionState);
   latestConnectionState.current = connectionState;
 
-  const refresh = useCallback((eventReceivedAt: number) => {
+  const refresh = useCallback((batch: MessagesRealtimeBatch) => {
     captureMessagesSurfaceEvent({
       action: 'realtime-refresh',
       connectionState: latestConnectionState.current,
       outcome: 'started',
     });
-    Promise.resolve(latestRefresh.current(eventReceivedAt)).catch(() => {
+    Promise.resolve(latestRefresh.current(batch)).catch(() => {
       captureMessagesSurfaceEvent({
         action: 'realtime-refresh',
         connectionState: latestConnectionState.current,
@@ -65,21 +90,36 @@ export function useMessagesRealtime({
       }
       refreshTimer.current = setTimeout(() => {
         refreshTimer.current = null;
-        refresh(lastEventAt.current);
+        const batch = pendingBatch.current;
+        pendingBatch.current = emptyBatch();
+        refresh(batch);
       }, 250);
     };
-    const unsubscribe = subscribe<
-      SocialInboxRealtimeEvent | SocialInboxSyncRealtimeEvent
-    >(WebSocketPaths.socialInbox(organizationId), (event) => {
-      lastEventAt.current = performance.now();
-      if (isSyncResultEvent(event)) {
-        latestSyncResult.current?.(event);
-      }
-      scheduleRefresh();
-    });
+    const unsubscribe = subscribe<MessagesRealtimeEvent | undefined>(
+      WebSocketPaths.socialInbox(organizationId),
+      (event) => {
+        if (isSyncResultEvent(event)) {
+          latestSyncResult.current?.(event);
+          // A failed sync changed nothing.
+          if (event.kind === 'sync-failed') {
+            return;
+          }
+        }
+        const pending = pendingBatch.current;
+        pendingBatch.current = isConversationEvent(event)
+          ? {
+              ...pending,
+              events: [...pending.events, event],
+              receivedAt: performance.now(),
+            }
+          : { ...pending, isInboxWide: true, receivedAt: performance.now() };
+        scheduleRefresh();
+      },
+    );
 
     return () => {
       unsubscribe();
+      pendingBatch.current = emptyBatch();
       if (refreshTimer.current) {
         clearTimeout(refreshTimer.current);
         refreshTimer.current = null;
@@ -97,7 +137,11 @@ export function useMessagesRealtime({
       (previous === 'offline' || previous === 'reconnecting')
     ) {
       // Events may have been missed while offline: nothing earlier covers them.
-      refresh(performance.now());
+      refresh({
+        events: [],
+        isInboxWide: true,
+        receivedAt: performance.now(),
+      });
     }
   }, [connectionState, refresh]);
 
