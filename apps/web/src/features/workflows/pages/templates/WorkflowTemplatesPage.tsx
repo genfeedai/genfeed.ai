@@ -16,6 +16,7 @@ import Container from '@ui/layout/container/Container';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Suspense, useMemo } from 'react';
 import type { DataSource } from '@/features/workflows/props/workflow-templates-page.props';
@@ -44,6 +45,8 @@ function WorkflowTemplatesPageContent() {
   const page = useWorkflowTemplatesPage();
   const {
     state,
+    previewOnly,
+    subscriptionHref,
     dispatch,
     href,
     detailsItem,
@@ -72,6 +75,7 @@ function WorkflowTemplatesPageContent() {
     renderTemplateRow,
     detailsInstallAction,
   } = useWorkflowTemplateItems({
+    previewOnly,
     copyingFeaturedWorkflowId,
     installingCanonicalId,
     copyFeaturedWorkflow: page.copyFeaturedWorkflow,
@@ -231,9 +235,37 @@ function WorkflowTemplatesPageContent() {
     !hasLoadFailure &&
     catalogItems.length === 0;
 
+  const selection =
+    previewOnly && templateId
+      ? catalogItems.find(
+          (item) =>
+            item.id === `template-${templateId}` ||
+            item.systemEntry?.canonicalId === templateId,
+        )
+      : undefined;
   return (
     <Container {...catalogChrome}>
-      {!isBootstrapping && actionError ? (
+      {previewOnly ? (
+        <div className="mb-4 flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <p role="status" className="text-sm sm:min-w-56 sm:flex-1">
+            {translate('subscriptionRequired')}
+          </p>
+          {selection ? (
+            <Button
+              variant={ButtonVariant.SECONDARY}
+              size={ButtonSize.SM}
+              onClick={() => setDetailsItem(selection)}
+            >
+              {translate('actions.preview', { name: selection.title })}
+            </Button>
+          ) : null}
+          <Button size={ButtonSize.SM} asChild withWrapper={false}>
+            <Link href={subscriptionHref}>
+              {translate('actions.manageSubscription')}
+            </Link>
+          </Button>
+        </div>
+      ) : !isBootstrapping && actionError && !actionError.subscriptionScope ? (
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <p className="text-sm text-destructive" role="alert">
             {actionError.detail ?? translate(`errors.${actionError.key}`)}
@@ -360,7 +392,11 @@ function WorkflowTemplatesPageContent() {
         }
         changeSummary={detailsItem?.changeSummary}
         description={detailsItem?.description ?? ''}
-        href={detailsItem?.href}
+        href={
+          !previewOnly || detailsItem?.systemEntry?.installedWorkflowId
+            ? detailsItem?.href
+            : undefined
+        }
         isInstalling={
           detailsItem?.featuredWorkflowId
             ? detailsItem.featuredWorkflowId === copyingFeaturedWorkflowId
@@ -372,6 +408,7 @@ function WorkflowTemplatesPageContent() {
         preview={
           detailsItem
             ? {
+                previewId: detailsItem.id,
                 edges: detailsItem.edges,
                 exampleOutput: detailsItem.exampleOutput,
                 name: detailsItem.title,

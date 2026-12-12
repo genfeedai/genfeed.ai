@@ -55,6 +55,8 @@
   },
   "templates": {
     "actions": {
+      "manageSubscription": "Gestionar suscripción",
+      "preview": "Vista previa de {name}",
       "copying": "Copiando…",
       "install": "Instalar",
       "installing": "Instalando…",
@@ -107,7 +109,10 @@
       "loadFeatured": "No se pudieron cargar los flujos de trabajo destacados.",
       "loadTemplates": "No se pudieron cargar las plantillas de inicio."
     },
+    "subscriptionRequired": "Puedes ver las plantillas aquí. Para instalar una, cambia a un espacio con un plan de pago o gestiona esta suscripción.",
     "exampleOutput": {
+      "illustration": "Ejemplo ilustrativo",
+      "previewAlt": "Vista previa de {name}",
       "imageAlt": "Ejemplo de resultado de {name}",
       "videoLabel": "Vídeo de ejemplo de resultado de {name}"
     },

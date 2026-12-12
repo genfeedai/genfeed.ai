@@ -1,5 +1,6 @@
 import { settle } from '@e2e/utils/interaction-helpers';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import type { Page } from '@playwright/test';
 import {
   mockActiveSubscription,
   mockBrandsData,
@@ -42,6 +43,112 @@ test.describe('Workflows builder & canvas interactions', () => {
     await mockWorkflowTemplates(authenticatedPage, testWorkflowTemplates);
     await mockNodeTypes(authenticatedPage, testNodeTypes);
     await mockBrandsData(authenticatedPage, 3);
+  });
+
+  async function mockCameraTemplate(page: Page) {
+    await page.route('**/v1/workflows/templates**', (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              id: 'fashion-camera-loop',
+              name: 'Fashion Camera Loop',
+              category: 'generation',
+              description:
+                'Nine camera angles and a seamless return to the opening shot.',
+              edges: [],
+              nodes: [{ id: 'reference', type: 'workflowInput' }],
+              featuredRank: 1,
+            },
+          ],
+        },
+      }),
+    );
+    await page.route('**/v1/workflows/featured**', (route) =>
+      route.fulfill({ json: { data: [] } }),
+    );
+  }
+
+  test('opens the camera preview without installing a workflow', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockCameraTemplate(page);
+    const writes: string[] = [];
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && req.url().endsWith('/workflows'))
+        writes.push(req.url());
+    });
+    await page.goto(brandPath(APP_ROUTES.AUTOMATION.WORKFLOWS_TEMPLATES), {
+      waitUntil: 'domcontentloaded',
+    });
+    const preview = page
+      .getByRole('button', { name: 'Preview Fashion Camera Loop', exact: true })
+      .first();
+    await expect(preview).toBeVisible({ timeout: 30000 });
+    await expect(preview.locator('img')).toHaveAttribute(
+      'src',
+      /fashion-camera-loop.webp/,
+    );
+    const featured = page.getByTestId('workflow-template-card').first();
+    await expect(featured.locator('video')).toHaveAttribute(
+      'src',
+      '/workflow-previews/fashion-camera-loop.mp4',
+    );
+    await expect
+      .poll(() =>
+        featured.locator('video').evaluate((video) => video.readyState),
+      )
+      .toBeGreaterThan(1);
+    await preview.click();
+    const details = page.getByTestId('workflow-template-details-panel');
+    await expect(details.locator('video')).toBeVisible();
+    await expect(details.getByText('Illustrative example')).toBeVisible();
+    await details.locator('video').scrollIntoViewIfNeeded();
+    await expect
+      .poll(() =>
+        details.locator('video').evaluate((video) => video.currentTime),
+      )
+      .toBeGreaterThan(0);
+    await expect(
+      page.getByText('Open workflow editor', { exact: true }),
+    ).toHaveCount(0);
+    expect(writes).toEqual([]);
+  });
+
+  test('explains plan access after a camera preview handoff is denied', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockCameraTemplate(page);
+    await page.route('**/v1/workflows', (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({
+            status: 403,
+            json: {
+              errors: [
+                {
+                  status: '403',
+                  code: 'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED',
+                  title: 'Active subscription required',
+                  detail: 'Automation requires an active paid subscription.',
+                },
+              ],
+            },
+          })
+        : route.fallback(),
+    );
+    await page.goto(
+      `${brandPath(APP_ROUTES.AUTOMATION.WORKFLOWS_TEMPLATES)}?template=fashion-camera-loop`,
+      { waitUntil: 'domcontentloaded' },
+    );
+    await expect(
+      page.getByRole('link', { name: 'Manage subscription' }),
+    ).toHaveAttribute('href', '/test-org/~/settings/subscription');
+    await expect(page.getByRole('button', { name: /try again/i })).toHaveCount(
+      0,
+    );
+    await expect(page.getByText('Use template', { exact: true })).toHaveCount(
+      0,
+    );
   });
 
   test('library lists workflows and supports searching', async ({

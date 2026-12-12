@@ -77,6 +77,7 @@ export function WorkflowTemplateDetailsPanel({
         ) : null}
         {preview ? (
           <WorkflowTemplateCardPreview
+            previewId={preview.previewId}
             name={preview.name}
             exampleOutput={preview.exampleOutput}
             nodes={preview.nodes}

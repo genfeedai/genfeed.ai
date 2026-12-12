@@ -55,6 +55,8 @@
   },
   "templates": {
     "actions": {
+      "manageSubscription": "Abo verwalten",
+      "preview": "{name} ansehen",
       "copying": "Wird kopiert…",
       "install": "Installieren",
       "installing": "Wird installiert…",
@@ -107,7 +109,10 @@
       "loadFeatured": "Hervorgehobene Workflows konnten nicht geladen werden.",
       "loadTemplates": "Startvorlagen konnten nicht geladen werden."
     },
+    "subscriptionRequired": "Hier kannst du Vorlagen ansehen. Wechsle zur Installation in einen Arbeitsbereich mit kostenpflichtigem Tarif oder verwalte dieses Abo.",
     "exampleOutput": {
+      "illustration": "Beispielansicht",
+      "previewAlt": "Vorschau von {name}",
       "imageAlt": "Beispielausgabe von {name}",
       "videoLabel": "Beispielausgabe-Video von {name}"
     },

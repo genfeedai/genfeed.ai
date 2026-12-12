@@ -5,6 +5,8 @@ import { ListRow } from '@ui/lists/list-row/ListRow';
 import { Checkbox } from '@ui/primitives/checkbox';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { templateIllustration } from '../templates/workflow-template-preview';
+import WorkflowCardPreview from './WorkflowCardPreview';
 import WorkflowFactLine from './WorkflowFactLine';
 import WorkflowOpenAction from './WorkflowOpenAction';
 import WorkflowScheduleSwitch from './WorkflowScheduleSwitch';
@@ -31,6 +33,11 @@ export default function WorkflowLibraryRow({
 }: WorkflowLibraryItemProps) {
   const translate = useTranslations('common.automation.workflows.library');
 
+  const source = workflow.metadata?.sourceTemplateId;
+  const cover =
+    typeof source === 'string'
+      ? templateIllustration(`template-${source}`)
+      : undefined;
   return (
     <ListRow
       className="relative hover:bg-hover"
@@ -56,6 +63,19 @@ export default function WorkflowLibraryRow({
               />
             </div>
           ) : null}
+          <div className="hidden w-20 shrink-0 self-center sm:block">
+            <WorkflowCardPreview
+              name={workflow.label}
+              thumbnail={
+                workflow.thumbnail ||
+                cover?.posterUrl ||
+                cover?.url ||
+                '/app-catalog/automation.webp'
+              }
+              nodes={workflow.nodes}
+              edges={workflow.edges}
+            />
+          </div>
         </>
       }
       meta={

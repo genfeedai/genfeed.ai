@@ -1,6 +1,9 @@
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  resolveOrganizationModuleAccess,
+} from '@genfeedai/contracts/constants';
 import {
   cameraSource,
   cameraWorkflow,
@@ -8,10 +11,15 @@ import {
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import {
+  getJsonApiErrorMember,
+  getJsonApiErrorMessage,
+} from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type {
+  ActionErrorKey,
   BootstrapAttempt,
   DataSource,
 } from '@/features/workflows/props/workflow-templates-page.props';
@@ -34,15 +42,36 @@ import {
 } from './workflow-template-state';
 import type { CatalogItem } from './workflow-template-types';
 
+function templateActionError(
+  error: unknown,
+  key: ActionErrorKey,
+  scope: string,
+) {
+  const member = getJsonApiErrorMember(error);
+  if (
+    member?.code === 'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED' ||
+    (member?.status === 403 && member.title === 'Active subscription required')
+  ) {
+    return { key, subscriptionScope: scope };
+  }
+  return { key, detail: getJsonApiErrorMessage(error, '') || undefined };
+}
+
 export function useWorkflowTemplatesPage() {
-  const { href, orgSlug, brandSlug } = useOrgUrl();
+  const { href, orgHref, orgSlug, brandSlug } = useOrgUrl();
   const { isLoaded, userId } = useAuthIdentity();
   const {
     isRouteConfirmed,
     confirmedOrganizationId: orgId,
     confirmedOrganizationSlug,
   } = useRoutedOrganization();
-  const { organizationId, brands, isBrandScopeResolved } = useBrand();
+  const {
+    organizationId,
+    brands,
+    isBrandScopeResolved,
+    settings,
+    settingsLoading,
+  } = useBrand();
   const routeBrand = brands.find((brand) => brand.slug === brandSlug);
   const isBrandRoute = Boolean(brandSlug && brandSlug !== '~');
   const routeBrandId = isBrandRoute ? routeBrand?.id : undefined;
@@ -65,6 +94,16 @@ export function useWorkflowTemplatesPage() {
   ]);
   const [state, dispatch] = useReducer(pageReducer, initialState);
   const { sourceStatus, systemCatalog } = state;
+  const requiresPlan =
+    resolveOrganizationModuleAccess({
+      moduleId: 'automation',
+      operation: 'write',
+      isSettingsLoaded: !!settings && !settingsLoading,
+      hasOrganizationBilling: settings?.hasOrganizationBilling === true,
+      hasPaidSubscription: settings?.hasPaidModuleSubscription ?? null,
+    }).reason === 'subscription-required';
+  const previewOnly =
+    requiresPlan || state.actionError?.subscriptionScope === scopeKey;
 
   const mountedRef = useRef(true);
   const getService = useAuthedService(createWorkflowApiService);
@@ -217,6 +256,8 @@ export function useWorkflowTemplatesPage() {
 
     if (
       !isScopeReady ||
+      settingsLoading ||
+      requiresPlan ||
       !isSystemCatalogReady ||
       (selectedCamera && cameraStatus === 'loading') ||
       catalogScopeRef.current !== scopeKey
@@ -307,10 +348,7 @@ export function useWorkflowTemplatesPage() {
         if (isCurrentAttempt()) {
           dispatch({
             type: 'BOOTSTRAP_ERROR',
-            error: {
-              detail: err instanceof Error ? err.message : undefined,
-              key: 'bootstrap',
-            },
+            error: templateActionError(err, 'bootstrap', scopeKey),
           });
         }
       }
@@ -331,6 +369,8 @@ export function useWorkflowTemplatesPage() {
     cameraTemplate,
     cameraStatus,
     getService,
+    requiresPlan,
+    settingsLoading,
     isSystemCatalogReady,
     isScopeReady,
     scopeKey,
@@ -387,14 +427,11 @@ export function useWorkflowTemplatesPage() {
         });
         dispatch({
           type: 'INSTALL_ERROR',
-          error: {
-            detail: err instanceof Error ? err.message : undefined,
-            key: 'install',
-          },
+          error: templateActionError(err, 'install', scopeKey),
         });
       }
     },
-    [getService, href, replace],
+    [getService, href, replace, scopeKey],
   );
 
   /**
@@ -416,14 +453,11 @@ export function useWorkflowTemplatesPage() {
         });
         dispatch({
           type: 'COPY_FEATURED_ERROR',
-          error: {
-            detail: err instanceof Error ? err.message : undefined,
-            key: 'copyFeatured',
-          },
+          error: templateActionError(err, 'copyFeatured', scopeKey),
         });
       }
     },
-    [getService, href, replace],
+    [getService, href, replace, scopeKey],
   );
 
   function retryBootstrap() {
@@ -442,6 +476,8 @@ export function useWorkflowTemplatesPage() {
 
   return {
     state,
+    previewOnly,
+    subscriptionHref: orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION),
     dispatch,
     href,
     detailsItem,
