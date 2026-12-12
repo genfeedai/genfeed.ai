@@ -252,6 +252,46 @@ export const MCP_CONTENT_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
+      "Save a Library image as a character (a reference) of the brand, so it shows under References and @handle mentions use it in generation. The image is the character's primary reference: a character sheet or a clear photo of the person, already in the brand's Library (upload it first with upload_media). Costs no credits. The image must be a completed image of this brand. The handle is 2 to 32 lowercase letters, digits, hyphens or underscores and must be unique among the brand's characters. Afterwards read back with get_assets type character.",
+    mcpDescription:
+      'Save a completed Library image of the brand as a character (reference) with a handle and label. Free. Read back with get_assets type character.',
+    name: 'save_character',
+    requiredRole: 'user',
+    parameters: {
+      type: 'object',
+      required: ['assetId', 'handle', 'label'],
+      properties: {
+        assetId: {
+          type: 'string',
+          minLength: 1,
+          description:
+            'Library image (ingredient) id from get_assets or upload_media: the character sheet or photo',
+        },
+        brandId: {
+          type: 'string',
+          description:
+            'Brand that owns the character and the image. Required when the organization has more than one brand.',
+        },
+        handle: {
+          type: 'string',
+          minLength: 2,
+          maxLength: 32,
+          pattern: '^[a-z0-9_-]{2,32}$',
+          description:
+            'Unique handle used to mention the character, for example vincent',
+        },
+        label: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 120,
+          description: 'Display name, for example Vincent',
+        },
+      },
+    },
+  },
+  {
+    creditCost: 0,
+    description:
       'Get one article by articleId, or search published articles by query (optionally filtered by category). Pass exactly one of articleId or query.',
     mcpDescription:
       'Read by articleId or search published articles by query, optionally category-filtered. Pass exactly one of articleId or query.',

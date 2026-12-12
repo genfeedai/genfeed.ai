@@ -75,6 +75,10 @@ import type {
   ArticleSearchResult,
 } from '@mcp/shared/interfaces/article.interface';
 import type {
+  SaveCharacterParams,
+  SavedCharacterResponse,
+} from '@mcp/shared/interfaces/character.interface';
+import type {
   AssetRemovalResponse,
   PostRemovalResponse,
 } from '@mcp/shared/interfaces/content-removal.interface';
@@ -390,6 +394,10 @@ export class ClientService {
 
   deleteAsset(assetId: string): Promise<AssetRemovalResponse> {
     return this.content.deleteAsset(assetId);
+  }
+
+  saveCharacter(params: SaveCharacterParams): Promise<SavedCharacterResponse> {
+    return this.content.saveCharacter(params);
   }
 
   searchArticles(params: ArticleSearchParams): Promise<ArticleSearchResult[]> {

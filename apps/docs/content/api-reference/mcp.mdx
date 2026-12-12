@@ -588,7 +588,7 @@ listed.
 | `save_post` | `post`, `article`, `article_update`, `campaign`, `track_link` |
 | `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `remove_post`, `remove_asset` |
 | `check_channel` | `capabilities`, `validate`, `readiness`, `music`, `connection_status`, `linkedin_connection` |
-| `upload_media` | `request`, `complete` |
+| `upload_media` | `request`, `complete`, `make_character` |
 | `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok and Instagram videos that beat their creator's typical post) |
 | `get_ads` | Meta, Google and TikTok accounts, campaigns, insights, top performers, research |
 | `get_knowledge`, `manage_knowledge` | read and search; capture, assign purpose, archive, retry |
@@ -736,6 +736,15 @@ JPEG, WebP or GIF you just uploaded. The result carries a permanent `publicUrl`;
 `coverImageUrl` or as `<img src>` in `save_post(action=article_update)`. This makes that one
 image world-readable. It works only for the upload you are completing, never for an asset
 already in the Library, and only on Genfeed Cloud.
+
+### Characters from Library images
+
+To add a character to a brand's References, call `upload_media` with
+`action: make_character` and `input: { assetId, handle, label, brandId }`. The asset must be
+a completed image in that brand's Library, such as a character sheet or a photo. `handle` is
+the name used to mention the character: 2 to 32 lowercase letters, digits, hyphens or
+underscores. The action is free and saves the character at once. Read it back with
+`get_assets` and `type: character`.
 
 ## Interactive content cards
 
