@@ -449,24 +449,22 @@ export class WarmupPreparationService {
         'Select the reviewed starter asset again before retrying preparation',
       );
     if (!preparation.assetId && candidate) {
-      const imported = await this.brands.importBrandKitAssets(
+      const assetId = await this.brands.importWarmupStarter(
         brandId,
         organizationId,
         actorUserId,
-        { assets: [candidate] },
+        account.id,
+        candidate,
       );
-      const assetId =
-        imported.importedAssetIds[0] ??
-        imported.results.find((item) => item.assetId)?.assetId;
       if (!assetId)
         throw new BadRequestException(
-          'Starter asset import failed; retry the import from Brand Kit before repairing',
+          'Private starter import failed. Check the reviewed image and retry Repair.',
         );
       await this.update(
         account,
         actorUserId,
         { assetId },
-        'Imported reviewed starter brand asset.',
+        'Saved reviewed image as a private starter.',
       );
     }
     const execution = await this.workflows.enqueueWorkflow(

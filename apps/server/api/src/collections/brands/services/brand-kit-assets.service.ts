@@ -10,6 +10,7 @@ import {
   PRISMA_ASSET_CATEGORY_BY_ROLE,
 } from '@api/collections/brands/constants/brand-kit-assets.constant';
 import type { BrandKitSlotImageWrite } from '@api/collections/brands/interfaces/brand-kit-bundle.interface';
+import type { IBrandKitAssetCandidateValidation } from '@api/collections/brands/interfaces/brand-kit-import-candidate.interface';
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
 import {
   isUntypedImageUrl,
@@ -46,6 +47,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type {
   BrandKitAssetRole,
+  IBrandKitAssetCandidate,
   IBrandKitAssetImportCandidate,
   IBrandKitAssetImportRequest,
   IBrandKitAssetImportResponse,
@@ -525,6 +527,46 @@ export class BrandKitAssetsService {
       : url;
   }
 
+  /** Only the locked warm-up dispatch chooses this destination. A scanned
+   * role describes the source image, never permission to edit the kit. */
+  async importWarmupStarter(
+    brandId: string,
+    organizationId: string,
+    userId: string,
+    warmupAccountId: string,
+    rawCandidate: IBrandKitAssetCandidate,
+    findBrand: BrandKitAssetBrandFinder,
+  ): Promise<string | undefined> {
+    const brand = await findBrand(scopedWhere(organizationId, { id: brandId }));
+    if (!brand) throw new NotFoundException('Brand', brandId);
+
+    const candidate = await this.resolveCandidateMimeType(rawCandidate);
+    const validation = validateBrandKitAssetCandidate(candidate);
+    if (validation.diagnostics.length) return undefined;
+
+    const starter = {
+      category: AssetCategory.WARMUP_STARTER,
+      externalId: warmupAccountId,
+      origin: validation.url.href,
+      parentBrandId: brandId,
+      parentOrgId: organizationId,
+      parentType: 'BRAND',
+      userId,
+    } as const;
+    // Recover an upload that finished before preparation persisted its assetId.
+    const existing = await this.prisma.asset.findFirst({
+      where: { ...starter, isDeleted: false, cloudObjectKey: { not: null } },
+      select: { id: true },
+    });
+    if (existing) return existing.id;
+
+    const result = await this.storeImportedImage(candidate, validation, {
+      ...starter,
+      uploadPolicy: 'warmup_starter',
+    });
+    return result.assetId;
+  }
+
   async importBrandKitAssets(
     brandId: string,
     organizationId: string,
@@ -654,35 +696,62 @@ export class BrandKitAssetsService {
       return conflict;
     }
 
+    return this.storeImportedImage(candidate, validation, {
+      category,
+      kitSlot:
+        candidate.role === 'reference'
+          ? undefined
+          : BRAND_KIT_DEFAULT_SLOT_BY_ROLE[candidate.role],
+      origin: sourceUrl,
+      parentBrandId: brandId,
+      parentOrgId: organizationId,
+      parentType: 'BRAND',
+      referenceCategory,
+      uploadPolicy: 'brand_kit_import',
+      userId,
+    });
+  }
+
+  private async storeImportedImage(
+    candidate: IBrandKitAssetImportCandidate,
+    validation: IBrandKitAssetCandidateValidation,
+    destination: Pick<
+      Prisma.AssetUncheckedCreateInput,
+      | 'category'
+      | 'externalId'
+      | 'kitSlot'
+      | 'referenceCategory'
+      | 'uploadPolicy'
+    > & {
+      parentBrandId: string;
+      parentOrgId: string;
+      parentType: 'BRAND';
+      origin: string;
+      userId: string;
+    },
+  ): Promise<IBrandKitAssetImportResult> {
+    const { candidateId } = candidate;
+    const starter = destination.category === AssetCategory.WARMUP_STARTER;
+    const folder = starter
+      ? ASSET_UPLOAD_TYPE_BY_ROLE.reference
+      : ASSET_UPLOAD_TYPE_BY_ROLE[candidate.role];
     const asset = await this.prisma.asset.create({
       data: {
-        category,
-        // A scanned logo or banner lands in the default slot: the primary
-        // logo or the master banner. Variants are the owner's call.
-        ...(candidate.role === 'reference'
-          ? {}
-          : { kitSlot: BRAND_KIT_DEFAULT_SLOT_BY_ROLE[candidate.role] }),
+        ...destination,
         displayName: candidate.label,
         mimeType: validation.mimeType,
-        origin: sourceUrl,
         originalFileName: readStoredFileName(validation.url, validation.isSvg),
-        parentBrandId: brandId,
-        parentOrgId: organizationId,
-        parentType: 'BRAND' as Prisma.AssetCreateInput['parentType'],
-        referenceCategory,
         residency: 'cloud',
-        uploadPolicy: 'brand_kit_import',
-        userId,
-      } satisfies Prisma.AssetUncheckedCreateInput,
+      },
     });
 
     try {
       const uploadMeta = await this.filesClientService.uploadToS3(
         asset.id,
-        ASSET_UPLOAD_TYPE_BY_ROLE[candidate.role],
+        folder,
         {
           type: FileInputType.URL,
-          url: this.resolveFetchUrl(sourceUrl),
+          url: this.resolveFetchUrl(destination.origin),
         },
       );
 
@@ -702,25 +771,26 @@ export class BrandKitAssetsService {
         };
       }
 
-      const publicUrl =
-        typeof uploadMeta.publicUrl === 'string'
+      const publicUrl = starter
+        ? undefined
+        : typeof uploadMeta.publicUrl === 'string'
           ? uploadMeta.publicUrl
           : this.buildImportedAssetUrl(asset.id, candidate.role);
 
       await this.prisma.asset.update({
         where: { id: asset.id },
         data: {
-          cloudObjectKey: `${ASSET_UPLOAD_TYPE_BY_ROLE[candidate.role]}/${asset.id}`,
+          cloudObjectKey: `${folder}/${asset.id}`,
           mimeType: storedMimeType ?? validation.mimeType,
           sizeBytes:
             typeof uploadMeta.size === 'number' ? uploadMeta.size : undefined,
         },
       });
 
-      if (candidate.replaceExisting) {
+      if (!starter && candidate.replaceExisting) {
         await this.softDeleteReplacedBrandAssets(
-          brandId,
-          organizationId,
+          destination.parentBrandId,
+          destination.parentOrgId,
           candidate.role,
           asset.id,
         );
@@ -730,7 +800,9 @@ export class BrandKitAssetsService {
         assetId: asset.id,
         candidateId,
         diagnostics: [],
-        referenceCategory,
+        referenceCategory: toReferenceImageCategory(
+          destination.referenceCategory,
+        ),
         role: candidate.role,
         status: 'imported',
         url: publicUrl,

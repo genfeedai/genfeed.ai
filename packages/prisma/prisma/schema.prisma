@@ -274,6 +274,7 @@ enum AssetCategory {
   BANNER
   REFERENCE
   FONT
+  WARMUP_STARTER
 }
 
 enum ReferenceImageCategory {

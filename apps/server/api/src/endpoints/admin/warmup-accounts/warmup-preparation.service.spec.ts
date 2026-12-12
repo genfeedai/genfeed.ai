@@ -63,7 +63,16 @@ function fixture(preparation: IWarmupPreparation = {}) {
       status: 'accepted',
       appliedFields: ['description'],
     }),
-    importBrandKitAssets: vi.fn(),
+    importBrandKitAssets: vi.fn().mockResolvedValue({
+      importedAssetIds: [],
+      results: [
+        {
+          status: 'skipped',
+          diagnostics: [{ code: 'brand_kit_asset_existing_preserved' }],
+        },
+      ],
+    }),
+    importWarmupStarter: vi.fn().mockResolvedValue('starter-1'),
   };
   const workflows = {
     enqueueWorkflow: vi.fn().mockResolvedValue({ executionId: 'run-1' }),
@@ -187,6 +196,49 @@ describe('warm-up preparation orchestration', () => {
       service.prepare('warmup-1', 'operator-1', { action: 'starter-content' }),
     ).rejects.toThrow('Review brand context');
     expect(workflows.enqueueWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('repairs a stalled starter beside an occupied master banner using the reviewed candidate', async () => {
+    const candidate = {
+      candidateId: 'banner:2',
+      role: 'banner',
+      sourceType: 'website',
+      url: 'https://example.com/card.png',
+      width: 1200,
+      height: 630,
+    } as const;
+    const { service, brands, tx, workflows } = fixture({
+      grant,
+      contextReviewedAt: '2026-09-08',
+      context: {
+        assetCandidates: [candidate],
+      } as IWarmupPreparation['context'],
+      generation: {
+        key: 'warmup:warmup-1:starter-article',
+        status: 'running',
+        assetCandidateId: candidate.candidateId,
+        startedAt: new Date(Date.now() - 180000).toISOString(),
+      },
+    });
+    await service.prepare('warmup-1', 'operator-1', { action: 'repair' });
+
+    expect(brands.importWarmupStarter).toHaveBeenCalledWith(
+      'brand-1',
+      'org-1',
+      'operator-1',
+      'warmup-1',
+      candidate,
+    );
+    expect(
+      tx.warmupAccount.update.mock.calls[0][0].data.diagnostics.preparation
+        .assetId,
+    ).toBe('starter-1');
+    expect(workflows.enqueueWorkflow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        idempotencyKey: 'warmup:warmup-1:starter-article',
+      }),
+      expect.anything(),
+    );
   });
 
   it('queues exactly one private article with a durable key and the real operator', async () => {

@@ -84,6 +84,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type {
   IBrandKitApplyResult,
+  IBrandKitAssetCandidate,
   IBrandKitAssetImportRequest,
   IBrandKitAssetImportResponse,
   IBrandKitDraft,
@@ -782,6 +783,23 @@ export class BrandsService extends BaseService<
       brandId,
       organizationId,
       dto,
+      (criteria) => this.findOne(criteria),
+    );
+  }
+
+  async importWarmupStarter(
+    brandId: string,
+    organizationId: string,
+    userId: string,
+    warmupAccountId: string,
+    candidate: IBrandKitAssetCandidate,
+  ): Promise<string | undefined> {
+    return this.brandKitAssetsService.importWarmupStarter(
+      brandId,
+      organizationId,
+      userId,
+      warmupAccountId,
+      candidate,
       (criteria) => this.findOne(criteria),
     );
   }
