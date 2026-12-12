@@ -90,6 +90,27 @@ describe('CharacterCreateDialog', () => {
     expect(screen.getByTestId('generate-sheet')).toBeDisabled();
   });
 
+  it('labels every field with a visible label', () => {
+    const { rerender } = render(<CharacterCreateDialog {...buildProps()} />);
+    expect(
+      screen.getByText('Description', { selector: 'label' }),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Seed (optional)', { selector: 'label' }),
+    ).toBeVisible();
+
+    rerender(
+      <CharacterCreateDialog
+        {...buildProps({
+          candidate: { id: 'img-1', url: 'https://cdn.test/img-1.jpg' },
+          step: 'approve',
+        })}
+      />,
+    );
+    expect(screen.getByText('Name', { selector: 'label' })).toBeVisible();
+    expect(screen.getByText('Handle', { selector: 'label' })).toBeVisible();
+  });
+
   it('calls generateSheet when the generate button is clicked', () => {
     const generateSheet = vi.fn();
     render(

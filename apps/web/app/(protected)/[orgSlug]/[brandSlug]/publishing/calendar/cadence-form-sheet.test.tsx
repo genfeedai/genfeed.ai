@@ -36,6 +36,13 @@ function sheet(value: IPostingCadence) {
 }
 
 describe('CadenceFormSheet', () => {
+  it('pins the save and delete actions in the footer, outside the scrolling body', () => {
+    render(sheet(cadence('Short about us')));
+
+    const save = screen.getByRole('button', { name: 'saveChanges' });
+    expect(save.closest('[data-modal-scroll-region]')).toBeNull();
+  });
+
   it('keeps the brief being typed when the cadence is read again', () => {
     const { rerender } = render(sheet(cadence('Short about us')));
     const brief = screen.getByPlaceholderText('YouTube Short about the brand');

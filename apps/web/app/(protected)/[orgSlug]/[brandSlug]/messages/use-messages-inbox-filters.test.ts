@@ -1,10 +1,17 @@
 import { SocialConversationType } from '@genfeedai/contracts';
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ALL_BRANDS_FILTER } from './messages-page.helpers';
-import { useMessagesInboxFilters } from './use-messages-inbox-filters';
+import {
+  MESSAGES_SEARCH_DEBOUNCE_MS,
+  useMessagesInboxFilters,
+} from './use-messages-inbox-filters';
 
 describe('useMessagesInboxFilters', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('seeds brand filter from the route brand and builds the list query', () => {
     const { result } = renderHook(() =>
       useMessagesInboxFilters({
@@ -141,7 +148,7 @@ describe('useMessagesInboxFilters', () => {
     act(() => result.current.setCredentialId('instagram-account'));
     act(() => result.current.setPlatform('youtube'));
     expect(result.current.credentialId).toBe('');
-    expect(result.current.query.credentialId).toBeUndefined();
+    expect(result.current.query?.credentialId).toBeUndefined();
     act(() => result.current.setCredentialId('youtube-account'));
     act(() => result.current.setBrandFilter('brand-2'));
     expect(result.current.credentialId).toBe('');
@@ -150,7 +157,8 @@ describe('useMessagesInboxFilters', () => {
     expect(result.current.credentialId).toBe('');
   });
 
-  it('resets conversation page when search changes', () => {
+  it('resets conversation page once the search settles, not while typing', () => {
+    vi.useFakeTimers();
     const { result } = renderHook(() =>
       useMessagesInboxFilters({
         brandSlug: 'demo',
@@ -160,13 +168,125 @@ describe('useMessagesInboxFilters', () => {
 
     act(() => {
       result.current.stepConversationPage(2);
+    });
+    const pageThreeQuery = result.current.query;
+    act(() => {
       result.current.setSearch('launch');
+    });
+
+    // Typing does not ask for page 1 of the old search first.
+    expect(result.current.conversationPage).toBe(3);
+    expect(result.current.query).toBe(pageThreeQuery);
+
+    act(() => {
+      vi.advanceTimersByTime(MESSAGES_SEARCH_DEBOUNCE_MS);
     });
 
     expect(result.current.conversationPage).toBe(1);
     expect(result.current.query).toMatchObject({
       brandId: 'brand-1',
       page: 1,
+      search: 'launch',
+    });
+  });
+
+  it('keeps the same query while typing and searches once typing settles', () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() =>
+      useMessagesInboxFilters({
+        brandSlug: 'demo',
+        routeBrandId: 'brand-1',
+      }),
+    );
+    const initialQuery = result.current.query;
+
+    for (const search of ['l', 'la', 'lau', 'laun', 'launch ']) {
+      act(() => {
+        result.current.setSearch(search);
+      });
+      act(() => {
+        vi.advanceTimersByTime(MESSAGES_SEARCH_DEBOUNCE_MS - 1);
+      });
+      expect(result.current.search).toBe(search);
+      expect(result.current.query).toBe(initialQuery);
+    }
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(result.current.query).toEqual({
+      brandId: 'brand-1',
+      limit: 50,
+      page: 1,
+      search: 'launch',
+      status: 'open',
+    });
+  });
+
+  it('builds no query on a brand route until the brand scope resolves', () => {
+    const initialProps: {
+      isBrandScopeResolved: boolean;
+      routeBrandId: string | undefined;
+    } = { isBrandScopeResolved: false, routeBrandId: undefined };
+    const { rerender, result } = renderHook(
+      (props: typeof initialProps) =>
+        useMessagesInboxFilters({ brandSlug: 'demo', ...props }),
+      { initialProps },
+    );
+
+    expect(result.current.query).toBeNull();
+
+    rerender({ isBrandScopeResolved: true, routeBrandId: 'brand-1' });
+    expect(result.current.query).toEqual({
+      brandId: 'brand-1',
+      limit: 50,
+      page: 1,
+      status: 'open',
+    });
+  });
+
+  it('builds the org-wide query at once on the org route', () => {
+    const { result } = renderHook(() =>
+      useMessagesInboxFilters({
+        brandSlug: undefined,
+        isBrandScopeResolved: false,
+        routeBrandId: undefined,
+      }),
+    );
+
+    expect(result.current.query).toMatchObject({ allBrands: true });
+  });
+
+  it('clears every filter back to its default and keeps the search', () => {
+    const { result } = renderHook(() =>
+      useMessagesInboxFilters({
+        brandSlug: 'demo',
+        initialConversationType: SocialConversationType.DM,
+        initialInboxView: 'archived',
+        routeBrandId: 'brand-1',
+      }),
+    );
+
+    act(() => {
+      result.current.setBrandFilter('brand-2');
+      result.current.setPlatform('youtube');
+      result.current.setAutomationState('automated');
+      result.current.setCredentialId('youtube-account');
+      result.current.stepConversationPage(1);
+      result.current.setSearch('launch');
+    });
+    act(() => {
+      result.current.clearFilters();
+    });
+
+    expect(result.current).toMatchObject({
+      automationState: 'all',
+      brandFilter: 'brand-1',
+      conversationPage: 1,
+      conversationType: 'all',
+      credentialId: '',
+      inboxView: 'inbox',
+      platform: 'all',
       search: 'launch',
     });
   });

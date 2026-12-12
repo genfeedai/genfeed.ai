@@ -13,8 +13,7 @@ import {
   MAX_CHARACTER_REFERENCES,
   MAX_LIBRARY_ELEMENT_DESCRIPTION_LENGTH,
 } from '@genfeedai/contracts/constants';
-import type { CreateLibraryElementInput } from '@genfeedai/contracts/interfaces';
-import type { LibraryElement } from '@services/content/library-elements.service';
+import { ListRow, ListRowFrame } from '@ui/lists/list-row/ListRow';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
@@ -131,7 +130,7 @@ export default function ElementDialog({
       }}
       open
     >
-      <DialogContent aria-describedby={undefined} className="max-w-lg">
+      <DialogContent aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>
             {element ? translate('edit.title') : translate('create.title')}
@@ -209,57 +208,69 @@ export default function ElementDialog({
               {fileIds.map((ingredientId, index) => {
                 const position = index + 1;
                 return (
-                  <li
-                    className="flex items-center gap-3 rounded border border-border p-2"
-                    key={ingredientId}
-                  >
-                    <IngredientThumbnail
-                      alt={translate('files.imageAlt', {
-                        name: label || translate('create.title'),
-                        position,
-                      })}
-                      className="size-10 rounded object-cover outline-media"
-                      ingredient={files.get(ingredientId)}
-                      size={40}
-                    />
-                    <span className="text-sm text-muted-foreground">
-                      {position}
-                    </span>
-                    {index === 0 ? (
-                      <Badge>{translate('files.cover')}</Badge>
-                    ) : null}
-                    <div className="ml-auto flex items-center gap-1">
-                      <Button
-                        ariaLabel={translate('files.moveUp', { position })}
-                        icon={<ArrowUp className="size-4" />}
-                        isDisabled={index === 0}
-                        onClick={() => move(index, -1)}
-                        size={ButtonSize.ICON}
-                        variant={ButtonVariant.GHOST}
-                        withWrapper={false}
-                      />
-                      <Button
-                        ariaLabel={translate('files.moveDown', { position })}
-                        icon={<ArrowDown className="size-4" />}
-                        isDisabled={index === fileIds.length - 1}
-                        onClick={() => move(index, 1)}
-                        size={ButtonSize.ICON}
-                        variant={ButtonVariant.GHOST}
-                        withWrapper={false}
-                      />
-                      <Button
-                        ariaLabel={translate('files.remove', { position })}
-                        icon={<Trash2 className="size-4" />}
-                        onClick={() =>
-                          setFileIds((current) =>
-                            current.filter((id) => id !== ingredientId),
-                          )
+                  <li key={ingredientId}>
+                    <ListRowFrame data-testid={`element-reference-${position}`}>
+                      <ListRow
+                        density="compact"
+                        leading={
+                          <IngredientThumbnail
+                            alt={translate('files.imageAlt', {
+                              name: label || translate('create.title'),
+                              position,
+                            })}
+                            className="size-10 rounded object-cover outline-media"
+                            ingredient={files.get(ingredientId)}
+                            size={40}
+                          />
                         }
-                        size={ButtonSize.ICON}
-                        variant={ButtonVariant.GHOST}
-                        withWrapper={false}
+                        meta={
+                          index === 0 ? (
+                            <Badge>{translate('files.cover')}</Badge>
+                          ) : undefined
+                        }
+                        title={position}
+                        trailing={
+                          <div className="flex items-center gap-1">
+                            <Button
+                              ariaLabel={translate('files.moveUp', {
+                                position,
+                              })}
+                              icon={<ArrowUp className="size-4" />}
+                              isDisabled={index === 0}
+                              onClick={() => move(index, -1)}
+                              size={ButtonSize.ICON}
+                              variant={ButtonVariant.GHOST}
+                              withWrapper={false}
+                            />
+                            <Button
+                              ariaLabel={translate('files.moveDown', {
+                                position,
+                              })}
+                              icon={<ArrowDown className="size-4" />}
+                              isDisabled={index === fileIds.length - 1}
+                              onClick={() => move(index, 1)}
+                              size={ButtonSize.ICON}
+                              variant={ButtonVariant.GHOST}
+                              withWrapper={false}
+                            />
+                            <Button
+                              ariaLabel={translate('files.remove', {
+                                position,
+                              })}
+                              icon={<Trash2 className="size-4" />}
+                              onClick={() =>
+                                setFileIds((current) =>
+                                  current.filter((id) => id !== ingredientId),
+                                )
+                              }
+                              size={ButtonSize.ICON}
+                              variant={ButtonVariant.GHOST}
+                              withWrapper={false}
+                            />
+                          </div>
+                        }
                       />
-                    </div>
+                    </ListRowFrame>
                   </li>
                 );
               })}
