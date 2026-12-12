@@ -7,6 +7,7 @@ import { LIBRARY_ASSETS_REFRESH_EVENT } from '@genfeedai/contracts/constants';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { libraryAssetsRefreshIncludesList } from '@/features/ingredients/hooks/library-assets-refresh';
 import IngredientReviewActions from './IngredientReviewActions';
 
 vi.mock('next-intl', async () => {
@@ -62,7 +63,9 @@ describe('IngredientReviewActions', () => {
     fireEvent.click(screen.getByRole('button', { name: label }));
     await waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated));
     expect(patch).toHaveBeenCalledExactlyOnceWith(ingredient.id, { status });
-    expect(refresh).toHaveBeenCalledOnce();
+    expect(libraryAssetsRefreshIncludesList(refresh.mock.calls[0][0])).toBe(
+      false,
+    );
     window.removeEventListener(LIBRARY_ASSETS_REFRESH_EVENT, refresh);
   });
 

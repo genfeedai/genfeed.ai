@@ -307,7 +307,7 @@ function LearningStatus({
       ) : null}
       {!isReady ? (
         <p>{translate('scopeUnavailable')}</p>
-      ) : isLoading ? (
+      ) : isLoading && accounts === null ? (
         <p role="status">{translate('loading')}</p>
       ) : hasReadError ? (
         <div>

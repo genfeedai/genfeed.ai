@@ -123,7 +123,7 @@ describe('the home page in French', () => {
 });
 
 describe('the home page in German and Spanish', () => {
-  it('names the four plans as the pricing page names them', () => {
+  it('names the offers as the pricing page names them', () => {
     render(<HomePricing locale="de" />);
 
     expect(
@@ -147,7 +147,10 @@ describe('the home page in German and Spanish', () => {
 
     expect(screen.getByText('Pago por uso')).toBeInTheDocument();
     expect(screen.getByText('Hecho contigo')).toBeInTheDocument();
-    expect(screen.getByText('$49/mes')).toBeInTheDocument();
+    expect(screen.getByText('$39/mes')).toBeInTheDocument();
+    expect(
+      screen.getByText('12 meses a $39, y después $49'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Desde $10')).toBeInTheDocument();
   });
 

@@ -29,10 +29,18 @@ import {
   normalizeOperationError,
 } from '@genfeedai/services/core/operation-error';
 import { createCacheKey } from '@helpers/data/cache/cache.helper';
-import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
+import {
+  useAuthedQuery,
+  viewerKeyPart,
+} from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
-import { type QueryKey, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryKey,
+  replaceEqualDeep,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   type SetStateAction,
   useCallback,
@@ -41,7 +49,11 @@ import {
   useRef,
   useState,
 } from 'react';
-import { libraryAssetsRefreshIncludesList } from '@/features/ingredients/hooks/library-assets-refresh';
+import {
+  applyLibraryChange,
+  libraryAssetsRefreshIncludesList,
+  readLibraryAssetsRefreshDetail,
+} from '@/features/ingredients/hooks/library-assets-refresh';
 import { createWorkspaceLocalStorageCache } from '@/lib/device-stores/device-store-scope';
 
 const INGREDIENTS_CACHE_TTL_MS = 15 * 60 * 1000;
@@ -123,6 +135,7 @@ interface IngredientsListData {
   items: IIngredient[];
   listQuery: IQueryParams | null;
   nextPage: IngredientsNextPage;
+  pageCount: number;
 }
 
 /** The last-good rows kept in localStorage, shown when the API is down. */
@@ -151,6 +164,35 @@ function appendUniqueIngredients(
   const seen = new Set(current.map((ingredient) => ingredient.id));
   const additions = next.filter((ingredient) => !seen.has(ingredient.id));
   return additions.length > 0 ? [...current, ...additions] : current;
+}
+
+// Follow the new cursor chain to the same depth. Publish the entire snapshot
+// together so a failed later read cannot replace a populated grid with page one.
+async function readLibraryPages(
+  service: IngredientsService,
+  listQuery: IQueryParams,
+  depth: number,
+  signal: AbortSignal,
+): Promise<IngredientsListData> {
+  const items: IIngredient[] = [];
+  const seen = new Set<string>();
+  let nextPage: IngredientsNextPage = null;
+  let pageCount = 0;
+  do {
+    signal.throwIfAborted();
+    const page = await service.findAllPage(
+      { ...listQuery, ...(nextPage ?? {}) },
+      signal,
+    );
+    for (const item of page.items) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      items.push(item);
+    }
+    pageCount++;
+    nextPage = resolveNextPage(page);
+  } while (nextPage && pageCount < depth);
+  return { items, listQuery, nextPage, pageCount };
 }
 
 function isIgnoredLibraryFailure(
@@ -416,8 +458,10 @@ export function useIngredientsLoading({
     ],
     [brandId, listParams, organizationId, scope, type],
   );
-  const listQueryKeyRef = useRef(listQueryKey);
-  listQueryKeyRef.current = listQueryKey;
+  const { userId, orgId } = useAuthIdentity();
+  const viewerListKey = [...listQueryKey, viewerKeyPart(userId, orgId)];
+  const listQueryKeyRef = useRef(viewerListKey);
+  listQueryKeyRef.current = viewerListKey;
 
   const offlineCacheKey = useMemo(
     () =>
@@ -492,6 +536,7 @@ export function useIngredientsLoading({
 
   const listQuery = useAuthedQuery<IngredientsService, IngredientsListData>({
     enabled: shouldLoadData,
+    structuralSharing: false,
     queryFn: async (service, signal) => {
       loadSequenceRef.current += 1;
       loadMoreControllerRef.current?.abort();
@@ -504,6 +549,7 @@ export function useIngredientsLoading({
       if (isRecoveryShelf) {
         data = {
           items: await service.findAllPages(listParams, signal),
+          pageCount: 1,
           listQuery: null,
           nextPage: null,
         };
@@ -512,14 +558,22 @@ export function useIngredientsLoading({
         // to reach as the newest. Orders the API cannot keyset-page come
         // back with page-number links instead.
         const pageQuery: IQueryParams = { ...listParams, paging: 'cursor' };
-        const result = await service.findAllPage(pageQuery, signal);
-        data = {
-          items: result.items,
-          listQuery: pageQuery,
-          nextPage: resolveNextPage(result),
-        };
+        const depth =
+          queryClient.getQueryData<IngredientsListData>(viewerListKey)
+            ?.pageCount ?? 1;
+        data = await readLibraryPages(service, pageQuery, depth, signal);
       }
 
+      // Match by ID rather than array index when an insert or delete shifts
+      // the rest of the grid. Local updates already retain the untouched rows.
+      const current =
+        queryClient.getQueryData<IngredientsListData>(viewerListKey);
+      if (current) {
+        const previous = new Map(current.items.map((row) => [row.id, row]));
+        data.items = data.items.map((row) =>
+          replaceEqualDeep(previous.get(row.id), row),
+        );
+      }
       logger.info(`${url} success`, { count: data.items.length });
       scheduleOfflineCacheWrite(offlineCacheKey, data.items);
       return data;
@@ -619,7 +673,7 @@ export function useIngredientsLoading({
 
       const key = listQueryKeyRef.current;
       const hasCachedList = queryClient
-        .getQueriesData<IngredientsListData>({ queryKey: key })
+        .getQueriesData<IngredientsListData>({ queryKey: key, exact: true })
         .some(([, data]) => data !== undefined);
 
       if (!hasCachedList) {
@@ -638,7 +692,7 @@ export function useIngredientsLoading({
       }
 
       queryClient.setQueriesData<IngredientsListData>(
-        { queryKey: key },
+        { queryKey: key, exact: true },
         (current) =>
           current ? { ...current, items: apply(current.items) } : current,
       );
@@ -690,7 +744,12 @@ export function useIngredientsLoading({
   const loadMoreIngredients = useCallback(async () => {
     const nextPage = listData?.nextPage ?? null;
     const lastListQuery = listData?.listQuery ?? null;
-    if (!nextPage || !lastListQuery || loadMoreControllerRef.current) {
+    if (
+      !nextPage ||
+      !lastListQuery ||
+      loadMoreControllerRef.current ||
+      queryClient.isFetching({ queryKey: listQueryKeyRef.current, exact: true })
+    ) {
       return;
     }
 
@@ -713,11 +772,12 @@ export function useIngredientsLoading({
       }
 
       queryClient.setQueriesData<IngredientsListData>(
-        { queryKey: key },
+        { queryKey: key, exact: true },
         (current) =>
           current
             ? {
                 ...current,
+                pageCount: current.pageCount + 1,
                 items: appendUniqueIngredients(current.items, result.items),
                 nextPage: resolveNextPage(result),
               }
@@ -806,7 +866,17 @@ export function useIngredientsLoading({
   // use-effect-audit: ignore subscribes to browser events
   useEffect(() => {
     const handleLibraryAssetsRefresh = (event: Event) => {
-      if (libraryAssetsRefreshIncludesList(event)) {
+      const change = readLibraryAssetsRefreshDetail(event)?.change;
+      if (
+        change &&
+        !(
+          change.kind === 'tagDeleted' &&
+          Array.isArray(query.tags) &&
+          query.tags.includes(change.tagId)
+        )
+      ) {
+        setIngredients((rows) => applyLibraryChange(rows, change, query));
+      } else if (change || libraryAssetsRefreshIncludesList(event)) {
         void findAllIngredientsByCategory(true);
       }
     };
@@ -822,7 +892,7 @@ export function useIngredientsLoading({
         handleLibraryAssetsRefresh,
       );
     };
-  }, [findAllIngredientsByCategory]);
+  }, [findAllIngredientsByCategory, query, setIngredients]);
 
   // Sync folder param from URL
   const folderParam = parsedSearchParams.get('folder') || undefined;

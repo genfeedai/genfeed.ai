@@ -40,5 +40,7 @@ export const QUICK_ACTION_MENU_TRIGGER_SIZE_CLASSES = {
  * hit-area expansion so touch targets reach 40px without overlapping adjacent
  * controls horizontally.
  */
-export const QUICK_ACTION_COMPACT_TRIGGER_CLASS =
-  "relative size-7 p-0 after:absolute after:-inset-y-1.5 after:-inset-x-0.5 after:content-['']";
+export const QUICK_ACTION_COMPACT_TRIGGER_CLASS = cn(
+  'relative size-7 p-0 text-white hover:bg-white/20 hover:text-white focus-visible:bg-white/20 focus-visible:text-white data-[state=open]:bg-white/20 data-[state=open]:text-white' /* design-system-allow-content-color -- media overlay */,
+  "after:absolute after:-inset-y-1.5 after:-inset-x-0.5 after:content-['']",
+);

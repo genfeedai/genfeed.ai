@@ -21,6 +21,33 @@ vi.mock('next-intl', async () => {
 
 import IssuesList from './issues-list';
 
+vi.mock('@/features/tasks/components/task-detail/task-detail-modal', () => ({
+  default: ({
+    neighbourIds,
+    onClose,
+    onOpenTask,
+    taskId,
+  }: {
+    neighbourIds: { next: string | null; previous: string | null };
+    onClose: () => void;
+    onOpenTask: (taskId: string) => void;
+    taskId: string;
+  }) => (
+    <div data-testid="task-detail-modal">
+      <span>{taskId}</span>
+      <span data-testid="neighbours">
+        {String(neighbourIds.previous)}|{String(neighbourIds.next)}
+      </span>
+      <button onClick={onClose} type="button">
+        close modal
+      </button>
+      <button onClick={() => onOpenTask('other-task')} type="button">
+        open other
+      </button>
+    </div>
+  ),
+}));
+
 const mocks = vi.hoisted(() => ({
   logError: vi.fn(),
   findOne: vi.fn(),
@@ -218,7 +245,8 @@ it('keeps failed tasks visible in the shared table and opens their details', asy
   const title = await screen.findByRole('link', {
     name: 'Recover the failed publish',
   });
-  expect(title).toHaveAttribute('href', '/acme/moonrise/workspace/tasks/QA-9');
+  // The name opens the task over the list; it never leaves for the page.
+  expect(title).toHaveAttribute('href', '/?taskId=failed-task');
   expect(screen.queryByText('QA-9')).not.toBeInTheDocument();
   expect(screen.getByRole('table', { name: 'Tasks' })).toBeVisible();
   expect(screen.getByRole('columnheader', { name: 'Task' })).toBeVisible();
@@ -279,27 +307,59 @@ describe('IssuesList inline editing and deep links', () => {
     });
   });
 
-  it('opens a task from the taskId query param without a list hit', async () => {
-    mocks.searchParams = new URLSearchParams('taskId=missing-task');
-    mocks.findOne.mockResolvedValue({ ...failedTask, id: 'missing-task' });
+  it('opens the task modal from the taskId query param', async () => {
+    mocks.searchParams = new URLSearchParams('taskId=failed-task');
 
     renderIssuesList();
 
-    await waitFor(() =>
-      expect(mocks.findOne).toHaveBeenCalledWith('missing-task'),
-    );
-    expect(mocks.notifyError).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('task-detail-modal')).toBeVisible();
+    expect(mocks.findOne).not.toHaveBeenCalled();
   });
 
-  it('reports a task that cannot be opened from the taskId query param', async () => {
-    mocks.searchParams = new URLSearchParams('taskId=gone');
-    mocks.findOne.mockRejectedValue(new Error('not found'));
+  it('opens the modal for a task outside the current page', async () => {
+    mocks.searchParams = new URLSearchParams('taskId=missing-task');
 
     renderIssuesList();
 
-    await waitFor(() =>
-      expect(mocks.notifyError).toHaveBeenCalledWith('Could not open task.'),
+    expect(await screen.findByTestId('task-detail-modal')).toHaveTextContent(
+      'missing-task',
     );
+    expect(screen.getByTestId('neighbours')).toHaveTextContent('null|null');
+  });
+
+  it('closes the modal by dropping the taskId and keeping the rest of the URL', async () => {
+    mocks.searchParams = new URLSearchParams(
+      'status=failed&taskId=failed-task',
+    );
+    const user = userEvent.setup();
+
+    renderIssuesList();
+    await user.click(
+      await screen.findByRole('button', { name: 'close modal' }),
+    );
+
+    expect(mocks.replace).toHaveBeenCalledWith('/?status=failed', {
+      scroll: false,
+    });
+  });
+
+  it('shows no description link in the row', async () => {
+    mocks.list.mockResolvedValue(
+      paginatedResponse(
+        [{ ...failedTask, description: 'Rewrite the caption' }],
+        {
+          totalDocs: 1,
+          totalPages: 1,
+        },
+      ),
+    );
+    renderIssuesList();
+
+    await screen.findByRole('link', { name: 'Recover the failed publish' });
+    expect(
+      screen.queryByRole('link', { name: /Rewrite the caption/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Rewrite the caption').closest('a')).toBeNull();
   });
 
   it('updates status inline and reloads the list', async () => {

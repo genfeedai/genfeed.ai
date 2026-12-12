@@ -30,6 +30,7 @@ const TENANT_IMAGE = 'https://cdn.genfeed.ai/ingredients/images/other-org.jpg';
 
 describe('BrandKitAssetsService.importBrandKitAssets CDN fetch', () => {
   let assetCreate: ReturnType<typeof vi.fn>;
+  let assetUpdate: ReturnType<typeof vi.fn>;
   let uploadToS3: ReturnType<typeof vi.fn>;
   let service: BrandKitAssetsService;
 
@@ -39,7 +40,7 @@ describe('BrandKitAssetsService.importBrandKitAssets CDN fetch', () => {
         asset: {
           create: assetCreate,
           findFirst: vi.fn().mockResolvedValue(null),
-          update: vi.fn().mockResolvedValue({}),
+          update: assetUpdate,
           updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
       } as unknown as PrismaService,
@@ -80,6 +81,7 @@ describe('BrandKitAssetsService.importBrandKitAssets CDN fetch', () => {
 
   beforeEach(() => {
     assetCreate = vi.fn().mockResolvedValue({ id: 'asset-1' });
+    assetUpdate = vi.fn().mockResolvedValue({});
     uploadToS3 = vi.fn().mockResolvedValue({ size: 1024 });
     service = createService(true);
   });
@@ -132,6 +134,37 @@ describe('BrandKitAssetsService.importBrandKitAssets CDN fetch', () => {
 
       expect(result.status).toBe('accepted');
       expect(assetCreate.mock.calls[0][0].data.mimeType).toBe('image/png');
+    });
+
+    it('records the type the files service stored, not the probed one', async () => {
+      probeImageMimeType.mockResolvedValue('image/png');
+      uploadToS3.mockResolvedValue({ contentType: 'image/webp', size: 1024 });
+
+      const result = await importUntyped();
+
+      expect(result.status).toBe('accepted');
+      expect(assetUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ mimeType: 'image/webp' }),
+        }),
+      );
+    });
+
+    it('fails the import when the download was not an image', async () => {
+      probeImageMimeType.mockResolvedValue('image/png');
+      uploadToS3.mockResolvedValue({ contentType: 'text/html', size: 1024 });
+
+      const result = await importUntyped();
+
+      expect(result).toMatchObject({
+        diagnostics: [{ code: 'brand_kit_asset_unknown_content_type' }],
+        status: 'blocked',
+      });
+      expect(assetUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ isDeleted: true }),
+        }),
+      );
     });
 
     it('still refuses one that is not a supported image', async () => {

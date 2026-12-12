@@ -21,6 +21,7 @@ import {
   type AcpSessionSetModeParams,
   type AcpSessionUpdateParams,
 } from './acp-protocol.types';
+import { AcpToolAttributionRegistry } from './acp-tool-attribution';
 
 const STDERR_TAIL_BYTES = 4_096;
 const DEFAULT_RPC_TIMEOUT_MS = 60_000;
@@ -63,7 +64,8 @@ function findOptionByKinds(
 
 /**
  * Genfeed local agents run without local filesystem or shell access: only
- * calls targeting the configured `genfeed` MCP server are auto-approved.
+ * calls whose adapter-reported tool id targets the configured `genfeed` MCP
+ * server are auto-approved. A display title never counts as attribution.
  */
 export function decideAcpPermission(
   params: AcpRequestPermissionParams,
@@ -113,6 +115,7 @@ export class AcpStdioClient {
   private readonly child: ChildProcess;
   private readonly clientVersion: string;
   private readonly pending = new Map<number, PendingRpcCall>();
+  private readonly toolAttribution = new AcpToolAttributionRegistry();
   private nextRequestId = 1;
   private stdoutBuffer = '';
   private stderrTail = '';
@@ -489,6 +492,7 @@ export class AcpStdioClient {
       const params = isRecord(parsed.params)
         ? (parsed.params as AcpSessionUpdateParams)
         : {};
+      this.toolAttribution.recordSessionUpdate(params.update);
       this.onSessionUpdate?.(params);
     }
   }
@@ -499,9 +503,13 @@ export class AcpStdioClient {
     params: unknown,
   ): Promise<void> {
     if (method === 'session/request_permission') {
-      const permissionParams = isRecord(params)
+      const rawPermissionParams = isRecord(params)
         ? (params as AcpRequestPermissionParams)
         : {};
+      const permissionParams: AcpRequestPermissionParams = {
+        ...rawPermissionParams,
+        toolCall: this.toolAttribution.attribute(rawPermissionParams.toolCall),
+      };
       const decisionHandler = this.onPermissionRequest ?? decideAcpPermission;
 
       try {

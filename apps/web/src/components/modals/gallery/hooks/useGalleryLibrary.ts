@@ -15,11 +15,15 @@ import type {
 import { IngredientsService } from '@genfeedai/services/content/ingredients.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
-import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
+import {
+  isViewerQueryKey,
+  viewerKeyPart,
+} from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
-import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 /** Newest first, the Library's default order. */
 export const GALLERY_LIBRARY_DEFAULT_SORT = 'createdAt: -1';
@@ -39,14 +43,6 @@ const PICKABLE_STATUSES: readonly IngredientStatus[] = [
 const EMPTY_ITEMS: IIngredient[] = [];
 
 type NextPage = { cursor: string } | { page: number } | null;
-
-/** The pages "load more" appended to one cached first page. */
-interface GalleryLibraryMorePages {
-  /** The first page these follow; a different first page drops them. */
-  firstPage: IPaginatedResponse<IIngredient>;
-  items: IIngredient[];
-  nextPage: NextPage;
-}
 
 function createIngredientsService(token: string): IngredientsService {
   return IngredientsService.getInstance('ingredients', token);
@@ -77,15 +73,11 @@ export function useGalleryLibrary({
 }: UseGalleryLibraryProps): UseGalleryLibraryReturn {
   const { brandId } = useBrand();
   const queryClient = useQueryClient();
-  const [morePages, setMorePages] = useState<GalleryLibraryMorePages | null>(
-    null,
-  );
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const { userId, orgId } = useAuthIdentity();
   const [search, setSearch] = useState('');
   const [origins, setOrigins] = useState<IngredientOrigin[]>([]);
   const [isStarredOnly, setIsStarredOnly] = useState(false);
   const [sort, setSort] = useState(GALLERY_LIBRARY_DEFAULT_SORT);
-  const loadMoreControllerRef = useRef<AbortController | null>(null);
 
   const notificationsService = useMemo(
     () => NotificationsService.getInstance(),
@@ -109,65 +101,47 @@ export function useGalleryLibrary({
     [brandId, category, isStarredOnly, origins, sort, trimmedSearch],
   );
 
-  const scopeKey = [GALLERY_LIBRARY_QUERY_KEY, brandId ?? null, category];
-  const firstPageQuery = useAuthedQuery<
-    IngredientsService,
-    IPaginatedResponse<IIngredient>
-  >({
-    enabled: isOpen,
-    keepPreviousDataWithin: scopeKey,
-    queryFn: (service, signal) => service.findAllPage(query, signal),
+  const gallery = useInfiniteQuery({
+    enabled: isOpen && Boolean(userId),
     queryKey: [
-      ...scopeKey,
-      { isStarredOnly, origins, search: trimmedSearch, sort },
+      GALLERY_LIBRARY_QUERY_KEY,
+      brandId ?? null,
+      category,
+      query,
+      viewerKeyPart(userId, orgId),
     ],
-    service: createIngredientsService,
+    placeholderData: (previous, previousQuery) => {
+      const key = previousQuery?.queryKey;
+      return key &&
+        key[1] === (brandId ?? null) &&
+        key[2] === category &&
+        isViewerQueryKey(key, userId, orgId)
+        ? previous
+        : undefined;
+    },
+    initialPageParam: null as NextPage,
+    queryFn: async ({ pageParam, signal }) => {
+      const service = await getIngredientsService();
+      return service.findAllPage({ ...query, ...pageParam }, signal);
+    },
+    getNextPageParam: resolveNextPage,
   });
-
-  const firstPage = firstPageQuery.data;
-  const isShowingPreviousFilter = firstPageQuery.isPlaceholderData;
-
-  // Another filter or brand never receives a "load more" still in flight.
-  const queryHash = JSON.stringify(query);
-  useResetOnChange([queryHash], () => setIsLoadingMore(false));
-  // use-effect-audit: ignore aborts the in-flight "load more" request when the list changes or unmounts
-  useEffect(() => {
-    void queryHash;
-    return () => {
-      loadMoreControllerRef.current?.abort();
-      loadMoreControllerRef.current = null;
-    };
-  }, [queryHash]);
-
-  // Appended pages belong to the first page they followed: a refreshed or
-  // different first page starts the list over from its own cursor.
-  const appended =
-    morePages && firstPage && morePages.firstPage === firstPage
-      ? morePages
-      : null;
   const items = useMemo(() => {
-    if (!firstPage) {
-      return EMPTY_ITEMS;
-    }
-    if (!appended) {
-      return firstPage.items;
-    }
-    const seen = new Set(firstPage.items.map((item) => item.id));
-    return [
-      ...firstPage.items,
-      ...appended.items.filter((item) => !seen.has(item.id)),
-    ];
-  }, [appended, firstPage]);
-  const nextPage = appended
-    ? appended.nextPage
-    : firstPage
-      ? resolveNextPage(firstPage)
-      : null;
+    if (!gallery.data) return EMPTY_ITEMS;
+    const seen = new Set<string>();
+    return gallery.data.pages.flatMap((page) =>
+      page.items.filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      }),
+    );
+  }, [gallery.data]);
 
   // Only a read with nothing to show says so; a failed background refresh
   // keeps the grid on screen.
-  const firstPageError = firstPageQuery.error;
-  const hasFirstPage = firstPage !== undefined;
+  const firstPageError = gallery.error;
+  const hasFirstPage = gallery.data !== undefined;
   // use-effect-audit: ignore reports a failed load to the logger or a notification
   useEffect(() => {
     if (!firstPageError || hasFirstPage) {
@@ -177,59 +151,20 @@ export function useGalleryLibrary({
     notificationsService.error('Failed to load the Library');
   }, [firstPageError, hasFirstPage, notificationsService]);
 
+  const { fetchNextPage, hasNextPage, isFetching, isPlaceholderData } = gallery;
   const loadMore = useCallback(async () => {
-    if (
-      !firstPage ||
-      !nextPage ||
-      isShowingPreviousFilter ||
-      loadMoreControllerRef.current
-    ) {
-      return;
-    }
-
-    const base = firstPage;
-    const controller = new AbortController();
-    loadMoreControllerRef.current = controller;
-    setIsLoadingMore(true);
-
-    try {
-      const service = await getIngredientsService();
-      const result = await service.findAllPage(
-        'cursor' in nextPage
-          ? { ...query, cursor: nextPage.cursor }
-          : { ...query, page: nextPage.page },
-        controller.signal,
-      );
-      if (controller.signal.aborted) return;
-      setMorePages((current) => {
-        const previous = current?.firstPage === base ? current.items : [];
-        const seen = new Set(previous.map((item) => item.id));
-        return {
-          firstPage: base,
-          items: [
-            ...previous,
-            ...result.items.filter((item) => !seen.has(item.id)),
-          ],
-          nextPage: resolveNextPage(result),
-        };
-      });
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      logger.error('Failed to load more of the gallery Library', error);
+    if (!hasNextPage || isPlaceholderData || isFetching) return;
+    const result = await fetchNextPage({ cancelRefetch: false });
+    if (result.isFetchNextPageError) {
+      logger.error('Failed to load more of the gallery Library', result.error);
       notificationsService.error('Failed to load more from the Library');
-    } finally {
-      if (loadMoreControllerRef.current === controller) {
-        loadMoreControllerRef.current = null;
-        setIsLoadingMore(false);
-      }
     }
   }, [
-    firstPage,
-    getIngredientsService,
-    isShowingPreviousFilter,
-    nextPage,
+    fetchNextPage,
+    hasNextPage,
+    isFetching,
+    isPlaceholderData,
     notificationsService,
-    query,
   ]);
 
   const onClearFilters = useCallback(() => {
@@ -259,9 +194,9 @@ export function useGalleryLibrary({
   return {
     // The previous filter's tiles stay only until the new ones land; they are
     // never paged further.
-    hasMore: !isShowingPreviousFilter && nextPage !== null,
-    isLoading: isOpen && firstPageQuery.isLoading,
-    isLoadingMore,
+    hasMore: !isPlaceholderData && hasNextPage,
+    isLoading: isOpen && gallery.isLoading,
+    isLoadingMore: gallery.isFetchingNextPage,
     isStarredOnly,
     items,
     loadMore,

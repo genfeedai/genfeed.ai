@@ -173,6 +173,7 @@ export interface StudioFailedIngredientRecoveryActions {
 }
 
 export interface StudioPlaygroundAssetActions {
+  onReviewUpdated?: (asset: IIngredient) => void;
   transformActions?: MasonryTransformActions;
   failedRecovery?: StudioFailedIngredientRecoveryActions;
   onCancelGeneration?: (job: StudioPlaygroundJob) => void | Promise<void>;

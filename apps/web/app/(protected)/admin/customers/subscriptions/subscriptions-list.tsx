@@ -125,7 +125,7 @@ export default function SubscriptionsList() {
   const isRefreshing = isFetching && !isLoading;
   const shownHoldsOrganization =
     holdsOrganization ??
-    billing?.items.find(
+    billing?.items?.find(
       (row) => row.organizationId === linkedHoldsOrganizationId,
     );
 

@@ -1,9 +1,60 @@
+import { LibraryReviewState, LibraryShelf } from '@genfeedai/contracts';
 import { LIBRARY_ASSETS_REFRESH_EVENT } from '@genfeedai/contracts/constants';
-import type { ILibraryAssetsRefreshDetail } from '@genfeedai/contracts/interfaces';
+import type {
+  IFilters,
+  IIngredient,
+  ILibraryAssetsRefreshDetail,
+} from '@genfeedai/contracts/interfaces';
 
-function readLibraryAssetsRefreshDetail(
+type AssetChange =
+  | { kind: 'move'; ids: string[]; folderId: string | null }
+  | { kind: 'review'; ids: string[]; state: LibraryReviewState | null }
+  | { kind: 'requested'; ids: string[] }
+  | { kind: 'tagDeleted'; tagId: string };
+
+interface LibraryRefresh extends ILibraryAssetsRefreshDetail {
+  change?: AssetChange;
+}
+
+export function applyLibraryChange(
+  rows: IIngredient[],
+  change: AssetChange,
+  query: IFilters,
+) {
+  if (change.kind === 'tagDeleted') {
+    return rows.map((asset) =>
+      asset.tags?.some((tag) => tag.id === change.tagId)
+        ? {
+            ...asset,
+            tags: asset.tags.filter((tag) => tag.id !== change.tagId),
+          }
+        : asset,
+    );
+  }
+  const ids = new Set(change.ids);
+  return rows.flatMap((asset) => {
+    if (!ids.has(asset.id)) return [asset];
+    if (change.kind === 'move') {
+      if (
+        (query.folder && change.folderId !== query.folder) ||
+        (query.shelf === LibraryShelf.UNSORTED && change.folderId)
+      )
+        return [];
+      return [{ ...asset, folderId: change.folderId, folder: change.folderId }];
+    }
+    const reviewState =
+      change.kind === 'review'
+        ? change.state
+        : asset.reviewState === LibraryReviewState.CHANGES_REQUESTED
+          ? asset.reviewState
+          : LibraryReviewState.IN_REVIEW;
+    return [{ ...asset, reviewState }];
+  });
+}
+
+export function readLibraryAssetsRefreshDetail(
   event: Event,
-): ILibraryAssetsRefreshDetail | undefined {
+): LibraryRefresh | undefined {
   if (!(event instanceof CustomEvent)) {
     return undefined;
   }
@@ -18,24 +69,22 @@ function readLibraryAssetsRefreshDetail(
     return undefined;
   }
 
-  return { isListRefresh: detail.isListRefresh };
+  return detail as LibraryRefresh;
 }
 
-export function dispatchLibraryAssetsRefresh(
-  detail: ILibraryAssetsRefreshDetail,
-): void {
+export function dispatchLibraryAssetsRefresh(detail: LibraryRefresh): void {
   if (typeof window === 'undefined') {
     return;
   }
 
   window.dispatchEvent(
-    new CustomEvent<ILibraryAssetsRefreshDetail>(LIBRARY_ASSETS_REFRESH_EVENT, {
+    new CustomEvent<LibraryRefresh>(LIBRARY_ASSETS_REFRESH_EVENT, {
       detail,
     }),
   );
 }
 
-/** True unless the sender already reloaded the asset list. */
+/** True unless the sender already updated the asset list. */
 export function libraryAssetsRefreshIncludesList(event: Event): boolean {
   return readLibraryAssetsRefreshDetail(event)?.isListRefresh !== false;
 }

@@ -406,6 +406,10 @@ export default function IngredientsList({
                     }
                   : undefined
               }
+              excludesValidatedAssets={
+                query?.shelf === LibraryShelf.UNSORTED ||
+                query?.shelf === LibraryShelf.NEEDS_REVIEW
+              }
               type={type}
               activeTypeLabel={activeTypeLabel}
               scope={scope}

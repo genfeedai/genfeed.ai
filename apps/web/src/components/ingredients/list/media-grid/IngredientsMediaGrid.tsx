@@ -13,9 +13,12 @@ import {
 } from '@ui/lazy/masonry/LazyMasonry';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Skeleton } from '@ui/primitives/skeleton';
-import { useMemo, useRef } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import IngredientTileOverlays from '@/components/ingredients/ingredient-tile-overlays';
-import type { IngredientsMediaGridProps } from '@/props/content/ingredient.props';
+import type {
+  IngredientMediaTileProps,
+  IngredientsMediaGridProps,
+} from '@/props/content/ingredient.props';
 import IngredientAudioTile from './IngredientAudioTile';
 import IngredientTextTile from './IngredientTextTile';
 import { resolveIngredientAspectRatio } from './ingredient-aspect-ratio.util';
@@ -51,6 +54,92 @@ export function IngredientsMediaGridSkeleton() {
   );
 }
 
+// A sidebar animation changes the masonry positions on every frame. Keep
+// each tile's handlers stable while forwarding actions to the latest owner.
+function useTileAction<Args extends unknown[], Result>(
+  action: ((...args: Args) => Result) | undefined,
+) {
+  const latest = useRef(action);
+  useLayoutEffect(() => {
+    latest.current = action;
+  }, [action]);
+  const invoke = useCallback((...args: Args) => latest.current?.(...args), []);
+  return action ? invoke : undefined;
+}
+
+const IngredientMediaTile = memo(function IngredientMediaTile({
+  ingredient,
+  onReviewUpdated,
+  onConvertToPortrait,
+  onConvertToVideo,
+  onGenerateCaptions,
+  onReverse,
+  onMirror,
+  isPortraiting,
+  isGeneratingCaptions,
+  isMirroring,
+  isReversing,
+  ...shared
+}: IngredientMediaTileProps) {
+  const videoModel = useMemo(
+    () =>
+      isVideoIngredient(ingredient) ? new Video(ingredient as IVideo) : null,
+    [ingredient],
+  );
+  const tileKind = getIngredientTileKind(ingredient);
+
+  const Tile = tileKind === 'audio' ? IngredientAudioTile : IngredientTextTile;
+  const aspectRatio = tileKind
+    ? undefined
+    : resolveIngredientAspectRatio(ingredient);
+
+  return (
+    <div
+      className="group relative"
+      data-masonry-aspect-ratio={aspectRatio}
+      style={aspectRatio ? { aspectRatio } : undefined}
+    >
+      {tileKind ? (
+        <Tile
+          ingredient={ingredient}
+          isActionsEnabled={shared.isActionsEnabled}
+          isSelected={shared.isSelected}
+          onClickIngredient={shared.onClickIngredient}
+          onRefresh={shared.onRefresh}
+          onReprompt={shared.onReprompt}
+          onToggleSelection={shared.onToggleSelection}
+        />
+      ) : videoModel ? (
+        <LazyMasonryVideo
+          {...shared}
+          video={videoModel}
+          isContainerHovered
+          isGeneratingCaptions={isGeneratingCaptions}
+          isPortraiting={isPortraiting}
+          isMirroring={isMirroring}
+          isReversing={isReversing}
+          onReverse={onReverse}
+          onMirror={onMirror}
+          onPortraitVideo={onConvertToPortrait}
+          onGenerateCaptions={onGenerateCaptions}
+        />
+      ) : (
+        <LazyMasonryImage
+          {...shared}
+          image={ingredient as IImage}
+          isContainerHovered
+          onConvertToVideo={onConvertToVideo}
+        />
+      )}
+      <IngredientTileOverlays
+        ingredient={ingredient}
+        isReviewEnabled={Boolean(shared.isActionsEnabled && onReviewUpdated)}
+        onReviewUpdated={onReviewUpdated ?? NOOP}
+      />
+    </div>
+  );
+});
+
 export default function IngredientsMediaGrid({
   emptyLabel = '',
   emptyActions,
@@ -60,46 +149,37 @@ export default function IngredientsMediaGrid({
   isDragEnabled = false,
   isTimeGroupingEnabled = true,
   selectedIds = [],
-  onDeleteIngredient,
-  onMarkArchived,
-  onConvertToPortrait,
-  onGenerateCaptions,
-  onReverse,
-  onMirror,
-  onSeeDetails,
-  onRename,
-  onUpdateParent,
-  onRefresh,
-  onReviewUpdated,
-  onPublishIngredient,
-  onClickIngredient,
-  onToggleSelection,
-  isPortraiting,
-  isGeneratingCaptions,
-  isMirroring,
-  isReversing,
-  onScopeChange,
-  onConvertToVideo,
-  onCopyPrompt,
-  onReprompt,
+  ...options
 }: IngredientsMediaGridProps) {
-  const videoModelCacheRef = useRef(new WeakMap<IIngredient, Video>());
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const videoModels = useMemo(() => {
-    const cache = videoModelCacheRef.current;
-    const models = new Map<string, Video>();
-    for (const item of items) {
-      if (isVideoIngredient(item)) {
-        let model = cache.get(item);
-        if (!model) {
-          model = new Video(item as IVideo);
-          cache.set(item, model);
-        }
-        models.set(item.id, model);
-      }
-    }
-    return models;
-  }, [items]);
+  const tileOptions = {
+    isActionsEnabled,
+    isDragEnabled,
+    onDeleteIngredient: useTileAction(options.onDeleteIngredient),
+    onMarkArchived: useTileAction(options.onMarkArchived),
+    onConvertToPortrait: useTileAction(options.onConvertToPortrait),
+    onGenerateCaptions: useTileAction(options.onGenerateCaptions),
+    onReverse: useTileAction(options.onReverse),
+    onMirror: useTileAction(options.onMirror),
+    onSeeDetails: useTileAction(options.onSeeDetails),
+    onRename: useTileAction(options.onRename),
+    onUpdateParent: useTileAction(options.onUpdateParent),
+    onRefresh: useTileAction(options.onRefresh),
+    onReviewUpdated: useTileAction(
+      options.onReviewUpdated ?? options.onRefresh,
+    ),
+    onPublishIngredient: useTileAction(options.onPublishIngredient),
+    onClickIngredient: useTileAction(options.onClickIngredient),
+    onToggleSelection: useTileAction(options.onToggleSelection),
+    isPortraiting: options.isPortraiting,
+    isGeneratingCaptions: options.isGeneratingCaptions,
+    isMirroring: options.isMirroring,
+    isReversing: options.isReversing,
+    onScopeChange: useTileAction(options.onScopeChange),
+    onConvertToVideo: useTileAction(options.onConvertToVideo),
+    onCopyPrompt: useTileAction(options.onCopyPrompt),
+    onReprompt: useTileAction(options.onReprompt),
+  };
 
   if (isLoading) {
     return <IngredientsMediaGridSkeleton />;
@@ -116,122 +196,13 @@ export default function IngredientsMediaGrid({
     );
   }
 
-  const reviewHandler = onReviewUpdated ?? onRefresh;
-  const isReviewEnabled = isActionsEnabled && Boolean(reviewHandler);
-
-  const renderIngredient = (ingredient: IIngredient) => {
-    const isSelected = selectedIdSet.has(ingredient.id);
-
-    const tileKind = getIngredientTileKind(ingredient);
-
-    if (tileKind) {
-      const Tile =
-        tileKind === 'audio' ? IngredientAudioTile : IngredientTextTile;
-
-      return (
-        <div key={ingredient.id} className="group relative">
-          <Tile
-            ingredient={ingredient}
-            isActionsEnabled={isActionsEnabled}
-            isSelected={isSelected}
-            onClickIngredient={onClickIngredient}
-            onRefresh={onRefresh}
-            onReprompt={onReprompt}
-            onToggleSelection={onToggleSelection}
-          />
-          <IngredientTileOverlays
-            ingredient={ingredient}
-            isReviewEnabled={isReviewEnabled}
-            onReviewUpdated={reviewHandler ?? NOOP}
-          />
-        </div>
-      );
-    }
-
-    const aspectRatio = resolveIngredientAspectRatio(ingredient);
-    const tileStyle = aspectRatio ? { aspectRatio } : undefined;
-
-    if (isVideoIngredient(ingredient)) {
-      const videoModel =
-        videoModels.get(ingredient.id) ?? new Video(ingredient as IVideo);
-      return (
-        <div
-          key={ingredient.id}
-          className="group relative"
-          data-masonry-aspect-ratio={aspectRatio}
-          style={tileStyle}
-        >
-          <LazyMasonryVideo
-            video={videoModel}
-            isSelected={isSelected}
-            isActionsEnabled={isActionsEnabled}
-            isDragEnabled={isDragEnabled}
-            isGeneratingCaptions={isGeneratingCaptions}
-            isPortraiting={isPortraiting}
-            isMirroring={isMirroring}
-            isReversing={isReversing}
-            isContainerHovered={true}
-            onDeleteIngredient={onDeleteIngredient}
-            onPublishIngredient={onPublishIngredient}
-            onCopyPrompt={onCopyPrompt}
-            onReprompt={onReprompt}
-            onMarkArchived={onMarkArchived}
-            onSeeDetails={onSeeDetails}
-            onRename={onRename}
-            onReverse={onReverse}
-            onMirror={onMirror}
-            onUpdateParent={onUpdateParent}
-            onRefresh={onRefresh}
-            onClickIngredient={onClickIngredient}
-            onToggleSelection={onToggleSelection}
-            onScopeChange={onScopeChange}
-            onPortraitVideo={onConvertToPortrait}
-            onGenerateCaptions={onGenerateCaptions}
-          />
-          <IngredientTileOverlays
-            ingredient={ingredient}
-            isReviewEnabled={isReviewEnabled}
-            onReviewUpdated={reviewHandler ?? NOOP}
-          />
-        </div>
-      );
-    }
-
-    return (
-      <div
-        key={ingredient.id}
-        className="group relative"
-        data-masonry-aspect-ratio={aspectRatio}
-        style={tileStyle}
-      >
-        <LazyMasonryImage
-          image={ingredient as IImage}
-          isSelected={isSelected}
-          isActionsEnabled={isActionsEnabled}
-          isDragEnabled={isDragEnabled}
-          isContainerHovered={true}
-          onDeleteIngredient={onDeleteIngredient}
-          onPublishIngredient={onPublishIngredient}
-          onCopyPrompt={onCopyPrompt}
-          onReprompt={onReprompt}
-          onMarkArchived={onMarkArchived}
-          onSeeDetails={onSeeDetails}
-          onRename={onRename}
-          onUpdateParent={onUpdateParent}
-          onRefresh={onRefresh}
-          onClickIngredient={onClickIngredient}
-          onToggleSelection={onToggleSelection}
-          onScopeChange={onScopeChange}
-          onConvertToVideo={onConvertToVideo}
-        />
-        <IngredientTileOverlays
-          ingredient={ingredient}
-          isReviewEnabled={isReviewEnabled}
-          onReviewUpdated={reviewHandler ?? NOOP}
-        />
-      </div>
-    );
-  };
+  const renderIngredient = (ingredient: IIngredient) => (
+    <IngredientMediaTile
+      {...tileOptions}
+      ingredient={ingredient}
+      isSelected={selectedIdSet.has(ingredient.id)}
+    />
+  );
 
   const timeGroups = isTimeGroupingEnabled
     ? groupIngredientsByTime(items)

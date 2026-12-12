@@ -84,7 +84,9 @@ export function useScheduledReleaseBatchReview(
         });
         if (decision === 'reject') {
           notifications.success(translate('declinedToast'));
-        } else if (result.scheduled && result.scheduled.failed > 0) {
+        } else if (!result.scheduled) {
+          notifications.info(translate('statusScheduling'));
+        } else if (result.scheduled.failed > 0) {
           notifications.error(
             translate('partialToast', {
               count: result.scheduled.created,
@@ -94,7 +96,7 @@ export function useScheduledReleaseBatchReview(
         } else {
           notifications.success(
             translate('scheduledToast', {
-              count: result.scheduled?.created ?? 0,
+              count: result.scheduled.created,
             }),
           );
         }

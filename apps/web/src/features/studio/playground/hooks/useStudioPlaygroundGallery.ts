@@ -1,11 +1,18 @@
 'use client';
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { IngredientStatus } from '@genfeedai/contracts';
+import type { IIngredient } from '@genfeedai/contracts/interfaces';
+import { updateCachedQueries } from '@hooks/auth/update-cached-queries/update-cached-queries';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
-import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import {
+  isViewerQueryKey,
+  useAuthedQuery,
+} from '@hooks/auth/use-authed-query/use-authed-query';
 import { IngredientsService } from '@services/content/ingredients.service';
 import { EnvironmentService } from '@services/core/environment.service';
 import { logger } from '@services/core/logger.service';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import type { StudioPlaygroundJob } from '@/features/studio/playground/types';
 import { toStudioPlaygroundJob } from '@/features/studio/playground/utils/studio-playground-asset';
@@ -23,6 +30,10 @@ export interface UseStudioPlaygroundGalleryReturn {
   galleryError: 'load' | 'refresh' | null;
   isLoadingGallery: boolean;
   refresh: () => Promise<void>;
+  updateAsset: (
+    id: string,
+    changes: Partial<Pick<IIngredient, 'status' | 'isFavorite'>> | null,
+  ) => Promise<void>;
   storedJobs: readonly StudioPlaygroundJob[];
 }
 
@@ -39,7 +50,8 @@ export function useStudioPlaygroundGallery({
   filter,
 }: UseStudioPlaygroundGalleryParams): UseStudioPlaygroundGalleryReturn {
   const { organizationId } = useBrand();
-  const { sessionId } = useAuthIdentity();
+  const { sessionId, userId, orgId } = useAuthIdentity();
+  const client = useQueryClient();
   const apiEndpoint = EnvironmentService.apiEndpoint;
   const scopeKey = JSON.stringify([
     organizationId ?? null,
@@ -54,6 +66,9 @@ export function useStudioPlaygroundGallery({
     StudioPlaygroundJob[]
   >({
     enabled: Boolean(brandId),
+    // Cache edits already preserve the identity of unchanged jobs, including
+    // jobs shifted to a different index by a delete.
+    structuralSharing: false,
     queryFn: async (service, signal) => {
       // A read superseded while it waited for its token never reaches the API.
       signal.throwIfAborted();
@@ -106,11 +121,50 @@ export function useStudioPlaygroundGallery({
     }
   }, [brandId, refetch, scopeKey]);
 
+  // The same asset can be cached in All and in its category. Restrict writes
+  // to the original viewer, session, API and brand, even after a scope switch.
+  const updateAsset = useCallback<
+    UseStudioPlaygroundGalleryReturn['updateAsset']
+  >(
+    async (id, changes) => {
+      if (!brandId) return;
+      await updateCachedQueries<StudioPlaygroundJob[]>(
+        client,
+        {
+          queryKey: [
+            'studio-playground-gallery',
+            organizationId ?? null,
+            brandId,
+          ],
+          predicate: ({ queryKey }) =>
+            queryKey[4] === (sessionId ?? null) &&
+            queryKey[5] === apiEndpoint &&
+            isViewerQueryKey(queryKey, userId, orgId),
+        },
+        (jobs) =>
+          jobs.flatMap((job) => {
+            if (job.id !== id && job.ingredientId !== id) return [job];
+            if (
+              !changes ||
+              changes.status === IngredientStatus.ARCHIVED ||
+              changes.status === IngredientStatus.REJECTED
+            )
+              return [];
+            return job.ingredient
+              ? [{ ...job, ingredient: { ...job.ingredient, ...changes } }]
+              : [job];
+          }),
+      );
+    },
+    [brandId, client, organizationId, orgId, sessionId, userId],
+  );
+
   if (!brandId) {
     return {
       galleryError: null,
       isLoadingGallery: false,
       refresh,
+      updateAsset,
       storedJobs: EMPTY_JOBS,
     };
   }
@@ -130,6 +184,7 @@ export function useStudioPlaygroundGallery({
         ? galleryQuery.isPending || galleryQuery.isFetching
         : galleryQuery.isFetching && isRefreshing,
     refresh,
+    updateAsset,
     storedJobs: jobs ?? EMPTY_JOBS,
   };
 }

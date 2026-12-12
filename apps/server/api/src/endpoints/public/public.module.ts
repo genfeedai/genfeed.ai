@@ -1,7 +1,6 @@
 import { ArticlesModule } from '@api/collections/articles/articles.module';
 import { BrandsCoreModule } from '@api/collections/brands/brands-core.module';
 import { ClipperProjectsCoreModule } from '@api/collections/clipper-projects/clipper-projects-core.module';
-import { ContentPreviewsModule } from '@api/collections/content-previews/content-previews.module';
 import { ImagesModule } from '@api/collections/images/images.module';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
 import { LinksModule } from '@api/collections/links/links.module';
@@ -25,7 +24,6 @@ import { PublicModelsController } from '@api/endpoints/public/controllers/models
 import { PublicMusicsController } from '@api/endpoints/public/controllers/musics/public.musics.controller';
 import { PublicPlatformFlagsController } from '@api/endpoints/public/controllers/platform-flags/public.platform-flags.controller';
 import { PublicPostsController } from '@api/endpoints/public/controllers/posts/public.posts.controller';
-import { PublicPreviewsController } from '@api/endpoints/public/controllers/previews/public.previews.controller';
 import { PublicRSSController } from '@api/endpoints/public/controllers/rss/rss.controller';
 import { PublicVideosController } from '@api/endpoints/public/controllers/videos/public.videos.controller';
 import { PublicWaitlistController } from '@api/endpoints/public/controllers/waitlist/public.waitlist.controller';
@@ -63,7 +61,6 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
     PublicMusicsController,
     PublicPlatformFlagsController,
     PublicPostsController,
-    PublicPreviewsController,
     PublicRSSController,
     PublicVideosController,
     PublicWaitlistController,
@@ -76,7 +73,6 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
     ArticlesModule,
     BrandsCoreModule,
     ClipperProjectsCoreModule,
-    ContentPreviewsModule,
     FilesClientModule,
     MediaUrlsModule,
     FileQueueModule,

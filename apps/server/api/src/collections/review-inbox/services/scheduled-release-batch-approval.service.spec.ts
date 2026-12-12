@@ -45,20 +45,26 @@ function build(
 ) {
   const claims: string[] = [];
   const attached: unknown[] = [];
-  const recordedArguments: unknown[] = [];
+  let reviewed: unknown;
   const service = new ScheduledReleaseBatchApprovalService(
     {
+      $transaction: async (run: (tx: unknown) => Promise<unknown>) =>
+        run({
+          mcpApproval: {
+            updateMany: async ({ data }: { data: { arguments: unknown } }) => {
+              reviewed = data.arguments;
+              return { count: 1 };
+            },
+          },
+        }),
       mcpApproval: {
         findFirst: async () => row,
-        updateMany: async (input: { data: { arguments?: unknown } }) => {
-          if (input.data.arguments) {
-            recordedArguments.push(input.data.arguments);
-          }
-          return { count: 1 };
-        },
+        updateMany: async () => ({ count: 0 }),
       },
     } as never,
     {
+      resolve: async () =>
+        approval({ arguments: reviewed, status: 'APPROVED' }),
       reclaimStaleExecution: async () => options.isReclaimable ?? true,
       attachResult: async (_id: string, _org: string, result: unknown) => {
         attached.push(result);
@@ -101,33 +107,27 @@ function build(
     } as never,
     { error: () => undefined } as never,
   );
-  return { attached, claims, recordedArguments, service };
+  return { attached, claims, service };
 }
 
 const apiKeyContext = {} as never;
 
-describe('ScheduledReleaseBatchApprovalService.assertCanApprove', () => {
+describe('ScheduledReleaseBatchApprovalService.approve', () => {
   it('refuses a decision that removes every post', async () => {
     const { service } = build(null);
 
     await expect(
-      service.assertCanApprove(approval() as never, [0, 1, 2, 3], undefined),
+      service.approve(approval() as never, [0, 1, 2, 3], {}),
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('accepts a decision that keeps at least one post, and ignores other tools', async () => {
+  it('stores the normalized selection on the approved batch', async () => {
     const { service } = build(null);
-
-    await expect(
-      service.assertCanApprove(approval() as never, [0, 1, 2], undefined),
-    ).resolves.toBeUndefined();
-    await expect(
-      service.assertCanApprove(
-        approval({ arguments: {}, toolName: 'create_post' }) as never,
-        [0],
-        ['brand-1'],
-      ),
-    ).resolves.toBeUndefined();
+    const approved = await service.approve(approval() as never, [1, 1, 9], {});
+    expect(approved.arguments).toEqual({
+      releases: [{}, {}, {}, {}],
+      reviewedExcludedIndexes: [1],
+    });
   });
 
   it('refuses a brand-limited key a week that reaches other brands', async () => {
@@ -139,11 +139,13 @@ describe('ScheduledReleaseBatchApprovalService.assertCanApprove', () => {
     });
 
     await expect(
-      service.assertCanApprove(week as never, [], ['brand-1']),
+      service.approve(week as never, [], { allowedBrandIds: ['brand-1'] }),
     ).rejects.toThrow(NotFoundException);
     await expect(
-      service.assertCanApprove(week as never, [], ['brand-1', 'brand-2']),
-    ).resolves.toBeUndefined();
+      service.approve(week as never, [], {
+        allowedBrandIds: ['brand-1', 'brand-2'],
+      }),
+    ).resolves.toMatchObject({ status: 'APPROVED' });
   });
 });
 
@@ -152,8 +154,7 @@ describe('ScheduledReleaseBatchApprovalService.schedule', () => {
     const { attached, service } = build(null);
 
     const result = await service.schedule(
-      approval() as never,
-      [1],
+      await service.approve(approval() as never, [1], {}),
       apiKeyContext,
     );
 
@@ -175,10 +176,10 @@ describe('ScheduledReleaseBatchApprovalService.schedule', () => {
   it('schedules once: a second run finds the approval already claimed', async () => {
     const { service } = build(null);
 
-    await service.schedule(approval() as never, [], apiKeyContext);
+    await service.schedule(approval() as never, apiKeyContext);
 
     expect(
-      await service.schedule(approval() as never, [], apiKeyContext),
+      await service.schedule(approval() as never, apiKeyContext),
     ).toBeNull();
   });
 
@@ -188,7 +189,6 @@ describe('ScheduledReleaseBatchApprovalService.schedule', () => {
     expect(
       await service.schedule(
         approval({ arguments: {}, toolName: 'create_post' }) as never,
-        [],
         apiKeyContext,
       ),
     ).toBeNull();
@@ -207,16 +207,6 @@ describe('ScheduledReleaseBatchApprovalService.resumeStalled', () => {
       status: 'APPROVED',
       ...overrides,
     });
-
-  it('keeps the removed posts of a reviewer when the review is recorded before the approval', async () => {
-    const { recordedArguments, service } = build(null);
-
-    await service.recordReview(approval() as never, [1, 1, 9]);
-
-    expect(recordedArguments).toEqual([
-      { releases: [{}, {}, {}, {}], reviewedExcludedIndexes: [1] },
-    ]);
-  });
 
   it('finishes an approved week that was never scheduled, without the removed posts', async () => {
     const { attached, service } = build(stalled());
@@ -368,6 +358,25 @@ describe('ScheduledReleaseBatchApprovalService.getReview', () => {
       ).toBe(status);
     },
   );
+
+  it('keeps removed posts visible as removed while scheduling', async () => {
+    const { service } = build(
+      approval({
+        status: 'APPROVED',
+        arguments: {
+          releases: [{}, {}, {}, {}],
+          reviewedExcludedIndexes: [1, 3],
+        },
+      }),
+    );
+    const review = await service.getReview('org-1', 'apr-1', undefined);
+    expect(review.posts.map((post) => post.isRemoved)).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ]);
+  });
 
   it('is scheduling while an approval has no recorded outcome yet', async () => {
     const { service } = build(approval({ status: 'APPROVED' }));

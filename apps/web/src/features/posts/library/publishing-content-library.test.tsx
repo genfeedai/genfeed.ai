@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   publishNow: vi.fn(),
   confirmPostRemoval: vi.fn(),
   openConfirm: vi.fn(),
+  getOne: vi.fn(),
   refetch: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
@@ -99,6 +100,7 @@ vi.mock('@contexts/posts/posts-layout-context', () => ({
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => ({
+    getOne: mocks.getOne,
     updateTarget: mocks.updateTarget,
     retry: mocks.retry,
     reopen: mocks.reopen,
@@ -153,6 +155,13 @@ vi.mock('@/features/posts/list/captured-posts-list', () => ({
 }));
 
 vi.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({
+    cancelQueries: async () => undefined,
+    refetchQueries: vi.fn(),
+    setQueriesData: (_: unknown, update: (data: unknown) => unknown) => {
+      mocks.queryData = update(mocks.queryData);
+    },
+  }),
   useQuery: (options: { enabled?: boolean }) => {
     mocks.queryOptions.push(options);
     return {
@@ -177,11 +186,46 @@ vi.mock('next/navigation', () => ({
 describe('PublishingContentLibrary', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.getOne.mockImplementation(async (id: string) => ({
+      id,
+      status: 'updated',
+    }));
     mocks.queryData = collections;
     mocks.search = '';
     mocks.queryOptions = [];
   });
 
+  it('keeps the selected row on page two when its inspector opens', () => {
+    mocks.search = 'page=2';
+    mocks.queryData = {
+      articles: [],
+      newsletters: [],
+      posts: Array.from({ length: 16 }, (_, i) => ({
+        ...collections.posts[0],
+        id: `test-${i}`,
+        description: `Audit row ${i}`,
+        createdAt: new Date(1800000000000 - i * 60000).toISOString(),
+      })),
+    };
+    const view = render(<PublishingContentLibrary />);
+    const row = screen
+      .getByRole('link', { name: 'Open Audit row 15' })
+      .closest('tr');
+    if (!row) throw new Error('Missing publishing row');
+    fireEvent.click(row);
+    const url = new URL(
+      mocks.replace.mock.lastCall?.[0],
+      'https://example.test',
+    );
+    expect(url.searchParams.get('post')).toBe('test-15');
+    expect(url.searchParams.get('page')).toBe('2');
+    mocks.search = url.search;
+    view.rerender(<PublishingContentLibrary />);
+    expect(
+      screen.getByRole('link', { name: 'Open Audit row 15' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Open Audit row 0' })).toBeNull();
+  });
   it('renders the federated rows and registers the filter toolbar', async () => {
     render(<PublishingContentLibrary />);
 
@@ -566,7 +610,12 @@ describe('PublishingContentLibrary', () => {
         scheduledAt,
       ),
     );
-    expect(mocks.refetch).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(mocks.queryData).toMatchObject({
+        releases: [{ id: 'release-cancelled', status: 'updated' }],
+      }),
+    );
+    expect(mocks.refetch).not.toHaveBeenCalled();
   });
 
   it('reopens a cancelled release whose time has passed as a draft', async () => {
@@ -674,7 +723,8 @@ describe('PublishingContentLibrary', () => {
         'draft-post',
       ]);
       await onRemoved(['draft-post']);
-      expect(mocks.refetch).toHaveBeenCalled();
+      expect(mocks.queryData).toMatchObject({ posts: [] });
+      expect(mocks.refetch).not.toHaveBeenCalled();
     });
 
     it('keeps delete in the overflow menu for a live post, last and not one tap away', async () => {
@@ -750,7 +800,12 @@ describe('PublishingContentLibrary', () => {
       await waitFor(() =>
         expect(mocks.cancel).toHaveBeenCalledWith('release-scheduled'),
       );
-      expect(mocks.refetch).toHaveBeenCalled();
+      await waitFor(() =>
+        expect(mocks.queryData).toMatchObject({
+          releases: [{ id: 'release-scheduled', status: 'updated' }],
+        }),
+      );
+      expect(mocks.refetch).not.toHaveBeenCalled();
     });
 
     it('asks before publishing a scheduled release now', async () => {

@@ -85,6 +85,14 @@ describe('useLibraryFolderMove', () => {
     });
 
     expect(outcome).toEqual({ failed: 1, moved: 2 });
+    expect(refresh.mock.calls[0][0].detail).toEqual({
+      isListRefresh: false,
+      change: {
+        kind: 'move',
+        ids: ['asset-1', 'asset-3'],
+        folderId: 'folder-pfp',
+      },
+    });
     expect(refresh).toHaveBeenCalledTimes(1);
     window.removeEventListener('library:assets-refresh', refresh);
   });
