@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import type { EditorSaveIndicatorProps } from '@/features/studio/props/editor-save-indicator.props';
 
@@ -26,16 +26,15 @@ export default function EditorSaveIndicator({
   }
 
   return (
-    <span
-      aria-live="polite"
-      className={cn(
-        'text-xs',
-        saveStatus === 'failed' ? 'text-destructive' : 'text-muted-foreground',
-      )}
+    <InlineMessage
+      as="span"
       data-save-status={saveStatus}
       data-testid="editor-save-status"
+      role="status"
+      size="xs"
+      tone={saveStatus === 'failed' ? 'error' : 'muted'}
     >
       {label}
-    </span>
+    </InlineMessage>
   );
 }

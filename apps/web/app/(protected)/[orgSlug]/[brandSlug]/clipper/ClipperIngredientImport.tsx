@@ -8,6 +8,7 @@ import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { logger } from '@services/core/logger.service';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -124,9 +125,9 @@ export default function ClipperIngredientImport({
         <h1 className="text-lg font-semibold text-foreground">
           {t('projectNotStarted')}
         </h1>
-        <p className="text-sm text-muted-foreground" role="alert">
+        <InlineMessage role="alert" tone="muted">
           {refusal}
-        </p>
+        </InlineMessage>
         <Button
           asChild
           size={ButtonSize.SM}

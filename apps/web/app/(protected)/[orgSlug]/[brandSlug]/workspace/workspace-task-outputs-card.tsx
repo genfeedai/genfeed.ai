@@ -4,6 +4,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
 import type { WorkspaceTaskOutputsCardProps } from '@/features/workspace/props/workspace-task-outputs-card.props';
 import {
@@ -44,7 +45,9 @@ export function WorkspaceTaskOutputsCard({
         {linkedOutputSummary.isLoading ? <p>Loading linked outputs…</p> : null}
 
         {linkedOutputSummary.error ? (
-          <p className="text-warning">{linkedOutputSummary.error}</p>
+          <InlineMessage tone="warning">
+            {linkedOutputSummary.error}
+          </InlineMessage>
         ) : null}
 
         {linkedOutputGroups.length > 0 ? (

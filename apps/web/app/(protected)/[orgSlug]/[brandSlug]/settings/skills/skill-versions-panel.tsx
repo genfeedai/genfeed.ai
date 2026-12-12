@@ -2,6 +2,7 @@
 
 import InsetSurface from '@ui/display/inset-surface/InsetSurface';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import type { SkillVersionsPanelProps } from '@/features/settings/props/skills.props';
 
@@ -34,15 +35,11 @@ export default function SkillVersionsPanel({
             if (!blocked) onLoad();
           }}
         />
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
+        {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
         {hasLoaded && !items.length && !error ? (
-          <p className="text-sm text-muted-foreground">
+          <InlineMessage role="none" tone="muted">
             {translate('versions.empty')}
-          </p>
+          </InlineMessage>
         ) : null}
         {items.length ? (
           <ul className="grid gap-3">

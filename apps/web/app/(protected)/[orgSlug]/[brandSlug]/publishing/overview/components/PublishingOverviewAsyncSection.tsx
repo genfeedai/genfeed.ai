@@ -1,5 +1,6 @@
 import { ListRowsSkeleton } from '@ui/lists/list-row/ListRowsSkeleton';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import type { PublishingOverviewAsyncSectionProps } from '@/features/posts/props/publishing-overview-async-section.props';
 
@@ -22,7 +23,9 @@ export default function PublishingOverviewAsyncSection<TData>({
         className="flex items-center justify-between gap-4 px-4 py-3 sm:px-5"
         role="alert"
       >
-        <p className="text-sm text-destructive">{errorMessage}</p>
+        <InlineMessage role="none" tone="error">
+          {errorMessage}
+        </InlineMessage>
         <Button onClick={onRetry} withWrapper={false}>
           {translate('actions.retry')}
         </Button>

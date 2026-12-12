@@ -34,6 +34,7 @@ import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   Check,
   CircleCheck,
@@ -971,9 +972,14 @@ export default function MessagesPage() {
                 />
               ) : null}
               {!hasConnectedAccounts && !availableOAuthConnect ? (
-                <p className="text-2xs leading-4 text-warning">
+                <InlineMessage
+                  className="leading-4"
+                  role="none"
+                  size="xs"
+                  tone="warning"
+                >
                   {translate('empty.chooseBrandToConnect')}
-                </p>
+                </InlineMessage>
               ) : null}
             </div>
           )}

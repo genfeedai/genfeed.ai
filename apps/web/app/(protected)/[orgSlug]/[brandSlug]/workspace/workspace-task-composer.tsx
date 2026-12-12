@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import PromptBarComposer from '@ui/prompt-bars/components/shell/PromptBarComposer';
 import PromptEditor from '@ui/prompt-editor/PromptEditor';
 import { useTranslations } from 'next-intl';
@@ -85,12 +86,9 @@ export function WorkspaceTaskComposer({
             density="compact"
             banner={
               taskError ? (
-                <p
-                  role="alert"
-                  className="px-3.5 py-2 text-sm text-destructive"
-                >
+                <InlineMessage className="px-3.5 py-2" tone="error">
                   {taskError}
-                </p>
+                </InlineMessage>
               ) : undefined
             }
           >
