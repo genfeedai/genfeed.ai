@@ -4,11 +4,11 @@ import {
 } from '@api/collections/brands/utils/brand-kit-image-probe.util';
 import { describe, expect, it, vi } from 'vitest';
 
-const PNG = Uint8Array.from([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0,
+const PNG = new Blob([
+  Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]),
 ]);
 
-function respond(body: Uint8Array | string, init: ResponseInit = {}) {
+function respond(body: BodyInit, init: ResponseInit = {}) {
   return vi.fn().mockResolvedValue(new Response(body, init));
 }
 
