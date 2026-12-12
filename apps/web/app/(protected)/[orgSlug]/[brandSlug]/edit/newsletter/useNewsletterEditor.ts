@@ -184,8 +184,13 @@ export function useNewsletterEditor(
     (next: Newsletter) => {
       setEditorState(createEditorState(next));
       void writeNewsletter(next);
+      void queryClient.invalidateQueries({
+        queryKey: ['newsletter-issues'],
+        predicate: (cached: Query) =>
+          isViewerQueryKey(cached.queryKey, userId, orgId),
+      });
     },
-    [writeNewsletter],
+    [writeNewsletter, queryClient, userId, orgId],
   );
 
   const loadContext = useCallback(

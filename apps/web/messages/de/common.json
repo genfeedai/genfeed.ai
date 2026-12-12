@@ -1053,7 +1053,10 @@
     "library": "Bibliothek",
     "messages": "Nachrichten",
     "workspace": "Arbeitsbereich",
-    "connectors": "Konnektoren"
+    "connectors": "Konnektoren",
+    "issues": "Ausgaben",
+    "write": "Schreiben",
+    "subscribers": "Abonnenten"
   },
   "appRail": {
     "apps": "Apps",
@@ -1251,7 +1254,11 @@
     },
     "libraryBadge": "{count, plural, one {# neues Ergebnis in der Bibliothek} other {# neue Ergebnisse in der Bibliothek}}",
     "onboardingLocked": "Öffnet sich, sobald das Onboarding abgeschlossen ist.",
-    "onboardingLockedLink": "{label} öffnet sich, sobald das Onboarding abgeschlossen ist."
+    "onboardingLockedLink": "{label} öffnet sich, sobald das Onboarding abgeschlossen ist.",
+    "newsletter": {
+      "label": "Newsletter",
+      "description": "Ausgaben schreiben, Abonnenten verwalten und E-Mail-Zustellung verfolgen."
+    }
   },
   "apps": {
     "title": "Apps",
@@ -1338,6 +1345,13 @@
         "highlightOne": "Fertige Workflows durchsuchen und installieren",
         "highlightTwo": "Nach Zeitplan ausführen",
         "highlightThree": "Erzeugungs- und Veröffentlichungsschritte kombinieren"
+      },
+      "newsletter": {
+        "description": "Ausgaben schreiben, Abonnenten verwalten und E-Mail-Zustellung verfolgen.",
+        "summary": "Write and save issues, manage your brand’s subscribers, then preview and send approved issues. Track delivery, clicks and estimated opens in one place.",
+        "highlightOne": "Compose, save and reopen newsletter issues",
+        "highlightTwo": "Manage subscribers and sender settings",
+        "highlightThree": "Schedule sends and measure delivery"
       }
     },
     "noMatches": "Keine App passt zu Ihrer Suche.",

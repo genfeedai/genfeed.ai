@@ -1,7 +1,10 @@
 'use client';
 
 import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
-import { BRAND_SUBSCRIBER_SOURCES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  BRAND_SUBSCRIBER_SOURCES,
+} from '@genfeedai/contracts/constants';
 import type {
   INewsletterActivityItem,
   INewsletterSendReport,
@@ -9,11 +12,14 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { getDateRangeWithDefaults } from '@genfeedai/helpers/utils/date-range.util';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { TableColumn } from '@props/ui/display/table.props';
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
 import { Badge } from '@ui/primitives/badge';
+import { Button } from '@ui/primitives/button';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { useNewsletterAnalytics } from '@/features/newsletter/hooks/use-newsletter-module';
@@ -37,6 +43,7 @@ const PERCENT_FORMAT = new Intl.NumberFormat('en-US', {
 export default function NewsletterAnalyticsPage() {
   const translate = useTranslations('pages.publishing.newsletter');
   const { brandId } = useCollectionScope();
+  const { href } = useOrgUrl();
   const { dateRange, refreshTrigger } = useAnalyticsContext();
   const { startDate, endDate } = getDateRangeWithDefaults(
     dateRange.startDate ?? undefined,
@@ -199,6 +206,18 @@ export default function NewsletterAnalyticsPage() {
       <p className="mb-6 text-sm text-muted-foreground">
         {translate('analytics.openNote')}
       </p>
+      {analytics.isError ? (
+        <Button label="Try again" onClick={() => void analytics.refetch()} />
+      ) : !analytics.isLoading && data?.sends.length === 0 ? (
+        <div className="mb-6 space-y-2 rounded-lg border border-border p-6">
+          <h2 className="font-semibold">No issues sent in this period</h2>
+          <p>
+            Delivery, clicks and estimated opens appear after a send. Change the
+            date range to find earlier sends.
+          </p>
+          <Link href={href(APP_ROUTES.NEWSLETTER.WRITE)}>Write issue</Link>
+        </div>
+      ) : null}
       {analytics.isError ? null : (
         <div className="flex flex-col gap-8">
           <AppTable<INewsletterSendReport>

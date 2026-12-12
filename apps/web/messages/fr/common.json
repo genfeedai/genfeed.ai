@@ -1053,7 +1053,10 @@
     "library": "Bibliothèque",
     "messages": "Messages",
     "workspace": "Espace de travail",
-    "connectors": "Connecteurs"
+    "connectors": "Connecteurs",
+    "issues": "Éditions",
+    "write": "Écrire",
+    "subscribers": "Abonnés"
   },
   "appRail": {
     "apps": "Applications",
@@ -1251,7 +1254,11 @@
     },
     "libraryBadge": "{count, plural, one {# nouveau résultat dans la bibliothèque} other {# nouveaux résultats dans la bibliothèque}}",
     "onboardingLocked": "S'ouvre une fois l'onboarding terminé.",
-    "onboardingLockedLink": "{label} s'ouvre une fois l'onboarding terminé."
+    "onboardingLockedLink": "{label} s'ouvre une fois l'onboarding terminé.",
+    "newsletter": {
+      "label": "Newsletter",
+      "description": "Rédigez des éditions, gérez les abonnés et suivez la distribution des e-mails."
+    }
   },
   "apps": {
     "title": "Applications",
@@ -1338,6 +1345,13 @@
         "highlightOne": "Parcourez et installez des workflows prêts à l’emploi",
         "highlightTwo": "Exécutez selon un calendrier",
         "highlightThree": "Combinez étapes de génération et de publication"
+      },
+      "newsletter": {
+        "description": "Rédigez des éditions, gérez les abonnés et suivez la distribution des e-mails.",
+        "summary": "Write and save issues, manage your brand’s subscribers, then preview and send approved issues. Track delivery, clicks and estimated opens in one place.",
+        "highlightOne": "Compose, save and reopen newsletter issues",
+        "highlightTwo": "Manage subscribers and sender settings",
+        "highlightThree": "Schedule sends and measure delivery"
       }
     },
     "noMatches": "Aucune application ne correspond à votre recherche.",

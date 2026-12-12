@@ -299,9 +299,7 @@ export default function NewsletterSubscribersPage() {
                 size={ButtonSize.SM}
                 variant={ButtonVariant.SECONDARY}
               >
-                <NextLink
-                  href={href(APP_ROUTES.PUBLISHING.NEWSLETTER_SETTINGS)}
-                >
+                <NextLink href={href(APP_ROUTES.NEWSLETTER.SETTINGS)}>
                   <Settings2 className="size-4" />
                   {translate('subscribers.settings')}
                 </NextLink>
