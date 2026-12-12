@@ -487,7 +487,6 @@ export interface ModalNewsletterProps {
 }
 
 export interface ModalArticleProps {
-  initialPrompt?: string;
   onConfirm?: (isRefreshing?: boolean) => void;
   onCreated?: (articleId: string | string[]) => void;
 }

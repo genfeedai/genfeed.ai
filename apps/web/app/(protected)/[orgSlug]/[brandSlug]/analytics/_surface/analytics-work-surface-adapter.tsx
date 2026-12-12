@@ -75,12 +75,12 @@ function downloadAnalyticsExport(
 }
 
 function AnalyticsComposerQueryChip({
+  label,
   reference,
 }: {
   readonly reference: AnalyticsQueryReference;
+  readonly label: string;
 }) {
-  const translate = useTranslations('pages.analytics.surface');
-
   return (
     <Badge
       casing="normal"
@@ -90,7 +90,7 @@ function AnalyticsComposerQueryChip({
       data-testid="analytics-composer-query-reference"
       title={`${reference.route} · ${reference.dateRange.startDate} to ${reference.dateRange.endDate}`}
     >
-      <span className="truncate">{translate('visibleAnalyticsQuery')}</span>
+      <span className="truncate">{label}</span>
     </Badge>
   );
 }
@@ -105,6 +105,9 @@ function AnalyticsWorkSurfaceBridge({
   readonly restoredState: RestoredAnalyticsSurfaceState;
 }) {
   const { brandId, dateRange, filters } = useAnalyticsContext();
+  const queryLabel = useTranslations('pages.analytics.surface')(
+    'visibleAnalyticsQuery',
+  );
   const { brands, organizationId } = useBrand();
   const { openExport } = useExportModal();
   const translateExport = useTranslations('pages.analytics.scopedExport');
@@ -209,13 +212,16 @@ function AnalyticsWorkSurfaceBridge({
     () => ({
       ...(routeBrand ? { brandId: getBrandEntityId(routeBrand) } : {}),
       composerContext: queryReference ? (
-        <AnalyticsComposerQueryChip reference={queryReference} />
+        <AnalyticsComposerQueryChip
+          label={queryLabel}
+          reference={queryReference}
+        />
       ) : null,
       contextLabel: `Canvas · ${restoredState.descriptor.label}`,
       key: `analytics:${restoredState.normalizedRoute}`,
       surfaceKey: 'analytics',
     }),
-    [queryReference, restoredState, routeBrand],
+    [queryLabel, queryReference, restoredState, routeBrand],
   );
   useAnalyticsWorkspaceSurfaceAdapter(adapter);
 

@@ -26,10 +26,8 @@ const service = (token: string) =>
   new ServicesService('google-search-console', token);
 
 export default function OrganicSearchPanel({ onBrief }: PanelProps) {
-  const { brandId, organizationId } = useCollectionScope();
   const t = useTranslations('pages.analytics.search');
   const [open, setOpen] = useState(false);
-  if (!brandId || !organizationId) return null;
   return (
     <details
       className="mb-4 rounded-xl border border-border bg-card p-4"
@@ -38,18 +36,23 @@ export default function OrganicSearchPanel({ onBrief }: PanelProps) {
       <summary className="cursor-pointer text-sm font-medium">
         {onBrief ? t('briefs') : t('title')}
       </summary>
-      {open ? (
-        <Report
-          key={brandId}
-          brandId={brandId}
-          organizationId={organizationId}
-          onBrief={onBrief}
-        />
-      ) : null}
+      {open ? <ScopedReport onBrief={onBrief} /> : null}
     </details>
   );
 }
 
+function ScopedReport({ onBrief }: PanelProps) {
+  const { brandId, organizationId } = useCollectionScope();
+  if (!brandId || !organizationId) return null;
+  return (
+    <Report
+      key={brandId}
+      brandId={brandId}
+      organizationId={organizationId}
+      onBrief={onBrief}
+    />
+  );
+}
 function Report({
   brandId,
   organizationId,

@@ -38,6 +38,7 @@ import PromptEditor from '@ui/prompt-editor/PromptEditor';
 import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import OrganicSearchPanel from '@/features/analytics/organic-search/OrganicSearchPanel';
 import { useFocusFirstInput } from '@/hooks/ui/use-focus-first-input/use-focus-first-input';
 import { useFormSubmitWithState } from '@/hooks/utils/use-form-submit/use-form-submit';
 
@@ -46,7 +47,6 @@ const WHITESPACE_RUNS_PATTERN = /\s+/g;
 const ARTICLE_COUNT_VALUES = [1, 2, 3, 4];
 
 export default function ModalArticle({
-  initialPrompt,
   onConfirm,
   onCreated,
 }: ModalArticleProps) {
@@ -59,14 +59,14 @@ export default function ModalArticle({
   const notificationsService = NotificationsService.getInstance();
   const formRef = useFocusFirstInput<HTMLFormElement>();
 
-  const [useAI, setUseAI] = useState(Boolean(initialPrompt));
+  const [useAI, setUseAI] = useState(false);
 
   const form = useForm<ArticleModalSchema>({
     defaultValues: {
       content: '',
       count: '1',
       label: '',
-      prompt: initialPrompt ?? '',
+      prompt: '',
     },
     mode: 'onChange',
     resolver: standardSchemaResolver(articleModalSchema),
@@ -242,6 +242,22 @@ export default function ModalArticle({
 
   return (
     <Modal id={ModalEnum.ARTICLE} title={translate('createNewArticle')}>
+      {useAI ? (
+        <OrganicSearchPanel
+          onBrief={(brief) =>
+            form.setValue(
+              'prompt',
+              [form.getValues('prompt')?.trim(), brief]
+                .filter(Boolean)
+                .join('\n\n'),
+              {
+                shouldValidate: true,
+                shouldDirty: true,
+              },
+            )
+          }
+        />
+      ) : null}
       <Form ref={formRef} onSubmit={onSubmit}>
         {hasFormErrors(form.formState.errors) && (
           <Alert variant="destructive">

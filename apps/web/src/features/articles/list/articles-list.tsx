@@ -32,9 +32,8 @@ import { Button } from '@ui/primitives/button';
 import { Newspaper, Plus } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { LazyModalArticle } from '@/components/lazy/modal/LazyModal';
-import OrganicSearchPanel from '@/features/analytics/organic-search/OrganicSearchPanel';
 import ArticleTrafficPanel from '@/features/articles/analytics/article-traffic-panel';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
 import { useNotifyOnLoadError } from '@/hooks/utils/use-notify-on-load-error/use-notify-on-load-error';
@@ -47,6 +46,10 @@ const ARTICLE_SORT_KEYS = ['label', 'status', 'createdAt'] as const;
 const ARTICLES_LIST_KEY = ['articles', 'list'] as const;
 const EMPTY_ARTICLES: Article[] = [];
 
+function openCreateArticleModal(): void {
+  openModal(ModalEnum.ARTICLE);
+}
+
 export default function ArticlesList({ status = 'draft' }: ArticlesListProps) {
   const translate = useTranslations('pages.articles.list');
   const { brandId, organizationId } = useCollectionScope();
@@ -58,11 +61,6 @@ export default function ArticlesList({ status = 'draft' }: ArticlesListProps) {
   });
 
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState({ prompt: '', revision: 0 });
-  function openCreateArticleModal(prompt = '') {
-    setDraft((previous) => ({ prompt, revision: previous.revision + 1 }));
-    openModal(ModalEnum.ARTICLE);
-  }
 
   const columns: TableColumn<Article>[] = [
     { header: translate('title'), key: 'label', sortable: true },
@@ -172,16 +170,13 @@ export default function ArticlesList({ status = 'draft' }: ArticlesListProps) {
 
   return (
     <>
-      {brandId ? (
-        <OrganicSearchPanel key={brandId} onBrief={openCreateArticleModal} />
-      ) : null}
       {articles.length > 0 ? (
         <div className="mb-4 flex justify-end">
           <Button
             ariaLabel={translate('create')}
             icon={<Plus className="size-4" />}
             label={translate('create')}
-            onClick={() => openCreateArticleModal()}
+            onClick={openCreateArticleModal}
             variant={ButtonVariant.DEFAULT}
           />
         </div>
@@ -210,7 +205,7 @@ export default function ArticlesList({ status = 'draft' }: ArticlesListProps) {
           action: {
             icon: Plus,
             label: translate('create'),
-            onClick: () => openCreateArticleModal(),
+            onClick: openCreateArticleModal,
           },
           description: translate('emptyDescription'),
           icon: Newspaper,
@@ -226,11 +221,7 @@ export default function ArticlesList({ status = 'draft' }: ArticlesListProps) {
         />
       </div>
 
-      <LazyModalArticle
-        key={draft.revision}
-        initialPrompt={draft.prompt}
-        onConfirm={handleArticleCreated}
-      />
+      <LazyModalArticle onConfirm={handleArticleCreated} />
     </>
   );
 }
