@@ -82,7 +82,7 @@ function toText(
   return typeof value === 'object' ? value.join(',') : String(value);
 }
 
-const textareaClassName = `flex min-h-[80px] w-full rounded-md border border-border bg-tertiary px-3 py-2 text-sm text-foreground placeholder:text-gray-800 ${fieldFocusClassName} disabled:cursor-not-allowed disabled:opacity-50 font-[inherit] min-h-textarea h-auto resize-y`;
+const textareaClassName = `flex min-h-[80px] w-full rounded-md border border-border bg-tertiary px-3 py-2 text-base md:text-sm text-foreground placeholder:text-gray-800 ${fieldFocusClassName} disabled:cursor-not-allowed disabled:opacity-50 font-[inherit] min-h-textarea h-auto resize-y`;
 
 function assignRef(
   ref:
