@@ -8,6 +8,7 @@ import { Button } from '@genfeedai/ui/primitives/button';
 import { EmptyState } from '@genfeedai/ui/primitives/empty-state';
 import { CopyButton } from '@ui/buttons/CopyButton';
 import { Bug, ChevronDown, ChevronRight, Trash2, X } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { memo, useCallback, useState } from 'react';
 import { useExecutionStore } from '../stores/execution';
 import type { DebugPayload } from '../stores/execution/types';
@@ -19,6 +20,7 @@ interface PayloadCardProps {
 }
 
 function PayloadCard({ payload }: PayloadCardProps) {
+  const translate = useTranslations('pages.workflows.debugPanel');
   const [isExpanded, setIsExpanded] = useState(false);
 
   return (
@@ -56,9 +58,9 @@ function PayloadCard({ payload }: PayloadCardProps) {
               Payload
             </span>
             <CopyButton
-              copiedLabel="Copied!"
+              copiedLabel={translate('copied')}
               isSilent
-              label="Copy"
+              label={translate('copy')}
               showLabel
               size={ButtonSize.INLINE}
               value={() => JSON.stringify(payload.input, null, 2)}

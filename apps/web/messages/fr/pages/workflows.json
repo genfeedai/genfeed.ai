@@ -372,5 +372,9 @@
       "videoLength": "Vidéo de mouvement : 3 à 30 secondes"
     },
     "runBlocked": "Exécution bloquée. {message}"
+  },
+  "debugPanel": {
+    "copy": "Copier",
+    "copied": "Copié !"
   }
 }

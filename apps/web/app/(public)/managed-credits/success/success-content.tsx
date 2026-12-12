@@ -271,6 +271,8 @@ function KeyBlock({
   onCopyFailed: () => void;
   value: string;
 }) {
+  const translate = useTranslations('common.managedCreditsSuccess');
+
   return (
     <div className="border-t border-border pt-5">
       <div className="mb-2 flex items-center justify-between gap-3">
@@ -278,8 +280,9 @@ function KeyBlock({
           {label}
         </p>
         <CopyButton
+          copiedLabel={translate('copied')}
           isSilent
-          label="Copy"
+          label={translate('copy')}
           onCopied={onCopied}
           onCopyFailed={onCopyFailed}
           showLabel

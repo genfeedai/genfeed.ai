@@ -848,5 +848,10 @@
   },
   "variations": {
     "versionAndCount": "v{version} · {count}"
+  },
+  "composerError": {
+    "copyError": "Fehler kopieren",
+    "copyErrorForAgent": "Fehler für den Agenten kopieren",
+    "errorCopied": "Fehler kopiert"
   }
 }

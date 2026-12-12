@@ -417,6 +417,7 @@ export function AgentComposerStatusStack({
 }: AgentComposerStatusStackProps): ReactElement | null {
   const translate = useTranslations('agent.workObjects');
   const translateStalled = useTranslations('agent.stalledTurn');
+  const translateError = useTranslations('agent.composerError');
   const hasStalledNotice =
     isTurnStalled && isRunActive && Boolean(onKeepWaiting && onStopAndRetry);
   const composerError = error ? splitComposerError(error) : null;
@@ -521,10 +522,10 @@ export function AgentComposerStatusStack({
               ) : null}
               <AlertActions>
                 <CopyButton
-                  ariaLabel="Copy error"
-                  copiedLabel="Error copied"
+                  ariaLabel={translateError('copyError')}
+                  copiedLabel={translateError('errorCopied')}
                   key={composerError.summary}
-                  label="Copy error for agent"
+                  label={translateError('copyErrorForAgent')}
                   value={() => buildAgentRunFailureCopyText(error)}
                   withWrapper={false}
                 />
