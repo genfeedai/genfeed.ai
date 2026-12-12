@@ -7,6 +7,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import NewsletterIssuesPage from './NewsletterIssuesPage';
 
+vi.mock('next-intl', async () => ({
+  useTranslations: (await import('../../../tests/next-intl.stub'))
+    .translateFromCatalog,
+}));
+
 const mocks = vi.hoisted(() => ({
   findAllPage: vi.fn(),
   brandId: 'brand-1',

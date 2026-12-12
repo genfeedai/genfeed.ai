@@ -12,12 +12,14 @@ import { Button } from '@ui/primitives/button';
 import { FileText } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 
 function createService(token: string) {
   return NewslettersService.getInstance(token);
 }
 
 export default function NewsletterIssuesPage() {
+  const translate = useTranslations('pages.publishing.newsletter.module');
   const { brandId } = useCollectionScope();
   const { href } = useOrgUrl();
   const search = useSearchParams();
@@ -33,16 +35,23 @@ export default function NewsletterIssuesPage() {
   });
   return (
     <Container
-      label="Issues"
+      label={translate('issues')}
       icon={FileText}
-      right={<Link href={href(APP_ROUTES.NEWSLETTER.WRITE)}>Write issue</Link>}
+      right={
+        <Link href={href(APP_ROUTES.NEWSLETTER.WRITE)}>
+          {translate('writeIssue')}
+        </Link>
+      }
     >
       {issues.isLoading ? (
-        <p role="status">Loading issues…</p>
+        <p role="status">{translate('loadingIssues')}</p>
       ) : issues.isError ? (
         <div role="alert">
-          <p>Could not load newsletter issues.</p>
-          <Button label="Try again" onClick={() => void issues.refetch()} />
+          <p>{translate('loadError')}</p>
+          <Button
+            label={translate('retry')}
+            onClick={() => void issues.refetch()}
+          />
         </div>
       ) : issues.data?.items.length ? (
         <div className="divide-y divide-border">
@@ -58,18 +67,19 @@ export default function NewsletterIssuesPage() {
                   {issue.summary || issue.topic}
                 </p>
               </div>
-              <Badge status={issue.status}>{issue.status}</Badge>
+              <Badge status={issue.status}>
+                {translate(`status.${issue.status}`)}
+              </Badge>
             </Link>
           ))}
         </div>
       ) : (
         <div className="space-y-3 py-12 text-center">
-          <h2 className="text-lg font-semibold">Write your first issue</h2>
-          <p>
-            Start with a blank page. Save your draft, then preview and approve
-            it before sending.
-          </p>
-          <Link href={href(APP_ROUTES.NEWSLETTER.WRITE)}>Write issue</Link>
+          <h2 className="text-lg font-semibold">{translate('firstIssue')}</h2>
+          <p>{translate('firstIssueDescription')}</p>
+          <Link href={href(APP_ROUTES.NEWSLETTER.WRITE)}>
+            {translate('writeIssue')}
+          </Link>
         </div>
       )}
       {issues.data && issues.data.totalPages > 1 ? (
@@ -77,7 +87,7 @@ export default function NewsletterIssuesPage() {
           currentPage={page}
           totalPages={issues.data.totalPages}
           totalItems={issues.data.total}
-          totalLabel="issues"
+          totalLabel={translate('issuesLabel')}
           onPageChange={(next) => {
             const params = new URLSearchParams(search.toString());
             params.set('page', String(next));

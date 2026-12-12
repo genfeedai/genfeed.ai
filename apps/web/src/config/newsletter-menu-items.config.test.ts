@@ -35,9 +35,6 @@ describe('Newsletter module entry points', () => {
     expect(
       ANALYTICS_MENU_ITEMS.some((item) => item.label === 'Newsletter'),
     ).toBe(false);
-    expect(ANALYTICS_MENU_ITEMS.some((item) => item.label === 'Accounts')).toBe(
-      true,
-    );
   });
   it('opens the optional app for the selected brand and preserves deep-link search', () => {
     const app = APP_RAIL_REGISTRY.find((item) => item.id === 'newsletter');

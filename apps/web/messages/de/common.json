@@ -1348,10 +1348,10 @@
       },
       "newsletter": {
         "description": "Ausgaben schreiben, Abonnenten verwalten und E-Mail-Zustellung verfolgen.",
-        "summary": "Write and save issues, manage your brand’s subscribers, then preview and send approved issues. Track delivery, clicks and estimated opens in one place.",
-        "highlightOne": "Compose, save and reopen newsletter issues",
-        "highlightTwo": "Manage subscribers and sender settings",
-        "highlightThree": "Schedule sends and measure delivery"
+        "summary": "Schreibe und speichere Ausgaben, verwalte die Abonnenten deiner Marke und versende freigegebene Ausgaben nach einer Vorschau. Verfolge Zustellungen, Klicks und geschätzte Öffnungen an einem Ort.",
+        "highlightOne": "Newsletter-Ausgaben schreiben, speichern und wieder öffnen",
+        "highlightTwo": "Abonnenten und Absendereinstellungen verwalten",
+        "highlightThree": "Versand planen und Zustellungen messen"
       }
     },
     "noMatches": "Keine App passt zu Ihrer Suche.",

@@ -1,15 +1,14 @@
-import NewsletterEditorContent from '@app/(protected)/[orgSlug]/[brandSlug]/edit/newsletter/[id]/content';
 import { Suspense } from 'react';
+import NewsletterScope from '@/features/newsletter/NewsletterScope';
 import type { DetailPageProps } from '@/props/pages/page.props';
+import NewsletterIssueContent from './newsletter-issue-content';
 
-async function Editor({ params }: DetailPageProps) {
-  const { id } = await params;
-  return <NewsletterEditorContent artifactId={id} />;
-}
 export default function Page(props: DetailPageProps) {
   return (
     <Suspense fallback={null}>
-      <Editor {...props} />
+      <NewsletterScope>
+        <NewsletterIssueContent {...props} />
+      </NewsletterScope>
     </Suspense>
   );
 }

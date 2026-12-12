@@ -11,7 +11,12 @@ vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
   useCollectionScope: () => scope,
 }));
 vi.mock('next-intl', () => ({
-  useTranslations: () => () => 'Pick a brand from the brand switcher.',
+  useTranslations: () => (key: string) =>
+    key === 'loading'
+      ? 'Loading newsletter…'
+      : key === 'title'
+        ? 'Newsletter'
+        : 'Pick a brand from the brand switcher.',
 }));
 
 describe('Newsletter brand scope', () => {

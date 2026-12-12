@@ -62,7 +62,15 @@ vi.mock('@services/core/environment.service', () => ({
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  return {
+    useTranslations: (namespace?: string) => {
+      const translate = translateFromCatalog(namespace);
+      return (key: string, values?: Record<string, string | number>) =>
+        namespace === 'common.appRail' && key === 'newsletter.label'
+          ? 'Newsletter'
+          : translate(key, values);
+    },
+  };
 });
 
 const router = vi.hoisted(() => ({ prefetch: vi.fn(), push: vi.fn() }));
@@ -301,6 +309,7 @@ describe('AppRail', () => {
       'Go to Publishing',
       'Go to Analytics',
       'Go to Playground',
+      'Go to Newsletter',
       'Go to Storyboard',
       'Go to Turbo',
       'Go to Motion',
@@ -515,8 +524,8 @@ describe('AppRail', () => {
       via: 'shortcut',
       surface: 'desktop',
     });
-    expect(commands.registerCommands.mock.lastCall?.[0]).toHaveLength(15);
-    expect(commands.registerCommands.mock.lastCall?.[0][14]).toMatchObject({
+    expect(commands.registerCommands.mock.lastCall?.[0]).toHaveLength(16);
+    expect(commands.registerCommands.mock.lastCall?.[0].at(-1)).toMatchObject({
       label: 'Go to Admin',
       shortcut: undefined,
     });
@@ -950,6 +959,7 @@ describe('AppRail', () => {
       'Go to Publishing',
       'Go to Analytics',
       'Go to Playground',
+      'Go to Newsletter',
       'Go to Storyboard',
     ]);
   });

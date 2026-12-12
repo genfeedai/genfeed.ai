@@ -8,14 +8,17 @@ import { NewslettersService } from '@services/content/newsletters.service';
 import { useQueryClient } from '@tanstack/react-query';
 import Container from '@ui/layout/container/Container';
 import { Button } from '@ui/primitives/button';
+import Field from '@ui/primitives/field';
+import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
-import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
 import { PenLine } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 export default function NewsletterWritePage() {
+  const translate = useTranslations('pages.publishing.newsletter.module');
   const { brandId } = useCollectionScope();
   const { href } = useOrgUrl();
   const router = useRouter();
@@ -43,28 +46,24 @@ export default function NewsletterWritePage() {
       await queryClient.invalidateQueries({ queryKey: ['newsletter-issues'] });
       router.push(href(`${APP_ROUTES.NEWSLETTER.ISSUES}/${issue.id}`));
     } catch {
-      setError(
-        'Could not save this issue. Your draft is still here. Try again.',
-      );
+      setError(translate('saveError'));
       setIsSaving(false);
     }
   }
 
   return (
-    <Container label="Write" icon={PenLine}>
-      <form
-        className="mx-auto flex w-full max-w-3xl flex-col gap-5"
+    <Container label={translate('write')} icon={PenLine}>
+      <Form
+        className="mx-auto w-full max-w-3xl"
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
         <p className="text-sm text-muted-foreground">
-          Save a draft to preview, approve, schedule or send it to this brand’s
-          subscribers.
+          {translate('writeDescription')}
         </p>
-        <div className="space-y-2">
-          <Label htmlFor="newsletter-subject">Subject</Label>
+        <Field htmlFor="newsletter-subject" label={translate('subject')}>
           <Input
             id="newsletter-subject"
             value={subject}
@@ -73,9 +72,8 @@ export default function NewsletterWritePage() {
             isDisabled={isSaving}
             onChange={(event) => setSubject(event.target.value)}
           />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="newsletter-body">Body</Label>
+        </Field>
+        <Field htmlFor="newsletter-body" label={translate('body')}>
           <Textarea
             id="newsletter-body"
             value={content}
@@ -83,15 +81,15 @@ export default function NewsletterWritePage() {
             disabled={isSaving}
             onChange={(event) => setContent(event.target.value)}
           />
-        </div>
+        </Field>
         {error ? <p role="alert">{error}</p> : null}
         <Button
           type="submit"
-          label="Save draft"
+          label={translate('save')}
           isLoading={isSaving}
           isDisabled={!brandId || !subject.trim() || isSaving}
         />
-      </form>
+      </Form>
     </Container>
   );
 }

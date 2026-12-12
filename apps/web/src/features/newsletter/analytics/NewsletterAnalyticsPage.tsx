@@ -42,6 +42,7 @@ const PERCENT_FORMAT = new Intl.NumberFormat('en-US', {
  */
 export default function NewsletterAnalyticsPage() {
   const translate = useTranslations('pages.publishing.newsletter');
+  const translateModule = useTranslations('pages.publishing.newsletter.module');
   const { brandId } = useCollectionScope();
   const { href } = useOrgUrl();
   const { dateRange, refreshTrigger } = useAnalyticsContext();
@@ -207,15 +208,17 @@ export default function NewsletterAnalyticsPage() {
         {translate('analytics.openNote')}
       </p>
       {analytics.isError ? (
-        <Button label="Try again" onClick={() => void analytics.refetch()} />
+        <Button
+          label={translateModule('retry')}
+          onClick={() => void analytics.refetch()}
+        />
       ) : !analytics.isLoading && data?.sends.length === 0 ? (
         <div className="mb-6 space-y-2 rounded-lg border border-border p-6">
-          <h2 className="font-semibold">No issues sent in this period</h2>
-          <p>
-            Delivery, clicks and estimated opens appear after a send. Change the
-            date range to find earlier sends.
-          </p>
-          <Link href={href(APP_ROUTES.NEWSLETTER.WRITE)}>Write issue</Link>
+          <h2 className="font-semibold">{translateModule('noSends')}</h2>
+          <p>{translateModule('noSendsDescription')}</p>
+          <Link href={href(APP_ROUTES.NEWSLETTER.WRITE)}>
+            {translateModule('writeIssue')}
+          </Link>
         </div>
       ) : null}
       {analytics.isError ? null : (

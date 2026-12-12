@@ -1348,10 +1348,10 @@
       },
       "newsletter": {
         "description": "Rédigez des éditions, gérez les abonnés et suivez la distribution des e-mails.",
-        "summary": "Write and save issues, manage your brand’s subscribers, then preview and send approved issues. Track delivery, clicks and estimated opens in one place.",
-        "highlightOne": "Compose, save and reopen newsletter issues",
-        "highlightTwo": "Manage subscribers and sender settings",
-        "highlightThree": "Schedule sends and measure delivery"
+        "summary": "Rédigez et enregistrez des éditions, gérez les abonnés de votre marque et prévisualisez les éditions approuvées avant l’envoi. Suivez les livraisons, les clics et les ouvertures estimées au même endroit.",
+        "highlightOne": "Rédigez, enregistrez et rouvrez des éditions",
+        "highlightTwo": "Gérez les abonnés et les paramètres d’expédition",
+        "highlightThree": "Programmez les envois et mesurez les livraisons"
       }
     },
     "noMatches": "Aucune application ne correspond à votre recherche.",
