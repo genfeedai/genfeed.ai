@@ -23,8 +23,6 @@ describe('usePostDetailDrafts', () => {
     patch: vi.fn().mockResolvedValue({}),
   });
   const mockHandleUpdateChild = vi.fn();
-  const mockUpdateDescriptionRefs = vi.fn();
-  const mockUpdateLabelRefs = vi.fn();
   const mockSetPost = vi.fn();
 
   const baseProps = {
@@ -34,8 +32,6 @@ describe('usePostDetailDrafts', () => {
     postId: 'post-1',
     scope: PageScope.BRAND,
     setPost: mockSetPost,
-    updateDescriptionRefs: mockUpdateDescriptionRefs,
-    updateLabelRefs: mockUpdateLabelRefs,
   };
 
   beforeEach(() => {
@@ -182,6 +178,77 @@ describe('usePostDetailDrafts', () => {
         result.current.setScheduleDraft('2025-07-01T10:00:00.000Z');
       });
       expect(result.current.isScheduleDirty).toBe(true);
+    });
+
+    it('drains the last edit on a post switch and never publishes the old session', async () => {
+      const first = Promise.withResolvers<void>();
+      const saved = new Map<string, string>();
+      mockGetPostsService.mockResolvedValue({
+        patch: async (id: string, updates: { description: string }) => {
+          await first.promise;
+          saved.set(id, updates.description);
+          return { ...(loadedPost as object), id, ...updates };
+        },
+      });
+      const { result, rerender } = renderHook(
+        (id: string) =>
+          usePostDetailDrafts({
+            ...baseProps,
+            postId: id,
+            scope: PageScope.PUBLISHING,
+            post: { ...(loadedPost as object), id } as never,
+          }),
+        { initialProps: 'post-1' },
+      );
+      act(() => result.current.setDescriptionDraft('First'));
+      const flushing = result.current.flushDrafts();
+      act(() => result.current.setDescriptionDraft('Latest'));
+      rerender('post-2');
+      first.resolve();
+      await expect(flushing).resolves.toBe(false);
+      await vi.waitFor(() => expect(saved.get('post-1')).toBe('Latest'));
+      expect(saved.has('post-2')).toBe(false);
+    });
+
+    it('warns before closing only while a draft is unsaved', async () => {
+      mockGetPostsService.mockResolvedValue({ patch: async () => loadedPost });
+      const { result } = renderLoaded({ scope: PageScope.PUBLISHING });
+      const close = () =>
+        window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+      expect(close()).toBe(true);
+      act(() => result.current.setChildDescription('child-1', 'Correction'));
+      expect(close()).toBe(false);
+      await act(async () => {
+        await result.current.flushDrafts();
+      });
+      expect(close()).toBe(true);
+    });
+
+    it('saves only edited fields and trims the title without replacing typed text', async () => {
+      const saved: Partial<{ label: string; description: string }>[] = [];
+      mockGetPostsService.mockResolvedValue({
+        patch: async (
+          _id: string,
+          fields: { label?: string; description?: string },
+        ) => {
+          saved.push(fields);
+          return { ...(loadedPost as object), ...fields };
+        },
+      });
+      const { result } = renderLoaded({ scope: PageScope.PUBLISHING });
+      act(() => result.current.setLabelDraft('  New title  '));
+      await act(async () => {
+        await result.current.flushDrafts();
+      });
+      expect(result.current.labelDraft).toBe('  New title  ');
+      act(() => result.current.setDescriptionDraft('New text'));
+      await act(async () => {
+        await result.current.flushDrafts();
+      });
+      expect(saved).toEqual([
+        { label: 'New title' },
+        { description: 'New text' },
+      ]);
     });
 
     it('auto-saves the parent post after editing', async () => {
@@ -470,7 +537,7 @@ describe('usePostDetailDrafts', () => {
       });
 
       expect(result.current.descriptionDraft).toBe('<p>Hi</p><p></p>');
-      expect(result.current.isContentDirty).toBe(true);
+      expect(result.current.isContentDirty).toBe(false);
       // Nothing more to send: the sent value counts as saved.
       patch.mockClear();
       await act(async () => {
