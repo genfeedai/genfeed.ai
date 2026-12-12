@@ -29,7 +29,9 @@ test.describe('Website Navigation', () => {
       .getByRole('button', { name: /product/i })
       .first()
       .hover();
-    const row = page.getByRole('link', { name: /^Publishing/ });
+    const row = page
+      .getByRole('banner')
+      .getByRole('link', { name: /^Publishing/ });
     await expect(row).toBeVisible();
     const image = row.locator('img');
     await expect(image).toHaveAttribute(
