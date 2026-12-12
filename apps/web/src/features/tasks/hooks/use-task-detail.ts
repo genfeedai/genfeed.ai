@@ -18,7 +18,7 @@ import {
 } from '@services/management/tasks.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { TaskCommentDraft } from '@/features/tasks/components/task-comment-composer';
 import type {
   TaskDetailModel,
@@ -44,6 +44,19 @@ function taskDetailQueryKey(issueId: string, useIdentifier: boolean) {
     useIdentifier ? 'identifier' : 'id',
     issueId,
   ] as const;
+}
+
+/** Runs a read and reports a failure to the logger before it reaches the query. */
+async function reportingFailure<T>(
+  read: () => Promise<T>,
+  issueId: string,
+): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    logger.error('Failed to load task detail', { error, issueId });
+    throw error;
+  }
 }
 
 function taskChildrenQueryKey(taskId: string) {
@@ -81,9 +94,13 @@ export function useTaskDetail({
 
   const detailQuery = useAuthedQuery<TasksService, Task>({
     queryFn: (service) =>
-      useIdentifier
-        ? service.getByIdentifier(issueId)
-        : service.findOne(issueId),
+      reportingFailure(
+        () =>
+          useIdentifier
+            ? service.getByIdentifier(issueId)
+            : service.findOne(issueId),
+        issueId,
+      ),
     queryKey: taskDetailQueryKey(issueId, useIdentifier),
     service: (token: string) => TasksService.getInstance(token),
   });
@@ -93,7 +110,8 @@ export function useTaskDetail({
   // Sub-tasks read on their own: a failed read never hides the task.
   const childrenQuery = useAuthedQuery<TasksService, Task[]>({
     enabled: Boolean(taskId),
-    queryFn: (service) => service.getChildren(taskId),
+    queryFn: (service) =>
+      reportingFailure(() => service.getChildren(taskId), issueId),
     queryKey: taskChildrenQueryKey(taskId),
     service: (token: string) => TasksService.getInstance(token),
   });
@@ -106,7 +124,8 @@ export function useTaskDetail({
     TaskComment[]
   >({
     enabled: Boolean(taskId),
-    queryFn: (forTask) => forTask(taskId).list(),
+    queryFn: (forTask) =>
+      reportingFailure(() => forTask(taskId).list(), issueId),
     queryKey: taskCommentsQueryKey(taskId),
     service: createTaskCommentsServices,
   });
@@ -130,15 +149,6 @@ export function useTaskDetail({
     (Boolean(taskId) &&
       ((childrenQuery.isPending && !childrenQuery.isFetched) ||
         (commentsQuery.isPending && !commentsQuery.isFetched)));
-
-  const loadError =
-    detailQuery.error ?? childrenQuery.error ?? commentsQuery.error;
-  // use-effect-audit: ignore reports a load failure to the logger
-  useEffect(() => {
-    if (loadError) {
-      logger.error('Failed to load task detail', { error: loadError, issueId });
-    }
-  }, [issueId, loadError]);
 
   const getTasksService = useAuthedService((token) =>
     TasksService.getInstance(token),

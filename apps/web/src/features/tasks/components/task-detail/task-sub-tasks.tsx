@@ -46,11 +46,12 @@ export default function TaskSubTasks({
   return (
     <section className="space-y-1" data-testid="task-sub-tasks">
       <div className="flex items-center gap-2 border-b border-border pb-2">
-        <button
+        <Button
           aria-expanded={isOpen}
-          className="flex items-center gap-1.5 text-sm font-medium text-foreground"
           onClick={() => setIsOpen(!isOpen)}
-          type="button"
+          size={ButtonSize.SM}
+          variant={ButtonVariant.GHOST}
+          withWrapper={false}
         >
           <ChevronDown
             aria-hidden="true"
@@ -60,7 +61,7 @@ export default function TaskSubTasks({
             )}
           />
           {translate('subTasks')}
-        </button>
+        </Button>
         <span className="text-xs text-muted-foreground">
           {doneCount}/{subTasks.length}
         </span>
@@ -130,16 +131,15 @@ export default function TaskSubTasks({
                 value={draft}
               />
             ) : (
-              <button
-                className="flex items-center gap-3 text-sm text-muted-foreground hover:text-foreground"
+              <Button
                 onClick={() => setIsAdding(true)}
-                type="button"
+                size={ButtonSize.SM}
+                variant={ButtonVariant.GHOST}
+                withWrapper={false}
               >
-                <span className="flex size-[18px] items-center justify-center rounded-full bg-primary text-primary-foreground">
-                  <Plus aria-hidden="true" className="size-3" />
-                </span>
+                <Plus aria-hidden="true" className="size-4" />
                 {translate('addSubTask')}
-              </button>
+              </Button>
             )}
           </li>
         </ul>

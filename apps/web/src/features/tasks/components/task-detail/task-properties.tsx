@@ -102,7 +102,9 @@ export default function TaskProperties({
                   return (
                     <span className="flex items-center gap-2">
                       <Avatar
-                        fallback={<Bot aria-hidden="true" className="size-3" />}
+                        fallback={
+                          <Bot aria-hidden="true" className="size-3.5" />
+                        }
                         name={translate('agentAssignee')}
                         size="xs"
                       />

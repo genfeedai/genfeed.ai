@@ -1,7 +1,9 @@
 'use client';
 
+import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { useDraft } from '@hooks/utils/use-draft/use-draft';
+import { Button } from '@ui/primitives/button';
 import { Textarea } from '@ui/primitives/textarea';
 import { AlignLeft } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -26,10 +28,12 @@ export default function TaskDescriptionField({
 
   if (!isEditing) {
     return (
-      <button
+      <Button // ui-guard-allow:unstyled-look -- the description reads as page text and turns into a field in place, so it has no button look
         className="flex w-full items-start gap-2 rounded-md px-1 py-1 text-left text-sm hover:bg-hover"
         onClick={() => setIsEditing(true)}
-        type="button"
+        textTransform="none"
+        variant={ButtonVariant.UNSTYLED}
+        withWrapper={false}
       >
         <AlignLeft
           aria-hidden="true"
@@ -43,7 +47,7 @@ export default function TaskDescriptionField({
         >
           {draft || translate('descriptionPlaceholder')}
         </span>
-      </button>
+      </Button>
     );
   }
 
