@@ -52,7 +52,7 @@ export default function SidebarActionTrigger({
       <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-200 group-hover:text-foreground/80">
         {hoverIcon}
       </span>
-      <span className="min-w-0 flex-1 truncate text-sm font-medium tracking-[-0.01em] text-foreground/90 transition-colors duration-200">
+      <span className="min-w-0 flex-1 truncate text-sm font-medium tracking-normal text-foreground/90 transition-colors duration-200">
         {label}
       </span>
       {shortcut ? (

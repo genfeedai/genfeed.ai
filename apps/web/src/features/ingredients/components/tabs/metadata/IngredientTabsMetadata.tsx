@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  ButtonSize,
-  ButtonVariant,
-  formatEnumLabel,
-} from '@genfeedai/contracts';
+import { ButtonVariant, formatEnumLabel } from '@genfeedai/contracts';
 import type { IUser } from '@genfeedai/contracts/interfaces';
 import type { IngredientTabsMetadataProps } from '@genfeedai/contracts/interfaces/components/ingredient-tabs.interface';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
@@ -12,10 +8,9 @@ import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-a
 import { IngredientsService } from '@genfeedai/services/content/ingredients.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
-import { Button } from '@ui/primitives/button';
-import { RefreshCw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -231,19 +226,12 @@ export default function IngredientTabsMetadata({
         ))}
       </div>
 
-      <Button
-        icon={
-          // ui-guard-allow:loading-spinner -- refresh icon rotates while refetching, not a loading placeholder
-          <RefreshCw
-            className={`size-4 ${isRefreshing ? 'animate-spin' : ''}`}
-          />
-        }
-        tooltip={translate('refreshMetadata')}
-        variant={ButtonVariant.SECONDARY}
-        size={ButtonSize.SM}
-        onClick={handleRefreshMetadata}
+      <ButtonRefresh
         isDisabled={isRefreshing}
-        ariaLabel={translate('refreshMetadata')}
+        isRefreshing={isRefreshing}
+        label={translate('refreshMetadata')}
+        onClick={handleRefreshMetadata}
+        variant={ButtonVariant.SECONDARY}
       />
     </div>
   );

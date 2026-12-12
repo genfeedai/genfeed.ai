@@ -2974,6 +2974,7 @@
         "enableScheduleFor": "Activar la programación de {name}",
         "openWorkflow": "Abrir {name}",
         "sectionAll": "Todos los flujos de trabajo",
+        "sectionsLabel": "Secciones de flujos de trabajo",
         "sectionRecent": "Recientes",
         "sectionFavorites": "Favoritos",
         "sectionMostUsed": "Los más usados por tu equipo",

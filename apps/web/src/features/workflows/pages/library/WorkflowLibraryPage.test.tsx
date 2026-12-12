@@ -468,14 +468,14 @@ describe('WorkflowLibraryPage card semantics', () => {
     mocks.mostUsed = [{ ...mocks.workflows[0], executionCount: 23 }];
     render(<WorkflowLibraryPage />);
     expect(screen.getAllByRole('article')).toHaveLength(7);
-    fireEvent.click(screen.getByRole('button', { name: 'Recent' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Recent' }));
     expect(
       within(screen.getByTestId('workflow-section-recent')).queryByText(
         'Workflow 7',
       ),
     ).toBeNull();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Most used by your team' }),
+      screen.getByRole('radio', { name: 'Most used by your team' }),
     );
     expect(
       within(screen.getByTestId('workflow-section-most-used')).getByText(
@@ -487,7 +487,7 @@ describe('WorkflowLibraryPage card semantics', () => {
         'switch',
       ),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Favorites' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Favorites' }));
     expect(
       within(screen.getByTestId('workflow-section-favorites')).getByRole(
         'button',
@@ -500,7 +500,7 @@ describe('WorkflowLibraryPage card semantics', () => {
     mocks.mostUsed = [{ ...mocks.workflows[0], executionCount: 23 }];
     const { rerender } = render(<WorkflowLibraryPage />);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Most used by your team' }),
+      screen.getByRole('radio', { name: 'Most used by your team' }),
     );
     const team = within(screen.getByTestId('workflow-section-most-used'));
     expect(team.queryByRole('button', { name: 'Add to favorites' })).toBeNull();
@@ -518,13 +518,13 @@ describe('WorkflowLibraryPage card semantics', () => {
   it('keeps the library usable when Favorites fails', () => {
     mocks.favoriteError = true;
     render(<WorkflowLibraryPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Favorites' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Favorites' }));
     expect(
       within(screen.getByTestId('workflow-section-favorites')).getByRole(
         'alert',
       ),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'All workflows' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'All workflows' }));
     expect(
       within(screen.getByTestId('workflow-section-all')).getByRole('link', {
         name: 'Open Scheduled workflow',

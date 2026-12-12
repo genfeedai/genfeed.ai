@@ -1,4 +1,5 @@
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, CardPadding, CardVariant } from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { type ReactElement, useEffect, useState } from 'react';
 
@@ -116,9 +117,11 @@ export function ConnectedAccounts(): ReactElement {
         const isConnected = credential?.isConnected;
 
         return (
-          <div
+          <Card
             key={key}
-            className="flex items-center justify-between rounded border border-border px-3 py-2"
+            variant={CardVariant.BORDERED}
+            padding={CardPadding.SM}
+            bodyClassName="flex-row items-center justify-between"
           >
             <div>
               <span className="text-sm text-foreground">{label}</span>
@@ -142,7 +145,7 @@ export function ConnectedAccounts(): ReactElement {
                   ? 'Reconnect'
                   : 'Connect'}
             </Button>
-          </div>
+          </Card>
         );
       })}
     </div>
