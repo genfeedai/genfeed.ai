@@ -1,11 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { EventCheckoutService } from '@api/events/event-checkout.service';
 import { EventFilmCheckpointService } from '@api/events/event-film-checkpoint.service';
+import { EventFilmEmailService } from '@api/events/event-film-email.service';
 import { EventFilmFulfilmentService } from '@api/events/event-film-fulfilment.service';
 import {
   EventFilmMediaService,
   type FilmOrder,
 } from '@api/events/event-film-media.service';
+import {
+  EventFilmRemindersService,
+  nextFilmReminder,
+} from '@api/events/event-film-reminders.service';
 import { EventFilmsService } from '@api/events/event-films.service';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
@@ -312,7 +317,9 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       await prisma.eventOrder.update({
         where: { id },
         data: {
-          paidAt: new Date(),
+          paidAt: new Date(
+            Date.parse(CHRISTMAS_FILM.cutoff) + (kids ? 1000 : -1000),
+          ),
           status: 'generating',
           film: { update: { addons, phase: 'script', nextRunAt: new Date() } },
         },
@@ -321,6 +328,8 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       await advance();
       await advance();
       const review = await service.view(token);
+      if (kids) expect(review.files.print).toContain('.jpg');
+      else expect(review.files.print).toBeUndefined();
       expect(review.scenes).toHaveLength(count);
       expect(review.videoUrl).toBeUndefined();
       await service.review(token, {
@@ -357,6 +366,107 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     },
     60000,
   );
+
+  it('sends three reminders and a deadline once across restarts, then honours address-wide opt-out', async () => {
+    const address = `reminder${email}`;
+    const { token } = await preview(address);
+    const order = await prisma.eventOrder.findFirstOrThrow({
+      where: { tokenHash: links.hashToken(token) },
+    });
+    const day = 86400_000;
+    const cutoff = Date.parse(CHRISTMAS_FILM.cutoff);
+    const start = new Date(cutoff - 12 * day);
+    const messages: { idempotencyKey: string; text: string; html: string }[] =
+      [];
+    const send = new EventFilmEmailService(links, {
+      deliverEmail: async (message: (typeof messages)[number]) =>
+        messages.push(message),
+    } as never);
+    const make = () =>
+      new EventFilmRemindersService(
+        db,
+        send,
+        {} as never,
+        {
+          error: (_msg: string, err: unknown) => {
+            throw err;
+          },
+        } as never,
+      );
+    await prisma.eventFilm.update({
+      where: { orderId: order.id },
+      data: { phase: 'preview', reminderAt: nextFilmReminder(start, 0) },
+    });
+    for (const n of [1, 3, 7, 10, 11, 12]) {
+      const date = new Date(start.getTime() + n * day);
+      await Promise.all([make().sweep(date), make().sweep(date)]);
+    }
+    expect(messages.map((m) => m.idempotencyKey.split('/').at(-1))).toEqual([
+      'reminder-0',
+      'reminder-1',
+      'reminder-2',
+      'deadline',
+    ]);
+    for (const message of messages) {
+      expect(message.text).toContain(`${token}#unsubscribe`);
+      expect(message.html).toContain('abbestellen');
+    }
+    await service.unsubscribe(token);
+    const next = await preview(address);
+    expect((await service.view(next.token)).unsubscribed).toBe(true);
+    expect(nextFilmReminder(new Date(cutoff), 0)).toBeNull();
+  });
+  it('purges expired unpaid art and answers while retaining a shared original', async () => {
+    const { token } = await preview(`expire${email}`);
+    const order = await prisma.eventOrder.findFirstOrThrow({
+      where: { tokenHash: links.hashToken(token) },
+    });
+    const photo = `shared-${email}`;
+    const other = await preview(`retain${email}`);
+    await prisma.eventOrder.update({
+      where: { tokenHash: links.hashToken(other.token) },
+      data: { sourceKey: photo },
+    });
+    await prisma.eventOrder.update({
+      where: { id: order.id },
+      data: {
+        expiresAt: new Date(0),
+        film: {
+          update: {
+            sourceKeys: [photo],
+            items: {
+              create: {
+                kind: 'cover',
+                nodeId: 'cover',
+                workflowKey: 'story-film-poster',
+                runId: order.id,
+                storageKey: 'expired.jpg',
+              },
+            },
+          },
+        },
+      },
+    });
+    const removed: string[] = [];
+    const cleanup = new EventFilmRemindersService(
+      db,
+      {} as never,
+      { deleteStoredObject: async (key: string) => removed.push(key) } as never,
+      {
+        error: (_msg: string, err: unknown) => {
+          throw err;
+        },
+      } as never,
+    );
+    await cleanup.sweep();
+    expect(removed).toEqual(['expired.jpg']);
+    expect(
+      await prisma.eventOrder.findUnique({ where: { id: order.id } }),
+    ).toBeNull();
+    expect(await prisma.eventFilm.count({ where: { orderId: order.id } })).toBe(
+      0,
+    );
+  });
 
   it('fulfils only the Stripe-confirmed SKU once and disables the film page after a refund', async () => {
     const { token } = await preview(`payment${email}`);

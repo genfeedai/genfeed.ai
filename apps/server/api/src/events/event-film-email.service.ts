@@ -8,12 +8,17 @@ import type { EventOrder } from '@genfeedai/prisma';
 import {
   buildSystemEmailHtml,
   buildSystemEmailParagraph,
+  escapeSystemEmailHtml,
 } from '@helpers/email/system-email.helper';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const COPY = {
   en: {
+    reminder:
+      'Your poster is waiting. Give someone you love the leading role this Christmas.',
+    deadline: 'Order by 22 December for a film to share on Christmas Eve',
+    unsubscribe: 'Stop Christmas film reminders',
     preview: 'Your Christmas film poster is ready',
     review:
       'Your Christmas story is ready to review. Make any changes within 12 hours before filming begins.',
@@ -22,6 +27,10 @@ const COPY = {
     failed: 'We couldn’t complete your film. Open your private page for help.',
   },
   de: {
+    reminder:
+      'Dein Plakat wartet auf dich. Verschenke die Hauptrolle zu Weihnachten.',
+    deadline: 'Bestelle bis zum 22. Dezember für einen Film an Heiligabend',
+    unsubscribe: 'Erinnerungen zum Weihnachtsfilm abbestellen',
     preview: 'Dein Weihnachtsfilmplakat ist fertig',
     review:
       'Deine Geschichte ist fertig. Du hast 12 Stunden für Änderungen, bevor wir den Film erstellen.',
@@ -31,6 +40,11 @@ const COPY = {
       'Dein Film konnte nicht erstellt werden. Hilfe findest du auf deiner privaten Seite.',
   },
   fr: {
+    reminder:
+      'Votre affiche vous attend. Offrez le premier rôle à un être cher pour Noël.',
+    deadline:
+      'Commandez avant la fin du 22 décembre pour offrir le film au réveillon',
+    unsubscribe: 'Se désabonner des rappels de Noël',
     preview: 'Votre affiche de Noël est prête',
     review:
       'Votre histoire est prête. Vous avez 12 heures pour la modifier avant la création du film.',
@@ -40,6 +54,10 @@ const COPY = {
       'Nous n’avons pas pu terminer votre film. Consultez votre page privée pour obtenir de l’aide.',
   },
   es: {
+    reminder: 'Tu cartel te espera. Regala el papel protagonista esta Navidad.',
+    deadline:
+      'Pide tu película antes de que termine el 22 de diciembre para verla en Nochebuena',
+    unsubscribe: 'Dejar de recibir recordatorios de Navidad',
     preview: 'Tu cartel de Navidad está listo',
     review:
       'Tu historia está lista. Tienes 12 horas para hacer cambios antes de que creemos la película.',
@@ -58,20 +76,31 @@ export class EventFilmEmailService {
   ) {}
   async send(
     order: EventOrder,
-    phase: 'preview' | 'review' | 'ready' | 'failed',
+    phase: 'preview' | 'review' | 'ready' | 'failed' | 'deadline' | 'reminder',
+    slot = 0,
   ) {
     const locale = eventEmailLocale(order.locale);
     const copy = COPY[locale];
     const url = this.links.filmUrl(order.id, locale);
     const title = copy[phase];
+    const optOut =
+      phase === 'deadline' || phase === 'reminder' || phase === 'preview'
+        ? `${url}#unsubscribe`
+        : null;
+    const link = optOut
+      ? `<p><a href="${escapeSystemEmailHtml(optOut)}">${copy.unsubscribe}</a></p>`
+      : '';
+    const key = phase === 'reminder' ? `reminder-${slot}` : phase;
     await this.notifications.deliverEmail({
       to: order.email,
-      idempotencyKey: `events/film/${order.id}/${phase}`,
+      idempotencyKey: `events/film/${order.id}/${key}`,
       subject: title,
-      text: [title, url].join('\n\n'),
+      text: [title, url, ...(optOut ? [copy.unsubscribe, optOut] : [])].join(
+        '\n\n',
+      ),
       html: buildSystemEmailHtml({
         action: { label: copy.action, url },
-        bodyHtml: buildSystemEmailParagraph(title),
+        bodyHtml: buildSystemEmailParagraph(title) + link,
         fallbackUrl: url,
         footerNote: EVENT_READY_EMAIL_COPY[locale].footerNote,
         preheader: title,

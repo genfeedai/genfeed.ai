@@ -9,6 +9,7 @@ import { EventFilmCheckpointService } from '@api/events/event-film-checkpoint.se
 import { EventFilmEmailService } from '@api/events/event-film-email.service';
 import { EventFilmFulfilmentService } from '@api/events/event-film-fulfilment.service';
 import { EventFilmMediaService } from '@api/events/event-film-media.service';
+import { EventFilmRemindersService } from '@api/events/event-film-reminders.service';
 import { EventFilmsService } from '@api/events/event-films.service';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { EventImageGeneratorService } from '@api/events/event-image-generator.service';
@@ -55,6 +56,7 @@ import { Module } from '@nestjs/common';
   ],
   providers: [
     EventFilmEmailService,
+    EventFilmRemindersService,
     EventFilmFulfilmentService,
     EventFilmCheckpointService,
     EventFilmsService,
