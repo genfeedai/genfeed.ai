@@ -44,9 +44,23 @@ describe('AnalyticsResponseProjection', () => {
       likes: 0,
       saves: 0,
       shares: 0,
-      views: 0,
+      views: null,
     });
     expect(result[1]?.youtube).toEqual(result[0]?.instagram);
+  });
+
+  it('preserves unavailable views and observed zero in daily responses', () => {
+    const rows = projection.buildTimeSeries(
+      [
+        { day: '2026-01-01', platform: 'YOUTUBE', views: null },
+        { day: '2026-01-02', platform: 'YOUTUBE', views: 0 },
+      ],
+      new Date('2026-01-01'),
+      new Date('2026-01-02'),
+    );
+    expect(rows[0]?.youtube).toMatchObject({ views: null });
+    expect(rows[1]?.youtube).toMatchObject({ views: 0 });
+    expect(rows[1]?.instagram).toMatchObject({ views: null });
   });
 
   it('preserves overview metric and zero-baseline growth definitions', () => {
@@ -77,6 +91,12 @@ describe('AnalyticsResponseProjection', () => {
       totalEngagement: 85,
       totalPosts: 10,
       totalViews: 1_000,
+      totalImpressions: null,
+      coveredDestinations: 0,
+      eligibleDestinations: 0,
+      viewDestinations: 0,
+      publishedDestinations: 0,
+      measurementTimezone: 'UTC',
     });
   });
 

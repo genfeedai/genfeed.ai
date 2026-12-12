@@ -228,6 +228,9 @@ export class AnalyticsController {
         req.query?.startDate || '',
         req.query?.endDate || '',
         req.query?.brandId || '',
+        req.query?.platform || '',
+        req.query?.credentialId || '',
+        req.query?.postId || '',
       ]),
     tags: ['analytics', 'timeseries'],
     ttl: 300,
@@ -274,6 +277,7 @@ export class AnalyticsController {
       finalEndDate,
       organizationId,
       query.brandId,
+      query,
     );
 
     return serializeSingle(
@@ -290,6 +294,9 @@ export class AnalyticsController {
         req.query?.startDate || 'default',
         req.query?.endDate || 'default',
         req.query?.brandId || '',
+        req.query?.platform || '',
+        req.query?.credentialId || '',
+        req.query?.postId || '',
       ]),
     tags: ['analytics', 'overview'],
     ttl: 300,
@@ -312,6 +319,7 @@ export class AnalyticsController {
       query.endDate,
       query.brandId,
       organizationId,
+      query,
     );
     return serializeSingle(req, AnalyticsOverviewSerializer, data);
   }
@@ -344,6 +352,7 @@ export class AnalyticsController {
       query.platform as CredentialPlatform,
       organizationId,
       query.source,
+      query,
     );
     return serializeSingle(req, AnalyticsTopPostSerializer, data);
   }
@@ -355,6 +364,9 @@ export class AnalyticsController {
         req.query?.startDate || 'default',
         req.query?.endDate || 'default',
         req.query?.brandId || '',
+        req.query?.platform || '',
+        req.query?.credentialId || '',
+        req.query?.postId || '',
       ]),
     tags: ['analytics', 'platforms'],
     ttl: 300,
@@ -389,6 +401,9 @@ export class AnalyticsController {
         req.query?.endDate || 'default',
         req.query?.metric || 'views',
         req.query?.brandId || '',
+        req.query?.platform || '',
+        req.query?.credentialId || '',
+        req.query?.postId || '',
       ]),
     tags: ['analytics', 'growth'],
     ttl: 300,
@@ -423,6 +438,9 @@ export class AnalyticsController {
         req.query?.startDate || 'default',
         req.query?.endDate || 'default',
         req.query?.brandId || '',
+        req.query?.platform || '',
+        req.query?.credentialId || '',
+        req.query?.postId || '',
         req.query?.platform || '',
       ]),
     tags: ['analytics', 'engagement'],

@@ -2,6 +2,8 @@ import { AccountAnalyticsService } from '@api/endpoints/analytics/account-analyt
 import { AnalyticsMetric } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.unmock('@genfeedai/prisma');
+
 function sqlText(query: unknown): string {
   if (query && typeof query === 'object') {
     const record = query as {
@@ -75,7 +77,10 @@ describe('AccountAnalyticsService', () => {
     expect(result.unattributedPostCount).toBe(0);
     expect(prisma.credential.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ isConnected: true }),
+        where: expect.objectContaining({
+          organizationId: 'org-1',
+          isDeleted: false,
+        }),
       }),
     );
   });
@@ -113,14 +118,49 @@ describe('AccountAnalyticsService', () => {
     expect(where.organizationId).toBe('org-1');
   });
 
-  it('always requires a connected account on drill-down', async () => {
+  it('keeps disconnected account history reachable on drill-down', async () => {
     await service.getAccount('org-1', 'cred-1', { status: 'all' });
 
     expect(prisma.credential.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ isConnected: true }),
+        where: expect.objectContaining({
+          organizationId: 'org-1',
+          isDeleted: false,
+        }),
       }),
     );
+  });
+
+  it('deduplicates imported destination counts while retaining lifetime account age', async () => {
+    prisma.credential.findMany.mockResolvedValue([credential(1)]);
+    prisma.post.groupBy
+      .mockResolvedValueOnce([
+        {
+          credentialId: 'cred-1',
+          externalId: 'provider-post',
+          platform: 'twitter',
+          _count: { _all: 2 },
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          credentialId: 'cred-1',
+          _min: { publishedAt: new Date('2025-01-01') },
+        },
+      ]);
+    const result = await service.listAccounts('org-1', {
+      startDate: '2026-01-01',
+      endDate: '2026-01-07',
+    });
+    expect(result.accounts[0]).toMatchObject({
+      publishedPosts: 1,
+      identity: { firstPublishedAt: '2025-01-01T00:00:00.000Z' },
+    });
+    expect(
+      result.accounts[0]?.metrics.find(
+        (metric) => metric.metric === AnalyticsMetric.POSTS,
+      )?.change,
+    ).toBe(1);
   });
 
   it('lists fifty accounts in one page', async () => {
@@ -243,6 +283,13 @@ describe('AccountAnalyticsService', () => {
   });
 
   it('evaluates the policy metric independently of the selected sort metric', async () => {
+    prisma.post.groupBy.mockResolvedValue([
+      {
+        credentialId: 'cred-1',
+        _count: { _all: 3 },
+        _min: { publishedAt: new Date('2026-01-01') },
+      },
+    ]);
     prisma.credential.findMany.mockResolvedValue([credential(1)]);
     vi.spyOn(service, 'getPolicy').mockResolvedValue({
       healthyMin: 100,
@@ -383,9 +430,9 @@ describe('AccountAnalyticsService', () => {
 
     expect(views).toMatchObject({ change: 500, lifetime: 1500 });
     expect(followers).toMatchObject({ change: 75, lifetime: 475 });
-    expect(queries[0]).toContain('pa."isDeleted" = false');
+    expect(queries[0]).toContain('WHERE "isDeleted" = false');
     expect(queries[0]).toContain(
-      'CASE WHEN pa."totalViews" > 0 THEN pa."totalViews" ELSE COALESCE(pa."impressions", 0) END',
+      `WHEN "metricAvailability"->>'views' = 'unavailable' THEN NULL`,
     );
   });
 });

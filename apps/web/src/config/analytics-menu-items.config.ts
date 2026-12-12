@@ -10,12 +10,11 @@ import {
   Quote,
   SquareActivity,
   Telescope,
-  UsersRound,
   Zap,
 } from 'lucide-react';
 
 /**
- * Overview, Posts, Accounts and Newsletter are always listed. The other destinations are
+ * Overview, Posts and Newsletter are always listed. The other destinations are
  * release items (`releaseItemId`), listed once released in Admin → Flags.
  *
  * Analytics is the single home for measuring the brand's own content — the
@@ -23,7 +22,7 @@ import {
  * (Trends) are research, so they live in Discovery.
  *
  * Shell already labels the module Analytics. What-happened destinations sit
- * ungrouped under that header (Overview, Posts, Accounts, Newsletter,
+ * ungrouped under that header (Overview, Posts, Newsletter,
  * Brands, Streaks) so the
  * sidebar does not stack ANALYTICS + PERFORMANCE. Intelligence stays a group
  * (Insights, Hooks, Outliers, Breakouts, Lab).
@@ -52,14 +51,6 @@ export const ANALYTICS_MENU_ITEMS: MenuItemConfig[] = [
     matchPaths: [APP_ROUTES.ANALYTICS.POSTS],
     outline: PostCard,
     solid: PostCard,
-  },
-  {
-    group: '',
-    href: APP_ROUTES.ANALYTICS.ACCOUNTS,
-    label: 'Accounts',
-    matchPaths: [APP_ROUTES.ANALYTICS.ACCOUNTS],
-    outline: UsersRound,
-    solid: UsersRound,
   },
   {
     group: '',

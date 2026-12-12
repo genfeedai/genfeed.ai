@@ -7,15 +7,15 @@ type SocialPlatform = Platform;
 
 export interface PlatformTimeSeriesDataPoint {
   date: string;
-  instagram?: number;
-  tiktok?: number;
-  youtube?: number;
-  facebook?: number;
-  twitter?: number;
-  linkedin?: number;
-  reddit?: number;
-  pinterest?: number;
-  medium?: number;
+  instagram?: number | null;
+  tiktok?: number | null;
+  youtube?: number | null;
+  facebook?: number | null;
+  twitter?: number | null;
+  linkedin?: number | null;
+  reddit?: number | null;
+  pinterest?: number | null;
+  medium?: number | null;
 }
 
 export interface PlatformTimeSeriesChartProps {

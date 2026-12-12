@@ -9,6 +9,17 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AnalyticsTopAccounts from './analytics-top-accounts';
 
+vi.mock('@contexts/analytics/analytics-context', () => ({
+  useAnalyticsContext: () => ({
+    dateRange: {
+      startDate: new Date('2026-01-01'),
+      endDate: new Date('2026-01-07'),
+    },
+    filters: {},
+    refreshTrigger: 0,
+  }),
+}));
+
 const mocks = vi.hoisted(() => ({
   pathname: '/acme/brand-x/analytics/overview',
 }));
@@ -78,7 +89,7 @@ describe('AnalyticsTopAccounts navigation', () => {
       ).toHaveAttribute('href', `/acme/${scope}/analytics/accounts`);
       expect(screen.getByRole('link', { name: /Account one/ })).toHaveAttribute(
         'href',
-        `/acme/${scope}/analytics/accounts/account-1`,
+        `/acme/${scope}/analytics/accounts/account-1?startDate=2026-01-01&endDate=2026-01-07`,
       );
     },
   );

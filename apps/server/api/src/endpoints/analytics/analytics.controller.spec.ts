@@ -272,6 +272,7 @@ describe('AnalyticsController', () => {
         '2025-01-31',
         'brand_1',
         undefined,
+        query,
       );
       expect(result).toBeDefined();
     });
@@ -282,9 +283,7 @@ describe('AnalyticsController', () => {
         brandId: 'brand_1',
         source: 'extension',
       } as TopContentQueryDto);
-      expect(analyticsService.getTopContent.mock.calls[0].at(-1)).toBe(
-        'extension',
-      );
+      expect(analyticsService.getTopContent.mock.calls[0][7]).toBe('extension');
     });
 
     it('should return top content', async () => {
@@ -314,6 +313,7 @@ describe('AnalyticsController', () => {
         'twitter',
         'org_123',
         undefined,
+        query,
       );
       expect(result).toBeDefined();
     });

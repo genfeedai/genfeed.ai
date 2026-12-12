@@ -48,7 +48,7 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
   const { brandSlug, href, orgHref, activeHref } = useOrgUrl();
   const connectorsHref = useConnectorsModalHref();
   const { brandId } = useCollectionScope();
-  const { dateRange, refreshTrigger } = useAnalyticsContext();
+  const { dateRange, refreshTrigger, filters } = useAnalyticsContext();
   const { startDate, endDate } = getDateRangeWithDefaults(
     dateRange.startDate ?? undefined,
     dateRange.endDate ?? undefined,
@@ -64,6 +64,8 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
     refresh: refreshAnalytics,
   } = useAnalytics({
     autoLoad: true,
+    platform: filters?.platform,
+    credentialId: filters?.credentialId,
     endDate,
     scope,
     startDate,
@@ -96,6 +98,8 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
     timeseriesCachedAt,
     timeseriesData,
   } = useTimeseries({
+    platform: filters?.platform,
+    credentialId: filters?.credentialId,
     dateRange,
     scope,
   });
@@ -205,22 +209,26 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
       },
       {
         analyticsMetric: 'posts' as const,
-        label: 'Total Posts',
+        label: 'Posts published',
         value: analytics?.totalPosts || 0,
       },
       {
         analyticsMetric: 'views' as const,
-        label: 'Total Views',
+        label: 'Measured views',
         trend:
           analytics?.totalViews && analytics?.viewsGrowth
             ? analytics.viewsGrowth
             : undefined,
         trendLabel: 'vs prev',
-        value: analytics?.totalViews || 0,
+        value:
+          analytics?.viewDestinations === 0 &&
+          (analytics?.eligibleDestinations ?? 0) > 0
+            ? 'Unavailable'
+            : analytics?.totalViews || 0,
       },
       {
         analyticsMetric: 'engagement' as const,
-        label: 'Total Engagement',
+        label: 'Measured engagement',
         trend:
           analytics?.totalEngagement && analytics?.engagementGrowth
             ? analytics.engagementGrowth
@@ -230,8 +238,12 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
       },
       {
         analyticsMetric: 'engagementRate' as const,
-        label: 'Avg Engagement Rate',
-        value: `${(analytics?.avgEngagementRate || 0).toFixed(2)}%`,
+        label: 'Engagement / measured views',
+        value:
+          analytics?.viewDestinations === analytics?.eligibleDestinations &&
+          (analytics?.totalViews ?? 0) > 0
+            ? `${(analytics?.avgEngagementRate || 0).toFixed(2)}%`
+            : 'Unavailable',
       },
       {
         label: 'Active Platforms',
@@ -410,6 +422,7 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
   };
 
   return {
+    performanceQuery: `startDate=${startDate}&endDate=${endDate}`,
     agentBlocks,
     analytics,
     brandsLeaderboard,

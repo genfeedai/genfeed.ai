@@ -33,4 +33,7 @@ export const analyticsTopPostAttributes = createEntityAttributes([
   'visibility',
   'source',
   'metricsStatus',
+  'totalImpressions',
+  'measuredAt',
+  'measurementBasis',
 ]);

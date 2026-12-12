@@ -286,6 +286,10 @@ vi.mock('@services/organization/users.service', () => ({
   UsersService: class UsersService {},
 }));
 
+vi.mock('@/features/analytics/components/AnalyticsReportingFilters', () => ({
+  default: () => null,
+}));
+
 vi.mock('@/features/analytics/accounts/analytics-top-accounts', () => ({
   default: () => <div data-testid="top-accounts-section" />,
 }));

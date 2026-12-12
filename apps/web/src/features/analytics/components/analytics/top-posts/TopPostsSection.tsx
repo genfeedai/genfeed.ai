@@ -20,7 +20,7 @@ interface TopPost {
   platform: string;
   brandName?: string;
   brandLogo?: string;
-  totalViews: number;
+  totalViews: number | null;
   totalLikes: number;
   totalComments: number;
   thumbnailUrl?: string;
@@ -30,6 +30,7 @@ interface TopPost {
 
 export interface TopPostsSectionProps {
   posts: TopPost[];
+  performanceQuery?: string;
   isLoading?: boolean;
   basePath?: string;
   className?: string;
@@ -39,6 +40,7 @@ export interface TopPostsSectionProps {
 
 export default function TopPostsSection({
   posts,
+  performanceQuery,
   isLoading = false,
   basePath = '/publishing',
   className,
@@ -85,7 +87,10 @@ export default function TopPostsSection({
     >
       <div className="space-y-4">
         {/* Featured Post (#1) */}
-        <Link href={`${basePath}/${featuredPost.postId}`} className="block">
+        <Link
+          href={`${basePath}/${featuredPost.postId}${performanceQuery ? `?${performanceQuery}` : ''}`}
+          className="block"
+        >
           <div className="relative overflow-hidden bg-muted aspect-video group">
             {featuredPost.isVideo && featuredPost.ingredientUrl ? (
               <VideoPlayer
@@ -148,7 +153,9 @@ export default function TopPostsSection({
               >
                 <span className="flex items-center gap-1.5">
                   <Eye className="size-4" />
-                  {formatCompactNumber(featuredPost.totalViews)}
+                  {featuredPost.totalViews == null
+                    ? '—'
+                    : formatCompactNumber(featuredPost.totalViews)}
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Heart className="size-4" />
@@ -169,7 +176,7 @@ export default function TopPostsSection({
             {remainingPosts.map((post, index) => (
               <Link
                 key={post.postId}
-                href={`${basePath}/${post.postId}`}
+                href={`${basePath}/${post.postId}${performanceQuery ? `?${performanceQuery}` : ''}`}
                 className="relative group"
               >
                 <div className="aspect-square overflow-hidden bg-muted relative">
@@ -200,7 +207,9 @@ export default function TopPostsSection({
                     size="lg"
                     variant="overlay"
                   >
-                    {formatCompactNumber(post.totalViews)}
+                    {post.totalViews == null
+                      ? '—'
+                      : formatCompactNumber(post.totalViews)}
                   </Badge>
                 </div>
               </Link>

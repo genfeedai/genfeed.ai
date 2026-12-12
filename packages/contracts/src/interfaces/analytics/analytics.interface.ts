@@ -1,6 +1,26 @@
 import type { TrendDirection } from '../..';
 
+export interface IAnalyticsPeriodOverview {
+  totalPosts: number;
+  totalViews: number;
+  totalImpressions: number | null;
+  totalEngagement: number;
+  avgEngagementRate: number;
+  coveredDestinations: number;
+  eligibleDestinations: number;
+  viewDestinations: number;
+  publishedDestinations: number;
+  measurementTimezone: string;
+  growth: { engagement: number; posts: number; views: number };
+}
+
 export interface IAnalytics {
+  totalImpressions?: number | null;
+  coveredDestinations?: number;
+  eligibleDestinations?: number;
+  viewDestinations?: number;
+  publishedDestinations?: number;
+  measurementTimezone?: string;
   totalPosts: number;
   totalViews: number;
   totalLikes?: number;
@@ -173,6 +193,9 @@ export interface IEngagementBreakdown {
 }
 
 export interface ITopContent {
+  viewsAvailability?: 'observed' | 'unavailable';
+  impressions?: number | null;
+  measurementBasis?: 'period-gain';
   postId: string;
   ingredientId: string;
   title: string;

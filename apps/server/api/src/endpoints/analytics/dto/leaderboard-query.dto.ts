@@ -45,6 +45,18 @@ export enum LeaderboardOrder {
 }
 
 export class AnalyticsDateRangeDto {
+  @IsOptional()
+  @IsEntityId()
+  credentialId?: string;
+
+  @IsOptional()
+  @IsEntityId()
+  postId?: string;
+
+  @IsOptional()
+  @IsString()
+  declare platform?: string;
+
   @ApiProperty({
     description:
       'Start date for analytics (YYYY-MM-DD). Defaults to 30 days before endDate.',
@@ -288,7 +300,7 @@ export class AnalyticsFilterQueryDto extends AnalyticsDateRangeDto {
   })
   @IsOptional()
   @IsString()
-  platform?: string;
+  declare platform?: string;
 }
 
 export class AnalyticsExportQueryDto extends AnalyticsFilterQueryDto {
@@ -298,7 +310,7 @@ export class AnalyticsExportQueryDto extends AnalyticsFilterQueryDto {
   })
   @IsOptional()
   @IsString()
-  postId?: string;
+  declare postId?: string;
 
   @ApiProperty({
     description: 'Export format',
@@ -369,7 +381,7 @@ export class TopContentQueryDto extends AnalyticsDateRangeDto {
   })
   @IsOptional()
   @IsString()
-  platform?: string;
+  declare platform?: string;
 }
 
 export class GrowthQueryDto extends AnalyticsDateRangeDto {

@@ -16,7 +16,10 @@ export interface TopPostData {
   platform: string;
   brandName?: string;
   brandLogo?: string;
-  totalViews: number;
+  totalViews: number | null;
+  totalImpressions?: number | null;
+  measuredAt?: string;
+  measurementBasis?: string;
   totalLikes: number;
   totalComments: number;
   totalShares: number;
@@ -68,10 +71,12 @@ export function useTopPosts(options: UseTopPostsOptions = {}) {
     limit = 10,
     metric = AnalyticsMetric.VIEWS,
     brandId,
-    platform,
+    platform: providedPlatform,
     source,
   } = options;
-  const { dateRange, refreshTrigger } = useAnalyticsContext();
+  const { dateRange, refreshTrigger, filters } = useAnalyticsContext();
+  const platform = providedPlatform ?? filters?.platform;
+  const credentialId = filters?.credentialId;
 
   const { endDateKey, startDateKey } = useMemo(
     () => getDateRangeKeys(dateRange),
@@ -86,6 +91,7 @@ export function useTopPosts(options: UseTopPostsOptions = {}) {
     brandId ?? 'all',
     platform ?? 'all',
     source ?? 'all',
+    credentialId ?? 'all',
     startDateKey ?? 'none',
     endDateKey ?? 'none',
   );
@@ -102,6 +108,7 @@ export function useTopPosts(options: UseTopPostsOptions = {}) {
             startDate: startDateKey ?? undefined,
             ...(brandId && { brand: brandId }),
             ...(platform && { platform }),
+            ...(credentialId && { credentialId }),
             ...(source && { source }),
           })) as TopPostData[]) || NO_POSTS;
         TOP_POSTS_CACHE?.set(savedCopyKey, posts, TOP_POSTS_CACHE_TTL_MS);
@@ -133,6 +140,7 @@ export function useTopPosts(options: UseTopPostsOptions = {}) {
       brandId ?? null,
       platform ?? null,
       source ?? null,
+      credentialId ?? null,
     ],
     refreshKey: refreshTrigger,
     service: (token: string) => AnalyticsService.getInstance(token),

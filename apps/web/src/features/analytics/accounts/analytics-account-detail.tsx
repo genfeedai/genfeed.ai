@@ -15,6 +15,7 @@ import type {
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { formatCompactNumberIntl } from '@helpers/formatting/format/format.helper';
+import { getDateRangeWithDefaults } from '@helpers/utils/date-range.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import type { TableColumn } from '@props/ui/display/table.props';
@@ -30,7 +31,7 @@ import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import AnalyticsAccountXGrowth from '@/features/analytics/accounts/analytics-account-x-growth';
 import { useAccountAnalyticsDetail } from '@/features/analytics/accounts/use-account-analytics-detail';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
@@ -43,7 +44,12 @@ export default function AnalyticsAccountDetail() {
   const { activeHref, href } = useOrgUrl();
   const params = useRouteParams<{ id: string }>();
   const credentialId = params.id ?? '';
-  const { triggerRefresh } = useAnalyticsContext();
+  const { triggerRefresh, dateRange } = useAnalyticsContext();
+  const { startDate, endDate } = getDateRangeWithDefaults(
+    dateRange.startDate ?? undefined,
+    dateRange.endDate ?? undefined,
+  );
+  const performanceQuery = `startDate=${startDate}&endDate=${endDate}`;
   const [selectedPostId, setSelectedPostId] = useSelectedIdParam();
   const detailQuery = useAccountAnalyticsDetail(credentialId);
   const detail: IAccountAnalyticsDetail | null = detailQuery.data ?? null;
@@ -60,7 +66,9 @@ export default function AnalyticsAccountDetail() {
         render: (row) => (
           <Link
             className="hover:underline"
-            href={href(getPublishingPostHref(row.postId))}
+            href={href(
+              `${getPublishingPostHref(row.postId)}?${performanceQuery}`,
+            )}
           >
             {row.title || row.postId}
           </Link>
@@ -73,7 +81,10 @@ export default function AnalyticsAccountDetail() {
             {translateText('views')}
           </AnalyticsMetricLabel>
         ),
-        render: (row) => formatCompactNumberIntl(row.views),
+        render: (row) =>
+          row.viewsAvailability === 'unavailable'
+            ? 'Unavailable'
+            : formatCompactNumberIntl(row.views),
       },
       {
         key: 'likes',
@@ -85,7 +96,7 @@ export default function AnalyticsAccountDetail() {
         render: (row) => formatCompactNumberIntl(row.likes),
       },
     ],
-    [href, translateText],
+    [href, translateText, performanceQuery],
   );
 
   if (error) {
@@ -142,6 +153,10 @@ export default function AnalyticsAccountDetail() {
           size="lg"
         />
       ) : null}
+      <p className="mb-4 text-sm text-muted-foreground">
+        Measured gains in selected dates (UTC). Rankings include older posts.
+        Missing measurements are excluded; observed zero is retained.
+      </p>
       <div className="grid gap-4 md:grid-cols-3">
         {(detail?.metrics ?? []).map((metric) => (
           <Card key={metric.metric}>

@@ -22,6 +22,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import AnalyticsTopAccounts from '@/features/analytics/accounts/analytics-top-accounts';
+import AnalyticsReportingFilters from '@/features/analytics/components/AnalyticsReportingFilters';
 import OrganicSearchPanel from '@/features/analytics/organic-search/OrganicSearchPanel';
 import AnalyticsOverviewAlerts from './analytics-overview-alerts';
 import AnalyticsOverviewHero from './analytics-overview-hero';
@@ -63,6 +64,7 @@ export default function AnalyticsOverview({
   const router = useRouter();
   const { href } = useOrgUrl();
   const {
+    analytics,
     agentBlocks,
     brandsLeaderboard,
     cachedLabel,
@@ -86,6 +88,7 @@ export default function AnalyticsOverview({
     isUsingAnyCache,
     orgsLeaderboard,
     persistAgentDashboardState,
+    performanceQuery,
     primaryKpiItems,
     resetToDefaults,
     retryAllData,
@@ -106,6 +109,7 @@ export default function AnalyticsOverview({
     return (
       <>
         {search}
+        <AnalyticsReportingFilters />
         <EmptyState
           surface="card"
           icon={ChartColumn}
@@ -136,6 +140,20 @@ export default function AnalyticsOverview({
       />
 
       <div className={cn(BLOCK_STACK_CLASS, showAgentDashboard && 'hidden')}>
+        {scope !== PageScope.SUPERADMIN ? <AnalyticsReportingFilters /> : null}
+        {scope !== PageScope.SUPERADMIN && !isLoading ? (
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {analytics.viewDestinations ?? 0} of{' '}
+            {analytics.eligibleDestinations ?? 0} observed destinations report
+            view gains. {analytics.publishedDestinations ?? 0} new deliveries in
+            range. Impressions:{' '}
+            {analytics.totalImpressions == null
+              ? 'unavailable'
+              : analytics.totalImpressions.toLocaleString()}
+            . Performance includes older posts. Missing measurements are
+            excluded, observed zero is retained.
+          </p>
+        ) : null}
         {heroContent && !isLoading ? (
           <AnalyticsOverviewHero heroContent={heroContent} />
         ) : null}
@@ -248,6 +266,7 @@ export default function AnalyticsOverview({
         )}
 
         <AnalyticsOverviewLeaderboards
+          performanceQuery={performanceQuery}
           basePath={basePath}
           brandsLeaderboard={brandsLeaderboard}
           hasBrandLeaderboard={hasBrandLeaderboard}

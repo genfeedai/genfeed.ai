@@ -1,5 +1,6 @@
 'use client';
 
+import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
 import { AnalyticsMetric, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { IAccountAnalytics } from '@genfeedai/contracts/interfaces';
@@ -29,6 +30,12 @@ export default function AnalyticsTopAccounts({
   const translate = useTranslations('pages.analytics.accounts');
   const { href } = useOrgUrl();
   const scope = useCollectionScope();
+  const { dateRange, filters, refreshTrigger } = useAnalyticsContext();
+  const { startDate, endDate } = getDateRangeWithDefaults(
+    dateRange.startDate ?? undefined,
+    dateRange.endDate ?? undefined,
+  );
+  const rangeQuery = `?startDate=${startDate}&endDate=${endDate}`;
   const brandId = scope.brandId;
   const organizationId = organizationIdProp ?? scope.organizationId;
   // The brand context resolves the org id asynchronously. Fetching before it
@@ -39,11 +46,11 @@ export default function AnalyticsTopAccounts({
     enabled: isFetchReady,
     queryFn: async (service) => {
       try {
-        const { startDate, endDate } = getDateRangeWithDefaults();
         const data = (await service.getTopAccounts({
           brandId: brandId || undefined,
           endDate,
           metric: AnalyticsMetric.VIEWS,
+          platform: filters.platform,
           organizationId,
           startDate,
         })) as { accounts?: IAccountAnalytics[] };
@@ -53,10 +60,23 @@ export default function AnalyticsTopAccounts({
         throw error;
       }
     },
-    queryKey: ['analytics', 'top-accounts', organizationId, brandId ?? null],
+    queryKey: [
+      'analytics',
+      'top-accounts',
+      organizationId,
+      brandId ?? null,
+      startDate,
+      endDate,
+      filters.platform,
+    ],
+    refreshKey: refreshTrigger,
     service: (token: string) => AnalyticsService.getInstance(token),
   });
-  const accounts = accountsQuery.data ?? [];
+  const accounts = (accountsQuery.data ?? []).filter(
+    (account) =>
+      !filters.credentialId ||
+      account.identity.credentialId === filters.credentialId,
+  );
 
   if (!isFetchReady || accountsQuery.isPending) {
     return (
@@ -102,7 +122,7 @@ export default function AnalyticsTopAccounts({
               key={account.identity.credentialId}
               density="compact"
               href={href(
-                `${APP_ROUTES.ANALYTICS.ACCOUNTS}/${account.identity.credentialId}`,
+                `${APP_ROUTES.ANALYTICS.ACCOUNTS}/${account.identity.credentialId}${rangeQuery}`,
               )}
               title={
                 <ConnectedAccount

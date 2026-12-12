@@ -15,6 +15,7 @@ import type { ExtensionPublicationCaptureResult } from '@genfeedai/contracts/int
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
+import { getDateRangeWithDefaults } from '@helpers/utils/date-range.util';
 import { useSyncedState } from '@hooks/utils/use-synced-state/use-synced-state';
 import SearchField from '@ui/content/search-field/SearchField';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
@@ -24,6 +25,7 @@ import { LayoutGrid } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import AnalyticsReportingFilters from '@/features/analytics/components/AnalyticsReportingFilters';
 import { useWinnerPosts } from '@/features/analytics/hooks/use-winner-posts/use-winner-posts';
 import AnalyticsPostsGrid from '@/features/analytics/posts-list/analytics-posts-grid';
 import AnalyticsWinnersTable from '@/features/analytics/posts-list/analytics-winners-table';
@@ -76,7 +78,12 @@ export default function AnalyticsPostsList() {
   const [localFocusedPostId, setLocalFocusedPostId] = useSyncedState<
     string | null
   >(urlFocusedPostId || null);
-  const { filters, setFilter, brandId } = useAnalyticsContext();
+  const { filters, setFilter, brandId, dateRange } = useAnalyticsContext();
+  const { startDate, endDate } = getDateRangeWithDefaults(
+    dateRange.startDate ?? undefined,
+    dateRange.endDate ?? undefined,
+  );
+  const performanceQuery = `startDate=${startDate}&endDate=${endDate}`;
   const trackTriggerRef = useRef<HTMLButtonElement>(null);
   const [isTrackModalOpen, setIsTrackModalOpen] = useState(false);
   const [trackingResult, setTrackingResult] =
@@ -145,18 +152,22 @@ export default function AnalyticsPostsList() {
         label: label || 'Untitled Post',
         platform: post.platform,
         postId: post.postId,
+        performanceQuery,
         // Rank is the post's place in the sorted response, not in the search.
         rank: index + 1,
         thumbnailUrl: post.thumbnailUrl,
         totalEngagement: post.totalEngagement || 0,
-        totalViews: post.totalViews || 0,
+        totalViews: post.totalViews,
+        totalImpressions: post.totalImpressions,
+        measuredAt: post.measuredAt,
+        measurementBasis: post.measurementBasis,
         visibility: post.visibility,
         source: post.source,
         metricsStatus: post.metricsStatus,
       });
       return acc;
     }, []);
-  }, [search, topPosts]);
+  }, [search, topPosts, performanceQuery]);
 
   const pagination = useClientPagination(rankedItems, {
     pageSize: POSTS_PAGE_SIZE,
@@ -309,6 +320,7 @@ export default function AnalyticsPostsList() {
 
   return (
     <>
+      <AnalyticsReportingFilters />
       {isTrackModalOpen && brandId ? (
         <TrackPostLinkModal
           key={brandId}

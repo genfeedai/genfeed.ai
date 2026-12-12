@@ -114,7 +114,7 @@ export interface IYouTubeVideoStats {
 
 /** Platform metrics in API time series response (shared between backend response and frontend consumer) */
 export interface ITimeSeriesPlatformMetricsResponse {
-  views: number;
+  views: number | null;
   likes: number;
   comments: number;
   shares: number;

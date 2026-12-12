@@ -22,7 +22,7 @@ interface PlatformMetrics {
   likes: number;
   saves: number;
   shares: number;
-  views: number;
+  views: number | null;
 }
 
 export type AnalyticsBestPostingTime = {
@@ -101,7 +101,7 @@ export class AnalyticsResponseProjection {
         likes: Number(row.likes),
         saves: Number(row.saves),
         shares: Number(row.shares),
-        views: Number(row.views),
+        views: row.views == null ? null : Number(row.views),
       });
       dataMap.set(day, platformMap);
     }
@@ -123,6 +123,12 @@ export class AnalyticsResponseProjection {
     totalEngagement: number;
     totalPosts: number;
     totalViews: number;
+    totalImpressions: number | null;
+    coveredDestinations: number;
+    eligibleDestinations: number;
+    viewDestinations: number;
+    publishedDestinations: number;
+    measurementTimezone: string;
   } {
     const totalLikes = Number(current.total_likes);
     const totalComments = Number(current.total_comments);
@@ -156,6 +162,15 @@ export class AnalyticsResponseProjection {
         posts: postsGrowth,
         views: viewsGrowth,
       },
+      totalImpressions:
+        current.total_impressions == null
+          ? null
+          : Number(current.total_impressions),
+      coveredDestinations: Number(current.covered_destinations ?? 0),
+      eligibleDestinations: Number(current.eligible_destinations ?? 0),
+      viewDestinations: Number(current.view_destinations ?? 0),
+      publishedDestinations: Number(current.published_destinations ?? 0),
+      measurementTimezone: 'UTC',
       totalEngagement,
       totalPosts,
       totalViews,
@@ -205,7 +220,12 @@ export class AnalyticsResponseProjection {
         totalLikes: Number(row.total_likes),
         totalSaves: Number(row.total_saves),
         totalShares: Number(row.total_shares),
-        totalViews: Number(row.total_views),
+        totalViews: row.total_views == null ? null : Number(row.total_views),
+        totalImpressions:
+          row.total_impressions == null ? null : Number(row.total_impressions),
+        measuredAt: row.date,
+        measurementBasis: 'period-gain',
+
         // Observed audience; null when the post never recorded one.
         visibility: typeof row.visibility === 'string' ? row.visibility : null,
       };
@@ -400,7 +420,7 @@ export class AnalyticsResponseProjection {
       likes: 0,
       saves: 0,
       shares: 0,
-      views: 0,
+      views: null,
     };
   }
 

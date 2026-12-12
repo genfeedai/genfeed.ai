@@ -113,15 +113,15 @@ describe('useTimeseries', () => {
     expect(result.current.timeseriesData).toEqual([
       {
         date: '2025-01-01',
-        facebook: 0,
+        facebook: null,
         instagram: 12,
-        linkedin: 0,
-        medium: 0,
-        pinterest: 0,
-        reddit: 0,
-        tiktok: 0,
+        linkedin: null,
+        medium: null,
+        pinterest: null,
+        reddit: null,
+        tiktok: null,
         twitter: 7,
-        youtube: 0,
+        youtube: null,
       },
     ]);
     expect(result.current.isTimeseriesUsingCache).toBe(false);
@@ -156,7 +156,7 @@ describe('useTimeseries', () => {
       twitter: 0,
       youtube: 0,
     };
-    const cacheKey = `timeseries:org-1:${PageScope.ORGANIZATION}:brand-1:2025-01-01:2025-01-07`;
+    const cacheKey = `timeseries:org-1:${PageScope.ORGANIZATION}:brand-1:2025-01-01:2025-01-07:all:all`;
     const timeseriesStore =
       cacheStores.get('analytics:timeseries:') ?? new Map<string, unknown>();
     const timeseriesMetaStore =
@@ -246,7 +246,7 @@ describe('useTimeseries', () => {
     );
     firstVisit.unmount();
 
-    const firstRender: { isLoading: boolean; views?: number }[] = [];
+    const firstRender: { isLoading: boolean; views?: number | null }[] = [];
     renderHook(
       () => {
         const state = useTimeseries({
