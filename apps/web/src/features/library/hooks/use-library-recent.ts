@@ -1,6 +1,5 @@
 'use client';
 
-import { LIBRARY_ASSETS_REFRESH_EVENT } from '@genfeedai/contracts/constants';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
@@ -9,16 +8,15 @@ import {
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { IngredientsService } from '@services/content/ingredients.service';
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
 
 /** A bounded recent read using the same organization/brand boundary as the Library browser. */
-export function useLibraryRecent() {
+export function useLibraryRecent(refreshKey?: unknown) {
   const scope = useCollectionScope();
   const { sessionId } = useAuthIdentity();
   const isReady = isCollectionFetchReady(scope);
   const query = useAuthedQuery<IngredientsService, IIngredient[]>({
     isReady,
+    refreshKey,
     queryKey: [
       'library-recent',
       scope.organizationId,
@@ -46,16 +44,6 @@ export function useLibraryRecent() {
       );
     },
   });
-  const client = useQueryClient();
-  // use-effect-audit: ignore subscribes to asset changes shared with the Library browser
-  useEffect(() => {
-    const refresh = () => {
-      void client.invalidateQueries({ queryKey: ['library-recent'] });
-    };
-    window.addEventListener(LIBRARY_ASSETS_REFRESH_EVENT, refresh);
-    return () =>
-      window.removeEventListener(LIBRARY_ASSETS_REFRESH_EVENT, refresh);
-  }, [client]);
   return {
     items: !isReady || query.isError ? [] : (query.data ?? []),
     isLoading: query.isLoading,

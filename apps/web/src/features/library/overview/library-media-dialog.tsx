@@ -26,7 +26,7 @@ import {
 } from '@ui/primitives/dialog';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { getIngredientShelf } from '@/components/ingredients/inspector/ingredient-shelf.util';
 
 interface LibraryMediaDialogProps {
@@ -54,30 +54,52 @@ function LibraryMediaSession({
   );
   const opener = useRef(document.activeElement as HTMLElement | null);
   const positions = useRef(new Map<string, number>());
-  // Transfer the inspector playhead once; closing leaves it paused at the last preview position.
-  // use-effect-audit: ignore transfers playback between the mounted inspector and modal
-  useEffect(() => {
-    const source = Array.from(
-      document.querySelectorAll<HTMLElement>('[data-library-media-id]'),
-    )
-      .find(
-        (element) => element.dataset.libraryMediaId === items[startIndex]?.id,
+  const initializedMedia = useRef(new WeakSet<HTMLVideoElement>());
+  const initialId = items[startIndex]?.id;
+  const bindPlayback = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!node) return;
+      const source = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-library-media-id]'),
       )
-      ?.querySelector('video');
-    const initialId = items[startIndex]?.id;
-    if (source && initialId) {
-      positions.current.set(initialId, source.currentTime);
-      source.pause();
-    }
-    return () => {
-      if (source && initialId && source.isConnected) {
+        .find((element) => element.dataset.libraryMediaId === initialId)
+        ?.querySelector('video');
+      if (source && initialId) {
+        positions.current.set(initialId, source.currentTime);
         source.pause();
-        source.currentTime =
-          positions.current.get(initialId) ?? source.currentTime;
       }
-    };
-  }, [items, startIndex]);
+      return () => {
+        for (const video of node.querySelectorAll('video')) {
+          const id = video.closest<HTMLElement>('[data-preview-media-id]')
+            ?.dataset.previewMediaId;
+          if (id && initializedMedia.current.has(video))
+            positions.current.set(id, video.currentTime);
+          video.pause();
+        }
+        if (source && initialId && source.isConnected) {
+          source.pause();
+          source.currentTime =
+            positions.current.get(initialId) ?? source.currentTime;
+        }
+      };
+    },
+    [initialId],
+  );
   const item = items[Math.min(index, items.length - 1)];
+  const bindMedia = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!node) return;
+      return () => {
+        const video = node.querySelector('video');
+        if (video) {
+          if (initializedMedia.current.has(video))
+            positions.current.set(item.id, video.currentTime);
+          video.pause();
+        }
+      };
+    },
+    [item.id],
+  );
   const shelf = getIngredientShelf(item);
   const label = item.metadataLabel || translate('untitled');
   const { handlers } = useIngredientActions({});
@@ -99,6 +121,7 @@ function LibraryMediaSession({
       }}
     >
       <DialogContent
+        ref={bindPlayback}
         size="2xl"
         className="w-[calc(100%-2rem)] gap-0 overflow-hidden p-0"
         onCloseAutoFocus={(event) => {
@@ -122,14 +145,21 @@ function LibraryMediaSession({
               <div
                 className="relative h-[40dvh] min-h-48 md:h-[54dvh]"
                 key={item.id}
+                data-preview-media-id={item.id}
+                ref={bindMedia}
                 onTimeUpdateCapture={(event) => {
-                  if (event.target instanceof HTMLVideoElement)
+                  if (
+                    event.target instanceof HTMLVideoElement &&
+                    initializedMedia.current.has(event.target)
+                  )
                     positions.current.set(item.id, event.target.currentTime);
                 }}
                 onLoadedMetadataCapture={(event) => {
-                  if (event.target instanceof HTMLVideoElement)
+                  if (event.target instanceof HTMLVideoElement) {
                     event.target.currentTime =
                       positions.current.get(item.id) ?? 0;
+                    initializedMedia.current.add(event.target);
+                  }
                 }}
               >
                 <LightboxSlide
@@ -213,7 +243,9 @@ function LibraryMediaSession({
             }}
           >
             {items.map((asset, assetIndex) => (
-              <button
+              <Button
+                variant={ButtonVariant.GHOST}
+                withWrapper={false}
                 key={asset.id}
                 type="button"
                 aria-label={translate('showAsset', {
@@ -232,7 +264,7 @@ function LibraryMediaSession({
                     {translate('video')}
                   </span>
                 ) : null}
-              </button>
+              </Button>
             ))}
           </div>
         </DialogBody>

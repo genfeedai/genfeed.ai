@@ -2,7 +2,7 @@ import { IngredientCategory } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import LibraryMediaDialog from './library-media-dialog';
 
 vi.mock('next-intl', async () => ({
@@ -49,6 +49,13 @@ const items = [
     category: IngredientCategory.VIDEO,
   },
 ] as IIngredient[];
+
+beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+});
+afterAll(() => {
+  vi.restoreAllMocks();
+});
 
 describe('LibraryMediaDialog', () => {
   it('keeps bounded media, context and functional actions together', async () => {
@@ -121,6 +128,7 @@ describe('LibraryMediaDialog', () => {
     );
     expect(pause).toHaveBeenCalled();
     const preview = screen.getByTestId('video') as HTMLVideoElement;
+    fireEvent.timeUpdate(preview);
     fireEvent.loadedMetadata(preview);
     expect(preview.currentTime).toBe(8);
     preview.currentTime = 15;
@@ -135,7 +143,6 @@ describe('LibraryMediaDialog', () => {
     );
     expect(original.currentTime).toBe(15);
     source.remove();
-    pause.mockRestore();
   });
 
   it('navigates with arrow keys in the thumbnail strip', async () => {
@@ -167,9 +174,11 @@ describe('LibraryMediaDialog', () => {
       />,
     );
     const video = screen.getByTestId('video') as HTMLVideoElement;
+    fireEvent.loadedMetadata(video);
     video.currentTime = 12;
-    fireEvent.timeUpdate(video);
+    const pause = vi.spyOn(video, 'pause');
     await user.click(screen.getByRole('button', { name: 'Previous' }));
+    expect(pause).toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Next' }));
     const restored = screen.getByTestId('video') as HTMLVideoElement;
     fireEvent.loadedMetadata(restored);

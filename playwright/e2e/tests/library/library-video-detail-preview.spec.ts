@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { brandPath } from '@e2e/utils/app-chrome';
 import { IngredientCategory } from '@genfeedai/contracts';
@@ -21,8 +22,27 @@ const VIDEO_FIXTURE = path.join(
 );
 
 async function mockLibrary(page: Page): Promise<void> {
+  const mp4 = readFileSync(VIDEO_FIXTURE);
   await page.route('**/cdn.genfeed.ai/mock/**', async (route: Route) => {
-    await route.fulfill({ contentType: 'video/mp4', path: VIDEO_FIXTURE });
+    const match = route
+      .request()
+      .headers()
+      .range?.match(/^bytes=(\d+)-(\d*)$/);
+    const start = match ? Number(match[1]) : 0;
+    const end = match?.[2]
+      ? Math.min(Number(match[2]), mp4.length - 1)
+      : mp4.length - 1;
+    await route.fulfill({
+      status: match ? 206 : 200,
+      contentType: 'video/mp4',
+      headers: {
+        'accept-ranges': 'bytes',
+        ...(match
+          ? { 'content-range': `bytes ${start}-${end}/${mp4.length}` }
+          : {}),
+      },
+      body: mp4.subarray(start, end + 1),
+    });
   });
 
   await page.route('**/v1/ingredients**', async (route: Route) => {
@@ -117,10 +137,18 @@ test.describe('Library video — detail panel preview', () => {
             (element: HTMLVideoElement) => element.readyState,
           ),
         )
-        .toBeGreaterThanOrEqual(1);
+        .toBeGreaterThanOrEqual(2);
       await inspectorVideo.evaluate((element: HTMLVideoElement) => {
-        element.currentTime = 1;
+        element.pause();
+        element.currentTime = 0.4;
       });
+      await expect
+        .poll(() =>
+          inspectorVideo.evaluate(
+            (element: HTMLVideoElement) => element.currentTime,
+          ),
+        )
+        .toBeGreaterThanOrEqual(0.35);
       await open.click();
       const dialog = page.getByRole('dialog', { name: 'Vertical reel' });
       await expect(dialog).toBeVisible();
@@ -135,7 +163,7 @@ test.describe('Library video — detail panel preview', () => {
             (element: HTMLVideoElement) => element.currentTime,
           ),
         )
-        .toBeGreaterThanOrEqual(0.9);
+        .toBeGreaterThanOrEqual(0.35);
       await expect(
         dialog.getByRole('button', { name: 'Download', exact: true }),
       ).toBeVisible();
@@ -146,6 +174,9 @@ test.describe('Library video — detail panel preview', () => {
       await expect(dialog).not.toBeVisible();
       await expect(open).toBeFocused();
       await expect(tile).toBeVisible();
+      await expect(
+        page.locator(`[data-library-media-id="${VIDEO_ID}"]`),
+      ).toBeVisible();
       await expect
         .poll(() =>
           inspectorVideo.evaluate(

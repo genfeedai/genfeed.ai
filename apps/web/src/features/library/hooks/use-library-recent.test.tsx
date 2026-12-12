@@ -62,6 +62,26 @@ describe('Library recent assets', () => {
       expect.any(AbortSignal),
     );
   });
+  it('refreshes real assets after the Library summary changes', async () => {
+    mocks.findAllPage.mockResolvedValue({
+      items: [{ id: 'old', brandId: 'brand-a', organizationId: 'org-a' }],
+    });
+    const { result, rerender } = renderHook(
+      ({ revision }) => useLibraryRecent(revision),
+      { initialProps: { revision: 1 }, wrapper: queryClientWrapper() },
+    );
+    await waitFor(() =>
+      expect(result.current.items.map((item) => item.id)).toEqual(['old']),
+    );
+    mocks.findAllPage.mockResolvedValue({
+      items: [{ id: 'new', brandId: 'brand-a', organizationId: 'org-a' }],
+    });
+    rerender({ revision: 2 });
+    await waitFor(() =>
+      expect(result.current.items.map((item) => item.id)).toEqual(['new']),
+    );
+  });
+
   it('widens only the brand axis at organization scope', async () => {
     mocks.scope = { ...mocks.scope, brandId: undefined, pageScope: 'org' };
     mocks.findAllPage.mockResolvedValue({

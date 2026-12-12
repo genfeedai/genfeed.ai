@@ -250,8 +250,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
         name: 'Type',
         exact: true,
       });
-      await expect(typeFilter).toHaveValue('all');
-      await typeFilter.selectOption('avatar');
+      await expect(typeFilter).toHaveText('All types');
+      await typeFilter.click();
+      await page.getByRole('option', { name: 'Avatar', exact: true }).click();
       await expect(
         page.getByRole('heading', { name: /No .* generations match/ }),
       ).toBeVisible();
@@ -262,7 +263,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         .getByRole('button', { name: 'Clear filters', exact: true })
         .first()
         .click();
-      await expect(typeFilter).toHaveValue('all');
+      await expect(typeFilter).toHaveText('All types');
       await expect(restoredCard).toBeVisible();
       await expect(composer).toHaveText(
         'Composer remains usable after history recovery',

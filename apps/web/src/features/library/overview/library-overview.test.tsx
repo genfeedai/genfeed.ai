@@ -7,7 +7,7 @@ import LibraryOverview from '@/features/library/overview/library-overview';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  return { useTranslations: translateFromCatalog, useLocale: () => 'en' };
 });
 
 vi.mock('@/features/library/hooks/use-library-summary', () => ({

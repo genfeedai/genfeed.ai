@@ -13,7 +13,7 @@ import { LightboxThumbnail } from '@ui/layouts/lightbox/LightboxMedia';
 import { Button } from '@ui/primitives/button';
 import { ClipboardCheck, Library, ScanFace, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import OverviewLayout from '@/components/overview/OverviewLayout';
 import { useLibraryRecent } from '@/features/library/hooks/use-library-recent';
 import { useLibrarySummary } from '@/features/library/hooks/use-library-summary';
@@ -30,10 +30,11 @@ const STARRED_ROUTE = APP_ROUTES.LIBRARY.STARRED;
 export default function LibraryOverview({
   scope: _scope,
 }: LibraryOverviewProps) {
+  const locale = useLocale();
   const translate = useTranslations('pages.library.overview');
   const { href } = useOrgUrl();
   const { summary, isLoading, error } = useLibrarySummary();
-  const recent = useLibraryRecent();
+  const recent = useLibraryRecent(summary);
 
   const needsReview = summary?.byShelf[LibraryShelf.NEEDS_REVIEW] ?? 0;
   const failed = summary?.byShelf[LibraryShelf.FAILED] ?? 0;
@@ -179,7 +180,9 @@ export default function LibraryOverview({
                   <p className="text-xs text-muted-foreground">
                     {item.category} ·{' '}
                     <time dateTime={String(item.createdAt)}>
-                      {new Date(item.createdAt).toLocaleDateString()}
+                      {new Date(item.createdAt).toLocaleDateString(locale, {
+                        timeZone: 'UTC',
+                      })}
                     </time>
                   </p>
                 </div>

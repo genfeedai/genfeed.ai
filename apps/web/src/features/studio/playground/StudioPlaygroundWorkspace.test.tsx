@@ -1271,10 +1271,10 @@ describe('StudioPlaygroundWorkspace', () => {
     ).not.toBeInTheDocument();
     expect(
       within(leading).getByRole('combobox', { name: 'filters.type' }),
-    ).toHaveValue('all');
+    ).toHaveTextContent('filters.allTypes');
     expect(
       within(leading).getByRole('combobox', { name: 'filters.sort' }),
-    ).toHaveValue('newest');
+    ).toHaveTextContent('filters.newest');
     expect(screen.queryByTestId('section-topbar-tabs')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
     expect(mocks.gallery).toHaveBeenCalledWith({
@@ -1303,9 +1303,11 @@ describe('StudioPlaygroundWorkspace', () => {
     render(<StudioPlaygroundWorkspace />);
     const composer = mocks.composer.mock.calls.at(-1)?.[0];
     act(() => composer.onPromptChange('Keep this draft'));
-    await userEvent.selectOptions(
+    await userEvent.click(
       screen.getByRole('combobox', { name: 'filters.type' }),
-      'avatar',
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Avatar' }),
     );
     expect(
       screen.getByRole('heading', { name: 'filters.noMatch' }),
@@ -1316,9 +1318,9 @@ describe('StudioPlaygroundWorkspace', () => {
     await userEvent.click(
       screen.getAllByRole('button', { name: 'filters.clear' })[0],
     );
-    expect(screen.getByRole('combobox', { name: 'filters.type' })).toHaveValue(
-      'all',
-    );
+    expect(
+      screen.getByRole('combobox', { name: 'filters.type' }),
+    ).toHaveTextContent('filters.allTypes');
     expect(mocks.composer.mock.calls.at(-1)?.[0].prompt).toBe(
       'Keep this draft',
     );

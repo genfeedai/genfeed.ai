@@ -4,8 +4,16 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import { Button } from '@ui/primitives/button';
+import { Label } from '@ui/primitives/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@ui/primitives/select';
 import { useTranslations } from 'next-intl';
-import type { ReactElement } from 'react';
+import { type ReactElement, useRef } from 'react';
 import type { UseStudioResultsFiltersReturn } from '@/features/studio/playground/hooks/useStudioResultsFilters';
 import {
   isStudioPlaygroundType,
@@ -35,6 +43,7 @@ export default function StudioPlaygroundTopbar({
   setResultSort,
   setResultType,
 }: StudioPlaygroundTopbarProps): ReactElement {
+  const typeTriggerRef = useRef<HTMLButtonElement>(null);
   const translate = useTranslations('pages.studioPlayground');
 
   return (
@@ -44,43 +53,71 @@ export default function StudioPlaygroundTopbar({
       }
       leading={
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm">
-            {translate('filters.type')}
-            <select
-              className="rounded-md border bg-background px-3 py-2"
+          <div className="flex items-center gap-2">
+            <Label htmlFor="playground-result-type">
+              {translate('filters.type')}
+            </Label>
+            <Select
               value={resultType}
-              onChange={(event) => {
-                const value = event.target.value;
+              onValueChange={(value) => {
                 if (value === 'all' || isStudioPlaygroundType(value))
                   setResultType(value);
               }}
             >
-              <option value="all">{translate('filters.allTypes')}</option>
-              {listStudioPlaygroundTypeConfigs().map((config) => (
-                <option key={config.type} value={config.type}>
-                  {config.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            {translate('filters.sort')}
-            <select
-              className="rounded-md border bg-background px-3 py-2"
+              <SelectTrigger
+                ref={typeTriggerRef}
+                id="playground-result-type"
+                aria-label={translate('filters.type')}
+                className="w-36"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">
+                  {translate('filters.allTypes')}
+                </SelectItem>
+                {listStudioPlaygroundTypeConfigs().map((config) => (
+                  <SelectItem key={config.type} value={config.type}>
+                    {config.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="playground-result-sort">
+              {translate('filters.sort')}
+            </Label>
+            <Select
               value={resultSort}
-              onChange={(event) => {
-                const value = event.target.value;
+              onValueChange={(value) => {
                 if (value === 'newest' || value === 'oldest')
                   setResultSort(value);
               }}
             >
-              <option value="newest">{translate('filters.newest')}</option>
-              <option value="oldest">{translate('filters.oldest')}</option>
-            </select>
-          </label>
+              <SelectTrigger
+                id="playground-result-sort"
+                aria-label={translate('filters.sort')}
+                className="w-36"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="newest">
+                  {translate('filters.newest')}
+                </SelectItem>
+                <SelectItem value="oldest">
+                  {translate('filters.oldest')}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <Button
             variant={ButtonVariant.GHOST}
-            onClick={clearFilters}
+            onClick={() => {
+              clearFilters();
+              typeTriggerRef.current?.focus();
+            }}
             disabled={resultType === 'all' && resultSort === 'newest'}
           >
             {translate('filters.clear')}
