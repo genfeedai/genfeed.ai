@@ -3015,6 +3015,25 @@
       },
       "refresh": "Refresh"
     },
+    "hookRemix": {
+      "brand": "Brand",
+      "cancel": "Cancel",
+      "create": "Create Remix",
+      "createFailed": "Failed to create hook remix",
+      "ctaClip": "CTA Clip",
+      "description": "Extract the viral hook from this video and combine it with your CTA clip to create a new remix.",
+      "hookDuration": "Hook Duration: {seconds}s",
+      "loadingClips": "Loading clips...",
+      "seconds": "{seconds}s",
+      "selectBrand": "Select a brand",
+      "selectBrandFirst": "Select a brand first",
+      "selectCtaClip": "Select a CTA clip",
+      "source": "Source",
+      "sourceValue": "{title} by @{handle}",
+      "title": "Hook Remix",
+      "untitled": "Untitled",
+      "views": "Views"
+    },
     "outliers": {
       "empty": "No outliers match these filters",
       "filters": {

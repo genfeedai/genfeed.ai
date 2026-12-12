@@ -3484,6 +3484,25 @@
       },
       "refresh": "Actualiser"
     },
+    "hookRemix": {
+      "brand": "Marque",
+      "cancel": "Annuler",
+      "create": "Créer le remix",
+      "createFailed": "Impossible de créer le remix de hook",
+      "ctaClip": "Clip CTA",
+      "description": "Extrayez le hook viral de cette vidéo et combinez-le avec votre clip CTA pour créer un nouveau remix.",
+      "hookDuration": "Durée du hook : {seconds}s",
+      "loadingClips": "Chargement des clips...",
+      "seconds": "{seconds}s",
+      "selectBrand": "Sélectionnez une marque",
+      "selectBrandFirst": "Sélectionnez d’abord une marque",
+      "selectCtaClip": "Sélectionnez un clip CTA",
+      "source": "Source",
+      "sourceValue": "{title} par @{handle}",
+      "title": "Remix de hook",
+      "untitled": "Sans titre",
+      "views": "Vues"
+    },
     "outliers": {
       "empty": "Aucun outlier ne correspond à ces filtres",
       "filters": {

@@ -24,6 +24,7 @@ import FormControl from '@ui/primitives/field';
 import { SelectField } from '@ui/primitives/select';
 import { Slider } from '@ui/primitives/slider';
 import { Film, Sparkles } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type { ChangeEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ModalHookRemixProps } from '@/props/trends/hook-remix.props';
@@ -53,6 +54,7 @@ export default function HookRemixModal({
   onSubmit,
   onClose,
 }: ModalHookRemixProps) {
+  const translate = useTranslations('common.trends.hookRemix');
   const { brands, brandId: contextBrandId } = useBrand();
 
   const [selectedBrandId, setSelectedBrandId] = useState(contextBrandId);
@@ -136,7 +138,7 @@ export default function HookRemixModal({
     } catch (error) {
       logger.error('Failed to create hook remix', { error });
       setSubmitError(
-        error instanceof Error ? error.message : 'Failed to create hook remix',
+        error instanceof Error ? error.message : translate('createFailed'),
       );
     } finally {
       setIsSubmitting(false);
@@ -148,35 +150,47 @@ export default function HookRemixModal({
     hookDuration,
     getHookRemixService,
     handleCancel,
+    translate,
   ]);
 
   const isFormValid =
     Boolean(selectedBrandId) && Boolean(selectedClipId) && Boolean(video);
 
+  const clipPlaceholder = isLoadingClips
+    ? translate('loadingClips')
+    : !selectedBrandId
+      ? translate('selectBrandFirst')
+      : translate('selectCtaClip');
+
   return (
     <Modal
       id={HOOK_REMIX_MODAL_ID}
-      title="Hook Remix"
+      title={translate('title')}
       onClose={handleModalClosed}
     >
       <div className="space-y-4">
         <Alert icon={<Film />} variant="note">
-          Extract the viral hook from this video and combine it with your CTA
-          clip to create a new remix.
+          {translate('description')}
         </Alert>
 
         {video && (
           <DefinitionList variant="properties">
             <DefinitionRow>
-              <DefinitionTerm variant="muted">Source</DefinitionTerm>
+              <DefinitionTerm variant="muted">
+                {translate('source')}
+              </DefinitionTerm>
               <DefinitionDetail variant="compact">
-                {video.title || video.hook || 'Untitled'} by @
-                {video.creatorHandle}
+                {translate('sourceValue', {
+                  handle: video.creatorHandle,
+                  title: video.title || video.hook || translate('untitled'),
+                })}
               </DefinitionDetail>
             </DefinitionRow>
             {video.views ? (
               <DefinitionRow>
-                <DefinitionTerm variant="muted">Views</DefinitionTerm>
+                <DefinitionTerm variant="muted">
+                  {translate('views')}
+                </DefinitionTerm>
                 <DefinitionDetail variant="compact">
                   {video.views.toLocaleString()}
                 </DefinitionDetail>
@@ -185,7 +199,7 @@ export default function HookRemixModal({
           </DefinitionList>
         )}
 
-        <FormControl label="Brand">
+        <FormControl label={translate('brand')}>
           <SelectField
             name="brandId"
             value={selectedBrandId}
@@ -196,7 +210,7 @@ export default function HookRemixModal({
             isRequired
             isDisabled={isSubmitting}
           >
-            <option value="">Select a brand</option>
+            <option value="">{translate('selectBrand')}</option>
             {brands.map((brand) => (
               <option key={brand.id} value={brand.id}>
                 {brand.label}
@@ -205,7 +219,7 @@ export default function HookRemixModal({
           </SelectField>
         </FormControl>
 
-        <FormControl label="CTA Clip">
+        <FormControl label={translate('ctaClip')}>
           <SelectField
             name="ctaClipId"
             value={selectedClipId}
@@ -214,21 +228,9 @@ export default function HookRemixModal({
             }
             isRequired
             isDisabled={isSubmitting || isLoadingClips || !selectedBrandId}
-            placeholder={
-              isLoadingClips
-                ? 'Loading clips...'
-                : !selectedBrandId
-                  ? 'Select a brand first'
-                  : 'Select a CTA clip'
-            }
+            placeholder={clipPlaceholder}
           >
-            <option value="">
-              {isLoadingClips
-                ? 'Loading clips...'
-                : !selectedBrandId
-                  ? 'Select a brand first'
-                  : 'Select a CTA clip'}
-            </option>
+            <option value="">{clipPlaceholder}</option>
             {videoIngredients.map((ingredient: IIngredient) => (
               <option key={ingredient.id} value={ingredient.id}>
                 {getIngredientOptionLabel(ingredient)}
@@ -237,7 +239,9 @@ export default function HookRemixModal({
           </SelectField>
         </FormControl>
 
-        <FormControl label={`Hook Duration: ${hookDuration}s`}>
+        <FormControl
+          label={translate('hookDuration', { seconds: hookDuration })}
+        >
           <Slider
             min={MIN_HOOK_DURATION}
             max={MAX_HOOK_DURATION}
@@ -250,8 +254,8 @@ export default function HookRemixModal({
             className="w-full"
           />
           <div className="flex justify-between text-2xs text-muted-foreground mt-1">
-            <span>{MIN_HOOK_DURATION}s</span>
-            <span>{MAX_HOOK_DURATION}s</span>
+            <span>{translate('seconds', { seconds: MIN_HOOK_DURATION })}</span>
+            <span>{translate('seconds', { seconds: MAX_HOOK_DURATION })}</span>
           </div>
         </FormControl>
 
@@ -263,7 +267,7 @@ export default function HookRemixModal({
 
         <ModalActions>
           <Button
-            label="Cancel"
+            label={translate('cancel')}
             variant={ButtonVariant.GHOST}
             size={ButtonSize.LG}
             onClick={handleCancel}
@@ -271,7 +275,7 @@ export default function HookRemixModal({
           />
 
           <Button
-            label="Create Remix"
+            label={translate('create')}
             variant={ButtonVariant.DEFAULT}
             size={ButtonSize.LG}
             onClick={handleSubmit}

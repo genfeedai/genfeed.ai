@@ -153,7 +153,6 @@
     "apps/web/src/features/trends/desk/desk-sources-menu.tsx": 7,
     "apps/web/src/features/trends/desk/desk-table-view.tsx": 1,
     "apps/web/src/features/trends/following/FollowSourceModal.tsx": 7,
-    "apps/web/src/features/trends/list/components/HookRemixModal.tsx": 11,
     "apps/web/src/features/workflows/components/bots/BotToggle.tsx": 4,
     "apps/web/src/features/workflows/components/bots/TwitterReplyBot.tsx": 6,
     "apps/web/src/features/workflows/components/DesktopGate.tsx": 3,
