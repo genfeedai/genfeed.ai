@@ -9,8 +9,9 @@ import { expectNoErrorOverlay } from '../../utils/route-assertions';
 
 /**
  * The right side of the screen is the docked panel only, so the Library picker
- * (a shell overlay) opens as a centered dialog, never as a side sheet. A modal
- * is for doing one thing and coming back: Escape returns to the page.
+ * (a shell overlay) opens as a centered dialog, never as a side sheet, and holds
+ * no prompt bar. A modal is for doing one thing and coming back: Escape
+ * returns to the page.
  *
  * @module library-picker-dialog.spec
  */
@@ -44,9 +45,8 @@ test.describe('Library picker overlay', () => {
     // Centered: the same clear space on both sides, and not docked to an edge.
     expect(leftGap).toBeGreaterThan(100);
     expect(Math.abs(leftGap - rightGap)).toBeLessThanOrEqual(2);
-    await expect(
-      page.getByTestId('workspace-overlay-composer-slot'),
-    ).toBeVisible();
+    // No prompt bar inside the dialog: it belongs to the dock behind it.
+    await expect(dialog.getByRole('textbox')).toHaveCount(0);
 
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);

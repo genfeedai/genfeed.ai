@@ -20,7 +20,6 @@ import type { WorkspaceOverlayHostProps } from '@/props/ui/workspace-overlay-hos
  * shell overlays may contribute only their trusted metadata.
  */
 export default function WorkspaceOverlayHost({
-  composerPortalRef,
   content,
   fallbackFocusRef,
   isOpen,
@@ -89,11 +88,6 @@ export default function WorkspaceOverlayHost({
                     {translate('noContent')}
                   </div>
                 ))}
-              <div
-                className="border-t border-border p-3"
-                data-testid="workspace-overlay-composer-slot"
-                ref={composerPortalRef}
-              />
             </div>
           ) : null}
         </DialogBody>
