@@ -86,8 +86,9 @@ test.describe('Library video — detail panel preview', () => {
     const tile = page.locator('[data-masonry-item]').first();
     await expect(tile).toBeVisible();
     // The tile's centre is the video, which shows a sound button on hover;
-    // the caption below it opens the asset.
-    await tile.getByText('Vertical reel').click();
+    // the caption below it opens the asset. The tile's own layer sits over
+    // the caption, so click where it is rather than waiting on the caption.
+    await tile.getByText('Vertical reel').click({ force: true });
 
     const panel = page.getByRole('complementary', { name: 'Asset details' });
     const player = panel.getByLabel('Video player');

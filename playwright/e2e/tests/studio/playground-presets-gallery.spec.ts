@@ -162,17 +162,14 @@ test('admin-enabled Christmas collection stays separate from everyday presets an
   );
   await page.goto(
     brandPath(
-      `${APP_ROUTES.STUDIO.PLAYGROUND}?type=image-edit`,
+      `${APP_ROUTES.STUDIO.PLAYGROUND}?prompt=Seasonal&type=image-edit`,
     ),
     { waitUntil: 'domcontentloaded' },
   );
-  // Start empty without a `prompt` in the URL: a preset only fills an empty
-  // prompt, and a URL prompt came back into the editor after it was cleared.
   const editor = page
     .getByTestId('studio-playground-prompt')
     .getByRole('textbox');
-  await expect(editor).toBeVisible();
-  await expect(editor).toHaveText('');
+  await expect(editor).toContainText('Seasonal');
   const auto = page.getByRole('button', {
     exact: true,
     name: 'Setup mode: Auto',
@@ -183,6 +180,10 @@ test('admin-enabled Christmas collection stays separate from everyday presets an
     exact: true,
     name: 'Configure Presets',
   });
+  // A preset only fills an empty prompt, so clear the URL's prompt once the
+  // setup mode has settled, not before it.
+  await editor.fill('');
+  await expect(editor).toHaveText('');
   await presetsChip.press('Enter');
   const everyday = page.getByRole('menu', { name: 'Configure Presets' });
   await expect(
