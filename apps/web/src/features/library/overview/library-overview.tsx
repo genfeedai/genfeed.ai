@@ -1,24 +1,21 @@
 'use client';
 
-import { LibraryShelf, PageScope } from '@genfeedai/contracts';
+import { ButtonVariant, LibraryShelf } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createLibraryShelfRoute,
 } from '@genfeedai/contracts/constants';
 import type { OverviewCard } from '@genfeedai/contracts/interfaces/ui/overview-card.interface';
+import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
-import { formatIngredientFileSize } from '@utils/media/ingredient-ledger.util';
-import {
-  ClipboardCheck,
-  Clock,
-  Library,
-  ScanFace,
-  Star,
-  TriangleAlert,
-} from 'lucide-react';
+import { LightboxThumbnail } from '@ui/layouts/lightbox/LightboxMedia';
+import { Button } from '@ui/primitives/button';
+import { ClipboardCheck, Library, ScanFace, TriangleAlert } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import OverviewLayout from '@/components/overview/OverviewLayout';
+import { useLibraryRecent } from '@/features/library/hooks/use-library-recent';
 import { useLibrarySummary } from '@/features/library/hooks/use-library-summary';
 import type { LibraryOverviewProps } from '@/features/library/props/library-overview.props';
 
@@ -31,21 +28,17 @@ const STARRED_ROUTE = APP_ROUTES.LIBRARY.STARRED;
  * second browser or a per-type tile grid (type stays a filter).
  */
 export default function LibraryOverview({
-  scope = PageScope.BRAND,
+  scope: _scope,
 }: LibraryOverviewProps) {
   const translate = useTranslations('pages.library.overview');
   const { href } = useOrgUrl();
   const { summary, isLoading, error } = useLibrarySummary();
+  const recent = useLibraryRecent();
 
   const needsReview = summary?.byShelf[LibraryShelf.NEEDS_REVIEW] ?? 0;
   const failed = summary?.byShelf[LibraryShelf.FAILED] ?? 0;
   const starred = summary?.starredCount ?? 0;
   const total = summary?.total ?? 0;
-  // Generated assets do not record a file size, so a zero sum next to a
-  // non-empty library means "not measured", not "nothing stored".
-  const storage =
-    formatIngredientFileSize(summary?.storageBytes) ??
-    (total > 0 ? '-' : '0 B');
 
   const kpiItems = [
     {
@@ -66,8 +59,8 @@ export default function LibraryOverview({
     },
     {
       isLoading,
-      label: translate('kpi.storage'),
-      value: storage,
+      label: translate('cards.starred.label'),
+      value: starred,
     },
   ];
 
@@ -100,27 +93,6 @@ export default function LibraryOverview({
         ]
       : []),
     {
-      color: 'bg-categorical-blue/10 text-categorical-blue',
-      cta: translate('cards.recent.cta'),
-      description: translate('cards.recent.description'),
-      href: href(RECENT_ROUTE),
-      icon: Clock,
-      id: 'recent',
-      label: translate('cards.recent.label'),
-    },
-    {
-      color: 'bg-categorical-amber/10 text-categorical-amber',
-      cta: translate('cards.starred.cta'),
-      description:
-        starred > 0
-          ? translate('cards.starred.count', { count: starred })
-          : translate('cards.starred.empty'),
-      href: href(STARRED_ROUTE),
-      icon: Star,
-      id: 'starred',
-      label: translate('cards.starred.label'),
-    },
-    {
       color: 'bg-categorical-violet/10 text-categorical-violet',
       cta: translate('cards.references.cta'),
       description: translate('cards.references.description'),
@@ -146,6 +118,76 @@ export default function LibraryOverview({
       }
       icon={Library}
       label={translate('title')}
-    />
+    >
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">
+              {translate('recentTitle')}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {translate('recentDescription')}
+            </p>
+          </div>
+          <div className="flex gap-4 text-sm">
+            <Link href={href(STARRED_ROUTE)}>
+              {translate('cards.starred.cta')}
+            </Link>
+            <Link href={href(RECENT_ROUTE)}>
+              {translate('cards.recent.cta')}
+            </Link>
+          </div>
+        </div>
+        {recent.error ? (
+          <div role="alert" className="rounded-lg border p-4">
+            <p>{translate('recentError')}</p>
+            <Button
+              variant={ButtonVariant.GHOST}
+              onClick={() => recent.refresh()}
+            >
+              {translate('retry')}
+            </Button>
+          </div>
+        ) : recent.isLoading ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {translate('recentLoading')}
+          </p>
+        ) : recent.items.length === 0 ? (
+          <p className="rounded-lg border p-6 text-sm text-muted-foreground">
+            {translate('recentEmpty')}
+          </p>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {recent.items.map((item) => (
+              <Link
+                key={item.id}
+                href={href(
+                  `${APP_ROUTES.LIBRARY.ASSETS}?asset=${encodeURIComponent(item.id)}`,
+                )}
+                className="overflow-hidden rounded-xl border bg-card focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <div className="relative aspect-square bg-muted">
+                  <LightboxThumbnail
+                    item={item}
+                    isVideo={isVideoIngredient(item)}
+                  />
+                </div>
+                <div className="space-y-1 p-3">
+                  <p className="truncate text-sm font-medium">
+                    {item.metadataLabel || translate('untitled')}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {item.category} ·{' '}
+                    <time dateTime={String(item.createdAt)}>
+                      {new Date(item.createdAt).toLocaleDateString()}
+                    </time>
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+    </OverviewLayout>
   );
 }

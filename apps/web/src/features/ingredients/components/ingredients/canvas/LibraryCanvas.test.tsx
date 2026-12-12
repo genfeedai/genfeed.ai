@@ -51,7 +51,7 @@ vi.mock('@/features/ingredients/hooks/use-mood-board/use-mood-board', () => ({
   }),
 }));
 
-vi.mock('@ui/layouts/lightbox/MediaLightbox', () => ({
+vi.mock('@/features/library/overview/library-media-dialog', () => ({
   default: () => null,
 }));
 

@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import IngredientsListFooter from '@/features/ingredients/components/list/footer/IngredientsListFooter';
 
-vi.mock('@ui/layouts/lightbox/MediaLightbox', () => ({
+vi.mock('@/features/library/overview/library-media-dialog', () => ({
   __esModule: true,
   default: () => <div data-testid="media-lightbox" />,
 }));

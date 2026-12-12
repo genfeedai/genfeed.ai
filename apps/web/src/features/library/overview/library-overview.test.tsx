@@ -18,6 +18,10 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => `/acme/brand-x${path}` }),
 }));
 
+vi.mock('@/features/library/hooks/use-library-recent', () => ({
+  useLibraryRecent: () => ({ items: [], isLoading: false, error: null }),
+}));
+
 const mockUseLibrarySummary = vi.mocked(useLibrarySummary);
 
 function summary(overrides: Partial<ILibrarySummary> = {}): ILibrarySummary {
@@ -64,7 +68,8 @@ describe('LibraryOverview (#5502)', () => {
     render(<LibraryOverview scope={PageScope.BRAND} />);
 
     expect(screen.getByText('42')).toBeInTheDocument();
-    expect(screen.getByText('5 MB')).toBeInTheDocument();
+    expect(screen.queryByText('Storage')).not.toBeInTheDocument();
+    expect(screen.getByText('Recent assets')).toBeVisible();
     expect(screen.getByText('3 assets waiting for a decision.')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Review assets' })).toHaveAttribute(
       'href',
@@ -130,27 +135,12 @@ describe('LibraryOverview (#5502)', () => {
     render(<LibraryOverview scope={PageScope.BRAND} />);
 
     expect(
-      screen.getByText('Everything added or generated lately, newest first.'),
+      screen.getByText(
+        'No assets yet. Upload or generate your first asset to see it here.',
+      ),
     ).toBeVisible();
     expect(
       screen.getByText('Faces and looks you reuse so new work stays on brand.'),
     ).toBeVisible();
-  });
-
-  it('shows storage as unmeasured, not 0 B, when assets exist without recorded sizes', () => {
-    mockSummary(summary({ storageBytes: 0 }));
-
-    render(<LibraryOverview scope={PageScope.BRAND} />);
-
-    expect(screen.queryByText('0 B')).not.toBeInTheDocument();
-    expect(screen.getByText('-')).toBeInTheDocument();
-  });
-
-  it('shows 0 B storage for an empty library', () => {
-    mockSummary(summary({ storageBytes: 0, total: 0 }));
-
-    render(<LibraryOverview scope={PageScope.BRAND} />);
-
-    expect(screen.getByText('0 B')).toBeInTheDocument();
   });
 });

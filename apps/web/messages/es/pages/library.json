@@ -440,7 +440,14 @@
       "storage": "Almacenamiento",
       "total": "Recursos"
     },
-    "title": "Resumen"
+    "title": "Resumen",
+    "recentTitle": "Recursos recientes",
+    "recentDescription": "Últimas incorporaciones a esta biblioteca. Abre un recurso para revisarlo o recuperarlo.",
+    "recentError": "No se pudieron cargar los recursos recientes.",
+    "recentLoading": "Cargando recursos recientes…",
+    "recentEmpty": "Aún no hay recursos. Sube o genera tu primer recurso.",
+    "retry": "Reintentar",
+    "untitled": "Recurso sin título"
   },
   "recovery": {
     "actions": {
@@ -762,5 +769,18 @@
       "dismiss": "Ahora no",
       "sendFailed": "No se pudo enviar el mensaje. Inténtalo de nuevo."
     }
+  },
+  "preview": {
+    "untitled": "Recurso sin título",
+    "position": "{current} de {total}",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "prompt": "Prompt",
+    "download": "Descargar",
+    "share": "Copiar enlace",
+    "thumbnails": "Miniaturas de vista previa",
+    "showAsset": "Ver {name}",
+    "video": "Vídeo",
+    "navigation": "Vista previa. Usa las flechas izquierda y derecha para navegar."
   }
 }

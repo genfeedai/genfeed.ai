@@ -1,9 +1,9 @@
 'use client';
 
+import { ButtonVariant } from '@genfeedai/contracts';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
-import SearchField from '@ui/content/search-field/SearchField';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
-import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
+import { Button } from '@ui/primitives/button';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import type { UseStudioResultsFiltersReturn } from '@/features/studio/playground/hooks/useStudioResultsFilters';
@@ -18,26 +18,22 @@ export interface StudioPlaygroundTopbarProps
     | 'clearFilters'
     | 'resultSort'
     | 'resultType'
-    | 'search'
     | 'setResultSort'
     | 'setResultType'
-    | 'setSearch'
   > {
   isLoadingGallery: boolean;
   refresh: () => Promise<void>;
 }
 
-/** Refresh, search and filters of the playground. */
+/** Visible result filters, independent of the prompt composer. */
 export default function StudioPlaygroundTopbar({
   clearFilters,
   isLoadingGallery,
   refresh,
   resultSort,
   resultType,
-  search,
   setResultSort,
   setResultType,
-  setSearch,
 }: StudioPlaygroundTopbarProps): ReactElement {
   const translate = useTranslations('pages.studioPlayground');
 
@@ -47,55 +43,49 @@ export default function StudioPlaygroundTopbar({
         <ButtonRefresh isRefreshing={isLoadingGallery} onClick={refresh} />
       }
       leading={
-        <SearchField
-          ariaLabel={translate('searchPlaceholder')}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={translate('searchPlaceholder')}
-          value={search}
-        >
-          <FilterMenu
-            facets={[
-              {
-                defaultValue: 'all',
-                key: 'type',
-                label: translate('filters.type'),
-                onChange: (value) => {
-                  if (value === 'all' || isStudioPlaygroundType(value)) {
-                    setResultType(value);
-                  }
-                },
-                options: [
-                  { label: translate('filters.allTypes'), value: 'all' },
-                  ...listStudioPlaygroundTypeConfigs().map((config) => ({
-                    label: config.label,
-                    value: config.type,
-                  })),
-                ],
-                selection: 'single',
-                value: resultType,
-              },
-              {
-                defaultValue: 'newest',
-                isCounted: false,
-                key: 'sort',
-                label: translate('filters.sort'),
-                onChange: (value) => {
-                  if (value === 'newest' || value === 'oldest') {
-                    setResultSort(value);
-                  }
-                },
-                options: [
-                  { label: translate('filters.newest'), value: 'newest' },
-                  { label: translate('filters.oldest'), value: 'oldest' },
-                ],
-                selection: 'single',
-                value: resultSort,
-              },
-            ]}
-            isAttached
-            onClear={clearFilters}
-          />
-        </SearchField>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-sm">
+            {translate('filters.type')}
+            <select
+              className="rounded-md border bg-background px-3 py-2"
+              value={resultType}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value === 'all' || isStudioPlaygroundType(value))
+                  setResultType(value);
+              }}
+            >
+              <option value="all">{translate('filters.allTypes')}</option>
+              {listStudioPlaygroundTypeConfigs().map((config) => (
+                <option key={config.type} value={config.type}>
+                  {config.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            {translate('filters.sort')}
+            <select
+              className="rounded-md border bg-background px-3 py-2"
+              value={resultSort}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value === 'newest' || value === 'oldest')
+                  setResultSort(value);
+              }}
+            >
+              <option value="newest">{translate('filters.newest')}</option>
+              <option value="oldest">{translate('filters.oldest')}</option>
+            </select>
+          </label>
+          <Button
+            variant={ButtonVariant.GHOST}
+            onClick={clearFilters}
+            disabled={resultType === 'all' && resultSort === 'newest'}
+          >
+            {translate('filters.clear')}
+          </Button>
+        </div>
       }
       title={translate('title')}
     />

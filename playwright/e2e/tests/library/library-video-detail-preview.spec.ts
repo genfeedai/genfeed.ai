@@ -93,4 +93,66 @@ test.describe('Library video — detail panel preview', () => {
       .poll(() => player.evaluate((el: HTMLVideoElement) => el.readyState))
       .toBeGreaterThanOrEqual(2);
   });
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`keeps video playback and Library context in a bounded preview at ${viewport.width}`, async ({
+      authenticatedPage: page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+      await mockLibrary(page);
+      await page.goto(`${brandPath(APP_ROUTES.LIBRARY.VIDEOS)}&view=grid`, {
+        waitUntil: 'domcontentloaded',
+      });
+      const tile = page.getByTestId(`masonry-ingredient-${VIDEO_ID}`);
+      await tile.click({ position: { x: 50, y: 70 } });
+      const open = page.getByTestId('library-open-preview');
+      await expect(open).toBeVisible();
+      const inspectorVideo = page.locator('[data-library-media-id] video');
+      await expect
+        .poll(() =>
+          inspectorVideo.evaluate(
+            (element: HTMLVideoElement) => element.readyState,
+          ),
+        )
+        .toBeGreaterThanOrEqual(1);
+      await inspectorVideo.evaluate((element: HTMLVideoElement) => {
+        element.currentTime = 1;
+      });
+      await open.click();
+      const dialog = page.getByRole('dialog', { name: 'Vertical reel' });
+      await expect(dialog).toBeVisible();
+      const bounds = await dialog.boundingBox();
+      if (!bounds) throw new Error('Preview dialog has no bounds');
+      expect(bounds.width).toBeLessThan(viewport.width);
+      expect(bounds.height).toBeLessThan(viewport.height);
+      const previewVideo = dialog.getByLabel('Vertical reel', { exact: true });
+      await expect
+        .poll(() =>
+          previewVideo.evaluate(
+            (element: HTMLVideoElement) => element.currentTime,
+          ),
+        )
+        .toBeGreaterThanOrEqual(0.9);
+      await expect(
+        dialog.getByRole('button', { name: 'Download', exact: true }),
+      ).toBeVisible();
+      await expect(
+        dialog.getByRole('button', { name: 'Copy link' }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).not.toBeVisible();
+      await expect(open).toBeFocused();
+      await expect(tile).toBeVisible();
+      await expect
+        .poll(() =>
+          inspectorVideo.evaluate(
+            (element: HTMLVideoElement) => element.paused,
+          ),
+        )
+        .toBe(true);
+    });
+  }
 });

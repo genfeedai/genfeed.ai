@@ -438,20 +438,6 @@ describe('filterStudioPlaygroundJobs', () => {
       filterStudioPlaygroundJobs(jobs, { type: 'video' }).map((job) => job.id),
     ).toEqual(['b']);
   });
-
-  it('searches prompts case-insensitively', () => {
-    expect(
-      filterStudioPlaygroundJobs(jobs, { search: '  SOFA ' }).map(
-        (job) => job.id,
-      ),
-    ).toEqual(['a']);
-  });
-
-  it('combines the type pill with the search field', () => {
-    expect(
-      filterStudioPlaygroundJobs(jobs, { search: 'sofa', type: 'video' }),
-    ).toEqual([]);
-  });
 });
 
 describe('resolveJsonApiIngredientId', () => {

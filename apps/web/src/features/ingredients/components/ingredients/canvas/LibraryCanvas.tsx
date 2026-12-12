@@ -3,7 +3,6 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { IMoodBoardLayoutItem } from '@genfeedai/contracts/interfaces';
 import { useDominantColor } from '@genfeedai/hooks/ui/use-dominant-color/use-dominant-color';
-import MediaLightbox from '@ui/layouts/lightbox/MediaLightbox';
 import { Button } from '@ui/primitives/button';
 import {
   Background,
@@ -16,6 +15,7 @@ import {
 import { MediaCanvasShell } from '@/features/ingredients/components/shell';
 import { useMoodBoard } from '@/features/ingredients/hooks/use-mood-board/use-mood-board';
 import type { LibraryCanvasProps } from '@/features/ingredients/props/library-canvas.props';
+import LibraryMediaDialog from '@/features/library/overview/library-media-dialog';
 import '@xyflow/react/dist/style.css';
 import { Maximize2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -136,7 +136,7 @@ function LibraryCanvasInner({
         </ReactFlow>
       </MediaCanvasShell>
 
-      <MediaLightbox
+      <LibraryMediaDialog
         items={ingredients}
         startIndex={lightboxIndex ?? 0}
         open={lightboxIndex !== null}
