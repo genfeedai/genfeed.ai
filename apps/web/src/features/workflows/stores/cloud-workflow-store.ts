@@ -46,8 +46,8 @@ interface CloudWorkflowState {
   cloudError: string | null;
   /** Auto-save timer reference */
   autoSaveTimeoutId: ReturnType<typeof setTimeout> | null;
-  /** A save was requested while one was already in flight; run it once the in-flight save settles */
-  hasQueuedSave: boolean;
+  /** Shared by autosave, explicit Save, Run and Publish until the latest edit lands. */
+  pendingSave: Promise<void> | null;
   /** Available brands for BrandNode */
   brands: BrandSummary[];
   /** Whether brands are being loaded */
@@ -149,7 +149,7 @@ export const useCloudWorkflowStore = create<CloudWorkflowStore>()(
       }
     },
     cloudError: null,
-    hasQueuedSave: false,
+    pendingSave: null,
     isBrandsLoading: false,
     isCloudLoading: false,
     isHydrated: false,
@@ -181,7 +181,7 @@ export const useCloudWorkflowStore = create<CloudWorkflowStore>()(
       const isSuperseded = () => get().sessionEpoch !== epoch;
       set({
         cloudError: null,
-        hasQueuedSave: false,
+        pendingSave: null,
         isCloudLoading: true,
         sessionEpoch: epoch,
       });
@@ -259,13 +259,14 @@ export const useCloudWorkflowStore = create<CloudWorkflowStore>()(
     pendingTemplateId: null,
 
     publishWorkflow: async (service) => {
-      const { workflowId, saveToCloud } = get();
+      const { workflowId, saveToCloud, sessionEpoch, pendingSave } = get();
 
-      if (!workflowId) {
-        // Save first if no ID
+      if (get().isCloudLoading) return;
+      if (!workflowId || pendingSave || useWorkflowStore.getState().isDirty) {
         await saveToCloud(service);
       }
 
+      if (get().sessionEpoch !== sessionEpoch) return;
       const id = get().workflowId;
       if (!id) {
         set({ cloudError: 'Cannot publish: workflow must be saved first' });
@@ -274,8 +275,10 @@ export const useCloudWorkflowStore = create<CloudWorkflowStore>()(
 
       try {
         const data = await service.publish(id);
+        if (get().sessionEpoch !== sessionEpoch) return;
         set({ cloudError: null, lifecycle: data.lifecycle });
       } catch (error) {
+        if (get().sessionEpoch !== sessionEpoch) return;
         const message =
           error instanceof Error ? error.message : 'Failed to publish workflow';
         set({ cloudError: message });
@@ -290,7 +293,7 @@ export const useCloudWorkflowStore = create<CloudWorkflowStore>()(
       set({
         autoSaveTimeoutId: null,
         cloudError: null,
-        hasQueuedSave: false,
+        pendingSave: null,
         isCloudLoading: false,
         isHydrated: false,
         inputVariables: [],
@@ -308,119 +311,120 @@ export const useCloudWorkflowStore = create<CloudWorkflowStore>()(
     },
 
     saveToCloud: async (service) => {
-      const {
-        inputVariables,
-        pendingBrandId,
-        pendingCreateMetadata,
-        pendingTemplateId,
-        workflowId,
-      } = get();
-      const workflowStore = useWorkflowStore.getState();
+      const { pendingSave, sessionEpoch: epoch, cancelAutoSave } = get();
+      if (pendingSave) return pendingSave;
+      if (get().isCloudLoading) throw new Error('Workflow is still loading.');
+      cancelAutoSave();
 
-      // Never auto-create a workflow with no nodes: one that has never been
-      // saved and currently has no nodes stays unsaved until a node is
-      // added. An already-saved workflow (has a workflowId) emptied of
-      // nodes still saves normally — existing empty rows are left alone.
-      if (!workflowId && workflowStore.nodes.length === 0) {
-        return;
-      }
-
-      // A save is already in flight: queue this one as a trailing save
-      // instead of dropping it, so the latest edits persist once the
-      // current save settles.
-      if (workflowStore.isSaving) {
-        set({ hasQueuedSave: true });
-        return;
-      }
-
-      useWorkflowStore.setState({ isSaving: true });
-      set({ hasQueuedSave: false });
-      const epoch = get().sessionEpoch;
-
-      const snapshot = getCloudWorkflowSnapshot(workflowStore);
-      const snapshotKey = JSON.stringify(snapshot);
-      const inputVariablesKey = JSON.stringify(inputVariables);
-
-      try {
-        const restoredNodes = restoreWorkflowNodeTypes(
-          snapshot.nodes,
-        ) as CloudWorkflowData['nodes'];
-
-        const payload = {
-          edgeStyle: snapshot.edgeStyle,
-          edges: snapshot.edges,
-          groups: snapshot.groups,
-          inputVariables,
-          label: snapshot.workflowName,
-          nodes: restoredNodes,
-        };
-
-        let savedData: CloudWorkflowData;
-
-        if (workflowId) {
-          savedData = await service.update(workflowId, payload);
-          if (get().sessionEpoch !== epoch) {
-            return;
-          }
-        } else {
-          savedData = await service.create({
-            ...payload,
-            ...(pendingBrandId ? { brandId: pendingBrandId } : {}),
-            ...(pendingCreateMetadata
-              ? { metadata: pendingCreateMetadata }
-              : {}),
-            label: payload.label || 'Untitled Workflow',
-            ...(pendingTemplateId ? { templateId: pendingTemplateId } : {}),
-          });
-
-          if (get().sessionEpoch !== epoch) {
-            return;
-          }
-
-          if (!savedData.id) {
-            throw new Error('Workflow save did not return an id');
-          }
-
-          // Update IDs after first save
-          set({
-            pendingCreateMetadata: null,
-            pendingTemplateId: null,
-            workflowId: savedData.id,
-          });
-          useWorkflowStore.setState({ workflowId: savedData.id });
-        }
-
-        const hasConcurrentInputEdit =
-          JSON.stringify(get().inputVariables) !== inputVariablesKey;
-        const hasConcurrentEdit =
-          selectCloudWorkflowEditKey(useWorkflowStore.getState()) !==
-            snapshotKey || hasConcurrentInputEdit;
-
-        useWorkflowStore.setState({
-          isDirty: hasConcurrentEdit,
-          isSaving: false,
-        });
-        set({
-          cloudError: null,
-          hasQueuedSave: hasConcurrentEdit,
-          inputVariables: hasConcurrentInputEdit
-            ? get().inputVariables
-            : (savedData.inputVariables ?? inputVariables),
-        });
-
-        if (get().hasQueuedSave) {
-          set({ hasQueuedSave: false });
-          await get().saveToCloud(service);
-        }
-      } catch (error) {
+      const assertCurrent = () => {
         if (get().sessionEpoch !== epoch) {
-          return;
+          throw new DOMException('Workflow changed during save.', 'AbortError');
         }
-        const message =
-          error instanceof Error ? error.message : 'Failed to save workflow';
-        useWorkflowStore.setState({ isSaving: false });
-        set({ cloudError: message, hasQueuedSave: false });
+      };
+      const persist = async () => {
+        for (;;) {
+          const {
+            inputVariables,
+            pendingBrandId,
+            pendingCreateMetadata,
+            pendingTemplateId,
+            workflowId,
+          } = get();
+          const workflowStore = useWorkflowStore.getState();
+
+          // Never auto-create a workflow with no nodes: one that has never been
+          // saved and currently has no nodes stays unsaved until a node is
+          // added. An already-saved workflow (has a workflowId) emptied of
+          // nodes still saves normally — existing empty rows are left alone.
+          if (!workflowId && workflowStore.nodes.length === 0) {
+            return;
+          }
+
+          useWorkflowStore.setState({ isSaving: true });
+          const snapshot = getCloudWorkflowSnapshot(workflowStore);
+          const snapshotKey = JSON.stringify(snapshot);
+          const inputVariablesKey = JSON.stringify(inputVariables);
+
+          const restoredNodes = restoreWorkflowNodeTypes(
+            snapshot.nodes,
+          ) as CloudWorkflowData['nodes'];
+
+          const payload = {
+            edgeStyle: snapshot.edgeStyle,
+            edges: snapshot.edges,
+            groups: snapshot.groups,
+            inputVariables,
+            label: snapshot.workflowName,
+            nodes: restoredNodes,
+          };
+
+          let savedData: CloudWorkflowData;
+
+          if (workflowId) {
+            savedData = await service.update(workflowId, payload);
+            assertCurrent();
+          } else {
+            savedData = await service.create({
+              ...payload,
+              ...(pendingBrandId ? { brandId: pendingBrandId } : {}),
+              ...(pendingCreateMetadata
+                ? { metadata: pendingCreateMetadata }
+                : {}),
+              label: payload.label || 'Untitled Workflow',
+              ...(pendingTemplateId ? { templateId: pendingTemplateId } : {}),
+            });
+
+            assertCurrent();
+
+            if (!savedData.id) {
+              throw new Error('Workflow save did not return an id');
+            }
+
+            // Update IDs after first save
+            set({
+              pendingCreateMetadata: null,
+              pendingTemplateId: null,
+              workflowId: savedData.id,
+            });
+            useWorkflowStore.setState({ workflowId: savedData.id });
+          }
+
+          const hasConcurrentInputEdit =
+            JSON.stringify(get().inputVariables) !== inputVariablesKey;
+          const hasConcurrentEdit =
+            selectCloudWorkflowEditKey(useWorkflowStore.getState()) !==
+              snapshotKey || hasConcurrentInputEdit;
+
+          useWorkflowStore.setState({
+            isDirty: hasConcurrentEdit,
+            isSaving: hasConcurrentEdit,
+          });
+          set({
+            cloudError: null,
+            inputVariables: hasConcurrentInputEdit
+              ? get().inputVariables
+              : (savedData.inputVariables ?? inputVariables),
+          });
+
+          if (!hasConcurrentEdit) return;
+          assertCurrent();
+        }
+      };
+
+      const saving = persist();
+      set({ pendingSave: saving });
+      try {
+        await saving;
+      } catch (error) {
+        if (get().sessionEpoch === epoch) {
+          const message =
+            error instanceof Error ? error.message : 'Failed to save workflow';
+          useWorkflowStore.setState({ isSaving: false });
+          set({ cloudError: message });
+        }
         throw error;
+      } finally {
+        if (get().pendingSave === saving) set({ pendingSave: null });
       }
     },
 
@@ -432,13 +436,8 @@ export const useCloudWorkflowStore = create<CloudWorkflowStore>()(
         return;
       }
 
-      // A save is already in flight (e.g. triggered by Run/Publish or a
-      // manual save): queue this one as a trailing save instead of
-      // dropping it, matching saveToCloud's own in-flight guard.
-      if (workflowStore.isSaving) {
-        set({ hasQueuedSave: true });
-        return;
-      }
+      // An active save already drains edits made during its request.
+      if (get().pendingSave) return;
 
       // Clear any existing timer
       if (autoSaveTimeoutId) {
@@ -449,7 +448,8 @@ export const useCloudWorkflowStore = create<CloudWorkflowStore>()(
         try {
           await get().saveToCloud(service);
         } catch (error) {
-          onError(error);
+          if (!(error instanceof DOMException && error.name === 'AbortError'))
+            onError(error);
         }
       }, AUTO_SAVE_DEBOUNCE_MS);
 
