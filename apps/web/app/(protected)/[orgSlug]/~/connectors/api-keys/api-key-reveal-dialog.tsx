@@ -4,6 +4,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { ClipboardService } from '@services/core/clipboard.service';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { Code } from '@ui/primitives/code';
 import {
   Dialog,
   DialogBody,
@@ -38,19 +39,20 @@ export default function ApiKeyRevealDialog({
 
   return (
     <Dialog onOpenChange={(open) => (open ? undefined : onClose())} open>
-      <DialogContent className="max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{label}</DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <code
-              className="min-w-0 flex-1 select-all break-all rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs"
+            <Code
+              className="min-w-0 flex-1 select-all break-all"
               data-testid="api-key-secret"
+              display="block"
             >
               {secret}
-            </code>
+            </Code>
             <Button
               icon={<Clipboard className="size-4" />}
               label={translate('actions.copy')}
