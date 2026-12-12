@@ -5,10 +5,11 @@ export type CatalogSource = 'all' | 'installed' | 'available';
 export type DataSource = 'templates' | 'systemCatalog' | 'featured';
 export type DataSourceStatus = 'loading' | 'ready' | 'error';
 
-type ActionErrorKey = 'bootstrap' | 'install' | 'copyFeatured';
+export type ActionErrorKey = 'bootstrap' | 'install' | 'copyFeatured';
 
 /** Copy is resolved at render, so a stored error follows the active locale. */
 type ActionError = {
+  subscriptionScope?: string;
   detail?: string;
   key: ActionErrorKey;
 };
@@ -107,6 +108,7 @@ export interface WorkflowTemplateCatalogFilter {
 }
 
 export interface WorkflowTemplateItemActionsOptions<TItem, TSystemEntry> {
+  previewOnly: boolean;
   copyingFeaturedWorkflowId: string | null;
   installingCanonicalId: string | null;
   copyFeaturedWorkflow: (workflowId: string) => Promise<void>;

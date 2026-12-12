@@ -55,6 +55,8 @@
   },
   "templates": {
     "actions": {
+      "manageSubscription": "Manage subscription",
+      "preview": "Preview {name}",
       "copying": "Copying…",
       "install": "Install",
       "installing": "Installing…",
@@ -107,7 +109,10 @@
       "loadFeatured": "Featured workflows could not be loaded.",
       "loadTemplates": "Starter templates could not be loaded."
     },
+    "subscriptionRequired": "You can preview templates here. To install one, switch to a workspace with a paid plan or manage this subscription.",
     "exampleOutput": {
+      "illustration": "Illustrative example",
+      "previewAlt": "Preview of {name}",
       "imageAlt": "Example output from {name}",
       "videoLabel": "Example output video from {name}"
     },
