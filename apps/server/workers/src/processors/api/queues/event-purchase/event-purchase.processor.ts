@@ -36,7 +36,6 @@ export class EventPurchaseProcessor extends WorkerHost {
         id: checkoutId,
         orderId,
         status: 'paid',
-        order: { isDeleted: false },
       },
       select: {
         metaConsent: true,
@@ -45,6 +44,7 @@ export class EventPurchaseProcessor extends WorkerHost {
         order: {
           select: {
             id: true,
+            isDeleted: true,
             slug: true,
             currency: true,
             locale: true,
@@ -53,7 +53,7 @@ export class EventPurchaseProcessor extends WorkerHost {
         },
       },
     });
-    if (!checkout) return;
+    if (!checkout || checkout.order.isDeleted) return;
     const event = buildMetaPurchase(checkout, amountCents);
     if (event)
       await sendMetaPurchase(

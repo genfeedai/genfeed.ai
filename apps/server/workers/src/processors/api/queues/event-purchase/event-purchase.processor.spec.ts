@@ -10,7 +10,7 @@ const job = {
   data: { orderId: 'order', checkoutId: 'checkout', amountCents: 499 },
 } as Job<EventPurchaseJobData>;
 
-function fixture(granted: boolean, token = 'secret') {
+function fixture(granted: boolean, token = 'secret', isDeleted = false) {
   const requests: { url: string; init: RequestInit }[] = [];
   vi.mocked(safeFetch).mockImplementation(async (url, init = {}) => {
     requests.push({ url: String(url), init });
@@ -27,6 +27,7 @@ function fixture(granted: boolean, token = 'secret') {
         findFirst: async () => ({
           order: {
             id: 'order',
+            isDeleted,
             currency: 'usd',
             email: 'a@example.org',
             locale: 'en',
@@ -44,13 +45,16 @@ function fixture(granted: boolean, token = 'secret') {
   return { processor, requests };
 }
 
-it('makes no request without explicit consent or configuration', async () => {
+it('skips deleted orders and missing consent or configuration', async () => {
   const denied = fixture(false);
   await denied.processor.process(job);
   expect(denied.requests).toEqual([]);
   const disabled = fixture(true, '');
   await disabled.processor.process(job);
   expect(disabled.requests).toEqual([]);
+  const deleted = fixture(true, 'secret', true);
+  await deleted.processor.process(job);
+  expect(deleted.requests).toEqual([]);
 });
 
 it('fails the job for retry and replays the same event without placing secrets in URLs or payloads', async () => {
