@@ -297,7 +297,7 @@ export class EventFulfilmentService {
         });
         // tenant-scope-ignore: a paid event order belongs to no organization.
         await tx.eventOrder.update({
-          where: { id: orderId },
+          where: { id: orderId, isDeleted: false },
           data: {
             amountCents: { increment: checkout.amountCents },
             status: 'generating',

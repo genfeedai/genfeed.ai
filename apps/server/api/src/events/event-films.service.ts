@@ -95,6 +95,10 @@ export class EventFilmsService {
           'Preview limit reached',
           HttpStatus.TOO_MANY_REQUESTS,
         );
+      const suppressed = await tx.eventFilm.findFirst({
+        where: { order: { is: { email } }, unsubscribedAt: { not: null } },
+        select: { unsubscribedAt: true },
+      });
       // tenant-scope-ignore: anonymous order, private token only.
       await tx.eventOrder.create({
         data: {
@@ -109,6 +113,7 @@ export class EventFilmsService {
           attribution: toPrismaJson({ ...dto.attribution }),
           film: {
             create: {
+              unsubscribedAt: suppressed?.unsubscribedAt,
               catalogCommit: WORKFLOW_CATALOG_SOURCE.commit,
               names: dto.names.map((name) => name.trim()),
               filmType: dto.filmType,

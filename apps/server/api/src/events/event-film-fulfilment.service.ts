@@ -4,10 +4,12 @@ import {
   EventFilmMediaService,
   type FilmOrder,
 } from '@api/events/event-film-media.service';
+import { nextFilmReminder } from '@api/events/event-film-reminders.service';
 import { storySchema } from '@api/events/event-film-story';
 import { runFilmWorkflow } from '@api/events/event-film-workflow';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { CHRISTMAS_FILM } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -128,6 +130,9 @@ export class EventFilmFulfilmentService
           where: { orderId, nextRunAt: lease },
           data: {
             emailPhase: phase,
+            ...(phase === 'preview' && !film.unsubscribedAt
+              ? { reminderAt: nextFilmReminder(now, 0) }
+              : {}),
             nextRunAt: phase === 'review' ? film.reviewUntil : null,
             ...(phase === 'ready'
               ? { order: { update: { deliveryEmailSentAt: now } } }
@@ -195,6 +200,12 @@ export class EventFilmFulfilmentService
       return 'preview';
     }
     if (film.phase === 'script') {
+      if (
+        order.paidAt &&
+        order.paidAt.getTime() > Date.parse(CHRISTMAS_FILM.cutoff)
+      ) {
+        await run('story-film-poster', { ...inputs, printable: 1 });
+      }
       await run('story-film-script', inputs);
       return 'scenes';
     }
