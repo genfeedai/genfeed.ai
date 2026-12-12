@@ -21,8 +21,4 @@ shared code in `packages/*`.
 - Open ready PRs to `master` with squash auto-merge. Draft only on request.
   Report verification and gaps. Fix failed checks and monitor through merge.
 
-## Claude model routing
-
-- Standard implementation: Claude Sonnet 5.5.
-- Big implementation (large or cross-cutting changes) and planning: Claude Opus 5.5 or newer.
-- Audits, major or minor: the latest Claude Fable (5.2 today). Fable never implements or edits code.
+Model routing follows the agent's global configuration.
