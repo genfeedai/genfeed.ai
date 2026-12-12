@@ -38,7 +38,7 @@ import {
   type AppRouterInstance,
 } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeQueryClient } from '@/components/providers/query-client';
 import { usePostsLayoutSlots } from '@/features/posts/hooks/use-posts-layout-slots/use-posts-layout-slots';
 import type {
@@ -544,12 +544,19 @@ async function renderLoaded() {
 
 describe('ContentCalendarPage', () => {
   beforeEach(() => {
+    // The March release is overdue, while the default December release is still queued.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T09:00:00.000Z'));
     vi.clearAllMocks();
     calendarRenderProps.length = 0;
     findArticlesMock.mockResolvedValue([]);
     findReleasesMock.mockResolvedValue([release()]);
     listSlotsMock.mockResolvedValue([]);
     listCadencesMock.mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('keeps the calendar available after loading an empty schedule', async () => {
