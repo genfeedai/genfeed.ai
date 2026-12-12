@@ -15,7 +15,14 @@ import {
   LightboxSlide,
   LightboxThumbnail,
 } from '@ui/layouts/lightbox/LightboxMedia';
+import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import {
+  DefinitionDetail,
+  DefinitionList,
+  DefinitionRow,
+  DefinitionTerm,
+} from '@ui/primitives/definition-list';
 import {
   Dialog,
   DialogBody,
@@ -25,10 +32,15 @@ import {
   DialogTitle,
 } from '@ui/primitives/dialog';
 import { Toggle } from '@ui/primitives/toggle';
+import IngredientQuickActions from '@ui/quick-actions/actions/IngredientQuickActions';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useRef, useState } from 'react';
-import { getIngredientShelf } from '@/components/ingredients/inspector/ingredient-shelf.util';
+import IngredientPromptBlock from '@/components/ingredients/inspector/IngredientPromptBlock';
+import {
+  getIngredientShelf,
+  LIBRARY_SHELF_BADGE_VARIANTS,
+} from '@/components/ingredients/inspector/ingredient-shelf.util';
 
 interface LibraryMediaDialogProps {
   items: IIngredient[];
@@ -50,6 +62,7 @@ function LibraryMediaSession({
   onClose,
 }: LibraryMediaDialogProps) {
   const translate = useTranslations('pages.library.preview');
+  const translateInspector = useTranslations('pages.library.inspector');
   const [index, setIndex] = useState(
     Math.min(Math.max(0, startIndex), items.length - 1),
   );
@@ -103,14 +116,29 @@ function LibraryMediaSession({
   );
   const shelf = getIngredientShelf(item);
   const label = item.metadataLabel || translate('untitled');
-  const { handlers } = useIngredientActions({});
-  const metadata = [
-    getIngredientDimensionsLabel(item),
-    getIngredientDurationLabel(item),
-    formatIngredientFileSize(item.fileSize),
-    getIngredientModelLabel(item),
-  ].filter(Boolean);
-  const prompt = getIngredientPromptText(item);
+  const { handlers, loadingStates } = useIngredientActions({});
+  const details = [
+    {
+      label: translateInspector('model'),
+      value: getIngredientModelLabel(item),
+    },
+    {
+      label: translateInspector('dimensions'),
+      value: getIngredientDimensionsLabel(item),
+    },
+    {
+      label: translateInspector('duration'),
+      value: getIngredientDurationLabel(item),
+    },
+    {
+      label: translateInspector('file'),
+      value: formatIngredientFileSize(item.fileSize),
+    },
+  ].filter((detail) => Boolean(detail.value));
+  const position = translate('position', {
+    current: Math.min(index + 1, items.length),
+    total: items.length,
+  });
   const navigate = (next: number) =>
     setIndex(Math.min(Math.max(0, next), items.length - 1));
 
@@ -132,13 +160,7 @@ function LibraryMediaSession({
       >
         <DialogHeader className="border-b border-border p-4 pr-12">
           <DialogTitle className="truncate">{label}</DialogTitle>
-          <DialogDescription>
-            {translate('position', {
-              current: Math.min(index + 1, items.length),
-              total: items.length,
-            })}{' '}
-            · {shelf ? LIBRARY_SHELF_LABELS[shelf] : item.category}
-          </DialogDescription>
+          <DialogDescription>{position}</DialogDescription>
         </DialogHeader>
         <DialogBody className="min-h-0 p-0">
           <div className="grid min-h-0 md:grid-cols-[minmax(0,1fr)_17rem]">
@@ -180,12 +202,6 @@ function LibraryMediaSession({
                 >
                   {translate('previous')}
                 </Button>
-                <span className="text-xs text-muted-foreground" role="status">
-                  {translate('position', {
-                    current: Math.min(index + 1, items.length),
-                    total: items.length,
-                  })}
-                </span>
                 <Button
                   ariaLabel={translate('next')}
                   disabled={index >= items.length - 1}
@@ -197,34 +213,44 @@ function LibraryMediaSession({
                 </Button>
               </div>
             </div>
-            <aside className="max-h-44 space-y-4 overflow-auto border-t border-border p-4 md:max-h-[62dvh] md:border-t-0 md:border-l">
-              <p className="text-xs text-muted-foreground">
-                {metadata.join(' · ')}
-              </p>
-              {prompt ? (
-                <div>
-                  <h3 className="mb-2 text-sm font-medium">
-                    {translate('prompt')}
-                  </h3>
-                  <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
-                    {prompt}
-                  </p>
-                </div>
+            <aside className="flex max-h-44 flex-col gap-4 overflow-auto border-t border-border p-4 md:max-h-[62dvh] md:border-t-0 md:border-l">
+              <IngredientQuickActions
+                align="start"
+                isDownloading={loadingStates.isDownloading}
+                isHeaderEmbedded
+                onDownload={handlers.handleDownload}
+                onShare={handlers.handleShare}
+                selectedIngredient={item}
+              />
+              {shelf ? (
+                <Badge
+                  className="w-fit"
+                  variant={LIBRARY_SHELF_BADGE_VARIANTS[shelf]}
+                >
+                  {LIBRARY_SHELF_LABELS[shelf]}
+                </Badge>
               ) : null}
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant={ButtonVariant.SECONDARY}
-                  onClick={() => handlers.handleDownload(item)}
-                >
-                  {translate('download')}
-                </Button>
-                <Button
-                  variant={ButtonVariant.GHOST}
-                  onClick={() => handlers.handleShare(item)}
-                >
-                  {translate('share')}
-                </Button>
-              </div>
+              {details.length > 0 ? (
+                <DefinitionList variant="properties">
+                  {details.map((detail) => (
+                    <DefinitionRow key={detail.label}>
+                      <DefinitionTerm variant="label">
+                        {detail.label}
+                      </DefinitionTerm>
+                      <DefinitionDetail
+                        className="truncate text-right"
+                        variant="compact"
+                      >
+                        {detail.value}
+                      </DefinitionDetail>
+                    </DefinitionRow>
+                  ))}
+                </DefinitionList>
+              ) : null}
+              <IngredientPromptBlock
+                key={item.id}
+                prompt={getIngredientPromptText(item)}
+              />
             </aside>
           </div>
           <div
@@ -253,19 +279,12 @@ function LibraryMediaSession({
                 })}
                 pressed={assetIndex === index}
                 onPressedChange={() => navigate(assetIndex)}
-                className="relative h-14 w-20 shrink-0 overflow-hidden"
+                className="relative h-14 w-20 shrink-0 overflow-hidden p-0"
               >
-                <span className="relative block h-10 w-16 overflow-hidden">
-                  <LightboxThumbnail
-                    item={asset}
-                    isVideo={isVideoIngredient(asset)}
-                  />
-                </span>
-                {isVideoIngredient(asset) ? (
-                  <span className="absolute inset-x-0 bottom-0 bg-background/90 text-center text-2xs">
-                    {translate('video')}
-                  </span>
-                ) : null}
+                <LightboxThumbnail
+                  item={asset}
+                  isVideo={isVideoIngredient(asset)}
+                />
               </Toggle>
             ))}
           </div>

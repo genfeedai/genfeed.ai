@@ -52,7 +52,7 @@ const legalInfo = [
   },
   {
     content:
-      'All purchases are final. Credits are non-refundable but valid for 12 months from purchase date. If you experience technical issues preventing you from using the platform, contact support within 30 days for resolution.',
+      'Credit purchases are final. Credits are non-refundable but valid for 12 months from purchase date. If you experience technical issues preventing you from using the platform, contact support within 30 days for resolution. Christmas films are the exception: write to support@genfeed.ai within 14 days of delivery and we remake your film once, free; if you are still not happy, we refund it in full.',
     icon: Gavel,
     shortLabel: 'Refunds',
     title: 'Refund policy',
@@ -79,7 +79,7 @@ export default function TermsPage() {
       <PageLayout
         compact
         title={<>Terms of Service</>}
-        description="Legal terms for using Genfeed. All purchases final. No refunds."
+        description="Legal terms for using Genfeed, including our refund policy."
       >
         <section className="py-16 md:py-32 gsap-hero">
           <div className="container mx-auto px-6">

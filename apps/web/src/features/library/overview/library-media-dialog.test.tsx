@@ -1,4 +1,4 @@
-import { IngredientCategory } from '@genfeedai/contracts';
+import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -15,8 +15,33 @@ const actions = vi.hoisted(() => ({
 }));
 vi.mock(
   '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions',
-  () => ({ useIngredientActions: () => ({ handlers: actions }) }),
+  () => ({
+    useIngredientActions: () => ({
+      handlers: actions,
+      loadingStates: { isDownloading: false },
+    }),
+  }),
 );
+vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
+  default: ({
+    onDownload,
+    onShare,
+    selectedIngredient,
+  }: {
+    onDownload: (item: IIngredient) => void;
+    onShare: (item: IIngredient) => void;
+    selectedIngredient: IIngredient;
+  }) => (
+    <div data-testid="ingredient-quick-actions">
+      <button type="button" onClick={() => onDownload(selectedIngredient)}>
+        Download
+      </button>
+      <button type="button" onClick={() => onShare(selectedIngredient)}>
+        Copy link
+      </button>
+    </div>
+  ),
+}));
 vi.mock('@ui/layouts/lightbox/LightboxMedia', () => ({
   LightboxSlide: ({
     item,
@@ -42,6 +67,7 @@ const items = [
     width: 1080,
     height: 1920,
     promptText: 'Evening portrait',
+    status: IngredientStatus.GENERATED,
   },
   {
     id: 'two',
@@ -70,9 +96,16 @@ describe('LibraryMediaDialog', () => {
     );
     expect(screen.getByRole('dialog')).toHaveAccessibleName('Portrait');
     expect(screen.getByText('Evening portrait')).toBeVisible();
+    // Context comes from the inspector's shared blocks, not one-off markup.
+    expect(screen.getByRole('region', { name: 'Prompt' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Copy prompt' })).toBeVisible();
+    expect(screen.getByText('Unsorted')).toBeVisible();
+    expect(screen.getByText('1080 × 1920')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Download' }));
     expect(actions.handleDownload).toHaveBeenCalledWith(items[0]);
+    await user.click(screen.getByRole('button', { name: 'Copy link' }));
+    expect(actions.handleShare).toHaveBeenCalledWith(items[0]);
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByTestId('video')).toHaveAttribute('controls');
     expect(screen.getByRole('dialog')).toHaveAccessibleName('Campaign clip');

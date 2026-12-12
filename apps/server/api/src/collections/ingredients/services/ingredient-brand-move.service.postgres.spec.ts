@@ -1,23 +1,36 @@
 import { randomUUID } from 'node:crypto';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { IngredientsMovesController } from '@api/collections/ingredients/controllers/ingredients-moves.controller';
 import {
   IngredientBrandMoveService,
   type MoveIngredientsToBrandParams,
 } from '@api/collections/ingredients/services/ingredient-brand-move.service';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { ROLES_KEY } from '@api/helpers/decorators/roles/roles.decorator';
+import {
+  RolesGuard,
+  type RolesGuardRequest,
+} from '@api/helpers/guards/roles/roles.guard';
+import { resolveApiKeyEffectiveMemberRole } from '@api/helpers/utils/auth/api-key-role.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  ApiKeyScope,
   AssetScope,
   IngredientCategory,
   IngredientStatus,
   MemberRole,
 } from '@genfeedai/contracts';
+import {
+  MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY,
+  MCP_OAUTH_SESSION_KIND,
+} from '@genfeedai/contracts/constants';
 import { PrismaClient } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { ForbiddenException } from '@nestjs/common';
+import { type ModuleRef, Reflector } from '@nestjs/core';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -72,7 +85,7 @@ describe.skipIf(!connectionString)(
     const id = (name: string) => `move-${name}-${suffix}`;
     const userId = id('user');
     const otherUserId = id('other-user');
-    const orgA = id('org-a');
+    const orgA = randomUUID();
     const orgB = id('org-b');
     const orgC = id('org-c');
     const brandA1 = id('brand-a1');
@@ -91,6 +104,39 @@ describe.skipIf(!connectionString)(
 
     let guarded: PrismaService;
     let service: IngredientBrandMoveService;
+    let members: MembersService;
+    const keyUser = {
+      apiKeyId: id('key'),
+      brandId: brandA1,
+      id: userId,
+      userId,
+      organizationId: orgA,
+      isApiKey: true,
+      scopes: [ApiKeyScope.IMAGES_UPDATE],
+    };
+    const moveWithKey = async (
+      ids: string[],
+      targetBrandId: string,
+      allowedBrandIds?: string[],
+    ) => {
+      const user = { ...keyUser, allowedBrandIds };
+      const reflector = new Reflector();
+      const controller = new IngredientsMovesController(
+        service,
+        logger as unknown as LoggerService,
+        {
+          get: () => ({ invalidateByTags: async () => 0 }),
+        } as unknown as ModuleRef,
+      );
+      const guard = new RolesGuard(reflector, members);
+      await guard.assertRoles(
+        { user } as RolesGuardRequest,
+        reflector.get(ROLES_KEY, controller.move),
+      );
+      return runWithTenantContext({ organizationId: orgA }, () =>
+        controller.move(user, { ids, targetBrandId }),
+      );
+    };
     let seededIngredientIds: string[] = [];
 
     const baseParams = (
@@ -154,14 +200,15 @@ describe.skipIf(!connectionString)(
       vi.stubEnv('GENFEED_CLOUD', '1');
       const db = database();
       guarded = new PrismaService(configService);
+      members = new MembersService(
+        guarded,
+        logger as unknown as LoggerService,
+        {} as never,
+      );
       service = new IngredientBrandMoveService(
         guarded,
         new BrandAccessService(guarded),
-        new MembersService(
-          guarded,
-          logger as unknown as LoggerService,
-          {} as never,
-        ),
+        members,
         logger as unknown as LoggerService,
       );
 
@@ -175,6 +222,22 @@ describe.skipIf(!connectionString)(
           slug: orgId,
           userId: orgId === orgC ? otherUserId : userId,
         })),
+      });
+      await db.apiKey.create({
+        data: {
+          id: keyUser.apiKeyId,
+          key: id('test-key'),
+          label: 'Move test',
+          organizationId: orgA,
+          userId,
+          scopes: keyUser.scopes,
+          metadata: {
+            kind: MCP_OAUTH_SESSION_KIND,
+            resource: 'https://mcp.genfeed.ai/mcp',
+            mcpAccessMode: 'standard',
+            [MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY]: true,
+          },
+        },
       });
       await db.brand.createMany({
         data: [
@@ -291,6 +354,7 @@ describe.skipIf(!connectionString)(
         where: { id: { in: [orgTagA, brandTagA1, globalTag] } },
       });
       await raw.folder.deleteMany({ where: { userId } });
+      await raw.apiKey.deleteMany({ where: { id: keyUser.apiKeyId } });
       await raw.member.deleteMany({
         where: { userId: { in: [userId, otherUserId] } },
       });
@@ -305,6 +369,85 @@ describe.skipIf(!connectionString)(
       });
       await raw.$disconnect();
       await guarded.$disconnect();
+    });
+
+    it('moves an editable asset with a capped owner MCP key and refuses a private one', async () => {
+      expect(resolveApiKeyEffectiveMemberRole(keyUser, MemberRole.OWNER)).toBe(
+        MemberRole.USER,
+      );
+      const owned = await asset('key-owned');
+      const hidden = await asset('key-hidden', {
+        userId: otherUserId,
+        scope: AssetScope.USER,
+      });
+      const result = await moveWithKey([owned, hidden], brandB1);
+      expect(result.refused).toEqual([{ id: hidden, reason: 'not_editable' }]);
+      await expect(readAsset(owned)).resolves.toMatchObject({
+        organizationId: orgB,
+        brandId: brandB1,
+      });
+      await expect(readAsset(hidden)).resolves.toMatchObject({
+        organizationId: orgA,
+        brandId: brandA1,
+      });
+    });
+
+    it('refuses the same switchable key without target membership', async () => {
+      const owned = await asset('key-nonmember');
+      await expect(moveWithKey([owned], brandC1)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      await expect(readAsset(owned)).resolves.toMatchObject({
+        organizationId: orgA,
+        brandId: brandA1,
+      });
+    });
+
+    it('does not expose owned assets outside the key’s source brand grant', async () => {
+      const owned = await asset('key-outside-grant', { brandId: brandA2 });
+      const result = await moveWithKey([owned], brandA1, [brandA1]);
+      expect(result.refused).toEqual([{ id: owned, reason: 'not_found' }]);
+      await expect(readAsset(owned)).resolves.toMatchObject({
+        organizationId: orgA,
+        brandId: brandA2,
+      });
+    });
+
+    it('keeps ordinary source members out even when they own the asset', async () => {
+      const db = database();
+      const basic = await db.role.upsert({
+        create: { key: MemberRole.USER, label: 'User' },
+        update: {},
+        where: { key: MemberRole.USER },
+      });
+      const member = await db.member.create({
+        data: {
+          organizationId: orgA,
+          userId: otherUserId,
+          currentBrandId: brandA1,
+          roleId: basic.id,
+          roleKey: MemberRole.USER,
+          isActive: true,
+        },
+      });
+      try {
+        const owned = await asset('basic-owned', { userId: otherUserId });
+        await expect(
+          runWithTenantContext({ organizationId: orgA }, () =>
+            service.moveToBrand({
+              ...baseParams([owned], brandC1),
+              actor: { userId: otherUserId },
+              editor: { brandId: brandA1, userIds: [otherUserId] },
+            }),
+          ),
+        ).rejects.toThrow('active source editor');
+        await expect(readAsset(owned)).resolves.toMatchObject({
+          organizationId: orgA,
+          brandId: brandA1,
+        });
+      } finally {
+        await db.member.delete({ where: { id: member.id } });
+      }
     });
 
     it('moves assets to another brand of the same organization', async () => {

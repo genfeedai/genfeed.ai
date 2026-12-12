@@ -7,6 +7,7 @@ import type { AgentStrategy } from '@services/automation/agent-strategies.servic
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AgentWorkflowRunDialogProps } from '@/features/automation/props/agent-workflow-run-dialog.props';
 import AgentWorkflowRunDialog from './AgentWorkflowRunDialog';
 
 const mocks = vi.hoisted(() => ({
@@ -75,10 +76,11 @@ function strategyFor(brandId: string): AgentStrategy {
 function renderDialog(
   client = createTestQueryClient(),
   strategy = strategyFor('brand-1'),
+  binding: AgentWorkflowRunDialogProps['binding'] = null,
 ) {
   return render(
     <AgentWorkflowRunDialog
-      binding={null}
+      binding={binding}
       isLoadingBinding={false}
       isOpen
       isSubmitting={false}
@@ -95,6 +97,28 @@ describe('AgentWorkflowRunDialog', () => {
     mocks.findAll.mockResolvedValue([
       { id: 'image-1', label: 'Hero shot', url: 'https://cdn.test/hero.png' },
     ]);
+  });
+
+  it('labels every control and lists the bound slots as term and value', () => {
+    renderDialog(createTestQueryClient(), strategyFor('brand-1'), {
+      inputs: [
+        {
+          description: 'Where the clip runs',
+          key: 'channel',
+          label: 'Channel',
+          required: true,
+        },
+      ],
+    } as AgentWorkflowRunDialogProps['binding']);
+
+    expect(screen.getByLabelText('Topic')).toHaveValue('Launch week');
+    expect(screen.getByLabelText('Prompt / script / angle')).toBeVisible();
+    expect(screen.getByLabelText('CTA (optional)')).toBeVisible();
+    expect(
+      screen.getByRole('textbox', { name: /^Channel/ }),
+    ).toHaveAccessibleDescription('Where the clip runs');
+    expect(screen.getByRole('term')).toHaveTextContent('Channel *');
+    expect(screen.getByRole('definition')).toHaveTextContent('—');
   });
 
   it('lists the brand library images once they load', async () => {

@@ -13,7 +13,6 @@
   "apps/web/app/(protected)/[orgSlug]/[brandSlug]/analytics/breakouts/content.tsx": 3,
   "apps/web/app/(protected)/[orgSlug]/[brandSlug]/analytics/breakouts/response-detail.tsx": 1,
   "apps/web/app/(protected)/[orgSlug]/[brandSlug]/analytics/insights/social-intelligence-inbox.tsx": 1,
-  "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/voices/elevenlabs-account-voices-dialog.tsx": 1,
   "apps/web/app/(protected)/[orgSlug]/[brandSlug]/messages/reply-drip/reply-drip-page.tsx": 1,
   "apps/web/app/(protected)/[orgSlug]/[brandSlug]/workspace/workspace-overview-sidebar.tsx": 1,
   "apps/web/app/(protected)/[orgSlug]/[brandSlug]/workspace/workspace-task-continuity-qa-card.tsx": 1,

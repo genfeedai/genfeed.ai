@@ -35,6 +35,7 @@ export function useMessagesActions({
   canWrite,
   conversationType,
   getMessagesService,
+  isRealtimeConnected,
   loadConversations,
   onInboxReadStateChange,
   onLoadError,
@@ -247,7 +248,9 @@ export function useMessagesActions({
         setNotice(
           `Conversation marked ${STATUS_LABELS[nextStatus] ?? nextStatus}.`,
         );
-        await loadConversations();
+        // Refreshes the open conversation too, so it shows its new status
+        // even when the current filter no longer lists it.
+        await refreshAfterAction();
         captureMessagesSurfaceEvent({ action, outcome: 'succeeded' });
       } catch (err: unknown) {
         setError(getMessagesErrorMessage(err));
@@ -262,9 +265,9 @@ export function useMessagesActions({
     [
       canWrite,
       getMessagesService,
-      loadConversations,
       onInboxReadStateChange,
       onLoadError,
+      refreshAfterAction,
       selectedId,
     ],
   );
@@ -352,7 +355,12 @@ export function useMessagesActions({
         return;
       }
       const outcome = await settleMessagesSyncJobs(jobs);
-      await loadConversations();
+      // The jobs are only queued here. While realtime is connected, each
+      // finished job refreshes the inbox; reloading now would fetch the same
+      // rows twice. Without realtime this reload is the only one.
+      if (!isRealtimeConnected) {
+        await loadConversations();
+      }
       const feedback = getMessagesSyncFeedback({
         failedPlatforms: outcome.failedPlatforms,
         hasSuccess: outcome.hasSuccess,
@@ -385,6 +393,7 @@ export function useMessagesActions({
     canWrite,
     conversationType,
     getMessagesService,
+    isRealtimeConnected,
     loadConversations,
     onLoadError,
     syncCredentials,

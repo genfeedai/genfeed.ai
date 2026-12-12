@@ -1,15 +1,15 @@
-import {
-  ButtonSize,
-  ButtonVariant,
-  CardGap,
-  CardPadding,
-  CardVariant,
-} from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { ImagesService } from '@services/ingredients/images.service';
-import Card from '@ui/card/Card';
+import InsetSurface from '@ui/display/inset-surface/InsetSurface';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import {
+  DefinitionDetail,
+  DefinitionList,
+  DefinitionRow,
+  DefinitionTerm,
+} from '@ui/primitives/definition-list';
 import {
   Dialog,
   DialogBody,
@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import {
@@ -255,7 +256,7 @@ export default function AgentWorkflowRunDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Workflow className="size-4" />
@@ -304,40 +305,43 @@ export default function AgentWorkflowRunDialog({
               )}
             </Alert>
 
-            <div className="space-y-1.5">
-              <span className="text-sm font-medium text-foreground">
-                {translate('fields.topic')}
-              </span>
+            <Field
+              htmlFor="agent-workflow-topic"
+              label={translate('fields.topic')}
+            >
               <Input
-                id="agent-workflow-topic"
                 value={topic}
                 onChange={(event) => setTopic(event.target.value)}
                 placeholder="What should this run be about?"
               />
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <span className="text-sm font-medium text-foreground">
-                {translate('fields.prompt')}
-              </span>
+            <Field
+              htmlFor="agent-workflow-prompt"
+              label={translate('fields.prompt')}
+            >
               <Textarea
-                id="agent-workflow-prompt"
                 value={prompt}
                 onChange={(event) => setPrompt(event.target.value)}
                 placeholder="Optional: override voice, angle, or full script"
                 rows={4}
               />
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <span className="text-sm font-medium text-foreground">
-                {translate('fields.referenceLibrary')}
-              </span>
+            <Field
+              helpText={
+                libraryImages.length === 0 && !isLoadingLibrary
+                  ? translate('fields.noImages')
+                  : undefined
+              }
+              htmlFor="agent-workflow-library"
+              label={translate('fields.referenceLibrary')}
+            >
               <Select
                 value={selectedIngredientId}
                 onValueChange={handleSelectIngredient}
               >
-                <SelectTrigger aria-label="Library image for workflow reference">
+                <SelectTrigger id="agent-workflow-library">
                   <SelectValue
                     placeholder={
                       isLoadingLibrary
@@ -357,56 +361,42 @@ export default function AgentWorkflowRunDialog({
                   ))}
                 </SelectContent>
               </Select>
-              {libraryImages.length === 0 && !isLoadingLibrary ? (
-                <p className="text-xs text-foreground/50">
-                  {translate('fields.noImages')}
-                </p>
-              ) : null}
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <span className="text-sm font-medium text-foreground">
-                {translate('fields.referenceUrl')}
-              </span>
+            <Field
+              htmlFor="agent-workflow-asset"
+              label={translate('fields.referenceUrl')}
+            >
               <Input
-                id="agent-workflow-asset"
                 value={referenceImage}
                 onChange={(event) => setReferenceImage(event.target.value)}
                 placeholder="https://… if not using a library image"
                 disabled={selectedIngredientId !== NONE_INGREDIENT}
               />
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <span className="text-sm font-medium text-foreground">
-                {translate('fields.cta')}
-              </span>
+            <Field htmlFor="agent-workflow-cta" label={translate('fields.cta')}>
               <Input
-                id="agent-workflow-cta"
                 value={cta}
                 onChange={(event) => setCta(event.target.value)}
                 placeholder="Follow for more"
               />
-            </div>
+            </Field>
 
             {extraSlots.length > 0 ? (
-              <Card variant={CardVariant.BORDERED} padding={CardPadding.SM}>
+              <InsetSurface className="flex flex-col gap-3" density="compact">
                 <p className="text-sm font-medium text-foreground">
                   {translate('fields.additionalSlots')}
                 </p>
                 {extraSlots.map((slot) => (
-                  <div key={slot.key} className="space-y-1">
-                    <span className="text-xs font-medium text-foreground/80">
-                      {slot.label || slot.key}
-                      {slot.required ? ' *' : ''}
-                    </span>
-                    {slot.description ? (
-                      <p className="text-xs text-muted-foreground">
-                        {slot.description}
-                      </p>
-                    ) : null}
+                  <Field
+                    key={slot.key}
+                    helpText={slot.description ?? undefined}
+                    htmlFor={`agent-workflow-slot-${slot.key}`}
+                    isRequired={slot.required}
+                    label={slot.label || slot.key}
+                  >
                     <Input
-                      id={`agent-workflow-slot-${slot.key}`}
                       value={extraInputs[slot.key] ?? ''}
                       onChange={(event) =>
                         setExtraInputs((prev) => ({
@@ -415,40 +405,40 @@ export default function AgentWorkflowRunDialog({
                         }))
                       }
                       placeholder={slot.key}
-                      aria-label={slot.label || slot.key}
                     />
-                  </div>
+                  </Field>
                 ))}
-              </Card>
+              </InsetSurface>
             ) : null}
 
             {binding && binding.inputs.length > 0 ? (
-              <Card
-                className="max-h-28 overflow-y-auto"
-                gap={CardGap.SM}
-                padding={CardPadding.SM}
-                variant={CardVariant.BORDERED}
+              <InsetSurface
+                className="flex max-h-28 flex-col gap-1 overflow-y-auto"
+                density="compact"
               >
-                <p className="text-xs font-medium text-foreground/80">
+                <p className="text-xs font-medium text-foreground">
                   {translate('fields.slotPreview')}
                 </p>
-                <ul className="space-y-1 text-xs text-foreground/60">
+                <DefinitionList variant="properties">
                   {binding.inputs.map((input) => (
-                    <li key={input.key} className="flex justify-between gap-2">
-                      <span>
+                    <DefinitionRow key={input.key}>
+                      <DefinitionTerm variant="muted">
                         {input.label}
                         {input.required ? ' *' : ''}
-                      </span>
-                      <span className="truncate text-muted-foreground">
+                      </DefinitionTerm>
+                      <DefinitionDetail
+                        className="truncate text-right"
+                        variant="compact"
+                      >
                         {extraInputs[input.key]?.trim() ||
                           (input.filledValue != null && input.filledValue !== ''
                             ? String(input.filledValue)
                             : '—')}
-                      </span>
-                    </li>
+                      </DefinitionDetail>
+                    </DefinitionRow>
                   ))}
-                </ul>
-              </Card>
+                </DefinitionList>
+              </InsetSurface>
             ) : null}
           </DialogBody>
           <DialogFooter>
