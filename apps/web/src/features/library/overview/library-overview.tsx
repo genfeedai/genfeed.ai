@@ -60,7 +60,7 @@ function RecentAssetThumbnail({ item }: { item: IIngredient }) {
   ) : (
     <Library
       aria-hidden
-      className="absolute inset-0 m-auto size-6 text-muted-foreground"
+      className="absolute inset-0 m-auto size-5 text-muted-foreground"
     />
   );
 }
