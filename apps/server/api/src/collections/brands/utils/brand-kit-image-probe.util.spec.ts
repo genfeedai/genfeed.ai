@@ -31,14 +31,22 @@ describe('isUntypedImageUrl', () => {
 });
 
 describe('probeImageMimeType', () => {
-  it('reads a raster type from the file signature', async () => {
+  it('reads the image type the response is served as', async () => {
     const fetchImpl = respond(PNG, {
-      headers: { 'content-type': 'application/octet-stream' },
-      status: 206,
+      headers: { 'content-type': 'image/png' },
     });
     await expect(
       probeImageMimeType('https://example.com/og', fetchImpl),
     ).resolves.toBe('image/png');
+  });
+
+  it('refuses bytes served without an image type, which storage would not treat as an image', async () => {
+    const fetchImpl = respond(PNG, {
+      headers: { 'content-type': 'application/octet-stream' },
+    });
+    await expect(
+      probeImageMimeType('https://example.com/og', fetchImpl),
+    ).resolves.toBeUndefined();
   });
 
   it('accepts an SVG from its Content-Type', async () => {

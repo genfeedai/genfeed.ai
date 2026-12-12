@@ -1,11 +1,20 @@
-import { detectRasterImageMimeType } from '@api/collections/brands/utils/raster-image-mime.util';
 import { safeFetch } from '@libs/security/destination-guard';
 import { traced } from '@libs/tracing/traced';
 
 const PROBE_TIMEOUT_MS = 8_000;
-const PROBE_MAX_BYTES = 16;
 const IMAGE_EXTENSIONS = ['.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp'];
-const SVG_MIME_TYPE = 'image/svg+xml';
+/**
+ * The types the files service stores as images. It reads the type from the same
+ * response header, so the probe accepts only what it will also see.
+ */
+const PROBED_IMAGE_TYPES = new Map([
+  ['image/gif', 'image/gif'],
+  ['image/jpeg', 'image/jpeg'],
+  ['image/jpg', 'image/jpeg'],
+  ['image/png', 'image/png'],
+  ['image/svg+xml', 'image/svg+xml'],
+  ['image/webp', 'image/webp'],
+]);
 
 type ProbeFetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -30,26 +39,12 @@ export function isUntypedImageUrl(candidate: {
   }
 }
 
-async function readLeadingBytes(response: Response): Promise<Uint8Array> {
-  const reader = response.body?.getReader();
-  if (!reader) return new Uint8Array();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (total < PROBE_MAX_BYTES) {
-    const { done, value } = await reader.read();
-    if (done || !value) break;
-    chunks.push(value);
-    total += value.byteLength;
-  }
-  void reader.cancel().catch(() => undefined);
-  return Buffer.concat(chunks).subarray(0, PROBE_MAX_BYTES);
-}
-
 /**
- * The image MIME type of a URL that names none, read from the response: the
- * file signature for raster images, the Content-Type header for SVG. Every hop
- * goes through the SSRF guard. Undefined when the URL is not a supported image
- * or cannot be reached, so the import still refuses it.
+ * The image MIME type of a URL that names none, read from the response's
+ * Content-Type, which is also what the files service stores. Every hop goes
+ * through the SSRF guard and the body is never read. Undefined when the URL is
+ * not served as a supported image or cannot be reached, so the import still
+ * refuses it.
  */
 export const probeImageMimeType = traced(
   'probeImageMimeType',
@@ -61,24 +56,18 @@ export const probeImageMimeType = traced(
     const timeout = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
     try {
       const response = await fetchImpl(url, {
-        headers: { Accept: 'image/*', Range: `bytes=0-${PROBE_MAX_BYTES - 1}` },
+        headers: { Accept: 'image/*' },
         method: 'GET',
         signal: controller.signal,
       });
-      if (!response.ok) {
-        void response.body?.cancel().catch(() => undefined);
-        return undefined;
-      }
+      void response.body?.cancel().catch(() => undefined);
+      if (!response.ok) return undefined;
       const declared = response.headers
         .get('content-type')
         ?.split(';')[0]
         ?.trim()
         .toLowerCase();
-      if (declared === SVG_MIME_TYPE) {
-        void response.body?.cancel().catch(() => undefined);
-        return SVG_MIME_TYPE;
-      }
-      return detectRasterImageMimeType(await readLeadingBytes(response));
+      return declared ? PROBED_IMAGE_TYPES.get(declared) : undefined;
     } catch {
       return undefined;
     } finally {
