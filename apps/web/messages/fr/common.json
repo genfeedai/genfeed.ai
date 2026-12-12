@@ -2347,6 +2347,7 @@
       "open": "Ouvrir la file",
       "openItem": "Ouvrir",
       "overflow": "{count} de plus en attente",
+      "count": "{count, plural, one {# élément demande votre attention} other {# éléments demandent votre attention}}",
       "readyToReview": "Prêt à relire",
       "viewAll": "Tout afficher",
       "title": "File d'attention",

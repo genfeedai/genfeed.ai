@@ -2347,6 +2347,7 @@
       "open": "Warteschlange öffnen",
       "openItem": "Öffnen",
       "overflow": "{count} weitere warten",
+      "count": "{count, plural, one {# Eintrag braucht Aufmerksamkeit} other {# Einträge brauchen Aufmerksamkeit}}",
       "readyToReview": "Bereit zur Prüfung",
       "viewAll": "Alle anzeigen",
       "title": "Aufmerksamkeitswarteschlange",
