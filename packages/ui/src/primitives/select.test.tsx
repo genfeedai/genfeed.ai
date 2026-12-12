@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   Select,
   SelectContent,
@@ -14,6 +14,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from './select';
+
+// Class overrides only mean something with tailwind-merge; the shared setup
+// replaces `cn` with a plain join.
+vi.unmock('@genfeedai/helpers/formatting/cn/cn.util');
 
 function StatefulSelect({ initial = '' }: { initial?: string }) {
   const [value, setValue] = useState(initial);
@@ -145,5 +149,62 @@ describe('SelectField', () => {
     expect(screen.getByLabelText('Brand', { selector: 'input' })).toHaveValue(
       '',
     );
+  });
+});
+
+function renderTrigger(props: Parameters<typeof SelectTrigger>[0]) {
+  render(
+    <Select value="pro">
+      <SelectTrigger aria-label="Plan" {...props}>
+        <SelectValue />
+      </SelectTrigger>
+    </Select>,
+  );
+
+  return screen.getByRole('combobox', { name: 'Plan' });
+}
+
+describe('SelectTrigger size and variant', () => {
+  it('keeps the 32px bordered field by default', () => {
+    const trigger = renderTrigger({});
+
+    expect(trigger).toHaveClass(
+      'h-8',
+      'px-3',
+      'text-sm',
+      'border',
+      'bg-tertiary',
+    );
+  });
+
+  it('tightens type and padding for sm at the same height', () => {
+    const trigger = renderTrigger({ size: 'sm' });
+
+    expect(trigger).toHaveClass('h-8', 'px-2', 'text-xs');
+    expect(trigger).not.toHaveClass('text-sm');
+  });
+
+  it('hides the border and fill until hover for ghost', () => {
+    const trigger = renderTrigger({ variant: 'ghost' });
+
+    expect(trigger).toHaveClass(
+      'border-transparent',
+      'bg-transparent',
+      'hover:bg-hover',
+    );
+    expect(trigger).not.toHaveClass('bg-tertiary');
+  });
+
+  it('leaves the chrome to the pill it wraps, keeping a focus ring', () => {
+    const trigger = renderTrigger({ variant: 'pill' });
+
+    expect(trigger).toHaveClass(
+      'h-auto',
+      'rounded-full',
+      'border-0',
+      'p-0',
+      'focus-visible:ring-2',
+    );
+    expect(trigger).not.toHaveClass('h-8');
   });
 });

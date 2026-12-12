@@ -5,7 +5,11 @@ import userEvent from '@testing-library/user-event';
 import { Input } from '@ui/primitives/input';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Class overrides only mean something with tailwind-merge; the shared setup
+// replaces `cn` with a plain join.
+vi.unmock('@genfeedai/helpers/formatting/cn/cn.util');
 
 function RegisteredInputHarness() {
   const { register } = useForm<{ title: string }>({
@@ -124,5 +128,53 @@ describe('Input', () => {
     expect(input).toBeDisabled();
     expect(input).not.toHaveAttribute('isDisabled');
     expect(input.className).toContain('bg-tertiary');
+  });
+});
+
+describe('Input size and variant', () => {
+  it('keeps a numeric size as the native attribute', () => {
+    render(<Input aria-label="Code" size={6} />);
+
+    expect(screen.getByRole('textbox')).toHaveAttribute('size', '6');
+  });
+
+  it('keeps the 32px field by default', () => {
+    render(<Input aria-label="Default" />);
+
+    const input = screen.getByRole('textbox', { name: 'Default' });
+    expect(input).toHaveClass('h-8', 'px-3', 'text-sm', 'border', 'rounded-md');
+    expect(input).not.toHaveAttribute('size');
+    expect(input).not.toHaveAttribute('variant');
+  });
+
+  it('tightens type for sm and steps up to 40px for lg', () => {
+    render(
+      <>
+        <Input aria-label="Small" size="sm" />
+        <Input aria-label="Large" size="lg" />
+      </>,
+    );
+
+    expect(screen.getByRole('textbox', { name: 'Small' })).toHaveClass(
+      'h-8',
+      'px-2',
+      'text-xs',
+    );
+    const large = screen.getByRole('textbox', { name: 'Large' });
+    expect(large).toHaveClass('h-10', 'text-base');
+    expect(large).not.toHaveClass('h-8', 'text-sm');
+  });
+
+  it('drops the border and fill for the bare variant', () => {
+    render(<Input aria-label="Bare" variant="bare" />);
+
+    const input = screen.getByRole('textbox', { name: 'Bare' });
+    expect(input).toHaveClass(
+      'border-0',
+      'bg-transparent',
+      'shadow-none',
+      'rounded-none',
+    );
+    expect(input).not.toHaveClass('bg-tertiary', 'rounded-md');
   });
 });

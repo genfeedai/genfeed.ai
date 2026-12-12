@@ -322,7 +322,8 @@ export default function ModelPricingExplorer({
               >
                 <SelectTrigger
                   aria-label="Select pricing tier"
-                  className="h-8 w-auto min-w-[96px] gap-2 text-xs"
+                  size="sm"
+                  className="w-auto min-w-[96px]"
                   id="model-pricing-tier"
                 >
                   <SelectValue placeholder="Tier" />
@@ -357,7 +358,8 @@ export default function ModelPricingExplorer({
           >
             <SelectTrigger
               aria-label="Select history range"
-              className="h-8 w-auto min-w-[132px] gap-2 text-xs"
+              size="sm"
+              className="w-auto min-w-[132px]"
               id="model-pricing-range"
             >
               <SelectValue placeholder="Range" />

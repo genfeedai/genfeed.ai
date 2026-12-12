@@ -102,7 +102,7 @@ function VideoQaNodeComponent(props: NodeProps) {
             {translate('loudnessTarget')}
           </Label>
           <Input
-            className="nodrag h-8"
+            className="nodrag"
             id={`video-qa-loudness-${id}`}
             onChange={handleLoudnessChange}
             type="number"

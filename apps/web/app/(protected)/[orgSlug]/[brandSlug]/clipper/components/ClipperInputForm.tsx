@@ -122,7 +122,8 @@ export default function ClipperInputForm({
         {sourceKind === 'youtube' ? (
           <Input
             aria-label={t('youtubeUrl')}
-            className="border-0 bg-transparent px-0 shadow-none"
+            variant="bare"
+            className="px-0"
             onChange={(event) => onSetYoutubeUrl(event.target.value)}
             onKeyDown={handleSourceKeyDown}
             placeholder={t('youtubeUrlPlaceholder')}
@@ -134,7 +135,8 @@ export default function ClipperInputForm({
             <Input
               accept="audio/*,video/*"
               aria-label={t('audioOrVideoFile')}
-              className="border-0 bg-transparent px-0 shadow-none"
+              variant="bare"
+              className="px-0"
               onChange={(event) =>
                 onSetSourceFile(event.target.files?.[0] ?? null)
               }

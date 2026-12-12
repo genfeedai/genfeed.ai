@@ -30,6 +30,26 @@ export const fieldControlTriggerClassName =
   'items-center justify-between gap-2 whitespace-nowrap [&>span]:line-clamp-1';
 
 /**
+ * Density and height of a field control. `md` is the default 32px row, `sm`
+ * keeps that height with compact type and padding, and `lg` is the 40px step
+ * for a lead field such as a command search.
+ */
+export type FieldControlSize = 'sm' | 'md' | 'lg';
+
+export const fieldControlSizeClassNames: Record<FieldControlSize, string> = {
+  lg: 'h-10 text-base',
+  md: '',
+  sm: 'px-2 text-xs',
+};
+
+/**
+ * A field with no chrome of its own, for a shell that already draws the border
+ * and fill (InputGroup, a prompt bar, a menu row).
+ */
+export const fieldControlBareClassName =
+  'rounded-none border-0 bg-transparent shadow-none';
+
+/**
  * Floating menus sit on `bg-muted` — darker than elevated/tertiary.
  * `shadow-dropdown` owns the single inset hairline; consumers must not add a
  * CSS border on top of it.

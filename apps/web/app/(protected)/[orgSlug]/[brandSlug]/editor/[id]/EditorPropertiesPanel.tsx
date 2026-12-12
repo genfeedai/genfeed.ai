@@ -148,7 +148,7 @@ function EditorPropertiesPanel({
                   startFrame: Math.max(0, Number(e.target.value)),
                 })
               }
-              className="w-full bg-background shadow-border rounded px-2 py-1 text-sm font-mono"
+              className="w-full px-2 font-mono"
             />
           </div>
           <div>
@@ -168,7 +168,7 @@ function EditorPropertiesPanel({
                     Math.max(1, Number(e.target.value)),
                 })
               }
-              className="w-full bg-background shadow-border rounded px-2 py-1 text-sm font-mono"
+              className="w-full px-2 font-mono"
             />
           </div>
         </div>

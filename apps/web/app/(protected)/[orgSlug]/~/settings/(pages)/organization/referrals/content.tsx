@@ -156,7 +156,7 @@ export default function SettingsReferralsPage() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <Input
             aria-label={translate('linkLabel')}
-            className="font-mono text-sm"
+            className="font-mono"
             isReadOnly
             value={isLoading ? translate('loadingLink') : shareUrl}
           />

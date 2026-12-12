@@ -100,7 +100,7 @@ export default function AdminModelsPageContent({
             >
               <SelectTrigger
                 aria-label={t('usagePeriodLabel')}
-                className="h-8 w-44"
+                className="w-44"
               >
                 <SelectValue />
               </SelectTrigger>

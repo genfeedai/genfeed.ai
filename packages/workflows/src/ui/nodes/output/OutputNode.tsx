@@ -153,7 +153,7 @@ function DownloadNodeComponent(props: NodeProps) {
               <Input
                 value={nodeData.outputName || 'output'}
                 onChange={handleFilenameChange}
-                className="h-8 flex-1 text-sm"
+                className="flex-1"
                 placeholder="filename"
               />
               <span className="text-xs text-muted-foreground">

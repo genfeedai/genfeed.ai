@@ -122,7 +122,8 @@ function VideoTrimNodeComponent(props: NodeProps) {
             value={formatMinutesSeconds(nodeData.startTime)}
             onChange={handleStartTimeChange}
             placeholder="0:00"
-            className="w-full mt-1 px-2 py-1 text-xs bg-background border border-border rounded focus-visible:outline-hidden focus-visible:border-foreground/50"
+            size="sm"
+            className="mt-1"
           />
         </div>
 
@@ -149,7 +150,8 @@ function VideoTrimNodeComponent(props: NodeProps) {
             value={formatMinutesSeconds(nodeData.endTime)}
             onChange={handleEndTimeChange}
             placeholder="1:00"
-            className="w-full mt-1 px-2 py-1 text-xs bg-background border border-border rounded focus-visible:outline-hidden focus-visible:border-foreground/50"
+            size="sm"
+            className="mt-1"
           />
         </div>
 

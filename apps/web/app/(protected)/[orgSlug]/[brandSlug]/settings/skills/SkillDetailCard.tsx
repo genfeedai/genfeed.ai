@@ -196,7 +196,7 @@ export default function SkillDetailCard({
             {translate('fields.defaultInstructions')}
           </Label>
           <Textarea
-            className="min-h-28 font-mono text-sm"
+            className="min-h-28 font-mono"
             disabled={!canEdit || isPending}
             aria-invalid={Boolean(errorFor('defaultInstructions'))}
             aria-describedby={
@@ -245,7 +245,7 @@ export default function SkillDetailCard({
                 {translate('fields.systemPromptHelp')}
               </p>
               <Textarea
-                className="min-h-32 w-full font-mono text-sm"
+                className="min-h-32 font-mono"
                 disabled={!canEdit || isPending}
                 aria-invalid={Boolean(errorFor('systemPromptTemplate'))}
                 aria-describedby={

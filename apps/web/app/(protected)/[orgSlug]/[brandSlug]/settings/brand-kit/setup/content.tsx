@@ -157,7 +157,7 @@ function InlineListAnswer({
         id="interview-answer-list"
         aria-label={translate('interviewListAnswer')}
         placeholder={translate('oneItemPerLineOr')}
-        className="min-h-32 text-sm"
+        className="min-h-32"
         value={value}
         disabled={isDisabled}
         onChange={(event) => onChange(event.target.value)}
@@ -255,7 +255,7 @@ function InlineAnswer({
           personalizedExamples[0] ||
           'Write a full answer — longer answers help agents sound like this brand.'
         }
-        className="min-h-40 text-sm"
+        className="min-h-40"
         value={value}
         disabled={isDisabled}
         onChange={(event) => onChange(event.target.value)}

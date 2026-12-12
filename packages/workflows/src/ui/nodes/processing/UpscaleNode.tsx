@@ -123,7 +123,7 @@ function ModelSelect({
     <div className="space-y-1.5">
       <Label className="text-xs">Model</Label>
       <Select value={value} onValueChange={onValueChange}>
-        <SelectTrigger className="nodrag h-9 w-full">
+        <SelectTrigger className="nodrag w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -162,7 +162,7 @@ function ImageUpscaleSettings({
       <div className="space-y-1.5">
         <Label className="text-xs">Upscale Factor</Label>
         <Select value={nodeData.upscaleFactor} onValueChange={onFactorChange}>
-          <SelectTrigger className="nodrag h-9 w-full">
+          <SelectTrigger className="nodrag w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -178,7 +178,7 @@ function ImageUpscaleSettings({
       <div className="space-y-1.5">
         <Label className="text-xs">Output Format</Label>
         <Select value={nodeData.outputFormat} onValueChange={onFormatChange}>
-          <SelectTrigger className="nodrag h-9 w-full">
+          <SelectTrigger className="nodrag w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -267,7 +267,7 @@ function VideoUpscaleSettings({
           value={nodeData.targetResolution}
           onValueChange={onResolutionChange}
         >
-          <SelectTrigger className="nodrag h-9 w-full">
+          <SelectTrigger className="nodrag w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -283,7 +283,7 @@ function VideoUpscaleSettings({
       <div className="space-y-1.5">
         <Label className="text-xs">Target Frame Rate</Label>
         <Select value={String(nodeData.targetFps)} onValueChange={onFpsChange}>
-          <SelectTrigger className="nodrag h-9 w-full">
+          <SelectTrigger className="nodrag w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

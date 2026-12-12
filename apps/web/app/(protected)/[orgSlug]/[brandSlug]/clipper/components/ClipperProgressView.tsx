@@ -233,7 +233,7 @@ export default function ClipperProgressView({
           </div>
           <Textarea
             aria-label={t('hookReviewFeedbackAria')}
-            className="min-h-20 w-full rounded-md"
+            className="min-h-20"
             placeholder={t('hookReviewPlaceholder')}
             value={feedback}
             onChange={(event) => setFeedback(event.target.value)}

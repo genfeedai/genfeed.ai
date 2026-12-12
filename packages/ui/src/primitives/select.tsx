@@ -32,10 +32,13 @@ import {
 import type { Control, FieldValues, Path } from 'react-hook-form';
 import { useController } from 'react-hook-form';
 import {
+  type FieldControlSize,
   fieldControlClassName,
   fieldControlPopoverClassName,
+  fieldControlSizeClassNames,
   fieldControlTriggerClassName,
 } from './field-control';
+import { focusRingClassName } from './focus-ring';
 import { Label } from './label';
 
 /**
@@ -119,16 +122,31 @@ const selectFieldVariants = cva('', {
   },
 });
 
+const selectTriggerVariantClassNames = {
+  default: '',
+  /** No border or fill until hovered, for a value edited in place. */
+  ghost: 'border-transparent bg-transparent shadow-none hover:bg-hover',
+  /** Wraps a pill or badge that is itself the visible control. */
+  pill: cn(
+    'h-auto w-auto rounded-full border-0 bg-transparent p-0 shadow-none hover:opacity-80',
+    focusRingClassName,
+  ),
+};
+
 function SelectTrigger({
   ref,
   className,
   children,
   hideIndicator = false,
+  size = 'md',
+  variant = 'default',
   ...props
 }: Omit<ComponentPropsWithRef<typeof SelectButton>, 'children'> & {
   children?: ReactNode;
   /** Drop the chevron when the trigger is itself a pill or badge. */
   hideIndicator?: boolean;
+  size?: Exclude<FieldControlSize, 'lg'>;
+  variant?: keyof typeof selectTriggerVariantClassNames;
 }) {
   return (
     <SelectButton
@@ -137,6 +155,8 @@ function SelectTrigger({
         fieldControlClassName,
         fieldControlTriggerClassName,
         'dropdown-case',
+        fieldControlSizeClassNames[size],
+        selectTriggerVariantClassNames[variant],
         className,
       )}
       {...props}

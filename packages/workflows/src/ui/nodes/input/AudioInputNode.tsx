@@ -160,7 +160,8 @@ function AudioInputNodeComponent(props: NodeProps) {
             onKeyDown={handleUrlKeyDown}
             placeholder="https://..."
             aria-label="Audio URL"
-            className="nodrag nopan flex-1 h-7 px-2 text-xs border border-border bg-background focus-visible:outline-hidden focus-visible:border-foreground/50"
+            size="sm"
+            className="nodrag nopan flex-1"
           />
           <Button
             withWrapper={false}

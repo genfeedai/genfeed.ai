@@ -93,7 +93,7 @@ export function SourceRemixDraftView({
             )
           }
         >
-          <SelectTrigger aria-label="Output" className="h-8 text-xs">
+          <SelectTrigger aria-label="Output" size="sm">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -115,7 +115,7 @@ export function SourceRemixDraftView({
             })
           }
         >
-          <SelectTrigger aria-label="Target platform" className="h-8 text-xs">
+          <SelectTrigger aria-label="Target platform" size="sm">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -135,7 +135,7 @@ export function SourceRemixDraftView({
             onEdit({ output: { count: Number(value) } })
           }
         >
-          <SelectTrigger aria-label="Variations" className="h-8 text-xs">
+          <SelectTrigger aria-label="Variations" size="sm">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -157,7 +157,7 @@ export function SourceRemixDraftView({
                 onEdit({ output: { aspectRatio: value } })
               }
             >
-              <SelectTrigger aria-label="Aspect ratio" className="h-8 text-xs">
+              <SelectTrigger aria-label="Aspect ratio" size="sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -175,7 +175,7 @@ export function SourceRemixDraftView({
               value={model}
               onValueChange={onModelChange}
             >
-              <SelectTrigger aria-label="Image model" className="h-8 text-xs">
+              <SelectTrigger aria-label="Image model" size="sm">
                 <SelectValue placeholder="Choose a model" />
               </SelectTrigger>
               <SelectContent>

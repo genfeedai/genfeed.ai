@@ -15,7 +15,12 @@ import {
 } from 'react';
 import type { Control, FieldValues, Path } from 'react-hook-form';
 import { useController } from 'react-hook-form';
-import { fieldFocusClassName } from './field-control';
+import {
+  type FieldControlSize,
+  fieldControlBareClassName,
+  fieldControlSizeClassNames,
+  fieldFocusClassName,
+} from './field-control';
 
 export interface TextareaProps<T extends FieldValues = FieldValues>
   extends Omit<
@@ -47,8 +52,11 @@ export interface TextareaProps<T extends FieldValues = FieldValues>
   ref?: Ref<HTMLTextAreaElement>;
   required?: boolean;
   rows?: number;
+  size?: Exclude<FieldControlSize, 'lg'>;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   value?: string | number | readonly string[];
+  /** `bare` drops the chrome for a field inside a shell that draws it. */
+  variant?: 'default' | 'bare';
 }
 
 interface TextareaBaseProps<T extends FieldValues = FieldValues>
@@ -145,8 +153,10 @@ function PlainTextareaInner<T extends FieldValues = FieldValues>({
   disabled,
   required,
   rows = 1,
+  size = 'md',
   textareaRef,
   value,
+  variant = 'default',
   ...props
 }: TextareaBaseProps<T>) {
   const fallbackRef = useRef<HTMLTextAreaElement | null>(null);
@@ -166,6 +176,8 @@ function PlainTextareaInner<T extends FieldValues = FieldValues>({
       {...props}
       className={cn(
         textareaClassName,
+        fieldControlSizeClassNames[size],
+        variant === 'bare' && fieldControlBareClassName,
         hasError && 'border-destructive focus-visible:border-destructive',
         className,
       )}
@@ -209,8 +221,10 @@ function ControlledTextareaInner<T extends FieldValues = FieldValues>({
   disabled,
   required,
   rows = 1,
+  size = 'md',
   textareaRef,
   value,
+  variant = 'default',
   ...props
 }: ControlledTextareaInnerProps<T>) {
   const fallbackRef = useRef<HTMLTextAreaElement | null>(null);
@@ -273,6 +287,8 @@ function ControlledTextareaInner<T extends FieldValues = FieldValues>({
       {...props}
       className={cn(
         textareaClassName,
+        fieldControlSizeClassNames[size],
+        variant === 'bare' && fieldControlBareClassName,
         hasError && 'border-destructive focus-visible:border-destructive',
         className,
       )}

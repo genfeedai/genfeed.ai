@@ -119,7 +119,7 @@ function ReframeNodeComponent(props: NodeProps) {
             <Select value={nodeData.model} onValueChange={handleModelChange}>
               <SelectTrigger
                 aria-labelledby={`reframe-model-${id}`}
-                className="nodrag h-9 w-full"
+                className="nodrag w-full"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -145,7 +145,7 @@ function ReframeNodeComponent(props: NodeProps) {
           >
             <SelectTrigger
               aria-labelledby={`reframe-aspect-ratio-${id}`}
-              className="nodrag h-9 w-full"
+              className="nodrag w-full"
             >
               <SelectValue />
             </SelectTrigger>
@@ -177,7 +177,6 @@ function ReframeNodeComponent(props: NodeProps) {
             value={nodeData.prompt}
             onChange={handlePromptChange}
             placeholder="Guide the AI outpainting..."
-            className="flex h-9 w-full border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-hidden focus-visible:border-foreground/50"
           />
         </div>
 

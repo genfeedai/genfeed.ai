@@ -695,10 +695,11 @@ export function AgentCliTerminalBody({
             <Input
               aria-label="Terminal search"
               autoFocus
-              className="h-6 min-w-0 flex-1 rounded border border-border/50 bg-background/20 px-2 text-2xs text-foreground/70 outline-none transition-colors placeholder:text-foreground/40 focus:border-success/50"
+              className="min-w-0 flex-1"
               onChange={(event) => onSearchQueryChange?.(event.target.value)}
               onKeyDown={handleSearchKeyDown}
               placeholder="Search..."
+              size="sm"
               spellCheck={false}
               value={searchQuery}
             />
@@ -828,10 +829,11 @@ export function AgentCliTerminalControls({
       >
         <Input
           aria-label="Terminal working directory"
-          className="h-7 min-w-0 flex-1 rounded-md border border-border/50 bg-background/20 px-2 text-2xs leading-none text-foreground/70 outline-none transition-colors placeholder:text-foreground/40 focus:border-success/50"
+          className="min-w-0 flex-1"
           onChange={(event) => setCwdInput(event.target.value)}
           onBlur={persistCwdInput}
           placeholder="$HOME or /path/to/project"
+          size="sm"
           spellCheck={false}
           value={cwdInput}
         />

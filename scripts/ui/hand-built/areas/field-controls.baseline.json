@@ -1,0 +1,14 @@
+{
+  "files": {
+    "apps/web/app/(protected)/admin/customers/organizations/components/edit-setting-modal.tsx": {
+      "input-restyle": 2
+    },
+    "apps/web/src/components/modals/content/post/ModalPostSetupTab.tsx": {
+      "textarea-restyle": 1
+    },
+    "apps/web/src/components/modals/trainings/TrainingFormInputs.tsx": {
+      "input-restyle": 3
+    }
+  },
+  "version": 1
+}

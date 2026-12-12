@@ -75,18 +75,22 @@ export default function GenerationSetupSubmenuList({
     <div className={cn('flex', previewKind ? 'h-[22rem]' : 'min-h-0')}>
       <div className="flex w-52 min-w-0 flex-col">
         {isSearchable ? (
-          <Input
-            aria-label={translate('searchField', {
-              field: label.toLowerCase(),
-            })}
-            className="h-9 rounded-none border-0 border-b border-border bg-transparent px-3 text-xs focus-visible:ring-0"
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={keepTypingInSearch}
-            placeholder={translate('searchFieldPlaceholder', {
-              field: label.toLowerCase(),
-            })}
-            value={query}
-          />
+          <div className="border-b border-border">
+            <Input
+              aria-label={translate('searchField', {
+                field: label.toLowerCase(),
+              })}
+              className="px-3"
+              size="sm"
+              variant="bare"
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={keepTypingInSearch}
+              placeholder={translate('searchFieldPlaceholder', {
+                field: label.toLowerCase(),
+              })}
+              value={query}
+            />
+          </div>
         ) : null}
         <div
           aria-label={label}

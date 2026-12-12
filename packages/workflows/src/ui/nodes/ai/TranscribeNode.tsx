@@ -114,7 +114,7 @@ function TranscribeNodeComponent(props: NodeProps) {
           >
             <SelectTrigger
               id={`transcribe-language-${id}`}
-              className="nodrag h-8 w-full"
+              className="nodrag w-full"
             >
               <SelectValue />
             </SelectTrigger>
