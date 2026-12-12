@@ -102,6 +102,14 @@ describe('CloudSyncIndicator', () => {
     ).toBeInTheDocument();
   });
 
+  it('yields the cloud sync slot to the panel controls on phones', () => {
+    render(<CloudSyncIndicator />);
+
+    expect(
+      screen.getByRole('button', { name: 'Cloud disconnected' }),
+    ).toHaveClass('hidden', 'sm:inline-flex');
+  });
+
   it('uses the shared icon button size like the other topbar controls', () => {
     render(<CloudSyncIndicator />);
 
