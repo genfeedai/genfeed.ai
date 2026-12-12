@@ -17,7 +17,6 @@ import type { Article } from '@genfeedai/models/content/article.model';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { PostsService } from '@services/content/posts.service';
-import { ClipboardService } from '@services/core/clipboard.service';
 import { EnvironmentService } from '@services/core/environment.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
@@ -99,7 +98,6 @@ export default function ArticleDetail({
   const translate = useTranslations('common.articleDetail');
   const [generatingTeaserFormat, setGeneratingTeaserFormat] =
     useState<TeaserFormat | null>(null);
-  const clipboardService = useMemo(() => ClipboardService.getInstance(), []);
   const notificationsService = useMemo(
     () => NotificationsService.getInstance(),
     [],
@@ -271,7 +269,6 @@ export default function ArticleDetail({
           onDelete={handleDelete}
           onSave={handleSave}
           onCopyFullArticle={handleCopyFullArticle}
-          clipboardService={clipboardService}
         />
       )}
 

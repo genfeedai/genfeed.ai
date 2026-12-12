@@ -1,9 +1,9 @@
 'use client';
 
 import { getClientSurface, getDeployment } from '@genfeedai/config/deployment';
-import { CardGap } from '@genfeedai/contracts';
+import { ButtonVariant, CardGap } from '@genfeedai/contracts';
 import type { ReleaseUpdateState } from '@genfeedai/contracts/interfaces/system/app-build.interface';
-import { ClipboardService } from '@services/core/clipboard.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
@@ -54,8 +54,8 @@ export default function AboutContent() {
     };
   }, [surface]);
 
-  async function copyBuild() {
-    const line = [
+  function buildSummary(): string {
+    return [
       releaseTag ?? translate('unreleased'),
       shortSha,
       deployment,
@@ -66,10 +66,6 @@ export default function AboutContent() {
         ? [translate('copyDesktop', { version: desktopVersion })]
         : []),
     ].join(' · ');
-    await ClipboardService.getInstance().copyToClipboard(line, {
-      errorMessage: translate('copyError'),
-      successMessage: translate('copied'),
-    });
   }
 
   async function checkUpdates() {
@@ -161,13 +157,15 @@ export default function AboutContent() {
         )}
       </dl>
       <div className="flex flex-wrap items-center gap-3">
-        <Button
-          onClick={() => {
-            void copyBuild();
-          }}
-        >
-          {translate('copyBuild')}
-        </Button>
+        <CopyButton
+          copiedLabel={translate('copyBuild')}
+          errorMessage={translate('copyError')}
+          label={translate('copyBuild')}
+          showLabel
+          successMessage={translate('copied')}
+          value={buildSummary}
+          variant={ButtonVariant.DEFAULT}
+        />
         <Link href="https://genfeed.ai/changelog" className="text-sm underline">
           {translate('changelog')}
         </Link>

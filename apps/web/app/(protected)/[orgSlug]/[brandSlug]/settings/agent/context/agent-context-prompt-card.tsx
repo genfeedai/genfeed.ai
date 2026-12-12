@@ -1,16 +1,14 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { ClipboardService } from '@services/core/clipboard.service';
+import { ButtonSize } from '@genfeedai/contracts';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import Card from '@ui/card/Card';
-import { Button } from '@ui/primitives/button';
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
 import { Pre } from '@ui/primitives/pre';
-import { Copy } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { AgentContextPromptCardProps } from '@/features/settings/props/context.props';
@@ -26,19 +24,15 @@ export default function AgentContextPromptCard({
     ? `${systemPrompt}\n\n${memoryPrompt}`
     : systemPrompt;
 
-  // The clipboard service reports success or failure itself.
-  const handleCopy = () =>
-    ClipboardService.getInstance().copyToClipboard(fullPrompt);
-
   return (
     <Card
       headerAction={
-        <Button
-          icon={<Copy className="size-3.5" />}
+        <CopyButton
+          copiedLabel={translate('prompt.copy')}
           label={translate('prompt.copy')}
-          onClick={() => void handleCopy()}
+          showLabel
           size={ButtonSize.XS}
-          variant={ButtonVariant.GHOST}
+          value={fullPrompt}
         />
       }
       label={translate('prompt.title')}

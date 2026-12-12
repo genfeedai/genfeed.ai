@@ -12,8 +12,8 @@ import { formatAgentError } from '@genfeedai/agent/utils/format-agent-error.util
 import type { PendingInputDraftAnswer } from '@genfeedai/agent/utils/pending-input-request.util';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { readAgentTaskList } from '@genfeedai/contracts/constants';
-import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
 import { cn } from '@helpers/formatting/cn/cn.util';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import {
   Alert,
   AlertActions,
@@ -27,20 +27,12 @@ import {
   ChevronDown,
   ChevronUp,
   Circle,
-  Copy,
   ListChecks,
   SignalZero,
   TriangleAlert,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import {
-  type ReactElement,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { buildAgentRunFailureCopyText } from './AgentRunFailureCard';
 
 const TASK_LABEL_SEPARATOR_PATTERN = /[_-]/;
@@ -429,22 +421,7 @@ export function AgentComposerStatusStack({
     isTurnStalled && isRunActive && Boolean(onKeepWaiting && onStopAndRetry);
   const composerError = error ? splitComposerError(error) : null;
   const isApprovalExpired = composerError?.title === 'Approval expired';
-  const [isErrorCopied, setIsErrorCopied] = useState(false);
   const [isProgressExpanded, setIsProgressExpanded] = useState(true);
-  const handleCopyError = useCallback(async () => {
-    if (!error) {
-      return;
-    }
-    try {
-      await ClipboardService.getInstance().copyToClipboard(
-        buildAgentRunFailureCopyText(error),
-      );
-      setIsErrorCopied(true);
-      window.setTimeout(() => setIsErrorCopied(false), 1500);
-    } catch {
-      setIsErrorCopied(false);
-    }
-  }, [error]);
   // Lifecycle bookends ("Agent started") are not useful sticky status — only
   // real tool/progress work belongs above the composer.
   const meaningfulWorkEvent =
@@ -543,21 +520,12 @@ export function AgentComposerStatusStack({
                 </p>
               ) : null}
               <AlertActions>
-                <Button
-                  ariaLabel={isErrorCopied ? 'Error copied' : 'Copy error'}
-                  tooltip={isErrorCopied ? 'Copied' : 'Copy error for agent'}
-                  icon={
-                    isErrorCopied ? (
-                      <Check className="size-3.5" />
-                    ) : (
-                      <Copy className="size-3.5" />
-                    )
-                  }
-                  onClick={() => {
-                    void handleCopyError();
-                  }}
-                  size={ButtonSize.ICON}
-                  variant={ButtonVariant.GHOST}
+                <CopyButton
+                  ariaLabel="Copy error"
+                  copiedLabel="Error copied"
+                  key={composerError.summary}
+                  label="Copy error for agent"
+                  value={() => buildAgentRunFailureCopyText(error)}
                   withWrapper={false}
                 />
               </AlertActions>

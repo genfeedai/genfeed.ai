@@ -5,7 +5,7 @@ import {
   buildXQuoteIntentUrl,
   parseXQuotedPostId,
 } from '@genfeedai/contracts/api-types/contracts/x-quote-post.contract';
-import { ClipboardService } from '@services/core/clipboard.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
@@ -39,17 +39,10 @@ export default function ReleaseManualPostCard({
 }: ReleaseManualPostCardProps): React.JSX.Element {
   const translate = useTranslations('pages.publishing.release.manualPost');
   const [isConfirming, setIsConfirming] = useState(false);
-  const [isCopied, setIsCopied] = useState(false);
   const [postUrl, setPostUrl] = useState('');
   const trimmedUrl = postUrl.trim();
   const isUrlInvalid =
     trimmedUrl.length > 0 && parseXQuotedPostId(trimmedUrl) === undefined;
-
-  function handleCopy(): void {
-    void ClipboardService.getInstance()
-      .copyToClipboard(caption, { isSilent: true })
-      .then(setIsCopied);
-  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -111,10 +104,13 @@ export default function ReleaseManualPostCard({
               {translate('openInX')}
             </Link>
           </Button>
-          <Button
-            label={isCopied ? translate('copied') : translate('copyText')}
-            onClick={handleCopy}
+          <CopyButton
+            copiedLabel={translate('copied')}
+            isSilent
+            label={translate('copyText')}
+            showLabel
             size={ButtonSize.SM}
+            value={caption}
             variant={ButtonVariant.SECONDARY}
           />
           <Button

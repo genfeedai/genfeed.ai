@@ -1,11 +1,11 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import InsetSurface from '@ui/display/inset-surface/InsetSurface';
 import { Button } from '@ui/primitives/button';
-import { ChevronDown, Copy } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { IngredientPromptBlockProps } from '@/props/content/ingredient.props';
@@ -48,15 +48,11 @@ export default function IngredientPromptBlock({
         <h4 className="text-2xs uppercase tracking-label text-muted-foreground">
           {translate('prompt')}
         </h4>
-        <Button
-          ariaLabel={translate('copyPrompt')}
+        <CopyButton
           className="size-6"
-          icon={<Copy className="size-3.5" />}
-          onClick={() => ClipboardService.getInstance().copyToClipboard(text)}
-          size={ButtonSize.ICON}
-          tooltip={translate('copyPrompt')}
-          type="button"
-          variant={ButtonVariant.GHOST}
+          copiedLabel={translate('copyPrompt')}
+          label={translate('copyPrompt')}
+          value={text}
           withWrapper={false}
         />
       </div>

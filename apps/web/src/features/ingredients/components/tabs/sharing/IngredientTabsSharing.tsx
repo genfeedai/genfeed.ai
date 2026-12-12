@@ -1,13 +1,10 @@
 'use client';
 
-import { AssetScope, ButtonVariant } from '@genfeedai/contracts';
+import { AssetScope } from '@genfeedai/contracts';
 import { createLibraryAssetRoute } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
-import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
-import { NotificationsService } from '@genfeedai/services/core/notifications.service';
-import { Button } from '@ui/primitives/button';
-import { Copy } from 'lucide-react';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import { ScopeSelector } from '@/components/assets/ScopeSelector';
 import type { IngredientTabsSharingProps } from '@/props/content/ingredient.props';
 
@@ -16,25 +13,8 @@ export default function IngredientTabsSharing({
   isUpdating = false,
   onUpdateSharing,
 }: IngredientTabsSharingProps) {
-  const clipboardService = ClipboardService.getInstance();
-  const notificationsService = NotificationsService.getInstance();
   const { href } = useOrgUrl();
-
-  const handleCopyLink = async () => {
-    if (!ingredient?.category) {
-      return;
-    }
-
-    try {
-      const url = `${EnvironmentService.apps.app}${href(
-        createLibraryAssetRoute(ingredient.category, ingredient.id),
-      )}`;
-      await clipboardService.copyToClipboard(url);
-      notificationsService.success('Link copied to clipboard');
-    } catch {
-      notificationsService.error('Failed to copy link');
-    }
-  };
+  const category = ingredient.category;
 
   // Only show share link button when ingredient is shared (not USER scope)
   const isShared = ingredient.scope && ingredient.scope !== AssetScope.USER;
@@ -59,19 +39,18 @@ export default function IngredientTabsSharing({
         variant="panel"
       />
 
-      {isShared && (
+      {isShared && category && (
         <div className="mt-4">
-          <Button
-            label={
-              <>
-                <Copy className="size-4" />
-                Copy Link
-              </>
+          <CopyButton
+            errorMessage="Failed to copy link"
+            label="Copy Link"
+            showLabel
+            successMessage="Link copied to clipboard"
+            value={() =>
+              `${EnvironmentService.apps.app}${href(
+                createLibraryAssetRoute(category, ingredient.id),
+              )}`
             }
-            onClick={handleCopyLink}
-            variant={ButtonVariant.GHOST}
-            tooltip="Copy shareable link to clipboard"
-            tooltipPosition="top"
           />
         </div>
       )}

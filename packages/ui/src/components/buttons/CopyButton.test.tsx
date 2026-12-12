@@ -7,13 +7,15 @@ import { CopyButton } from './CopyButton';
 const clipboard = vi.hoisted(() => ({
   isWritable: true,
   written: [] as Array<string | undefined>,
+  options: [] as unknown[],
 }));
 
 vi.mock('@genfeedai/services/core/clipboard.service', () => ({
   ClipboardService: {
     getInstance: () => ({
-      copyToClipboard: async (text?: string) => {
+      copyToClipboard: async (text?: string, options?: unknown) => {
         clipboard.written.push(text);
+        clipboard.options.push(options);
         return clipboard.isWritable;
       },
     }),
@@ -31,6 +33,7 @@ describe('CopyButton', () => {
     vi.useFakeTimers();
     clipboard.isWritable = true;
     clipboard.written = [];
+    clipboard.options = [];
   });
 
   afterEach(() => {
@@ -104,5 +107,84 @@ describe('CopyButton', () => {
 
     expect(rowClicks).toEqual([]);
     expect(clipboard.written).toEqual(['boom']);
+  });
+
+  it('spells out its label beside the icon with showLabel', async () => {
+    render(
+      <CopyButton
+        copiedLabel="Link copied"
+        data-testid="copy-link"
+        label="Copy link"
+        showLabel
+        value="x"
+      />,
+    );
+    const button = screen.getByTestId('copy-link');
+
+    expect(button).toHaveTextContent('Copy link');
+    expect(button).not.toHaveAttribute('aria-label');
+
+    await click('Copy link');
+
+    expect(button).toHaveTextContent('Link copied');
+  });
+
+  it('takes an accessible name that says more than the visible label', async () => {
+    render(
+      <CopyButton
+        ariaLabel="Copy the install command"
+        label="Copy"
+        showLabel
+        value="x"
+      />,
+    );
+
+    await click('Copy the install command');
+
+    expect(screen.getByRole('button', { name: 'Copied' })).toHaveTextContent(
+      'Copied',
+    );
+  });
+
+  it('passes its toast options to the clipboard service', async () => {
+    render(
+      <>
+        <CopyButton label="Copy quietly" value="a" />
+        <CopyButton isSilent label="Copy silently" value="b" />
+        <CopyButton
+          errorMessage="Failed to copy link"
+          label="Copy with toasts"
+          successMessage="Link copied"
+          value="c"
+        />
+      </>,
+    );
+
+    await click('Copy quietly');
+    await click('Copy silently');
+    await click('Copy with toasts');
+
+    expect(clipboard.options).toEqual([
+      undefined,
+      { isSilent: true },
+      { errorMessage: 'Failed to copy link', successMessage: 'Link copied' },
+    ]);
+  });
+
+  it('does not copy while disabled', async () => {
+    render(<CopyButton isDisabled label="Copy HTML" showLabel value="x" />);
+
+    await click('Copy HTML');
+
+    expect(screen.getByRole('button', { name: 'Copy HTML' })).toBeDisabled();
+    expect(clipboard.written).toEqual([]);
+  });
+
+  it('drops the wrapper element with withWrapper={false}', () => {
+    const { container } = render(
+      <CopyButton label="Copy code" value="x" withWrapper={false} />,
+    );
+
+    expect(container.firstElementChild?.tagName).toBe('BUTTON');
   });
 });

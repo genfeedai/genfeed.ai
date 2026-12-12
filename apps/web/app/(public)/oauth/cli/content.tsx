@@ -8,8 +8,8 @@ import {
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthUser } from '@hooks/auth/use-auth-user/use-auth-user';
 import { useThemeLogo } from '@hooks/ui/use-theme-logo/use-theme-logo';
-import { ClipboardService } from '@services/core/clipboard.service';
 import { EnvironmentService } from '@services/core/environment.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import Spinner from '@ui/primitives/spinner';
@@ -17,8 +17,6 @@ import {
   AppWindow,
   CircleCheck,
   CircleX,
-  Clipboard,
-  ClipboardCheck,
   Terminal,
   UserRound,
 } from 'lucide-react';
@@ -268,7 +266,6 @@ function CliAuthPageContent() {
     error: null,
     step: 'validating',
   });
-  const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
   const tokenRequestedRef = useRef(false);
   const flowControllerRef = useRef<AbortController | null>(null);
@@ -607,24 +604,6 @@ function CliAuthPageContent() {
     }
   };
 
-  const handleCopyKey = async () => {
-    if (flowState.apiKey) {
-      setCopyError(null);
-      const didCopy = await ClipboardService.getInstance().copyToClipboard(
-        flowState.apiKey,
-        { isSilent: true },
-      );
-      setCopied(didCopy);
-      if (didCopy) {
-        setTimeout(() => setCopied(false), 2000);
-      } else {
-        setCopyError(
-          'Clipboard access was denied. Select the full code below and copy it manually.',
-        );
-      }
-    }
-  };
-
   return (
     <OAuthConsentLayout
       isWide
@@ -724,10 +703,9 @@ function CliAuthPageContent() {
               {flowState.apiKey && (
                 <CopyKeyFallback
                   apiKey={flowState.apiKey}
-                  copied={copied}
                   copyError={copyError}
                   isDesktopMode={isDesktopMode}
-                  onCopy={handleCopyKey}
+                  onCopyError={setCopyError}
                 />
               )}
             </>
@@ -742,10 +720,9 @@ function CliAuthPageContent() {
               {flowState.apiKey && (
                 <CopyKeyFallback
                   apiKey={flowState.apiKey}
-                  copied={copied}
                   copyError={copyError}
                   isDesktopMode={isDesktopMode}
-                  onCopy={handleCopyKey}
+                  onCopyError={setCopyError}
                 />
               )}
               <Button
@@ -775,10 +752,9 @@ function CliAuthPageContent() {
               {!isDesktopMode && flowState.apiKey && (
                 <CopyKeyFallback
                   apiKey={flowState.apiKey}
-                  copied={copied}
                   copyError={copyError}
                   isDesktopMode={isDesktopMode}
-                  onCopy={handleCopyKey}
+                  onCopyError={setCopyError}
                 />
               )}
             </>
@@ -794,10 +770,9 @@ function CliAuthPageContent() {
               {flowState.apiKey && (
                 <CopyKeyFallback
                   apiKey={flowState.apiKey}
-                  copied={copied}
                   copyError={copyError}
                   isDesktopMode={isDesktopMode}
-                  onCopy={handleCopyKey}
+                  onCopyError={setCopyError}
                 />
               )}
               {(isDesktopMode || port !== null) && (
@@ -819,16 +794,14 @@ function CliAuthPageContent() {
 
 function CopyKeyFallback({
   apiKey,
-  copied,
   copyError,
   isDesktopMode,
-  onCopy,
+  onCopyError,
 }: {
   apiKey: string;
-  copied: boolean;
   copyError: string | null;
   isDesktopMode: boolean;
-  onCopy: () => void;
+  onCopyError: (message: string | null) => void;
 }) {
   const translate = useTranslations('common.oauth.cli');
 
@@ -847,18 +820,21 @@ function CopyKeyFallback({
           value={copyError ? apiKey : previewAuthCode(apiKey)}
           onChange={() => undefined}
         />
-        <Button
+        <CopyButton
+          copiedLabel={translate('actions.copied')}
+          isSilent
+          label={translate('actions.copy')}
+          onCopied={() => onCopyError(null)}
+          onCopyFailed={() =>
+            onCopyError(
+              'Clipboard access was denied. Select the full code below and copy it manually.',
+            )
+          }
+          showLabel
+          value={apiKey}
           variant={ButtonVariant.SECONDARY}
           withWrapper={false}
-          onClick={onCopy}
-        >
-          {copied ? (
-            <ClipboardCheck className="size-4 text-success" />
-          ) : (
-            <Clipboard className="size-4" />
-          )}
-          {translate(copied ? 'actions.copied' : 'actions.copy')}
-        </Button>
+        />
       </div>
       {copyError && (
         <p className="text-sm text-destructive" role="alert">

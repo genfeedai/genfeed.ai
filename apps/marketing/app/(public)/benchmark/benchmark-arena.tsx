@@ -10,8 +10,8 @@ import type {
   BenchmarkTask,
 } from '@public/benchmark/benchmark-loader';
 import { parseArenaData } from '@public/benchmark/benchmark-loader';
-import { ClipboardService } from '@services/core/clipboard.service';
 import { EnvironmentService } from '@services/core/environment.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
@@ -25,15 +25,7 @@ import {
 } from '@ui/primitives/table';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
-import {
-  ArrowRight,
-  Check,
-  Copy,
-  Scale,
-  Sparkles,
-  Trophy,
-  Users,
-} from 'lucide-react';
+import { ArrowRight, Scale, Sparkles, Trophy, Users } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 
 type StandingsView = 'automated' | 'human';
@@ -239,7 +231,6 @@ function BlindArenaDeck({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [revealed, setRevealed] = useState<RevealedVoteState | null>(null);
   const [sessionStats, setSessionStats] = useState({ agreed: 0, voted: 0 });
-  const [copied, setCopied] = useState(false);
 
   const activeMatch = matches[matchIndex % matches.length] ?? null;
   const swapped = activeMatch ? isMatchSwapped(activeMatch.id) : false;
@@ -267,7 +258,6 @@ function BlindArenaDeck({
 
   const handleNext = useCallback(() => {
     setRevealed(null);
-    setCopied(false);
     setMatchIndex((current) =>
       matches.length > 0 ? (current + 1) % matches.length : 0,
     );
@@ -378,8 +368,8 @@ function BlindArenaDeck({
     [activeMatch, handleNext, handleVote, isRevealedForCurrent],
   );
 
-  const handleCopyShare = useCallback(async () => {
-    if (!activeMatch || !revealed || !leftAnswer || !rightAnswer) return;
+  function buildShareText(): string {
+    if (!activeMatch || !revealed || !leftAnswer || !rightAnswer) return '';
     const pickedLabel =
       revealed.displayChoice === 'tie'
         ? 'a tie'
@@ -387,22 +377,8 @@ function BlindArenaDeck({
           ? (leftContestant?.label ?? leftAnswer.contestantId)
           : (rightContestant?.label ?? rightAnswer.contestantId);
     const taskTitle = activeTask?.title ?? activeMatch.taskId;
-    const text = `Blind A/B on Genfeed Benchmark (${taskTitle}): I picked ${pickedLabel} between ${leftContestant?.label ?? leftAnswer.contestantId} and ${rightContestant?.label ?? rightAnswer.contestantId}. Vote blind: https://genfeed.ai/benchmark`;
-    try {
-      await ClipboardService.getInstance().copyToClipboard(text);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }, [
-    activeMatch,
-    activeTask,
-    leftAnswer,
-    leftContestant,
-    revealed,
-    rightAnswer,
-    rightContestant,
-  ]);
+    return `Blind A/B on Genfeed Benchmark (${taskTitle}): I picked ${pickedLabel} between ${leftContestant?.label ?? leftAnswer.contestantId} and ${rightContestant?.label ?? rightAnswer.contestantId}. Vote blind: https://genfeed.ai/benchmark`;
+  }
 
   if (!activeMatch || !leftAnswer || !rightAnswer) {
     return (
@@ -611,23 +587,13 @@ function BlindArenaDeck({
               </Text>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                onClick={() => void handleCopyShare()}
-                type="button"
+              <CopyButton
+                key={activeMatch.id}
+                label="Copy result"
+                showLabel
+                value={buildShareText}
                 variant={ButtonVariant.SECONDARY}
-              >
-                {copied ? (
-                  <>
-                    <Check className="size-4" />
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="size-4" />
-                    Copy result
-                  </>
-                )}
-              </Button>
+              />
               <Button onClick={handleNext} type="button">
                 Next match (N)
                 <ArrowRight className="size-4" />

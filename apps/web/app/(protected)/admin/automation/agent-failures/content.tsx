@@ -12,10 +12,10 @@ import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
 import { WorkflowExecutionsService } from '@services/automation/workflow-executions.service';
-import { ClipboardService } from '@services/core/clipboard.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import SearchField from '@ui/content/search-field/SearchField';
 import RowSidebarSection from '@ui/display/row-sidebar/RowSidebarSection';
 import { createSummaryRowSidebar } from '@ui/display/table/summary-row-sidebar';
@@ -51,7 +51,6 @@ export default function AgentFailuresPage() {
   const [reason, setReason] = useState<AgentFailureReason>();
   const [resolution, setResolution] = useState<AgentFailureResolution>('open');
   const [pendingId, setPendingId] = useState<string>();
-  const [copiedId, setCopiedId] = useState<string>();
   const [offset, setOffset] = useState(0);
   const { search, setSearch } = useAdminSearchParam();
   const queryClient = useQueryClient();
@@ -128,17 +127,6 @@ export default function AgentFailuresPage() {
       NotificationsService.getInstance().error(translate('actionError'));
     } finally {
       setPendingId(undefined);
-    }
-  }
-
-  async function copyDetails(run: IWorkflowExecution) {
-    if (
-      await ClipboardService.getInstance().copyToClipboard(
-        buildFailureClipboardText(run),
-        { isSilent: true },
-      )
-    ) {
-      setCopiedId(run.id);
     }
   }
 
@@ -284,13 +272,16 @@ export default function AgentFailuresPage() {
             {run.failure?.recovery ?? translate('recoveryFallback')}
           </p>
         </RowSidebarSection>
-        <Button
+        <CopyButton
           className="self-start"
-          label={translate(
-            copiedId === run.id ? 'actions.copied' : 'actions.copy',
-          )}
-          onClick={() => void copyDetails(run)}
+          copiedLabel={translate('actions.copied')}
+          isSilent
+          // A new run in the sidebar starts from "Copy" again.
+          key={run.id}
+          label={translate('actions.copy')}
+          showLabel
           size={ButtonSize.SM}
+          value={() => buildFailureClipboardText(run)}
           variant={ButtonVariant.SECONDARY}
         />
       </div>

@@ -11,26 +11,16 @@ import {
   isManagedCreditsTransientError,
   ManagedCreditsService,
 } from '@services/billing/managed-credits.service';
-import { ClipboardService } from '@services/core/clipboard.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import Card from '@ui/card/Card';
-import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
-import {
-  CircleCheck,
-  Clipboard,
-  ClipboardCheck,
-  Key,
-  TriangleAlert,
-} from 'lucide-react';
+import { CircleCheck, Key, TriangleAlert } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import AuthFormLayout from '@/components/layouts/auth/AuthFormLayout';
-import type {
-  CopyTarget,
-  SuccessState,
-} from '@/features/managed-credits/props/managed-credits-success-content.props';
+import type { SuccessState } from '@/features/managed-credits/props/managed-credits-success-content.props';
 import { ANALYTICS_EVENTS, captureAnalyticsEvent } from '@/lib/analytics';
 
 const CHECKOUT_RESULT_POLL_DELAYS_MS = [1000, 2000, 3000, 5000, 8000];
@@ -83,7 +73,6 @@ function ManagedCreditsSuccessContentInner() {
     isLoading: true,
     result: null,
   });
-  const [copiedTarget, setCopiedTarget] = useState<CopyTarget | null>(null);
 
   // use-effect-audit: ignore abortable request
   useEffect(() => {
@@ -179,23 +168,15 @@ function ManagedCreditsSuccessContentInner() {
     };
   }, [sessionId, shouldTrackOnboardingCheckout]);
 
-  const copyValue = useCallback(async (target: CopyTarget, value: string) => {
-    if (
-      await ClipboardService.getInstance().copyToClipboard(value, {
-        isSilent: true,
-      })
-    ) {
-      setCopiedTarget(target);
-      setState((previous) => ({ ...previous, copyError: null }));
-      window.setTimeout(() => setCopiedTarget(null), 2000);
-    } else {
-      setCopiedTarget(null);
-      setState((previous) => ({
-        ...previous,
-        copyError:
-          'Clipboard access failed. Select and copy the value manually.',
-      }));
-    }
+  const handleCopied = useCallback(() => {
+    setState((previous) => ({ ...previous, copyError: null }));
+  }, []);
+
+  const handleCopyFailed = useCallback(() => {
+    setState((previous) => ({
+      ...previous,
+      copyError: 'Clipboard access failed. Select and copy the value manually.',
+    }));
   }, []);
 
   const apiKey = state.result?.apiKey ?? '';
@@ -254,17 +235,17 @@ function ManagedCreditsSuccessContentInner() {
               />
 
               <KeyBlock
-                copied={copiedTarget === 'api-key'}
                 label="GENFEED_API_KEY"
                 value={apiKey}
-                onCopy={() => copyValue('api-key', apiKey)}
+                onCopied={handleCopied}
+                onCopyFailed={handleCopyFailed}
               />
 
               <KeyBlock
-                copied={copiedTarget === 'env'}
                 label={translate('localEnvValues')}
                 value={envSnippet}
-                onCopy={() => copyValue('env', envSnippet)}
+                onCopied={handleCopied}
+                onCopyFailed={handleCopyFailed}
               />
 
               {state.copyError ? (
@@ -279,14 +260,14 @@ function ManagedCreditsSuccessContentInner() {
 }
 
 function KeyBlock({
-  copied,
   label,
-  onCopy,
+  onCopied,
+  onCopyFailed,
   value,
 }: {
-  copied: boolean;
   label: string;
-  onCopy: () => void;
+  onCopied: () => void;
+  onCopyFailed: () => void;
   value: string;
 }) {
   return (
@@ -295,18 +276,16 @@ function KeyBlock({
         <p className="text-xs font-medium uppercase tracking-label text-muted-foreground">
           {label}
         </p>
-        <Button
-          variant={ButtonVariant.SECONDARY}
+        <CopyButton
+          isSilent
+          label="Copy"
+          onCopied={onCopied}
+          onCopyFailed={onCopyFailed}
+          showLabel
           size={ButtonSize.SM}
-          onClick={onCopy}
-        >
-          {copied ? (
-            <ClipboardCheck className="size-4 text-success" />
-          ) : (
-            <Clipboard className="size-4" />
-          )}
-          {copied ? 'Copied' : 'Copy'}
-        </Button>
+          value={value}
+          variant={ButtonVariant.SECONDARY}
+        />
       </div>
       <Code
         display="block"

@@ -6,13 +6,13 @@ import {
   createPublishingApprovalsRoute,
   createPublishingPostsFilterRoute,
 } from '@genfeedai/contracts/constants';
-import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
 import { formatSnakeCaseLabel } from '@helpers/formatting/format/format.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { Copy, GitBranch, Megaphone, Send } from 'lucide-react';
+import { GitBranch, Megaphone, Send } from 'lucide-react';
 import NextImage from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -90,18 +90,17 @@ export default function StoryboardRunPanel({
   ]
     .filter(Boolean)
     .join(' · ');
-  const clipboardService = ClipboardService.getInstance();
-  const copyVariantGroup = (
+  const buildVariantGroup = (
     variantId: string,
     content: string | undefined,
     assetIds: string[],
-  ): void => {
+  ): string => {
     const group = [
       content ?? run.draft.intent.objective,
       '',
       ...assetIds.map((assetId) => `• ${assetId}`),
     ].join('\n');
-    void clipboardService.copyToClipboard(`${variantId}\n${group}`);
+    return `${variantId}\n${group}`;
   };
 
   return (
@@ -330,20 +329,19 @@ export default function StoryboardRunPanel({
                   </Badge>
                   {variant.status === 'ready' &&
                   (variant.content || variant.assetIds.length > 0) ? (
-                    <Button
-                      ariaLabel={translate('run.copyGroup')}
-                      icon={<Copy className="size-3.5" />}
+                    <CopyButton
+                      copiedLabel={translate('run.copyGroup')}
                       isDisabled={isWorking}
                       label={translate('run.copyGroup')}
-                      onClick={() =>
-                        copyVariantGroup(
+                      showLabel
+                      size={ButtonSize.XS}
+                      value={() =>
+                        buildVariantGroup(
                           variant.id,
                           variant.content,
                           variant.assetIds,
                         )
                       }
-                      size={ButtonSize.XS}
-                      variant={ButtonVariant.GHOST}
                     />
                   ) : null}
                 </div>

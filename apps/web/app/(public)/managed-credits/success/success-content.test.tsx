@@ -63,20 +63,6 @@ vi.mock('@genfeedai/ui', () => ({
   Code: ({ children }: { children: ReactNode }) => <code>{children}</code>,
 }));
 
-vi.mock('@ui/primitives/button', () => ({
-  Button: ({
-    children,
-    onClick,
-  }: {
-    children: ReactNode;
-    onClick?: () => void;
-  }) => (
-    <button type="button" onClick={onClick}>
-      {children}
-    </button>
-  ),
-}));
-
 describe('ManagedCreditsSuccessContent', () => {
   afterEach(() => {
     vi.useRealTimers();
