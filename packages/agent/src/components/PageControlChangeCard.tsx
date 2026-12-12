@@ -9,6 +9,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import type { AgentPageControlChangeStep } from '@genfeedai/contracts/interfaces';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SlidersHorizontal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
@@ -147,26 +148,24 @@ export function PageControlChangeCard({
                 {describeStep(step, translate)}
               </span>
               {outcome ? (
-                <span
-                  className={
-                    outcome.status === 'refused'
-                      ? 'text-xs text-destructive'
-                      : 'text-xs text-muted-foreground'
-                  }
+                <InlineMessage
+                  as="span"
+                  role="none"
+                  size="xs"
+                  tone={outcome.status === 'refused' ? 'error' : 'muted'}
                 >
                   {describeOutcome(outcome, translate)}
-                </span>
+                </InlineMessage>
               ) : null}
               {undo ? (
-                <span
-                  className={
-                    undo.status === 'kept'
-                      ? 'text-xs text-destructive'
-                      : 'text-xs text-muted-foreground'
-                  }
+                <InlineMessage
+                  as="span"
+                  role="none"
+                  size="xs"
+                  tone={undo.status === 'kept' ? 'error' : 'muted'}
                 >
                   {describeUndo(undo, translate)}
-                </span>
+                </InlineMessage>
               ) : null}
             </li>
           );

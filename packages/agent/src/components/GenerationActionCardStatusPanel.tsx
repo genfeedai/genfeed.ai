@@ -12,6 +12,7 @@ import {
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import GenerationStatus from '@ui/feedback/generation-status/GenerationStatus';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   Check,
   ExternalLink,
@@ -103,11 +104,7 @@ export function GenerationActionCardStatusPanel({
   }
 
   if (status === 'declined') {
-    return (
-      <p className="text-sm text-muted-foreground" role="status">
-        {translate('declined')}
-      </p>
-    );
+    return <InlineMessage tone="muted">{translate('declined')}</InlineMessage>;
   }
 
   if (status === 'pilot_review') {

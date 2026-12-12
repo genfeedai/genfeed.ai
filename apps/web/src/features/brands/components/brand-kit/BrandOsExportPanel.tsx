@@ -2,6 +2,7 @@
 
 import { ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { BrandOsExportPanelProps } from '@/features/brands/props/brand-os-settings.props';
@@ -31,9 +32,7 @@ export default function BrandOsExportPanel({
           className="space-y-3 border-t border-border pt-4"
         >
           <h3 className="text-sm font-semibold">{t('exportLabel')}</h3>
-          <p role="alert" className="text-sm text-destructive">
-            {exportError}
-          </p>
+          <InlineMessage tone="error">{exportError}</InlineMessage>
           <Button
             label={common('retry')}
             isDisabled={isBusy || isLoading}
@@ -64,9 +63,9 @@ export default function BrandOsExportPanel({
             </p>
           )}
           {isPublicationOutdated && (
-            <p role="status" className="text-sm text-muted-foreground">
+            <InlineMessage tone="muted">
               {t('publicationOutdated')}
-            </p>
+            </InlineMessage>
           )}
           {exportState.publicUrl && (
             <Link

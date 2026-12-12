@@ -22,6 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Ellipsis, Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -110,11 +111,7 @@ export default function BrandKitWorkspace({
 
   function fields(groups: Parameters<typeof renderFields>[0]) {
     if (isLoading) {
-      return (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t('loading')}
-        </p>
-      );
+      return <InlineMessage tone="muted">{t('loading')}</InlineMessage>;
     }
     return (
       renderFields(groups) ?? (
@@ -191,11 +188,7 @@ export default function BrandKitWorkspace({
         data-control-baseline="32px"
         data-scale-role="product"
       >
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        {error && <InlineMessage tone="error">{error}</InlineMessage>}
         <div
           className={
             isPreviewOpen
@@ -268,9 +261,7 @@ export default function BrandKitWorkspace({
               onActivate={setActiveSection}
             >
               {isLoading ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {t('loading')}
-                </p>
+                <InlineMessage tone="muted">{t('loading')}</InlineMessage>
               ) : content ? (
                 <BrandVideoTab
                   brand={brand}
@@ -318,9 +309,7 @@ export default function BrandKitWorkspace({
         </div>
         {content && isDirty ? (
           <div className="sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-lg border border-border bg-elevated py-2 pl-4 pr-2">
-            <span className="text-sm" role="status">
-              {t('unsaved')}
-            </span>
+            <InlineMessage as="span">{t('unsaved')}</InlineMessage>
             <div className="flex gap-2">
               <Button
                 variant={ButtonVariant.SECONDARY}

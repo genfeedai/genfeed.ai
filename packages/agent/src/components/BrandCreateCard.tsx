@@ -2,6 +2,7 @@ import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
@@ -101,9 +102,9 @@ export function BrandCreateCard({
       </div>
 
       {error && (
-        <p className="mb-3 text-xs text-destructive " role="alert">
+        <InlineMessage size="xs" tone="error" className="mb-3">
           {error}
-        </p>
+        </InlineMessage>
       )}
 
       <Button

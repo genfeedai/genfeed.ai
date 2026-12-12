@@ -21,6 +21,7 @@ import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Kbd } from '@ui/primitives/kbd';
 import { Textarea } from '@ui/primitives/textarea';
 import { Check, ChevronDown, X } from 'lucide-react';
@@ -460,9 +461,9 @@ export function AgentInputRequestOverlay({
   );
 
   const errorBlock = submissionError ? (
-    <p role="alert" className="mt-2 text-xs text-destructive">
+    <InlineMessage size="xs" tone="error" className="mt-2">
       {submissionError}
-    </p>
+    </InlineMessage>
   ) : null;
 
   const inlineFooter = shouldShowInlineSubmitFooter ? (

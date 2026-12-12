@@ -1,6 +1,7 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
 import { isCloudDeployment } from '@genfeedai/config/deployment';
 import { ONBOARDING_JOURNEY_TOTAL_CREDITS } from '@genfeedai/contracts/types/onboarding-journey';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Progress } from '@ui/primitives/progress';
 import { ChevronRight, CircleCheck, Rocket } from 'lucide-react';
 import type { ReactElement } from 'react';
@@ -97,9 +98,9 @@ export function OnboardingChecklistCard({
                 {item.label}
               </span>
               {isCreditRewardsVisible && (
-                <span className="text-2xs font-medium text-warning">
+                <InlineMessage as="span" role="none" size="xs" tone="warning">
                   +{item.rewardCredits ?? 0}
-                </span>
+                </InlineMessage>
               )}
             </div>
             {!item.isCompleted && item.ctaHref && (

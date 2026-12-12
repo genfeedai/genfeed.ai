@@ -6,6 +6,7 @@ import type {
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { CircleCheck, Megaphone, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useMemo } from 'react';
@@ -239,14 +240,14 @@ export function BrandVoiceProfileCard({
         </Button>
       ) : null}
       {phase === 'awaiting' ? (
-        <p className="mt-2 text-xs text-muted-foreground" role="status">
+        <InlineMessage size="xs" tone="muted" className="mt-2">
           {translate('awaitingResult')}
-        </p>
+        </InlineMessage>
       ) : null}
       {failure ? (
-        <p className="mt-2 text-xs text-destructive" role="alert">
+        <InlineMessage size="xs" tone="error" className="mt-2">
           {failure}
-        </p>
+        </InlineMessage>
       ) : null}
     </div>
   );

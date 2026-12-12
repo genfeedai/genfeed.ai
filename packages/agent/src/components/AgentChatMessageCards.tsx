@@ -27,6 +27,7 @@ import GenerationFeedback from '@ui/generation-receipts/GenerationFeedback';
 import KnowledgeReceiptList from '@ui/knowledge/KnowledgeReceiptList';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
@@ -190,9 +191,9 @@ export function OAuthConnectCard({
         })}
       </div>
       {connectError ? (
-        <p className="mt-2 text-xs text-destructive " role="alert">
+        <InlineMessage size="xs" tone="error" className="mt-2">
           {connectError}
-        </p>
+        </InlineMessage>
       ) : null}
     </Card>
   );

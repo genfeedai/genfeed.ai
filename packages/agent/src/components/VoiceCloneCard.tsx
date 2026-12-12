@@ -5,6 +5,7 @@ import type { AgentExistingVoice } from '@genfeedai/contracts/interfaces';
 import { useVisiblePolling } from '@hooks/ui/use-visible-polling/use-visible-polling';
 import { useSocketManager } from '@hooks/utils/use-socket-manager/use-socket-manager';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { CircleAlert, Mic } from 'lucide-react';
 import {
   type ReactElement,
@@ -376,10 +377,14 @@ export function VoiceCloneCard({
       )}
 
       {error && (
-        <p className="mt-3 flex items-center gap-1 text-xs text-destructive">
+        <InlineMessage
+          size="xs"
+          tone="error"
+          className="mt-3 flex items-center gap-1"
+        >
           <CircleAlert className="size-4" />
           {error}
-        </p>
+        </InlineMessage>
       )}
     </div>
   );
