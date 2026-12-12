@@ -194,6 +194,33 @@ describe('PersonasService', () => {
     expect(prisma.personaReference.createMany).not.toHaveBeenCalled();
   });
 
+  it('refuses a brand of another organization and stores no character', async () => {
+    // The image lookup is scoped to the caller's organization, so a brand id
+    // of another organization matches no image of that brand.
+    prisma.ingredient.findMany.mockImplementation(
+      async ({ where }: { where: { organizationId: string } }) =>
+        where.organizationId === 'org-other' ? [{ id: 'image-1' }] : [],
+    );
+    const create = vi.spyOn(service, 'create');
+
+    await expect(
+      service.createFromApprovedSheet({
+        assetId: 'image-1',
+        brandId: 'brand-of-org-other',
+        organizationId: 'org-1',
+        userId: 'user-1',
+        handle: 'anna',
+        label: 'Anna',
+      }),
+    ).rejects.toBeInstanceOf(ValidationException);
+    expect(prisma.ingredient.findMany.mock.calls[0]?.[0]?.where).toMatchObject({
+      brandId: 'brand-of-org-other',
+      organizationId: 'org-1',
+    });
+    expect(create).not.toHaveBeenCalled();
+    expect(prisma.personaReference.createMany).not.toHaveBeenCalled();
+  });
+
   it('resolves brand-scoped character handles to canonical stills', async () => {
     prisma.persona.findMany.mockResolvedValue([
       { avatarIngredientId: 'character-1', handle: 'anna' },

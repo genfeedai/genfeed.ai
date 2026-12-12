@@ -1,4 +1,5 @@
 import { BrandDataMapper } from '@api/collections/brands/services/brand-data.mapper';
+import { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
@@ -37,6 +38,7 @@ export class WarmupPreparationService {
     private readonly moduleRef: ModuleRef,
     private readonly scraper: BrandScraperService,
     private readonly brandDataMapper: BrandDataMapper,
+    private readonly brandKitAssets: BrandKitAssetsService,
   ) {}
 
   async prepare(id: string, actorUserId: string, dto: PrepareWarmupAccountDto) {
@@ -449,24 +451,23 @@ export class WarmupPreparationService {
         'Select the reviewed starter asset again before retrying preparation',
       );
     if (!preparation.assetId && candidate) {
-      const imported = await this.brands.importBrandKitAssets(
+      const assetId = await this.brandKitAssets.importWarmupStarter(
         brandId,
         organizationId,
         actorUserId,
-        { assets: [candidate] },
+        account.id,
+        candidate,
+        (criteria) => this.brands.findOne(criteria),
       );
-      const assetId =
-        imported.importedAssetIds[0] ??
-        imported.results.find((item) => item.assetId)?.assetId;
       if (!assetId)
         throw new BadRequestException(
-          'Starter asset import failed; retry the import from Brand Kit before repairing',
+          'Private starter import failed. Check the reviewed image and retry Repair.',
         );
       await this.update(
         account,
         actorUserId,
         { assetId },
-        'Imported reviewed starter brand asset.',
+        'Saved reviewed image as a private starter.',
       );
     }
     const execution = await this.workflows.enqueueWorkflow(
