@@ -39,10 +39,10 @@ const phrases = {
     'Un cartel para imprimir mientras terminamos tu película',
   ],
   guarantee: [
-    'Don’t love it? Full refund within 14 days of delivery.',
-    'Nicht begeistert? Volle Erstattung innerhalb von 14 Tagen nach Lieferung.',
-    'Pas convaincu ? Remboursement intégral dans les 14 jours suivant la livraison.',
-    '¿No te encanta? Reembolso completo en los 14 días posteriores a la entrega.',
+    'Don’t love it? Write to support@genfeed.ai within 14 days of delivery and we remake your film once, free. Still not happy? Full refund.',
+    'Nicht begeistert? Schreib innerhalb von 14 Tagen nach Lieferung an support@genfeed.ai, dann erstellen wir deinen Film einmal kostenlos neu. Immer noch nicht zufrieden? Volle Erstattung.',
+    'Pas convaincu ? Écrivez à support@genfeed.ai dans les 14 jours suivant la livraison et nous refaisons votre film une fois, gratuitement. Toujours pas convaincu ? Remboursement intégral.',
+    '¿No te encanta? Escribe a support@genfeed.ai en los 14 días posteriores a la entrega y rehacemos tu película una vez, gratis. ¿Sigues sin estar contento? Reembolso completo.',
   ],
   how: ['How it works', 'So geht’s', 'Comment ça marche', 'Cómo funciona'],
   who: [
@@ -198,10 +198,10 @@ const phrases = {
     'Película en 24 h tras aprobar',
   ],
   factRefund: [
-    'Full refund within 14 days',
-    'Volle Erstattung binnen 14 Tagen',
-    'Remboursement intégral sous 14 jours',
-    'Reembolso completo en 14 días',
+    'Free remake, then full refund, within 14 days',
+    'Kostenlose Neufassung, dann volle Erstattung, binnen 14 Tagen',
+    'Film refait gratuitement, puis remboursé, sous 14 jours',
+    'Nueva versión gratis y, si no, reembolso, en 14 días',
   ],
   step1Title: [
     'Tell us your story',
