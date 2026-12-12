@@ -1384,9 +1384,11 @@ describe('ContentCalendarPage', () => {
       });
     });
     await waitFor(() => {
-      expect(latestCalendarProps().items).toHaveLength(1);
+      expect(screen.getByTestId('drawer-pending')).toHaveTextContent('idle');
+      expect(latestCalendarProps().items).toMatchObject([
+        { id: 'release-1', release: { title: 'Campaign release (moved)' } },
+      ]);
     });
-    expect(screen.getByTestId('drawer-pending')).toHaveTextContent('idle');
   });
 
   it('badges missing slots and leaves skipped or filled holes off the calendar', async () => {

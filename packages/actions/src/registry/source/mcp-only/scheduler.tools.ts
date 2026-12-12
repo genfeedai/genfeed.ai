@@ -307,6 +307,57 @@ export const MCP_SCHEDULER_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
+      'Manage a follow-up after the source goes live. List by brandId and optional sourcePostId. Plan with a followUp object. Update with followUpId and changes to request a new review. To approve, show the person the source, destination, action, copy and timing, then pass followUpId and the exact reviewFingerprint they accepted. Cancel by followUpId. Confirm writes with the person first.',
+    name: 'manage_post_follow_up',
+    parameters: {
+      properties: {
+        operation: {
+          type: 'string',
+          enum: ['list', 'plan', 'update', 'approve', 'cancel'],
+        },
+        brandId: { type: 'string' },
+        sourcePostId: { type: 'string' },
+        followUpId: { type: 'string' },
+        reviewFingerprint: { type: 'string' },
+        confirmed: confirmedSchema,
+        changes: {
+          ...JSON_OBJECT_SCHEMA,
+          description:
+            'Editable timing, commentary, missed-time policy or destination. Edits invalidate approval.',
+        },
+        followUp: {
+          type: 'object',
+          properties: {
+            sourcePostId: { type: 'string' },
+            destinationCredentialId: { type: 'string' },
+            action: {
+              type: 'string',
+              enum: ['quote', 'repost', 'reshare', 'story_promotion'],
+            },
+            commentary: { type: 'string' },
+            scheduledAt: {
+              type: 'string',
+              description: 'ISO 8601 time, or pass delayMinutes instead.',
+            },
+            delayMinutes: { type: 'integer', minimum: 0 },
+            missedTimePolicy: {
+              type: 'string',
+              enum: ['hold', 'publish_late', 'skip'],
+            },
+            missedTimeWindowMinutes: { type: 'integer', minimum: 1 },
+            idempotencyKey: { type: 'string' },
+          },
+          required: ['sourcePostId', 'destinationCredentialId', 'action'],
+        },
+      },
+      required: ['operation'],
+      type: 'object',
+    },
+    requiredRole: 'user',
+  },
+  {
+    creditCost: 0,
+    description:
       'Change content, media, recurrence or timing on an existing release, or scheduling/settings on one target. Use get_scheduled_release to inspect its current content and state, then check_channel(action=validate) before changing publishing settings. Changes to already-live content may update public posts. The first call changes nothing and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true.',
     mcpDescription:
       "Update release content/media/recurrence/timing or one target's scheduling/settings. Inspect get_scheduled_release first; check_channel(action=validate) before publishing-setting changes. Live-content changes may update public posts. First call changes nothing; after the person agrees in this conversation, repeat with confirmed true.",

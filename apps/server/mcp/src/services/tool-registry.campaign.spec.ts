@@ -6,6 +6,16 @@ import { Test } from '@nestjs/testing';
 
 async function setup() {
   const client = {
+    scheduler: {
+      listPostFollowUps: vi
+        .fn()
+        .mockResolvedValue([
+          { id: 'follow-1', reviewFingerprint: 'reviewed-1' },
+        ]),
+      approvePostFollowUp: vi
+        .fn()
+        .mockResolvedValue({ id: 'follow-1', status: 'scheduled' }),
+    },
     manageCampaign: vi.fn().mockResolvedValue({
       id: 'campaign-1',
       brandId: 'brand-1',
@@ -69,6 +79,42 @@ describe('native campaign registry journey', () => {
           'check_channel',
           'schedule_release',
         ]),
+      );
+    } finally {
+      await module.close();
+    }
+  });
+
+  it('reads follow-ups and requires confirmation of the reviewed fingerprint before scheduling', async () => {
+    const { registry, client, module } = await setup();
+    const followUp = (input: Record<string, unknown>) =>
+      registry.handleToolCall({
+        name: 'schedule_release',
+        arguments: { action: 'follow_up', input },
+      });
+    try {
+      expect(
+        await followUp({ operation: 'list', brandId: 'brand-1' }),
+      ).toMatchObject({
+        structuredContent: {
+          data: [{ id: 'follow-1', reviewFingerprint: 'reviewed-1' }],
+        },
+      });
+      const approval = {
+        operation: 'approve',
+        followUpId: 'follow-1',
+        reviewFingerprint: 'reviewed-1',
+      };
+      expect(await followUp(approval)).toMatchObject({
+        structuredContent: { code: 'confirmation_required' },
+      });
+      expect(client.scheduler.approvePostFollowUp).not.toHaveBeenCalled();
+      expect(await followUp({ ...approval, confirmed: true })).toMatchObject({
+        structuredContent: { data: { id: 'follow-1', status: 'scheduled' } },
+      });
+      expect(client.scheduler.approvePostFollowUp).toHaveBeenCalledWith(
+        'follow-1',
+        'reviewed-1',
       );
     } finally {
       await module.close();

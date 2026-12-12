@@ -137,6 +137,8 @@ export {
   reserveIdempotentJob,
 } from './queues/idempotent-job';
 export {
+  type FollowUpPublishContext,
+  type FollowUpSource,
   type IPublisher,
   type MediaInfo,
   type PostValidationResult,
