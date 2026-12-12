@@ -85,6 +85,7 @@ const postHardCutExecutorIds = [
   'brandCover',
   'effect-split-screen',
   'effect-text-overlay',
+  'imageGridSplit',
   'motionControl',
 ] as const;
 
@@ -360,9 +361,7 @@ describe('immutable workflow version migration', () => {
     );
     const expectedAtomicActionIds = [
       ...registeredExecutorNodeTypes().filter(
-        (nodeType) =>
-          !engineNativeExecutorNodeTypes.has(nodeType) &&
-          !(postHardCutExecutorIds as readonly string[]).includes(nodeType),
+        (nodeType) => !engineNativeExecutorNodeTypes.has(nodeType),
       ),
       ...workflowControlActionIds,
     ].sort();
@@ -374,15 +373,15 @@ describe('immutable workflow version migration', () => {
     expect(new Set(expectedAtomicActionIds).size).toBe(
       expectedAtomicActionIds.length,
     );
-    expect(atomicActionIds).toEqual(expectedAtomicActionIds);
+    expect(expectedAtomicActionIds).toEqual(
+      [...atomicActionIds, ...postHardCutExecutorIds].sort(),
+    );
     for (const actionId of postHardCutExecutorIds) {
       expect(registeredExecutorNodeTypes()).toContain(actionId);
       expect(atomicActionIds).not.toContain(actionId);
     }
     expect(
-      expectedAtomicActionIds.filter(
-        (actionId) => !supportedActionIds.has(actionId),
-      ),
+      atomicActionIds.filter((actionId) => !supportedActionIds.has(actionId)),
     ).toEqual([]);
     for (const sentinel of nonActionSentinels) {
       expect(atomicActionIds).not.toContain(sentinel);

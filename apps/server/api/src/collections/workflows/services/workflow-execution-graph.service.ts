@@ -77,6 +77,16 @@ export class WorkflowExecutionGraphService {
         }
         continue;
       }
+      // Locked workflow inputs cache the scalar itself. Their editor handle
+      // is named value, even though there is no object property to unwrap.
+      if (
+        edge.sourceHandle === 'value' &&
+        sourceOutput !== null &&
+        typeof sourceOutput !== 'object'
+      ) {
+        this.addInput(inputs, handleKey, sourceOutput);
+        continue;
+      }
       const sourceKey = edge.sourceHandle ?? edge.targetHandle;
       if (
         edge.sourceHandle !== undefined &&

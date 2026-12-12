@@ -111,6 +111,26 @@ const ACTION_STUBS: Record<string, StubExecutor> = {
     };
   },
   // workflow-media-generation-executor-registrar: imageGen resolver
+  imageGridSplit: () => {
+    const images = Array.from(
+      { length: 9 },
+      (_, i) => MEDIA_BASE_URL + '/images/frame' + (i + 1),
+    );
+    return {
+      images,
+      ...Object.fromEntries(images.map((url, i) => ['frame' + (i + 1), url])),
+    };
+  },
+  videoStitch: (node, inputs) => {
+    const videos = inputs.get('videos');
+    if (
+      !Array.isArray(videos) ||
+      videos.length !== (node.id === 'preview' ? 2 : 9)
+    )
+      throw new Error('Missing clip');
+    const videoUrl = MEDIA_BASE_URL + '/videos/' + node.id;
+    return { videoUrl, video: videoUrl, ingredientId: node.id };
+  },
   imageGen: () => {
     const id = nextId('image');
     return {
@@ -332,6 +352,10 @@ async function runGraph(
     };
 
   const engine = new WorkflowEngine({ maxConcurrency: 1 });
+  engine.registerExecutor(
+    'reviewGate',
+    record(async (_node, inputs) => Object.fromEntries(inputs)),
+  );
   const actionIds = new Set(
     executable.nodes
       .map((node) => node.config.actionId)
@@ -473,18 +497,52 @@ function withEdgeSourceHandle(
 }
 
 describe('showcase workflow templates on the real engine', () => {
-  it.each([...ENGINE_VERIFIED_TEMPLATE_IDS])(
-    '%s completes and every edge delivers its handle',
-    async (templateId) => {
-      const runs = await runTemplate(requireTemplate(templateId));
+  it('reuses the exact next still including the wrap and gates the paid groups', async () => {
+    const template = requireTemplate('fashion-camera-loop');
+    const [run] = await runTemplate(template);
+    expect(run.result.status, describeFailure(run)).toBe('completed');
+    expect(findUnresolvedEdges(run)).toEqual([]);
+    const inputs = (id: string) => run.inputsByNode.get(id);
+    expect(inputs('review-frames')?.get('media')).toHaveLength(9);
+    expect(inputs('review-preview')?.get('media')).toBe(
+      MEDIA_BASE_URL + '/videos/preview',
+    );
+    const starts = new Set();
+    for (let n = 1; n <= 9; n++) {
+      const move = inputs('move-' + n);
+      starts.add(move?.get('image'));
+      expect(move?.get('lastFrame')).toBe(
+        inputs('move-' + ((n % 9) + 1))?.get('image'),
+      );
+      expect(move?.get('prompt')).toContain('ease to a stop');
+      expect(template.edges).toContainEqual(
+        expect.objectContaining({
+          source: n <= 2 ? 'review-frames' : 'review-preview',
+          target: 'direction-' + n,
+        }),
+      );
+    }
+    expect(starts.size).toBe(9);
+    for (const gate of template.nodes?.filter((n) => n.type === 'reviewGate') ??
+      [])
+      expect(gate.data?.config).toMatchObject({
+        autoApproveIfNoResponse: false,
+        requireApproval: true,
+      });
+  });
+  it.each([
+    ...ENGINE_VERIFIED_TEMPLATE_IDS,
+    'keyframe-contact-sheet',
+    'camera-motion-test',
+  ])('%s completes and every edge delivers its handle', async (templateId) => {
+    const runs = await runTemplate(requireTemplate(templateId));
 
-      for (const run of runs) {
-        expect(run.result.status, describeFailure(run)).toBe('completed');
-        expect(findUnresolvedEdges(run), run.graphId).toEqual([]);
-        expect(findStarvedTerminalNodes(run), run.graphId).toEqual([]);
-      }
-    },
-  );
+    for (const run of runs) {
+      expect(run.result.status, describeFailure(run)).toBe('completed');
+      expect(findUnresolvedEdges(run), run.graphId).toEqual([]);
+      expect(findStarvedTerminalNodes(run), run.graphId).toEqual([]);
+    }
+  });
 
   it('runs the daily publishing child workflow once per account', async () => {
     const runs = await runTemplate(

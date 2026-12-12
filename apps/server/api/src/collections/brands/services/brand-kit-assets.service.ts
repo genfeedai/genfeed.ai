@@ -12,6 +12,10 @@ import {
 import type { BrandKitSlotImageWrite } from '@api/collections/brands/interfaces/brand-kit-bundle.interface';
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
 import {
+  isUntypedImageUrl,
+  probeImageMimeType,
+} from '@api/collections/brands/utils/brand-kit-image-probe.util';
+import {
   BRAND_KIT_IMPORT_MAX_BYTES,
   createBrandKitImportDiagnostic,
   readStoredFileName,
@@ -580,12 +584,29 @@ export class BrandKitAssetsService {
     };
   }
 
-  private async importBrandKitAssetCandidate(
+  /**
+   * A candidate that names no image type (a generated Open Graph or icon route)
+   * is typed from the response itself, so a real image is not refused for
+   * lacking a file extension. Anything that is not a supported image stays
+   * untyped and fails validation as before.
+   */
+  private async resolveCandidateMimeType(
     candidate: IBrandKitAssetImportCandidate,
+  ): Promise<IBrandKitAssetImportCandidate> {
+    if (!isUntypedImageUrl(candidate)) return candidate;
+    const mimeType = await probeImageMimeType(
+      this.resolveFetchUrl(String(candidate.url ?? candidate.sourceUrl)),
+    );
+    return mimeType ? { ...candidate, mimeType } : candidate;
+  }
+
+  private async importBrandKitAssetCandidate(
+    rawCandidate: IBrandKitAssetImportCandidate,
     brandId: string,
     organizationId: string,
     userId: string,
   ): Promise<IBrandKitAssetImportResult> {
+    const candidate = await this.resolveCandidateMimeType(rawCandidate);
     const candidateId = candidate.candidateId;
     const validation = validateBrandKitAssetCandidate(candidate);
 

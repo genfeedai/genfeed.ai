@@ -61,6 +61,18 @@ vi.mock('@providers/api-status/api-status.provider', () => ({
   ),
 }));
 
+const sessionState = vi.hoisted(() => ({
+  data: null as null | {
+    session: { impersonatedBy: string };
+    user: { email: string; name: string };
+  },
+}));
+
+vi.mock('@genfeedai/auth-client', () => ({
+  authClient: { admin: { stopImpersonating: vi.fn() } },
+  useSession: () => ({ data: sessionState.data }),
+}));
+
 vi.mock('@/providers/protected-providers/protected-providers', () => ({
   ProtectedAuthGate: (props: { children: React.ReactNode }) =>
     protectedAuthGateMock(props),
@@ -120,6 +132,7 @@ describe('app/(onboarding)/layout.tsx', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     isSignedIn = true;
+    sessionState.data = null;
     platformFlagsState.isReady = true;
     platformFlagsState.isUnavailable = false;
     navigationMocks.pathname = '/onboarding/brand';
@@ -169,6 +182,35 @@ describe('app/(onboarding)/layout.tsx', () => {
       screen.getByTestId('analytics-organization-sync'),
     ).toBeInTheDocument();
     expect(screen.getByTestId('child')).toHaveTextContent('hello');
+  });
+
+  it('shows the impersonation banner with its Exit on onboarding routes', () => {
+    sessionState.data = {
+      session: { impersonatedBy: 'operator-1' },
+      user: { email: 'e@example.com', name: 'E Member' },
+    };
+
+    render(
+      <OnboardingSetupLayout>
+        <span data-testid="child">hello</span>
+      </OnboardingSetupLayout>,
+    );
+
+    expect(screen.getByTestId('impersonation-banner')).toHaveTextContent(
+      'Viewing as E Member',
+    );
+    expect(screen.getByRole('button', { name: 'Exit' })).toBeInTheDocument();
+    expect(screen.getByTestId('child')).toBeInTheDocument();
+  });
+
+  it('shows no impersonation banner for a normal session', () => {
+    render(
+      <OnboardingSetupLayout>
+        <span data-testid="child">hello</span>
+      </OnboardingSetupLayout>,
+    );
+
+    expect(screen.queryByTestId('impersonation-banner')).toBeNull();
   });
 
   it('always uses the protected auth gate regardless of env vars', () => {

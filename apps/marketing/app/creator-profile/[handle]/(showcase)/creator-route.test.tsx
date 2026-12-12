@@ -14,9 +14,14 @@ const findPublicVideosPage = vi.fn();
 const findPublicImagesPage = vi.fn();
 const findPublicReferralCode = vi.fn<() => Promise<string | null>>();
 const findPublicAnalytics = vi.fn();
+const fetchProfileClaimable = vi.fn(async (_brandId: string) => false);
 
 vi.mock('@public/models/models-loader', () => ({
   getPublicModels: async () => null,
+}));
+
+vi.mock('@data/profile-claim', () => ({
+  fetchProfileClaimable: (brandId: string) => fetchProfileClaimable(brandId),
 }));
 
 vi.mock('@data/public-views', () => ({
@@ -176,6 +181,18 @@ describe('getCreatorProfileData', () => {
     await expect(
       getCreatorProfileData('data-no-analytics'),
     ).resolves.toMatchObject({ hasAnalytics: false });
+  });
+
+  it('offers Claim this profile only while the API says it can be claimed', async () => {
+    await expect(
+      getCreatorProfileData('data-not-claimable'),
+    ).resolves.toMatchObject({ isClaimable: false });
+
+    fetchProfileClaimable.mockResolvedValueOnce(true);
+
+    await expect(
+      getCreatorProfileData('data-claimable'),
+    ).resolves.toMatchObject({ isClaimable: true });
   });
 
   it('reads a failed listing as none and keeps the profile', async () => {

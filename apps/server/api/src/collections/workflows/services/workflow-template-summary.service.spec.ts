@@ -18,6 +18,7 @@ describe('WorkflowTemplateSummaryService', () => {
 
     expect(quoteByKey).toHaveBeenCalledWith('kwaivgi/kling-v4.0', {
       duration: 8,
+      providerInput: { resolution: '1080p' },
       organizationId: 'org-1',
       outputs: 1,
       requests: 1,
@@ -32,6 +33,29 @@ describe('WorkflowTemplateSummaryService', () => {
       status: 'quoted',
       unpricedNodeIds: [],
     });
+  });
+
+  it('quotes the requested resolution for each camera move and its master sheet', async () => {
+    quoteByKey.mockImplementation(async (model, dimensions) => {
+      if (
+        model === 'alibaba/happywan' &&
+        dimensions.providerInput?.resolution === '720p' &&
+        dimensions.duration === 3
+      )
+        return 45;
+      if (
+        model === 'google/nano-banana-pro' &&
+        dimensions.providerInput?.resolution === '4K'
+      )
+        return 45;
+      throw new Error('Unpriced tier');
+    });
+    expect(
+      (await service.get('camera-motion-test', 'org-1'))?.estimate,
+    ).toEqual({ status: 'quoted', credits: 90, unpricedNodeIds: [] });
+    expect(
+      (await service.get('fashion-camera-loop', 'org-1'))?.estimate,
+    ).toEqual({ status: 'quoted', credits: 450, unpricedNodeIds: [] });
   });
 
   it('says the price is unavailable when the tariff cannot be quoted', async () => {

@@ -317,46 +317,44 @@ describe('cards the app already builds, shown over MCP', () => {
       versionCount: 3,
     };
 
-    it('shows the brief with its buttons and no price', () => {
+    it('shows the brief as a prompt bar with its quiet buttons and no price', () => {
       const view = buildCardView('propose_brief', {}, [brief]);
 
       expect(view?.title).toBe('Brief');
       const card = view?.cards[0];
+      expect(card?.composer).toMatchObject({
+        briefId: 'brief_ab12',
+        context: 'Hook: Stop scrolling · 2 scenes · Brand kit revision 7',
+        format: 'video',
+        lengthSeconds: 8,
+        models: [],
+        prompt: 'Open (3s)\nShow (5s)',
+        versionCount: 3,
+      });
+      expect(card?.actions?.map((action) => action.label)).toEqual([
+        'Plan the shots',
+        'Edit brief',
+      ]);
+      expect(card?.facts?.map((fact) => fact.label)).not.toEqual(
+        expect.arrayContaining(['Hook', 'Scene 1', 'Brand kit']),
+      );
+      expect(JSON.stringify(card)).not.toMatch(/credit|price/i);
+    });
+
+    it('keeps the buttons for a brief the bar cannot send', () => {
+      const card = buildCardView('propose_brief', {}, [
+        { ...brief, briefId: 'not a safe id' },
+      ])?.cards[0];
+      expect(card?.composer).toBeUndefined();
       expect(card?.facts).toContainEqual({
         label: 'Hook',
         value: 'Stop scrolling',
       });
-      expect(card?.facts).toContainEqual({
-        label: 'Scene 1',
-        value: 'Open · 3s',
-      });
-      expect(card?.facts).toContainEqual({
-        label: 'Brand kit',
-        value: 'Revision 7',
-      });
-      expect(card?.actions?.map((action) => action.label)).toEqual([
-        'Generate versions (3)',
-        'Generate one',
-        'Plan the shots',
-        'Edit brief',
-      ]);
-      expect(JSON.stringify(card)).not.toMatch(/credit|price/i);
-    });
-
-    it('offers only Generate one when the brief has one version', () => {
-      const card = buildCardView('propose_brief', {}, [
-        { ...brief, versionCount: 1 },
-      ])?.cards[0];
-      expect(card?.actions?.map((action) => action.label)).toEqual([
-        'Generate one',
-        'Plan the shots',
-        'Edit brief',
-      ]);
     });
 
     it('offers the shot plan only for a video with more than one scene', () => {
       const plan = buildCardView('propose_brief', {}, [brief])?.cards[0]
-        ?.actions?.[2];
+        ?.actions?.[0];
       const prompt = plan?.kind === 'follow_up' ? plan.prompt : '';
       expect(prompt).toContain('generate_media(action=plan_video)');
       expect(prompt).toContain('brief_ab12');

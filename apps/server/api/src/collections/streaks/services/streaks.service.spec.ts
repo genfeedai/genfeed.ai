@@ -19,29 +19,31 @@ describe('StreaksService tenant-scoped maintenance', () => {
     findMany: vi.fn(),
     update: vi.fn(),
   };
-  const organization = { findFirst: vi.fn() };
-  const user = { findFirst: vi.fn() };
-  const activityRecorder = { dispatch: vi.fn() };
+  const credits = { addOrganizationCreditsWithExpiration: vi.fn() };
+  let saved: Record<string, unknown>;
   let service: StreaksService;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    streak.findFirst.mockResolvedValue(streakRow);
+    saved = { ...streakRow.data };
+    streak.findFirst.mockImplementation(async () => ({
+      ...streakRow,
+      data: saved,
+    }));
     streak.findMany.mockResolvedValue([streakRow]);
-    streak.update.mockResolvedValue(streakRow);
-    organization.findFirst.mockResolvedValue({ label: 'Acme' });
-    user.findFirst.mockResolvedValue({ handle: 'dana', name: 'Dana' });
-    activityRecorder.dispatch.mockResolvedValue(undefined);
+    streak.update.mockImplementation(async ({ data }) => {
+      saved = data.data;
+      return { ...streakRow, data: saved };
+    });
     service = new StreaksService(
-      { organization, streak, user } as unknown as PrismaService,
+      { streak } as unknown as PrismaService,
       {
         debug: vi.fn(),
         error: vi.fn(),
         log: vi.fn(),
         warn: vi.fn(),
       } as unknown as LoggerService,
-      {} as never,
-      activityRecorder as never,
+      credits,
     );
   });
 
@@ -81,105 +83,95 @@ describe('StreaksService tenant-scoped maintenance', () => {
       }),
     );
     expectCloudGuardPasses('Streak', 'update', streak.update);
-  });
-
-  it('names the organization and user on a broken-streak card', async () => {
-    const evaluation = {
-      currentStreak: 1,
-      isAtRisk: false,
-      lastActivityDate: null,
-      organizationId: 'org-1',
-      referenceDate: '2026-11-28T00:30:00Z',
-      shouldBreak: true,
-      shouldUseFreeze: false,
-      streakFreezes: 0,
-      streakId: 'streak-1',
-      userId: 'user-1',
-    };
-
-    await service.notifyMaintenanceBroken(evaluation);
-
-    const request = activityRecorder.dispatch.mock.calls[0][0];
-    expect(request.topic).toBe('operator.alerts');
-    expect(request.messages[0].message.action).toBe('streak_broken');
-    expect(request.messages[0].message.payload).toEqual({
-      card: {
-        color: 0xf97316,
-        description: 'A 1-day streak was broken.',
-        title: 'Genfeed streak',
-      },
-      organizationId: 'org-1',
-      organizationLabel: 'Acme',
-      userId: 'user-1',
-      userLabel: 'Dana',
+    expect(saved).toMatchObject({
+      currentStreak: 0,
+      lastBrokenStreak: 4,
+      lastBrokenAt: '2026-09-10T00:00:00.000Z',
     });
   });
 
-  it('keeps two users with the same streak text as separate cards', async () => {
-    const base = {
-      currentStreak: 1,
-      isAtRisk: false,
-      lastActivityDate: null,
+  it('keeps at-risk status visible in the streak summary', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-09-10T00:30:00Z'));
+      saved.lastActivityDate = '2026-09-09T12:00:00Z';
+      expect(await service.getStreakSummary('user-1', 'org-1')).toMatchObject({
+        currentStreak: 4,
+        status: 'at_risk',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('uses an automatic freeze to cover the missed day', async () => {
+    saved.streakFreezes = 1;
+    const evaluation = service.evaluateMaintenanceRecord({
+      ...streakRow.data,
       organizationId: 'org-1',
-      referenceDate: '2026-11-28T00:30:00Z',
-      shouldBreak: true,
-      shouldUseFreeze: false,
-      streakFreezes: 0,
+      userId: 'user-1',
       streakId: 'streak-1',
+      streakFreezes: 1,
+      lastActivityDate: '2026-09-08T00:00:00Z',
+      referenceDate: '2026-09-10T00:30:00Z',
+    });
+    expect(evaluation).toMatchObject({
+      shouldUseFreeze: true,
+      shouldBreak: false,
+    });
+    await service.applyMaintenanceFreeze(evaluation);
+    expect(saved).toMatchObject({
+      currentStreak: 4,
+      streakFreezes: 0,
+      lastActivityDate: '2026-09-09T00:00:00.000Z',
+      lastFreezeUsedAt: '2026-09-10T00:00:00.000Z',
+    });
+  });
+
+  it('unlocks a freeze at seven days and lets the user spend it', async () => {
+    saved = {
+      currentStreak: 6,
+      milestones: [3],
+      lastActivityDate: '2026-09-06T00:00:00Z',
     };
-
-    await service.notifyMaintenanceBroken({ ...base, userId: 'user-1' });
-    await service.notifyMaintenanceBroken({ ...base, userId: 'user-2' });
-
-    const keys = activityRecorder.dispatch.mock.calls.map(
-      ([request]) => request.deduplicationKey,
+    const result = await service.checkAndUpdate(
+      'user-1',
+      'org-1',
+      new Date('2026-09-07T10:00:00Z'),
     );
-    expect(new Set(keys).size).toBe(2);
-  });
-
-  it('still sends the card with ids when the label lookups fail', async () => {
-    organization.findFirst.mockRejectedValue(new Error('db down'));
-    user.findFirst.mockRejectedValue(new Error('db down'));
-
-    await service.notifyMaintenanceBroken({
-      currentStreak: 1,
-      isAtRisk: false,
-      lastActivityDate: null,
-      organizationId: 'org-1',
-      referenceDate: '2026-11-28T00:30:00Z',
-      shouldBreak: true,
-      shouldUseFreeze: false,
+    expect(result).toMatchObject({
+      newMilestones: [7],
+      streak: { currentStreak: 7, streakFreezes: 1 },
+    });
+    expect(await service.useFreeze('user-1', 'org-1')).toMatchObject({
+      currentStreak: 7,
       streakFreezes: 0,
-      streakId: 'streak-1',
-      userId: 'user-1',
+      lastFreezeUsedAt: expect.any(Date),
     });
-
-    const payload =
-      activityRecorder.dispatch.mock.calls[0][0].messages[0].message.payload;
-    expect(payload).toMatchObject({
-      organizationId: 'org-1',
-      userId: 'user-1',
-    });
-    expect(payload.organizationLabel).toBeUndefined();
-    expect(payload.userLabel).toBeUndefined();
   });
 
-  it('still fails when the card itself cannot be recorded', async () => {
-    activityRecorder.dispatch.mockRejectedValue(new Error('outbox down'));
-
-    await expect(
-      service.notifyMaintenanceBroken({
-        currentStreak: 1,
-        isAtRisk: false,
-        lastActivityDate: null,
-        organizationId: 'org-1',
-        referenceDate: '2026-11-28T00:30:00Z',
-        shouldBreak: true,
-        shouldUseFreeze: false,
-        streakFreezes: 0,
-        streakId: 'streak-1',
-        userId: 'user-1',
-      }),
-    ).rejects.toThrow('outbox down');
+  it('persists the 30-day badge and grants its credits', async () => {
+    saved = {
+      currentStreak: 29,
+      milestones: [3, 7],
+      lastActivityDate: '2026-09-29T00:00:00Z',
+    };
+    const result = await service.checkAndUpdate(
+      'user-1',
+      'org-1',
+      new Date('2026-09-30T10:00:00Z'),
+    );
+    expect(result.newMilestones).toEqual([30]);
+    expect(await service.getStreakSummary('user-1', 'org-1')).toMatchObject({
+      currentStreak: 30,
+      badgeMilestones: [30],
+    });
+    expect(credits.addOrganizationCreditsWithExpiration).toHaveBeenCalledWith(
+      'org-1',
+      50,
+      'streak-milestone-30',
+      'Reward for 30-day content streak',
+      expect.any(Date),
+    );
   });
 });

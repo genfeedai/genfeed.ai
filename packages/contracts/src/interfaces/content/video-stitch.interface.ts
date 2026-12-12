@@ -56,4 +56,6 @@ export interface IVideoMergeSettings {
   transition?: VideoTransition;
   /** Seconds, VIDEO_STITCH_LIMITS transition bounds. */
   transitionDuration?: number;
+  /** Silent cuts with a deceleration and short endpoint hold. */
+  easeToHold?: boolean;
 }

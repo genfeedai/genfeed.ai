@@ -620,7 +620,6 @@
     "evaluatedPrefix": "Évaluée "
   },
   "organizationSwitcher": {
-    "allOrganizations": "Toutes les organisations",
     "switchFailed": "Impossible de changer d’organisation. Vous êtes toujours dans la précédente."
   },
   "agentModelLockNotice": {
@@ -1341,6 +1340,11 @@
     "dismiss": "Ignorer",
     "saved": "Enregistré dans vos règles de contenu : {rule}",
     "failed": "Impossible d’enregistrer la règle. Veuillez réessayer."
+  },
+  "reviewGate": {
+    "openFrame": "Ouvrir l’image {number} en taille réelle",
+    "fullSize": "Voir en taille réelle",
+    "description": "Suspendre le workflow pour vérification et approbation."
   },
   "selectionGroups": {
     "avatarProvider": "Fournisseur d’avatar",

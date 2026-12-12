@@ -510,6 +510,25 @@ describe('captureAnalyticsEvent', () => {
     });
   });
 
+  it('forwards the campaign and selected template without workspace or media identifiers', async () => {
+    const client = await loadClient();
+    client.initAnalytics();
+    await flushInit();
+    const properties = {
+      campaign: 'fashion-camera-loop',
+      source: 'vincentshipsit',
+      template: 'camera-motion-test',
+    } as const;
+    client.captureAnalyticsEvent(
+      ANALYTICS_EVENTS.WORKFLOW_TEMPLATE_OPENED,
+      properties,
+    );
+    expect(mocks.posthogCapture).toHaveBeenCalledWith(
+      'workflow_template_opened',
+      properties,
+    );
+  });
+
   it('forwards bounded workflow outcome properties', async () => {
     const client = await loadClient();
     client.initAnalytics();
@@ -1180,6 +1199,7 @@ describe('event taxonomy', () => {
         'ui_action_clicked',
         'workflow_run_completed',
         'workflow_run_started',
+        'workflow_template_opened',
       ]),
     );
   });

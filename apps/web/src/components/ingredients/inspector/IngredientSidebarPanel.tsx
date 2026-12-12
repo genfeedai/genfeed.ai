@@ -3,6 +3,7 @@
 import { useAssetSelection } from '@genfeedai/contexts/ui/asset-selection.context';
 import { ContextSidebarPanel } from '@genfeedai/contexts/ui/context-sidebar-context';
 import { createAdminIngredientRoute } from '@genfeedai/contracts/constants';
+import { writeSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -57,7 +58,10 @@ export default function IngredientSidebarPanel() {
 
   return (
     <ContextSidebarPanel
-      onClose={() => setSelectedAsset(null)}
+      onClose={() => {
+        setSelectedAsset(null);
+        writeSelectedIdParam(null);
+      }}
       selection={
         selectedIngredient
           ? {

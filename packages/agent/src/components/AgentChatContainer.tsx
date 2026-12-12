@@ -246,12 +246,9 @@ export function AgentChatContainer({
       onSend={handleSuggestionSend}
     />
   ) : null;
-  // The dock and registered overlays host the prompt bar in a shell slot even
-  // for an empty conversation; only the full page keeps it inline under the
-  // hero.
-  const isShellHostedComposer =
-    composerShell?.placement === 'dock' ||
-    composerShell?.placement === 'overlay';
+  // The dock hosts the prompt bar in a shell slot even for an empty
+  // conversation; only the full page keeps it inline under the hero.
+  const isShellHostedComposer = composerShell?.placement === 'dock';
   // When the docked composer is visible, status/errors live above the glass
   // bar (Claude/T3 pattern) — not as sticky timeline chrome.
   const isComposerDocked =

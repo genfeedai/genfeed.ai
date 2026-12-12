@@ -163,6 +163,27 @@ describe('InviteProfile', () => {
     ).toBe(true);
   });
 
+  it('offers no unlock button while the invitation has not been sent', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith('/view')) return new Response(null, { status: 204 });
+      const document = inviteDocument();
+      return new Response(
+        JSON.stringify({
+          data: {
+            ...document.data,
+            attributes: { ...document.data.attributes, isInviteSent: false },
+          },
+        }),
+        { status: 200 },
+      );
+    });
+
+    render(<InviteProfile handle="acme-invoices" token={TOKEN} />);
+
+    await screen.findByText(/Your invitation has not been sent yet/);
+    expect(screen.queryByText(UNLOCK)).not.toBeInTheDocument();
+  });
+
   it('keeps the unlock button and says so when the email could not be requested', async () => {
     fetchMock.mockImplementation(answerInvite(429));
 

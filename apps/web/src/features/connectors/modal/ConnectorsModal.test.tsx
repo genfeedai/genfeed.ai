@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,26 +41,46 @@ vi.mock('./use-connectors-modal', () => ({
 
 const scope = vi.hoisted(() => ({
   brandSlug: 'moonrise' as string,
+  canUseAllOrganizations: false,
   isAllOrganizations: false,
+  setAllOrganizations: vi.fn(),
 }));
 
 vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ brandSlug: scope.brandSlug }),
 }));
 
-vi.mock('@/components/shell/modal-organization-scope.context', () => ({
-  ModalOrganizationScopeProvider: ({ children }: { children: ReactNode }) => (
-    <>{children}</>
-  ),
-  MultiOrgScopeBanner: () => null,
-  useModalOrganizationScope: () => ({
-    isAllOrganizations: scope.isAllOrganizations,
-  }),
+vi.mock('@contexts/user/brand-context/brand-context', () => ({
+  useBrand: () => ({ selectedBrand: { label: 'Moonrise', logoUrl: null } }),
 }));
 
-vi.mock('@/components/shell/ModalScopeSwitchers', () => ({
-  default: () => <div data-testid="modal-scope-switchers" />,
-}));
+vi.mock(
+  '@genfeedai/contexts/user/organization-context/organization-context',
+  () => ({
+    useRoutedOrganization: () => ({
+      confirmedOrganizationId: 'org-1',
+      organizations: [{ id: 'org-1', label: 'Acme Studio', logoUrl: null }],
+      pendingOrganizationId: null,
+    }),
+  }),
+);
+
+vi.mock('@/components/shell/modal-organization-scope.context', () => {
+  const value = () => ({
+    canUseAllOrganizations: scope.canUseAllOrganizations,
+    isAllOrganizations: scope.isAllOrganizations,
+    organizations: [{ id: 'org-1' }, { id: 'org-2' }],
+    setAllOrganizations: scope.setAllOrganizations,
+  });
+  return {
+    ModalOrganizationScopeProvider: ({ children }: { children: ReactNode }) => (
+      <>{children}</>
+    ),
+    MultiOrgScopeBanner: () => null,
+    useModalOrganizationScope: value,
+    useOptionalModalOrganizationScope: value,
+  };
+});
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -133,7 +159,9 @@ describe('ConnectorsModal', () => {
     modal.selectedRow = false;
     modal.subPage = false;
     scope.brandSlug = 'moonrise';
+    scope.canUseAllOrganizations = false;
     scope.isAllOrganizations = false;
+    scope.setAllOrganizations.mockReset();
   });
 
   it('renders nothing while no section is open', () => {
@@ -181,7 +209,7 @@ describe('ConnectorsModal', () => {
     );
   });
 
-  it("puts a section's controls in its page, never in the modal header", () => {
+  it("puts a section's controls in the page, right of the title, never in the modal bar", () => {
     render(<ConnectorsModal />);
 
     expect(
@@ -191,11 +219,10 @@ describe('ConnectorsModal', () => {
       ),
     ).not.toBeInTheDocument();
     expect(
-      within(screen.getByTestId('connectors-modal-page')).getByTestId(
-        'connectors-modal-controls',
+      within(screen.getByTestId('connectors-modal-title-row')).getByTestId(
+        'connectors-modal-title',
       ),
-    ).toBeInTheDocument();
-
+    ).toHaveTextContent('Socials');
     expect(
       within(screen.getByTestId('page-header-controls')).getByRole('button', {
         name: 'Filters',
@@ -215,26 +242,28 @@ describe('ConnectorsModal', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows where the person is in the header breadcrumb', () => {
+  it('has a titled bar and names the scope in the menu, with no breadcrumb or switchers', () => {
     render(<ConnectorsModal />);
 
-    const header = within(screen.getByTestId('connectors-modal-header'));
-    expect(header.getByRole('navigation')).toHaveTextContent(
-      'ConnectorsSocials',
+    expect(screen.getByTestId('connectors-modal-header')).toHaveTextContent(
+      'Connectors',
     );
-    expect(header.getByText('Socials')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('modal-context')).toHaveTextContent(
+      'ConnectorsMoonrise',
+    );
+    expect(screen.queryByTestId('modal-scope-switchers')).toBeNull();
   });
 
-  it("names a section's own page in the breadcrumb and goes back from the section crumb", () => {
+  it("names a section's own page in the trail and goes back from the section crumb", () => {
     modal.subPage = true;
     render(<ConnectorsModal />);
 
-    const header = within(screen.getByTestId('connectors-modal-header'));
-    expect(header.getByText('Connect account')).toHaveAttribute(
+    const trail = within(screen.getByTestId('connectors-modal-trail'));
+    expect(trail.getByText('Connect account')).toHaveAttribute(
       'aria-current',
       'page',
     );
-    fireEvent.click(header.getByRole('button', { name: 'Socials' }));
+    fireEvent.click(trail.getByRole('button', { name: 'Socials' }));
     expect(modal.onBack).toHaveBeenCalled();
   });
 
@@ -245,14 +274,29 @@ describe('ConnectorsModal', () => {
     expect(modal.close).toHaveBeenCalled();
   });
 
-  it('puts the organization and brand dropdowns at the left of the controls row', () => {
+  it('filters the menu with the search field', () => {
     render(<ConnectorsModal />);
 
-    expect(
-      within(screen.getByTestId('connectors-modal-controls')).getByTestId(
-        'modal-scope-switchers',
-      ),
-    ).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search settings' }), {
+      target: { value: 'web' },
+    });
+
+    const menu = within(screen.getByTestId('connectors-modal-menu'));
+    expect(menu.getByRole('button', { name: 'Webhooks' })).toBeInTheDocument();
+    expect(menu.queryByRole('button', { name: 'Agents' })).toBeNull();
+  });
+
+  it('offers All organizations only to members of several organizations', () => {
+    render(<ConnectorsModal />);
+    expect(screen.queryByRole('switch')).toBeNull();
+
+    cleanup();
+    scope.canUseAllOrganizations = true;
+    render(<ConnectorsModal />);
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'All organizations (2)' }),
+    );
+    expect(scope.setAllOrganizations).toHaveBeenCalledWith(true);
   });
 
   it('hides Socials and API keys in All organizations mode and falls back to Providers', () => {

@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { ImageProcessService } from '@files/services/image-process/image-process.service';
-import type { ImageProcessRequest } from '@genfeedai/contracts/api-types/contracts';
+import {
+  gridCellCrops,
+  type ImageProcessRequest,
+} from '@genfeedai/contracts/api-types/contracts';
 import {
   BadRequestException,
   UnprocessableEntityException,
@@ -36,6 +39,36 @@ describe('ImageProcessService', () => {
       service.parse({ inputBase64: b64(sheet), outputs: [], ...request }),
     );
 
+  it('cuts the nine inset frames from a real sheet in reading order', async () => {
+    const pixels = Buffer.alloc(90 * 90 * 3);
+    for (let i = 0; i < 90 * 90; i++)
+      pixels[i * 3] = Math.floor(i / 2700) * 3 + Math.floor((i % 90) / 30);
+    const input = await sharp(pixels, {
+      raw: { width: 90, height: 90, channels: 3 },
+    })
+      .png()
+      .toBuffer();
+    const crops = gridCellCrops({ width: 90, height: 90 }, 3, 3, 2);
+    const result = await run({
+      inputBase64: b64(input),
+      outputs: crops.map((crop) => ({
+        steps: [{ op: 'rotate' }, crop],
+        encode: { format: 'png' },
+      })),
+    });
+    expect(result.outputs).toHaveLength(9);
+    for (const [index, frame] of result.outputs.entries()) {
+      expect(frame).toMatchObject({ width: 26, height: 26 });
+      const data = await sharp(Buffer.from(frame.dataBase64, 'base64'))
+        .extractChannel(0)
+        .raw()
+        .toBuffer();
+      expect(data.equals(Buffer.alloc(26 * 26, index))).toBe(true);
+    }
+    expect(() => gridCellCrops({ width: 90, height: 90 }, 4, 4, 0)).toThrow(
+      '90×90 into a 4×4',
+    );
+  });
   it('reads the format and size without making an output', async () => {
     const result = await run({});
 

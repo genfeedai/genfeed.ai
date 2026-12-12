@@ -175,6 +175,14 @@ describe('usePostDetailState', () => {
     return hook;
   }
 
+  it('blocks publishing until a concurrent post update finishes', async () => {
+    const { result } = await renderWithEngagementRate(0);
+    act(() => result.current.setIsUpdating(true));
+    expect(result.current.isPublishBlocked).toBe(true);
+    act(() => result.current.setIsUpdating(false));
+    expect(result.current.isPublishBlocked).toBe(false);
+  });
+
   it('displays the API engagement percentage with one decimal', async () => {
     const { result } = await renderWithEngagementRate(13.005632316300439);
 

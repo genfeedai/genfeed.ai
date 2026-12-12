@@ -10,6 +10,8 @@ import type {
   ExecutionResult,
 } from '@/features/workflows/services/workflow-api';
 
+const VIDEO_INGREDIENT_PATH_PATTERN = /\/videos\/[^/]+$/u;
+const IMAGE_INGREDIENT_PATH_PATTERN = /\/images\/[^/]+$/u;
 const AUDIO_EXTENSION_PATTERN = /\.(wav|mp3|m4a|aac|flac|ogg|opus)$/u;
 const AUDIO_INGREDIENT_PATH_PATTERN = /\/(musics|audios)\/[^/]+$/u;
 const VIDEO_EXTENSION_PATTERN = /\.(mp4|mov|webm|m4v)$/u;
@@ -82,11 +84,17 @@ function inferReviewMediaType(
   )
     return 'audio';
 
-  if (VIDEO_EXTENSION_PATTERN.test(normalized)) {
+  if (
+    VIDEO_EXTENSION_PATTERN.test(normalized) ||
+    VIDEO_INGREDIENT_PATH_PATTERN.test(normalized)
+  ) {
     return 'video';
   }
 
-  if (IMAGE_EXTENSION_PATTERN.test(normalized)) {
+  if (
+    IMAGE_EXTENSION_PATTERN.test(normalized) ||
+    IMAGE_INGREDIENT_PATH_PATTERN.test(normalized)
+  ) {
     return 'image';
   }
 
@@ -133,6 +141,9 @@ export function buildExecutionNodePatch(
       typeof output.approvedBy === 'string' ? output.approvedBy : undefined;
     patch.inputCaption = inputCaption;
     patch.inputMedia = inputMedia;
+    patch.inputMediaUrls = Array.isArray(output.inputMediaUrls)
+      ? output.inputMediaUrls.filter((url) => typeof url === 'string')
+      : [];
     patch.inputType = inferReviewMediaType(
       inputMedia,
       output.inputType ?? output.mediaType,

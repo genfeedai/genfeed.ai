@@ -110,6 +110,54 @@ test.describe('Output-first onboarding', () => {
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
   });
 
+  test('sits the rail under the top bar and sizes its icons like the app', async ({
+    onboardingPage: page,
+  }) => {
+    await setupOnboardingFirstDraftsMocks(page);
+    await page.reload();
+    const rail = page.getByTestId('onboarding-rail');
+    await expect(rail).toBeVisible();
+    // The app's top bar is 48px and the rail starts beneath it.
+    const railBox = await rail.boundingBox();
+    expect(railBox?.y).toBe(48);
+    // Rail icons are 32px with a 4px gap, the shell's one size and gap.
+    const first = await rail
+      .getByTestId(/^app-rail-item-/)
+      .first()
+      .boundingBox();
+    const second = await rail
+      .getByTestId(/^app-rail-item-/)
+      .nth(1)
+      .boundingBox();
+    expect(first?.width).toBe(32);
+    expect((second?.y ?? 0) - ((first?.y ?? 0) + 32)).toBe(4);
+  });
+
+  test('opens the account menu on the rail and offers Sign out', async ({
+    onboardingPage: page,
+  }) => {
+    await page
+      .getByTestId('onboarding-rail')
+      .getByRole('button', { name: 'Open account menu' })
+      .click();
+    await expect(
+      page.getByRole('menuitem', { name: 'Sign out' }),
+    ).toBeVisible();
+    await expect(page.getByText('Onboarding Error')).toHaveCount(0);
+  });
+
+  test('keeps the impersonation banner and its Exit on the onboarding pages', async ({
+    impersonatedOnboardingPage: page,
+  }) => {
+    const banner = page.getByTestId('impersonation-banner');
+    await expect(banner).toContainText('Viewing as');
+    const stopRequest = page.waitForRequest((request) =>
+      request.url().includes('/admin/stop-impersonating'),
+    );
+    await banner.getByRole('button', { name: 'Exit' }).click();
+    expect((await stopRequest).method()).toBe('POST');
+  });
+
   test('asks before skipping and can stay in onboarding', async ({
     personalEmailOnboardingPage: page,
   }) => {

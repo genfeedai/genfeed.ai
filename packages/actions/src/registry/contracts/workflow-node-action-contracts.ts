@@ -1,6 +1,7 @@
 import { videoQaReportSchema } from '@genfeedai/contracts/api-types/contracts/video-qa-report.contract';
 import type { ActionJsonSchema } from '../../interfaces/action-definition.interface';
 import type { ActionContractSchemas } from './action-contract.interface';
+import { IMAGE_GRID_SPLIT_CONTRACT } from './image-grid-split-action-contract';
 import {
   KNOWLEDGE_RECEIPT_SCHEMA,
   SEARCH_KNOWLEDGE_DATA_SCHEMA,
@@ -26,6 +27,7 @@ type InputField =
   | 'maxWordsPerGroup'
   | 'textCase'
   | 'identityReferences'
+  | 'easeToHold'
   | 'isEndCardEnabled'
   | 'sourceLanguage'
   | 'targetLanguage'
@@ -311,6 +313,7 @@ function inputFieldSchema(field: InputField): ActionJsonSchema {
     case 'trackingEnabled':
     case 'skipped':
     case 'auto':
+    case 'easeToHold':
     case 'isEndCardEnabled':
       return {
         ...BOOLEAN_SCHEMA,
@@ -743,6 +746,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         slidePrompts: arraySchema(STRING_SCHEMA),
       }),
     },
+    imageGridSplit: IMAGE_GRID_SPLIT_CONTRACT,
     imageGen: {
       inputSchema: inputSchema([
         'brandId',
@@ -754,6 +758,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         'prompt',
         'quality',
         'references',
+        'resolution',
         'seed',
         'strength',
         'style',
@@ -1492,6 +1497,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         'audioCodec',
         'brandId',
         'dispatchMode',
+        'easeToHold',
         'isEndCardEnabled',
         'model',
         'outputQuality',

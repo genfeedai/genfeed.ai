@@ -20,6 +20,7 @@ export default function CreatorProfileLayout({
   counts,
   handle,
   hasAnalytics,
+  isClaimable,
   reach,
 }: CreatorProfileLayoutProps): React.ReactElement {
   const hasBanner = Boolean(brand.bannerUrl);
@@ -52,6 +53,7 @@ export default function CreatorProfileLayout({
           handle={handle}
           profileUrl={`${EnvironmentService.apps.website}${creatorProfilePath(handle)}`}
           hasAnalytics={hasAnalytics}
+          isClaimable={isClaimable}
           reach={reach}
         />
         {active ? (

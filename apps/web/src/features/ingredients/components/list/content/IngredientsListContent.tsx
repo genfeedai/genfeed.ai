@@ -77,6 +77,7 @@ import FailedIngredientsRecovery from '@/features/ingredients/components/ingredi
 import IngredientSound from '@/features/ingredients/components/ingredients/sound/IngredientSound';
 import IngredientStatusCell from '@/features/ingredients/components/list/content/IngredientStatusCell';
 import IngredientVideoHoverPreview from '@/features/ingredients/components/list/content/IngredientVideoHoverPreview';
+import { useInspectedIngredientUrl } from '@/features/ingredients/hooks/use-inspected-ingredient-url/use-inspected-ingredient-url';
 import type { IngredientsListContentProps } from '@/features/ingredients/props/ingredients-list.props';
 import type { IngredientTimeGroupHeadingProps } from '@/props/content/ingredient.props';
 
@@ -596,12 +597,14 @@ export default function IngredientsListContent({
   );
 
   const revealInspector = useContextSidebar()?.reveal;
+  const inspectedUrl = useInspectedIngredientUrl();
   const inspectIngredient = useCallback(
     (ingredient: IIngredient) => {
+      inspectedUrl.remember(ingredient.id);
       setSelectedAsset(ingredient);
       revealInspector?.();
     },
-    [revealInspector, setSelectedAsset],
+    [inspectedUrl, revealInspector, setSelectedAsset],
   );
   // The name is edited in the inspector, so Rename opens it on the asset with
   // its title field ready to type in.
@@ -925,18 +928,17 @@ export default function IngredientsListContent({
 
   // Refresh the inspected record after edits without coupling the rail to
   // checkbox selection. Closing the rail leaves the bulk selection intact.
+  // Also reopens the asset the address names (`?selected=`) once it has loaded.
   // use-effect-audit: ignore mirrors edits into the shared selection store
   useEffect(() => {
-    if (!publishedIngredient) {
-      return;
-    }
-    const current = filteredIngredients.find(
-      (ingredient) => ingredient.id === publishedIngredient.id,
-    );
-    if (current && current !== publishedIngredient) {
-      setSelectedAsset(current);
-    }
-  }, [filteredIngredients, publishedIngredient, setSelectedAsset]);
+    const next = inspectedUrl.resolve(filteredIngredients, publishedIngredient);
+    if (next) setSelectedAsset(next);
+  }, [
+    filteredIngredients,
+    inspectedUrl,
+    publishedIngredient,
+    setSelectedAsset,
+  ]);
 
   // The sidebar preview asks for the lightbox by bumping a counter; a request
   // that predates this grid's mount is not ours to honor.

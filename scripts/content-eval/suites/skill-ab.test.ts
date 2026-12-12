@@ -90,6 +90,18 @@ describe('skill-ab messages', () => {
     );
     expect(generationMaxTokens(contestant())).toBeGreaterThan(1024);
   });
+
+  it('gives raw and brief text arms room for a long-form article', () => {
+    // The first live baseline cut articles and ad copy off at 1,024 tokens.
+    for (const guidanceArm of ['raw', 'brief'] as const) {
+      expect(
+        generationMaxTokens({ ...contestant(), guidanceArm }),
+      ).toBeGreaterThanOrEqual(4096);
+    }
+    expect(generationMaxTokens(contestant())).toBeGreaterThan(
+      generationMaxTokens({ ...contestant(), guidanceArm: 'raw' }),
+    );
+  });
 });
 
 describe('skill-ab suite (stub dispatcher)', () => {

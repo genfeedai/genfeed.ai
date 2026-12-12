@@ -1272,13 +1272,7 @@ function UniversalWorkspaceShellContent({
       // The full-page agent composer is an in-flow footer of the conversation
       // column. Portaling it into an absolute dock clips the bar when the
       // shell height settles on reload.
-      placement={
-        state === 'overlay'
-          ? 'overlay'
-          : isAgentRoute || isAgentOutputSurface
-            ? 'surface'
-            : 'dock'
-      }
+      placement={isAgentRoute || isAgentOutputSurface ? 'surface' : 'dock'}
       portalTarget={composerPortalTarget}
       references={activeResearchSurfaceAdapter?.references}
       scopeControls={
@@ -1425,9 +1419,7 @@ function UniversalWorkspaceShellContent({
               {isCompactViewport ? null : panelHeader}
               {isAgentDockHost && agentDock ? (
                 <AgentDock
-                  composerSlotRef={
-                    state === 'overlay' ? undefined : setComposerPortalTarget
-                  }
+                  composerSlotRef={setComposerPortalTarget}
                   dock={agentDock}
                   isCompact={isCompactViewport}
                   isTabActive={activePanelTab === 'agent'}
@@ -1520,7 +1512,6 @@ function UniversalWorkspaceShellContent({
         </Drawer>
 
         <WorkspaceOverlayHost
-          composerPortalRef={setComposerPortalTarget}
           content={
             overlay?.key === 'workflow-picker' ? (
               <WorkflowPickerOverlay

@@ -223,9 +223,41 @@ export class FFmpegMergeService {
   async mergeVideos(
     videoPaths: string[],
     outputPath: string,
-    options?: { muteVideoAudio?: boolean },
+    options?: { muteVideoAudio?: boolean; easeToHold?: boolean },
     onProgress?: (progress: FFmpegProgress) => void,
   ): Promise<void> {
+    if (options?.easeToHold) {
+      const { clips, width, height } =
+        await this.probeTransitionClips(videoPaths);
+      // Stretch the last half-second quadratically, then clone the endpoint
+      // for six frames. Re-clock each stream before concatenating silent cuts.
+      const filters = clips.map(({ duration }, index) => {
+        const start = Math.max(0, duration - 0.5).toFixed(6);
+        return `[${index}:v]scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,settb=AVTB,setpts='PTS-STARTPTS+pow(max(0,(PTS-STARTPTS)*TB-${start}),2)/TB',fps=30,tpad=stop_mode=clone:stop=6[v${index}]`;
+      });
+      filters.push(
+        clips.map((_, i) => `[v${i}]`).join('') +
+          `concat=n=${clips.length}:v=1:a=0[outv]`,
+      );
+      await this.core.executeFFmpeg(
+        [
+          '-y',
+          ...videoPaths.flatMap((p) => ['-i', p]),
+          '-filter_complex',
+          filters.join(';'),
+          '-map',
+          '[outv]',
+          '-an',
+          '-c:v',
+          'libx264',
+          '-movflags',
+          '+faststart',
+          outputPath,
+        ],
+        onProgress,
+      );
+      return;
+    }
     const listFile = path.join(
       this.core.getTempPath('merge'),
       'merge_list.txt',

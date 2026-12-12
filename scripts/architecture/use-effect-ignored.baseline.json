@@ -280,7 +280,7 @@
     "apps/web/src/features/posts/components/posts/tiktok-publishing/TikTokPublishingSettings.tsx": 1,
     "apps/web/src/features/posts/components/posts/youtube-publishing/YouTubePublishingSettings.tsx": 2,
     "apps/web/src/features/posts/detail/components/PostDetailNeedsYou.tsx": 1,
-    "apps/web/src/features/posts/detail/components/usePostDetailCard.ts": 2,
+    "apps/web/src/features/posts/detail/components/usePostDetailCard.ts": 1,
     "apps/web/src/features/posts/grid/account-grid.tsx": 2,
     "apps/web/src/features/posts/hooks/use-post-detail/use-post-detail-drafts.ts": 3,
     "apps/web/src/features/posts/hooks/use-post-detail/use-post-detail-thread.ts": 1,

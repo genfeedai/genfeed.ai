@@ -148,8 +148,7 @@ export interface UsePostDetailStateReturn {
     silent?: boolean,
   ) => Promise<IPost | null>;
   handleUpdateChild: (childId: string, updates: Partial<IPost>) => void;
-  updateDescriptionRefs: (refPostId: string, description: string) => void;
-  updateLabelRefs: (refPostId: string, label: string) => void;
+  invalidateCalendar: () => void;
 }
 
 export function usePostDetailState({
@@ -251,12 +250,6 @@ export function usePostDetailState({
   const [cachedCredential, setCachedCredential] = useState<
     ICredential | undefined
   >(undefined);
-
-  // Ref-based description/label tracking for auto-save
-  const lastSavedDescriptionsRef = useRef<Map<string, string>>(new Map());
-  const currentDescriptionsRef = useRef<Map<string, string>>(new Map());
-  const lastSavedLabelsRef = useRef<Map<string, string>>(new Map());
-  const currentLabelsRef = useRef<Map<string, string>>(new Map());
 
   // Computed values
   const sortedChildren = useMemo(() => post?.children || [], [post?.children]);
@@ -396,26 +389,15 @@ export function usePostDetailState({
     return stats.filter((item): item is AnalyticsStat => item !== null);
   }, [post]);
 
-  const updateDescriptionRefs = useCallback(
-    (refPostId: string, description: string) => {
-      currentDescriptionsRef.current.set(refPostId, description);
-      lastSavedDescriptionsRef.current.set(refPostId, description);
-    },
-    [],
+  const invalidateCalendar = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: ['content-calendar'] }),
+    [queryClient],
   );
-
-  const updateLabelRefs = useCallback((refPostId: string, label: string) => {
-    currentLabelsRef.current.set(refPostId, label);
-    lastSavedLabelsRef.current.set(refPostId, label);
-  }, []);
 
   // A refresh keeps the post on screen while it reads.
   const fetchPost = useCallback(async () => {
-    await Promise.all([
-      refetchPost(),
-      queryClient.invalidateQueries({ queryKey: ['content-calendar'] }),
-    ]);
-  }, [queryClient, refetchPost]);
+    await Promise.all([refetchPost(), invalidateCalendar()]);
+  }, [invalidateCalendar, refetchPost]);
 
   // Sync view mode based on publication status
   if (post && isPostPublished(post) && viewMode !== 'preview') {
@@ -452,20 +434,13 @@ export function usePostDetailState({
           );
         }
 
-        if (updates.description !== undefined && post.id) {
-          updateDescriptionRefs(post.id, updatedPost.description ?? '');
-        }
-        if (updates.label !== undefined && post.id) {
-          updateLabelRefs(post.id, updatedPost.label ?? '');
-        }
-
         setPost((prevPost) => ({
           ...updatedPost,
           children: updatedPost.children ?? prevPost?.children ?? [],
           credential: updatedPost.credential ?? prevPost?.credential,
         }));
 
-        await queryClient.invalidateQueries({ queryKey: ['content-calendar'] });
+        await invalidateCalendar();
         return updatedPost;
       } catch (updateError) {
         logger.error(`${url} failed`, updateError);
@@ -484,9 +459,7 @@ export function usePostDetailState({
       notificationsService,
       setIsUpdating,
       setPost,
-      updateDescriptionRefs,
-      updateLabelRefs,
-      queryClient,
+      invalidateCalendar,
     ],
   );
 
@@ -531,7 +504,8 @@ export function usePostDetailState({
     isExpandingToThread,
     isLastChildGrokTweet,
     isLoading,
-    isPublishBlocked: isPostDetailPublishBlocked(pendingOperations),
+    isPublishBlocked:
+      isUpdating || isPostDetailPublishBlocked(pendingOperations),
     isPublished,
     isSavingDescription,
     isSavingIngredients,
@@ -559,8 +533,7 @@ export function usePostDetailState({
     setViewMode,
     sortedChildren,
     updateActivePost,
-    updateDescriptionRefs,
-    updateLabelRefs,
+    invalidateCalendar,
     viewMode,
   };
 }

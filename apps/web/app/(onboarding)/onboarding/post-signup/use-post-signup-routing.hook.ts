@@ -52,6 +52,10 @@ import {
   captureAnalyticsEvent,
   captureBrandOsFunnelStage,
 } from '@/lib/analytics';
+import {
+  cameraDestination,
+  rememberCameraWorkflow,
+} from '@/lib/onboarding/camera-workflow';
 import { claimHandleAfterSignup } from '@/lib/onboarding/claim-handle.util';
 import { followCreatorAfterSignup } from '@/lib/onboarding/follow-creator.util';
 import {
@@ -228,6 +232,21 @@ export function usePostSignupRouting(): PostSignupRoutingState {
       const redirectToOnboarding = async () => {
         redirectTo(await resolveOnboardingHref());
       };
+
+      const query = new URLSearchParams(searchQuery);
+      const destination = cameraDestination(query);
+      if (destination && currentUser?.id) {
+        if (
+          currentUser.isOnboardingCompleted ||
+          ONBOARDING_STEPS.every((step) =>
+            currentUser.onboardingStepsCompleted?.includes(step),
+          )
+        ) {
+          redirectTo(destination);
+          return;
+        }
+        rememberCameraWorkflow(currentUser.id, query);
+      }
 
       const requestedBrandDomain = extractBrandDomain(
         requestedBrandDomainParam,

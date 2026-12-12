@@ -1115,6 +1115,22 @@ describe('proxy', () => {
       },
     );
 
+    it('preserves the workflow and campaign through the login continuation', async () => {
+      const { default: proxy } = await import('./proxy');
+      const path =
+        '/onboarding/post-signup?template=fashion-camera-loop&utm_source=vincentshipsit&utm_campaign=fashion-camera-loop';
+      const response = await proxy(
+        makeSignedOutRequest(
+          '/onboarding/post-signup',
+          path.slice(path.indexOf('?')),
+        ),
+      );
+      expect(
+        new URL(response.headers.get('location') ?? '').searchParams.get(
+          'callbackUrl',
+        ),
+      ).toBe(path);
+    });
     // The web onboarding layout renders nothing behind its auth gate, so a
     // signed-out visitor (an onboarding email CTA opened in a fresh browser)
     // must reach login instead of a permanent blank page.
@@ -1778,6 +1794,15 @@ describe('proxy', () => {
     expect(rootResponse.status).toBe(307);
     expect(rootResponse.headers.get('location')).toBe(
       'http://localhost:3000/acme/~/automation',
+    );
+
+    const templateResponse = await proxy(
+      makeSignedInRequest('/automation/workflows/templates', {
+        search: '?template=fashion-camera-loop&utm_source=shop',
+      }),
+    );
+    expect(templateResponse.headers.get('location')).toBe(
+      'http://localhost:3000/acme/moonrise-studio/automation/workflows/templates?template=fashion-camera-loop&utm_source=shop',
     );
 
     const workflowsResponse = await proxy(

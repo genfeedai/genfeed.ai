@@ -7,6 +7,7 @@ import {
   isCollectionFetchReady,
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
+import { useSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { TurboRunsService } from '@services/turbo/turbo-runs.service';
@@ -103,7 +104,7 @@ export function useReviewQueueContent(search = '') {
   const [activeItemId, setActiveItemId] = useState<string | null>(
     requestedItemId,
   );
-  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+  const [selectedPostId, setSelectedPostId] = useSelectedIdParam();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isActioning, setIsActioning] = useState(false);
 
@@ -607,6 +608,7 @@ export function useReviewQueueContent(search = '') {
       getTurboRunsService,
       refreshTurboRun,
       visibleItems,
+      setSelectedPostId,
     ],
   );
 

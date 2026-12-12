@@ -178,3 +178,43 @@ export const imageProcessResponseSchema = z.object({
 export type ImageProcessMetadata = z.infer<typeof imageProcessMetadataSchema>;
 export type ImageProcessOutput = z.infer<typeof imageProcessOutputSchema>;
 export type ImageProcessResponse = z.infer<typeof imageProcessResponseSchema>;
+
+/** Inset each cell after auto-orientation. Round boundaries independently so
+ * one pixel of encoder rounding never accumulates across a sheet. */
+export function gridCellCrops(
+  metadata: ImageProcessMetadata,
+  rows: number,
+  columns: number,
+  inset: number,
+): ImageProcessStep[] {
+  const rotated = (metadata.orientation ?? 1) >= 5;
+  const width = rotated ? metadata.height : metadata.width;
+  const height = rotated ? metadata.width : metadata.height;
+  if (
+    ![rows, columns].every((n) => Number.isInteger(n) && n >= 1 && n <= 10) ||
+    !Number.isInteger(inset) ||
+    inset < 0 ||
+    inset > 50
+  )
+    throw new Error('Use 1–10 rows and columns and a 0–50 pixel inset');
+  const fits = (length: number, count: number) =>
+    Math.abs(length - Math.round(length / count) * count) <= 1 &&
+    Math.floor(length / count) > 2 * inset;
+  if (!width || !height || !fits(width, columns) || !fits(height, rows))
+    throw new Error(
+      `Cannot split ${width}×${height} into a ${rows}×${columns} grid with ${inset}px inset`,
+    );
+  return Array.from({ length: rows * columns }, (_, index) => {
+    const col = index % columns,
+      row = Math.floor(index / columns);
+    const left = Math.round((col * width) / columns),
+      top = Math.round((row * height) / rows);
+    return {
+      op: 'extract',
+      left: left + inset,
+      top: top + inset,
+      width: Math.round(((col + 1) * width) / columns) - left - 2 * inset,
+      height: Math.round(((row + 1) * height) / rows) - top - 2 * inset,
+    };
+  });
+}

@@ -40,12 +40,9 @@ export interface UsePostDetailActionsOptions {
   autoSaveRefs: UsePostDetailDraftsReturn['autoSaveRefs'];
 
   // Draft accessors
-  descriptionDraft: string;
-  labelDraft: string;
+  flushDrafts: UsePostDetailDraftsReturn['flushDrafts'];
   scheduleDraft: string;
   isContentDirty: boolean;
-  isDescriptionDirty: boolean;
-  isLabelDirty: boolean;
   isScheduleDirty: boolean;
   setIsSavingDescription: React.Dispatch<React.SetStateAction<boolean>>;
   setIsSavingSchedule: React.Dispatch<React.SetStateAction<boolean>>;
@@ -135,12 +132,9 @@ export function usePostDetailActions({
   fetchPost,
   updateActivePost,
   autoSaveRefs,
-  descriptionDraft,
-  labelDraft,
+  flushDrafts,
   scheduleDraft,
   isContentDirty,
-  isDescriptionDirty,
-  isLabelDirty,
   isScheduleDirty,
   setIsSavingDescription,
   setIsSavingSchedule,
@@ -152,32 +146,17 @@ export function usePostDetailActions({
 
   // Content save handler
   const handleContentSave = useCallback(async () => {
-    if (!isContentDirty) {
-      return;
-    }
-
+    if (!isContentDirty) return;
     setIsSavingDescription(true);
     try {
-      const updates: { description?: string; label?: string } = {};
-
-      if (isDescriptionDirty) {
-        updates.description = descriptionDraft;
-      }
-      if (isLabelDirty) {
-        updates.label = labelDraft.trim();
-      }
-
-      await updateActivePost(updates, 'Post updated');
+      if (await flushDrafts()) notificationsService.success('Post updated');
     } finally {
       setIsSavingDescription(false);
     }
   }, [
+    flushDrafts,
     isContentDirty,
-    isDescriptionDirty,
-    isLabelDirty,
-    descriptionDraft,
-    labelDraft,
-    updateActivePost,
+    notificationsService,
     setIsSavingDescription,
   ]);
 
@@ -229,10 +208,11 @@ export function usePostDetailActions({
       return;
     }
 
+    if (!(await flushDrafts())) return;
     if (!scheduleDraft) {
       setIsSavingSchedule(true);
       try {
-        await updateActivePost(
+        const cleared = await updateActivePost(
           {
             scheduledDate: '',
             targetExecutionState: TargetExecutionState.DRAFT,
@@ -240,6 +220,10 @@ export function usePostDetailActions({
           'Schedule updated',
           true,
         );
+        if (!cleared) {
+          notificationsService.error('Failed to update schedule');
+          return;
+        }
         await fetchPost();
         notificationsService.success('Schedule date cleared');
       } catch (err) {
@@ -253,6 +237,7 @@ export function usePostDetailActions({
 
     await commitSchedule(scheduleDraft, 'Schedule date updated');
   }, [
+    flushDrafts,
     commitSchedule,
     fetchPost,
     isScheduleDirty,
@@ -270,6 +255,7 @@ export function usePostDetailActions({
 
     setIsSavingSchedule(true);
     try {
+      if (!(await flushDrafts())) return;
       // No client timestamp: the server stamps its own clock so skew or
       // latency can't reject the request or silently schedule it instead.
       const releases = await getReleaseGroupsService();
@@ -284,6 +270,7 @@ export function usePostDetailActions({
       setIsSavingSchedule(false);
     }
   }, [
+    flushDrafts,
     fetchPost,
     getReleaseGroupsService,
     notificationsService,
@@ -303,24 +290,7 @@ export function usePostDetailActions({
 
     setIsSavingSchedule(true);
     try {
-      if (isContentDirty) {
-        const updates: { description?: string; label?: string } = {};
-        if (isDescriptionDirty) {
-          updates.description = descriptionDraft;
-        }
-        if (isLabelDirty) {
-          updates.label = labelDraft.trim();
-        }
-        // `null` means another save is still running: approving now would bind
-        // the approval to the text before this edit.
-        const saved = await updateActivePost(updates, undefined, true);
-        if (!saved) {
-          notificationsService.error(
-            'Your changes are still saving. Approve again once they are saved.',
-          );
-          return;
-        }
-      }
+      if (!(await flushDrafts())) return;
       const releases = await getReleaseGroupsService();
       const groupId = await resolveReleaseGroupId();
       const postId = requirePostId(post);
@@ -344,18 +314,13 @@ export function usePostDetailActions({
       setIsSavingSchedule(false);
     }
   }, [
-    descriptionDraft,
+    flushDrafts,
     fetchPost,
     getReleaseGroupsService,
-    isContentDirty,
-    isDescriptionDirty,
-    isLabelDirty,
-    labelDraft,
     notificationsService,
     post,
     resolveReleaseGroupId,
     setIsSavingSchedule,
-    updateActivePost,
   ]);
 
   // A failed target can't be re-scheduled through the release (409 "cannot be
@@ -368,6 +333,7 @@ export function usePostDetailActions({
 
     setIsSavingSchedule(true);
     try {
+      if (!(await flushDrafts())) return;
       const service = await getPostsService();
       await service.retry(requirePostId(post));
       await fetchPost();
@@ -379,6 +345,7 @@ export function usePostDetailActions({
       setIsSavingSchedule(false);
     }
   }, [
+    flushDrafts,
     fetchPost,
     getPostsService,
     notificationsService,
@@ -393,6 +360,7 @@ export function usePostDetailActions({
 
     setIsSavingSchedule(true);
     try {
+      if (!(await flushDrafts())) return;
       const releases = await getReleaseGroupsService();
       const groupId = await resolveReleaseGroupId();
       await releases.publishTargetViaTikTokApp(groupId, requirePostId(post));
@@ -405,6 +373,7 @@ export function usePostDetailActions({
       setIsSavingSchedule(false);
     }
   }, [
+    flushDrafts,
     fetchPost,
     getReleaseGroupsService,
     notificationsService,

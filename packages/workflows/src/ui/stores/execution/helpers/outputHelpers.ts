@@ -86,7 +86,7 @@ export function getOutputUpdate(
   const outputValue = extractOutputValue(output);
 
   // Image output nodes - handle multiple images
-  if (['imageGen'].includes(nodeType)) {
+  if (['imageGen', 'imageGridSplit'].includes(nodeType)) {
     const allImages = extractAllOutputValues(output);
     return {
       outputImage: allImages[0] ?? null,

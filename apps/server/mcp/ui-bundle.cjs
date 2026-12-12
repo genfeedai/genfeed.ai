@@ -12,6 +12,7 @@ const paths = {
   '@preview-messages/ui': ['apps/web/messages/en/ui.json'],
   '@mcp/*': ['apps/server/mcp/src/*'],
   '@ui/*': ['packages/ui/src/*', 'packages/ui/src/components/*'],
+  '@helpers/*': ['packages/helpers/src/*'],
   '@genfeedai/services/*': ['packages/services/*'],
   '@genfeedai/props/*': ['packages/props/*'],
   '@genfeedai/utils/*': ['packages/utils/*'],

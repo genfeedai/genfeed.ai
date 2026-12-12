@@ -13,6 +13,7 @@ import type {
   PreviewBridge,
   SummaryCardProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
+import { BriefComposer } from '@mcp/ui/card-composer';
 import {
   FactValue,
   FollowUpFeedback,
@@ -268,6 +269,14 @@ export function SummaryCard({
         {item.description && (
           <Description content={item.description} bridge={bridge} />
         )}
+        {item.composer && !resolvedDecision ? (
+          <BriefComposer
+            composer={item.composer}
+            followUpState={followUpState}
+            isActionPending={isActionPending}
+            onAction={onAction}
+          />
+        ) : null}
         {issues.length ? (
           <ul className="flex flex-col gap-1.5">
             {issues.map((issue) => (

@@ -36,6 +36,8 @@ import {
   localDayKey,
   parseDay,
 } from '@mcp/ui/card-calendar';
+import { CalendarSlot } from '@mcp/ui/card-calendar-slot';
+import { readComposer } from '@mcp/ui/card-composer-data';
 import {
   FollowUpButtons,
   OrganizationSwitcher,
@@ -65,7 +67,6 @@ import {
 } from '@mcp/ui/use-card-media';
 import uiMessages from '@preview-messages/ui';
 import Card from '@ui/card/Card';
-import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
@@ -179,6 +180,7 @@ function card(value: unknown): McpCard | undefined {
     mediaUrl: safeUrl(row.mediaUrl),
     avatarUrl: safeUrl(row.avatarUrl),
     account: readAccount(row.account, text(row.platform)),
+    composer: readComposer(row.composer),
     issues: Array.isArray(row.issues)
       ? row.issues.slice(0, 12).flatMap((value) => {
           const item = record(value);
@@ -1450,31 +1452,9 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                       {day.posts.map((post) => (
                         <li
                           key={post.id || `${post.date}-${post.description}`}
-                          className="slot flex flex-col gap-1 py-2 first:pt-0 last:pb-0"
+                          className="slot py-1 first:pt-0 last:pb-0"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            {post.platform ? (
-                              <ConnectedAccountAvatar
-                                account={{
-                                  ...(post.account ?? post.author),
-                                  avatarUrl: trustedAvatarUrl(
-                                    (post.account ?? post.author)?.avatarUrl,
-                                    bridge.origins,
-                                  ),
-                                  platform: post.platform,
-                                }}
-                                size="xs"
-                              />
-                            ) : (
-                              <span />
-                            )}
-                            <Text size="xs" color="muted">
-                              {formatDate(post.date, { timeStyle: 'short' })}
-                            </Text>
-                          </div>
-                          <Text as="p" size="sm" className="line-clamp-3">
-                            {post.description || post.title}
-                          </Text>
+                          <CalendarSlot origins={bridge.origins} post={post} />
                         </li>
                       ))}
                     </ul>

@@ -5,6 +5,7 @@ import {
 } from '@genfeedai/contracts/interfaces';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ClientService } from '@mcp/services/client.service';
+import { withBriefModels } from '@mcp/services/mcp-brief-models.util';
 import type { McpAppResult } from '@mcp/shared/interfaces/mcp-app.interface';
 import { takeCardActions } from '@mcp/ui/card-action-views';
 import { buildCardView, withCardResult } from '@mcp/ui/card-data';
@@ -54,7 +55,10 @@ export async function finalizeMcpToolResult<T extends McpAppResult>(
   name: string,
   result: T,
   isAgentExecutor: boolean,
-  client: Pick<ClientService, 'evaluateMcpToolResult' | 'getJobStatus'>,
+  client: Pick<
+    ClientService,
+    'evaluateMcpToolResult' | 'executeAgentTool' | 'getJobStatus'
+  >,
   logger: Pick<LoggerService, 'warn'>,
   input: Record<string, unknown> = {},
 ) {
@@ -136,5 +140,8 @@ export async function finalizeMcpToolResult<T extends McpAppResult>(
       };
     }
   }
-  return withCardResult(name, bare, actions, input);
+  const carded = withCardResult(name, bare, actions, input);
+  return name === 'propose_brief' && !bare.isError
+    ? withBriefModels(carded, client, logger)
+    : carded;
 }

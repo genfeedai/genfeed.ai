@@ -30,6 +30,13 @@ vi.mock('@web-components/PageLayout', () => ({
 }));
 
 describe('UseCasesHubContent headings', () => {
+  it('links the camera loop even without published preset examples', () => {
+    render(<UseCasesHubContent />);
+    expect(
+      screen.getByRole('link', { name: /Fashion Camera Loop/ }),
+    ).toHaveAttribute('href', '/workflows/fashion-camera-loop');
+  });
+
   it('keeps the PageLayout title as the only H1', () => {
     render(<UseCasesHubContent />);
 

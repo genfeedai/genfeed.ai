@@ -62,6 +62,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const staticRoutes: MetadataRoute.Sitemap = [
     {
+      changeFrequency: 'monthly',
+      priority: 0.7,
+      url: 'https://genfeed.ai/workflows/fashion-camera-loop',
+    },
+    {
       changeFrequency: 'weekly',
       priority: 0.7,
       url: 'https://genfeed.ai/changelog',

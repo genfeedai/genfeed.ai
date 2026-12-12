@@ -104,7 +104,9 @@ const CHANNEL_CONFIG: Record<
   },
 };
 
+const REVIEW_IMAGE_URL = /^https?:\/\//iu;
 function ReviewGateNodeComponent(props: NodeProps): React.JSX.Element {
+  const review = useTranslations('ui.reviewGate');
   const selectionLabels = useTranslations('ui.selectionGroups');
   const { id } = props;
   const data = coerceNodeData<ReviewGateNodeData>(
@@ -229,6 +231,13 @@ function ReviewGateNodeComponent(props: NodeProps): React.JSX.Element {
   const isRejected = data.approvalStatus === ReviewGateStatus.REJECTED;
   const isErrorShownAsRejectionReason =
     isRejected && data.error === data.rejectionReason;
+  const images =
+    data.inputType === 'image' && data.inputMedia
+      ? (Array.isArray(data.inputMediaUrls) && data.inputMediaUrls.length
+          ? data.inputMediaUrls
+          : [data.inputMedia]
+        ).filter((url) => typeof url === 'string' && REVIEW_IMAGE_URL.test(url))
+      : [];
   const hasReviewInput = Boolean(data.inputMedia || data.inputCaption);
   const showApprovalButtons =
     isPending && hasReviewInput && Boolean(data.approvalId);
@@ -242,16 +251,42 @@ function ReviewGateNodeComponent(props: NodeProps): React.JSX.Element {
       />
 
       <NodeDescription>
-        Pause workflow for human review and approval before proceeding.
+        {data.label && data.label !== 'Review Gate'
+          ? data.label
+          : review('description')}
       </NodeDescription>
 
-      {data.inputMedia && (
-        <MediaPreview
-          src={data.inputMedia}
-          type={data.inputType}
-          controls={data.inputType === 'video' || data.inputType === 'audio'}
-          autoPlay={false}
-        />
+      {images.length > 0 ? (
+        <div
+          className={
+            images.length > 1
+              ? 'nodrag nowheel grid max-h-96 grid-cols-3 gap-1 overflow-y-auto'
+              : 'nodrag'
+          }
+        >
+          {images.map((url, index) => (
+            <a
+              key={url}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={review('openFrame', { number: index + 1 })}
+              className="block text-center text-xs underline"
+            >
+              <MediaPreview src={url} type="image" />
+              {images.length > 1 ? index + 1 : review('fullSize')}
+            </a>
+          ))}
+        </div>
+      ) : (
+        data.inputMedia && (
+          <MediaPreview
+            src={data.inputMedia}
+            type={data.inputType}
+            controls={data.inputType === 'video' || data.inputType === 'audio'}
+            autoPlay={false}
+          />
+        )
       )}
 
       {data.inputCaption && (

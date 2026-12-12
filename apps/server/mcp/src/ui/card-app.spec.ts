@@ -136,11 +136,17 @@ describe('brief action feedback', () => {
       ...document.querySelectorAll<HTMLButtonElement>('.content-card button'),
     ];
   }
+  /** The bar's arrow: the one control that sends the request. */
+  function send() {
+    return document.querySelector<HTMLButtonElement>(
+      '.content-card button[aria-label="Generate one"]',
+    );
+  }
 
   it('locks all choices immediately and after acceptance, including repeated result delivery', async () => {
     showBrief();
-    buttons()[0]?.click();
-    buttons()[0]?.click();
+    send()?.click();
+    send()?.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(buttons().every((button) => button.disabled)).toBe(true);
     expect(document.body.textContent).toContain('Sending');
@@ -149,7 +155,7 @@ describe('brief action feedback', () => {
     expect(document.body.textContent).toContain('Accepted');
     expect(buttons().every((button) => button.disabled)).toBe(true);
     showBrief();
-    buttons()[0]?.click();
+    send()?.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(buttons().every((button) => button.disabled)).toBe(true);
     expect(hostCalls('ui/message')).toHaveLength(1);
@@ -161,7 +167,7 @@ describe('brief action feedback', () => {
     'offers an explicit retry only after a genuine %s refusal',
     async (failure) => {
       showBrief();
-      buttons()[0]?.click();
+      send()?.click();
       await vi.advanceTimersByTimeAsync(0);
       reply(
         hostCalls('ui/message')[0]?.id,
@@ -174,12 +180,13 @@ describe('brief action feedback', () => {
       expect(document.querySelector('[role="alert"]')?.textContent).toContain(
         'Request was not accepted',
       );
-      expect(buttons()[0]?.textContent).toContain('Retry');
-      buttons()[0]?.click();
+      expect(send()?.disabled).toBe(false);
+      send()?.click();
       await vi.advanceTimersByTimeAsync(0);
       expect(hostCalls('ui/message')).toHaveLength(2);
       reply(hostCalls('ui/message')[1]?.id, {});
       await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(50);
       expect(document.body.textContent).toContain('Accepted');
       expect(document.querySelector('[role="alert"]')).toBeNull();
     },
@@ -187,12 +194,12 @@ describe('brief action feedback', () => {
 
   it('keeps an unacknowledged request locked instead of offering a duplicate render', async () => {
     showBrief();
-    buttons()[0]?.click();
+    send()?.click();
     await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(10001);
     expect(document.body.textContent).toContain('Check the conversation');
     expect(buttons().every((button) => button.disabled)).toBe(true);
-    buttons()[0]?.click();
+    send()?.click();
     expect(hostCalls('ui/message')).toHaveLength(1);
   });
 
@@ -207,7 +214,7 @@ describe('brief action feedback', () => {
       },
     });
     showBrief();
-    buttons()[0]?.click();
+    send()?.click();
     await vi.advanceTimersByTimeAsync(0);
     reply(hostCalls('ui/message')[0]?.id, {});
     await vi.advanceTimersByTimeAsync(0);
@@ -221,6 +228,121 @@ describe('brief action feedback', () => {
     expect(document.body.textContent).toContain('Accepted');
     expect(buttons().every((button) => button.disabled)).toBe(true);
     expect(widgetState).toMatchObject({ unrelated: 'keep' });
+  });
+});
+
+describe('brief as a prompt bar', () => {
+  function showBar(models: { label: string; value: string }[] = []) {
+    const view = buildCardView('propose_brief', {}, [
+      {
+        aspect: '9:16',
+        brandRules: [],
+        briefId: 'brief_ab12',
+        format: 'video',
+        hook: 'Stop scrolling',
+        id: 'brief-brief_ab12',
+        kitRevision: 7,
+        lengthSeconds: 9,
+        scenes: [{ description: 'A walk', id: 's1', title: 'Open' }],
+        title: 'Brief',
+        type: 'brief_card',
+        versionCount: 3,
+      },
+    ]);
+    const first = view?.cards[0];
+    message('ui/notifications/tool-result', {
+      structuredContent: {
+        genfeedCards: {
+          ...view,
+          cards: first
+            ? [{ ...first, composer: { ...first.composer, models } }]
+            : [],
+        },
+      },
+    });
+  }
+  const arrow = () =>
+    document.querySelector<HTMLButtonElement>(
+      '.content-card button[aria-label^="Generate"]',
+    );
+  const chip = (name: string) =>
+    document.querySelector<HTMLElement>(
+      `[role="combobox"][aria-label="${name}"]`,
+    );
+
+  it('shows the prepared prompt and the chips the web prompt bar has', () => {
+    showBar([{ label: 'Kling 3.0 Pro', value: 'kling-3-pro' }]);
+    expect(document.body.textContent).toContain('Hook: Stop scrolling');
+    expect(document.body.textContent).toContain('Open A walk');
+    for (const name of ['Model', 'Aspect ratio', 'Length', 'Versions']) {
+      expect(chip(name)).not.toBeNull();
+    }
+    expect(arrow()?.getAttribute('aria-label')).toBe('Generate versions (3)');
+  });
+
+  it('leaves the model chip off when no model list came with the brief', () => {
+    showBar();
+    expect(chip('Model')).toBeNull();
+    expect(chip('Versions')).not.toBeNull();
+  });
+
+  /** Opens a chip and picks an option, the way a pointer does. */
+  async function pick(name: string, option: string) {
+    const trigger = chip(name);
+    if (!trigger) throw new Error(`No ${name} chip`);
+    trigger.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        button: 0,
+        pointerType: 'mouse',
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(50);
+    const item = [
+      ...document.querySelectorAll<HTMLElement>('[role="option"]'),
+    ].find((node) => node.textContent === option);
+    if (!item) throw new Error(`No ${option} option`);
+    item.dispatchEvent(
+      new PointerEvent('pointerup', {
+        bubbles: true,
+        button: 0,
+        pointerType: 'mouse',
+      }),
+    );
+    item.click();
+    await vi.advanceTimersByTimeAsync(50);
+  }
+
+  it('stages a change without sending, then sends it with the arrow', async () => {
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.releasePointerCapture = () => undefined;
+    Element.prototype.scrollIntoView = () => undefined;
+    showBar([{ label: 'Kling 3.0 Pro', value: 'kling-3-pro' }]);
+    await pick('Model', 'Kling 3.0 Pro');
+    await pick('Versions', '1 version');
+    expect(hostCalls('ui/message')).toHaveLength(0);
+    expect(arrow()?.getAttribute('aria-label')).toBe('Generate one');
+    arrow()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    const prompt = JSON.stringify(hostCalls('ui/message')[0]?.params);
+    expect(prompt).toContain('Generate one version of brief brief_ab12');
+    expect(prompt).toContain('use model kling-3-pro for every version');
+  });
+
+  it('sends the request only when the arrow is pressed, and only once', async () => {
+    showBar();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hostCalls('ui/message')).toHaveLength(0);
+    arrow()?.click();
+    arrow()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    const sent = hostCalls('ui/message');
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(sent[0]?.params)).toContain(
+      'Generate 3 versions of brief brief_ab12 exactly as shown.',
+    );
+    expect(JSON.stringify(sent[0]?.params)).not.toContain('The only changes');
+    expect(arrow()?.disabled).toBe(true);
   });
 });
 
@@ -734,7 +856,7 @@ it('renders the content calendar with gap days and draft counts', () => {
   );
   const days = document.querySelectorAll('section.day');
   expect(days).toHaveLength(2);
-  expect(days[0]?.querySelector('.slot p')?.textContent).toBe('Launch');
+  expect(days[0]?.querySelector('.slot')?.textContent).not.toContain('Launch');
   expect(days[0]?.querySelector('b')).toBeNull();
   expect(days[1]?.textContent).toContain('Nothing scheduled');
   expect(days[1]?.textContent).toContain('Nothing scheduled');
@@ -988,12 +1110,56 @@ it('files calendar posts under the viewer-local day of their time', () => {
     month: 'short',
   });
   const column = Array.from(document.querySelectorAll('section.day')).find(
-    (day) => day.textContent?.includes('Late post'),
+    (day) => day.querySelector('.slot'),
   );
   expect(column?.querySelector('h2')?.textContent).toContain(label);
   expect(column?.querySelector('.slot')?.textContent).toContain(
     local.toLocaleString(undefined, { timeStyle: 'short' }),
   );
+});
+
+describe('calendar slots', () => {
+  const scheduled = (description: string) =>
+    result('get_posts', {
+      days: 1,
+      draftsCount: 0,
+      gapDays: [],
+      scheduled: [
+        {
+          description,
+          id: 'p1',
+          platform: 'x',
+          scheduledDate: '2026-10-04T14:30:00.000Z',
+        },
+      ],
+    });
+  const slot = () => document.querySelector<HTMLButtonElement>('.slot button');
+
+  it('shows a scheduled post as a compact block, not its text', () => {
+    const text = 'A long post. '.repeat(30).trim();
+    scheduled(text);
+    expect(slot()).not.toBeNull();
+    expect(document.querySelector('.slot')?.textContent).not.toContain(
+      'A long',
+    );
+    expect(document.querySelector('.slot')?.textContent).toContain(
+      new Date('2026-10-04T14:30:00.000Z').toLocaleString(undefined, {
+        timeStyle: 'short',
+      }),
+    );
+    expect(slot()?.getAttribute('aria-label')).toContain('A long post.');
+  });
+
+  it('shows the whole post when the block is hovered or focused', async () => {
+    const text = 'First line.\nSecond line, in full.';
+    scheduled(text);
+    expect(document.body.textContent).not.toContain('Second line');
+    slot()?.focus();
+    await vi.advanceTimersByTimeAsync(300);
+    const card = document.querySelector('[data-radix-popper-content-wrapper]');
+    expect(card?.textContent).toContain('First line.');
+    expect(card?.textContent).toContain('Second line, in full.');
+  });
 });
 
 it('lays out every post attachment and plays media that carries a URL', () => {

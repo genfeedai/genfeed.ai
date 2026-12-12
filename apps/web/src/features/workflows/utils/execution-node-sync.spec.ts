@@ -12,6 +12,35 @@ import {
 } from './execution-node-sync';
 
 describe('execution-node-sync', () => {
+  it('retains the ordered review set and clears it on a later single input', () => {
+    const urls = [
+      'https://cdn.example.com/1.png',
+      'https://cdn.example.com/2.png',
+    ];
+    const review = (inputMediaUrls?: string[]) =>
+      buildExecutionNodePatch({
+        nodeId: 'gate',
+        nodeType: 'reviewGate',
+        output: { inputMedia: urls[0], inputMediaUrls },
+        status: WorkflowExecutionStatus.RUNNING,
+      })?.patch;
+    expect(review(urls)).toMatchObject({ inputMediaUrls: urls });
+    expect(review()).toMatchObject({ inputMediaUrls: [] });
+  });
+
+  it.each([
+    ['images', 'image'],
+    ['videos', 'video'],
+  ])('previews extensionless %s from the library', (folder, type) => {
+    const patch = buildExecutionNodePatch({
+      nodeId: 'gate',
+      nodeType: 'reviewGate',
+      output: { inputMedia: `https://cdn.example.com/${folder}/id?token=abc` },
+      status: WorkflowExecutionStatus.RUNNING,
+    });
+    expect(patch?.patch.inputType).toBe(type);
+  });
+
   it('hydrates pending review gate execution output into node data', () => {
     const patch = buildExecutionNodePatch({
       nodeId: 'review-1',

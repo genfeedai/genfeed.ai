@@ -22,6 +22,7 @@ export interface VideoStitchResult {
 
 export interface VideoStitchProcessorParams {
   brandId?: string;
+  easeToHold?: boolean;
   executionId?: string;
   /** `false` keeps the brand end card off this output; unset leaves it to the brand. */
   isEndCardEnabled?: boolean;
@@ -286,7 +287,10 @@ export class VideoStitchExecutor extends BaseExecutor {
     );
     const transition = VIDEO_STITCH_TRANSITION_MAP[transitionType];
 
+    if (node.config.easeToHold && transition !== VideoTransition.NONE)
+      throw new Error('Ease to hold requires cuts');
     const result = await this.processor({
+      ...(node.config.easeToHold === true ? { easeToHold: true } : {}),
       brandId,
       executionId: context.executionId,
       ...(isEndCardEnabled === false ? { isEndCardEnabled } : {}),

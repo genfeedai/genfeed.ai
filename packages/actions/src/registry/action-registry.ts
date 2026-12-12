@@ -306,6 +306,13 @@ const WORKFLOW_ACTIONS = [
     'ai',
     'Image',
   ],
+  [
+    'imageGridSplit',
+    'Grid Split',
+    'Save the cells of a contact sheet as Library images in reading order.',
+    'processing',
+    'Grid3X3',
+  ],
   ['input-template', 'Template', 'Saved prompt.', 'input', 'FileText'],
   [
     'iterativeSeoRefine',
@@ -786,22 +793,7 @@ const SYSTEM_MAINTENANCE_ACTIONS = [
   [
     'streak.record.evaluate',
     'Evaluate Streak Record',
-    'Evaluates one streak record for reminders, freezes, or breaks.',
-  ],
-  [
-    'streak.record.notify-at-risk',
-    'Notify At-risk Streak',
-    'Sends one at-risk streak notification.',
-  ],
-  [
-    'streak.record.notify-broken',
-    'Notify Broken Streak',
-    'Sends one broken-streak notification.',
-  ],
-  [
-    'streak.record.notify-freeze',
-    'Notify Streak Freeze',
-    'Sends one streak-freeze notification.',
+    'Evaluates one streak record for freeze or break eligibility.',
   ],
   [
     'streak.sweep.discover-organizations',

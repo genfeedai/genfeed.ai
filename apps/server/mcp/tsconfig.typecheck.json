@@ -68,6 +68,8 @@
     "**/*.test.ts",
     "**/*.e2e-spec.ts",
     "src/ui/preview-client.tsx",
+    "src/ui/card-calendar-slot.tsx",
+    "src/ui/card-composer.tsx",
     "src/ui/card-parts.tsx",
     "src/ui/card-summary.tsx",
     "src/ui/card-versions.tsx",

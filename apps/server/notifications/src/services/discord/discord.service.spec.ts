@@ -610,6 +610,12 @@ describe('DiscordService', () => {
     });
   });
 
+  it('exposes an operator alert sender without a direct streak sender', async () => {
+    const { service } = await createService();
+    expect(service.sendAlertNotification).toBeTypeOf('function');
+    expect(service).not.toHaveProperty('sendStreakNotification');
+  });
+
   describe('sendAlertNotification', () => {
     it('posts an operator alert card to the alerts channel, not the posts channel', async () => {
       mockDiscordBotService.getAlertsWebhook.mockResolvedValue(
@@ -639,75 +645,6 @@ describe('DiscordService', () => {
         service.sendAlertNotification({ description: 'd', title: 't' }),
       ).resolves.toBe(false);
       expect(mockSend).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('sendStreakNotification', () => {
-    beforeEach(() => {
-      mockDiscordBotService.getAlertsWebhook.mockResolvedValue(
-        mockWebhookClient,
-      );
-    });
-
-    it('skips the card when no alerts channel is set, without falling back to posts', async () => {
-      mockDiscordBotService.getAlertsWebhook.mockResolvedValue(null);
-      const { service } = await createService();
-
-      await expect(
-        service.sendStreakNotification({
-          description: 'desc',
-          title: 'Streak',
-        }),
-      ).resolves.toBe(false);
-
-      expect(mockSend).not.toHaveBeenCalled();
-      expect(mockDiscordBotService.getPostsWebhook).not.toHaveBeenCalled();
-    });
-
-    it('posts to the alerts channel and names the organization and user', async () => {
-      const { service } = await createService();
-
-      await service.sendStreakNotification({
-        description: 'A 1-day streak was broken.',
-        organizationId: 'org-1',
-        organizationLabel: 'Acme',
-        title: 'Genfeed streak',
-        userId: 'user-1',
-        userLabel: 'Dana',
-      });
-
-      const embed = lastSendPayload().embeds?.[0] as {
-        color: number;
-        description: string;
-        fields: { name: string; value: string }[];
-        title: string;
-      };
-      expect(embed.color).toBe(0xf97316);
-      expect(embed.title).toBe('Genfeed streak');
-      expect(embed.description).toBe('A 1-day streak was broken.');
-      expect(embed.fields).toEqual([
-        expect.objectContaining({ name: 'Organization', value: 'Acme' }),
-        expect.objectContaining({ name: 'User', value: 'Dana' }),
-      ]);
-      expect(mockDiscordBotService.getPostsWebhook).not.toHaveBeenCalled();
-    });
-
-    it('respects an explicit color and rethrows send failures', async () => {
-      mockSend.mockRejectedValue(new Error('send failed'));
-      const { service } = await createService();
-
-      await expect(
-        service.sendStreakNotification({
-          color: 0x123456,
-          description: 'desc',
-          title: 'Streak',
-        }),
-      ).rejects.toThrow();
-
-      expect(mockLoggerService.error).toHaveBeenCalledWith(
-        expect.stringContaining('failed'),
-        expect.any(Error),
-      );
     });
   });
 

@@ -1,8 +1,7 @@
 # AGENTS.md — Genfeed.ai
 
 Open-source AI OS for content creation (AGPL-3.0). Bun + Turborepo monorepo: apps in `apps/*`,
-shared code in `packages/*`. The code is the source of truth; checks and their failure messages
-are the rules.
+shared code in `packages/*`.
 
 ## Commands
 
@@ -19,7 +18,8 @@ are the rules.
 - Never loosen tenant scoping, authorization or a CI gate to make a change pass.
 - Fix the root cause. No backward-compatibility wrappers, no new env vars. Delete dead code.
 - A bug fix comes with a test that fails before the fix and asserts behaviour, not call counts.
-- Work ships as a draft PR to `master`; say what you verified and what you did not.
+- Open ready PRs to `master` with squash auto-merge. Draft only on request.
+  Report verification and gaps. Fix failed checks and monitor through merge.
 
 ## Claude model routing
 

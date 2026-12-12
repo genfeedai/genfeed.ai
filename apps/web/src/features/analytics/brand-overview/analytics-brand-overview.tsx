@@ -5,6 +5,7 @@ import { PageScope, PostStatus } from '@genfeedai/contracts';
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import type { IAnalytics } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import { useSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import type { Post } from '@models/content/post.model';
 import { logger } from '@services/core/logger.service';
 import { normalizeOperationError } from '@services/core/operation-error';
@@ -15,7 +16,6 @@ import { useMemo, useState } from 'react';
 import type { PlatformComparisonData } from '@/features/analytics/props/analytics.props';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
 import type { PlatformTimeSeriesDataPoint } from '@/props/analytics/charts.props';
-
 import BrandChartsGrid from './BrandChartsGrid';
 import BrandKPISection from './BrandKPISection';
 import BrandTopPostsTable from './BrandTopPostsTable';
@@ -60,7 +60,7 @@ export default function AnalyticsBrandOverview({
   const { dateRange, refreshTrigger } = useAnalyticsContext();
   const startDay = dateRange.startDate ? toIsoDay(dateRange.startDate) : null;
   const endDay = dateRange.endDate ? toIsoDay(dateRange.endDate) : null;
-  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+  const [selectedPostId, setSelectedPostId] = useSelectedIdParam();
 
   // Every section is cached per viewer and brand: coming back to a brand
   // paints what it showed last at once, and the analytics Refresh re-reads
