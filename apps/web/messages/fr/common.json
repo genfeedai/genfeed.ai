@@ -3010,7 +3010,7 @@
           "save": "Échec de l'enregistrement de la planification"
         },
         "loading": "Chargement de la planification…",
-        "nextRun": "Prochaine exécution {nextRun}",
+        "nextRun": "Prochaine exécution",
         "paused": "En pause",
         "recurring": {
           "description": "Exécutez ce workflow automatiquement selon la cadence et le fuseau horaire ci-dessous.",

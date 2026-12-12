@@ -14,6 +14,12 @@ import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import {
+  DefinitionDetail,
+  DefinitionList,
+  DefinitionRow,
+  DefinitionTerm,
+} from '@ui/primitives/definition-list';
 import FormControl from '@ui/primitives/field';
 import { SelectField } from '@ui/primitives/select';
 import { Slider } from '@ui/primitives/slider';
@@ -154,20 +160,29 @@ export default function HookRemixModal({
       onClose={handleModalClosed}
     >
       <div className="space-y-4">
-        <div className="flex items-center gap-2 text-sm text-foreground/70 bg-background/50 p-3">
-          <Film className="size-5 text-primary shrink-0" />
-          <span>
-            Extract the viral hook from this video and combine it with your CTA
-            clip to create a new remix.
-          </span>
-        </div>
+        <Alert icon={<Film />} variant="note">
+          Extract the viral hook from this video and combine it with your CTA
+          clip to create a new remix.
+        </Alert>
 
         {video && (
-          <div className="bg-foreground/5 px-3 py-2 text-xs text-foreground/50">
-            <span className="font-medium text-foreground/70">Source:</span>{' '}
-            {video.title || video.hook || 'Untitled'} by @{video.creatorHandle}
-            {video.views ? ` - ${video.views.toLocaleString()} views` : ''}
-          </div>
+          <DefinitionList variant="properties">
+            <DefinitionRow>
+              <DefinitionTerm variant="muted">Source</DefinitionTerm>
+              <DefinitionDetail variant="compact">
+                {video.title || video.hook || 'Untitled'} by @
+                {video.creatorHandle}
+              </DefinitionDetail>
+            </DefinitionRow>
+            {video.views ? (
+              <DefinitionRow>
+                <DefinitionTerm variant="muted">Views</DefinitionTerm>
+                <DefinitionDetail variant="compact">
+                  {video.views.toLocaleString()}
+                </DefinitionDetail>
+              </DefinitionRow>
+            ) : null}
+          </DefinitionList>
         )}
 
         <FormControl label="Brand">

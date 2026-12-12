@@ -84,6 +84,10 @@ describe('TrackPostLinkModal', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Supported platforms',
     );
+    expect(screen.getByText(/Supported platforms/)).toHaveAttribute(
+      'data-slot',
+      'alert-description',
+    );
     expect(onTracked).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Import post' })).toBeEnabled();
@@ -108,9 +112,9 @@ describe('TrackPostLinkModal', () => {
     expect(
       screen.getByText(/For articles, use the original date/),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/LinkedIn metrics are unavailable/),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'LinkedIn metrics are unavailable',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Import post' }));
     await waitFor(() =>
       expect(trackLink).toHaveBeenCalledWith({

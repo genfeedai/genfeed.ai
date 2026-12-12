@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, CardEmptySize } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createPublishingCampaignRoute,
@@ -12,6 +12,8 @@ import { CampaignsService } from '@services/content/campaigns.service';
 import { logger } from '@services/core/logger.service';
 import { useQueryClient } from '@tanstack/react-query';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
+import Loading from '@ui/loading/default/Loading';
+import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import {
@@ -23,6 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -112,14 +115,19 @@ export default function CampaignGenerateDialog({
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4">
           {isPending ? (
-            <p role="status">{t('accounts.loading')}</p>
+            <Loading isFullSize={false} message={t('accounts.loading')} />
           ) : isError ? (
-            <div role="alert">
-              <p>{t('accounts.failed')}</p>
-              <Button onClick={() => void refetch()}>
-                {t('accounts.retry')}
-              </Button>
-            </div>
+            <Alert variant="destructive">
+              <AlertDescription>{t('accounts.failed')}</AlertDescription>
+              <AlertActions>
+                <Button
+                  onClick={() => void refetch()}
+                  variant={ButtonVariant.SECONDARY}
+                >
+                  {t('accounts.retry')}
+                </Button>
+              </AlertActions>
+            </Alert>
           ) : eligibleAccounts.length ? (
             <div className="flex flex-col gap-3">
               {eligibleAccounts.map((account) => (
@@ -144,7 +152,7 @@ export default function CampaignGenerateDialog({
               ))}
             </div>
           ) : (
-            <p>{t('accounts.empty')}</p>
+            <EmptyState size={CardEmptySize.SM} title={t('accounts.empty')} />
           )}
           <Button asChild variant={ButtonVariant.LINK}>
             <Link href={activeHref(APP_ROUTES.SETTINGS.PROFILE)}>
@@ -152,14 +160,14 @@ export default function CampaignGenerateDialog({
             </Link>
           </Button>
           {error ? (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
           ) : null}
           {resultMessage ? (
-            <p role="status" className="text-sm">
-              {resultMessage}
-            </p>
+            <Alert variant="info">
+              <AlertDescription>{resultMessage}</AlertDescription>
+            </Alert>
           ) : null}
         </DialogBody>
         <DialogFooter>

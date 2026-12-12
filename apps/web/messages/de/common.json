@@ -3010,7 +3010,7 @@
           "save": "Der Zeitplan konnte nicht gespeichert werden"
         },
         "loading": "Zeitplan wird geladen…",
-        "nextRun": "Nächster Lauf {nextRun}",
+        "nextRun": "Nächster Lauf",
         "paused": "Pausiert",
         "recurring": {
           "description": "Führen Sie diesen Workflow automatisch im unten gewählten Rhythmus und in der Zeitzone aus.",

@@ -2541,7 +2541,7 @@
           "save": "Failed to save the schedule"
         },
         "loading": "Loading schedule…",
-        "nextRun": "Next run {nextRun}",
+        "nextRun": "Next run",
         "paused": "Paused",
         "recurring": {
           "description": "Run this workflow automatically on the cadence and timezone below.",

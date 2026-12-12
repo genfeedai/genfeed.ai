@@ -188,9 +188,6 @@
     "apps/web/src/features/brands/components/sidebar/social-warmup/SocialWarmupProgram.tsx": {
       "button-restyle": 1
     },
-    "apps/web/src/features/campaigns/form/CampaignCreateDialog.tsx": {
-      "button-restyle": 1
-    },
     "apps/web/src/features/ingredients/components/ingredients/list/recovery/FailedIngredientsRecovery.tsx": {
       "button-restyle": 1
     },

@@ -189,6 +189,20 @@ describe('ConnectorsModal', () => {
     expect(modal.select).toHaveBeenCalledWith('webhooks');
   });
 
+  it('says when the search matches no section', () => {
+    render(<ConnectorsModal />);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search settings' }), {
+      target: { value: 'zzz' },
+    });
+
+    expect(
+      within(screen.getByTestId('connectors-modal-menu')).getByTestId(
+        'empty-state',
+      ),
+    ).toHaveTextContent('No settings match “zzz”.');
+  });
+
   it('hides the Socials row without a brand in scope', () => {
     scope.brandSlug = '';
     modal.section = 'agents';

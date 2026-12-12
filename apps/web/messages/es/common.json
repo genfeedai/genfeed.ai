@@ -3010,7 +3010,7 @@
           "save": "No se pudo guardar la programación"
         },
         "loading": "Cargando la programación…",
-        "nextRun": "Próxima ejecución {nextRun}",
+        "nextRun": "Próxima ejecución",
         "paused": "En pausa",
         "recurring": {
           "description": "Ejecuta este flujo de trabajo automáticamente con la cadencia y la zona horaria de abajo.",
