@@ -222,11 +222,9 @@ function ClipBlock({
         : 'bg-foreground/20';
 
   return (
-    /* biome-ignore lint/a11y/useSemanticElements: complex drag-and-drop timeline clip with nested resize handles */
     <div
       ref={clipRef}
-      role="button"
-      tabIndex={-1}
+      role="group"
       aria-label={translateText('timelineClip')}
       className={`absolute top-1 bottom-1 ${bgColor} ${
         isSelected ? 'ring-2 ring-primary ring-offset-1' : ''
@@ -248,9 +246,7 @@ function ClipBlock({
             withWrapper={false}
             tabIndex={-1}
             ariaLabel={translateText('resizeClipStart')}
-            className={
-              'absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-white/20' // design-system-allow-content-color
-            }
+            className="absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-background/20"
             onMouseDown={(e) => handleMouseDown(e, 'resize-start')}
           />
           <Button
@@ -258,9 +254,7 @@ function ClipBlock({
             withWrapper={false}
             tabIndex={-1}
             ariaLabel={translateText('resizeClipEnd')}
-            className={
-              'absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-white/20' // design-system-allow-content-color
-            }
+            className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-background/20"
             onMouseDown={(e) => handleMouseDown(e, 'resize-end')}
           />
         </>
@@ -276,11 +270,7 @@ function ClipBlock({
 
       {/* Clip label */}
       {clip.durationFrames * zoom > 60 && (
-        <span
-          className={
-            'absolute left-14 top-1/2 -translate-y-1/2 truncate text-xs text-white font-medium px-1' // design-system-allow-content-color
-          }
-        >
+        <span className="absolute left-14 top-1/2 -translate-y-1/2 truncate px-1 text-xs font-medium text-background">
           {clip.textOverlay?.text || 'Clip'}
         </span>
       )}

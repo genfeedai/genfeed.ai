@@ -437,8 +437,7 @@ function WorkflowRefNodeComponent(props: NodeProps) {
   return (
     <div
       className={clsx(
-        'relative min-w-[220px] border shadow-border hover:shadow-border-strong transition-all',
-        'border-[var(--category-composition)] bg-card',
+        'relative min-w-[220px] border border-[var(--category-composition)] bg-card transition-all',
         isSelected && 'ring-1',
       )}
       style={

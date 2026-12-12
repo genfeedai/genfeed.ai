@@ -2974,6 +2974,7 @@
         "enableScheduleFor": "Activer la planification de {name}",
         "openWorkflow": "Ouvrir {name}",
         "sectionAll": "Tous les workflows",
+        "sectionsLabel": "Sections des workflows",
         "sectionRecent": "Récents",
         "sectionFavorites": "Favoris",
         "sectionMostUsed": "Les plus utilisés par votre équipe",

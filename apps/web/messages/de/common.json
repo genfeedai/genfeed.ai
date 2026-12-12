@@ -2974,6 +2974,7 @@
         "enableScheduleFor": "Zeitplan für {name} aktivieren",
         "openWorkflow": "{name} öffnen",
         "sectionAll": "Alle Workflows",
+        "sectionsLabel": "Workflow-Bereiche",
         "sectionRecent": "Zuletzt",
         "sectionFavorites": "Favoriten",
         "sectionMostUsed": "Am häufigsten von Ihrem Team genutzt",
