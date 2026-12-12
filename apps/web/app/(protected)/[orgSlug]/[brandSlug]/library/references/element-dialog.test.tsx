@@ -99,6 +99,33 @@ describe('ElementDialog', () => {
     expect(created).toEqual([]);
   });
 
+  it('lists reference files as ordered rows with the first as cover', async () => {
+    const { updated } = setup(
+      new LibraryElement({
+        handle: 'loft-studio',
+        id: 'el-1',
+        kind: 'LOCATION',
+        label: 'Loft studio',
+        referenceIngredientIds: ['img-1', 'img-2'],
+      }),
+    );
+
+    expect(screen.getByTestId('element-reference-1')).toHaveTextContent(
+      'Cover',
+    );
+    expect(screen.getByTestId('element-reference-2')).not.toHaveTextContent(
+      'Cover',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Move file 2 up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(updated).toHaveLength(1));
+    expect(updated[0]?.input.referenceIngredientIds).toEqual([
+      'img-2',
+      'img-1',
+    ]);
+  });
+
   it('saves edits to an existing element without changing its type', async () => {
     const { updated } = setup(
       new LibraryElement({

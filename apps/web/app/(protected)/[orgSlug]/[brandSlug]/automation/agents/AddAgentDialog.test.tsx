@@ -17,11 +17,13 @@ vi.mock('@ui/primitives/dialog', () => ({
   DialogContent: ({
     children,
     className,
+    size,
   }: {
     children: ReactNode;
     className?: string;
+    size?: string;
   }) => (
-    <div className={className} data-testid="dialog-content">
+    <div className={className} data-size={size} data-testid="dialog-content">
       {children}
     </div>
   ),
@@ -82,9 +84,12 @@ describe('AddAgentDialog', () => {
     );
 
     expect(screen.getByText('Agent marketplace panel')).toBeVisible();
+    expect(screen.getByTestId('dialog-content')).toHaveAttribute(
+      'data-size',
+      'xl',
+    );
     expect(screen.getByTestId('dialog-content')).toHaveClass(
       'w-[calc(100vw-2rem)]',
-      'max-w-4xl',
     );
     fireEvent.click(
       screen.getByRole('button', { name: 'Create library agent' }),

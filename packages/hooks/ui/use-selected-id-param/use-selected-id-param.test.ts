@@ -1,7 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   readSelectedIdParam,
+  replaceSearchParams,
   useSelectedIdParam,
   writeSelectedIdParam,
 } from './use-selected-id-param';
@@ -22,6 +23,25 @@ describe('selected id in the URL', () => {
     writeSelectedIdParam(null);
     expect(window.location.search).toBe('?range=7d');
     expect(readSelectedIdParam()).toBeNull();
+  });
+
+  it('rewrites several params in place and leaves history alone when nothing changes', () => {
+    window.history.replaceState({ key: 'kept' }, '', '/inbox?status=open#row');
+    const before = window.history.length;
+
+    replaceSearchParams((params) => {
+      params.delete('status');
+      params.set('type', 'dm');
+    });
+    expect(window.location.search).toBe('?type=dm');
+    expect(window.location.hash).toBe('#row');
+    expect(window.history.state).toEqual({ key: 'kept' });
+    expect(window.history.length).toBe(before);
+
+    const replaceState = vi.spyOn(window.history, 'replaceState');
+    replaceSearchParams((params) => params.set('type', 'dm'));
+    expect(replaceState).not.toHaveBeenCalled();
+    replaceState.mockRestore();
   });
 
   it('uses another param name when asked', () => {

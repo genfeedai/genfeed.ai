@@ -161,6 +161,7 @@ describe('ElevenLabsAccountVoicesDialog', () => {
     expect(
       screen.getByRole('link', { name: 'Open Integrations' }),
     ).toHaveAttribute('href', '/demo/~/connectors/providers');
+    expect(screen.getByTestId('empty-state')).toBeInTheDocument();
   });
 
   it('explains a rejected key', async () => {
@@ -245,9 +246,9 @@ describe('ElevenLabsAccountVoicesDialog', () => {
     renderDialog();
 
     expect(await screen.findByText('Restricted')).toBeInTheDocument();
-    expect(
-      screen.getByText('Verify this voice in ElevenLabs before using it.'),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Verify this voice in ElevenLabs before using it.',
+    );
     expect(
       screen.getByRole('button', { name: 'Import Founder clone' }),
     ).toBeDisabled();
@@ -320,6 +321,42 @@ describe('ElevenLabsAccountVoicesDialog', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('announces the first load until the voices arrive', () => {
+    mocks.findAccountVoices.mockReturnValue(new Promise(() => {}));
+
+    renderDialog();
+
+    expect(
+      screen.getByRole('status', { name: 'Loading your ElevenLabs voices…' }),
+    ).toBeInTheDocument();
+  });
+
+  it('says when the account has no voices', async () => {
+    mocks.findAccountVoices.mockResolvedValue(page({ voices: [] }));
+
+    renderDialog();
+
+    expect(await screen.findByTestId('empty-state')).toHaveTextContent(
+      'No voices in this ElevenLabs account match.',
+    );
+  });
+
+  it('retries a failed load from the alert', async () => {
+    mocks.findAccountVoices
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce(page());
+
+    renderDialog();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your ElevenLabs voices could not be loaded.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Import Founder clone' }),
+    ).toBeInTheDocument();
+  });
+
   it('clears earlier results when a new search fails', async () => {
     mocks.findAccountVoices
       .mockResolvedValueOnce(page({ hasMore: true, nextPageToken: 'page-2' }))
@@ -360,7 +397,7 @@ describe('ElevenLabsAccountVoicesDialog', () => {
       screen.getByRole('button', { name: 'Import Founder clone' }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByText('Loading your ElevenLabs voices…'),
+      screen.queryByRole('status', { name: 'Loading your ElevenLabs voices…' }),
     ).not.toBeInTheDocument();
   });
 });

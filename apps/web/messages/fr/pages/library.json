@@ -792,12 +792,8 @@
     "position": "{current} sur {total}",
     "previous": "Précédent",
     "next": "Suivant",
-    "prompt": "Prompt",
-    "download": "Télécharger",
-    "share": "Copier le lien",
     "thumbnails": "Miniatures",
     "showAsset": "Voir {name}",
-    "video": "Vidéo",
     "navigation": "Aperçu du média. Utilisez les flèches gauche et droite pour naviguer."
   }
 }

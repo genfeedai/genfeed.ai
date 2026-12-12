@@ -792,12 +792,8 @@
     "position": "{current} of {total}",
     "previous": "Previous",
     "next": "Next",
-    "prompt": "Prompt",
-    "download": "Download",
-    "share": "Copy link",
     "thumbnails": "Preview thumbnails",
     "showAsset": "Preview {name}",
-    "video": "Video",
     "navigation": "Media preview. Use left and right arrow keys to browse."
   }
 }

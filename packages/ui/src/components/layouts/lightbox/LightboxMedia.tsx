@@ -2,10 +2,13 @@
 
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { useAuthorizedMediaPreview } from '@genfeedai/hooks/media/use-authorized-media-preview';
-import { EnvironmentService } from '@genfeedai/services/core/environment.service';
-import { isRasterPreviewUrl } from '@genfeedai/utils/media/ingredient-preview.util';
+import {
+  isPlaceholderPreviewUrl,
+  isRasterPreviewUrl,
+} from '@genfeedai/utils/media/ingredient-preview.util';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import Spinner from '@ui/primitives/spinner';
+import { Play } from 'lucide-react';
 import Image from 'next/image';
 
 interface LightboxMediaProps {
@@ -28,15 +31,14 @@ interface LightboxSlideProps extends LightboxMediaProps {
 function useLightboxMedia(item: IIngredient) {
   const grant = useAuthorizedMediaPreview(item);
   const url = (grant ? grant.url : item.ingredientUrl) || undefined;
-  // The model's `thumbnailUrl` getter returns a generic placeholder for every
-  // video, and a grant already stands in for the poster. Only a real image
-  // counts as one.
-  const thumbnailUrl = grant ? undefined : item.thumbnailUrl;
+  // A granted asset's poster is the grant's signed thumbnail, never the stored
+  // one. The model's `thumbnailUrl` getter returns a generic placeholder for
+  // every video, so only a real image counts as a poster.
+  const thumbnailUrl = grant
+    ? (grant.thumbnailUrl ?? undefined)
+    : item.thumbnailUrl;
   const poster =
-    isRasterPreviewUrl(thumbnailUrl) &&
-    !thumbnailUrl.startsWith(
-      `${EnvironmentService.assetsEndpoint}/placeholders/`,
-    )
+    isRasterPreviewUrl(thumbnailUrl) && !isPlaceholderPreviewUrl(thumbnailUrl)
       ? thumbnailUrl
       : undefined;
   const isUnavailable =
@@ -109,7 +111,11 @@ export function LightboxThumbnail({ isVideo, item }: LightboxMediaProps) {
   const imageUrl = isVideo ? poster : url;
 
   if (!imageUrl) {
-    return <div className="size-full bg-muted" />;
+    return (
+      <div className="flex size-full items-center justify-center bg-muted text-muted-foreground">
+        {isVideo ? <Play aria-hidden="true" className="size-4" /> : null}
+      </div>
+    );
   }
 
   return (
