@@ -47,6 +47,7 @@ function buildController() {
       isDeleted: false,
       organizationId,
       retryCount: 3,
+      userId: testId('author'),
       targetExecutionState: TargetExecutionState.FAILED,
     },
     {
@@ -66,11 +67,20 @@ function buildController() {
       targetExecutionState: TargetExecutionState.FAILED,
     },
   ];
+  let approvalActor: string | undefined;
   const postsService = {
     findOne: async (where: Row) =>
       posts.find((row) => matches(row, where)) ?? null,
-    patch: async (id: string, data: Row) =>
-      Object.assign(posts.find((row) => row.id === id) ?? {}, data),
+    patch: async (
+      id: string,
+      data: Row,
+      _populate: unknown,
+      _scope: unknown,
+      actorUserId?: string,
+    ) => {
+      approvalActor = actorUserId;
+      return Object.assign(posts.find((row) => row.id === id) ?? {}, data);
+    },
     prisma: {
       post: {
         updateMany: async ({ data, where }: { data: Row; where: Row }) => {
@@ -99,7 +109,7 @@ function buildController() {
   );
   const state = (id: string) =>
     posts.find((row) => row.id === id)?.targetExecutionState;
-  return { controller, posts, state };
+  return { controller, posts, state, approvalActor: () => approvalActor };
 }
 
 describe('PostsRetryController', () => {
@@ -108,6 +118,16 @@ describe('PostsRetryController', () => {
     query: {},
   } as Request;
   const user = { id: testId('user'), organizationId } as User;
+
+  it.each([testId('author'), testId('teammate')])(
+    'attributes a retry to %s without changing authorship',
+    async (userId) => {
+      const { controller, posts, approvalActor } = buildController();
+      await controller.retryPost(request, postId, { ...user, userId });
+      expect(approvalActor()).toBe(userId);
+      expect(posts[0].userId).toBe(testId('author'));
+    },
+  );
 
   it('reschedules a failed post with its parent-failed replies and serializes it', async () => {
     const { controller, state } = buildController();

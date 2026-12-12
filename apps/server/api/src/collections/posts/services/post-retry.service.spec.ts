@@ -7,6 +7,7 @@ import { HttpStatus } from '@nestjs/common';
 
 describe('PostRetryService', () => {
   const organizationId = testId('org');
+  const actor = testId('user');
   const postId = testId('post');
   const targetError = {
     code: 'PUBLISH_FAILED',
@@ -72,8 +73,8 @@ describe('PostRetryService', () => {
     });
 
     const results = await Promise.allSettled([
-      service.retryPost(postId, organizationId),
-      service.retryPost(postId, organizationId),
+      service.retryPost(postId, organizationId, actor),
+      service.retryPost(postId, organizationId, actor),
     ]);
 
     expect(rearmWrites).toBe(1);
@@ -89,9 +90,9 @@ describe('PostRetryService', () => {
     postsService.findOne.mockResolvedValue(failedPost);
     postsService.patch.mockRejectedValueOnce(new Error('write failed'));
 
-    await expect(service.retryPost(postId, organizationId)).rejects.toThrow(
-      'write failed',
-    );
+    await expect(
+      service.retryPost(postId, organizationId, actor),
+    ).rejects.toThrow('write failed');
     expect(claims.size).toBe(0);
   });
 
@@ -99,7 +100,7 @@ describe('PostRetryService', () => {
     postsService.findOne.mockResolvedValue(failedPost);
     postsService.patch.mockResolvedValue(failedPost);
 
-    await service.retryPost(postId, organizationId);
+    await service.retryPost(postId, organizationId, actor);
 
     expect(postsService.prisma.post.updateMany).toHaveBeenCalledWith({
       data: {
@@ -128,9 +129,9 @@ describe('PostRetryService', () => {
     postsService.patch.mockResolvedValue(updatedPost);
 
     const beforeRetry = Date.now();
-    await expect(service.retryPost(postId, organizationId)).resolves.toBe(
-      updatedPost,
-    );
+    await expect(
+      service.retryPost(postId, organizationId, actor),
+    ).resolves.toBe(updatedPost);
     const afterRetry = Date.now();
 
     expect(postsService.findOne).toHaveBeenCalledWith({
@@ -145,6 +146,9 @@ describe('PostRetryService', () => {
         scheduledDate: expect.any(Date),
         targetExecutionState: TargetExecutionState.SCHEDULED,
       }),
+      undefined,
+      undefined,
+      actor,
     );
     const updatePayload = postsService.patch.mock.calls[0]?.[1];
     expect(updatePayload?.scheduledDate.getTime()).toBeGreaterThanOrEqual(
@@ -164,13 +168,19 @@ describe('PostRetryService', () => {
     });
     postsService.patch.mockResolvedValue(failedPost);
 
-    await service.retryPost(postId, organizationId);
+    await service.retryPost(postId, organizationId, actor);
 
-    expect(postsService.patch).toHaveBeenCalledWith(postId, {
-      retryCount: 0,
-      scheduledDate: futureDate,
-      targetExecutionState: TargetExecutionState.SCHEDULED,
-    });
+    expect(postsService.patch).toHaveBeenCalledWith(
+      postId,
+      {
+        retryCount: 0,
+        scheduledDate: futureDate,
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+      },
+      undefined,
+      undefined,
+      actor,
+    );
   });
 
   it('uses the current time when the scheduled date is absent', async () => {
@@ -181,7 +191,7 @@ describe('PostRetryService', () => {
     postsService.patch.mockResolvedValue(failedPost);
 
     const beforeRetry = Date.now();
-    await service.retryPost(postId, organizationId);
+    await service.retryPost(postId, organizationId, actor);
     const afterRetry = Date.now();
     const scheduledDate = postsService.patch.mock.calls[0]?.[1].scheduledDate;
 
@@ -193,7 +203,7 @@ describe('PostRetryService', () => {
     postsService.findOne.mockResolvedValue(null);
 
     await expect(
-      service.retryPost(postId, organizationId),
+      service.retryPost(postId, organizationId, actor),
     ).rejects.toMatchObject({
       response: {
         detail: 'Post not found',
@@ -211,7 +221,7 @@ describe('PostRetryService', () => {
     });
 
     await expect(
-      service.retryPost(postId, organizationId),
+      service.retryPost(postId, organizationId, actor),
     ).rejects.toMatchObject({
       response: {
         detail: 'You do not have access to this post',
@@ -229,7 +239,7 @@ describe('PostRetryService', () => {
     });
 
     await expect(
-      service.retryPost(postId, organizationId),
+      service.retryPost(postId, organizationId, actor),
     ).rejects.toMatchObject({
       response: {
         detail: 'Only failed posts can be retried',
