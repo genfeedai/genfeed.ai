@@ -4,6 +4,7 @@ import { MediaType } from '@genfeedai/contracts';
 import { canOptimizeImageSource } from '@genfeedai/utils/media/image-optimization.util';
 import { useIntersectionObserver } from '@hooks/ui/use-intersection-observer/use-intersection-observer';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
+import { Badge } from '@ui/primitives/badge';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
@@ -154,9 +155,13 @@ export default function WorkflowTemplateCardPreview({
         />
       )}
       {!verifiedOutput && !compact ? (
-        <span className="absolute bottom-2 left-2 rounded bg-background/90 px-2 py-1 text-xs text-foreground">
+        <Badge
+          casing="normal"
+          variant="secondary"
+          className="absolute bottom-2 left-2"
+        >
           {translate('exampleOutput.illustration')}
-        </span>
+        </Badge>
       ) : null}
     </div>
   );

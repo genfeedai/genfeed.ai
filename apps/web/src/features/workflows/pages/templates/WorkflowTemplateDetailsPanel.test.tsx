@@ -68,6 +68,32 @@ describe('WorkflowTemplateDetailsPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows the selected sheet illustration separately from verified outputs', () => {
+    renderPanel({
+      actionLabel: 'Use template',
+      categoryLabel: 'Generation',
+      description: 'Nine views',
+      id: 'template-keyframe-contact-sheet',
+      onClose: vi.fn(),
+      preview: {
+        name: 'Keyframe Contact Sheet',
+        previewId: 'template-keyframe-contact-sheet',
+      },
+      sourceLabel: 'Available',
+      title: 'Keyframe Contact Sheet',
+    });
+    expect(
+      screen.getByRole('img', { name: 'Preview of Keyframe Contact Sheet' }),
+    ).toHaveAttribute(
+      'src',
+      expect.stringContaining('/workflow-previews/keyframes.webp'),
+    );
+    expect(screen.getByText('Illustrative example')).toBeVisible();
+    expect(
+      screen.queryByTestId('workflow-template-example-output'),
+    ).not.toBeInTheDocument();
+  });
+
   it('previews the template by its example output when it has one', () => {
     renderPanel({
       actionLabel: 'Use template',

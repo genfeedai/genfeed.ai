@@ -290,10 +290,6 @@ vi.mock('./EmptyWorkflowState', () => ({
   default: () => <div>Empty workflows</div>,
 }));
 
-vi.mock('./WorkflowCardPreview', () => ({
-  default: ({ name }: { name: string }) => <div>{name} preview</div>,
-}));
-
 vi.mock('./useWorkflowLibraryPage', () => ({
   useWorkflowLibraryPage: () => ({
     error: null,
@@ -344,6 +340,24 @@ describe('WorkflowLibraryPage card semantics', () => {
         updatedAt: '2026-07-02T00:00:00.000Z',
       },
     ];
+  });
+
+  it('shows the source template poster until a saved workflow has a thumbnail of its own', () => {
+    const workflow = mocks.workflows[0];
+    workflow.metadata = { sourceTemplateId: 'fashion-camera-loop' };
+    const view = render(<WorkflowLibraryPage />);
+    const poster = () =>
+      screen.getByRole('img', { name: 'Scheduled workflow thumbnail' });
+    expect(poster()).toHaveAttribute(
+      'src',
+      expect.stringContaining('fashion-camera-loop.webp'),
+    );
+    workflow.thumbnail = 'https://cdn.example.com/chosen.webp';
+    view.rerender(<WorkflowLibraryPage />);
+    expect(poster()).toHaveAttribute(
+      'src',
+      expect.stringContaining('chosen.webp'),
+    );
   });
 
   it('keeps one toolbar with search on the left and new workflow after it', () => {
