@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type {
   AudioCodec,
   TransitionType,
@@ -19,6 +19,7 @@ import {
 } from '@genfeedai/ui/primitives/select';
 import { Slider } from '@genfeedai/ui/primitives/slider';
 import Spinner from '@genfeedai/ui/primitives/spinner';
+import CardIcon from '@ui/card/icon/CardIcon';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import type { NodeProps } from '@xyflow/react';
 import { Layers, RefreshCw, Zap } from 'lucide-react';
@@ -110,12 +111,12 @@ function VideoStitchNodeComponent(props: NodeProps) {
           {inputVideos.length > 0 && (
             <div className="mt-1 flex gap-1 flex-wrap">
               {inputVideos.map((video, index) => (
-                <div
+                <CardIcon
                   key={video}
-                  className="size-6 bg-primary/20 rounded text-xs flex items-center justify-center text-primary"
-                >
-                  {index + 1}
-                </div>
+                  tone="primary"
+                  size="xs"
+                  icon={index + 1}
+                />
               ))}
             </div>
           )}
@@ -276,7 +277,7 @@ function VideoStitchNodeComponent(props: NodeProps) {
             className="w-full"
           >
             {nodeData.status === 'processing' ? (
-              <Spinner className="size-4" />
+              <Spinner size={ComponentSize.SM} />
             ) : (
               <Layers className="size-4" />
             )}

@@ -3,6 +3,7 @@ import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import { EnvironmentService } from '@services/core/environment.service';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { ColorSwatch } from '@ui/primitives/color-swatch';
 import {
   GridFrame,
   GridFrameCell,
@@ -361,10 +362,11 @@ export default function BrandOSContent(): React.ReactElement {
                   className="flex flex-row items-center gap-2.5"
                   key={platform.name}
                 >
-                  <span
-                    aria-hidden
-                    className="size-6 shrink-0 rounded-sm border border-border"
-                    style={{ backgroundColor: platform.hex }}
+                  <ColorSwatch
+                    color={platform.hex}
+                    isBordered
+                    shape="rounded"
+                    size="xl"
                   />
                   <div className="flex flex-col gap-0">
                     <Text className="text-xs font-medium text-foreground">

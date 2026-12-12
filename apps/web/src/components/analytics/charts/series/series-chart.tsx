@@ -1,7 +1,8 @@
 'use client';
 
+import Loading from '@ui/loading/default/Loading';
 import { ChartEmptyState } from '@ui/primitives/chart-empty-state';
-import Spinner from '@ui/primitives/spinner';
+import { ColorSwatch } from '@ui/primitives/color-swatch';
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 import type { SeriesChartProps } from '@/props/analytics/series-chart.props';
@@ -51,8 +52,8 @@ export function SeriesChart({
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center" style={{ height }}>
-        <Spinner className="size-8 text-primary" />
+      <div style={{ height }}>
+        <Loading className="h-full" layout="block" tone="primary" />
       </div>
     );
   }
@@ -76,11 +77,7 @@ export function SeriesChart({
             key={entry.key}
             className="flex items-center gap-2 text-xs text-muted-foreground"
           >
-            <span
-              aria-hidden="true"
-              className="size-2.5 rounded-full"
-              style={{ backgroundColor: entry.color }}
-            />
+            <ColorSwatch color={entry.color} size="xs" />
             {entry.label}
           </span>
         ))}

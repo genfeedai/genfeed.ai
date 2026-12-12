@@ -8,6 +8,7 @@ import {
 } from '@genfeedai/helpers/formatting/format/format.helper';
 import { ChartContainer, ChartTooltipContent } from '@ui/charts';
 import { ChartEmptyState } from '@ui/primitives/chart-empty-state';
+import { ColorSwatch } from '@ui/primitives/color-swatch';
 import LoadingOverlay from '@ui/primitives/loading-overlay';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import dynamic from 'next/dynamic';
@@ -97,12 +98,7 @@ export function PlatformComparisonChart({
           (metric) => (
             <OptionTile
               className="w-auto"
-              icon={
-                <span
-                  className="inline-block size-3 rounded-full"
-                  style={{ backgroundColor: METRIC_COLORS[metric] }}
-                />
-              }
+              icon={<ColorSwatch color={METRIC_COLORS[metric]} />}
               key={metric}
               size="sm"
               title={<span className="capitalize">{metric}</span>}

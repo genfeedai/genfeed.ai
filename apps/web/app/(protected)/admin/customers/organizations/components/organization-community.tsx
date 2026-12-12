@@ -14,6 +14,7 @@ import type { AdminCommunityTarget } from '@services/admin/community.service';
 import { EnvironmentService } from '@services/core/environment.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import CollectionSection from '@ui/collection/CollectionSection';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import ListRow from '@ui/lists/list-row/ListRow';
@@ -40,9 +41,11 @@ const PREVIEW_SIZE = 64;
 function MediaPreview({ media }: OrganizationCommunityMediaPreviewProps) {
   if (!media.url) {
     return (
-      <div className="flex size-16 shrink-0 items-center justify-center rounded-md bg-tertiary">
-        <ImageIcon className="size-5 text-muted-foreground" />
-      </div>
+      <CardIcon
+        tone="neutral"
+        size="2xl"
+        icon={<ImageIcon className="size-5 text-muted-foreground" />}
+      />
     );
   }
   return (

@@ -3,6 +3,7 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
 import type { LibraryElement } from '@services/content/library-elements.service';
+import CardIcon from '@ui/card/icon/CardIcon';
 import AppTable from '@ui/display/table/Table';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -52,9 +53,12 @@ export default function ElementsTable({
                   size={40}
                 />
               ) : (
-                <span className="flex size-10 items-center justify-center rounded bg-tertiary text-muted-foreground">
-                  <Icon className="size-4" />
-                </span>
+                <CardIcon
+                  as="span"
+                  tone="neutral"
+                  size="lg"
+                  icon={<Icon className="size-4 text-muted-foreground" />}
+                />
               )}
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{element.label}</p>

@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
+import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -12,7 +13,6 @@ import {
 } from '@ui/primitives/dialog';
 import { EmptyState } from '@ui/primitives/empty-state';
 import Searchbar from '@ui/primitives/searchbar';
-import Spinner from '@ui/primitives/spinner';
 import { History } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
@@ -78,13 +78,13 @@ export function WorkflowPromptPicker({ onSelect }: WorkflowPromptPickerProps) {
           />
           <DialogBody className="flex max-h-[24rem] flex-col gap-2">
             {isLoading ? (
-              <div
-                aria-label={translate('loading')}
-                className="flex justify-center py-10"
-                role="status"
-              >
-                <Spinner className="size-6 text-primary" />
-              </div>
+              <Loading
+                ariaLabel={translate('loading')}
+                className="py-10"
+                layout="block"
+                size={ComponentSize.LG}
+                tone="primary"
+              />
             ) : hasError ? (
               <EmptyState title={translate('error')} />
             ) : visiblePrompts.length === 0 ? (

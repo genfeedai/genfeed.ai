@@ -32,6 +32,7 @@ import {
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQuery } from '@tanstack/react-query';
+import CardIcon from '@ui/card/icon/CardIcon';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
 import Container from '@ui/layout/container/Container';
@@ -408,9 +409,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
       <div className="space-y-6">
         {/* Agent info header */}
         <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded bg-foreground/5 text-foreground/70">
-            <Icon className="size-5" />
-          </span>
+          <CardIcon as="span" tone="subtle" size="lg" icon={Icon} />
           <div>
             <p className="font-semibold">{strategy.label}</p>
             <p className="text-sm text-foreground/50">

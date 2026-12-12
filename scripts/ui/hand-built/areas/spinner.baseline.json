@@ -1,0 +1,20 @@
+{
+  "files": {
+    "apps/marketing/src/components/christmas/christmas-add-looks-dialog.tsx": {
+      "spinner-restyle": 1
+    },
+    "apps/marketing/src/components/christmas/christmas-resend-dialog.tsx": {
+      "spinner-restyle": 1
+    },
+    "apps/web/src/components/modals/brands/brand/ModalBrandCreate.tsx": {
+      "spinner-restyle": 1
+    },
+    "apps/web/src/components/models/ModelBrowserModal.tsx": {
+      "spinner-restyle": 1
+    },
+    "apps/web/src/features/trends/following/FollowSourceModal.tsx": {
+      "spinner-restyle": 3
+    }
+  },
+  "version": 1
+}

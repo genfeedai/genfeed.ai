@@ -11,6 +11,7 @@ import { openModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { CopyButton } from '@ui/buttons/CopyButton';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
 import { Coins, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -67,9 +68,13 @@ export function AgentRunFailureCard({
       role="alert"
     >
       <div className="flex items-start gap-3">
-        <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-destructive/10 text-destructive shadow-border">
-          <TriangleAlert className="size-3.5" aria-hidden />
-        </div>
+        <CardIcon
+          className="mt-0.5"
+          tone="destructive"
+          size="sm"
+          isBordered
+          icon={<TriangleAlert className="size-3.5" aria-hidden />}
+        />
         <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
           <div className="min-w-0 space-y-0.5">
             <p className="text-sm font-medium text-destructive">

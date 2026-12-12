@@ -4,6 +4,7 @@ import {
   CardGap,
   CardPadding,
   CardVariant,
+  ComponentSize,
 } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
@@ -56,7 +57,7 @@ export function TextActionPanel({
 
       {isWorking ? (
         <div role="status" className="flex items-center gap-2">
-          <Spinner className="size-4" />
+          <Spinner size={ComponentSize.SM} />
           <span className="text-xs text-muted-foreground">
             {mode === 'proofread'
               ? 'Proofreading your draft…'

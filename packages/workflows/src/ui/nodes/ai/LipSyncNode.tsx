@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type {
   LipSyncMode,
   LipSyncModel,
@@ -175,7 +175,7 @@ function LipSyncNodeComponent(props: NodeProps) {
             className="w-full"
           >
             {nodeData.status === 'processing' ? (
-              <Spinner className="size-4" />
+              <Spinner size={ComponentSize.SM} />
             ) : (
               <Video className="size-4" />
             )}

@@ -7,6 +7,7 @@ import {
 import type { BrandCharacterListItem } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { createSummaryRowSidebar } from '@ui/display/table/summary-row-sidebar';
 import AppTable from '@ui/display/table/Table';
 import { Badge } from '@ui/primitives/badge';
@@ -68,9 +69,12 @@ export default function CharactersTable({
                 size={40}
               />
             ) : (
-              <span className="flex size-10 items-center justify-center rounded bg-tertiary text-muted-foreground">
-                <UserRound className="size-4" />
-              </span>
+              <CardIcon
+                as="span"
+                tone="neutral"
+                size="lg"
+                icon={<UserRound className="size-4 text-muted-foreground" />}
+              />
             )}
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{character.label}</p>

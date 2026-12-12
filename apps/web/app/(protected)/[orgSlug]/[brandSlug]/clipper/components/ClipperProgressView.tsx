@@ -301,7 +301,7 @@ export default function ClipperProgressView({
             padding={CardPadding.XL}
             bodyClassName="min-h-48 items-center justify-center"
           >
-            <Spinner size={ComponentSize.LG} className="mb-4 text-primary" />
+            <Spinner className="mb-4" size={ComponentSize.LG} tone="primary" />
             <p className="text-sm text-muted-foreground">
               {project.mode === 'raw-cut'
                 ? t('processingCaptionedRawCuts')

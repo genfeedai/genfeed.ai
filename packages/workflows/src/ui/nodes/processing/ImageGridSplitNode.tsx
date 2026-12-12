@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type {
   GridOutputFormat,
   ImageGridSplitNodeData,
@@ -359,7 +359,7 @@ function SplitButton({
       {variant === 'resplit' ? (
         <RefreshCw className="size-3.5" />
       ) : isProcessing ? (
-        <Spinner className="size-4" />
+        <Spinner size={ComponentSize.SM} />
       ) : (
         <Grid3X3 className="size-4" />
       )}

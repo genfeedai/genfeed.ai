@@ -2,6 +2,7 @@
 
 import { CardGap, CardPadding } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { KeyRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -23,12 +24,18 @@ export default function AgentAuthClaimFrame({
     <AuthFormLayout>
       <div className="mx-auto w-full max-w-md">
         <div className="mb-8 text-center">
-          <div className="mb-5 inline-flex size-12 items-center justify-center rounded-xl border border-border bg-tertiary">
-            <KeyRound
-              className="size-5 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </div>
+          <CardIcon
+            className="mb-5 inline-flex"
+            tone="neutral"
+            size="xl"
+            isBordered
+            icon={
+              <KeyRound
+                className="size-5 text-muted-foreground"
+                aria-hidden="true"
+              />
+            }
+          />
           <h1 className="mb-1.5 text-xl font-semibold tracking-tight text-balance">
             {translate('title')}
           </h1>

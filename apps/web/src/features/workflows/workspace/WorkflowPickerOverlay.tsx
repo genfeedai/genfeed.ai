@@ -8,11 +8,12 @@ import {
   ComponentSize,
 } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
+import Loading from '@ui/loading/default/Loading';
 import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import FormSearchbar from '@ui/primitives/searchbar';
-import Spinner from '@ui/primitives/spinner';
 import { ExternalLink, Paperclip, Zap } from 'lucide-react';
 
 import type { WorkflowSummary } from '@/features/workflows/services/workflow-api';
@@ -61,13 +62,11 @@ export function WorkflowPickerOverlay({
             Select a brand in the scoped controls before choosing a workflow.
           </div>
         ) : isLoading ? (
-          <div
-            aria-live="polite"
-            className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground"
-          >
-            <Spinner aria-hidden="true" size={ComponentSize.SM} />
-            Loading authorized workflows…
-          </div>
+          <Loading
+            className="justify-center p-6"
+            layout="inline"
+            message="Loading authorized workflows…"
+          />
         ) : error ? (
           <div className="gen-shell-empty-state space-y-3 p-4 text-sm">
             <p className="text-destructive">{error}</p>
@@ -93,9 +92,11 @@ export function WorkflowPickerOverlay({
                 key={workflow.id}
               >
                 <div className="flex items-start gap-3">
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <Zap className="size-5" />
-                  </div>
+                  <CardIcon
+                    tone="primary"
+                    size="md"
+                    icon={<Zap className="size-5" />}
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="truncate text-sm font-medium text-foreground">

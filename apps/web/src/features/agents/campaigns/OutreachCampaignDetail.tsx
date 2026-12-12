@@ -16,9 +16,9 @@ import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
+import Loading from '@ui/loading/default/Loading';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Button } from '@ui/primitives/button';
-import Spinner from '@ui/primitives/spinner';
 import { ArrowLeft, Check, Pause, Play, Rocket } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -297,12 +297,13 @@ export default function OutreachCampaignDetail() {
             />
           </>
         ) : (
-          <div
-            className="flex items-center justify-center py-20"
+          <Loading
+            className="py-20"
             data-testid="outreach-campaign-body-skeleton"
-          >
-            <Spinner className="size-12 text-primary" />
-          </div>
+            layout="block"
+            size="2xl"
+            tone="primary"
+          />
         )}
       </div>
     </Container>

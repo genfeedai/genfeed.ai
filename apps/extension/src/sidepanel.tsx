@@ -1,4 +1,4 @@
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type { LibraryAsset } from '@genfeedai/contracts/interfaces';
 import { Button } from '@ui/primitives/button';
 import { Plus } from 'lucide-react';
@@ -263,7 +263,7 @@ function SidePanelContent() {
   if (authState.status === 'syncing' && isInitial) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
-        <Spinner className="size-8 text-primary" />
+        <Spinner size={ComponentSize.XL} tone="primary" />
       </div>
     );
   }

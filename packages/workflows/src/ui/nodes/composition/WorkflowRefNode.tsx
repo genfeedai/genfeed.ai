@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type {
   HandleDefinition,
   WorkflowInterface,
@@ -80,7 +80,7 @@ function WorkflowRefHeader({
       <span className="flex-1 truncate text-sm font-medium text-foreground">
         {label || 'Subworkflow'}
       </span>
-      {isProcessing && <Spinner className="size-4 text-primary" />}
+      {isProcessing && <Spinner size={ComponentSize.SM} tone="primary" />}
       {status === 'complete' && <CircleCheck className="size-4 text-chart-2" />}
       {status === 'error' && (
         <CircleAlert className="size-4 text-destructive" />
@@ -133,7 +133,7 @@ function WorkflowSelectorSection({
 
       {isFetchingWorkflows && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Spinner className="size-3" />
+          <Spinner size={ComponentSize.XS} />
           Loading…
         </div>
       )}

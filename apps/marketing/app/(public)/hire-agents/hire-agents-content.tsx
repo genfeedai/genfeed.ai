@@ -2,6 +2,7 @@ import { getAppSignUpUrl } from '@data/app-links';
 import { CardGap, CardPadding } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import PricingStrip from '@ui/marketing/PricingStrip';
 import {
   GridFrame,
@@ -116,9 +117,12 @@ export default function HireAgentsContent() {
             gap={CardGap.LG}
             padding={CardPadding.XL}
           >
-            <div className="flex size-16 shrink-0 items-center justify-center rounded-md border border-border bg-tertiary">
-              <Users className="size-5 text-foreground" />
-            </div>
+            <CardIcon
+              tone="neutral"
+              size="2xl"
+              isBordered
+              icon={<Users className="size-5 text-foreground" />}
+            />
             <div className="flex w-full min-w-0 flex-col gap-3">
               <Heading as="h3" size="2xl">
                 A Content Team on Your Terms
@@ -173,9 +177,13 @@ export default function HireAgentsContent() {
                     key={feature.title}
                     padding="lg"
                   >
-                    <div className="mb-4 flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
-                      <Icon className="size-5 text-foreground" />
-                    </div>
+                    <CardIcon
+                      className="mb-4"
+                      tone="neutral"
+                      size="lg"
+                      isBordered
+                      icon={<Icon className="size-5 text-foreground" />}
+                    />
                     <Heading as="h4" className="mb-2" size="xl">
                       {feature.title}
                     </Heading>
@@ -204,9 +212,12 @@ export default function HireAgentsContent() {
                     className="flex flex-col items-center gap-3 text-center"
                     key={step.label}
                   >
-                    <div className="flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
-                      <Icon className="size-5 text-foreground" />
-                    </div>
+                    <CardIcon
+                      tone="neutral"
+                      size="lg"
+                      isBordered
+                      icon={<Icon className="size-5 text-foreground" />}
+                    />
                     <Text as="p" size="lg" weight="semibold">
                       {step.label}
                     </Text>

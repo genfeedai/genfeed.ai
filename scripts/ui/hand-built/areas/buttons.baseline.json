@@ -52,9 +52,6 @@
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/editor/[id]/EditorEffectsPanel.tsx": {
       "unstyled-look": 1
     },
-    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/editor/[id]/EditorTextProperties.tsx": {
-      "unstyled-look": 1
-    },
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/editor/[id]/EditorTextTrackList.tsx": {
       "unstyled-look": 1
     },

@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type { EventLook } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers';
 import type { ImageLightboxItem } from '@genfeedai/props/layout/image-lightbox.props';
@@ -122,7 +122,7 @@ export default function ChristmasReveal({
                   />
                   {photo.status === 'failed' ? null : (
                     <span className="pointer-events-none absolute right-2.5 top-2.5 flex size-8 items-center justify-center rounded-full bg-background/70">
-                      <Spinner className="size-4" />
+                      <Spinner size={ComponentSize.SM} />
                     </span>
                   )}
                 </div>

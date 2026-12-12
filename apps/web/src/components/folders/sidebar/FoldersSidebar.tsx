@@ -8,8 +8,8 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import DropZoneFolder from '@ui/drag-drop/zone-folder/DropZoneFolder';
+import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
-import Spinner from '@ui/primitives/spinner';
 import { ChevronRight, Folder, Plus } from 'lucide-react';
 import { memo, useMemo, useState } from 'react';
 import type { FoldersSidebarProps } from '@/props/content/folders-sidebar.props';
@@ -174,9 +174,12 @@ function FoldersSidebar({
           {renderFolderRow(null)}
 
           {isLoading ? (
-            <div className="flex items-center justify-center py-4">
-              <Spinner size={ComponentSize.SM} />
-            </div>
+            <Loading
+              className="py-4"
+              layout="block"
+              size={ComponentSize.SM}
+              tone="current"
+            />
           ) : (
             folderTree.map(renderFolderNode)
           )}
@@ -225,9 +228,12 @@ function FoldersSidebar({
       />
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-8">
-          <Spinner size={ComponentSize.MD} />
-        </div>
+        <Loading
+          className="py-8"
+          layout="block"
+          size={ComponentSize.MD}
+          tone="current"
+        />
       ) : (
         folders.map((folder) => (
           <DropZoneFolder

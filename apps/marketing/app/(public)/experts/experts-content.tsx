@@ -2,6 +2,7 @@ import { getAppSignUpUrl } from '@data/app-links';
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
 import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import {
   GridFrame,
   GridFrameCell,
@@ -183,9 +184,16 @@ export default function ExpertsContent() {
                   className="flex items-start gap-5"
                   key={item.step}
                 >
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-tertiary text-sm font-semibold tabular-nums text-muted-foreground">
-                    {item.step}
-                  </div>
+                  <CardIcon
+                    tone="neutral"
+                    size="lg"
+                    isBordered
+                    icon={
+                      <span className="text-muted-foreground tabular-nums">
+                        {item.step}
+                      </span>
+                    }
+                  />
                   <div>
                     <Heading as="h3" className="mb-1" size="lg">
                       {item.title}
@@ -282,9 +290,12 @@ export default function ExpertsContent() {
         <section className="gsap-section max-w-4xl mx-auto pb-16 px-6">
           <Card padding={CardPadding.XL}>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-tertiary">
-                <ShieldCheck className="size-5 text-foreground" />
-              </div>
+              <CardIcon
+                tone="neutral"
+                size="lg"
+                isBordered
+                icon={<ShieldCheck className="size-5 text-foreground" />}
+              />
               <div className="flex flex-col gap-2">
                 <Heading as="h2" size="xl">
                   Nothing publishes without your approval

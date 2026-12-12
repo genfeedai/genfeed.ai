@@ -1,0 +1,17 @@
+{
+  "files": {
+    "apps/marketing/src/components/creator/SupportCreatorModal.tsx": {
+      "icon-tile-hand-built": 1
+    },
+    "apps/web/src/components/modals/gallery/items/ModalGalleryItemMusic.tsx": {
+      "icon-tile-hand-built": 1
+    },
+    "apps/web/src/components/modals/system/confirm/ModalConfirm.tsx": {
+      "icon-tile-hand-built": 1
+    },
+    "apps/web/src/components/models/ModelBrowserModal.tsx": {
+      "icon-tile-hand-built": 1
+    }
+  },
+  "version": 1
+}

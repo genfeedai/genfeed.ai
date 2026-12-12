@@ -1,7 +1,7 @@
 import { ToolCallDetailPanel } from '@genfeedai/agent/components/ToolCallDetailPanel';
 import type { AgentToolCall } from '@genfeedai/agent/models/agent-chat.model';
 import { formatDuration } from '@genfeedai/agent/utils/format-duration';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import { formatCreditCost } from '@genfeedai/contracts/constants';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
@@ -65,7 +65,7 @@ export function AgentToolCallDisplay({
             </svg>
           )}
           {!isCompleted && !isFailed && (
-            <Spinner className="size-3.5 text-primary" />
+            <Spinner size={ComponentSize.SM} tone="primary" />
           )}
         </span>
 

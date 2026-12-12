@@ -1,5 +1,6 @@
 'use client';
 
+import { ComponentSize } from '@genfeedai/contracts';
 import type { DownloadNodeData } from '@genfeedai/contracts/types';
 import { Button } from '@genfeedai/ui/primitives/button';
 import { Input } from '@genfeedai/ui/primitives/input';
@@ -169,7 +170,7 @@ function DownloadNodeComponent(props: NodeProps) {
               disabled={isDownloading}
             >
               {isDownloading ? (
-                <Spinner className="size-4" />
+                <Spinner size={ComponentSize.SM} />
               ) : (
                 <Download className="size-4" />
               )}
@@ -183,7 +184,7 @@ function DownloadNodeComponent(props: NodeProps) {
             }
           >
             <div className="flex flex-col items-center gap-2">
-              <Spinner className="size-8 text-primary" />
+              <Spinner size={ComponentSize.XL} tone="primary" />
               <span
                 className={
                   'text-xs text-white/80' /* design-system-allow-content-color */

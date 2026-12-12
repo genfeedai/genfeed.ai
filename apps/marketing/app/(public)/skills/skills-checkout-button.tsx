@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type { LayoutProps } from '@props/layout/layout.props';
 import type { SkillsCheckoutButtonProps } from '@props/website/skills-checkout-button.props';
 import { EnvironmentService } from '@services/core/environment.service';
@@ -88,7 +88,7 @@ export default function SkillsCheckoutButton({
       disabled={checkout.isLoading}
       onClick={checkout.startCheckout}
     >
-      {checkout.isLoading ? <Spinner className="size-4" /> : children}
+      {checkout.isLoading ? <Spinner size={ComponentSize.SM} /> : children}
     </Button>
   );
 }

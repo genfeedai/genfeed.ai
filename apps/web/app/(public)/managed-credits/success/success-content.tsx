@@ -13,6 +13,7 @@ import {
 } from '@services/billing/managed-credits.service';
 import { ClipboardService } from '@services/core/clipboard.service';
 import Card from '@ui/card/Card';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
 import {
@@ -207,9 +208,13 @@ function ManagedCreditsSuccessContentInner() {
     <AuthFormLayout>
       <div className="mx-auto w-full max-w-xl">
         <div className="mb-8 text-center">
-          <div className="mb-5 inline-flex size-12 items-center justify-center rounded-xl border border-border bg-tertiary">
-            <Key className="size-5 text-muted-foreground" />
-          </div>
+          <CardIcon
+            className="mb-5 inline-flex"
+            tone="neutral"
+            size="xl"
+            isBordered
+            icon={<Key className="size-5 text-muted-foreground" />}
+          />
           <h1 className="mb-1.5 text-xl font-semibold tracking-tight text-balance">
             {translate('managedCreditsReady')}
           </h1>

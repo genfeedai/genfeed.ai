@@ -92,4 +92,30 @@ describe('Spinner', () => {
     const spinner = screen.getByRole('status');
     expect(spinner).toHaveClass('extra-spaces');
   });
+
+  it.each([
+    [ComponentSize.XL, 'size-8'],
+    ['2xl', 'size-12'],
+    ['3xl', 'size-16'],
+  ] as const)('renders the %s page size', (size, sizeClass) => {
+    render(<Spinner size={size} />);
+
+    expect(screen.getByRole('status')).toHaveClass(sizeClass);
+  });
+
+  it('inherits the surrounding colour unless a tone is set', () => {
+    render(<Spinner />);
+
+    expect(screen.getByRole('status').className).not.toMatch(/\btext-/);
+  });
+
+  it.each([
+    ['foreground', 'text-foreground'],
+    ['muted', 'text-muted-foreground'],
+    ['primary', 'text-primary'],
+  ] as const)('applies the %s tone', (tone, toneClass) => {
+    render(<Spinner tone={tone} />);
+
+    expect(screen.getByRole('status')).toHaveClass(toneClass);
+  });
 });

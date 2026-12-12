@@ -1,5 +1,6 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
 import { Calendar, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -77,9 +78,14 @@ export function ContentCalendarCard({
                     <Plus className="size-3.5" />
                   </Button>
                 ) : (
-                  <span className="mt-1 flex size-5 items-center justify-center rounded-full bg-info/10 text-2xs font-medium text-info ">
-                    {day.postCount}
-                  </span>
+                  <CardIcon
+                    as="span"
+                    className="mt-1"
+                    icon={day.postCount}
+                    shape="full"
+                    size="xs"
+                    tone="info"
+                  />
                 )}
               </div>
             );

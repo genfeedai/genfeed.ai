@@ -10,8 +10,8 @@ import {
 import { EnvironmentService } from '@services/core/environment.service';
 import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
+import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
-import Spinner from '@ui/primitives/spinner';
 import { Switch } from '@ui/primitives/switch';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
@@ -54,11 +54,7 @@ export default function OrganizationCustomModelsCard() {
   );
 
   if (!isReady) {
-    return (
-      <div className="flex items-center justify-center min-h-form">
-        <Spinner className="size-8 text-primary" />
-      </div>
-    );
+    return <Loading className="min-h-form" layout="block" tone="primary" />;
   }
 
   if (!isFleetConnected) {

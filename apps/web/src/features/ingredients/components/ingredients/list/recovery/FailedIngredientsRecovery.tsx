@@ -13,6 +13,7 @@ import {
 } from '@genfeedai/utils/media/ingredient-preview.util';
 import { getIngredientRecovery } from '@genfeedai/utils/media/ingredient-recovery.util';
 import { getIngredientDisplayLabel } from '@genfeedai/utils/media/ingredient-type.util';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import {
@@ -115,16 +116,21 @@ function FailedIngredientRow({
           variant={ButtonVariant.UNSTYLED}
           withWrapper={false}
         >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted">
-            {typeof source === 'object' ? (
-              <FailedIngredientPreview ingredient={source} />
-            ) : (
-              <FileImage
-                aria-hidden="true"
-                className="size-5 text-muted-foreground"
-              />
-            )}
-          </span>
+          <CardIcon
+            as="span"
+            tone="muted"
+            size="lg"
+            icon={
+              typeof source === 'object' ? (
+                <FailedIngredientPreview ingredient={source} />
+              ) : (
+                <FileImage
+                  aria-hidden="true"
+                  className="size-5 text-muted-foreground"
+                />
+              )
+            }
+          />
           <span className="flex min-w-0 flex-col gap-0.5">
             <SimpleTooltip label={label}>
               <span className="truncate text-sm font-medium">{label}</span>

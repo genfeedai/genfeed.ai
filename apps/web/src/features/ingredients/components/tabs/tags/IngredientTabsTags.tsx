@@ -1,5 +1,5 @@
 'use client';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type { ITag } from '@genfeedai/contracts/interfaces';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
@@ -16,12 +16,12 @@ import { useQuery } from '@tanstack/react-query';
 import Card from '@ui/card/Card';
 import MetricCard from '@ui/card/metric-card/MetricCard';
 import { MetricCardGrid } from '@ui/dashboard/MetricCardGrid';
+import Loading from '@ui/loading/default/Loading';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
-import Spinner from '@ui/primitives/spinner';
 import { Plus, Tag } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -256,9 +256,12 @@ export default function IngredientTabsTags({
 
           <div className="max-h-64 overflow-y-auto">
             {isLoading ? (
-              <div className="text-center py-4">
-                <Spinner className="inline-block size-5" />
-              </div>
+              <Loading
+                className="py-4"
+                layout="block"
+                size={ComponentSize.MD}
+                tone="current"
+              />
             ) : filteredAvailableTags.length === 0 ? (
               <EmptyState
                 title={

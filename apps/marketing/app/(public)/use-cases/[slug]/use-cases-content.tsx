@@ -2,6 +2,7 @@ import { getUseCasePresetPages } from '@data/use-case-presets.data';
 import { getUseCaseAudienceName, type UseCase } from '@data/use-cases.data';
 import { getPlanLabel } from '@genfeedai/pricing';
 import { PresetCard } from '@public/presets/presets-content';
+import CardIcon from '@ui/card/icon/CardIcon';
 import {
   GridFrame,
   GridFrameCell,
@@ -96,9 +97,16 @@ export default function UseCasesContent({ useCase }: { useCase: UseCase }) {
                 className="flex items-start gap-5"
                 key={step.step}
               >
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-tertiary text-sm font-semibold tabular-nums text-muted-foreground">
-                  {step.step}
-                </div>
+                <CardIcon
+                  tone="neutral"
+                  size="lg"
+                  isBordered
+                  icon={
+                    <span className="text-muted-foreground tabular-nums">
+                      {step.step}
+                    </span>
+                  }
+                />
                 <div>
                   <Heading as="h4" className="mb-1" size="lg">
                     {step.title}

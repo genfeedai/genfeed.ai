@@ -314,7 +314,7 @@ export default function ClipperResultCard({
         clip.status !== 'failed' &&
         clip.status !== 'degraded' && (
           <div className="mt-auto flex items-center justify-center pt-3">
-            <Spinner size={ComponentSize.SM} className="text-primary/50" />
+            <Spinner size={ComponentSize.SM} tone="muted" />
           </div>
         )}
 
