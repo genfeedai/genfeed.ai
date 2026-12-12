@@ -222,6 +222,55 @@ describe('ContentPreviewCard', () => {
     expect(screen.getByRole('button', { name: 'Looks good' })).toBeDisabled();
   });
 
+  it.each([
+    {
+      kind: 'image',
+      progress: 'Image generation in progress',
+      initial: { status: 'PROCESSING', url: 'https://cdn.test/temp.png' },
+      finalUrl: 'https://cdn.test/final.png',
+    },
+    {
+      kind: 'video',
+      progress: 'Video generation in progress',
+      initial: { status: 'GENERATED' },
+      finalUrl: 'https://cdn.test/final.mp4',
+    },
+  ] as const)(
+    'keeps $kind progress until both generation and preview are ready',
+    async ({ kind, progress, initial, finalUrl }) => {
+      vi.useFakeTimers();
+      const getGeneratedAsset = vi
+        .fn()
+        .mockResolvedValueOnce({ id: 'asset', ...initial })
+        .mockResolvedValue({ id: 'asset', status: 'GENERATED', url: finalUrl });
+      render(
+        <ContentPreviewCard
+          action={{
+            assetId: 'asset',
+            assetKind: kind,
+            id: 'output-card',
+            status: 'processing',
+            title: 'Launch',
+            type: 'content_preview_card',
+          }}
+          apiService={{ getGeneratedAsset }}
+        />,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByLabelText(progress)).toBeVisible();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_000);
+      });
+      expect(screen.queryByLabelText(progress)).toBeNull();
+      expect(screen.getByTestId(`masonry-${kind}`)).toHaveAttribute(
+        'data-url',
+        finalUrl,
+      );
+    },
+  );
+
   it('reconciles an accepted image asset into the persisted conversation card', async () => {
     vi.useFakeTimers();
     const getGeneratedAsset = vi
@@ -243,7 +292,7 @@ describe('ContentPreviewCard', () => {
           title: 'Image generating',
           type: 'content_preview_card',
         }}
-        apiService={{ getGeneratedAsset } as never}
+        apiService={{ getGeneratedAsset }}
       />,
     );
 
@@ -310,7 +359,7 @@ describe('ContentPreviewCard', () => {
           type: 'content_preview_card',
           title: 'Draft preview',
         }}
-        apiService={{ getGeneratedAsset } as never}
+        apiService={{ getGeneratedAsset }}
       />,
     );
 
@@ -339,7 +388,7 @@ describe('ContentPreviewCard', () => {
           type: 'content_preview_card',
           title: 'Draft preview',
         }}
-        apiService={{ getGeneratedAsset } as never}
+        apiService={{ getGeneratedAsset }}
       />,
     );
 
@@ -368,7 +417,7 @@ describe('ContentPreviewCard', () => {
           type: 'content_preview_card',
           title: 'Draft preview',
         }}
-        apiService={{ getGeneratedAsset } as never}
+        apiService={{ getGeneratedAsset }}
       />,
     );
 
@@ -463,6 +512,61 @@ describe('ContentPreviewCard', () => {
       title: 'Image generated',
       type: 'content_preview_card',
     };
+
+    it('keeps review disabled for a processing asset with a placeholder image', () => {
+      render(
+        <ContentPreviewCard
+          action={{ ...imageResult, status: 'processing' }}
+          onUiAction={vi.fn()}
+        />,
+      );
+      expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+    });
+
+    it('drops the previous preview when a variation switches to a new asset', async () => {
+      const apiService = {
+        getGeneratedAsset: vi
+          .fn()
+          .mockResolvedValueOnce({
+            status: 'GENERATED',
+            url: 'https://cdn.test/first.png',
+          })
+          .mockResolvedValue({ status: 'PROCESSING' }),
+      };
+      const pending = { ...imageResult, images: [], status: 'processing' };
+      const { rerender } = render(
+        <ContentPreviewCard action={pending} apiService={apiService} />,
+      );
+      expect(await screen.findByTestId('masonry-image')).toHaveAttribute(
+        'data-url',
+        'https://cdn.test/first.png',
+      );
+      rerender(
+        <ContentPreviewCard
+          action={{ ...pending, assetId: 'replacement' }}
+          apiService={apiService}
+        />,
+      );
+      expect(screen.queryByTestId('masonry-image')).toBeNull();
+      expect(
+        screen.getByLabelText('Image generation in progress'),
+      ).toBeVisible();
+    });
+
+    it('unlocks review when the conversation supplies the finished image', () => {
+      const { rerender } = render(
+        <ContentPreviewCard
+          action={{ ...imageResult, images: [], status: 'processing' }}
+        />,
+      );
+      expect(
+        screen.getByLabelText('Image generation in progress'),
+      ).toBeVisible();
+      rerender(
+        <ContentPreviewCard action={imageResult} onUiAction={vi.fn()} />,
+      );
+      expect(screen.getByRole('button', { name: 'Use this' })).toBeEnabled();
+    });
 
     it('offers the five follow-ups under a finished image and sends one in the conversation', async () => {
       const user = userEvent.setup();
