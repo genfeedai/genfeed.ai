@@ -210,6 +210,7 @@ export {
   SelectTrigger,
   SelectValue,
 } from './select';
+export { SelectionMark, type SelectionMarkProps } from './selection-mark';
 export { Separator } from './separator';
 export { Skeleton } from './skeleton';
 export { Slider } from './slider';
