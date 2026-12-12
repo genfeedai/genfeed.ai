@@ -27,9 +27,13 @@ import {
   type StoryboardSlideshowDraftRequest,
   storyboardSlideshowDraftOutputSchema,
 } from '@api/collections/content-runs/services/storyboard-slideshow-draft';
-import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
+import { brandContextBudgetForModel } from '@api/services/agent-context-assembly/brand-context-budget.util';
 import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
+import {
+  buildStructuredResponseFormat,
+  toStructuredJsonSchema,
+} from '@api/services/integrations/llm/structured-output.util';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import type { StoryboardPlan } from '@genfeedai/contracts/api-types/contracts/storyboard-plan.contract';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
@@ -41,6 +45,16 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { z } from 'zod';
+
+/**
+ * Context window of `LLM_DEFAULTS.productTextFallback` (Gemini 4 Hydrogen), 1,048,576
+ * tokens per OpenRouter's model list. It sets how much brand brief a plan may be
+ * written against.
+ */
+const STORYBOARD_MODEL_CONTEXT_TOKENS = 1_048_576;
+const STORYBOARD_BRIEF_CHARACTER_BUDGET = brandContextBudgetForModel(
+  STORYBOARD_MODEL_CONTEXT_TOKENS,
+);
 
 const RETRYABLE_MESSAGE =
   'The storyboard draft could not be generated. Nothing was changed; try again.';
@@ -90,15 +104,17 @@ export class StoryboardPlanDraftService {
       userId: request.userId,
     });
     const formattedBrief = this.harness
-      .formatBriefWithinBudget(brief, BRAND_CONTEXT_CHARACTER_BUDGET)
+      .formatBriefWithinBudget(brief, STORYBOARD_BRIEF_CHARACTER_BUDGET)
       .trim();
     if (
       !brief ||
       !formattedBrief ||
-      formattedBrief.length > BRAND_CONTEXT_CHARACTER_BUDGET
+      formattedBrief.length > STORYBOARD_BRIEF_CHARACTER_BUDGET
     ) {
       this.logger.warn(`${this.constructor.name} harness brief unavailable`, {
         brandId: request.brandId,
+        budget: STORYBOARD_BRIEF_CHARACTER_BUDGET,
+        formattedLength: formattedBrief.length,
         organizationId: request.organizationId,
       });
       throw new ServiceUnavailableException(
@@ -134,14 +150,10 @@ export class StoryboardPlanDraftService {
         model: LLM_DEFAULTS.productTextFallback,
         max_tokens: 8192,
         messages: buildStoryboardDraftMessages(request, harnessBrief),
-        response_format: {
-          type: 'json_schema',
-          json_schema: {
-            name: 'storyboard_plan_draft',
-            strict: true,
-            schema: z.toJSONSchema(storyboardDraftOutputSchema),
-          },
-        },
+        response_format: buildStructuredResponseFormat(
+          'storyboard_plan_draft',
+          toStructuredJsonSchema(storyboardDraftOutputSchema),
+        ),
       });
       const output = storyboardDraftOutputSchema.parse(
         fitStoryboardSectionLabels(
@@ -171,14 +183,10 @@ export class StoryboardPlanDraftService {
         model: LLM_DEFAULTS.productTextFallback,
         max_tokens: 8192,
         messages: buildStoryboardSlideshowDraftMessages(request, harnessBrief),
-        response_format: {
-          type: 'json_schema',
-          json_schema: {
-            name: 'storyboard_slideshow_draft',
-            strict: true,
-            schema: z.toJSONSchema(storyboardSlideshowDraftOutputSchema),
-          },
-        },
+        response_format: buildStructuredResponseFormat(
+          'storyboard_slideshow_draft',
+          toStructuredJsonSchema(storyboardSlideshowDraftOutputSchema),
+        ),
       });
       const output = storyboardSlideshowDraftOutputSchema.parse(
         fitStoryboardSectionLabels(
@@ -210,14 +218,10 @@ export class StoryboardPlanDraftService {
         // cutaway briefs; leave headroom for reasoning.
         max_tokens: 32_768,
         messages: buildStoryboardLongFormDraftMessages(request, harnessBrief),
-        response_format: {
-          type: 'json_schema',
-          json_schema: {
-            name: 'storyboard_long_form_draft',
-            strict: true,
-            schema: z.toJSONSchema(storyboardLongFormDraftOutputSchema),
-          },
-        },
+        response_format: buildStructuredResponseFormat(
+          'storyboard_long_form_draft',
+          toStructuredJsonSchema(storyboardLongFormDraftOutputSchema),
+        ),
       });
       const output = storyboardLongFormDraftOutputSchema.parse(
         fitStoryboardSectionLabels(
@@ -245,14 +249,10 @@ export class StoryboardPlanDraftService {
         model: LLM_DEFAULTS.productTextFallback,
         max_tokens: 32_768,
         messages: buildStoryboardLongFormTranslationMessages(request),
-        response_format: {
-          type: 'json_schema',
-          json_schema: {
-            name: 'storyboard_long_form_translation',
-            strict: true,
-            schema: z.toJSONSchema(storyboardLongFormTranslationOutputSchema),
-          },
-        },
+        response_format: buildStructuredResponseFormat(
+          'storyboard_long_form_translation',
+          toStructuredJsonSchema(storyboardLongFormTranslationOutputSchema),
+        ),
       });
       const output = storyboardLongFormTranslationOutputSchema.parse(
         fitStoryboardSectionLabels(

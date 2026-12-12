@@ -384,6 +384,37 @@ describe('StoryboardPlanDraftService', () => {
     );
   });
 
+  it('sends the provider a schema without the JSON Schema keywords it rejects', async () => {
+    const { service, chatCompletion } = build(JSON.stringify(output));
+    await service.draft(request());
+    const call = chatCompletion.mock.calls[0] as unknown as [
+      { response_format: { json_schema: { schema: unknown } } },
+    ];
+    const sent = JSON.stringify(call[0].response_format.json_schema.schema);
+    for (const keyword of [
+      '$schema',
+      'minLength',
+      'maxLength',
+      'minItems',
+      'maxItems',
+      'exclusiveMinimum',
+      'maximum',
+      'minimum',
+    ]) {
+      expect(sent).not.toContain(`"${keyword}"`);
+    }
+  });
+
+  it('drafts against a brand brief longer than the 6,000 character default', async () => {
+    const { service, chatCompletion } = build(JSON.stringify(output), {
+      brief: { id: 'b' },
+      formatted: 'x'.repeat(9_000),
+    });
+    const { plan } = await service.draft(request());
+    expect(plan.shots).toHaveLength(2);
+    expect(chatCompletion).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the draft when the model runs a section label over 40 characters', async () => {
     const { service } = build(
       JSON.stringify({
@@ -478,7 +509,7 @@ describe('StoryboardPlanDraftService', () => {
     ['an empty brief', { brief: { id: 'b' }, formatted: '   ' }],
     [
       'an over-budget brief',
-      { brief: { id: 'b' }, formatted: 'x'.repeat(6001) },
+      { brief: { id: 'b' }, formatted: 'x'.repeat(24_001) },
     ],
   ])(
     'refuses %s with a retryable 503 before any model call',
