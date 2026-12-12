@@ -1,5 +1,6 @@
 import {
   describeAvatarVideoPricing,
+  isMcpRelocationTool,
   isMcpRemovalTool,
   McpToolInputError,
 } from '@genfeedai/actions';
@@ -322,6 +323,15 @@ export function confirmationRequiredToolResult(
       toolName,
       message:
         'Nothing was deleted. Tell the person exactly what will be deleted (the post and its channel and state, and the media) and whether it is also deleted on the social network (deleteOnPlatform) or stays live there, then ask them to confirm in this conversation. ' +
+        'Only after they agree, repeat this same call with confirmed set to true. Never set confirmed on your own.',
+    });
+  }
+  if (isMcpRelocationTool(toolName)) {
+    return mcpToolErrorResult({
+      code: 'confirmation_required',
+      toolName,
+      message:
+        'Nothing was moved. Tell the person exactly which assets move and to which brand and organization, that a folder or tag the target brand cannot see is let go, and that an asset a post uses stays where it is, then ask them to confirm in this conversation. ' +
         'Only after they agree, repeat this same call with confirmed set to true. Never set confirmed on your own.',
     });
   }

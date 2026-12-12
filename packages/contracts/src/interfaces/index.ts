@@ -263,6 +263,7 @@ export * from './ingredients/ingredient-generation-cost.interface';
 export * from './ingredients/ingredient-lineage.interface';
 export * from './ingredients/ingredient-metadata-patch.interface';
 export * from './ingredients/library-asset-metadata.interface';
+export * from './ingredients/library-asset-move.interface';
 export * from './ingredients/library-assets-refresh.interface';
 export * from './ingredients/library-summary.interface';
 export * from './ingredients/media-moderation.interface';

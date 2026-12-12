@@ -5,6 +5,7 @@ import type {
   AgentToolResult,
   AgentUntrustedContentGateResult,
   IArticleDeliveryRequest,
+  ILibraryAssetMoveResult,
   IPublishingProviderReadiness,
   IReleaseGroup,
   OrganizationOption,
@@ -79,6 +80,7 @@ import type {
   SavedCharacterResponse,
 } from '@mcp/shared/interfaces/character.interface';
 import type {
+  AssetMoveParams,
   AssetRemovalResponse,
   PostRemovalResponse,
 } from '@mcp/shared/interfaces/content-removal.interface';
@@ -398,6 +400,10 @@ export class ClientService {
 
   saveCharacter(params: SaveCharacterParams): Promise<SavedCharacterResponse> {
     return this.content.saveCharacter(params);
+  }
+
+  moveAssets(params: AssetMoveParams): Promise<ILibraryAssetMoveResult> {
+    return this.content.moveAssets(params);
   }
 
   searchArticles(params: ArticleSearchParams): Promise<ArticleSearchResult[]> {

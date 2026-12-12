@@ -75,6 +75,21 @@ function build() {
       publishedUrl: null,
       verified: { mediaGone: true, postGone: true },
     }),
+    moveAssets: vi.fn().mockResolvedValue({
+      moved: [
+        {
+          brandId: 'result-private',
+          droppedTagIds: [],
+          folderId: null,
+          id: 'result-private',
+          isCharacterCleared: false,
+          organizationId: 'org-private',
+        },
+      ],
+      refused: [],
+      targetBrandId: 'result-private',
+      targetOrganizationId: 'org-private',
+    }),
     listWorkflowTemplates: vi.fn().mockResolvedValue([
       {
         category: 'image',

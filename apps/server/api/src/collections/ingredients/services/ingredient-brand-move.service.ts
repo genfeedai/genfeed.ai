@@ -1,0 +1,658 @@
+import {
+  type BrandAccessActor,
+  BrandAccessService,
+} from '@api/authorization/brand-access/brand-access.service';
+import {
+  canEditAssetTags,
+  type TagEditor,
+} from '@api/collections/ingredients/utils/ingredient-tag-edit-access.util';
+import {
+  isFolderKeptForTarget,
+  isTagVisibleToTarget,
+  LibraryAssetMoveRefusedError,
+  type MovableFolder,
+  type MovableTag,
+  type MoveTarget,
+} from '@api/collections/ingredients/utils/library-asset-move.util';
+import { MembersService } from '@api/collections/members/services/members.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
+import {
+  IngredientStatus,
+  WORKFLOW_NODE_CONTINUATION_ACTIVE_STATUSES,
+} from '@genfeedai/contracts';
+import type {
+  ILibraryAssetMoved,
+  ILibraryAssetMoveRefusal,
+  ILibraryAssetMoveResult,
+  ILibraryAssetMoveTargetOrganization,
+  ILibraryAssetMoveTargets,
+  LibraryAssetMoveRefusalReason,
+} from '@genfeedai/contracts/interfaces';
+import { Prisma } from '@genfeedai/prisma';
+import { LoggerService } from '@libs/logger/logger.service';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
+import { Traced } from '@libs/tracing/traced';
+import { ForbiddenException, Injectable } from '@nestjs/common';
+
+export interface MoveIngredientsToBrandParams {
+  /** The caller, acting in the source organization. */
+  actor: Omit<BrandAccessActor, 'organizationId'>;
+  editor: TagEditor;
+  ids: string[];
+  /** The source organization: the request's own. */
+  organizationId: string;
+  targetBrandId: string;
+}
+
+interface MoveCandidate {
+  folder: MovableFolder | null;
+  folderId: string | null;
+  id: string;
+  personaId: string | null;
+  promptId: string | null;
+  tags: MovableTag[];
+}
+
+type MoveClient = Prisma.TransactionClient;
+
+/**
+ * Library assets moved to another brand, of this organization or of another
+ * one the caller belongs to (#13016).
+ *
+ * The caller must be able to edit each asset (the bulk delete and tag rule)
+ * and must reach the target brand through a live membership of its
+ * organization. Each asset moves in its own transaction, so one refusal or
+ * failure never holds back the rest, and every asset is reported.
+ *
+ * What moves with an asset: its metadata and lineage (they key on the asset
+ * id), its scene read, captions, moderation, perception and text decisions.
+ * A move to another organization gives the asset a copy of its prompt in the
+ * target organization; the original prompt stays where it was, as other
+ * assets or articles may share it.
+ *
+ * What does not: a folder the target brand cannot see is cleared, tags it
+ * cannot see are unlinked (reported as `droppedTagIds`), and a move to another
+ * organization clears the character attribution, as characters belong to one
+ * organization. An asset in use by a post, character, brand, organization
+ * setting, saved element or a running workflow is refused, never unlinked:
+ * detaching it is the caller's call to make. Records that only point at the
+ * asset (tracked links, clipper results, editor projects, spent credits) stay
+ * in the source organization.
+ */
+@Traced()
+@Injectable()
+export class IngredientBrandMoveService {
+  private readonly constructorName = this.constructor.name;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly brandAccess: BrandAccessService,
+    private readonly members: MembersService,
+    private readonly logger: LoggerService,
+  ) {}
+
+  /**
+   * The brands the caller can move assets to: for each organization of their
+   * live memberships, the brands their access reaches there, read in that
+   * organization's own tenant context by the same rule a move asserts. An
+   * organization the caller reaches no brand of is left out.
+   */
+  async listTargets(
+    actor: Omit<BrandAccessActor, 'organizationId'>,
+  ): Promise<ILibraryAssetMoveTargets> {
+    const memberships = await this.members.findActiveForUserAccess(
+      actor.userId,
+    );
+    const organizationIds = [
+      ...new Set(
+        memberships
+          .map((membership) => String(membership.organizationId ?? ''))
+          .filter(Boolean),
+      ),
+    ];
+
+    const organizations: ILibraryAssetMoveTargetOrganization[] = [];
+    for (const organizationId of organizationIds) {
+      const target = await runWithTenantContext(
+        { organizationId },
+        async () => await this.readTargetOrganization(actor, organizationId),
+      );
+      if (target && target.brands.length > 0) {
+        organizations.push(target);
+      }
+    }
+    return { organizations };
+  }
+
+  private async readTargetOrganization(
+    actor: Omit<BrandAccessActor, 'organizationId'>,
+    organizationId: string,
+  ): Promise<ILibraryAssetMoveTargetOrganization | null> {
+    let where: Prisma.BrandWhereInput;
+    try {
+      where = await this.brandAccess.predicate({ ...actor, organizationId });
+    } catch (error: unknown) {
+      if (error instanceof ForbiddenException) {
+        return null;
+      }
+      throw error;
+    }
+    const organization = await this.prisma.organization.findFirst({
+      select: { id: true, label: true, slug: true },
+      where: { id: organizationId, isDeleted: false },
+    });
+    if (!organization) {
+      return null;
+    }
+    const brands = await this.prisma.brand.findMany({
+      orderBy: { label: 'asc' },
+      select: { id: true, label: true },
+      where: { AND: [where, { isDeleted: false, organizationId }] },
+    });
+    return {
+      brands,
+      id: organization.id,
+      label: organization.label,
+      slug: organization.slug,
+    };
+  }
+
+  async moveToBrand(
+    params: MoveIngredientsToBrandParams,
+  ): Promise<ILibraryAssetMoveResult> {
+    const sourceOrganizationId = params.organizationId;
+    const ids = [...new Set(params.ids)];
+    const target = await this.resolveTarget(params);
+    const isCrossOrganization = target.organizationId !== sourceOrganizationId;
+
+    const refused: ILibraryAssetMoveRefusal[] = [];
+    const candidates = await this.readCandidates(
+      sourceOrganizationId,
+      ids,
+      params.editor,
+      target,
+      refused,
+    );
+
+    const blockers = await findMoveBlockers(
+      this.prisma,
+      sourceOrganizationId,
+      candidates.map((candidate) => candidate.id),
+    );
+
+    const movedIds: string[] = [];
+    const droppedTagIdsById = new Map<string, string[]>();
+    for (const candidate of candidates) {
+      const blocker = blockers.get(candidate.id);
+      if (blocker) {
+        refused.push({ id: candidate.id, reason: blocker });
+        continue;
+      }
+      const droppedTagIds = candidate.tags
+        .filter((tag) => !isTagVisibleToTarget(tag, target))
+        .map((tag) => tag.id);
+      try {
+        await this.moveOne(
+          candidate,
+          droppedTagIds,
+          sourceOrganizationId,
+          target,
+        );
+        movedIds.push(candidate.id);
+        droppedTagIdsById.set(candidate.id, droppedTagIds);
+      } catch (error: unknown) {
+        if (error instanceof LibraryAssetMoveRefusedError) {
+          refused.push({ id: candidate.id, reason: error.reason });
+          continue;
+        }
+        this.logger.error(`${this.constructorName} asset move failed`, {
+          error,
+          ingredientId: candidate.id,
+          sourceOrganizationId,
+          targetOrganizationId: target.organizationId,
+        });
+        refused.push({ id: candidate.id, reason: 'move_failed' });
+      }
+    }
+
+    const moved = await this.readBack(
+      movedIds,
+      target,
+      droppedTagIdsById,
+      isCrossOrganization,
+      candidates,
+    );
+
+    this.logger.log(`${this.constructorName} moved assets`, {
+      moved: moved.length,
+      refused: refused.length,
+      sourceOrganizationId,
+      targetBrandId: target.brandId,
+      targetOrganizationId: target.organizationId,
+    });
+
+    return {
+      moved,
+      refused,
+      targetBrandId: target.brandId,
+      targetOrganizationId: target.organizationId,
+    };
+  }
+
+  /**
+   * The target brand's organization, then the caller's access to the brand
+   * there. Organization is a root model, so finding it through the brand
+   * reads no row of another tenant; access is checked in the target
+   * organization's own tenant context, as a request there would be.
+   */
+  private async resolveTarget(
+    params: MoveIngredientsToBrandParams,
+  ): Promise<MoveTarget> {
+    const organization = await this.prisma.organization.findFirst({
+      select: { id: true },
+      where: {
+        brands: { some: { id: params.targetBrandId, isDeleted: false } },
+        isDeleted: false,
+      },
+    });
+    if (!organization) {
+      throw new NotFoundException('Brand', params.targetBrandId);
+    }
+
+    const target: MoveTarget = {
+      brandId: params.targetBrandId,
+      organizationId: organization.id,
+    };
+    await runWithTenantContext({ organizationId: target.organizationId }, () =>
+      this.brandAccess.assert(
+        { ...params.actor, organizationId: target.organizationId },
+        target.brandId,
+      ),
+    );
+    return target;
+  }
+
+  private async readCandidates(
+    sourceOrganizationId: string,
+    ids: string[],
+    editor: TagEditor,
+    target: MoveTarget,
+    refused: ILibraryAssetMoveRefusal[],
+  ): Promise<MoveCandidate[]> {
+    const rows = await this.prisma.ingredient.findMany({
+      select: {
+        brandId: true,
+        folder: {
+          select: { brandId: true, isDeleted: true, organizationId: true },
+        },
+        folderId: true,
+        id: true,
+        personaId: true,
+        promptId: true,
+        scope: true,
+        status: true,
+        tags: {
+          select: {
+            brandId: true,
+            id: true,
+            isDeleted: true,
+            organizationId: true,
+            userId: true,
+          },
+        },
+        userId: true,
+      },
+      where: scopedWhere(sourceOrganizationId, { id: { in: ids } }),
+    });
+    const rowById = new Map(rows.map((row) => [row.id, row]));
+
+    const candidates: MoveCandidate[] = [];
+    for (const id of ids) {
+      const row = rowById.get(id);
+      const reason: LibraryAssetMoveRefusalReason | null = !row
+        ? 'not_found'
+        : !canEditAssetTags(row, editor)
+          ? 'not_editable'
+          : row.brandId === target.brandId &&
+              sourceOrganizationId === target.organizationId
+            ? 'already_in_brand'
+            : row.status === IngredientStatus.PROCESSING
+              ? 'in_progress'
+              : null;
+      if (!row || reason) {
+        refused.push({ id, reason: reason ?? 'not_found' });
+        continue;
+      }
+      candidates.push({
+        folder: row.folder,
+        folderId: row.folderId,
+        id: row.id,
+        personaId: row.personaId,
+        promptId: row.promptId,
+        tags: row.tags,
+      });
+    }
+    return candidates;
+  }
+
+  private async moveOne(
+    candidate: MoveCandidate,
+    droppedTagIds: string[],
+    sourceOrganizationId: string,
+    target: MoveTarget,
+  ): Promise<void> {
+    const isCrossOrganization = target.organizationId !== sourceOrganizationId;
+    const isFolderKept = isFolderKeptForTarget(candidate.folder, target);
+
+    await this.prisma.$transaction(async (tx) => {
+      // Rewrite the row inside the source organization first. The update
+      // proves the asset is still a live asset of the source organization and
+      // holds its row lock until commit.
+      await tx.ingredient.update({
+        data: {
+          ...(isCrossOrganization ? {} : { brandId: target.brandId }),
+          ...(isFolderKept || candidate.folderId === null
+            ? {}
+            : { folderId: null }),
+          ...(droppedTagIds.length > 0
+            ? { tags: { disconnect: droppedTagIds.map((id) => ({ id })) } }
+            : {}),
+        },
+        select: { id: true },
+        where: scopedWhere(sourceOrganizationId, {
+          id: candidate.id,
+          status: { not: IngredientStatus.PROCESSING },
+        }),
+      });
+
+      // Re-read the blockers under that lock: a post or character may have
+      // started using the asset since the batch check.
+      const blocker = (
+        await findMoveBlockers(tx, sourceOrganizationId, [candidate.id])
+      ).get(candidate.id);
+      if (blocker) {
+        throw new LibraryAssetMoveRefusedError(blocker);
+      }
+
+      if (!isCrossOrganization) {
+        return;
+      }
+
+      const prompt = candidate.promptId
+        ? await tx.prompt.findFirst({
+            where: {
+              id: candidate.promptId,
+              isDeleted: false,
+              OR: [
+                { organizationId: sourceOrganizationId },
+                { organizationId: null },
+              ],
+            },
+          })
+        : null;
+
+      await runWithTenantContext(
+        { organizationId: target.organizationId },
+        async () => {
+          const promptId = prompt
+            ? await copyPromptToTarget(tx, prompt, candidate.id, target)
+            : null;
+
+          // The organization changes here, so this write runs in the target
+          // tenant and can only name the source organization negatively. The
+          // source-scoped update above already proved and locked this exact
+          // row in this transaction, so `not` cannot reach any other row.
+          const moved = await tx.ingredient.updateMany({
+            data: {
+              brandId: target.brandId,
+              organizationId: target.organizationId,
+              personaId: null,
+              personaSlug: null,
+              promptId,
+            },
+            where: {
+              id: candidate.id,
+              isDeleted: false,
+              organizationId: { not: target.organizationId },
+            },
+          });
+          if (moved.count !== 1) {
+            throw new Error('The asset changed while it was being moved');
+          }
+
+          await moveOrganizationKeyedRows(
+            tx,
+            candidate.id,
+            target.organizationId,
+          );
+        },
+      );
+    });
+  }
+
+  private async readBack(
+    movedIds: string[],
+    target: MoveTarget,
+    droppedTagIdsById: Map<string, string[]>,
+    isCrossOrganization: boolean,
+    candidates: MoveCandidate[],
+  ): Promise<ILibraryAssetMoved[]> {
+    if (movedIds.length === 0) {
+      return [];
+    }
+    // Awaited inside the callback: a Prisma query runs on its first `.then()`,
+    // so a query handed back unawaited would run outside the target tenant.
+    const rows = await runWithTenantContext(
+      { organizationId: target.organizationId },
+      async () =>
+        await this.prisma.ingredient.findMany({
+          select: {
+            brandId: true,
+            folderId: true,
+            id: true,
+            organizationId: true,
+          },
+          where: scopedWhere(target.organizationId, {
+            brandId: target.brandId,
+            id: { in: movedIds },
+          }),
+        }),
+    );
+    const rowById = new Map(rows.map((row) => [row.id, row]));
+    const hadCharacter = new Set(
+      candidates
+        .filter((candidate) => candidate.personaId !== null)
+        .map((candidate) => candidate.id),
+    );
+
+    const moved: ILibraryAssetMoved[] = [];
+    for (const id of movedIds) {
+      const row = rowById.get(id);
+      if (!row?.brandId || !row.organizationId) {
+        this.logger.error(
+          `${this.constructorName} moved asset missing on read back`,
+          { ingredientId: id, targetBrandId: target.brandId },
+        );
+        continue;
+      }
+      moved.push({
+        brandId: row.brandId,
+        droppedTagIds: droppedTagIdsById.get(id) ?? [],
+        folderId: row.folderId,
+        id,
+        isCharacterCleared: isCrossOrganization && hadCharacter.has(id),
+        organizationId: row.organizationId,
+      });
+    }
+    return moved;
+  }
+}
+
+/**
+ * Why each asset cannot move yet, read in the source organization. A post,
+ * character, brand, organization setting or saved element that uses the
+ * asset would lose it or point into another brand, and an open workflow
+ * continuation would write it back where it was.
+ */
+async function findMoveBlockers(
+  client: MoveClient,
+  organizationId: string,
+  ids: string[],
+): Promise<Map<string, LibraryAssetMoveRefusalReason>> {
+  const blockers = new Map<string, LibraryAssetMoveRefusalReason>();
+  if (ids.length === 0) {
+    return blockers;
+  }
+  const inIds = { in: ids };
+  const [
+    continuations,
+    postLinks,
+    postEntities,
+    characterReferences,
+    characters,
+    brands,
+    settings,
+    elementReferences,
+  ] = await Promise.all([
+    client.workflowNodeContinuation.findMany({
+      select: { ingredientId: true },
+      where: {
+        ingredientId: inIds,
+        organizationId,
+        status: { in: [...WORKFLOW_NODE_CONTINUATION_ACTIVE_STATUSES] },
+      },
+    }),
+    client.postIngredient.findMany({
+      select: { ingredientId: true },
+      where: { ingredientId: inIds, organizationId },
+    }),
+    client.post.findMany({
+      select: { entityIngredientId: true },
+      where: scopedWhere(organizationId, { entityIngredientId: inIds }),
+    }),
+    client.personaReference.findMany({
+      select: { ingredientId: true },
+      where: { ingredientId: inIds, organizationId },
+    }),
+    client.persona.findMany({
+      select: { avatarIngredientId: true, voiceIngredientId: true },
+      where: scopedWhere(organizationId, {
+        OR: [{ avatarIngredientId: inIds }, { voiceIngredientId: inIds }],
+      }),
+    }),
+    client.brand.findMany({
+      select: { musicIngredientId: true, voiceIngredientId: true },
+      where: scopedWhere(organizationId, {
+        OR: [{ musicIngredientId: inIds }, { voiceIngredientId: inIds }],
+      }),
+    }),
+    client.organizationSetting.findMany({
+      select: { defaultAvatarIngredientId: true },
+      where: { defaultAvatarIngredientId: inIds, organizationId },
+    }),
+    client.libraryElementReference.findMany({
+      select: { ingredientId: true },
+      where: { ingredientId: inIds, organizationId },
+    }),
+  ]);
+
+  // Later entries win: the order below is least to most specific.
+  const mark = (
+    reason: LibraryAssetMoveRefusalReason,
+    assetIds: Array<string | null>,
+  ): void => {
+    for (const id of assetIds) {
+      if (id && ids.includes(id)) {
+        blockers.set(id, reason);
+      }
+    }
+  };
+  mark(
+    'used_by_library_element',
+    elementReferences.map((row) => row.ingredientId),
+  );
+  mark('used_by_brand', [
+    ...brands.flatMap((row) => [row.musicIngredientId, row.voiceIngredientId]),
+    ...settings.map((row) => row.defaultAvatarIngredientId),
+  ]);
+  mark('used_by_character', [
+    ...characterReferences.map((row) => row.ingredientId),
+    ...characters.flatMap((row) => [
+      row.avatarIngredientId,
+      row.voiceIngredientId,
+    ]),
+  ]);
+  mark('used_by_post', [
+    ...postLinks.map((row) => row.ingredientId),
+    ...postEntities.map((row) => row.entityIngredientId),
+  ]);
+  mark(
+    'in_progress',
+    continuations.map((row) => row.ingredientId),
+  );
+  return blockers;
+}
+
+type MovablePrompt = NonNullable<
+  Awaited<ReturnType<MoveClient['prompt']['findFirst']>>
+>;
+
+/**
+ * The prompt the moved asset keeps, copied into the target brand. The source
+ * keeps its own prompt: other assets, articles or metadata may still use it.
+ */
+async function copyPromptToTarget(
+  tx: MoveClient,
+  prompt: MovablePrompt,
+  ingredientId: string,
+  target: MoveTarget,
+): Promise<string> {
+  const {
+    articleId: _articleId,
+    brandId: _brandId,
+    createdAt: _createdAt,
+    id: _id,
+    ingredientId: _ingredientId,
+    organizationId: _organizationId,
+    structuredSlots,
+    updatedAt: _updatedAt,
+    ...fields
+  } = prompt;
+  const copy = await tx.prompt.create({
+    data: {
+      ...fields,
+      brandId: target.brandId,
+      ingredientId,
+      organizationId: target.organizationId,
+      structuredSlots: structuredSlots ?? Prisma.DbNull,
+    },
+    select: { id: true },
+  });
+  return copy.id;
+}
+
+/**
+ * Rows that describe the asset and are keyed to its organization follow it,
+ * trashed ones too, so nothing about the asset stays behind in the
+ * organization that gave it up. Runs in the target tenant, after the asset
+ * row itself was proved and locked in the source one.
+ */
+async function moveOrganizationKeyedRows(
+  tx: MoveClient,
+  ingredientId: string,
+  targetOrganizationId: string,
+): Promise<void> {
+  const where = {
+    ingredientId,
+    organizationId: { not: targetOrganizationId },
+    // Live and trashed rows alike.
+    OR: [{ isDeleted: false }, { isDeleted: true }],
+  };
+  const data = { organizationId: targetOrganizationId };
+  await tx.caption.updateMany({ data, where });
+  await tx.mediaModeration.updateMany({ data, where });
+  await tx.mediaPerception.updateMany({ data, where });
+  await tx.mediaTextDecision.updateMany({ data, where });
+}

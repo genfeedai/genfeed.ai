@@ -124,6 +124,23 @@
     "saveFailed": "Could not save your review. Try again."
   },
   "otherAssets": "Other assets",
+  "brandMove": {
+    "action": "Move to brand",
+    "cancel": "Cancel",
+    "confirm": "Move",
+    "confirmDetail": "A folder or tag the brand cannot see is let go. An asset a post uses, or one still in progress, stays where it is.",
+    "confirmTitle": "Move {count, plural, one {# asset} other {# assets}} to {destination}?",
+    "failed": "Nothing was moved. Try again.",
+    "loadFailed": "Brands could not be loaded. Close and try again.",
+    "loading": "Loading brands…",
+    "moveSelected": "{count, plural, one {Move # selected asset to another brand} other {Move # selected assets to another brand}}",
+    "moved": "{count, plural, one {Moved # asset} other {Moved # assets}} to {destination}",
+    "noMatch": "No matching brand.",
+    "overLimit": "Select up to {limit} assets to move them to another brand together",
+    "partial": "Moved {moved} to {destination}. {refused} stayed where they were: a post uses them, they are still in progress, or you cannot edit them.",
+    "searchLabel": "Search brands",
+    "searchPlaceholder": "Search brands"
+  },
   "folders": {
     "allAssets": "All assets",
     "loading": "Loading folders…",

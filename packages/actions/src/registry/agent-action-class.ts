@@ -184,6 +184,20 @@ export function isMcpRemovalTool(toolName: string): boolean {
 }
 
 /**
+ * Tools that move a person's content to another brand or organization. Like a
+ * removal, an MCP call never runs until the agent has confirmed this exact move
+ * with the person in the conversation.
+ */
+const MCP_APPROVAL_RELOCATION_TOOL_NAMES = curatedActionNames(
+  (entry) => entry.mcpApproval === 'relocation',
+);
+
+/** Whether this tool moves content, so its confirmation text says what moves where. */
+export function isMcpRelocationTool(toolName: string): boolean {
+  return MCP_APPROVAL_RELOCATION_TOOL_NAMES.has(toolName);
+}
+
+/**
  * Whether an MCP call to this tool can ever wait in the approvals queue. Only
  * posting and media generation do. Reads, drafts, brand setup and everything
  * else run at once, whatever their credit cost; the API still checks the
@@ -196,6 +210,7 @@ export function isMcpApprovalScopeTool(toolName: string): boolean {
     actionClass === AGENT_ACTION_CLASS.CREDIT_SPENDING ||
     MCP_APPROVAL_POSTING_TOOL_NAMES.has(toolName) ||
     MCP_APPROVAL_REMOVAL_TOOL_NAMES.has(toolName) ||
+    MCP_APPROVAL_RELOCATION_TOOL_NAMES.has(toolName) ||
     MCP_APPROVAL_GENERATION_TOOL_NAMES.has(toolName)
   );
 }
