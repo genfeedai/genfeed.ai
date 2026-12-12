@@ -41,3 +41,27 @@
 @source not "../../../**/.next/**";
 @source not "../../../**/dist/**";
 @source not "../../../**/coverage/**";
+
+/* The cue follows the same stagger as each draft. Keep the grid still. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-campaign][data-phase="make"] ul > li::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 15;
+    pointer-events: none;
+    border: 2px solid hsl(var(--foreground) / 0.65);
+    background-color: hsl(var(--foreground) / 0.06);
+    opacity: 0;
+    animation: draft-highlight 500ms ease-out var(--draft-delay, 0ms);
+  }
+}
+
+@keyframes draft-highlight {
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
