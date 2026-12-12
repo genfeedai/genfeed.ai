@@ -10,6 +10,7 @@ import { createPlaywrightApiRoutePattern } from '../../config/environment';
 import {
   mockActiveSubscription,
   mockAnalyticsData,
+  mockAnalyticsPeriod,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { AnalyticsPage } from '../../pages/analytics.page';
@@ -105,6 +106,17 @@ async function mockOverviewData(
   kpiEndpoint: RegExp = BRAND_ANALYTICS,
 ): Promise<string[]> {
   const kpiRequests: string[] = [];
+  await mockAnalyticsPeriod(page, {
+    totalPosts: 18,
+    totalViews: PERIOD_TOTALS.totalViews,
+    totalEngagement: PERIOD_ENGAGEMENT,
+    avgEngagementRate: PERIOD_ENGAGEMENT_RATE,
+    coveredDestinations: 18,
+    eligibleDestinations: 18,
+    viewDestinations: 18,
+    publishedDestinations: 18,
+    growth: { engagement: 16, posts: 0, views: 21 },
+  });
   await page.route(kpiEndpoint, async (route) => {
     kpiRequests.push(route.request().url());
     await route.fulfill({
@@ -205,7 +217,7 @@ function kpiCard(page: Page, label: string): Locator {
   return page
     .locator('main')
     .getByTestId('metric-card')
-    .filter({ hasText: label });
+    .filter({ has: page.getByText(label, { exact: true }) });
 }
 
 function dateParams(url: string): { endDate: string; startDate: string } {
@@ -331,6 +343,10 @@ test.describe('Analytics Overview', () => {
         await authenticatedPage.emulateMedia({ colorScheme });
         await authenticatedPage.setViewportSize({ height: 900, width: 1440 });
         // Accounts connected and posts published, but no tracked performance.
+        await mockAnalyticsPeriod(authenticatedPage, {
+          totalPosts: 6,
+          publishedDestinations: 6,
+        });
         await authenticatedPage.route(BRAND_ANALYTICS, async (route) => {
           await route.fulfill({
             body: JSON.stringify({
@@ -403,6 +419,10 @@ test.describe('Analytics Overview', () => {
       await authenticatedPage.setViewportSize({ height: 900, width: 1440 });
       // Posts exist, but no account is connected and nothing is tracked yet
       // (genfeedai/genfeed.ai#9658).
+      await mockAnalyticsPeriod(authenticatedPage, {
+        totalPosts: 3,
+        publishedDestinations: 3,
+      });
       await authenticatedPage.route(BRAND_ANALYTICS, async (route) => {
         await route.fulfill({
           body: JSON.stringify({
@@ -477,18 +497,18 @@ test.describe('Analytics Overview', () => {
       await assertNoErrorBoundaryFallback(authenticatedPage, OVERVIEW_ROUTE);
 
       // Active dashboard: primary KPIs, then connected accounts + platforms.
-      await expect(kpiCard(authenticatedPage, 'Total Posts')).toContainText(
+      await expect(kpiCard(authenticatedPage, 'Posts published')).toContainText(
         '18',
       );
-      const views = kpiCard(authenticatedPage, 'Total Views');
+      const views = kpiCard(authenticatedPage, 'Measured views');
       await expect(views).toContainText('12450');
       await expect(views).toContainText('+21%');
-      const engagement = kpiCard(authenticatedPage, 'Total Engagement');
+      const engagement = kpiCard(authenticatedPage, 'Measured engagement');
       // 640 + 96 + 60 + 28 = 824; 824 / 12450 = 6.62%.
       await expect(engagement).toContainText('824');
       await expect(engagement).toContainText('+16%');
       await expect(
-        kpiCard(authenticatedPage, 'Avg Engagement Rate'),
+        kpiCard(authenticatedPage, 'Engagement / measured views'),
       ).toContainText('6.62%');
       await expect(kpiCard(authenticatedPage, 'Accounts')).toContainText('3');
       await expect(
@@ -543,7 +563,7 @@ test.describe('Analytics Overview', () => {
       await analyticsPage.goto();
       await analyticsPage.waitForPageLoad();
       await assertNoErrorBoundaryFallback(authenticatedPage, analyticsPage.url);
-      await expect(kpiCard(authenticatedPage, 'Total Posts')).toContainText(
+      await expect(kpiCard(authenticatedPage, 'Posts published')).toContainText(
         '18',
       );
 
@@ -575,14 +595,14 @@ test.describe('Analytics Overview', () => {
         .poll(() => new URL(authenticatedPage.url()).pathname)
         .toBe(OVERVIEW_ROUTE);
       await analyticsPage.waitForPageLoad();
-      await expect(kpiCard(authenticatedPage, 'Total Posts')).toContainText(
+      await expect(kpiCard(authenticatedPage, 'Posts published')).toContainText(
         '18',
       );
-      await expect(kpiCard(authenticatedPage, 'Total Views')).toContainText(
+      await expect(kpiCard(authenticatedPage, 'Measured views')).toContainText(
         '12450',
       );
       await expect(
-        kpiCard(authenticatedPage, 'Total Engagement'),
+        kpiCard(authenticatedPage, 'Measured engagement'),
       ).toContainText('824');
       await assertNoErrorBoundaryFallback(authenticatedPage, OVERVIEW_ROUTE);
       // A URL-pattern check alone would still pass on an "Organization

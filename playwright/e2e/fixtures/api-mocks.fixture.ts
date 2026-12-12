@@ -23,6 +23,7 @@ import type {
   AdsResearchFilters,
   AdsResearchItem,
   AdsResearchResponse,
+  IAnalyticsPeriodOverview,
   IChannelTarget,
   ILibrarySummary,
   ISocialSource,
@@ -1055,6 +1056,31 @@ export async function mockEmptyContentLibrary(
 // Analytics Mocks
 // ----------------------------------------------------------------------------
 
+export async function mockAnalyticsPeriod(
+  page: Page,
+  overrides: Partial<IAnalyticsPeriodOverview> = {},
+): Promise<void> {
+  const attributes: IAnalyticsPeriodOverview = {
+    totalPosts: 0,
+    totalViews: 0,
+    totalEngagement: 0,
+    totalImpressions: null,
+    avgEngagementRate: 0,
+    coveredDestinations: 0,
+    eligibleDestinations: 0,
+    viewDestinations: 0,
+    publishedDestinations: 0,
+    measurementTimezone: 'UTC',
+    growth: { engagement: 0, posts: 0, views: 0 },
+    ...overrides,
+  };
+  await routeApiPattern(page, '/analytics/overview**', (route) =>
+    route.fulfill({
+      json: { data: { attributes, id: 'period', type: 'analytics' } },
+    }),
+  );
+}
+
 /**
  * Mock for analytics/dashboard data
  */
@@ -1139,6 +1165,8 @@ export async function mockAnalyticsData(page: Page): Promise<void> {
       status: 200,
     });
   });
+
+  await mockAnalyticsPeriod(page);
 
   // AnalyticsAdminController serializes brand leaderboard rows as a collection.
   // An empty-state overview still reads it, so it must beat /analytics/**.
