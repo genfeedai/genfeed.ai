@@ -23,6 +23,7 @@ import { ApiKeyHelperModule } from '@api/services/api-key/api-key-helper.module'
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
 import { FileQueueModule } from '@api/services/files-microservice/queue/file-queue.module';
 import { ElevenLabsModule } from '@api/services/integrations/elevenlabs/elevenlabs.module';
+import { FalModule } from '@api/services/integrations/fal/fal.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { StripeModule } from '@api/services/integrations/stripe/stripe.module';
@@ -40,6 +41,7 @@ import { Module } from '@nestjs/common';
   imports: [
     FileQueueModule,
     ElevenLabsModule,
+    FalModule,
     OpenRouterModule,
     ApiKeyHelperModule,
     BetterAuthModule,

@@ -1,4 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import {
+  generateSong,
+  radioMix,
+} from '@api/collections/workflows/utils/story-audio';
+import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { exportStory } from '@api/collections/workflows/utils/story-export';
 import { eventEmailLocale } from '@api/events/event-email.copy';
 import { musicBox } from '@api/events/event-film-music';
@@ -18,6 +23,7 @@ import { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.servic
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
+import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import {
   buildStructuredResponseFormat,
   runStructuredCompletion,
@@ -68,6 +74,7 @@ export class EventFilmMediaService {
     private readonly keys: ApiKeyHelperService,
     private readonly queue: FileQueueService,
     private readonly config: ConfigService,
+    private readonly fal: FalService,
   ) {}
 
   async reference(order: FilmOrder) {
@@ -256,6 +263,10 @@ export class EventFilmMediaService {
     const { film, locale } = order;
     const checkpoint = this.checkpoints.run.bind(this.checkpoints, order, step);
     switch (action) {
+      case 'story.generate-song':
+      case 'story.picture-book':
+      case 'story.radio-mix':
+        return this.extra(order, step);
       case 'llm':
         return this.writeStory(order, step);
       case 'imageGen':
@@ -374,6 +385,70 @@ export class EventFilmMediaService {
     }
   }
 
+  private async extra(order: FilmOrder, step: FilmStep) {
+    const { film } = order;
+    const checkpoint = this.checkpoints.run.bind(this.checkpoints, order, step);
+    if (!order.paidAt || !film.approvedAt) throw new Error('Unapproved story');
+    if (step.action === 'story.generate-song' && film.addons.includes('song')) {
+      const row = await checkpoint('song', async () => ({
+        durationMs: 30000,
+        costCents: 60,
+        storageKey: await this.store(
+          await generateSong(this.fal, step.input),
+          'musics',
+          'audio/mpeg',
+          'mp3',
+        ),
+      }));
+      return { songUrl: await this.url(row) };
+    }
+    if (step.action === 'story.picture-book' && film.addons.includes('book')) {
+      const row = await checkpoint('book', async () => {
+        const pages = film.items
+          .filter((i) => i.kind === 'still')
+          .sort((a, b) => a.position - b.position)
+          .map((row) => ({
+            narration: row.narration ?? '',
+            read: () => this.read(row.storageKey ?? ''),
+          }));
+        const data = await pictureBook(
+          this.files,
+          z.string().parse(step.input.title),
+          pages,
+          z.literal(12).parse(step.input.pageCount),
+        );
+        return {
+          costCents: 0,
+          storageKey: await this.store(
+            data,
+            'documents',
+            'application/pdf',
+            'pdf',
+          ),
+        };
+      });
+      return { pdfUrl: await this.url(row) };
+    }
+    if (
+      step.action === 'story.radio-mix' &&
+      film.filmType === 'kids' &&
+      film.addons.includes('radio')
+    ) {
+      const row = await checkpoint('radio', async () => {
+        const data = await radioMix(
+          await this.read(this.stored(order, 'radio-speech')),
+          await this.read(this.stored(order, 'music')),
+          z.literal(600).parse(step.input.durationSeconds),
+        );
+        return {
+          costCents: 0,
+          storageKey: await this.store(data, 'musics', 'audio/mpeg', 'mp3'),
+        };
+      });
+      return { audioUrl: await this.url(row) };
+    }
+    throw new Error('Unpurchased story extra');
+  }
   private scene(order: FilmOrder, position: number) {
     const item = order.film.items.find((row) => row.kind === 'script');
     const count = CHRISTMAS_FILM.tiers[filmTier(order.film.tier)].scenes;
