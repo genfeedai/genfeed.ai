@@ -2,6 +2,7 @@
 
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import {
+  CardEmptySize,
   CredentialPlatform,
   PostCategory,
   PostVisibility,
@@ -30,6 +31,12 @@ import {
   type PreviewAuthorScope,
   resolvePreviewAuthor,
 } from '@ui/posts/platform-preview/preview-author';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@ui/primitives/collapsible';
+import { EmptyState } from '@ui/primitives/empty-state';
 import PostingSetPicker from '@ui/publisher/PostingSetPicker';
 import PostingSignaturePicker from '@ui/publisher/PostingSignaturePicker';
 import { resolvePlatformCharLimit } from '@ui-constants/platform-char-limit.constant';
@@ -80,7 +87,6 @@ export default function ModalPostPlatformsTab({
   const [expandedCredentialId, setExpandedCredentialId] = useState<
     string | null
   >(null);
-  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [selectedSetId, setSelectedSetId] = useState<string | undefined>();
   const {
     createSet,
@@ -393,21 +399,22 @@ export default function ModalPostPlatformsTab({
         renderEditor={renderChannelEditor}
       />
       {platformConfigs.every((config) => !config.enabled) ? (
-        <p className="text-sm text-foreground/70">{translate('empty')}</p>
+        <EmptyState description={translate('empty')} size={CardEmptySize.SM} />
       ) : null}
-      <details onToggle={(event) => setIsPreviewOpen(event.currentTarget.open)}>
-        <summary className="cursor-pointer text-sm font-medium">
-          {panelLabel('preview')}
-        </summary>
-        {isPreviewOpen &&
-          (previewTargets.length > 0 ? (
+      {/* Collapsed content unmounts, so the preview only renders while open. */}
+      <Collapsible>
+        <CollapsibleTrigger>{panelLabel('preview')}</CollapsibleTrigger>
+        <CollapsibleContent>
+          {previewTargets.length > 0 ? (
             <PlatformPreview targets={previewTargets} />
           ) : (
-            <p className="text-sm text-foreground/70">
-              {translate('previewEmpty')}
-            </p>
-          ))}
-      </details>
+            <EmptyState
+              description={translate('previewEmpty')}
+              size={CardEmptySize.SM}
+            />
+          )}
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   );
 }

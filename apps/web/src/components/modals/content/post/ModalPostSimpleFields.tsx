@@ -12,6 +12,7 @@ import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-accou
 import type { ModalPostSimpleFieldsProps } from '@genfeedai/props/modals/modal.props';
 import { getConnectedAccountText } from '@ui/display/connected-account/connected-account.util';
 import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
+import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
@@ -85,11 +86,6 @@ export default function ModalPostSimpleFields({
             onToggleCredential={composer.onToggleCredential}
             onSelectDestination={composer.onSelectDestination}
           />
-          {composer.destination ? (
-            <p className="text-sm text-foreground/70">
-              {composerTranslate('handoff')}
-            </p>
-          ) : null}
         </div>
       </FieldsScrollRegion>
     );
@@ -294,9 +290,9 @@ export default function ModalPostSimpleFields({
                   </p>
                 ) : null}
                 {composer.hasLinkCost ? (
-                  <p className="text-xs text-warning" role="status">
+                  <Alert role="status" size="sm" variant="warning">
                     {composerTranslate('linkCostHelp')}
-                  </p>
+                  </Alert>
                 ) : null}
               </div>
             ) : null}

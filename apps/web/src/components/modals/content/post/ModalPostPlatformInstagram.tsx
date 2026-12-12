@@ -2,8 +2,7 @@
 
 import { PostCategory } from '@genfeedai/contracts';
 import type { IPostPlatformConfig } from '@genfeedai/contracts/interfaces';
-import { Label } from '@ui/primitives/label';
-import { RadioGroup, RadioGroupItem } from '@ui/primitives/radio-group';
+import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { useTranslations } from 'next-intl';
 import ModalPostPlatformInstagramMusic from './ModalPostPlatformInstagramMusic';
 import ModalPostPlatformInstagramTrial from './ModalPostPlatformInstagramTrial';
@@ -17,6 +16,13 @@ type Props = {
     updates: Partial<IPostPlatformConfig>,
   ) => void;
 };
+
+const POST_TYPE_OPTIONS = [
+  { labelKey: 'image', value: 'image' },
+  { labelKey: 'reelOnly', value: 'video-only' },
+  { labelKey: 'reelFeed', value: 'video-feed' },
+  { labelKey: 'story', value: 'story' },
+] as const;
 
 export default function ModalPostPlatformInstagram({
   config,
@@ -76,56 +82,22 @@ export default function ModalPostPlatformInstagram({
     <div className="space-y-3">
       <p className="text-sm font-medium">{translate('heading')}</p>
 
-      <RadioGroup
-        className="space-y-2"
-        disabled={!isEnabled || isLoading}
-        value={radioValue}
+      <OptionTileGroup
+        ariaLabel={translate('heading')}
+        columns={2}
+        isDisabled={!isEnabled || isLoading}
         onValueChange={handleChange}
+        value={radioValue}
       >
-        <Label
-          className="flex items-center gap-2 cursor-pointer font-normal leading-normal"
-          htmlFor={`${config.credentialId}-instagram-image`}
-        >
-          <RadioGroupItem
-            id={`${config.credentialId}-instagram-image`}
-            value="image"
+        {POST_TYPE_OPTIONS.map((option) => (
+          <OptionTile
+            key={option.value}
+            size="sm"
+            title={translate(option.labelKey)}
+            value={option.value}
           />
-          <span className="text-sm">{translate('image')}</span>
-        </Label>
-
-        <Label
-          className="flex items-center gap-2 cursor-pointer font-normal leading-normal"
-          htmlFor={`${config.credentialId}-instagram-video-only`}
-        >
-          <RadioGroupItem
-            id={`${config.credentialId}-instagram-video-only`}
-            value="video-only"
-          />
-          <span className="text-sm">{translate('reelOnly')}</span>
-        </Label>
-
-        <Label
-          className="flex items-center gap-2 cursor-pointer font-normal leading-normal"
-          htmlFor={`${config.credentialId}-instagram-video-feed`}
-        >
-          <RadioGroupItem
-            id={`${config.credentialId}-instagram-video-feed`}
-            value="video-feed"
-          />
-          <span className="text-sm">{translate('reelFeed')}</span>
-        </Label>
-
-        <Label
-          className="flex items-center gap-2 cursor-pointer font-normal leading-normal"
-          htmlFor={`${config.credentialId}-instagram-story`}
-        >
-          <RadioGroupItem
-            id={`${config.credentialId}-instagram-story`}
-            value="story"
-          />
-          <span className="text-sm">{translate('story')}</span>
-        </Label>
-      </RadioGroup>
+        ))}
+      </OptionTileGroup>
 
       {radioValue === 'video-only' && (
         <>

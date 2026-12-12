@@ -1,8 +1,7 @@
 'use client';
 
 import type { IPostPlatformConfig } from '@genfeedai/contracts/interfaces';
-import { Label } from '@ui/primitives/label';
-import { RadioGroup, RadioGroupItem } from '@ui/primitives/radio-group';
+import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { useTranslations } from 'next-intl';
 
 type Props = {
@@ -40,26 +39,22 @@ export default function ModalPostPlatformInstagramTrial({
     <div className="space-y-3">
       <p className="text-sm font-medium">{translate('heading')}</p>
 
-      <RadioGroup
-        className="space-y-2"
-        disabled={!isEnabled || isLoading}
-        value={config.trialReel ?? 'off'}
+      <OptionTileGroup
+        ariaLabel={translate('heading')}
+        columns={1}
+        isDisabled={!isEnabled || isLoading}
         onValueChange={handleChange}
+        value={config.trialReel ?? 'off'}
       >
         {TRIAL_OPTIONS.map((option) => (
-          <Label
-            className="flex items-center gap-2 cursor-pointer font-normal leading-normal"
-            htmlFor={`${config.credentialId}-instagram-trial-${option}`}
+          <OptionTile
             key={option}
-          >
-            <RadioGroupItem
-              id={`${config.credentialId}-instagram-trial-${option}`}
-              value={option}
-            />
-            <span className="text-sm">{translate(option)}</span>
-          </Label>
+            size="sm"
+            title={translate(option)}
+            value={option}
+          />
         ))}
-      </RadioGroup>
+      </OptionTileGroup>
     </div>
   );
 }
