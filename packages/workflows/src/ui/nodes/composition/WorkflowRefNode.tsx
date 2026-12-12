@@ -1,13 +1,11 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type {
   HandleDefinition,
   WorkflowInterface,
   WorkflowRefNodeData,
 } from '@genfeedai/contracts/types';
 import { Alert } from '@genfeedai/ui/primitives/alert';
-import { Button } from '@genfeedai/ui/primitives/button';
 import { Label } from '@genfeedai/ui/primitives/label';
 import {
   Select,
@@ -17,9 +15,10 @@ import {
   SelectValue,
 } from '@genfeedai/ui/primitives/select';
 import Spinner from '@genfeedai/ui/primitives/spinner';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import { Handle, type NodeProps, Position } from '@xyflow/react';
 import { clsx } from 'clsx';
-import { CircleAlert, CircleCheck, GitBranch, RefreshCw } from 'lucide-react';
+import { CircleAlert, CircleCheck, GitBranch } from 'lucide-react';
 import { memo, useCallback, useEffect, useState } from 'react';
 import type { ReferencableWorkflow } from '../../provider/types';
 import { useWorkflowStore } from '../../stores/workflow';
@@ -164,19 +163,12 @@ function WorkflowInterfaceSummary({
         <span className="text-2xs text-muted-foreground font-medium">
           Interface
         </span>
-        <Button
-          withWrapper={false}
-          variant={ButtonVariant.GHOST}
-          size={ButtonSize.ICON}
+        <ButtonRefresh
+          isDisabled={isFetchingWorkflows}
+          isRefreshing={isFetchingWorkflows}
+          label="Refresh interface"
           onClick={onRefreshInterface}
-          disabled={isFetchingWorkflows}
-          title="Refresh interface"
-        >
-          {/* ui-guard-allow:loading-spinner -- refresh icon rotates while refetching */}
-          <RefreshCw
-            className={clsx('size-3.5', isFetchingWorkflows && 'animate-spin')}
-          />
-        </Button>
+        />
       </div>
 
       <HandleList
