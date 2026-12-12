@@ -761,6 +761,13 @@ pickers show focus by lifting the border to `foreground/50`
 offset and no outline around the field. `check:design-system` flags
 `field-focus-ring` on a field element that adds a ring back.
 
+**Field size and chrome are props, not classes.** Input, Textarea and
+SelectTrigger take `size`: `md` (the 32px default), `sm` (same height, compact
+type), and on Input `lg` (40px) and `touch` (44px below `md`, for a phone-first
+form). `variant="bare"` (Input, Textarea) drops the border and fill inside a
+shell that draws them; `variant="ghost"` (SelectTrigger) hides them until hover.
+Text stays 16px below `md` at every size.
+
 In code the ring is `focusRingClassName` from `@ui/primitives/focus-ring`
 (`focus-visible:ring-2 ring-ring ring-offset-2 ring-offset-background`).
 Controls that sit flush in a clipped row, such as accordion triggers, tab panels

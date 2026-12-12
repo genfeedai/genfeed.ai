@@ -52,7 +52,7 @@ export interface TextareaProps<T extends FieldValues = FieldValues>
   ref?: Ref<HTMLTextAreaElement>;
   required?: boolean;
   rows?: number;
-  size?: Exclude<FieldControlSize, 'lg'>;
+  size?: Exclude<FieldControlSize, 'lg' | 'touch'>;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   value?: string | number | readonly string[];
   /** `bare` drops the chrome for a field inside a shell that draws it. */

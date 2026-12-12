@@ -118,7 +118,13 @@ describe('Textarea size and variant', () => {
     render(<Textarea aria-label="Default" />);
 
     const textarea = screen.getByRole('textbox', { name: 'Default' });
-    expect(textarea).toHaveClass('px-3', 'text-sm', 'border', 'rounded-md');
+    expect(textarea).toHaveClass(
+      'px-3',
+      'text-base',
+      'md:text-sm',
+      'border',
+      'rounded-md',
+    );
     expect(textarea).not.toHaveAttribute('variant');
   });
 
@@ -128,19 +134,20 @@ describe('Textarea size and variant', () => {
     const textarea = screen.getByRole('textbox', { name: 'Bare' });
     expect(textarea).toHaveClass(
       'px-2',
-      'text-xs',
+      'text-base',
+      'md:text-xs',
       'border-0',
       'bg-transparent',
       'rounded-none',
     );
-    expect(textarea).not.toHaveClass('bg-tertiary', 'text-sm');
+    expect(textarea).not.toHaveClass('bg-tertiary', 'md:text-sm');
   });
 
   it('applies sm and bare to a form-controlled textarea', () => {
     render(<ControlledBareTextareaHarness />);
 
     const textarea = screen.getByRole('textbox', { name: 'Controlled bare' });
-    expect(textarea).toHaveClass('text-xs', 'border-0', 'bg-transparent');
+    expect(textarea).toHaveClass('md:text-xs', 'border-0', 'bg-transparent');
     expect(textarea).not.toHaveAttribute('variant');
   });
 });

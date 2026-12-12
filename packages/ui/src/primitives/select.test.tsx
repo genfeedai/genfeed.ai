@@ -171,7 +171,8 @@ describe('SelectTrigger size and variant', () => {
     expect(trigger).toHaveClass(
       'h-8',
       'px-3',
-      'text-sm',
+      'text-base',
+      'md:text-sm',
       'border',
       'bg-tertiary',
     );
@@ -180,8 +181,8 @@ describe('SelectTrigger size and variant', () => {
   it('tightens type and padding for sm at the same height', () => {
     const trigger = renderTrigger({ size: 'sm' });
 
-    expect(trigger).toHaveClass('h-8', 'px-2', 'text-xs');
-    expect(trigger).not.toHaveClass('text-sm');
+    expect(trigger).toHaveClass('h-8', 'px-2', 'md:text-xs');
+    expect(trigger).not.toHaveClass('md:text-sm');
   });
 
   it('hides the border and fill until hover for ghost', () => {

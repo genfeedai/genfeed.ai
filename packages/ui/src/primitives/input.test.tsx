@@ -142,7 +142,14 @@ describe('Input size and variant', () => {
     render(<Input aria-label="Default" />);
 
     const input = screen.getByRole('textbox', { name: 'Default' });
-    expect(input).toHaveClass('h-8', 'px-3', 'text-sm', 'border', 'rounded-md');
+    expect(input).toHaveClass(
+      'h-8',
+      'px-3',
+      'text-base',
+      'md:text-sm',
+      'border',
+      'rounded-md',
+    );
     expect(input).not.toHaveAttribute('size');
     expect(input).not.toHaveAttribute('variant');
   });
@@ -158,11 +165,20 @@ describe('Input size and variant', () => {
     expect(screen.getByRole('textbox', { name: 'Small' })).toHaveClass(
       'h-8',
       'px-2',
-      'text-xs',
+      'text-base',
+      'md:text-xs',
     );
     const large = screen.getByRole('textbox', { name: 'Large' });
-    expect(large).toHaveClass('h-10', 'text-base');
-    expect(large).not.toHaveClass('h-8', 'text-sm');
+    expect(large).toHaveClass('h-10', 'text-base', 'md:text-base');
+    expect(large).not.toHaveClass('h-8', 'md:text-sm');
+  });
+
+  it('is a 44px tap target below md for the touch size', () => {
+    render(<Input aria-label="Email" size="touch" />);
+
+    const input = screen.getByRole('textbox', { name: 'Email' });
+    expect(input).toHaveClass('h-11', 'md:h-8', 'text-base');
+    expect(input).not.toHaveClass('h-8');
   });
 
   it('drops the border and fill for the bare variant', () => {

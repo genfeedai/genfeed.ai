@@ -34,15 +34,18 @@ export const fieldControlTriggerClassName =
 
 /**
  * Density and height of a field control. `md` is the default 32px row, `sm`
- * keeps that height with compact type and padding, and `lg` is the 40px step
- * for a lead field such as a command search.
+ * keeps that height with compact type and padding, `lg` is the 40px step for a
+ * lead field such as a command search, and `touch` is a 44px tap target below
+ * `md` for a phone-first form. Type classes start at `md:` so that text stays
+ * 16px on phones and iOS does not zoom on focus.
  */
-export type FieldControlSize = 'sm' | 'md' | 'lg';
+export type FieldControlSize = 'sm' | 'md' | 'lg' | 'touch';
 
 export const fieldControlSizeClassNames: Record<FieldControlSize, string> = {
-  lg: 'h-10 text-base',
+  lg: 'h-10 md:text-base',
   md: '',
-  sm: 'px-2 text-xs',
+  sm: 'px-2 md:text-xs',
+  touch: 'h-11 md:h-8',
 };
 
 /**
