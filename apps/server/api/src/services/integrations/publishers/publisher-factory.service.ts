@@ -10,8 +10,10 @@ import { GhostPublisherService } from '@api/services/integrations/publishers/gho
 import { GoogleBusinessPublisherService } from '@api/services/integrations/publishers/google-business-publisher.service';
 import { InstagramPublisherService } from '@api/services/integrations/publishers/instagram-publisher.service';
 import type {
+  FollowUpPublishContext,
   PublishContext,
   PublisherPostInput,
+  PublishResult,
   ServerPublisherIngredientInput,
   ThreadChild,
 } from '@api/services/integrations/publishers/interfaces/publisher.interface';
@@ -133,6 +135,15 @@ export class PublisherFactoryService
             publishPrepared: publisher.publishPrepared.bind(publisher),
           }
         : {}),
+      ...(publisher.publishFollowUp
+        ? {
+            followUpActions: publisher.followUpActions,
+            publishFollowUp: async (context: FollowUpPublishContext) =>
+              publisher.publishFollowUp?.(
+                await this.hydrateFollowUpMedia(context),
+              ) as Promise<PublishResult>,
+          }
+        : {}),
       ...(publisher.publishThreadChildren
         ? {
             publishThreadChildren: async (
@@ -150,6 +161,47 @@ export class PublisherFactoryService
             },
           }
         : {}),
+    };
+  }
+
+  /** Issues the execution URLs of the media a follow-up publishes again. */
+  private async hydrateFollowUpMedia(
+    context: FollowUpPublishContext,
+  ): Promise<FollowUpPublishContext> {
+    if (
+      !context.organizationId ||
+      context.organization?.id !== context.organizationId
+    ) {
+      throw new Error('Publisher execution organization does not match');
+    }
+    const ids = context.source.ingredients.map((ingredient) => {
+      const id = ingredient.id?.toString();
+      if (!id?.trim()) {
+        throw new Error('Publisher ingredient has no canonical ID');
+      }
+      return id;
+    });
+    if (ids.length === 0) {
+      return context;
+    }
+    const urls = await this.authorizedMediaUrlService.issueServerPublish(
+      context.organizationId,
+      [...new Set(ids)],
+    );
+    return {
+      ...context,
+      source: {
+        ...context.source,
+        ingredients: context.source.ingredients.map((ingredient, index) => {
+          const mediaUrl = urls.get(ids[index]);
+          if (!mediaUrl) {
+            throw new Error(
+              'Publisher ingredient has no authorized execution URL',
+            );
+          }
+          return { ...ingredient, id: ids[index], mediaUrl };
+        }),
+      },
     };
   }
 

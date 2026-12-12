@@ -8,6 +8,7 @@ import { LINKEDIN_MULTI_IMAGE_LIMITS } from '@api/services/integrations/linkedin
 import { resolveLinkedInAppliedVisibility } from '@api/services/integrations/linkedin/utils/linkedin-applied-visibility.util';
 import { BasePublisherService } from '@api/services/integrations/publishers/base-publisher.service';
 import type {
+  FollowUpPublishContext,
   MediaInfo,
   PostValidationResult,
   PublishContext,
@@ -24,6 +25,7 @@ import {
   PostCategory,
   PublishErrorKind,
 } from '@genfeedai/contracts';
+import { PostFollowUpAction } from '@genfeedai/contracts/api-types/contracts';
 import {
   getIntegrationProviderDefinition,
   type IntegrationProviderCapability,
@@ -240,6 +242,58 @@ export class LinkedInPublisherService extends BasePublisherService {
       this.logger.error(`${url} failed to publish`, {
         error: (error as Error)?.message,
         postId: context.postId,
+      });
+      throwAsPublishError(error);
+    }
+  }
+
+  readonly followUpActions = [PostFollowUpAction.RESHARE] as const;
+
+  /**
+   * Reshare a live LinkedIn post with the commentary, as the connected
+   * account. LinkedIn refuses it when the source's author turned resharing
+   * off or when the account may not reshare; that comes back as a failure
+   * with LinkedIn's own words, not as a retry.
+   */
+  async publishFollowUp(
+    context: FollowUpPublishContext,
+  ): Promise<PublishResult> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    if (context.action !== PostFollowUpAction.RESHARE) {
+      return this.createFailedResult(
+        this.platform,
+        `LinkedIn does not take a ${context.action} follow-up`,
+        'follow_up_action_unsupported',
+      );
+    }
+
+    try {
+      const externalId = await this.linkedInService.createReshare(
+        context.organizationId,
+        context.brandId,
+        context.source.externalId,
+        this.sanitizeDescription(context.commentary),
+        context.settings,
+        context.credential.id,
+      );
+      if (!externalId) {
+        return withErrorKind(
+          this.createFailedResult(this.platform, 'Failed to get external ID'),
+          PublishErrorKind.OUTCOME_UNKNOWN,
+        );
+      }
+      return {
+        ...this.createSuccessResult(
+          externalId,
+          this.platform,
+          this.buildPostUrl(externalId, context.credential),
+        ),
+        visibility: resolveLinkedInAppliedVisibility(context.settings),
+      };
+    } catch (error: unknown) {
+      this.logger.error(`${url} reshare failed`, {
+        error: (error as Error)?.message,
+        followUpId: context.followUpId,
       });
       throwAsPublishError(error);
     }

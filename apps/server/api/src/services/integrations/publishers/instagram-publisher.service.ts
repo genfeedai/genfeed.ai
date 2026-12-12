@@ -4,6 +4,7 @@ import { InstagramService } from '@api/services/integrations/instagram/services/
 import { BasePublisherService } from '@api/services/integrations/publishers/base-publisher.service';
 import type { ProviderMediaVerificationMatch } from '@api/services/integrations/publishers/interfaces/publish-verification.interface';
 import type {
+  FollowUpPublishContext,
   MediaInfo,
   PostValidationResult,
   PreparedProviderUpload,
@@ -35,6 +36,7 @@ import {
   type InstagramTrialGraduationStrategy,
   readInstagramTrialGraduation,
 } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
+import { PostFollowUpAction } from '@genfeedai/contracts/api-types/contracts/post-follow-up.contract';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -440,6 +442,67 @@ export class InstagramPublisherService extends BasePublisherService {
       trialGraduation: this.readTrialGraduation(context),
       videoUrl: mediaInfo.mediaUrls[0],
     };
+  }
+
+  readonly followUpActions = [PostFollowUpAction.STORY_PROMOTION] as const;
+
+  /**
+   * Publish a live post's own media again as a Story. Instagram's API has no
+   * native share of a feed post to Story, so this is a new Story from the
+   * same image or video, with no caption.
+   */
+  async publishFollowUp(
+    context: FollowUpPublishContext,
+  ): Promise<PublishResult> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    const { action, brandId, credential, organizationId, source } = context;
+    if (action !== PostFollowUpAction.STORY_PROMOTION) {
+      return this.createFailedResult(
+        this.platform,
+        `Instagram does not take a ${action} follow-up`,
+        'follow_up_action_unsupported',
+      );
+    }
+    if (source.ingredients.length !== 1) {
+      return this.createFailedResult(
+        this.platform,
+        'An Instagram Story is one image or one video',
+        'follow_up_story_media_count',
+      );
+    }
+
+    try {
+      const storyResult = await this.instagramService.uploadStory(
+        organizationId,
+        brandId,
+        this.requireAuthorizedMediaUrl(source.ingredients[0], source.isVideo),
+        source.isVideo,
+        credential.id,
+        readChannelSettingBoolean(
+          context.settings,
+          INSTAGRAM_AI_GENERATED_SETTING_KEY,
+        ) === true,
+      );
+      if (!storyResult.mediaId) {
+        return withErrorKind(
+          this.createFailedResult(this.platform, 'Failed to get external ID'),
+          PublishErrorKind.OUTCOME_UNKNOWN,
+        );
+      }
+      return this.createSuccessResult(
+        storyResult.mediaId,
+        this.platform,
+        this.buildStoryUrl(storyResult.mediaId, credential),
+      );
+    } catch (error: unknown) {
+      const failure = toPublishError(error, mapMetaFailure);
+      logProviderPublishFailure(this.logger, `${url} story follow-up failed`, {
+        error: failure?.message ?? (error as Error)?.message,
+        failure,
+        postId: context.followUpId,
+      });
+      throw failure ?? error;
+    }
   }
 
   /**

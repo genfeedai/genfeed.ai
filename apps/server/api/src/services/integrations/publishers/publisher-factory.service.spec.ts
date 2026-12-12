@@ -52,14 +52,21 @@ function mockPublisher(platform: CredentialPlatform) {
 
 describe('PublisherFactoryService', () => {
   let service: PublisherFactoryService;
-  let twitter: ReturnType<typeof mockPublisher>;
+  let twitter: ReturnType<typeof mockPublisher> & {
+    followUpActions: string[];
+    publishFollowUp: ReturnType<typeof vi.fn>;
+  };
   const issueServerPublish = vi.fn();
   const config = { isAuthorizedMediaDeliveryEnabled: true };
 
   beforeEach(async () => {
     issueServerPublish.mockReset();
     config.isAuthorizedMediaDeliveryEnabled = true;
-    twitter = mockPublisher(CredentialPlatform.TWITTER);
+    twitter = {
+      ...mockPublisher(CredentialPlatform.TWITTER),
+      followUpActions: ['story_promotion'],
+      publishFollowUp: vi.fn().mockResolvedValue({ success: true }),
+    };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PublisherFactoryService,
@@ -313,6 +320,54 @@ describe('PublisherFactoryService', () => {
       expect(original.post.ingredients).toEqual([
         { id: 'ingredient-1', mediaUrl: 'http://169.254.169.254/metadata' },
       ]);
+    });
+
+    it('reissues the media a follow-up publishes again from canonical IDs', async () => {
+      issueServerPublish.mockResolvedValue(
+        new Map([['ingredient-1', 'https://signed.test/one?grant=1']]),
+      );
+
+      const wrapped = service.getPublisher('TWITTER');
+      expect(wrapped?.followUpActions).toEqual(['story_promotion']);
+      await wrapped?.publishFollowUp?.({
+        action: 'story_promotion',
+        organization: { id: 'org-1' },
+        organizationId: 'org-1',
+        source: {
+          externalId: 'ext-1',
+          ingredients: [
+            { id: 'ingredient-1', mediaUrl: 'http://169.254.169.254/metadata' },
+          ],
+          isVideo: false,
+          postId: 'post-1',
+        },
+      } as never);
+
+      expect(issueServerPublish).toHaveBeenCalledWith('org-1', [
+        'ingredient-1',
+      ]);
+      expect(
+        twitter.publishFollowUp.mock.calls[0][0].source.ingredients,
+      ).toEqual([
+        { id: 'ingredient-1', mediaUrl: 'https://signed.test/one?grant=1' },
+      ]);
+    });
+
+    it('refuses a follow-up run for another organization', async () => {
+      await expect(
+        service.getPublisher('TWITTER')?.publishFollowUp?.({
+          organization: { id: 'org-2' },
+          organizationId: 'org-1',
+          source: { ingredients: [] },
+        } as never),
+      ).rejects.toThrow(/organization does not match/);
+      expect(twitter.publishFollowUp).not.toHaveBeenCalled();
+    });
+
+    it('offers no follow-up on a publisher that has none', () => {
+      expect(
+        service.getPublisher('INSTAGRAM')?.publishFollowUp,
+      ).toBeUndefined();
     });
 
     it("keeps an image's alt text beside its reissued URL", async () => {

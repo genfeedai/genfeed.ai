@@ -387,6 +387,7 @@ describe('PlatformSchedulesProcessor', () => {
         streaks as never,
         reviewGate as never,
         brandedDispatchRecovery as never,
+        { deliverDueFollowUps: handler() } as never,
       ),
       new PlatformAccountTaskHandlers(
         credits as never,

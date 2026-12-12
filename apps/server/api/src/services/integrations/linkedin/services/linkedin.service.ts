@@ -11,6 +11,7 @@ import { createLinkedInDocumentPost } from '@api/services/integrations/linkedin/
 import {
   createLinkedInLinkCardPost,
   createLinkedInMultiImagePost,
+  createLinkedInReshare,
   putLinkedInMedia,
   uploadLinkedInImageAsset,
 } from '@api/services/integrations/linkedin/services/linkedin-image-upload.util';
@@ -443,6 +444,44 @@ export class LinkedInService {
       });
       this.loggerService.log(`${url} success`, { id });
       return { id };
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Reshare a live LinkedIn post with commentary, as the connected account.
+   * Resolves with the new post's URN, or null when LinkedIn returned none.
+   *
+   * @param parentUrn - the `urn:li:share:` or `urn:li:ugcPost:` being reshared.
+   * @param credentialId - which connected LinkedIn account reshares.
+   */
+  public async createReshare(
+    organizationId: string,
+    brandId: string,
+    parentUrn: string,
+    commentary: string,
+    settings: ChannelTargetSettings = {},
+    credentialId?: string,
+  ): Promise<string | null> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    try {
+      const { accessToken, authorUrn } = await this.resolveMemberAuth(
+        organizationId,
+        brandId,
+        credentialId,
+      );
+      const id = await createLinkedInReshare(this.httpService, {
+        accessToken,
+        authorUrn,
+        commentary,
+        parentUrn,
+        visibility: resolveLinkedInVisibility(settings),
+      });
+      this.loggerService.log(`${url} success`, { id, parentUrn });
+      return id;
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;

@@ -230,6 +230,54 @@ export async function createLinkedInMultiImagePost(
 }
 
 /**
+ * Reshare a live post with commentary (Posts API, `reshareContext.parent`).
+ * `parentUrn` is the `urn:li:share:` or `urn:li:ugcPost:` of the post being
+ * reshared. LinkedIn refuses it when the author turned resharing off.
+ * Resolves with the new post's URN, or null when LinkedIn returned none.
+ */
+export async function createLinkedInReshare(
+  httpService: HttpService,
+  params: {
+    accessToken: string;
+    authorUrn: string;
+    commentary: string;
+    parentUrn: string;
+    visibility: string;
+  },
+): Promise<string | null> {
+  const response = await firstValueFrom(
+    httpService.post(
+      `${LINKEDIN_REST_BASE_URL}/posts`,
+      {
+        author: params.authorUrn,
+        commentary: escapeLinkedInCommentary(params.commentary),
+        distribution: {
+          feedDistribution: 'MAIN_FEED',
+          targetEntities: [],
+          thirdPartyDistributionChannels: [],
+        },
+        isReshareDisabledByAuthor: false,
+        lifecycleState: 'PUBLISHED',
+        reshareContext: { parent: params.parentUrn },
+        visibility: params.visibility,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${params.accessToken}`,
+          'Content-Type': 'application/json',
+          'Linkedin-Version': LINKEDIN_REST_VERSION,
+          'X-Restli-Protocol-Version': '2.0.0',
+        },
+      },
+    ),
+  );
+
+  // The Posts API answers 201 with the new post's URN in a header.
+  const rawId: unknown = response.headers?.['x-restli-id'];
+  return typeof rawId === 'string' && rawId.length > 0 ? rawId : null;
+}
+
+/**
  * Replace the text of a published post (Posts API partial update). Only the
  * commentary changes; media, visibility and distribution stay as published.
  * The post URN may be a `urn:li:share:` or a `urn:li:ugcPost:` one. LinkedIn

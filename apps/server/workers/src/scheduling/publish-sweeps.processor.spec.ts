@@ -19,6 +19,9 @@ describe('PublishSweepsProcessor', () => {
   const threadComments = {
     publishDueThreadComments: vi.fn().mockResolvedValue(undefined),
   };
+  const followUps = {
+    deliverDueFollowUps: vi.fn().mockResolvedValue(undefined),
+  };
   const unused = {} as never;
 
   let processor: PublishSweepsProcessor;
@@ -45,6 +48,7 @@ describe('PublishSweepsProcessor', () => {
         unused,
         unused,
         unused,
+        followUps as never,
       ),
     );
   });
@@ -64,6 +68,15 @@ describe('PublishSweepsProcessor', () => {
     } as Job);
 
     expect(posts.prepareUpcomingUploads).toHaveBeenCalledOnce();
+    expect(posts.publishScheduledPosts).not.toHaveBeenCalled();
+  });
+
+  it('runs the follow-up sweep for a posts-follow-ups tick', async () => {
+    await processor.process({
+      name: PLATFORM_SCHEDULED_TASKS.POSTS_FOLLOW_UPS,
+    } as Job);
+
+    expect(followUps.deliverDueFollowUps).toHaveBeenCalledOnce();
     expect(posts.publishScheduledPosts).not.toHaveBeenCalled();
   });
 

@@ -19,6 +19,7 @@ import {
   type PublishSweepTaskName,
   type SystemSweepTaskName,
 } from '@workers/scheduling/platform-schedules.constants';
+import { PostFollowUpDeliveryService } from '@workers/services/post-follow-up-delivery.service';
 import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-delivery.service';
 
 /** Publishing, social-platform sync and engagement tasks. */
@@ -40,6 +41,7 @@ export class PlatformPublishingTaskHandlers {
     private readonly streaks: CronStreaksService,
     private readonly reviewGate: CronReviewGateTimeoutService,
     private readonly brandedDispatchRecovery: CronBrandedDispatchRecoveryService,
+    private readonly followUps: PostFollowUpDeliveryService,
   ) {}
 
   /** The per-minute publishing sweeps, run by `PublishSweepsProcessor`. */
@@ -54,6 +56,8 @@ export class PlatformPublishingTaskHandlers {
         this.posts.publishScheduledPosts(),
       [PLATFORM_SCHEDULED_TASKS.POSTS_THREAD_COMMENTS]: () =>
         this.threadComments.publishDueThreadComments(),
+      [PLATFORM_SCHEDULED_TASKS.POSTS_FOLLOW_UPS]: () =>
+        this.followUps.deliverDueFollowUps(),
     };
   }
 
