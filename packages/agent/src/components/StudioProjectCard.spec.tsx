@@ -2,6 +2,7 @@ import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type { MediaLightboxProps } from '@genfeedai/props/layout/media-lightbox.props';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StudioProjectCard } from './StudioProjectCard';
 
@@ -92,7 +93,9 @@ describe('StudioProjectCard', () => {
     expect(screen.getByText('Intro')).toBeInTheDocument();
     expect(screen.getByText('0:05')).toBeInTheDocument();
     expect(screen.getByText('0:03')).toBeInTheDocument();
-    expect(screen.getByText('2 clips · 0:08')).toBeInTheDocument();
+    expect(
+      screen.getByText(metaLineText('2 clips · 0:08')),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 

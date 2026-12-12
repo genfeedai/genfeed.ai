@@ -1,6 +1,7 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { metaLineText } from '@ui/typography/meta-line.testing';
 import { describe, expect, it, vi } from 'vitest';
 import { WhatWorkedCard } from './WhatWorkedCard';
 
@@ -64,7 +65,9 @@ describe('WhatWorkedCard', () => {
     expect(rows).toHaveLength(2);
     expect(within(rows[0]).getByText('Three-step skincare reel')).toBeTruthy();
     expect(
-      within(rows[0]).getByText('Your post · Instagram · Posted Nov 20'),
+      within(rows[0]).getByText(
+        metaLineText('Your post · Instagram · Posted Nov 20'),
+      ),
     ).toBeTruthy();
     expect(within(rows[0]).getByText('48K')).toBeTruthy();
     expect(within(rows[0]).getByText('11s')).toBeTruthy();
