@@ -8,7 +8,11 @@
 const INVITE_PATH_PATTERN =
   /(?:\/|%2f)(?:@|%40|(?:creator-profile|u)(?:\/|%2f))[^/?#]+?(?:\/|%2f)invite(?:\/|%2f|$)/i;
 
-/** True when the value is, or contains, a lead invite path. */
-export function hasInvitePath(value: string): boolean {
-  return INVITE_PATH_PATTERN.test(value);
+// A buyer's order token or checkout session grants access without a login.
+// Match localized paths and URLs embedded in an encoded referrer too.
+const CHRISTMAS_ORDER_PATH =
+  /(?:\/|%2f)christmas(?:\/|%2f)(?:film|photos|thanks)(?:[/?#]|%2f|%3f|%23|$)/i;
+
+export function hasPrivatePath(value: string): boolean {
+  return INVITE_PATH_PATTERN.test(value) || CHRISTMAS_ORDER_PATH.test(value);
 }

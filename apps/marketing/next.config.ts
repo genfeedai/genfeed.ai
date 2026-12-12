@@ -50,6 +50,7 @@ const config = createAppNextConfig({
       // let a shared cache keep a copy of the photos.
       headers: [
         { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+        { key: 'Referrer-Policy', value: 'no-referrer' },
         { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
       ],
       source: `/:locale(${LOCALIZED_MARKETING_LOCALE_PATTERN})?/christmas/:page(photos|thanks|film)/:path*`,
