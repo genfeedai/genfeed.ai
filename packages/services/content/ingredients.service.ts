@@ -300,13 +300,13 @@ export class IngredientsService<
       .then((res) => this.mapMany(res.data));
   }
 
-  public async findByIds(ids: string[]): Promise<T[]> {
+  public async findByIds(ids: string[], signal?: AbortSignal): Promise<T[]> {
     if (ids.length === 0) {
       return [];
     }
 
     return await this.instance
-      .get<JsonApiResponseDocument>(`batch?ids=${ids.join(',')}`)
+      .get<JsonApiResponseDocument>(`batch?ids=${ids.join(',')}`, { signal })
       .then((res) => this.mapMany(res.data));
   }
 

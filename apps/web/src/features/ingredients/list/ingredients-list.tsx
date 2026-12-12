@@ -53,11 +53,9 @@ import IngredientsListContent from '@/features/ingredients/components/list/conte
 import IngredientsListFooter from '@/features/ingredients/components/list/footer/IngredientsListFooter';
 import IngredientsListHeader from '@/features/ingredients/components/list/header/IngredientsListHeader';
 import IngredientsListSidebar from '@/features/ingredients/components/list/sidebar/IngredientsListSidebar';
-import { useIngredientDeepLink } from '@/features/ingredients/hooks/use-ingredient-deep-link/use-ingredient-deep-link';
 import { useIngredientsList } from '@/features/ingredients/hooks/use-ingredients-list/use-ingredients-list';
 import type { IngredientsListProps } from '@/features/ingredients/props/ingredients-list.props';
 import SelectionReviewAction from '@/features/library/review/selection-review-action';
-import { useIngredientSidebar } from '@/hooks/ui/ingredient/use-ingredient-sidebar/use-ingredient-sidebar';
 
 /**
  * Categories the merge action actually supports. Kept local to this file
@@ -164,7 +162,6 @@ export default function IngredientsList({
     folderNavigation === 'content' && scope !== PageScope.SUPERADMIN;
   const isRecoveryView =
     query?.shelf === LibraryShelf.FAILED && scope === PageScope.BRAND;
-  const { openIngredientSidebar } = useIngredientSidebar();
   const { openPostBatchModal } = usePostModal({
     onRefresh: () => {
       void handleRefresh(true);
@@ -295,12 +292,6 @@ export default function IngredientsList({
         handleMetadataChange,
       );
   }, [handleRefresh, isSortedByName, setIngredients]);
-
-  useIngredientDeepLink({
-    ingredients: filteredIngredients,
-    isLoading,
-    onOpen: openIngredientSidebar,
-  });
 
   const selectionHeader = (
     <IngredientsListHeader

@@ -1,3 +1,5 @@
+import { useAssetSelection } from '@genfeedai/contexts/ui/asset-selection.context';
+import { AssetSelectionProvider } from '@genfeedai/contexts/ui/asset-selection-context';
 import {
   FleetReviewStatus,
   IngredientCategory,
@@ -8,6 +10,7 @@ import {
 import { LIBRARY_ASSET_TAGS_EVENT } from '@genfeedai/contracts/constants';
 import type { ModalImageToVideoProps } from '@genfeedai/props/modals/modal.props';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useSearchParams } from 'next/navigation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import IngredientsList from '@/features/ingredients/list/ingredients-list';
 
@@ -160,6 +163,28 @@ vi.mock('next/navigation', () => ({
   useSearchParams: vi.fn(() => new URLSearchParams('')),
 }));
 
+const otherAsset = {
+  id: 'foreign-image',
+  organizationId: 'other-org',
+  brandId: 'other-brand',
+};
+
+vi.mock(
+  '@hooks/data/ingredients/use-ingredient-services/use-ingredient-services',
+  () => ({
+    useIngredientServices: () => ({
+      getIngredientsService: async () => ({
+        findByIds: async () => [otherAsset],
+      }),
+    }),
+  }),
+);
+
+function Selection() {
+  const { selectedIngredient } = useAssetSelection();
+  return <output>{selectedIngredient?.id ?? 'No selection'}</output>;
+}
+
 function buildIngredientsListReturn(overrides: Record<string, unknown> = {}) {
   return {
     blacklists: [],
@@ -234,6 +259,40 @@ describe('IngredientsList', () => {
   beforeEach(() => {
     mockHeaderContext.mockReturnValue({});
     mockLibraryQuery.shelf = undefined;
+  });
+
+  it.each([
+    { source: 'an empty list with an admin preview result', results: [] },
+    { source: 'a stale list from another workspace', results: [otherAsset] },
+  ])('does not open a foreign asset from $source', async ({ results }) => {
+    vi.mocked(useSearchParams).mockReturnValue(
+      new URLSearchParams('type=image&asset=foreign-image') as ReturnType<
+        typeof useSearchParams
+      >,
+    );
+    mockUseBrand.mockReturnValue({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      isReady: true,
+    });
+    mockUseIngredientsList.mockReturnValue(
+      buildIngredientsListReturn({ filteredIngredients: results }),
+    );
+    try {
+      await act(async () => {
+        render(
+          <AssetSelectionProvider>
+            <IngredientsList type="ingredients" scope={PageScope.BRAND} />
+            <Selection />
+          </AssetSelectionProvider>,
+        );
+      });
+      expect(screen.getByText('No selection')).toBeInTheDocument();
+    } finally {
+      vi.mocked(useSearchParams).mockReturnValue(
+        new URLSearchParams() as ReturnType<typeof useSearchParams>,
+      );
+    }
   });
 
   it('forwards the real scoped Crun conversion binding into the library modal', () => {
