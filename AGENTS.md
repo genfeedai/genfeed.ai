@@ -19,7 +19,10 @@ are the rules.
 - Never loosen tenant scoping, authorization or a CI gate to make a change pass.
 - Fix the root cause. No backward-compatibility wrappers, no new env vars. Delete dead code.
 - A bug fix comes with a test that fails before the fix and asserts behaviour, not call counts.
-- Work ships as a draft PR to `master`; say what you verified and what you did not.
+- After focused verification, open a ready PR to `master` and enable squash auto-merge where
+  supported. Use a draft only when explicitly requested. Report what you verified and what
+  remains unverified. Monitor required checks on the latest commit and resolve failures until
+  the PR merges. Respect branch protections.
 
 ## Claude model routing
 

@@ -409,7 +409,8 @@ are enforced by repository code and which remain GitHub administrator settings.
   the thread.
 - The maintainer applies `run-ci` and approves the workflow run after a first
   read.
-- Draft PRs run no CI. Mark the PR ready for review to start it.
+- Draft PRs run limited checks. Mark the PR ready for review to start full
+  source validation and satisfy the required `Tests Gate` once validation passes.
 - Once CI is green and review is approved, the maintainer squash-merges it with
   your PR title as the commit subject.
 - Merged work ships in the next Community release cut from `master`
