@@ -70,20 +70,17 @@
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/setup/content.tsx": {
       "unstyled-look": 1
     },
-    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/tasks/[id]/sub-issue-row.tsx": {
-      "unstyled-look": 1
-    },
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/tasks/issues-list.tsx": {
       "unstyled-look": 1
     },
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/workspace/workspace-task-brand-mention-list.tsx": {
       "unstyled-look": 1
     },
-    "apps/web/app/(protected)/admin/platform/announcements/announcement-compose-form.tsx": {
-      "button-restyle": 1
-    },
     "apps/web/app/(protected)/admin/customers/users/user-details.tsx": {
       "unstyled-look": 1
+    },
+    "apps/web/app/(protected)/admin/platform/announcements/announcement-compose-form.tsx": {
+      "button-restyle": 1
     },
     "apps/web/app/(protected)/routed-organization-boundary.tsx": {
       "button-restyle": 1
