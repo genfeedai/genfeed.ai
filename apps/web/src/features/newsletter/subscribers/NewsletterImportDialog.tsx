@@ -4,6 +4,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import { BRAND_SUBSCRIBER_IMPORT_MAX_BYTES } from '@genfeedai/contracts/constants';
 import type { IBrandSubscriberImportSummary } from '@genfeedai/contracts/interfaces';
 import { logger } from '@services/core/logger.service';
+import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import {
@@ -116,7 +117,7 @@ export default function NewsletterImportDialog({
         if (!open && !isWorking) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{translate('importTitle')}</DialogTitle>
           <DialogDescription>
@@ -146,9 +147,9 @@ export default function NewsletterImportDialog({
               onCheckedChange={(checked) => setHasConsent(checked === true)}
             />
             {error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
             ) : null}
           </DialogBody>
           <DialogFooter>

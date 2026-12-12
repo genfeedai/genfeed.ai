@@ -20,23 +20,20 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogInlineProvider,
   DialogTitle,
 } from '@ui/primitives/dialog';
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import { useTranslations } from 'next-intl';
-import { type FormEvent, type ReactNode, useRef, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import {
   getApiKeyConnectFormFields,
   resolveApiKeyConnectErrorMessageKey,
 } from '@/features/brands/components/integrations/api-key-connect-form.util';
 
 const TRAILING_SLASHES_PATTERN = /\/+$/;
-
-function InlineFooter({ children }: { children: ReactNode }) {
-  return <div className="flex justify-end gap-2">{children}</div>;
-}
 
 /**
  * Ghost, dev.to and Beehiiv authenticate with an API key, not an OAuth
@@ -153,7 +150,6 @@ export default function ApiKeyConnectDialog({
     }
   };
 
-  const Footer = inline ? InlineFooter : DialogFooter;
   const form = (
     <Form onSubmit={handleSubmit}>
       {fields.hasSiteUrl ? (
@@ -213,7 +209,7 @@ export default function ApiKeyConnectDialog({
         </Alert>
       ) : null}
 
-      <Footer>
+      <DialogFooter>
         <Button
           onClick={() => handleOpenChange(false)}
           size={ButtonSize.SM}
@@ -230,30 +226,34 @@ export default function ApiKeyConnectDialog({
         >
           {translate(`${messages}.submit`)}
         </Button>
-      </Footer>
+      </DialogFooter>
     </Form>
   );
 
   // Inside the Connectors modal the form is a page of its own, never a
-  // dialog over the modal.
+  // dialog over the modal: the inline provider renders the dialog in place.
   if (inline) {
-    return open ? (
-      <section
-        aria-labelledby="api-key-connect-title"
-        className="flex flex-col gap-4"
-        data-testid="api-key-connect-page"
-      >
-        <div className="flex flex-col gap-1">
-          <h3 className="text-sm font-medium" id="api-key-connect-title">
-            {translate(`${messages}.title`)}
-          </h3>
-          <p className="text-sm text-muted-foreground">
-            {translate(`${messages}.description`)}
-          </p>
-        </div>
-        {form}
-      </section>
-    ) : null;
+    return (
+      <DialogInlineProvider>
+        <Dialog onOpenChange={handleOpenChange} open={open}>
+          <section
+            aria-labelledby="api-key-connect-title"
+            className="flex flex-col gap-4"
+            data-testid="api-key-connect-page"
+          >
+            <DialogHeader>
+              <DialogTitle id="api-key-connect-title">
+                {translate(`${messages}.title`)}
+              </DialogTitle>
+              <DialogDescription>
+                {translate(`${messages}.description`)}
+              </DialogDescription>
+            </DialogHeader>
+            {form}
+          </section>
+        </Dialog>
+      </DialogInlineProvider>
+    );
   }
 
   return (

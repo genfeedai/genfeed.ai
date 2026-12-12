@@ -3011,7 +3011,7 @@
           "save": "Der Zeitplan konnte nicht gespeichert werden"
         },
         "loading": "Zeitplan wird geladen…",
-        "nextRun": "Nächster Lauf {nextRun}",
+        "nextRun": "Nächster Lauf",
         "paused": "Pausiert",
         "recurring": {
           "description": "Führen Sie diesen Workflow automatisch im unten gewählten Rhythmus und in der Zeitzone aus.",
@@ -3484,6 +3484,25 @@
         "waiting": "Wartend"
       },
       "refresh": "Aktualisieren"
+    },
+    "hookRemix": {
+      "brand": "Marke",
+      "cancel": "Abbrechen",
+      "create": "Remix erstellen",
+      "createFailed": "Hook-Remix konnte nicht erstellt werden",
+      "ctaClip": "CTA-Clip",
+      "description": "Extrahiere den viralen Hook aus diesem Video und kombiniere ihn mit deinem CTA-Clip zu einem neuen Remix.",
+      "hookDuration": "Hook-Dauer: {seconds}s",
+      "loadingClips": "Clips werden geladen...",
+      "seconds": "{seconds}s",
+      "selectBrand": "Marke auswählen",
+      "selectBrandFirst": "Zuerst eine Marke auswählen",
+      "selectCtaClip": "CTA-Clip auswählen",
+      "source": "Quelle",
+      "sourceValue": "{title} von @{handle}",
+      "title": "Hook-Remix",
+      "untitled": "Ohne Titel",
+      "views": "Aufrufe"
     },
     "outliers": {
       "empty": "Keine Ausreißer entsprechen diesen Filtern",

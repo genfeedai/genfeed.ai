@@ -5,7 +5,7 @@ import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { isDesktopClient } from '@genfeedai/config/deployment';
 import { hasOrganizationBillingHint } from '@genfeedai/config/license';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
-import { SettingsSurface } from '@genfeedai/contracts';
+import { CardEmptySize, SettingsSurface } from '@genfeedai/contracts';
 import {
   getSettingsModalPageId,
   MULTI_ORG_SETTINGS_PAGE_IDS,
@@ -15,6 +15,7 @@ import {
 import { useAuthUser } from '@genfeedai/hooks/auth/use-auth-user/use-auth-user';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { DialogInlineProvider } from '@ui/primitives/dialog';
+import { EmptyState } from '@ui/primitives/empty-state';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import {
@@ -271,9 +272,10 @@ function SettingsModalDialog({
       }
       menu={
         visibleItems.length === 0 ? (
-          <p className="px-3 py-6 text-sm text-muted-foreground">
-            {translate('noSettingsMatch', { query })}
-          </p>
+          <EmptyState
+            size={CardEmptySize.SM}
+            title={translate('noSettingsMatch', { query })}
+          />
         ) : (
           <ul className="flex flex-col gap-px">
             {visibleItems.map((item, index) => {
