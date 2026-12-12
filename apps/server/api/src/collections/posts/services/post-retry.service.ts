@@ -28,6 +28,7 @@ export class PostRetryService {
   async retryPost(
     postId: string,
     organizationId: string,
+    actorUserId: string,
   ): Promise<PostDocument> {
     const claimKey = `post-retry:${organizationId}:${postId}`;
     const token = randomUUID();
@@ -47,7 +48,7 @@ export class PostRetryService {
     }
 
     try {
-      return await this.rearmFailedPost(postId, organizationId);
+      return await this.rearmFailedPost(postId, organizationId, actorUserId);
     } finally {
       if (claim === 'claimed') {
         await this.cacheService.releaseOwnedClaim(claimKey, token);
@@ -58,6 +59,7 @@ export class PostRetryService {
   private async rearmFailedPost(
     postId: string,
     organizationId: string,
+    actorUserId: string,
   ): Promise<PostDocument> {
     const post = await this.postsService.findOne(
       scopedWhere(organizationId, { id: postId }),
@@ -102,11 +104,17 @@ export class PostRetryService {
         ? post.scheduledDate
         : now;
 
-    const retried = await this.postsService.patch(postId, {
-      retryCount: 0,
-      scheduledDate,
-      targetExecutionState: TargetExecutionState.SCHEDULED,
-    });
+    const retried = await this.postsService.patch(
+      postId,
+      {
+        retryCount: 0,
+        scheduledDate,
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+      },
+      undefined,
+      undefined,
+      actorUserId,
+    );
     await this.rearmChildrenFailedWithParent(postId, organizationId);
     return retried;
   }

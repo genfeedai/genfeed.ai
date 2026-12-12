@@ -255,13 +255,14 @@ describe('runCheckProductRouteInventory', () => {
     // profile gained its public analytics page. The website added the Christmas event
     // page with its thank-you and private photos routes. The website added the MCP
     // scheduling guide, the alternative page under /vs and the fashion camera loop.
+    // The lead invite page left: a prepared profile is claimed from its public page.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
       protectedPageCount: 238,
       protectedRouteCount: 261,
-      publicRouteCount: 145,
-      websitePublicRouteCount: 120,
+      publicRouteCount: 144,
+      websitePublicRouteCount: 119,
     });
   });
 });

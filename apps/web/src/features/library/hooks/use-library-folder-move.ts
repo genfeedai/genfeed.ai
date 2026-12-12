@@ -1,11 +1,11 @@
 'use client';
 
-import { LIBRARY_ASSETS_REFRESH_EVENT } from '@genfeedai/contracts/constants';
 import type { IFolder } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { IngredientsService } from '@services/content/ingredients.service';
 import { logger } from '@services/core/logger.service';
 import { useCallback, useState } from 'react';
+import { dispatchLibraryAssetsRefresh } from '@/features/ingredients/hooks/library-assets-refresh';
 
 /** Requests in flight at once, so a big selection does not flood the API. */
 const MOVE_CONCURRENCY = 6;
@@ -35,6 +35,7 @@ export function useLibraryFolderMove() {
       folder: IFolder | null,
     ): Promise<LibraryFolderMoveOutcome> => {
       const outcome: LibraryFolderMoveOutcome = { failed: 0, moved: 0 };
+      const movedIds: string[] = [];
       setIsMoving(true);
       try {
         const service = await getIngredientsService();
@@ -43,6 +44,7 @@ export function useLibraryFolderMove() {
           for (let id = queue.shift(); id; id = queue.shift()) {
             try {
               await service.moveToFolder(id, folder?.id ?? null);
+              movedIds.push(id);
               outcome.moved += 1;
             } catch (error: unknown) {
               logger.error('Failed to move Library asset', error);
@@ -64,7 +66,10 @@ export function useLibraryFolderMove() {
       }
 
       if (outcome.moved > 0) {
-        window.dispatchEvent(new Event(LIBRARY_ASSETS_REFRESH_EVENT));
+        dispatchLibraryAssetsRefresh({
+          isListRefresh: false,
+          change: { kind: 'move', ids: movedIds, folderId: folder?.id ?? null },
+        });
       }
 
       return outcome;

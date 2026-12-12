@@ -648,13 +648,13 @@ describe('PostDetail publish', () => {
   it('sends one publish for two clicks while the description save is pending', async () => {
     const user = userEvent.setup();
     let finishSave: () => void = () => {};
-    const handleContentSave = vi.fn(
+    const handlePublishNow = vi.fn(
       () =>
         new Promise<void>((resolve) => {
           finishSave = resolve;
         }),
     );
-    const handlePublishNow = vi.fn().mockResolvedValue(undefined);
+    const handleContentSave = vi.fn();
     mockUsePostDetail.mockReturnValue(
       buildHookData({ handleContentSave, handlePublishNow }),
     );
@@ -665,12 +665,10 @@ describe('PostDetail publish', () => {
     finishSave();
     await vi.waitFor(() => expect(handlePublishNow.mock.calls).toHaveLength(1));
 
-    expect(handleContentSave.mock.calls).toHaveLength(1);
+    expect(handleContentSave).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Publish now' }));
-    await vi.waitFor(() =>
-      expect(handleContentSave.mock.calls).toHaveLength(2),
-    );
+    await vi.waitFor(() => expect(handlePublishNow.mock.calls).toHaveLength(2));
   });
 
   it('hands the publish-blocked state to the header', () => {

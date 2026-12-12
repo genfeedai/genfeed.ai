@@ -80,7 +80,7 @@ describe('useCloudWorkflowStore.saveToCloud', () => {
     });
     useCloudWorkflowStore.setState({
       cloudError: null,
-      hasQueuedSave: false,
+      pendingSave: null,
       inputVariables: [],
       lifecycle: WorkflowLifecycle.DRAFT,
       pendingBrandId: 'brand-shipshit',
@@ -88,6 +88,92 @@ describe('useCloudWorkflowStore.saveToCloud', () => {
       pendingTemplateId: null,
       workflowId: null,
     });
+  });
+
+  it('publishes the current graph before the debounce timer fires', async () => {
+    const { service, update, publish } = createService();
+    useWorkflowStore.setState({ workflowId: 'wf-1', nodes: oneNode as never });
+    useCloudWorkflowStore.setState({ workflowId: 'wf-1' });
+    let persisted = 'original';
+    let published: string | undefined;
+    update.mockImplementation(async (_id, data) => {
+      persisted = data.nodes[0].id;
+      return savedWorkflow();
+    });
+    publish.mockImplementation(async () => {
+      published = persisted;
+      return { ...savedWorkflow(), lifecycle: WorkflowLifecycle.PUBLISHED };
+    });
+    await useCloudWorkflowStore.getState().publishWorkflow(service);
+    expect(published).toBe('n1');
+  });
+
+  it('a run joining an autosave waits for the trailing edit too', async () => {
+    const { service, update } = createService();
+    const gate = createDeferred<void>();
+    useWorkflowStore.setState({ workflowId: 'wf-1', nodes: oneNode as never });
+    useCloudWorkflowStore.setState({ workflowId: 'wf-1' });
+    let persisted = 'original';
+    update.mockImplementation(async (_id, data) => {
+      await gate.promise;
+      persisted = data.nodes[0].id;
+      return savedWorkflow();
+    });
+    const write = useCloudWorkflowStore.getState().saveToCloud(service);
+    useWorkflowStore.setState({
+      nodes: [{ ...oneNode[0], id: 'latest' }] as never,
+    });
+    const run = useCloudWorkflowStore
+      .getState()
+      .saveToCloud(service)
+      .then(() => persisted);
+    await Promise.resolve();
+    gate.resolve();
+    await expect(run).resolves.toBe('latest');
+    await write;
+  });
+
+  it('publishes the assigned ID when Publish joins the initial create', async () => {
+    const { service, create, publish } = createService();
+    useWorkflowStore.setState({ nodes: oneNode as never });
+    const creation = createDeferred<CloudWorkflowData>();
+    create.mockReturnValue(creation.promise);
+    let publishedId: string | undefined;
+    publish.mockImplementation(async (id) => {
+      publishedId = id;
+      return { ...savedWorkflow(), lifecycle: WorkflowLifecycle.PUBLISHED };
+    });
+    const save = useCloudWorkflowStore.getState().saveToCloud(service);
+    const publishing = useCloudWorkflowStore
+      .getState()
+      .publishWorkflow(service);
+    creation.resolve(savedWorkflow());
+    await Promise.all([save, publishing]);
+    expect(publishedId).toBe('wf-1');
+    expect(useCloudWorkflowStore.getState().lifecycle).toBe(
+      WorkflowLifecycle.PUBLISHED,
+    );
+  });
+
+  it('keeps the workflow in draft if the pending write fails', async () => {
+    const { service, update, publish } = createService();
+    useWorkflowStore.setState({ workflowId: 'wf-1', nodes: oneNode as never });
+    useCloudWorkflowStore.setState({ workflowId: 'wf-1' });
+    update.mockRejectedValue(new Error('offline'));
+    publish.mockResolvedValue({
+      ...savedWorkflow(),
+      lifecycle: WorkflowLifecycle.PUBLISHED,
+    });
+    const save = useCloudWorkflowStore.getState().saveToCloud(service);
+    const publishing = useCloudWorkflowStore
+      .getState()
+      .publishWorkflow(service);
+    const results = await Promise.allSettled([save, publishing]);
+    expect(results.map((r) => r.status)).toEqual(['rejected', 'rejected']);
+    expect(useCloudWorkflowStore.getState().lifecycle).toBe(
+      WorkflowLifecycle.DRAFT,
+    );
+    expect(useWorkflowStore.getState().isDirty).toBe(true);
   });
 
   it.each([
@@ -100,6 +186,7 @@ describe('useCloudWorkflowStore.saveToCloud', () => {
     async (action) => {
       const error = new Error('Request failed');
       const { service, archive, get, listBrands, publish } = createService();
+      useWorkflowStore.setState({ isDirty: false });
       for (const request of [archive, get, listBrands, publish])
         request.mockRejectedValue(error);
       useCloudWorkflowStore.setState({
@@ -201,17 +288,16 @@ describe('useCloudWorkflowStore.saveToCloud', () => {
 
     const firstSave = useCloudWorkflowStore.getState().saveToCloud(service);
 
-    // A repeated request waits for settlement, then coalesces if no durable edit arrived.
-    await useCloudWorkflowStore.getState().saveToCloud(service);
+    const repeated = useCloudWorkflowStore.getState().saveToCloud(service);
 
     expect(update).toHaveBeenCalledTimes(1);
-    expect(useCloudWorkflowStore.getState().hasQueuedSave).toBe(true);
+    expect(useCloudWorkflowStore.getState().pendingSave).not.toBeNull();
 
     deferredFirst.resolve(savedWorkflow());
-    await firstSave;
+    await Promise.all([firstSave, repeated]);
 
     expect(update).toHaveBeenCalledTimes(1);
-    expect(useCloudWorkflowStore.getState().hasQueuedSave).toBe(false);
+    expect(useCloudWorkflowStore.getState().pendingSave).toBeNull();
   });
 
   it.each([
@@ -345,7 +431,7 @@ describe('useCloudWorkflowStore.saveToCloud', () => {
       useCloudWorkflowStore.getState().saveToCloud(service),
     ).rejects.toThrow('network error');
 
-    expect(useCloudWorkflowStore.getState().hasQueuedSave).toBe(false);
+    expect(useCloudWorkflowStore.getState().pendingSave).toBeNull();
     expect(useCloudWorkflowStore.getState().cloudError).toBe('network error');
     expect(logger.error).not.toHaveBeenCalled();
     expect(useWorkflowStore.getState().isDirty).toBe(true);
@@ -388,7 +474,7 @@ describe('useCloudWorkflowStore.saveToCloud', () => {
       }),
     );
     expect(useWorkflowStore.getState().isDirty).toBe(false);
-    expect(useCloudWorkflowStore.getState().hasQueuedSave).toBe(false);
+    expect(useCloudWorkflowStore.getState().pendingSave).toBeNull();
   });
 });
 
@@ -408,7 +494,7 @@ describe('useCloudWorkflowStore.scheduleAutoSave', () => {
     useCloudWorkflowStore.setState({
       autoSaveTimeoutId: null,
       cloudError: null,
-      hasQueuedSave: false,
+      pendingSave: null,
       inputVariables: [],
       lifecycle: WorkflowLifecycle.DRAFT,
       pendingBrandId: 'brand-shipshit',
@@ -422,13 +508,13 @@ describe('useCloudWorkflowStore.scheduleAutoSave', () => {
     vi.useRealTimers();
   });
 
-  it('queues a trailing save instead of dropping a request while a save is already in flight', () => {
-    useWorkflowStore.setState({ isSaving: true });
+  it('leaves a trailing edit to the active save without starting another timer', () => {
+    useCloudWorkflowStore.setState({ pendingSave: Promise.resolve() });
     const { service } = createService();
 
     useCloudWorkflowStore.getState().scheduleAutoSave(service, vi.fn());
 
-    expect(useCloudWorkflowStore.getState().hasQueuedSave).toBe(true);
+    expect(useCloudWorkflowStore.getState().pendingSave).not.toBeNull();
     // No debounce timer should be scheduled while a save is already running.
     expect(useCloudWorkflowStore.getState().autoSaveTimeoutId).toBeNull();
   });
@@ -464,7 +550,7 @@ describe('useCloudWorkflowStore editor session', () => {
     });
     useCloudWorkflowStore.setState({
       cloudError: null,
-      hasQueuedSave: false,
+      pendingSave: null,
       inputVariables: [],
       lifecycle: WorkflowLifecycle.DRAFT,
       pendingBrandId: null,
@@ -524,7 +610,7 @@ describe('useCloudWorkflowStore editor session', () => {
     useCloudWorkflowStore.getState().resetCloudState();
     await useCloudWorkflowStore.getState().loadFromCloud('wf-b', service);
     pendingCreate.resolve(workflowData('wf-n', 'Created'));
-    await save;
+    await expect(save).rejects.toMatchObject({ name: 'AbortError' });
 
     expect(useWorkflowStore.getState().workflowId).toBe('wf-b');
     expect(useCloudWorkflowStore.getState().workflowId).toBe('wf-b');
@@ -556,7 +642,7 @@ describe('useCloudWorkflowStore editor session', () => {
     const save = useCloudWorkflowStore.getState().saveToCloud(service);
     await useCloudWorkflowStore.getState().loadFromCloud('wf-1', service);
     pendingPut.resolve(savedWorkflow());
-    await save;
+    await expect(save).rejects.toMatchObject({ name: 'AbortError' });
 
     expect(update).toHaveBeenCalledTimes(1);
     expect(useWorkflowStore.getState().isDirty).toBe(false);

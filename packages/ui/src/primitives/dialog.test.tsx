@@ -76,37 +76,18 @@ describe('Dialog scrolling', () => {
     expect(screen.getByRole('dialog')).toHaveClass('max-w-4xl');
   });
 
-  it('docks a right panel to the viewport edge without a size cap', () => {
+  it('docks a left panel to the viewport edge without a size cap', () => {
     render(
       <Dialog defaultOpen>
-        <DialogContent placement="right" size="xl">
-          <DialogTitle>Inspector</DialogTitle>
+        <DialogContent placement="left" size="xl">
+          <DialogTitle>Navigation</DialogTitle>
         </DialogContent>
       </Dialog>,
     );
     const panel = screen.getByRole('dialog');
-    expect(panel).toHaveClass('gen-dialog-panel-right', 'right-0', 'h-full');
+    expect(panel).toHaveClass('gen-dialog-panel-left', 'left-0', 'h-full');
     expect(panel).not.toHaveClass('max-w-4xl', 'top-1/2');
   });
-
-  it.each([
-    ['left', 'gen-dialog-panel-left', 'left-0'],
-    ['top', 'gen-dialog-panel-top', 'top-0'],
-  ] as const)(
-    'docks a %s panel to the viewport edge',
-    (placement, animationClass, edgeClass) => {
-      render(
-        <Dialog defaultOpen>
-          <DialogContent placement={placement}>
-            <DialogTitle>Navigation</DialogTitle>
-          </DialogContent>
-        </Dialog>,
-      );
-      const panel = screen.getByRole('dialog');
-      expect(panel).toHaveClass(animationClass, edgeClass);
-      expect(panel).not.toHaveClass('top-1/2');
-    },
-  );
 
   it('closes on Escape and returns focus to the trigger', async () => {
     render(

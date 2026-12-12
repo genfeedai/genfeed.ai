@@ -27,6 +27,10 @@ async function mockLibrary(page: Page): Promise<void> {
 
   await page.route('**/v1/ingredients**', async (route: Route) => {
     const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith('/review-requests')) {
+      await route.fulfill({ json: { data: [] } });
+      return;
+    }
     if (
       route.request().method() !== 'GET' ||
       /\/(summary|posts|children)$/.test(pathname)
@@ -44,14 +48,6 @@ async function mockLibrary(page: Page): Promise<void> {
               cdnUrl: `https://cdn.genfeed.ai/mock/${VIDEO_ID}.mp4`,
               createdAt: '2026-12-11T10:00:00.000Z',
               height: 1920,
-              mediaDelivery: {
-                expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-                id: VIDEO_ID,
-                purpose: 'preview',
-                state: 'READY',
-                thumbnailUrl: null,
-                url: `https://cdn.genfeed.ai/mock/${VIDEO_ID}.mp4?sig=1`,
-              },
               metadata: { label: 'Vertical reel', model: 'kling-v4.0' },
               organizationId: 'mock-org-id-e2e-test',
               scope: 'USER',
@@ -85,10 +81,8 @@ test.describe('Library video — detail panel preview', () => {
 
     const tile = page.getByTestId(`masonry-ingredient-${VIDEO_ID}`);
     await expect(tile).toBeVisible();
-    // Hovering a video tile plays it and lays a sound button over it, so a
-    // pointer click depends on where it lands; Enter on the tile opens it.
-    await tile.focus();
-    await tile.press('Enter');
+    // Click the media clear of the centered play/pause button.
+    await tile.click({ position: { x: 50, y: 70 } });
 
     const panel = page.getByRole('complementary', { name: 'Asset details' });
     const player = panel.getByLabel('Video player');

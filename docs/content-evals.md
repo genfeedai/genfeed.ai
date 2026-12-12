@@ -31,7 +31,7 @@ checks agent task contracts and assesses no model quality.
 | --- | --- | --- | --- |
 | Generation-type registry (`context-coverage/generation-types.ts`) | Every `GenerationType`, `ContentType` and `IngredientCategory` member has a row saying how brand context reaches its prompt, and the source file still does it. A fixed gap or a new type fails until the row is updated. | none | `bun run test:executable-contracts` (PR gate) |
 | Context injection (`context-coverage/context-injection.test.ts`) | For every harness content kind and surface, the org directive, brand voice, guardrails, criteria and examples are in the formatted prompt, and a second tenant's context never is. Uses the real `buildHarnessInput`, built-in packs and `formatHarnessBrief`. | none | same |
-| Smoke (`smoke/`) | Text kinds as raw prompt vs org + brand guidance on one cheap model with a cross-family judge, plus the public benchmark's image and video tasks through the product API. | stub or live | `.github/workflows/content-eval-smoke.yml` |
+| Smoke (`smoke/`) | Text kinds as raw prompt vs org + brand guidance on the production text model with two cross-family judges, plus the public benchmark's image and video tasks through the product API. | stub or live | `.github/workflows/content-eval-smoke.yml` |
 | Skill A/B (`--suite=skill-ab`) | Two or more skills, or a skill against no skill, on one model and one fixture: the same brief and brand rules, only the skill in the system prompt differs. | stub or live | by hand |
 | Judge calibration, ladder, harness A/B, media ladder | The older suites under `--suite=`. See the header of `run.ts`. | stub or live | by hand |
 
@@ -49,12 +49,12 @@ bun run eval:content:smoke -- --max-credits=300 --dispatcher=live
   refused.
 - `--mediums=text,image,video` selects cells. The nightly lane runs `text`.
 - `--text-mode=product` runs the text cell through the product instead of the
-  harness's own prompt (`--suite=product-ab`). The baseline is still the raw
-  prompt on the cheap model; the challenger sends the same prompt through the
-  product's own route for that kind (below) with the eval org's key and the
+  harness's own prompt (`--suite=product-ab`). The baseline sends the raw prompt to
+  the production text model. The challenger sends the same prompt through
+  the product route for that kind (below) with the eval org's key and the
   Kelder brand, so the brand kit, harness brief, receipt and credit ledger run
-  as for a customer. Both arms face the same deterministic checks and cross-family
-  judge, and the summary lists raw vs product-pipeline per kind. Each product
+  as for a customer. Two cross-family judges and the same deterministic checks
+  evaluate both arms. The summary compares them by content kind. Each product
   call is reserved (5 credits) against the cell's cap before it is made and
   charged from the org's balance change afterwards (the reservation if the
   balance cannot be read); a row whose product model shares a family with a
@@ -218,6 +218,12 @@ Repository settings the live lane reads: variable `CONTENT_EVAL_MAX_CREDITS`,
 secret `CONTENT_EVAL_OPENROUTER_API_KEY`, and for media cells variables
 `CONTENT_EVAL_GENFEED_API_URL`, `CONTENT_EVAL_KELDER_BRAND_ID` and secret
 `CONTENT_EVAL_GENFEED_API_KEY`.
+
+Optional secrets `CONTENT_EVAL_OPENAI_API_KEY` and
+`CONTENT_EVAL_ANTHROPIC_API_KEY` send `openai/*` and `anthropic/*` calls
+straight to that provider and bill that key. Without them those calls go through
+OpenRouter. The credit cap applies either way; a direct call is priced from the
+model catalogue because the provider reports no cost.
 
 ## Adding a generation type
 

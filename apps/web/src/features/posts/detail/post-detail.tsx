@@ -205,9 +205,7 @@ export default function PostDetail({
   });
   const [isScoringSeo, setIsScoringSeo] = useState(false);
   const [isTikTokPublishingReady, setIsTikTokPublishingReady] = useState(false);
-  // Set synchronously at entry: the description save below is awaited, and a
-  // second click before the disabled state renders must not start a second
-  // save-then-publish.
+  // Each release action waits for draft writes. Block repeat clicks immediately.
   const isPublishInFlightRef = useRef(false);
   const guardTikTokPublish = useCallback(
     (action: () => Promise<void>) => {
@@ -226,19 +224,13 @@ export default function PostDetail({
         }
         isPublishInFlightRef.current = true;
         try {
-          await handleContentSave();
           await action();
         } finally {
           isPublishInFlightRef.current = false;
         }
       };
     },
-    [
-      handleContentSave,
-      isTikTokPublishingReady,
-      notificationsService,
-      post?.platform,
-    ],
+    [isTikTokPublishingReady, notificationsService, post?.platform],
   );
   const platformEditCapability = post
     ? getPostEditCapability(post.platform)

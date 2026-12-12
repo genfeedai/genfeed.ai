@@ -94,10 +94,8 @@ storage versions and content hashes. Material acquisition re-reads the pinned by
 changed membership, metadata, captions or bytes are held. Shapes exceeding the
 existing material bounds are held rather than truncated. Explicit attachment order and target settings are retained;
 an attachment without a matching scoped ingredient is held instead of certifying
-unread media. The text-only helper remains
-a compatibility adapter. Conflicting lineage and posts already entering
-review/publication are held. The writer is not
-yet called from generation or an authorized product endpoint.
+unread media. Text generation calls `bindBreakoutPostArtifact` before review.
+Conflicting lineage and posts already entering review or publication are held.
 
 ## Capacity and recovery interfaces
 
@@ -116,8 +114,9 @@ growth gate; a held replay preserves its identities without admitting new work.
 Replays retain their original slots and generation
 keys, even when today's budget changes. A replay reports no original price estimate
 because that price snapshot is not persisted; it does not invent one. Dispatch and
-scheduling still need fresh accounting and transactional cadence admission. This
-utility is not yet connected to a policy-authorized workflow caller.
+scheduling still need fresh accounting and transactional cadence admission. The response
+execution service calls `BreakoutGenerationPlanService.prepare`, which reserves
+the plan through `reserveBreakoutLiveCapacityPlan`.
 
 `readBreakoutLiveCapacity` reads the current scoped active strategy and account,
 resolves the existing billing-account authority, and reads settled wallet funds less
@@ -178,10 +177,9 @@ actor IDs and invented costs/lift. List reads explicitly omit detailed recovery;
 detail reads distinguish an empty plan from an invalid/overfull registry. An
 explicit optional `strategyId` adds the existing scoped advisory capacity snapshot.
 No read creates receipts, slots, generation jobs, provider calls, credit debits,
-publication authority or automatic expiration. Consolidated MCP work remains separate. Final combined-source authorization still must prove #5147's current
-Cloud unassigned/assigned brand rules, Owner/Admin access, removed membership and
-capped-key denial, plus self-hosted semantics. Current branch guard behavior alone
-does not qualify that policy as complete.
+publication authority or automatic expiration. Verify access for
+assigned and unassigned Cloud brands, Owners and Admins, removed members,
+capped keys and self-hosted users.
 
 ## Breakouts status page
 
@@ -201,21 +199,19 @@ state and post links, and confirmed external publication identity when available
 Capacity remains explicitly unchecked without a selected strategy. An explicit
 `?strategyId=<id>` on the page requests the existing scoped advisory snapshot for
 that strategy when inspecting a response; it reserves nothing. Changing this
-selection clears and aborts the previous scoped view. Refresh, inspection and pagination are read actions. No navigation/menu
-file is changed by this isolated page addition; it is accessible at the existing
-brand route plus `/analytics/breakouts`.
+selection clears and aborts the previous scoped view. Refresh, inspection and
+pagination are read actions. The Analytics menu links to
+`/analytics/breakouts` under the selected organization and brand.
 
 Frontend/client fixtures cover brand/org/session replacement, late responses,
 organization-bound HTTP cancellation, access errors, observed zero versus missing
-metrics/capacity and scheduled versus confirmed publication. They are written but
-unrun until the final designated-host batch. Final combined #5147 authorization
-qualification remains required; this UI does not establish a new actor policy.
+metrics/capacity and scheduled versus confirmed publication. These checks
+do not establish publication authority.
 
-## Required connected outcome
+## Response requirements
 
-The remaining implementation must react while attention is growing, prioritize
-original useful follow-ups, and on X attach useful new commentary to the source
-post through its winning credential. Response volume is chosen dynamically, up to
+Respond while attention is growing. Prioritize original follow-ups. On X,
+quote the source post with new commentary using the same credential. Response volume is chosen dynamically, up to
 five total outputs including the quote, within existing credits and publishing
 ceilings. Weekly targets and draft reserves do not grant publishing authority.
 
@@ -227,16 +223,11 @@ Product and agent reads must distinguish detection, reservation, drafts, review,
 scheduling, confirmed publication, suppression, expiry and failure, with retained
 lineage and subsequent measurements.
 
-Additional qualified provider exposure mappings, priority workflow execution,
-generation-to-artifact/quote workflow attachment, recovery
-workflow wiring, consolidated agent reads and connected acceptance
-remain unfinished. Lifetime policy is settled: older posts remain eligible when
-fresh measurements show resumed growth, with no fixed 24-hour expiry; follow-ups
-stop when growth fades. All schedules retain the authenticated configuring user/key
+Older posts remain eligible when fresh measurements show resumed growth.
+There is no fixed 24-hour expiry. Follow-ups stop when growth fades. All schedules retain the authenticated configuring user/key
 and recheck current authority; old unbound Cloud schedules stay held until
-reconfigured. The shared automatic actor implementation is owned by #5147. Source
-ownership, workflow creator attribution and synthetic owner identities grant no
-permission to execute.
+reconfigured. Source ownership, workflow creator attribution and synthetic
+owner identities grant no permission to execute.
 
 The planning growth gate reads at most three latest prospective observations from
 the same publication. Measurements match account, material, metric provenance,
@@ -313,11 +304,10 @@ recovery and pre-review text lineage attachment. Native fixtures cover provider
 attempt ownership/timing, organic/fallback provenance, zero/missing exposure,
 explicit supported formats, mutable source material, account/author changes,
 native baseline/identity/plan/quote binding and recursive response exclusion.
-They remain unrun until the final designated-host verification batch. Schema
-generation and permitted package builds do not prove PostgreSQL constraints,
+Schema generation and package builds do not prove PostgreSQL constraints,
 concurrent delivery or the complete provider workflow.
 
-Keep the issue and epic open until connected fake-provider acceptance, required
-current-head CI, protected merge and required deployment acceptance are recorded.
+Verify the connected workflow with fake providers and record CI and deployment
+results separately from unit tests.
 Production enablement, live posting and paid provider acceptance are separate
 actions. A single breakout or quote cannot establish causal performance lift.

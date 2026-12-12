@@ -233,7 +233,7 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     models.find((model) => model.key === settings.modelKey)?.key ??
       models.find((model) => model.isDefault)?.key,
   );
-  const { galleryError, isLoadingGallery, refresh, storedJobs } =
+  const { galleryError, isLoadingGallery, refresh, storedJobs, updateAsset } =
     useStudioPlaygroundGallery({
       brandId,
       filter: 'all',
@@ -355,6 +355,7 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     transformActions,
     transformConfirmation,
   } = useStudioAssetActions({
+    updateAsset,
     brandId,
     crunRestoreScope,
     failedRecovery,

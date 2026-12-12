@@ -550,3 +550,29 @@ test.describe('Creator profile: posts', () => {
     }
   });
 });
+
+/**
+ * "Claim this profile" shows only on a profile prepared for someone and not
+ * yet claimed. The page reads that while it renders, so the test checks the
+ * Genfeed brand's own profile, which was never prepared for anyone, and stands
+ * down where that page is not served. The click is covered by the component
+ * test.
+ */
+test.describe('Creator profile: claim a prepared profile', () => {
+  test('shows no claim button on a profile that is not waiting to be claimed', async ({
+    page,
+  }) => {
+    const response = await page.goto('/@genfeedai', {
+      waitUntil: 'domcontentloaded',
+    });
+    test.skip(
+      response?.status() !== 200,
+      'the Genfeed brand page is not served here',
+    );
+
+    await expect(page.getByRole('heading').first()).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Claim this profile' }),
+    ).toHaveCount(0);
+  });
+});

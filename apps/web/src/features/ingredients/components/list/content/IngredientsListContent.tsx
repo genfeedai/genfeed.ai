@@ -338,6 +338,7 @@ function IngredientLedgerAssetCell({
 
 export default function IngredientsListContent({
   recovery,
+  excludesValidatedAssets,
   type,
   activeTypeLabel,
   scope,
@@ -379,15 +380,8 @@ export default function IngredientsListContent({
   // Only point at Playground when the organization has it.
   const isPlaygroundAvailable = useIsAppAvailable('playground');
   const translateRetry = useTranslations('common.libraryRetry');
-  // This full-card layout is reserved for a route whose *type* is dedicated
-  // to audio (the legacy per-category admin pages) — every Library route's
-  // singular type is the unified `IngredientCategory.INGREDIENT` token, so
-  // this stays false there regardless of what the filtered assets are. That
-  // is deliberate: a Library view (list or the grid's "other assets" table)
-  // keeps its selection checkboxes, status, and retry action for audio rows
-  // too, via the per-row audio control in `columns` below — it does not fall
-  // back to this selection-less card layout just because every visible row
-  // happens to be audio.
+  // Only dedicated audio routes use full cards. A filtered Library still
+  // needs row selection, status and retry even when every result is audio.
   const isAudioCategory =
     singularType === IngredientCategory.MUSIC ||
     singularType === IngredientCategory.VOICE;
@@ -425,35 +419,32 @@ export default function IngredientsListContent({
   const {
     lightboxRequestCount,
     requestedLightboxIngredient,
-    selectedIngredient: publishedIngredient,
+    selectedIngredient: inspected,
     setSelectedAsset,
   } = useAssetSelection();
   const handleReviewUpdated = useCallback(
     (updated: IIngredient) => {
+      const applyReview = (asset: IIngredient) => ({
+        ...asset,
+        status: updated.status,
+        reviewStatus: updated.reviewStatus ?? asset.reviewStatus,
+      });
+      const remove =
+        updated.status === IngredientStatus.REJECTED ||
+        (excludesValidatedAssets &&
+          updated.status === IngredientStatus.VALIDATED);
       onSetIngredients((current) =>
-        current.flatMap((ingredient) => {
-          if (ingredient.id !== updated.id) return [ingredient];
-          return updated.status === IngredientStatus.REJECTED
-            ? []
-            : [
-                {
-                  ...ingredient,
-                  status: updated.status,
-                  reviewStatus: updated.reviewStatus ?? ingredient.reviewStatus,
-                },
-              ];
-        }),
+        remove
+          ? current.filter((asset) => asset.id !== updated.id)
+          : current.map((asset) =>
+              asset.id === updated.id ? applyReview(asset) : asset,
+            ),
       );
-      if (publishedIngredient?.id === updated.id) {
-        setSelectedAsset({
-          ...publishedIngredient,
-          status: updated.status,
-          reviewStatus:
-            updated.reviewStatus ?? publishedIngredient.reviewStatus,
-        });
+      if (inspected?.id === updated.id) {
+        setSelectedAsset(applyReview(inspected));
       }
     },
-    [onSetIngredients, publishedIngredient, setSelectedAsset],
+    [excludesValidatedAssets, onSetIngredients, inspected, setSelectedAsset],
   );
 
   // Every scope inspects an asset in the context sidebar. Only the admin lists
@@ -931,14 +922,9 @@ export default function IngredientsListContent({
   // Also reopens the asset the address names (`?selected=`) once it has loaded.
   // use-effect-audit: ignore mirrors edits into the shared selection store
   useEffect(() => {
-    const next = inspectedUrl.resolve(filteredIngredients, publishedIngredient);
+    const next = inspectedUrl.resolve(filteredIngredients, inspected);
     if (next) setSelectedAsset(next);
-  }, [
-    filteredIngredients,
-    inspectedUrl,
-    publishedIngredient,
-    setSelectedAsset,
-  ]);
+  }, [filteredIngredients, inspectedUrl, inspected, setSelectedAsset]);
 
   // The sidebar preview asks for the lightbox by bumping a counter; a request
   // that predates this grid's mount is not ours to honor.

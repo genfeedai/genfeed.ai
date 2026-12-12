@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   findDialogBodyViolations,
+  findDialogPlacementViolations,
   findOverlayViolations,
 } from './check-modal-standard-usage';
 
@@ -131,5 +132,72 @@ describe('findDialogBodyViolations', () => {
         '<DialogContent>{children}</DialogContent>',
       ),
     ).toEqual([]);
+  });
+});
+
+describe('findDialogPlacementViolations', () => {
+  it.each([
+    ['right sheet', '<DialogContent placement="right" size="xl">'],
+    ['left sheet', '<DialogContent className="w-80" placement="left">'],
+    ['single quotes', "<DialogContent placement='right'>"],
+    [
+      'an expression',
+      "<DialogContent placement={isWide ? 'right' : 'center'} className=\"w-96\">",
+    ],
+    [
+      'a multi-line tag with a handler',
+      [
+        '<DialogContent',
+        '  onCloseAutoFocus={(event) => {',
+        '    event.preventDefault();',
+        '  }}',
+        '  placement="right"',
+        '>',
+      ].join('\n'),
+    ],
+  ])('flags a %s on desktop', (_name, source) => {
+    expect(findDialogPlacementViolations(WEB_FILE, source)).toHaveLength(1);
+  });
+
+  it.each([
+    ['a centered dialog', '<DialogContent size="lg">'],
+    ['an explicit center', '<DialogContent placement="center" size="xl">'],
+    ['a top sheet', '<DialogContent placement="top">'],
+    [
+      'a phone-only drawer',
+      '<DialogContent className="max-w-[85vw] md:hidden" placement="left">',
+    ],
+    [
+      'a phone-only drawer whose handler holds a >',
+      [
+        '<DialogContent',
+        '  onCloseAutoFocus={(event) => {',
+        '    if (a > b) event.preventDefault();',
+        '  }}',
+        '  className="border-r md:hidden"',
+        '  placement="left"',
+        '>',
+      ].join('\n'),
+    ],
+  ])('allows %s', (_name, source) => {
+    expect(findDialogPlacementViolations(WEB_FILE, source)).toEqual([]);
+  });
+
+  it('lets the primitive define the placements', () => {
+    expect(
+      findDialogPlacementViolations(
+        '/repo/packages/ui/src/primitives/dialog.tsx',
+        '<DialogContent placement="right">',
+      ),
+    ).toEqual([]);
+  });
+
+  it('reports the line of the tag', () => {
+    const [violation] = findDialogPlacementViolations(
+      WEB_FILE,
+      ['<Dialog>', '  <DialogContent placement="left">'].join('\n'),
+    );
+
+    expect(violation?.line).toBe(2);
   });
 });

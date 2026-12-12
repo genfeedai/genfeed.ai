@@ -155,7 +155,7 @@ describe('IngredientDownloadButton', () => {
 
     const trigger = screen.getByRole('button', { name: 'options' });
     expect(trigger).toHaveClass('size-7');
-    expect(trigger.className).toContain('focus-visible:bg-hover');
+    expect(trigger).toHaveClass('text-white', 'focus-visible:bg-white/20');
     expect(trigger.className).not.toContain('ring-ring');
   });
 

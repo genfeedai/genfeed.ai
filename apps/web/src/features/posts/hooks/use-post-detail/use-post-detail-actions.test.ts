@@ -59,6 +59,7 @@ describe('usePostDetailActions', () => {
   const mockRouter = { push: vi.fn(), replace: vi.fn() };
   const mockFetchPost = vi.fn();
   const mockUpdateActivePost = vi.fn();
+  const flushDrafts = vi.fn();
   const mockSetIsSavingDescription = vi.fn();
   const mockSetIsSavingSchedule = vi.fn();
   const mockSetEnhancingPostId = vi.fn();
@@ -74,7 +75,7 @@ describe('usePostDetailActions', () => {
 
   const baseProps = {
     autoSaveRefs: makeAutoSaveRefs(),
-    descriptionDraft: 'Draft description',
+    flushDrafts,
     fetchPost: mockFetchPost,
     getPostsService: mockGetPostsService,
     getReleaseGroupsService: mockGetReleaseGroupsService,
@@ -98,6 +99,7 @@ describe('usePostDetailActions', () => {
     vi.clearAllMocks();
     mockFetchPost.mockResolvedValue(undefined);
     mockUpdateActivePost.mockResolvedValue(POST);
+    flushDrafts.mockResolvedValue(true);
     mockServiceEnhance.mockResolvedValue({
       description: 'Enhanced text',
       id: 'post-1',
@@ -136,50 +138,68 @@ describe('usePostDetailActions', () => {
       expect(mockUpdateActivePost).not.toHaveBeenCalled();
     });
 
-    it('saves dirty description and trimmed label', async () => {
-      const { result } = renderHook(() =>
-        usePostDetailActions({
-          ...baseProps,
-          isContentDirty: true,
-          isDescriptionDirty: true,
-          isLabelDirty: true,
-          labelDraft: '  Padded label  ',
-        }),
-      );
-
-      await act(async () => {
-        await result.current.handleContentSave();
-      });
-
-      expect(mockUpdateActivePost).toHaveBeenCalledWith(
-        { description: 'Draft description', label: 'Padded label' },
-        'Post updated',
-      );
-      expect(mockSetIsSavingDescription).toHaveBeenNthCalledWith(1, true);
-      expect(mockSetIsSavingDescription).toHaveBeenLastCalledWith(false);
+    it.each([true, false])(
+      'only confirms a successful draft save (%s)',
+      async (saved) => {
+        flushDrafts.mockResolvedValue(saved);
+        const { result } = renderHook(() =>
+          usePostDetailActions({ ...baseProps, isContentDirty: true }),
+        );
+        await act(async () => {
+          await result.current.handleContentSave();
+        });
+        expect(mockNotificationsService.success.mock.calls.flat()).toEqual(
+          saved ? ['Post updated'] : [],
+        );
+        expect(mockSetIsSavingDescription).toHaveBeenLastCalledWith(false);
+      },
+    );
+  });
+  it.each([
+    'handlePublishNow',
+    'handleRetryPublish',
+    'handleApproveHeld',
+    'handlePublishViaTikTokApp',
+    'handleScheduleSave',
+  ] as const)('stops %s when thread edits fail', async (action) => {
+    flushDrafts.mockResolvedValue(false);
+    const { result } = renderHook(() =>
+      usePostDetailActions({
+        ...baseProps,
+        isScheduleDirty: true,
+        scheduleDraft: '2030-01-01T10:00',
+      }),
+    );
+    await act(async () => {
+      await result.current[action]();
     });
-
-    it('saves only the dirty field', async () => {
-      const { result } = renderHook(() =>
-        usePostDetailActions({
-          ...baseProps,
-          isContentDirty: true,
-          isDescriptionDirty: true,
-        }),
-      );
-
-      await act(async () => {
-        await result.current.handleContentSave();
-      });
-
-      expect(mockUpdateActivePost).toHaveBeenCalledWith(
-        { description: 'Draft description' },
-        'Post updated',
-      );
-    });
+    expect(mockNotificationsService.success.mock.calls).toEqual([]);
+    expect(mockNotificationsService.info.mock.calls).toEqual([]);
+    expect(mockServiceRetry).not.toHaveBeenCalled();
+    expect(mockEnsureFromPost).not.toHaveBeenCalled();
   });
 
   describe('handleScheduleSave', () => {
+    it('does not confirm a schedule change that was skipped', async () => {
+      mockUpdateActivePost.mockResolvedValue(null);
+      const { result } = renderHook(() =>
+        usePostDetailActions({
+          ...baseProps,
+          isScheduleDirty: true,
+          scheduleDraft: '',
+        }),
+      );
+      await act(async () => {
+        await result.current.handleScheduleSave();
+      });
+      expect(mockNotificationsService.success.mock.calls.flat()).not.toContain(
+        'Schedule date cleared',
+      );
+      expect(mockNotificationsService.error.mock.calls.flat()).toContain(
+        'Failed to update schedule',
+      );
+    });
+
     it('skips when schedule is clean or post missing', async () => {
       const { result } = renderHook(() => usePostDetailActions(baseProps));
 
@@ -252,75 +272,21 @@ describe('usePostDetailActions', () => {
       );
     });
 
-    it('saves the displayed edit before it approves, so the approval binds that text', async () => {
+    it('saves the displayed thread before approving', async () => {
       const order: string[] = [];
-      mockUpdateActivePost.mockImplementation(async () => {
+      flushDrafts.mockImplementation(async () => {
         order.push('save');
-        return POST;
+        return true;
       });
       mockResume.mockImplementation(async () => {
         order.push('resume');
         return { id: 'group-1' };
       });
-      const { result } = renderHook(() =>
-        usePostDetailActions({
-          ...baseProps,
-          isContentDirty: true,
-          isDescriptionDirty: true,
-        }),
-      );
-
+      const { result } = renderHook(() => usePostDetailActions(baseProps));
       await act(async () => {
         await result.current.handleApproveHeld();
       });
-
-      expect(mockUpdateActivePost).toHaveBeenCalledWith(
-        { description: 'Draft description' },
-        undefined,
-        true,
-      );
       expect(order).toEqual(['save', 'resume']);
-    });
-
-    it('does not approve while the edit is not saved', async () => {
-      mockUpdateActivePost.mockResolvedValue(null);
-      const { result } = renderHook(() =>
-        usePostDetailActions({
-          ...baseProps,
-          isContentDirty: true,
-          isDescriptionDirty: true,
-        }),
-      );
-
-      await act(async () => {
-        await result.current.handleApproveHeld();
-      });
-
-      expect(mockResume).not.toHaveBeenCalled();
-      expect(mockNotificationsService.error).toHaveBeenCalledWith(
-        'Your changes are still saving. Approve again once they are saved.',
-      );
-      expect(mockSetIsSavingSchedule).toHaveBeenLastCalledWith(false);
-    });
-
-    it('does not approve when saving the edit fails', async () => {
-      mockUpdateActivePost.mockRejectedValue(new Error('save failed'));
-      const { result } = renderHook(() =>
-        usePostDetailActions({
-          ...baseProps,
-          isContentDirty: true,
-          isLabelDirty: true,
-        }),
-      );
-
-      await act(async () => {
-        await result.current.handleApproveHeld();
-      });
-
-      expect(mockResume).not.toHaveBeenCalled();
-      expect(mockNotificationsService.error).toHaveBeenCalledWith(
-        'Failed to approve this post',
-      );
     });
 
     it('reports the target as paused, with its reason, instead of approved', async () => {
@@ -824,7 +790,7 @@ describe('usePostDetailActions', () => {
       expect(mockUpdateActivePost).not.toHaveBeenCalled();
       expect(mockFetchPost).not.toHaveBeenCalled();
       expect(POST.description).toBe('Parent description');
-      expect(baseProps.descriptionDraft).toBe('Draft description');
+      expect(flushDrafts).not.toHaveBeenCalled();
       expect(mockSetEnhancingPostId).toHaveBeenLastCalledWith(null);
       expect(mockSetEnhancingAction).toHaveBeenLastCalledWith(null);
     });
@@ -884,7 +850,6 @@ describe('usePostDetailActions', () => {
     it.each([104, 198, 280])(
       'returns a complete %s-character rewrite through both callbacks without saving it',
       async (length) => {
-        const originalDraft = 'Original draft stays editable.';
         const proposedText = `${'a'.repeat(length - 5)} END.`;
         mockServiceEnhance.mockResolvedValue({
           description: proposedText,
@@ -893,7 +858,6 @@ describe('usePostDetailActions', () => {
         const { result } = renderHook(() =>
           usePostDetailActions({
             ...baseProps,
-            descriptionDraft: originalDraft,
           }),
         );
 

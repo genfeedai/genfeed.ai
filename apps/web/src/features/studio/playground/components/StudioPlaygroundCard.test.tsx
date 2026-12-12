@@ -13,10 +13,11 @@ import type {
 } from '@genfeedai/props/content/masonry.props';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { MediaPlayerProps } from '@ui/media-player/MediaPlayer';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import StudioPlaygroundCard from '@/features/studio/playground/components/StudioPlaygroundCard';
 import type { StudioPlaygroundAssetActions } from '@/features/studio/props/studio-playground.props';
+import StudioPlaygroundResults from './StudioPlaygroundResults';
 
 const masonryMocks = vi.hoisted(() => ({
   image: vi.fn<(props: MasonryImageProps) => void>(),
@@ -125,6 +126,47 @@ const generatedJob = {
   width: 1080,
 };
 
+const inspectorJobs = Array.from({ length: 30 }, (_, i) => ({
+  ...generatedJob,
+  type: 'video' as const,
+  url: `https://example.test/${i}.mp4`,
+  id: `job-${i}`,
+  ingredient: {
+    category: IngredientCategory.VIDEO,
+    id: `job-${i}`,
+    promptText: 'Sample',
+    status: IngredientStatus.GENERATED,
+  } as IVideo,
+}));
+function InspectorGrid() {
+  const assetActions = buildAssetActions();
+  const onReprompt = vi.fn();
+  const [selectedJobId, setId] = useState<string>();
+  return (
+    <StudioPlaygroundResults
+      jobs={inspectorJobs}
+      assetActions={assetActions}
+      onReprompt={onReprompt}
+      isLoading={false}
+      selectedJobId={selectedJobId}
+      onSelect={(job) => setId(job.id)}
+    />
+  );
+}
+it('preserves unchanged video tile props across inspector selection', () => {
+  render(<InspectorGrid />);
+  const old = screen.getAllByTestId('shared-masonry-video');
+  expect(old).toHaveLength(30);
+  masonryMocks.video.mockClear();
+  const first = screen.getByTestId('studio-asset-job-0');
+  fireEvent.click(first);
+  expect(first).toHaveAttribute('data-selected', 'true');
+  const next = screen.getAllByTestId('shared-masonry-video');
+  expect(old.every((node, i) => node === next[i])).toBe(true);
+  expect(
+    new Set(masonryMocks.video.mock.calls.map(([p]) => p.video.id)),
+  ).toEqual(new Set(['job-0']));
+});
 describe('StudioPlaygroundCard', () => {
   it('passes the same controlled transform owner to the shared masonry tile', () => {
     const transformActions = {

@@ -1,5 +1,5 @@
 import { PageScope } from '@genfeedai/contracts';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { usePostDetailCard } from '@/features/posts/detail/components/usePostDetailCard';
 
@@ -60,4 +60,53 @@ describe('usePostDetailCard', () => {
     expect(currentDescriptionsRef.current.get('post-1')).toBe('Hello world');
     expect(currentLabelsRef.current.get('post-1')).toBe('Title typed');
   });
+
+  it.each([true, false])(
+    'keeps the latest edit available when a reply save completes (autosave %s)',
+    async (autosave) => {
+      const draft = { current: new Map([['reply', 'First']]) };
+      const saved = { current: new Map([['reply', 'Original']]) };
+      let finish = () => {};
+      const pending = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      const saveReply = async (id: string) => {
+        const value = draft.current.get(id) ?? '';
+        await pending;
+        saved.current.set(id, value);
+      };
+      const { result } = renderHook(() =>
+        usePostDetailCard({
+          post: { id: 'reply', description: 'Original' } as never,
+          index: 1,
+          scope: PageScope.PUBLISHING,
+          platform: 'twitter' as never,
+          descriptionValue: 'First',
+          currentDescriptionsRef: draft,
+          lastSavedDescriptionsRef: saved,
+          currentLabelsRef: { current: new Map() },
+          autoSaveTimeoutsRef: { current: new Map() },
+          getPostsService: async () =>
+            ({ patch: async () => pending }) as never,
+          onUpdateChild: vi.fn(),
+          notificationsService: { success: vi.fn(), error: vi.fn() } as never,
+          performAutoSaveForPost: autosave ? saveReply : undefined,
+        }),
+      );
+      let saving: Promise<void>;
+      act(() => {
+        saving = result.current.handleSaveDescription();
+      });
+      draft.current.set('reply', 'Latest');
+      await act(async () => {
+        finish();
+        await saving;
+      });
+      expect(draft.current.get('reply')).toBe('Latest');
+      await act(async () => {
+        await result.current.handleSaveDescription();
+      });
+      expect(saved.current.get('reply')).toBe('Latest');
+    },
+  );
 });

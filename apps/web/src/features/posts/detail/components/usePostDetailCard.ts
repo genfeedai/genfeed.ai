@@ -35,15 +35,14 @@ export function usePostDetailCard({
   index,
   scope,
   platform,
-  descriptionValue,
   getPostsService,
+  descriptionValue,
   onUpdateChild,
   notificationsService,
   onDeleteChild,
   currentDescriptionsRef,
   currentLabelsRef,
   lastSavedDescriptionsRef,
-  autoSaveTimeoutsRef,
   performAutoSaveForPost,
 }: UsePostDetailCardParams) {
   const { openConfirm } = useConfirmModal();
@@ -51,26 +50,14 @@ export function usePostDetailCard({
   const isEditable = scope === PageScope.PUBLISHING;
   const isParent = index === 0;
 
-  const [localDescription, setLocalDescription] = useState(
-    descriptionValue ?? (post.description || ''),
-  );
-
   const [localIngredients, setLocalIngredients] = useState(
     (post.ingredients || []) as IIngredient[],
   );
 
   const [isSavingLocal, setIsSavingLocal] = useState(false);
 
-  // Local drafts follow the post prop; typed input from the parent follows
-  // its own value and wins when both change together.
-  useResetOnChange([post.description, post.ingredients, post.id], () => {
-    setLocalDescription(post.description || '');
+  useResetOnChange([post.ingredients, post.id], () => {
     setLocalIngredients((post.ingredients || []) as IIngredient[]);
-  });
-  useResetOnChange([descriptionValue], () => {
-    if (descriptionValue !== undefined) {
-      setLocalDescription(descriptionValue);
-    }
   });
 
   // The parent's edit-tracking maps are refs outside React state. A post the
@@ -99,50 +86,6 @@ export function usePostDetailCard({
     currentLabelsRef,
   ]);
 
-  // Auto-save effect (only in Publishing scope)
-  // use-effect-audit: ignore timer outside React
-  useEffect(() => {
-    if (!isEditable || !performAutoSaveForPost) {
-      return;
-    }
-
-    const timeoutsMap = autoSaveTimeoutsRef.current;
-    const currentTimeout = timeoutsMap.get(post.id);
-
-    if (currentTimeout) {
-      clearTimeout(currentTimeout);
-    }
-
-    const timeout = setTimeout(() => {
-      const currentDesc = currentDescriptionsRef.current.get(post.id);
-      const lastSavedDesc = lastSavedDescriptionsRef.current.get(post.id);
-
-      const descriptionChanged =
-        currentDesc !== undefined && currentDesc !== lastSavedDesc;
-
-      if (descriptionChanged) {
-        performAutoSaveForPost(post.id);
-      }
-    }, 3_000);
-
-    timeoutsMap.set(post.id, timeout);
-
-    return () => {
-      const timeoutToClean = timeoutsMap.get(post.id);
-      if (timeoutToClean) {
-        clearTimeout(timeoutToClean);
-        timeoutsMap.delete(post.id);
-      }
-    };
-  }, [
-    post.id,
-    autoSaveTimeoutsRef,
-    currentDescriptionsRef,
-    lastSavedDescriptionsRef,
-    performAutoSaveForPost,
-    isEditable,
-  ]);
-
   const handleDelete = async () => {
     try {
       const service = await getPostsService();
@@ -161,19 +104,22 @@ export function usePostDetailCard({
   const handleSaveDescription = async () => {
     setIsSavingLocal(true);
     try {
-      const currentDescFromRef = currentDescriptionsRef.current.get(post.id);
-      const descriptionToSave =
-        currentDescFromRef ?? descriptionValue ?? localDescription;
-
-      const service = await getPostsService();
-      await service.patch(post.id, { description: descriptionToSave });
-
-      onUpdateChild(post.id, { description: descriptionToSave });
-
-      lastSavedDescriptionsRef.current.set(post.id, descriptionToSave);
-      currentDescriptionsRef.current.set(post.id, descriptionToSave);
-
-      notificationsService.success('Tweet saved');
+      if (performAutoSaveForPost) {
+        await performAutoSaveForPost(post.id);
+      } else {
+        const description =
+          currentDescriptionsRef.current.get(post.id) ?? descriptionValue;
+        const service = await getPostsService();
+        await service.patch(post.id, { description });
+        lastSavedDescriptionsRef.current.set(post.id, description);
+        onUpdateChild(post.id, { description });
+      }
+      if (
+        lastSavedDescriptionsRef.current.get(post.id) ===
+        currentDescriptionsRef.current.get(post.id)
+      ) {
+        notificationsService.success('Tweet saved');
+      }
     } catch (error) {
       logger.error('Failed to save tweet', error);
       notificationsService.error('Failed to save tweet');
@@ -202,7 +148,6 @@ export function usePostDetailCard({
   return {
     isEditable,
     isParent,
-    localDescription,
     localIngredients,
     isSavingLocal,
     isGrokTweet,

@@ -12,6 +12,10 @@ import { IngredientsService } from '@genfeedai/services/content/ingredients.serv
 import { logger } from '@genfeedai/services/core/logger.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
 import { Button } from '@ui/primitives/button';
+import {
+  MEDIA_ACTION_GROUP,
+  MEDIA_REVIEW_BUTTONS,
+} from '@ui/styles/media-actions';
 import { Check, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -56,7 +60,8 @@ export default function IngredientReviewActions({
       const service = await getService();
       const updated = await service.patch(ingredient.id, { status });
       onUpdated(updated);
-      dispatchLibraryAssetsRefresh({ isListRefresh: true });
+      // The owner applied the decision. Reloading page one drops older pages.
+      dispatchLibraryAssetsRefresh({ isListRefresh: false });
     } catch (error) {
       logger.error('Failed to review Library asset', error);
       NotificationsService.getInstance().error(translate('saveFailed'));
@@ -68,7 +73,7 @@ export default function IngredientReviewActions({
 
   return (
     <div
-      className="flex items-center gap-1 rounded-md bg-background/90 p-0.5"
+      className={MEDIA_ACTION_GROUP}
       role="group"
       aria-label={translate('label')}
     >
@@ -76,8 +81,9 @@ export default function IngredientReviewActions({
         ariaLabel={translate('approve')}
         tooltip={translate('approve')}
         icon={<Check className="size-4" />}
-        size={ButtonSize.ICON}
-        variant={ButtonVariant.GHOST}
+        className={MEDIA_REVIEW_BUTTONS.approve}
+        size={ButtonSize.MICRO}
+        variant={ButtonVariant.OVERLAY}
         withWrapper={false}
         isDisabled={
           isSaving || ingredient.status === IngredientStatus.VALIDATED
@@ -88,8 +94,9 @@ export default function IngredientReviewActions({
         ariaLabel={translate('reject')}
         tooltip={translate('reject')}
         icon={<X className="size-4" />}
-        size={ButtonSize.ICON}
-        variant={ButtonVariant.GHOST}
+        className={MEDIA_REVIEW_BUTTONS.reject}
+        size={ButtonSize.MICRO}
+        variant={ButtonVariant.OVERLAY}
         withWrapper={false}
         isDisabled={isSaving}
         onClick={() => void review(IngredientStatus.REJECTED)}

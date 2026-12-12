@@ -11,7 +11,6 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type { StudioPlaygroundJob } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
-import type { Ingredient } from '@genfeedai/models/content/ingredient.model';
 import type { MasonryTransformActions } from '@genfeedai/props/content/masonry.props';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCharacterReferenceDeleteWarning } from '@hooks/data/personas/use-character-reference-delete-warning/use-character-reference-delete-warning';
@@ -29,6 +28,7 @@ import type {
   StudioFailedIngredientRecoveryActions,
   StudioPlaygroundAssetActions,
 } from '@/features/studio/props/studio-playground.props';
+import type { UseStudioPlaygroundGalleryReturn } from './useStudioPlaygroundGallery';
 
 export interface UseStudioPlaygroundAssetActionsParams {
   transformActions?: MasonryTransformActions;
@@ -36,6 +36,7 @@ export interface UseStudioPlaygroundAssetActionsParams {
   onAttachReference: (ingredient: IIngredient, type: 'image' | 'video') => void;
   onDeleted?: (id: string) => void;
   onRefresh: () => void;
+  updateAsset: UseStudioPlaygroundGalleryReturn['updateAsset'];
   onInspectIngredient: (ingredient: IIngredient) => void;
 }
 
@@ -50,6 +51,7 @@ export function useStudioPlaygroundAssetActions({
   onAttachReference,
   onDeleted,
   onRefresh,
+  updateAsset,
   onInspectIngredient,
 }: UseStudioPlaygroundAssetActionsParams): StudioPlaygroundAssetActions {
   const translate = useTranslations('pages.studioPlayground');
@@ -74,19 +76,19 @@ export function useStudioPlaygroundAssetActions({
   const patchIngredient = useCallback(
     async (
       ingredient: IIngredient,
-      patch: Partial<Ingredient>,
+      patch: Partial<Pick<IIngredient, 'isFavorite' | 'status'>>,
       actionLabel: string,
     ) => {
       try {
         const service = await getIngredientsService();
         await service.patch(ingredient.id, patch);
-        onRefresh();
+        await updateAsset(ingredient.id, patch);
       } catch (error) {
         logger.error(`Failed to ${actionLabel} Studio asset`, error);
         notificationsService.error(`Failed to ${actionLabel} asset`);
       }
     },
-    [getIngredientsService, notificationsService, onRefresh],
+    [getIngredientsService, notificationsService, updateAsset],
   );
 
   const onCopyPrompt = useCallback(
@@ -148,7 +150,7 @@ export function useStudioPlaygroundAssetActions({
 
         notificationsService.success(translate('movedToTrash'));
         onDeleted?.(localJobId);
-        onRefresh();
+        await updateAsset(ingredientId, null);
       } catch (error) {
         logger.error('Failed to remove Studio generation', error);
         notificationsService.error(translate('removeFailed'));
@@ -158,7 +160,7 @@ export function useStudioPlaygroundAssetActions({
       getIngredientsService,
       notificationsService,
       onDeleted,
-      onRefresh,
+      updateAsset,
       translate,
     ],
   );
@@ -269,6 +271,8 @@ export function useStudioPlaygroundAssetActions({
     () => ({
       failedRecovery,
       transformActions,
+      onReviewUpdated: (asset: IIngredient) =>
+        void updateAsset(asset.id, { status: asset.status }),
       onClickIngredient: onSeeDetails,
       onConvertToVideo: (ingredient: IIngredient) =>
         onAttachReference(ingredient, 'video'),
@@ -293,6 +297,7 @@ export function useStudioPlaygroundAssetActions({
     }),
     [
       transformActions,
+      updateAsset,
       changeStatus,
       createFromAsset,
       failedRecovery,

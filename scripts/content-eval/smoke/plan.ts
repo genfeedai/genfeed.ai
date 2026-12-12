@@ -8,6 +8,10 @@
  * the sum of the caps can never exceed what the operator allowed.
  */
 
+import {
+  AGENT_CHAT_MODEL_KEYS,
+  LLM_DEFAULTS,
+} from '@genfeedai/contracts/constants';
 import { UsageError } from '../cli';
 import {
   SMOKE_MEDIUMS,
@@ -21,15 +25,22 @@ export const SMOKE_TEXT_FIXTURE =
 const MEDIA_FIXTURE_PLACEHOLDER =
   'scripts/content-eval/media/tasks/bench-45dfc2b';
 
-/** Cheapest cross-family pair in the registry (lowest-cost-models.constant.ts). */
-export const SMOKE_TEXT_MODEL = 'deepseek/deepseek-v4-flash-0731';
-export const SMOKE_TEXT_JUDGE = 'openai/gpt-5.6-luna';
+/**
+ * Read from the live catalog so the smoke never runs on a retired model. The
+ * production text model writes, as customers get it, and two strong judges
+ * from other families grade, so one judge's order bias cannot decide alone.
+ */
+export const SMOKE_TEXT_MODEL: string = LLM_DEFAULTS.productTextFallback;
+export const SMOKE_TEXT_JUDGES = [
+  AGENT_CHAT_MODEL_KEYS.CLAUDE_SONNET_5_5,
+  AGENT_CHAT_MODEL_KEYS.GPT_6_1_TERRA,
+] as const;
 
 /** Three families, none of them a media contestant's (bench rule). */
 export const SMOKE_MEDIA_JUDGES = [
-  'anthropic/claude-sonnet-5',
-  'openai/gpt-5.6-terra',
-  'google/gemini-3.5-flash-lite',
+  AGENT_CHAT_MODEL_KEYS.CLAUDE_SONNET_5_5,
+  AGENT_CHAT_MODEL_KEYS.GPT_6_1_TERRA,
+  AGENT_CHAT_MODEL_KEYS.GEMINI_3_5_FLASH_LITE,
 ] as const;
 
 export const SMOKE_IMAGE_MODEL = 'black-forest-labs/flux-schnell';
@@ -150,7 +161,7 @@ export function buildSmokePlan(options: SmokePlanOptions): SmokePlan {
           '--suite=product-ab',
           `--fixture=${SMOKE_TEXT_FIXTURE}`,
           `--models=${SMOKE_TEXT_MODEL}`,
-          `--judge=${SMOKE_TEXT_JUDGE}`,
+          `--judge=${SMOKE_TEXT_JUDGES.join(',')}`,
           ...(options.kelderBrandId
             ? [`--brands=kelder:${options.kelderBrandId}`]
             : []),
@@ -169,7 +180,7 @@ export function buildSmokePlan(options: SmokePlanOptions): SmokePlan {
           '--suite=harness-ab',
           `--fixture=${SMOKE_TEXT_FIXTURE}`,
           `--models=${SMOKE_TEXT_MODEL}`,
-          `--judge=${SMOKE_TEXT_JUDGE}`,
+          `--judge=${SMOKE_TEXT_JUDGES.join(',')}`,
         ],
         id: 'text',
         requiresEnv: [],
