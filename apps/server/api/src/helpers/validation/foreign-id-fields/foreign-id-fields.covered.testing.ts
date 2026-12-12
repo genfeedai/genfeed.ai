@@ -12,6 +12,17 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // The source post and the account that posts the follow-up are looked up
+      // inside the caller's organization and brand: one from another
+      // organization is refused and no follow-up is stored.
+      fields: [
+        'CreatePostFollowUpDto.destinationCredentialId',
+        'CreatePostFollowUpDto.sourcePostId',
+        'UpdatePostFollowUpDto.destinationCredentialId',
+      ],
+      spec: 'collections/post-follow-ups/services/post-follow-ups.service.spec.ts',
+    },
+    {
       fields: ['CreateVideoDto.sourceVideoId'],
       spec: 'collections/videos/services/source-video-edit.util.spec.ts',
     },

@@ -128,6 +128,7 @@ describe('CronPostsService', () => {
                 },
               },
       } as never,
+      { deliverDueFollowUps: async () => undefined } as never,
     );
   });
 

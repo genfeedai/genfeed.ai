@@ -50,6 +50,7 @@ export * from '@serializers/attributes/content/optimization.attributes';
 export * from '@serializers/attributes/content/performance-summary.attributes';
 export * from '@serializers/attributes/content/persona.attributes';
 export * from '@serializers/attributes/content/post.attributes';
+export * from '@serializers/attributes/content/post-follow-up.attributes';
 export * from '@serializers/attributes/content/posting-cadence.attributes';
 export * from '@serializers/attributes/content/posting-set.attributes';
 export * from '@serializers/attributes/content/presigned-upload.attributes';

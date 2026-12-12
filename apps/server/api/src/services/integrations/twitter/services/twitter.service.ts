@@ -861,6 +861,27 @@ export class TwitterService {
   }
 
   /**
+   * Text quote post of another post, with no media.
+   */
+  public async quoteTweet(
+    organizationId: string,
+    brandId: string,
+    text: string,
+    quoteTweetId: string,
+    settings: ChannelTargetSettings = {},
+    credentialId?: string,
+  ): Promise<string> {
+    return this.publishingService.quoteTweet(
+      organizationId,
+      brandId,
+      text,
+      quoteTweetId,
+      settings,
+      credentialId,
+    );
+  }
+
+  /**
    * Native repost (retweet) without commentary.
    */
   public async repostTweet(

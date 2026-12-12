@@ -16,8 +16,8 @@ Product analytics section says so; change both together. Deleting a person is a
 manual step: email requests to privacy@genfeed.ai, then delete the person in
 the PostHog project (People, the person, Delete).
 
-Google Tag Manager (container `GTM-NZDVP7H8`) exists only so Google Ads
-campaigns can be measured. Ad tags and ad click ids are personal data under EU
+Google Tag Manager (container `GTM-NZDVP7H8`) measures Google Ads and
+the public steps of the Christmas Meta campaign. Ad tags and ad click ids are personal data under EU
 rules, so consent is asked where the law asks for it (decision 2026-11-30):
 
 - EEA, UK and Switzerland: Consent Mode v2 starts with `ad_storage`,
@@ -53,6 +53,8 @@ not in code.
 Only these reach `window.dataLayer`, with no identity or free text:
 
 - Marketing: `start_signup`, `book_call` (with `action`, `trackingName`).
+- Christmas: `event_photo_uploaded`, `event_checkout_started` and `event_purchase`
+  (with currency, look count, photo count, slug and value when available).
 - App: `signup_completed` (with `hasPlanIntent`) and `checkout_completed`
   (with `checkoutKind`).
 
@@ -67,3 +69,30 @@ comma-separated add-on codes, currency and value. The purchase amount belongs
 to the confirmed Checkout session, including for follow-up purchases. Keep
 private links, names, email, answers, photos and Stripe identifiers out of
 event properties.
+
+## Christmas ads
+
+On the public Christmas landing page, the consent-gated Meta Pixel sends
+PageView, Lead and InitiateCheckout. Keep it off every private page. Never
+connect the thank-you page's `event_purchase` data layer event to Meta. A
+browser tag can include the current URL or referrer. The Stripe `session_id`
+in the thank-you URL opens the buyer's photos, and the tokens in photo and film
+links grant access to the order.
+
+The worker sends Purchase through Meta's Conversions API after Stripe confirms
+the first payment on an order. Retries reuse the order's event ID and payment
+time. Extra looks and film add-ons on an already paid order do not trigger
+another Purchase. The worker constructs the source URL from the public origin,
+an optional supported locale and `/christmas`. It never uses a checkout URL,
+referrer or campaign attribution.
+
+Only `genfeed_consent=granted` at checkout grants both `ad_storage` and
+`ad_user_data` for this integration. Missing or denied choices skip reporting
+even where the browser defaults to granted. The checkout stores the matching
+cookies (`_fbp` and `_fbc`, when available), IP and user agent separately from
+campaign attribution. The worker sends these with a SHA-256 hash of the
+trimmed, lowercased buyer email, the product, paid amount and currency.
+
+Set `META_CAPI_PIXEL_ID` and `META_CAPI_ACCESS_TOKEN` on the workers service.
+Reporting stays off if either is missing. For a test purchase, set the optional
+`META_CAPI_TEST_EVENT_CODE` from Events Manager and clear it before live traffic.

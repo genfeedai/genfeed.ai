@@ -235,6 +235,52 @@ export class TwitterPublishingService {
     }
   }
 
+  /**
+   * A text quote post: the text plus the quoted post, with no media. The X
+   * API accepts `quote_tweet_id` only on some plans; a refusal is thrown for
+   * the caller to read.
+   */
+  @Traced()
+  async quoteTweet(
+    organizationId: string,
+    brandId: string,
+    text: string,
+    quoteTweetId: string,
+    settings: ChannelTargetSettings = {},
+    credentialId?: string,
+  ): Promise<string> {
+    const url = `TwitterService ${CallerUtil.getCallerName()}`;
+
+    try {
+      const credential = await this.resolveCredential(
+        organizationId,
+        brandId,
+        credentialId,
+      );
+      const accessToken = EncryptionUtil.decrypt(
+        requireAccessToken(credential.accessToken),
+      );
+      const userClient = new TwitterApi(accessToken);
+      const tweetOptions: Record<string, unknown> = {
+        quote_tweet_id: quoteTweetId,
+      };
+      const replySettings = resolveTwitterReplySettings(settings);
+      if (replySettings) {
+        tweetOptions.reply_settings = replySettings;
+      }
+      const tweetResponse = await userClient.v2.tweet(
+        htmlToText(text),
+        tweetOptions,
+      );
+      const tweetId = tweetResponse?.data?.id;
+      this.loggerService.log(`${url} success`, { quoteTweetId, tweetId });
+      return tweetId;
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
+
   @Traced()
   async repostTweet(
     organizationId: string,

@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   EventApiError,
   fetchEventConfig,
+  filmCheckout,
   getEventOrder,
+  getFilm,
   startEventCheckout,
 } from './christmas-api';
 
@@ -45,6 +47,7 @@ describe('Christmas events API client', () => {
       email: 'a@b.co',
       locale: 'fr',
       lookKeys: ['christmas-card'],
+      photos: 3,
       slug: 'christmas',
       uploadId: 'up-1',
     });
@@ -52,13 +55,36 @@ describe('Christmas events API client', () => {
     expect(result.url).toBe('https://checkout.example/s');
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toMatch(/\/public\/events\/christmas\/checkout$/);
+    expect(init.credentials).toBe('include');
     expect(JSON.parse(String(init.body))).toEqual({
       attribution: { utmSource: 'meta' },
       email: 'a@b.co',
       locale: 'fr',
       lookKeys: ['christmas-card'],
+      photos: 3,
       uploadId: 'up-1',
     });
+  });
+
+  it('sends consent cookies at film checkout and keeps the private receipt uncached', async () => {
+    const checkout = respond(200, { url: 'https://checkout.example/s' });
+    vi.stubGlobal('fetch', checkout);
+    await filmCheckout('gift', 'classic', ['book']);
+    const [url, init] = checkout.mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/films\/gift\/checkout$/);
+    expect(init.credentials).toBe('include');
+    expect(JSON.parse(String(init.body))).toEqual({
+      tier: 'classic',
+      addons: ['book'],
+    });
+
+    const receipt = respond(200, { paid: true });
+    vi.stubGlobal('fetch', receipt);
+    await getFilm('gift', 'session+1');
+    const [path, options] = receipt.mock.calls[0] as [string, RequestInit];
+    expect(path).toMatch(/\/films\/gift\?session_id=session%2B1$/);
+    expect(options.cache).toBe('no-store');
+    expect(options.credentials).not.toBe('include');
   });
 
   it('tells a missing order from a failure by status', async () => {

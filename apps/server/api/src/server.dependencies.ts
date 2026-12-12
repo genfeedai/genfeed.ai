@@ -17,6 +17,8 @@ export type {
   ServerLinkedInTrendResolver,
 } from './services/integrations/linkedin/linkedin-trends.port';
 export type {
+  FollowUpPublishContext,
+  FollowUpSource,
   IPublisher,
   MediaInfo,
   PostValidationResult,

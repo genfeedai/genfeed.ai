@@ -1,8 +1,10 @@
 import {
+  CHRISTMAS_FILM,
   type EventCurrency,
   type EventLook,
   type EventPack,
   type EventPageConfig,
+  type FilmTier,
   findEventPack,
   getEventCurrency,
   getEventPackMaxLooks,
@@ -10,6 +12,11 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
+
+export function filmDuration(key: FilmTier) {
+  const seconds = CHRISTMAS_FILM.tiers[key].seconds;
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
 
 const INTL_LOCALES: Record<MarketingLocale, string> = {
   de: 'de-DE',

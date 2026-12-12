@@ -40,6 +40,10 @@ const BASE_CRUD_CREATE = '__BASE_CRUD_CREATE__';
  * inherit their collection routes from `BaseCRUDController`.
  */
 const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
+  postFollowUps: {
+    file: 'collections/post-follow-ups/controllers/post-follow-ups.controller.ts',
+    prefix: 'post-follow-ups',
+  },
   brandSettings: {
     file: 'collections/brands/controllers/brand-settings.controller.ts',
     prefix: 'brands/:id/settings',
@@ -886,6 +890,36 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     sub: ':id',
     controller: 'postGroups',
     tools: ['get_scheduled_release'],
+  },
+  {
+    method: 'Get',
+    sub: '',
+    controller: 'postFollowUps',
+    tools: ['manage_post_follow_up'],
+  },
+  {
+    method: 'Post',
+    sub: '',
+    controller: 'postFollowUps',
+    tools: ['manage_post_follow_up'],
+  },
+  {
+    method: 'Patch',
+    sub: ':id',
+    controller: 'postFollowUps',
+    tools: ['manage_post_follow_up'],
+  },
+  {
+    method: 'Post',
+    sub: ':id/approve',
+    controller: 'postFollowUps',
+    tools: ['manage_post_follow_up'],
+  },
+  {
+    method: 'Delete',
+    sub: ':id',
+    controller: 'postFollowUps',
+    tools: ['manage_post_follow_up'],
   },
   // Field updates and lifecycle ({ action }) share PATCH :id.
   {

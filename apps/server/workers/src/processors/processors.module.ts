@@ -8,6 +8,7 @@ import { AccountGenerationProcessor } from '@workers/processors/api/queues/accou
 import { BrandRelocationProcessor } from '@workers/processors/api/queues/brand-relocation/brand-relocation.processor';
 import { ContextEmbeddingProcessor } from '@workers/processors/api/queues/context-embedding/context-embedding.processor';
 import { CredentialRefreshProcessor } from '@workers/processors/api/queues/credential-refresh/credential-refresh.processor';
+import { EventPurchaseProcessor } from '@workers/processors/api/queues/event-purchase/event-purchase.processor';
 import { LlmCostSettlementProcessor } from '@workers/processors/api/queues/llm-cost-settlement/llm-cost-settlement.processor';
 import { VideoProviderPollProcessor } from '@workers/processors/api/queues/video-provider-poll/video-provider-poll.processor';
 /**
@@ -199,6 +200,7 @@ import { SocialIntegrationsModule } from '@workers/services/social-integrations.
     AccountGenerationProcessor,
     TurboRewriteProcessor,
     CreditDeductionProcessor,
+    EventPurchaseProcessor,
     LlmCostSettlementProcessor,
     HeygenPollProcessor,
     HiggsFieldPollProcessor,
