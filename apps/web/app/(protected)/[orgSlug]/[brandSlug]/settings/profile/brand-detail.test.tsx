@@ -210,6 +210,22 @@ describe('BrandDetail', () => {
     expect(screen.queryByText(/Connect account/i)).toBeNull();
   });
 
+  it('heads the page with the shared faded banner and logo', () => {
+    render(<BrandDetail />);
+
+    const header = screen.getByTestId('brand-profile-header');
+
+    expect(header).toContainElement(
+      screen.getByTestId('brand-profile-banner-fade'),
+    );
+    expect(screen.getByTestId('brand-profile-logo')).toContainElement(
+      screen.getByRole('button', { name: 'Upload Logo' }),
+    );
+    expect(header).toContainElement(
+      screen.getByRole('button', { name: 'Upload Banner' }),
+    );
+  });
+
   it('opens the upload and generate flows for the logo and the banner', () => {
     render(<BrandDetail />);
 
