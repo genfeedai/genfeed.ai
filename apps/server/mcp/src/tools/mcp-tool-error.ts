@@ -57,7 +57,7 @@ const MCP_TOOL_ERROR_CODES = [
   'publishing_held',
 ] as const;
 
-export type McpToolErrorCode = (typeof MCP_TOOL_ERROR_CODES)[number];
+type McpToolErrorCode = (typeof MCP_TOOL_ERROR_CODES)[number];
 
 interface McpToolFieldError {
   field: string;

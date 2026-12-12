@@ -102,7 +102,7 @@ export function reviewDigest(
  * A card approves only what it shows, so a preview that is capped, drops a
  * release or repeats one never offers an Approve.
  */
-export function isCompleteReview(
+function isCompleteReview(
   batch: IScheduledReleaseBatchPending,
   total: number,
 ): boolean {

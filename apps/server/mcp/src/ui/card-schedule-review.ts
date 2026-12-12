@@ -78,7 +78,7 @@ export function readScheduleReview(
 }
 
 /** Whether the card may approve the posts it shows. */
-export function canApproveReview(
+function canApproveReview(
   data: Record<string, unknown>,
   batch: Record<string, unknown>,
 ): boolean {

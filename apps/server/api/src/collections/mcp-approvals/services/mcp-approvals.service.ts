@@ -218,8 +218,14 @@ export class McpApprovalsService extends BaseService<
       throw error;
     }
 
+    await this.notifyRequested(approval);
+    return approval;
+  }
+
+  /** The alert policy puts the request in the requester's bell. */
+  private async notifyRequested(approval: McpApproval): Promise<void> {
+    const { organizationId, toolName, userId } = approval;
     try {
-      // The alert policy puts the request in the requester's bell.
       await this.activityRecorder.record({
         alert: {
           deduplicationKey: `${ActivityKey.MCP_APPROVAL_REQUESTED}/${approval.id}`,
@@ -240,8 +246,6 @@ export class McpApprovalsService extends BaseService<
         error: (error as Error)?.message,
       });
     }
-
-    return approval;
   }
 
   /** Replace a pending consent identity without approving or executing it.

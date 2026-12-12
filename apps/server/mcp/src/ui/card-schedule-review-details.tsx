@@ -8,7 +8,7 @@ import { Text } from '@ui/typography/text';
  * When a post goes out, in the timezone it was planned in and named, so the
  * person approves the time the post really has (#13003).
  */
-export function reviewTime(scheduledAt: string, timezone: string): string {
+function reviewTime(scheduledAt: string, timezone: string): string {
   const date = new Date(scheduledAt);
   if (!scheduledAt || Number.isNaN(date.getTime())) return '';
   const options: Intl.DateTimeFormatOptions = {

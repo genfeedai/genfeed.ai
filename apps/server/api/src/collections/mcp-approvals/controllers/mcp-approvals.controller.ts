@@ -249,6 +249,13 @@ export class McpApprovalsController {
   @RequiredScopes(...API_KEY_MCP_ACTION_SCOPES)
   @HttpCode(HttpStatus.OK)
   @UseGuards(RolesGuard)
+  // Every member who can schedule posts; read-only members answer nothing.
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
   @ApiOperation({
     summary:
       "Record the requester's own answer to an MCP approval, given in their MCP client",

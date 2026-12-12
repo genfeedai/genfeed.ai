@@ -4,6 +4,11 @@ import type {
   IReleasePolicyHold,
   IScheduledReleaseBatchPending,
 } from '@genfeedai/contracts/interfaces';
+import type { LoggerService } from '@libs/logger/logger.service';
+import type { ClientService } from '@mcp/services/client.service';
+import type { CardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
+import type { McpAppResult } from '@mcp/shared/interfaces/mcp-app.interface';
+import type { SchedulerToolOptions } from '@mcp/shared/interfaces/scheduler-tool.interface';
 
 export interface McpApprovalResource {
   id: string;
@@ -55,9 +60,6 @@ export interface McpApprovalAnswer {
   reviewDigest?: string;
 }
 
-/** The decisions the review card offers before scheduling (#13003). */
-export type McpCardDecision = McpApprovalDecision | 'request_changes';
-
 /**
  * What a requester's in-conversation answer settled: run the approved action,
  * keep it pending (the API refused the answer), show the review again because
@@ -84,7 +86,7 @@ export type McpApprovalAnswerOutcome =
  * changed after the card was shown, the posts it left out were invalid, or
  * the approval already ran and scheduled nothing.
  */
-export type McpApprovalAnswerFailure =
+type McpApprovalAnswerFailure =
   | 'approval_not_run'
   | 'approval_stale'
   | 'scheduling_failed'
@@ -118,4 +120,21 @@ export interface McpScheduleReviewResult {
   isBatch: boolean;
   isPolicyCheckUnavailable?: boolean;
   policyHolds?: IReleasePolicyHold[];
+}
+
+/** What a request's tool registry lends its approval runner. */
+export interface McpApprovalRunnerDeps {
+  client: ClientService;
+  logger: LoggerService;
+  cardApprovalProofs?: CardApprovalProofs;
+  /** Whether this connection lists the tool. */
+  listsTool(name: string): boolean;
+  /** Agent-executor tools record their own outcome on the API. */
+  isAgentExecutor(name: string): boolean;
+  executeTool(
+    name: string,
+    args: Record<string, unknown>,
+    approvedApprovalId?: string,
+    schedulerOptions?: SchedulerToolOptions,
+  ): Promise<McpAppResult>;
 }

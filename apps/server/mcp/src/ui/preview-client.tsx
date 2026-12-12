@@ -7,15 +7,11 @@ import {
   ComponentSize,
   formatPlatformLabel,
 } from '@genfeedai/contracts';
-import { SCHEDULED_RELEASE_BATCH_PREVIEW_MAX } from '@genfeedai/contracts/interfaces/content/scheduled-release-batch.interface';
 import type {
   McpApprovalDecision,
   McpCard,
-  McpCardAccount,
   McpCardAction,
   McpCardMedia,
-  McpCardScheduleReview,
-  McpCardScheduleReviewChannel,
   McpCardView,
   McpOrganizationSwitcher,
 } from '@mcp/shared/interfaces/mcp-app.interface';
@@ -41,7 +37,6 @@ import {
   parseDay,
 } from '@mcp/ui/card-calendar';
 import { CalendarSlot } from '@mcp/ui/card-calendar-slot';
-import { readComposer } from '@mcp/ui/card-composer-data';
 import { scheduleApproveLabel } from '@mcp/ui/card-fields';
 import {
   FollowUpButtons,
@@ -50,6 +45,7 @@ import {
   ReloadPreviewButton,
   StatusText,
 } from '@mcp/ui/card-parts';
+import { cards } from '@mcp/ui/card-preview-data';
 import { ScheduleReviewDetails } from '@mcp/ui/card-schedule-review-details';
 import {
   Description,
@@ -101,17 +97,6 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { z } from 'zod';
 
-/**
- * Cards drawn from one result: a full scheduling review is every post of a
- * batch the chat can approve plus the closing card that answers it (#13003),
- * so none of the posts or the Approve is cut off.
- */
-const CARDS_MAX = SCHEDULED_RELEASE_BATCH_PREVIEW_MAX + 1;
-/** Slides drawn on one card: the longest carousel a platform takes. */
-const CARD_MEDIA_MAX = 35;
-/** Settings and holds listed on one reviewed post, so none is hidden. */
-const REVIEW_LINES_MAX = 200;
-
 const persistedFollowUps = z
   .array(
     z.object({
@@ -156,239 +141,6 @@ function persistFollowUps(states: Map<string, FollowUpState>) {
   }
 }
 
-/** The connected account a row names; an avatar must come from a trusted origin. */
-function readAccount(
-  value: unknown,
-  platform: string,
-): McpCardAccount | undefined {
-  const account = record(value);
-  const handle = text(account.handle);
-  const name = text(account.name);
-  const avatarUrl = safeUrl(account.avatarUrl);
-  if (!platform || (!handle && !name && !avatarUrl)) return undefined;
-  return { platform, avatarUrl, handle, name };
-}
-function card(value: unknown): McpCard | undefined {
-  const row = record(value);
-  if (
-    ![
-      'post',
-      'article',
-      'image',
-      'video',
-      'audio',
-      'media',
-      'summary',
-    ].includes(text(row.kind))
-  )
-    return undefined;
-  return {
-    id: text(row.id),
-    title: text(row.title),
-    description: text(row.description),
-    body: text(row.body) || undefined,
-    organization: text(row.organization) || undefined,
-    kind: row.kind as McpCard['kind'],
-    status: text(row.status),
-    platform: text(row.platform),
-    date: text(row.date),
-    url: safeUrl(row.url),
-    thumbnailUrl: safeUrl(row.thumbnailUrl),
-    mediaUrl: safeUrl(row.mediaUrl),
-    avatarUrl: safeUrl(row.avatarUrl),
-    account: readAccount(row.account, text(row.platform)),
-    composer: readComposer(row.composer),
-    issues: Array.isArray(row.issues)
-      ? row.issues.slice(0, 12).flatMap((value) => {
-          const item = record(value);
-          return text(item.message) &&
-            (item.severity === 'error' || item.severity === 'warning')
-            ? [{ message: text(item.message), severity: item.severity }]
-            : [];
-        })
-      : undefined,
-    actions: Array.isArray(row.actions)
-      ? row.actions.slice(0, 6).flatMap((value): McpCardAction[] => {
-          const item = record(value);
-          if (item.kind === 'select_brand' && text(item.brandId))
-            return [
-              {
-                kind: 'select_brand',
-                brandId: text(item.brandId),
-                label: text(item.label) || 'Select',
-              },
-            ];
-          if (
-            item.kind === 'resolve_approval' &&
-            text(item.approvalId) &&
-            (item.decision === 'approve' ||
-              item.decision === 'decline' ||
-              item.decision === 'request_changes')
-          )
-            return [
-              {
-                kind: 'resolve_approval',
-                approvalId: text(item.approvalId),
-                decision: item.decision,
-                label: text(item.label) || 'Approve',
-                organization: text(row.organization) || undefined,
-                ...(typeof item.postCount === 'number' &&
-                Number.isSafeInteger(item.postCount) &&
-                item.postCount > 0
-                  ? { postCount: item.postCount }
-                  : {}),
-              },
-            ];
-          if (
-            item.kind === 'follow_up' &&
-            text(item.label) &&
-            text(item.prompt)
-          )
-            return [
-              {
-                kind: 'follow_up',
-                label: text(item.label).slice(0, 40),
-                prompt: text(item.prompt).slice(0, 600),
-              },
-            ];
-          return [];
-        })
-      : undefined,
-    linkLabel: text(row.linkLabel) || undefined,
-    author: {
-      name: text(record(row.author).name),
-      handle: text(record(row.author).handle),
-      avatarUrl: safeUrl(record(row.author).avatarUrl),
-    },
-    media: Array.isArray(row.media)
-      ? row.media.slice(0, CARD_MEDIA_MAX).flatMap((value, index) => {
-          const item = record(value);
-          return ['image', 'video', 'audio'].includes(text(item.kind))
-            ? [
-                {
-                  id: text(item.id) || `media-${index}`,
-                  kind: item.kind as 'image' | 'video' | 'audio',
-                  url: safeUrl(item.url),
-                  thumbnailUrl: safeUrl(item.thumbnailUrl),
-                },
-              ]
-            : [];
-        })
-      : undefined,
-    mediaKind: ['image', 'video', 'audio'].includes(text(row.mediaKind))
-      ? (row.mediaKind as McpCard['mediaKind'])
-      : undefined,
-    attachments: Array.isArray(row.attachments)
-      ? row.attachments.filter((kind): kind is 'image' | 'video' | 'audio' =>
-          ['image', 'video', 'audio'].includes(text(kind)),
-        )
-      : undefined,
-    hasAvatar: row.hasAvatar === true,
-    facts: Array.isArray(row.facts)
-      ? row.facts.slice(0, 12).flatMap((value) => {
-          const item = record(value);
-          return text(item.label) && text(item.value)
-            ? [
-                {
-                  label: text(item.label),
-                  value: text(item.value),
-                  status: text(item.status) || undefined,
-                  items: Array.isArray(item.items)
-                    ? item.items.slice(0, 50).flatMap((entry) => {
-                        const chip = record(entry);
-                        return text(chip.label)
-                          ? [
-                              {
-                                label: text(chip.label),
-                                account: readAccount(
-                                  chip.account,
-                                  text(chip.platform),
-                                ),
-                                avatarUrl: safeUrl(chip.avatarUrl),
-                                hasAvatar: chip.hasAvatar === true || undefined,
-                                platform: text(chip.platform) || undefined,
-                                status: text(chip.status) || undefined,
-                              },
-                            ]
-                          : [];
-                      })
-                    : undefined,
-                },
-              ]
-            : [];
-        })
-      : undefined,
-    metrics: Array.isArray(row.metrics)
-      ? row.metrics.slice(0, 6).flatMap((value) => {
-          const item = record(value);
-          const trend = record(item.trend);
-          return text(item.label) && text(item.value)
-            ? [
-                {
-                  label: text(item.label),
-                  value: text(item.value),
-                  isPrimary: item.isPrimary === true,
-                  trend: ['up', 'down', 'flat'].includes(text(trend.direction))
-                    ? {
-                        direction: text(trend.direction) as
-                          | 'up'
-                          | 'down'
-                          | 'flat',
-                        label: text(trend.label),
-                      }
-                    : undefined,
-                },
-              ]
-            : [];
-        })
-      : undefined,
-    scheduleReview: readScheduleReview(row.scheduleReview),
-    isPending: row.isPending === true,
-    progress:
-      typeof row.progress === 'number' && Number.isFinite(row.progress)
-        ? Math.max(0, Math.min(100, row.progress))
-        : undefined,
-    stage: text(row.stage),
-  };
-}
-function strings(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value
-        .slice(0, REVIEW_LINES_MAX)
-        .map((entry) => text(entry))
-        .filter(Boolean)
-    : [];
-}
-/** A post's lines on a scheduling review card, as the server drew them. */
-function readScheduleReview(value: unknown): McpCardScheduleReview | undefined {
-  const row = record(value);
-  if (
-    !text(row.approvalId) ||
-    typeof row.index !== 'number' ||
-    !Number.isSafeInteger(row.index)
-  )
-    return undefined;
-  return {
-    approvalId: text(row.approvalId),
-    canLeaveOut: row.canLeaveOut === true,
-    channels: (Array.isArray(row.channels) ? row.channels : []).map(
-      (entry): McpCardScheduleReviewChannel => {
-        const channel = record(entry);
-        return {
-          label: text(channel.label),
-          scheduledAt: text(channel.scheduledAt),
-          text: text(channel.text),
-          timezone: text(channel.timezone),
-        };
-      },
-    ),
-    holds: strings(row.holds),
-    index: row.index,
-    scheduledAt: text(row.scheduledAt),
-    settings: strings(row.settings),
-    timezone: text(row.timezone),
-  };
-}
 /**
  * A review card's Approve counts only the posts still in the batch, so the
  * person sees how many they schedule after leaving some out.
@@ -419,14 +171,6 @@ function reviewOutcomeMessage(decision: McpApprovalDecision): string {
   if (decision === 'request_changes')
     return 'I requested changes on the scheduling review card. Nothing was scheduled. Ask me what to change, revise the posts, then show a new review.';
   return 'I rejected the scheduling review card. Nothing was scheduled. Do not schedule these posts.';
-}
-function cards(value: unknown): McpCard[] {
-  return Array.isArray(value)
-    ? value
-        .slice(0, CARDS_MAX)
-        .map(card)
-        .filter((item): item is McpCard => Boolean(item))
-    : [];
 }
 function readOrganizations(
   value: unknown,

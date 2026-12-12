@@ -66,7 +66,6 @@ import type {
   OrganizationAnalytics,
 } from '@mcp/shared/interfaces/analytics.interface';
 import type {
-  McpApprovalCreateOptions,
   McpApprovalDecision,
   McpApprovalResource,
 } from '@mcp/shared/interfaces/approval.interface';
@@ -290,11 +289,9 @@ export class ClientService {
   }
 
   createApproval(
-    toolName: string,
-    args: Record<string, unknown>,
-    options?: McpApprovalCreateOptions,
+    ...args: Parameters<AgentClient['createApproval']>
   ): Promise<McpApprovalResource> {
-    return this.agent.createApproval(toolName, args, options);
+    return this.agent.createApproval(...args);
   }
 
   isApprovalRequired(): Promise<boolean> {
@@ -313,12 +310,8 @@ export class ClientService {
     return this.agent.resolveApproval(approvalId, decision, result);
   }
 
-  confirmApproval(
-    approvalId: string,
-    decision: McpApprovalDecision,
-    excludedIndexes?: readonly number[],
-  ) {
-    return this.agent.confirmApproval(approvalId, decision, excludedIndexes);
+  confirmApproval(...args: Parameters<AgentClient['confirmApproval']>) {
+    return this.agent.confirmApproval(...args);
   }
 
   claimApprovalExecution(approvalId: string): Promise<boolean> {

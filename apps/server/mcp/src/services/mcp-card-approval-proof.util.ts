@@ -14,19 +14,15 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 const CARD_APPROVAL_PROOF_TTL_MS = 10 * 60 * 1000;
 const REVIEW_DIGEST_PATTERN = /^[A-Za-z0-9_-]*$/;
 
-export interface CardApprovalProofClaim {
-  /** Digest of the posts the card showed; empty when the card showed none. */
-  reviewDigest: string;
-}
-
 export interface CardApprovalProofs {
   /** A proof the card can send back to answer this one approval. */
   mint(approvalId: string, reviewDigest?: string): string;
   /**
    * What the proof signed, when it was minted for this approval, for this
-   * member, and is still fresh; null otherwise.
+   * member, and is still fresh; null otherwise. `reviewDigest` is empty when
+   * the card showed no posts.
    */
-  verify(approvalId: string, proof: unknown): CardApprovalProofClaim | null;
+  verify(approvalId: string, proof: unknown): { reviewDigest: string } | null;
 }
 
 /**
