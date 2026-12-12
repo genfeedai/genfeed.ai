@@ -152,7 +152,8 @@ jobs:
             exit 1
           }
           ref="ghcr.io/${GITHUB_REPOSITORY}@${IMAGE_DIGEST}"
-          docker pull "${ref}"
+          # A stalled registry pull must fail this step, not run out the job.
+          timeout --kill-after=30s 480s docker pull "${ref}"
           pulled="$(
             docker image inspect "${ref}" --format '{{json .RepoDigests}}' |
               jq -r --arg ref "${ref}" 'index($ref) // empty'
@@ -231,19 +232,31 @@ jobs:
           sed -i 's/^OPENROUTER_API_KEY=.*/OPENROUTER_API_KEY=sk-or-offline-fixture/' docker/.env
           grep -qx 'OPENROUTER_API_KEY=sk-or-offline-fixture' docker/.env
 
+      # Bounded like the release E2E boot: a hung Postgres pull or container
+      # start fails here, so log dump and teardown still run.
       - name: Boot self-hosted stack + Postgres
+        timeout-minutes: 10
         run: |
-          docker compose --env-file docker/.env \
-            -f docker/docker-compose.selfhosted.yml up -d
+          set -euo pipefail
+          status=0
+          timeout --kill-after=30s 480s \
+            docker compose --progress plain --env-file docker/.env \
+              -f docker/docker-compose.selfhosted.yml up -d \
+            || status=$?
+          if [ "${status}" -eq 124 ]; then
+            echo "::error::docker compose up did not finish within 8 minutes (image pull or container start hung)"
+          fi
+          exit "${status}"
 
       # Readiness gate — the #1 false-green risk. Migrate + seed run async on
       # boot, so liveness can be green before the DB is usable. Fail loud on
       # timeout; never let the specs run against a half-booted stack.
       - name: Readiness — stage 1 (liveness, <=120s)
+        timeout-minutes: 5
         run: |
           deadline=$((SECONDS + 120))
-          until curl -fsS "${API_BASE_URL}/v1/health/ready" >/dev/null \
-             && curl -fsS "${APP_BASE_URL}/playwright-ready" >/dev/null; do
+          until curl -fsS --max-time 10 "${API_BASE_URL}/v1/health/ready" >/dev/null \
+             && curl -fsS --max-time 10 "${APP_BASE_URL}/playwright-ready" >/dev/null; do
             if (( SECONDS >= deadline )); then
               echo "::error::Liveness gate timed out after 120s — processes not answering"
               exit 1
@@ -253,13 +266,14 @@ jobs:
           echo "Liveness OK — API + app processes answering."
 
       - name: Readiness — stage 2 (default auth boundary, <=180s)
+        timeout-minutes: 5
         run: |
           # The shipped template enables login. Require the real auth handler
           # and reject tokenless bootstrap; E2E then signs up and proves the
           # authenticated DB/provisioning/workspace path against this image.
           deadline=$((SECONDS + 180))
-          until curl -fsS "${API_BASE_URL}/v1/auth/get-session" | jq -e '. == null' >/dev/null \
-             && [ "$(curl -sS -o /dev/null -w '%{http_code}' "${API_BASE_URL}/v1/auth/bootstrap")" = '401' ]; do
+          until curl -fsS --max-time 10 "${API_BASE_URL}/v1/auth/get-session" | jq -e '. == null' >/dev/null \
+             && [ "$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "${API_BASE_URL}/v1/auth/bootstrap")" = '401' ]; do
             if (( SECONDS >= deadline )); then
               echo "::error::Default auth boundary timed out after 180s — auth handler or anonymous bootstrap protection not ready"
               exit 1
@@ -269,6 +283,7 @@ jobs:
           echo "Default auth boundary ready — authenticated integration is verified by release E2E."
 
       - name: Readiness — platform schedules registered (<=120s)
+        timeout-minutes: 5
         run: |
           # Community runs autonomous agents and scheduled publishing (#7343).
           # The workers register each platform schedule as a BullMQ job
@@ -290,19 +305,22 @@ jobs:
           done
 
       - name: Setup Bun environment
+        timeout-minutes: 10
         uses: ./.github/actions/setup-bun-env
         with:
           cache-playwright: "true"
 
       - name: Run default-auth release E2E specs against the freshly built image
+        timeout-minutes: 10
         run: bun run test:e2e:release
         env:
           CI: true
 
       - name: Dump container logs (on failure)
         if: failure()
+        timeout-minutes: 2
         run: |
-          docker compose --env-file docker/.env \
+          timeout --kill-after=10s 60s docker compose --env-file docker/.env \
             -f docker/docker-compose.selfhosted.yml logs --no-color > compose-logs.txt 2>&1 || true
           echo "===== compose logs (tail) ====="
           tail -n 200 compose-logs.txt || true
@@ -325,6 +343,7 @@ jobs:
 
       - name: Tear down stack
         if: always()
+        timeout-minutes: 3
         run: |
           docker compose --env-file docker/.env \
             -f docker/docker-compose.selfhosted.yml down -v || true

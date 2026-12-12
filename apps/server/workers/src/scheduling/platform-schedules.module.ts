@@ -2,6 +2,7 @@ import { AgentTransferRollupModule } from '@api/collections/agent-transfers/agen
 import { BrandRelocationJobsModule } from '@api/collections/brands/brand-relocation-jobs.module';
 import { ContextEmbeddingCoreModule } from '@api/collections/contexts/context-embedding-core.module';
 import { KnowledgeConflictCoreModule } from '@api/collections/contexts/knowledge-conflict-core.module';
+import { CredentialsModule } from '@api/collections/credentials/credentials.module';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
 import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
 import { WorkflowExecutionsModule } from '@api/collections/workflow-executions/workflow-executions.module';
@@ -14,6 +15,7 @@ import { AgentThreadingCoreModule } from '@api/services/agent-threading/agent-th
 import { ByokModule } from '@api/services/byok/byok.module';
 import { GenerationJudgeModule } from '@api/services/generation-judge/generation-judge.module';
 import { CrunModule } from '@api/services/integrations/crun/crun.module';
+import { GoogleSearchConsoleModule } from '@api/services/integrations/google-search-console/google-search-console.module';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { WorkspaceTaskRollupModule } from '@api/services/task-orchestration/workspace-task-rollup.module';
 import { VideoCompletionCoreModule } from '@api/services/video-completion/video-completion-core.module';
@@ -70,6 +72,7 @@ import { PlatformPublishingTaskHandlers } from '@workers/scheduling/platform-pub
 import { PlatformRecoverySchedulesService } from '@workers/scheduling/platform-recovery-schedules.service';
 import { PlatformScheduleRegistryService } from '@workers/scheduling/platform-schedule-registry.service';
 import { PlatformSchedulesProcessor } from '@workers/scheduling/platform-schedules.processor';
+import { PlatformSearchSchedulesService } from '@workers/scheduling/platform-search-schedules.service';
 import { PlatformWorkflowSchedulesService } from '@workers/scheduling/platform-workflow-schedules.service';
 import { ProviderModelFetchService } from '@workers/scheduling/provider-model-fetch.service';
 import { PublishSweepsProcessor } from '@workers/scheduling/publish-sweeps.processor';
@@ -122,6 +125,8 @@ import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
     CronTurboRunModule,
     CronAvatarTwinsModule,
     CronCredentialsModule,
+    CredentialsModule,
+    GoogleSearchConsoleModule,
     CronCreditsModule,
     CronEngagementModule,
     CronExternalVoiceCatalogModule,
@@ -160,6 +165,7 @@ import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
     ReplicateService,
     CrunReconcileService,
     PlatformMediaSchedulesService,
+    PlatformSearchSchedulesService,
     PlatformScheduleRegistryService,
     PlatformMediaTaskHandlers,
     PlatformPublishingTaskHandlers,

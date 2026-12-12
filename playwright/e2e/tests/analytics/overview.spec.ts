@@ -231,6 +231,52 @@ test.describe('Analytics Overview', () => {
     await mockAnalyticsData(authenticatedPage);
   });
 
+  test('organic search shows the selected property and its queries', async ({
+    authenticatedPage: page,
+  }) => {
+    const metrics = { clicks: 31, impressions: 310, ctr: 0.1, position: 6.4 };
+    const property = 'sc-domain:example.com';
+    await page.route(
+      createPlaywrightApiRoutePattern('services/google-search-console/report'),
+      async (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        const report = {
+          siteUrl: property,
+          startDate: '2026-03-01',
+          endDate: '2026-03-28',
+          previousStartDate: '2026-02-01',
+          previousEndDate: '2026-02-28',
+          current: metrics,
+          previous: { ...metrics, clicks: 18 },
+          queries: [{ keys: ['studio product photography'], ...metrics }],
+          countries: [],
+          devices: [],
+          pages: [],
+          daily: [],
+          audits: [],
+          sitemaps: [],
+          opportunities: [],
+        };
+        await route.fulfill({
+          json: {
+            properties: ['sc-domain:another.example', property],
+            report:
+              params.get('siteUrl') === property && params.get('brandId')
+                ? report
+                : undefined,
+          },
+        });
+      },
+    );
+    await page.goto(OVERVIEW_ROUTE);
+    await page.getByText('Organic search', { exact: true }).click();
+    await page.getByRole('combobox', { name: 'Choose a property' }).click();
+    await page.getByRole('option', { name: property, exact: true }).click();
+    await expect(
+      page.getByRole('cell', { name: 'studio product photography' }),
+    ).toBeVisible();
+    await expect(page.getByRole('cell', { name: '10%' })).toBeVisible();
+  });
   test.describe('Page Display', () => {
     test('should show the connect-accounts empty state without analytics data', async ({
       authenticatedPage,

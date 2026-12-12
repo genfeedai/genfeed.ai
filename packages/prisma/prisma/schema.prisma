@@ -274,6 +274,7 @@ enum AssetCategory {
   BANNER
   REFERENCE
   FONT
+  WARMUP_STARTER
 }
 
 enum ReferenceImageCategory {
@@ -11290,6 +11291,9 @@ model EventFilm {
   names           String[]
   recipient       String
   filmType        String
+  /// Style preset the order was created with; it renders in this style even after the catalog moves on.
+  /// The default only covers films created while an older release is still rolling out.
+  styleKey        String          @default("story-film-style-animated")
   letter          String?
   sourceKeys      String[]
   answers         Json

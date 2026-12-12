@@ -1439,7 +1439,7 @@ export const config = {
   matcher: [
     {
       source:
-        '/((?!_next|serwist(?:/|$)|v1(?:/|$)|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|xml|txt)).*)',
+        '/((?!_next|workflow-previews/(?:fashion-camera-loop|camera-motion-test)[.]mp4$|serwist(?:/|$)|v1(?:/|$)|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|xml|txt)).*)',
       // Router prefetches fetch the prerendered route shell, which is the same
       // cached file for every visitor and carries no tenant data. Sending them
       // through the proxy turned each one into a function invocation: a page

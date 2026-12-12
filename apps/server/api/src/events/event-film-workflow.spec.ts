@@ -1,10 +1,39 @@
-import { filmInputs } from '@api/events/event-film-catalog';
+import { filmInputs, filmStyleKey } from '@api/events/event-film-catalog';
 import type { FilmOrder } from '@api/events/event-film-media.service';
 import {
   type FilmAction,
   runFilmWorkflow,
 } from '@api/events/event-film-workflow';
 import { describe, expect, it } from 'vitest';
+
+describe('film style', () => {
+  it('creates every Christmas film in the animated style', () => {
+    for (const filmType of ['couple', 'two-adults', 'kids']) {
+      expect(filmStyleKey(filmType)).toBe('story-film-style-animated');
+    }
+  });
+
+  it('keeps rendering an existing film in the style it was created with', () => {
+    const order = (styleKey: string) =>
+      ({
+        locale: 'en',
+        film: {
+          names: ['Noa'],
+          filmType: 'kids',
+          styleKey,
+          recipient: 'kids',
+          tier: 'classic',
+          answers: { answers: [], descriptions: ['red hair'] },
+        },
+      }) as unknown as FilmOrder;
+    expect(filmInputs(order('story-film-style-paper-cut')).art.style).toContain(
+      'fairy-tale book illustration',
+    );
+    expect(filmInputs(order('story-film-style-animated')).art.style).toContain(
+      '3D-animated',
+    );
+  });
+});
 
 describe('pinned story workflows', () => {
   it.each(['en', 'de', 'fr', 'es'])(
@@ -15,6 +44,7 @@ describe('pinned story workflows', () => {
         film: {
           names: ['Noa', 'Mia'],
           filmType: 'couple',
+          styleKey: 'story-film-style-watercolor',
           recipient: 'partner',
           tier: 'classic',
           answers: {
@@ -47,6 +77,7 @@ describe('pinned story workflows', () => {
             };
           case 'imageGen':
             expect(input.prompt).toContain('red hair');
+            expect(input.prompt).toContain(base.art.style);
             expect(input.brandId).toBe('event');
             return {
               id: 'image',

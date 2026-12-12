@@ -9,7 +9,8 @@ name: Self-Hosted Release E2E
 #
 # Failure reporting is fail-closed for the board: open one `release-e2e` tracker,
 # set native issue Priority=P0, and auto-close that tracker when the suite is green
-# again so red CI cannot rot silently in Backlog.
+# again so red CI cannot rot silently in Backlog. A job that hits its timeout ends
+# `cancelled`, not `failure`, and is reported too (class `job-timeout`).
 
 on:
   # Nightly, 05:23 UTC (off-:00 hygiene).
@@ -28,9 +29,13 @@ on:
         required: false
         default: ""
 
+# Queue, never cancel. Runs are independent, so cancelling saves nothing, and a
+# cancelled run reports nothing: on 2026-12-12 the v0.3.19 run hit its timeout,
+# then a manual rerun cancelled it while GitHub was still finalizing it, so no
+# tracker was filed.
 concurrency:
   group: e2e-selfhosted-release
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -51,7 +56,9 @@ jobs:
         && startsWith(github.event.release.tag_name, 'v')
       )
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Green runs take 3-5 minutes; the bundle step may legitimately poll up to
+    # 10 minutes for install assets right after a release is published.
+    timeout-minutes: 20
     outputs:
       image_tag: ${{ steps.release.outputs.image_tag }}
       release_tag: ${{ steps.release.outputs.release_tag }}
@@ -165,11 +172,25 @@ jobs:
 
           echo "failure_class=none" >> "${GITHUB_OUTPUT}"
 
+      # Bounded twice: `timeout` lets the shell classify a hung pull or start
+      # (exit 124) while logs and teardown still run; the step limit is the
+      # backstop. Pull progress stays visible so a hang shows where it stopped.
+      # Green boots take about 70 seconds.
       - name: Boot public exact image + Postgres
         id: boot
+        timeout-minutes: 10
         run: |
+          set -euo pipefail
           echo "Testing public image tag: ${IMAGE_TAG}"
-          docker compose --env-file "${COMPOSE_ENV_FILE}" -f "${COMPOSE_FILE}" up -d --quiet-pull
+          status=0
+          timeout --kill-after=30s 480s \
+            docker compose --progress plain --env-file "${COMPOSE_ENV_FILE}" -f "${COMPOSE_FILE}" up -d \
+            || status=$?
+          if [ "${status}" -eq 124 ]; then
+            echo "::error::docker compose up did not finish within 8 minutes (image pull or container start hung)"
+            echo "timed_out=true" >> "${GITHUB_OUTPUT}"
+          fi
+          exit "${status}"
 
       # Readiness gate — the #1 false-green risk. Migrate + seed run async on
       # boot, so liveness can be green before the DB is usable. Fail loud on
@@ -178,8 +199,8 @@ jobs:
         id: ready1
         run: |
           deadline=$((SECONDS + 120))
-          until curl -fsS "${API_BASE_URL}/v1/health/ready" >/dev/null \
-             && curl -fsS "${APP_BASE_URL}/playwright-ready" >/dev/null; do
+          until curl -fsS --max-time 10 "${API_BASE_URL}/v1/health/ready" >/dev/null \
+             && curl -fsS --max-time 10 "${APP_BASE_URL}/playwright-ready" >/dev/null; do
             if (( SECONDS >= deadline )); then
               echo "::error::Liveness gate timed out after 120s — processes not answering"
               exit 1
@@ -195,8 +216,8 @@ jobs:
           # and reject tokenless bootstrap; E2E then signs up and proves the
           # authenticated DB/provisioning/workspace path against this image.
           deadline=$((SECONDS + 180))
-          until curl -fsS "${API_BASE_URL}/v1/auth/get-session" | jq -e '. == null' >/dev/null \
-             && [ "$(curl -sS -o /dev/null -w '%{http_code}' "${API_BASE_URL}/v1/auth/bootstrap")" = '401' ]; do
+          until curl -fsS --max-time 10 "${API_BASE_URL}/v1/auth/get-session" | jq -e '. == null' >/dev/null \
+             && [ "$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "${API_BASE_URL}/v1/auth/bootstrap")" = '401' ]; do
             if (( SECONDS >= deadline )); then
               echo "::error::Default auth boundary timed out after 180s — auth handler or anonymous bootstrap protection not ready"
               exit 1
@@ -237,12 +258,14 @@ jobs:
           done
 
       - name: Setup Bun environment
+        timeout-minutes: 10
         uses: ./.github/actions/setup-bun-env
         with:
           cache-playwright: "true"
 
       - name: Run release E2E specs
         id: specs
+        timeout-minutes: 10
         run: bun run test:e2e:release
         env:
           CI: true
@@ -253,6 +276,7 @@ jobs:
         env:
           BUNDLE_OUTCOME: ${{ steps.bundle.outcome }}
           BOOT_OUTCOME: ${{ steps.boot.outcome }}
+          BOOT_TIMED_OUT: ${{ steps.boot.outputs.timed_out }}
           READY1_OUTCOME: ${{ steps.ready1.outcome }}
           READY2_OUTCOME: ${{ steps.ready2.outcome }}
           SCHEDULES_OUTCOME: ${{ steps.schedules.outcome }}
@@ -262,6 +286,8 @@ jobs:
           set -euo pipefail
           if [ "${BUNDLE_OUTCOME}" = "failure" ]; then
             echo "failure_class=${BUNDLE_CLASS:-bundle-verify}" >> "${GITHUB_OUTPUT}"
+          elif [ "${BOOT_OUTCOME}" = "failure" ] && [ "${BOOT_TIMED_OUT}" = "true" ]; then
+            echo "failure_class=image-boot-timeout" >> "${GITHUB_OUTPUT}"
           elif [ "${BOOT_OUTCOME}" = "failure" ]; then
             echo "failure_class=image-boot" >> "${GITHUB_OUTPUT}"
           elif [ "${READY1_OUTCOME}" = "failure" ]; then
@@ -278,8 +304,10 @@ jobs:
 
       - name: Dump container logs (on failure)
         if: failure() && env.COMPOSE_FILE != ''
+        timeout-minutes: 2
         run: |
-          docker compose --env-file "${COMPOSE_ENV_FILE}" -f "${COMPOSE_FILE}" logs --no-color > compose-logs.txt 2>&1 || true
+          timeout --kill-after=10s 60s \
+            docker compose --env-file "${COMPOSE_ENV_FILE}" -f "${COMPOSE_FILE}" logs --no-color > compose-logs.txt 2>&1 || true
           echo "===== compose logs (tail) ====="
           tail -n 200 compose-logs.txt || true
 
@@ -302,6 +330,7 @@ jobs:
 
       - name: Tear down stack
         if: always() && env.COMPOSE_FILE != ''
+        timeout-minutes: 3
         run: docker compose --env-file "${COMPOSE_ENV_FILE}" -f "${COMPOSE_FILE}" down -v
 
   # File a deduped tracking issue when the release E2E fails, and force native
@@ -312,7 +341,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: [release-e2e]
-    if: failure() && needs.release-e2e.result == 'failure'
+    # Same rule as e2e.yml's nightly reporter: a job-level timeout ends the job
+    # `cancelled` but does not cancel the run, so `!cancelled()` stays true and
+    # the `cancelled` arm reports it. A manual cancel cancels the whole run and
+    # files nothing. This job runs on a fresh runner, so it reports even when
+    # the E2E runner stopped responding.
+    if: >-
+      !cancelled()
+      && (needs.release-e2e.result == 'failure'
+        || needs.release-e2e.result == 'cancelled')
     permissions:
       contents: read
       issues: write
@@ -336,8 +373,10 @@ jobs:
         env:
           REPOSITORY_TOKEN: ${{ github.token }}
           IMAGE_TAG: ${{ needs.release-e2e.outputs.image_tag }}
-          RELEASE_TAG: ${{ needs.release-e2e.outputs.release_tag }}
-          FAILURE_CLASS: ${{ needs.release-e2e.outputs.failure_class }}
+          # A runner that stopped responding returns no outputs; fall back to
+          # the tag that triggered the run.
+          RELEASE_TAG: ${{ needs.release-e2e.outputs.release_tag || inputs.release_tag || github.event.release.tag_name }}
+          FAILURE_CLASS: ${{ needs.release-e2e.result == 'cancelled' && 'job-timeout' || needs.release-e2e.outputs.failure_class }}
         with:
           # This trusted release job mints a Genfeed bot App token so
           # native org issue-field and Project #12 writes are possible;
@@ -359,9 +398,15 @@ jobs:
               ).href,
             );
 
-            const imageTag = process.env.IMAGE_TAG || 'unresolved';
             const releaseTag = process.env.RELEASE_TAG || 'unresolved';
-            const failureClass = process.env.FAILURE_CLASS || 'unknown';
+            const imageTag =
+              process.env.IMAGE_TAG || releaseTag.replace(/^v/, '');
+            // `none` means the classifier saw no failed step it knows, e.g.
+            // checkout, Bun setup, or an artifact upload failed.
+            const failureClass =
+              !process.env.FAILURE_CLASS || process.env.FAILURE_CLASS === 'none'
+                ? 'unclassified'
+                : process.env.FAILURE_CLASS;
             const date = new Date().toISOString().slice(0, 10);
             const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
             const body = buildReleaseE2eFailureBody({
@@ -383,8 +428,9 @@ jobs:
             });
             core.info(JSON.stringify(result));
 
-  # Auto-close open release-e2e trackers when the suite is green so stale P0s
-  # cannot sit in Backlog after the public contract recovers.
+  # Auto-close open release-e2e trackers when the suite is green on the latest
+  # release so stale P0s cannot sit in Backlog after the public contract
+  # recovers. A green re-test of an older tag leaves them open.
   report-success:
     name: Resolve tracking issue
     runs-on: ubuntu-latest
@@ -439,6 +485,7 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               body,
+              releaseTag: process.env.RELEASE_TAG,
               core,
             });
             core.info(JSON.stringify(result));

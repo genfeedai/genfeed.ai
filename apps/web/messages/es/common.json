@@ -1,4 +1,39 @@
 {
+  "organicSearch": {
+    "title": "Búsqueda orgánica",
+    "briefs": "Oportunidades de búsqueda",
+    "property": "Elige una propiedad",
+    "days": "{days} días",
+    "connect": "Conectar Search Console",
+    "loading": "Cargando datos…",
+    "failed": "Datos no disponibles. Revisa la conexión.",
+    "retry": "Reintentar",
+    "prior": "Anterior",
+    "current": "Resultados actuales",
+    "weekly": "Resumen semanal · {date}",
+    "empty": "Sin recomendaciones para este período.",
+    "impressions": "Impresiones",
+    "clicks": "Clics",
+    "position": "Posición",
+    "use": "Usar propuesta de artículo",
+    "audit": "Sitemaps y muestra de páginas",
+    "unavailable": "Estado no disponible",
+    "noSitemap": "No se han enviado sitemaps",
+    "errors": "Errores",
+    "warnings": "Avisos",
+    "passed": "Verificaciones HTML básicas superadas",
+    "ctr": "CTR",
+    "queries": "Consultas",
+    "pages": "Páginas",
+    "countries": "Países",
+    "devices": "Dispositivos",
+    "daily": "Por día",
+    "noData": "Sin resultados para este período.",
+    "decline": "Revisar la caída de clics",
+    "ranking": "Ampliar la página",
+    "overlap": "Comparar páginas similares",
+    "lowCtr": "Mejorar el fragmento de búsqueda"
+  },
   "settings": {
     "profile": {
       "appearanceAriaLabel": "Apariencia",
@@ -1018,7 +1053,8 @@
     "library": "Biblioteca",
     "messages": "Mensajes",
     "workspace": "Espacio de trabajo",
-    "connectors": "Conectores"
+    "connectors": "Conectores",
+    "forYou": "Para ti"
   },
   "appRail": {
     "apps": "Aplicaciones",
@@ -1714,6 +1750,13 @@
         "retry": "Reintentar",
         "title": "Elegir cuentas"
       },
+      "searchProperty": {
+        "title": "Elige una propiedad de Search Console",
+        "description": "Selecciona el sitio que esta marca puede consultar. Genfeed no puede cambiar tu configuración de Google.",
+        "connect": "Conectar propiedad",
+        "empty": "No se encontraron propiedades accesibles.",
+        "error": "No se pudo cargar o conectar esta propiedad."
+      },
       "selectAdsAccount": {
         "alreadyConnected": "Ya conectada",
         "back": "Volver",
@@ -2273,7 +2316,17 @@
       "empty": "Aún no hay actividad reciente.",
       "open": "Ver actividad",
       "title": "Actividad reciente",
-      "unavailable": "La actividad reciente no está disponible temporalmente. Los resúmenes de aprobaciones, publicación y credenciales siguen disponibles."
+      "unavailable": "La actividad reciente no está disponible temporalmente. Los resúmenes de aprobaciones, publicación y credenciales siguen disponibles.",
+      "modulesLabel": "Módulos de actividad",
+      "fullHistory": "Historial completo",
+      "openObject": "Abrir {title}",
+      "modules": {
+        "all": "Toda la actividad",
+        "library": "Biblioteca",
+        "publishing": "Publicación",
+        "automation": "Automatización",
+        "discovery": "Descubrimiento"
+      }
     },
     "approvals": {
       "empty": "Nada espera revisión.",
@@ -2297,7 +2350,8 @@
       "manage": "Gestionar cuentas",
       "reconnect": "Reconectar",
       "title": "Cuentas",
-      "unavailable": "El estado de las credenciales no está disponible temporalmente. Los resúmenes de aprobaciones, publicación y actividad siguen disponibles."
+      "unavailable": "El estado de las credenciales no está disponible temporalmente. Los resúmenes de aprobaciones, publicación y actividad siguen disponibles.",
+      "attentionAbove": "Los problemas de cuenta aparecen en la cola de arriba."
     },
     "publishing": {
       "empty": "Aún no hay publicaciones. Crea una publicación para empezar a publicar.",
@@ -3277,17 +3331,25 @@
         "live": "Fuente en directo"
       },
       "untitled": "Sin título",
-      "engagementCount": "{value} de interacción",
       "metrics": {
-        "comments": "{count} comentarios",
-        "likes": "{count} me gusta",
+        "comments": "comentarios",
+        "likes": "me gusta",
         "mentions": "{count} menciones",
-        "shares": "{count} compartidos",
-        "views": "{count} visualizaciones"
+        "shares": "veces compartido",
+        "views": "visualizaciones"
       },
       "rank": "Puesto n.º {rank}",
       "velocityPerHour": "{value}/h",
-      "videoBadge": "Vídeo"
+      "videoBadge": "Vídeo",
+      "followingReason": "De una fuente que sigues",
+      "savedReason": "Referencia guardada",
+      "topicReason": "Tema de marca: {topic}",
+      "brandReason": "Investigación relevante para la marca",
+      "published": "Publicado",
+      "observed": "Observado",
+      "dateUnavailable": "fecha no disponible",
+      "timeUnavailable": "hora no disponible",
+      "metricsUnavailable": "Mediciones no disponibles"
     },
     "desk": {
       "filters": {
@@ -3321,8 +3383,8 @@
         "lightTable": "Mesa de luz"
       },
       "errors": {
-        "loadTitle": "No se pudo cargar el Desk",
-        "loadDescription": "Reintenta para obtener la última señal de descubrimiento.",
+        "loadTitle": "Una fuente de descubrimiento no está disponible",
+        "loadDescription": "Las señales disponibles siguen visibles. Reintenta para leer los últimos resultados.",
         "retry": "Reintentar",
         "remixUnavailable": "La remezcla no está disponible para este elemento."
       },
@@ -3330,7 +3392,14 @@
       "emptyState": {
         "connectAccounts": "Conectar cuentas",
         "followCreators": "Seguir creadores",
-        "checkSourceHealth": "Comprobar el estado de las fuentes"
+        "checkSourceHealth": "Comprobar el estado de las fuentes",
+        "filteredTitle": "No hay señales coincidentes",
+        "filteredDescription": "Ninguna señal cargada coincide con estos filtros. Bórralos para volver al contenido recopilado.",
+        "clearFilters": "Borrar filtros",
+        "collectedTitle": "Aún no hay señales de marca recopiladas",
+        "setupTitle": "Personaliza tu contenido de descubrimiento",
+        "collectedDescription": "No hay observaciones coincidentes de las fuentes configuradas. Revisa su estado y la última sincronización antes de otro análisis.",
+        "setupDescription": "Sigue una fuente o define temas de marca. Actualizar lee los resultados existentes sin iniciar un análisis."
       },
       "selectionBar": {
         "count": "{count} seleccionados",
@@ -3384,7 +3453,21 @@
         "trends": "Tendencias públicas",
         "imported": "Importadas",
         "outliers": "Atípicos"
-      }
+      },
+      "forYou": "Para ti",
+      "overviewDescription": "Temas de marca, fuentes seguidas y referencias guardadas. Ordenados por los recuentos disponibles desde la publicación, sin crecimiento medido.",
+      "browseMarket": "Ver tendencias del mercado",
+      "editContext": "Editar contexto de marca",
+      "sourceFailureTitle": "No se pudieron sincronizar algunas fuentes seguidas",
+      "sourceFailureDescription": "{sources}. Abre Fuentes para consultar el último intento. Las observaciones disponibles siguen visibles.",
+      "readiness": {
+        "coverage": "Cobertura de fuentes",
+        "locked": "Fuentes bloqueadas",
+        "state": "Estado del contenido",
+        "ready": "Listo",
+        "waiting": "En espera"
+      },
+      "refresh": "Actualizar"
     },
     "outliers": {
       "empty": "Ningún atípico coincide con estos filtros",

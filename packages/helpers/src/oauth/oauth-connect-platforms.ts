@@ -25,6 +25,7 @@ export type OAuthConnectPlatformCategoryId =
   | 'messaging'
   | 'creator'
   | 'publishing'
+  | 'analytics'
   | 'ads';
 
 /**
@@ -76,7 +77,10 @@ export interface OAuthConnectPlatform {
 
 export type OAuthConnectReadiness = 'available' | 'unavailable' | 'unknown';
 
-export type OAuthConnectReadinessKey = 'threads' | 'google_business';
+export type OAuthConnectReadinessKey =
+  | 'threads'
+  | 'google_business'
+  | 'google_search_console';
 
 export type OAuthConnectReadinessState = Partial<
   Record<OAuthConnectReadinessKey, OAuthConnectReadiness>
@@ -139,6 +143,11 @@ export const OAUTH_CONNECT_PLATFORM_CATEGORIES: OAuthConnectPlatformCategory[] =
       id: 'publishing',
       label: 'Publishing',
       description: 'Deliver long-form articles to your blog or newsletter.',
+    },
+    {
+      id: 'analytics',
+      label: 'Analytics',
+      description: 'Measure how people find your content.',
     },
     {
       id: 'ads',
@@ -330,6 +339,16 @@ export const OAUTH_CONNECT_PLATFORMS: OAuthConnectPlatform[] = [
     label: 'Google Ads',
     platform: CredentialPlatform.GOOGLE_ADS,
     servicePath: 'google-ads',
+  },
+  {
+    category: 'analytics',
+    Icon: GoogleColorIcon,
+    iconClassName: 'text-foreground',
+    label: 'Google Search Console',
+    readinessKey: 'google_search_console',
+    isHiddenUntilAvailable: true,
+    platform: CredentialPlatform.GOOGLE_SEARCH_CONSOLE,
+    servicePath: 'google-search-console',
   },
 ];
 

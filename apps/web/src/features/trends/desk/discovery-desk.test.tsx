@@ -580,4 +580,14 @@ describe('DiscoveryDesk', () => {
 
     expect(screen.getByTestId('scan-limit')).toBeInTheDocument();
   });
+
+  it('keeps observed findings visible when another query fails', () => {
+    mocks.useDiscoveryDeskItems.mockReturnValue({
+      ...mocks.useDiscoveryDeskItems(),
+      error: new Error('one source failed'),
+    });
+    render(<DiscoveryDesk />);
+    expect(screen.queryByTestId('desk-empty-state')).not.toBeInTheDocument();
+    expect(screen.getByTestId('desk-light-table-view')).toBeInTheDocument();
+  });
 });

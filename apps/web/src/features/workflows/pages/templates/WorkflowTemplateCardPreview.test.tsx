@@ -113,6 +113,27 @@ describe('WorkflowTemplateCardPreview', () => {
     vi.unstubAllGlobals();
   });
 
+  it('uses a bundled illustration for an editorial template and falls back to the graph if it fails', () => {
+    render(
+      <WorkflowTemplateCardPreview
+        name="Editorial"
+        previewId="template-founder-editorial-illustration"
+        nodes={nodes}
+        edges={edges}
+        inDetails
+      />,
+    );
+    const cover = screen.getByRole('img', { name: 'Preview of Editorial' });
+    expect(cover).toHaveAttribute(
+      'src',
+      '/assets/look-previews/preview-atlas.png',
+    );
+    expect(screen.getByText('Illustrative example')).toBeVisible();
+    fireEvent.error(cover);
+    expect(
+      screen.getByRole('img', { name: 'Editorial workflow diagram' }),
+    ).toBeVisible();
+  });
   it('keeps the workflow graph when the template has no example output', () => {
     renderPreview();
 

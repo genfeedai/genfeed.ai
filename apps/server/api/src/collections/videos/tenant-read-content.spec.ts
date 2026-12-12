@@ -868,6 +868,24 @@ describe('provenance resource and children boundary', () => {
 });
 
 describe('owner credential and actual-member gates remain intact', () => {
+  it.each([undefined, selectedBrand])(
+    'rejects a missing or unauthorized Search Console brand (%s) before reading credentials',
+    async (brandId) => {
+      const credentialsService = { findOneSelect: vi.fn() };
+      const controller = instance(GoogleSearchConsoleController.prototype, {
+        credentialsService,
+        loggerService: logger,
+      });
+      await expect(
+        controller.listSites(
+          request,
+          { ...actor, allowedBrandIds: [testId('brand')] },
+          brandId,
+        ),
+      ).rejects.toThrow('Choose an accessible brand.');
+      expect(credentialsService.findOneSelect).not.toHaveBeenCalled();
+    },
+  );
   it.each([
     {
       prototype: GoogleAdsController.prototype,
@@ -910,12 +928,14 @@ describe('owner credential and actual-member gates remain intact', () => {
               action as unknown as (
                 request: Request,
                 user: AuthenticatedUser,
+                brandId?: string,
               ) => Promise<unknown>
-            ).call(c, request, actor)
+            ).call(c, request, actor, actor.brandId)
           : action.call(c, actor),
       ).rejects.toThrow();
       expect(credentialsService.findOne).toHaveBeenCalledWith(
         expect.objectContaining({
+          ...(handler === 'listSites' ? { brandId: actor.brandId } : {}),
           organizationId: originalOrg,
           userId: actor.userId,
           isConnected: true,

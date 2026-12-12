@@ -13,6 +13,7 @@ import { TrendsService } from '@services/social/trends.service';
 import { useQuery } from '@tanstack/react-query';
 import { PLATFORM_CONFIGS } from '@ui-constants/platform.constant';
 import { useState } from 'react';
+import { useResearchSearchParamState } from '@/features/research/work-surface/ResearchWorkSurfaceProvider';
 
 const LEADING_HASH_PATTERN = /^#/;
 
@@ -34,9 +35,15 @@ export function useDiscoveryTrends() {
     TrendsService.getInstance(token),
   );
   const scopeKey = JSON.stringify([scope.organizationId, scope.brandId]);
-  const initialFilters: IDiscoveryTrendFilters = {
+  const [relevance, setRelevanceParam] = useResearchSearchParamState<
+    'brand' | 'market'
+  >({
+    allowedValues: ['brand', 'market'],
+    defaultValue: 'brand',
+    key: 'relevance',
+  });
+  const initialFilters: Omit<IDiscoveryTrendFilters, 'relevance'> = {
     scopeKey,
-    relevance: 'brand',
     timeframe: Timeframe.H72,
     platform: '',
     hashtag: '',
@@ -45,7 +52,6 @@ export function useDiscoveryTrends() {
   const activeFilters =
     filters.scopeKey === scopeKey ? filters : initialFilters;
   const {
-    relevance,
     timeframe: videoTimeframe,
     platform: hashtagPlatform,
     hashtag: selectedHashtag,
@@ -56,7 +62,8 @@ export function useDiscoveryTrends() {
     setRemixVideo(null);
   }
   function setRelevance(value: 'market' | 'brand') {
-    setFilters({ ...activeFilters, relevance: value, hashtag: '' });
+    setRelevanceParam(value);
+    setFilters({ ...activeFilters, hashtag: '' });
     setRemixVideo(null);
   }
   function setVideoTimeframe(value: ViralVideoTimeframe) {

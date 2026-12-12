@@ -35,6 +35,19 @@ describe('workflow surface routing', () => {
     });
   });
 
+  it('leaves the sidebar to the selected template on the templates page', () => {
+    expect(
+      resolveWorkflowSurfaceRoute(
+        '/acme/moonrise/automation/workflows/templates',
+        new URLSearchParams({ template: 'fashion-camera-loop' }),
+      ),
+    ).toMatchObject({
+      executionId: null,
+      isGraphCanvas: false,
+      workflowId: null,
+    });
+  });
+
   it('keeps the templates tab in the workflow inspector family', () => {
     expect(
       resolveWorkflowSurfaceRoute(

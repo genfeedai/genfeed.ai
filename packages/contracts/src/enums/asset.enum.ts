@@ -7,6 +7,7 @@ export enum AssetCategory {
   BANNER = 'BANNER',
   REFERENCE = 'REFERENCE',
   FONT = 'FONT',
+  WARMUP_STARTER = 'WARMUP_STARTER',
 }
 
 /**

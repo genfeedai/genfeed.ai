@@ -22,6 +22,7 @@ import FacebookPageSelector from '@/features/auth/components/modals/brands/faceb
 import GoogleAdsAccountSelector from '@/features/auth/components/modals/brands/google-ads/GoogleAdsAccountSelector';
 import GoogleBusinessLocationSelector from '@/features/auth/components/modals/brands/google-business/GoogleBusinessLocationSelector';
 import InstagramAccountSelector from '@/features/auth/components/modals/brands/instagram/InstagramAccountSelector';
+import SearchPropertySelector from '@/features/auth/components/modals/brands/SearchPropertySelector';
 import type { InstagramAccountSelectorProps } from '@/features/auth/props/instagram-account-selector.props';
 import type {
   OAuthPlatformFormContentProps,
@@ -53,6 +54,8 @@ function AccountSelector({
   platform,
   ...props
 }: InstagramAccountSelectorProps & { platform: string }) {
+  if (platform === 'google-search-console')
+    return <SearchPropertySelector {...props} />;
   if (platform === 'google-ads') {
     return <GoogleAdsAccountSelector {...props} />;
   }
