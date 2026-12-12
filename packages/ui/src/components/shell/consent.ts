@@ -110,12 +110,24 @@ declare global {
   }
 }
 
-/** Tell the Google tags the visitor's answer. A no-op where GTM is not loaded. */
+/** GTM trigger event for tags that wait on consent, such as the Meta base tag. */
+export const CONSENT_UPDATE_EVENT = 'consent_update';
+
+/**
+ * Tell the Google tags the visitor's answer. A no-op where GTM is not loaded.
+ * The consent command alone fires no GTM trigger, so tags blocked on page load
+ * would wait for the next page: the event lets them fire right after Accept.
+ */
 export function updateGoogleConsent(choice: ConsentChoice): void {
-  window.gtag?.('consent', 'update', {
+  if (!window.gtag) {
+    return;
+  }
+  window.gtag('consent', 'update', {
     ad_personalization: choice,
     ad_storage: choice,
     ad_user_data: choice,
     analytics_storage: choice,
   });
+  window.dataLayer = window.dataLayer ?? [];
+  window.dataLayer.push({ consent: choice, event: CONSENT_UPDATE_EVENT });
 }

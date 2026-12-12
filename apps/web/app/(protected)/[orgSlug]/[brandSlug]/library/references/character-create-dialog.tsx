@@ -8,9 +8,11 @@ import {
   DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import Field from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
 import { Textarea } from '@ui/primitives/textarea';
 import { useTranslations } from 'next-intl';
@@ -48,7 +50,7 @@ export default function CharacterCreateDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} className="max-w-lg">
+      <DialogContent aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{translate('create.title')}</DialogTitle>
           <DialogDescription>
@@ -59,14 +61,17 @@ export default function CharacterCreateDialog({
         <DialogBody className="flex flex-col gap-4">
           {step === 'describe' || step === 'candidate' ? (
             <div className="flex flex-col gap-3">
-              <Textarea
-                aria-label={translate('fields.description')}
-                data-testid="character-description"
-                isDisabled={isGenerating || step === 'candidate'}
-                onChange={(event) => create.setDescription(event.target.value)}
-                placeholder={translate('fields.descriptionPlaceholder')}
-                value={create.description}
-              />
+              <Field label={translate('fields.description')}>
+                <Textarea
+                  data-testid="character-description"
+                  isDisabled={isGenerating || step === 'candidate'}
+                  onChange={(event) =>
+                    create.setDescription(event.target.value)
+                  }
+                  placeholder={translate('fields.descriptionPlaceholder')}
+                  value={create.description}
+                />
+              </Field>
               <Checkbox
                 isChecked={create.isNonHumanoid}
                 isDisabled={isGenerating || step === 'candidate'}
@@ -76,33 +81,14 @@ export default function CharacterCreateDialog({
                   create.setIsNonHumanoid(checked === true)
                 }
               />
-              <Input
-                aria-label={translate('fields.seed')}
-                data-testid="character-seed"
-                isDisabled={isGenerating || step === 'candidate'}
-                onChange={(event) => create.setSeed(event.target.value)}
-                placeholder={translate('fields.seed')}
-                value={create.seed}
-              />
-              {step === 'describe' ? (
-                <Button
-                  data-testid="generate-sheet"
-                  isDisabled={
-                    isGenerating || create.description.trim().length === 0
-                  }
-                  isLoading={isGenerating}
-                  label={
-                    isGenerating
-                      ? translate('actions.generating')
-                      : translate('actions.generate')
-                  }
-                  onClick={() => {
-                    void generateSheet();
-                  }}
-                  size={ButtonSize.DEFAULT}
-                  variant={ButtonVariant.DEFAULT}
+              <Field label={translate('fields.seed')}>
+                <Input
+                  data-testid="character-seed"
+                  isDisabled={isGenerating || step === 'candidate'}
+                  onChange={(event) => create.setSeed(event.target.value)}
+                  value={create.seed}
                 />
-              ) : null}
+              </Field>
             </div>
           ) : null}
 
@@ -115,32 +101,6 @@ export default function CharacterCreateDialog({
                 size={512}
                 testId="candidate-image"
               />
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  data-testid="regenerate-sheet"
-                  isDisabled={isGenerating}
-                  isLoading={isGenerating}
-                  label={translate('actions.regenerate')}
-                  onClick={() => {
-                    void generateSheet();
-                  }}
-                  variant={ButtonVariant.SECONDARY}
-                />
-                <Button
-                  data-testid="discard-sheet"
-                  isDisabled={isGenerating}
-                  label={translate('actions.discard')}
-                  onClick={discardCandidate}
-                  variant={ButtonVariant.GHOST}
-                />
-                <Button
-                  data-testid="approve-sheet"
-                  isDisabled={isGenerating}
-                  label={translate('actions.approve')}
-                  onClick={approveCandidate}
-                  variant={ButtonVariant.DEFAULT}
-                />
-              </div>
             </div>
           ) : null}
 
@@ -152,20 +112,22 @@ export default function CharacterCreateDialog({
                 ingredient={candidateIngredient}
                 size={512}
               />
-              <Input
-                aria-label={translate('fields.name')}
-                data-testid="character-name"
-                onChange={(event) => approve.setLabel(event.target.value)}
-                placeholder={translate('fields.namePlaceholder')}
-                value={approve.label}
-              />
-              <Input
-                aria-label={translate('fields.handle')}
-                data-testid="character-handle"
-                onChange={(event) => approve.setHandle(event.target.value)}
-                placeholder={translate('fields.handlePlaceholder')}
-                value={approve.handle}
-              />
+              <Field label={translate('fields.name')}>
+                <Input
+                  data-testid="character-name"
+                  onChange={(event) => approve.setLabel(event.target.value)}
+                  placeholder={translate('fields.namePlaceholder')}
+                  value={approve.label}
+                />
+              </Field>
+              <Field label={translate('fields.handle')}>
+                <Input
+                  data-testid="character-handle"
+                  onChange={(event) => approve.setHandle(event.target.value)}
+                  placeholder={translate('fields.handlePlaceholder')}
+                  value={approve.handle}
+                />
+              </Field>
               {canManageSharing ? (
                 <CharacterAvailabilityFields
                   brands={brands}
@@ -175,32 +137,86 @@ export default function CharacterCreateDialog({
                   owningBrandId={brandId}
                 />
               ) : null}
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  data-testid="discard-sheet"
-                  isDisabled={isCreating}
-                  label={translate('actions.discard')}
-                  onClick={discardCandidate}
-                  variant={ButtonVariant.GHOST}
-                />
-                <Button
-                  data-testid="create-character"
-                  isDisabled={isCreating}
-                  isLoading={isCreating}
-                  label={
-                    isCreating
-                      ? translate('actions.creating')
-                      : translate('actions.save')
-                  }
-                  onClick={() => {
-                    void createCharacter();
-                  }}
-                  variant={ButtonVariant.DEFAULT}
-                />
-              </div>
             </div>
           ) : null}
         </DialogBody>
+
+        {step === 'describe' ? (
+          <DialogFooter>
+            <Button
+              data-testid="generate-sheet"
+              isDisabled={
+                isGenerating || create.description.trim().length === 0
+              }
+              isLoading={isGenerating}
+              label={
+                isGenerating
+                  ? translate('actions.generating')
+                  : translate('actions.generate')
+              }
+              onClick={() => {
+                void generateSheet();
+              }}
+              size={ButtonSize.DEFAULT}
+              variant={ButtonVariant.DEFAULT}
+            />
+          </DialogFooter>
+        ) : null}
+
+        {step === 'candidate' && candidate ? (
+          <DialogFooter>
+            <Button
+              data-testid="regenerate-sheet"
+              isDisabled={isGenerating}
+              isLoading={isGenerating}
+              label={translate('actions.regenerate')}
+              onClick={() => {
+                void generateSheet();
+              }}
+              variant={ButtonVariant.SECONDARY}
+            />
+            <Button
+              data-testid="discard-sheet"
+              isDisabled={isGenerating}
+              label={translate('actions.discard')}
+              onClick={discardCandidate}
+              variant={ButtonVariant.GHOST}
+            />
+            <Button
+              data-testid="approve-sheet"
+              isDisabled={isGenerating}
+              label={translate('actions.approve')}
+              onClick={approveCandidate}
+              variant={ButtonVariant.DEFAULT}
+            />
+          </DialogFooter>
+        ) : null}
+
+        {step === 'approve' && candidate ? (
+          <DialogFooter>
+            <Button
+              data-testid="discard-sheet"
+              isDisabled={isCreating}
+              label={translate('actions.discard')}
+              onClick={discardCandidate}
+              variant={ButtonVariant.GHOST}
+            />
+            <Button
+              data-testid="create-character"
+              isDisabled={isCreating}
+              isLoading={isCreating}
+              label={
+                isCreating
+                  ? translate('actions.creating')
+                  : translate('actions.save')
+              }
+              onClick={() => {
+                void createCharacter();
+              }}
+              variant={ButtonVariant.DEFAULT}
+            />
+          </DialogFooter>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

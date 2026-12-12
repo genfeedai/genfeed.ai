@@ -59,6 +59,8 @@ export interface MessagesConversationSidebarProps {
   onNextPage: () => void;
   onOAuthConnect?: (platform: string) => void | Promise<void>;
   onPlatformChange: (platform: SocialPlatform | 'all') => void;
+  /** A row's pointer or focus intent to open it; null when it leaves the row. */
+  onPrefetch: (conversationId: string | null) => void;
   onPreviousPage: () => void;
   onSearchChange: (search: string) => void;
   onSelect: (conversationId: string) => void;

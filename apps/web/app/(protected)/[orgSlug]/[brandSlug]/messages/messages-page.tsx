@@ -27,6 +27,7 @@ import type { SocialMessageModel } from '@genfeedai/models/social/social-message
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { replaceSearchParams } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import { SocialMessagesService } from '@services/social/messages.service';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import LazyLoadingFallback from '@ui/loading/fallback/LazyLoadingFallback';
@@ -47,7 +48,7 @@ import {
   Zap,
 } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -251,10 +252,7 @@ export default function MessagesPage() {
         ? orgHref(APP_ROUTES.SETTINGS.MODULES)
         : undefined;
   const workspaceNavPanel = useWorkspaceNavPanel();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
-  const searchParamsString = searchParams.toString();
-  const { replace } = useRouter();
   const getMessagesService = useAuthedService((token: string) =>
     SocialMessagesService.getInstance(token),
   );
@@ -291,6 +289,7 @@ export default function MessagesPage() {
     initialInboxView: parseMessagesInboxView(
       searchParams.get(MESSAGES_STATUS_QUERY_PARAM),
     ),
+    isBrandScopeResolved: isBrandScopeResolved !== false,
     routeBrandId,
   });
 
@@ -351,52 +350,20 @@ export default function MessagesPage() {
       : (routeBrandId ??
         (brandOptions.length === 1 ? brandOptions[0]?.id : undefined));
 
-  const updateSelectedConversationParam = useCallback(
-    (conversationId: string | null, conversationType?: MessagesSurface) => {
-      const nextSearchParams = new URLSearchParams(searchParamsString);
-
-      if (conversationId) {
-        nextSearchParams.set(MESSAGES_CONVERSATION_QUERY_PARAM, conversationId);
-      } else {
-        nextSearchParams.delete(MESSAGES_CONVERSATION_QUERY_PARAM);
-      }
-
-      // The type filter is shareable, so `?type=` follows the selection.
-      if (conversationType === 'all') {
-        nextSearchParams.delete(MESSAGES_TYPE_QUERY_PARAM);
-      } else if (conversationType) {
-        nextSearchParams.set(MESSAGES_TYPE_QUERY_PARAM, conversationType);
-      }
-
-      const queryString = nextSearchParams.toString();
-      replace(queryString ? `${pathname}?${queryString}` : pathname, {
-        scroll: false,
-      });
-    },
-    [pathname, replace, searchParamsString],
-  );
-
-  const clearSelectedConversationParam = useCallback(() => {
-    updateSelectedConversationParam(null);
-  }, [updateSelectedConversationParam]);
-
   // The status filter is shareable: `?status=` follows it, Inbox (the default)
   // is omitted, and the open conversation stays selected.
   const handleViewChange = useCallback(
     (view: MessagesInboxView) => {
       filters.setInboxView(view);
-      const nextSearchParams = new URLSearchParams(searchParamsString);
-      if (view === 'inbox') {
-        nextSearchParams.delete(MESSAGES_STATUS_QUERY_PARAM);
-      } else {
-        nextSearchParams.set(MESSAGES_STATUS_QUERY_PARAM, view);
-      }
-      const queryString = nextSearchParams.toString();
-      replace(queryString ? `${pathname}?${queryString}` : pathname, {
-        scroll: false,
+      replaceSearchParams((params) => {
+        if (view === 'inbox') {
+          params.delete(MESSAGES_STATUS_QUERY_PARAM);
+        } else {
+          params.set(MESSAGES_STATUS_QUERY_PARAM, view);
+        }
       });
     },
-    [filters.setInboxView, pathname, replace, searchParamsString],
+    [filters.setInboxView],
   );
 
   const requestedConversationId =
@@ -412,19 +379,20 @@ export default function MessagesPage() {
     conversations,
     isLoadingConversations,
     isLoadingMessages,
+    isRealtimeConnected,
     loadConversations,
     loadError,
     messagePagination,
     messages,
+    prefetchConversation,
     refreshSelectedThread,
     selectedConversation,
     selectedId,
     setLoadError,
+    selectConversation,
     setMessagePage,
-    setSelectedId,
   } = useMessagesConversations({
     getMessagesService,
-    onClearSelectedConversationParam: clearSelectedConversationParam,
     // The actions hook owns the notice, but it is created after this one.
     onSyncResult: (event) => syncResultHandlerRef.current?.(event),
     onUnreadStateChange: refreshInboxIndicators,
@@ -433,43 +401,38 @@ export default function MessagesPage() {
     scopedOrganizationId,
   });
 
-  const handleSelectConversation = useCallback(
-    (conversationId: string) => {
-      setSelectedId(conversationId);
-      updateSelectedConversationParam(conversationId);
+  const handleBrandFilterChange = useCallback(
+    (value: string) => {
+      filters.setBrandFilter(value);
+      selectConversation(null);
     },
-    [setSelectedId, updateSelectedConversationParam],
+    [filters.setBrandFilter, selectConversation],
+  );
+
+  // The type filter is shareable, so `?type=` follows it; All is omitted.
+  const handleConversationTypeChange = useCallback(
+    (value: MessagesSurface) => {
+      filters.setConversationType(value);
+      selectConversation(null);
+      replaceSearchParams((params) => {
+        if (value === 'all') {
+          params.delete(MESSAGES_TYPE_QUERY_PARAM);
+        } else {
+          params.set(MESSAGES_TYPE_QUERY_PARAM, value);
+        }
+      });
+    },
+    [filters.setConversationType, selectConversation],
   );
 
   const handleClearFilters = useCallback(() => {
-    filters.setInboxView('inbox');
-    filters.setConversationType('all');
-    filters.setBrandFilter(routeBrandId ?? ALL_BRANDS_FILTER);
-    filters.setPlatform('all');
-    filters.setAutomationState('all');
-    filters.setCredentialId('');
-    setSelectedId(null);
-    const nextSearchParams = new URLSearchParams(searchParamsString);
-    nextSearchParams.delete(MESSAGES_CONVERSATION_QUERY_PARAM);
-    nextSearchParams.delete(MESSAGES_TYPE_QUERY_PARAM);
-    nextSearchParams.delete(MESSAGES_STATUS_QUERY_PARAM);
-    const queryString = nextSearchParams.toString();
-    replace(queryString ? `${pathname}?${queryString}` : pathname, {
-      scroll: false,
+    filters.clearFilters();
+    selectConversation(null);
+    replaceSearchParams((params) => {
+      params.delete(MESSAGES_TYPE_QUERY_PARAM);
+      params.delete(MESSAGES_STATUS_QUERY_PARAM);
     });
-  }, [
-    filters.setAutomationState,
-    filters.setBrandFilter,
-    filters.setConversationType,
-    filters.setCredentialId,
-    filters.setInboxView,
-    filters.setPlatform,
-    pathname,
-    replace,
-    routeBrandId,
-    searchParamsString,
-    setSelectedId,
-  ]);
+  }, [filters.clearFilters, selectConversation]);
 
   // Social references ride the dock conversation: an existing thread must be
   // bound to the conversation's brand; a new one binds to the selected brand.
@@ -505,6 +468,7 @@ export default function MessagesPage() {
     canWrite,
     conversationType: filters.conversationType,
     getMessagesService,
+    isRealtimeConnected,
     loadConversations,
     onInboxReadStateChange: refreshInboxIndicators,
     onLoadError: setLoadError,
@@ -645,27 +609,16 @@ export default function MessagesPage() {
       isAccountsLoading={isAccountsLoading}
       isLoading={isLoadingConversations}
       onAutomationStateChange={filters.setAutomationState}
-      onBrandFilterChange={(value) => {
-        filters.setBrandFilter(value);
-        setSelectedId(null);
-        updateSelectedConversationParam(null);
-      }}
+      onBrandFilterChange={handleBrandFilterChange}
       onClearFilters={handleClearFilters}
-      onConversationTypeChange={(value) => {
-        filters.setConversationType(value);
-        setSelectedId(null);
-        updateSelectedConversationParam(null, value);
-      }}
+      onConversationTypeChange={handleConversationTypeChange}
       onCredentialIdChange={filters.setCredentialId}
       onNextPage={() => filters.stepConversationPage(1)}
-      onPlatformChange={(value) => {
-        filters.setPlatform(value);
-      }}
+      onPlatformChange={filters.setPlatform}
+      onPrefetch={prefetchConversation}
       onPreviousPage={() => filters.stepConversationPage(-1)}
-      onSearchChange={(value) => {
-        filters.setSearch(value);
-      }}
-      onSelect={handleSelectConversation}
+      onSearchChange={filters.setSearch}
+      onSelect={selectConversation}
       onSync={handleSync}
       onViewChange={handleViewChange}
       pagination={conversationPagination}

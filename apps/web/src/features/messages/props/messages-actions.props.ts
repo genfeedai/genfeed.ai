@@ -10,6 +10,11 @@ export interface UseMessagesActionsParams {
   /** Which inbox surface is open — decides what a sync actually sweeps. */
   readonly conversationType: MessagesSurface;
   readonly getMessagesService: () => Promise<SocialMessagesService>;
+  /**
+   * Whether inbox realtime events are arriving. While they are, a finished
+   * sync job refreshes the inbox itself, so Sync does not reload it as well.
+   */
+  readonly isRealtimeConnected: boolean;
   readonly loadConversations: (signal?: AbortSignal) => Promise<void>;
   /** A reply or resolve zeroed a thread's unread state server-side. */
   readonly onInboxReadStateChange?: () => void;
