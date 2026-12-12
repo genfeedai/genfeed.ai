@@ -21,6 +21,7 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import { ApiKeyScope } from '@genfeedai/contracts';
 import { PostFollowUpSerializer } from '@genfeedai/serializers';
 import {
   Body,
@@ -101,6 +102,7 @@ export class PostFollowUpsController {
    * only draft or schedule cannot give it.
    */
   @AnyMemberWrite()
+  @RequiredScopes(ApiKeyScope.POSTS_APPROVE)
   @Post(':id/approve')
   async approve(
     @Req() request: Request,

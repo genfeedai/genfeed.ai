@@ -10,19 +10,20 @@ import {
   X_QUOTE_REFUSED_CODE,
   X_QUOTED_POST_UNAVAILABLE_CODE,
 } from '@genfeedai/contracts/api-types/contracts';
+import { traced } from '@libs/tracing/traced';
 
 export const X_FOLLOW_UP_ACTIONS = [
   PostFollowUpAction.REPOST,
   PostFollowUpAction.QUOTE,
 ] as const;
 
-export class UnsupportedXFollowUpError extends Error {
+class UnsupportedXFollowUpError extends Error {
   constructor(action: string) {
     super(`X does not take a ${action} follow-up`);
   }
 }
 
-export interface XFollowUpSent {
+interface XFollowUpSent {
   externalId: string;
   /** A repost has no post of its own: the receipt is the reposted post. */
   isRepost: boolean;
@@ -32,34 +33,37 @@ export interface XFollowUpSent {
  * Sends an X repost or quote of a live post. Resolves with `null` when X took
  * a quote but returned no id, so its outcome is unknown and must not be retried.
  */
-export async function sendXFollowUp(
-  twitter: TwitterService,
-  context: FollowUpPublishContext,
-  credentialId: string,
-): Promise<XFollowUpSent | null> {
-  const { action, brandId, commentary, organizationId, source } = context;
-  if (action === PostFollowUpAction.REPOST) {
-    await twitter.repostTweet(
+export const sendXFollowUp = traced(
+  'sendXFollowUp',
+  async (
+    twitter: TwitterService,
+    context: FollowUpPublishContext,
+    credentialId: string,
+  ): Promise<XFollowUpSent | null> => {
+    const { action, brandId, commentary, organizationId, source } = context;
+    if (action === PostFollowUpAction.REPOST) {
+      await twitter.repostTweet(
+        organizationId,
+        brandId,
+        source.externalId,
+        credentialId,
+      );
+      return { externalId: source.externalId, isRepost: true };
+    }
+    if (action !== PostFollowUpAction.QUOTE) {
+      throw new UnsupportedXFollowUpError(action);
+    }
+    const tweetId = await twitter.quoteTweet(
       organizationId,
       brandId,
+      commentary,
       source.externalId,
+      context.settings,
       credentialId,
     );
-    return { externalId: source.externalId, isRepost: true };
-  }
-  if (action !== PostFollowUpAction.QUOTE) {
-    throw new UnsupportedXFollowUpError(action);
-  }
-  const tweetId = await twitter.quoteTweet(
-    organizationId,
-    brandId,
-    commentary,
-    source.externalId,
-    context.settings,
-    credentialId,
-  );
-  return tweetId ? { externalId: tweetId, isRepost: false } : null;
-}
+    return tweetId ? { externalId: tweetId, isRepost: false } : null;
+  },
+);
 
 /** Why X refused a follow-up, when the reason is the follow-up itself. */
 export function describeXFollowUpRefusal(

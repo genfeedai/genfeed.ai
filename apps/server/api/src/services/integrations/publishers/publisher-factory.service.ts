@@ -39,6 +39,7 @@ import {
 } from '@genfeedai/contracts';
 import { readChannelSettingString } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import { INSTAGRAM_COVER_IMAGE_SETTING_KEY } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
+import { PostFollowUpAction } from '@genfeedai/contracts/api-types/contracts/post-follow-up.contract';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, type OnModuleInit, type Type } from '@nestjs/common';
@@ -164,54 +165,32 @@ export class PublisherFactoryService
     };
   }
 
-  /** Issues the execution URLs of the media a follow-up publishes again. */
   private async hydrateFollowUpMedia(
     context: FollowUpPublishContext,
   ): Promise<FollowUpPublishContext> {
-    if (
-      !context.organizationId ||
-      context.organization?.id !== context.organizationId
-    ) {
-      throw new Error('Publisher execution organization does not match');
-    }
-    const ids = context.source.ingredients.map((ingredient) => {
-      const id = ingredient.id?.toString();
-      if (!id?.trim()) {
-        throw new Error('Publisher ingredient has no canonical ID');
-      }
-      return id;
-    });
-    if (ids.length === 0) {
-      return context;
-    }
-    const urls = await this.authorizedMediaUrlService.issueServerPublish(
-      context.organizationId,
-      [...new Set(ids)],
+    // Native quotes, reposts and reshares use the provider id alone.
+    const ingredients =
+      context.action === PostFollowUpAction.STORY_PROMOTION
+        ? context.source.ingredients
+        : [];
+    const { hydrateIngredients } = await this.executionMedia(
+      context,
+      ingredients,
     );
     return {
       ...context,
       source: {
         ...context.source,
-        ingredients: context.source.ingredients.map((ingredient, index) => {
-          const mediaUrl = urls.get(ids[index]);
-          if (!mediaUrl) {
-            throw new Error(
-              'Publisher ingredient has no authorized execution URL',
-            );
-          }
-          return { ...ingredient, id: ids[index], mediaUrl };
-        }),
+        ingredients: hydrateIngredients(ingredients),
       },
     };
   }
 
-  private async hydrateMedia(
-    context: PublishContext,
-    children: ThreadChild[] = [],
-  ): Promise<{
-    hydratedContext: PublishContext;
-    hydratedChildren: ThreadChild[];
-  }> {
+  private async executionMedia(
+    context: Pick<PublishContext, 'organization' | 'organizationId'>,
+    allIngredients: PublisherPostInput['ingredients'],
+    coverImageId?: string,
+  ) {
     if (
       !context.organizationId ||
       context.organization?.id !== context.organizationId
@@ -228,14 +207,6 @@ export class PublisherFactoryService
       }
       return id;
     };
-    const allIngredients = [
-      ...(context.post.ingredients || []),
-      ...children.flatMap((child) => child.ingredients || []),
-    ];
-    const coverImageId = readChannelSettingString(
-      context.settings,
-      INSTAGRAM_COVER_IMAGE_SETTING_KEY,
-    )?.trim();
     const ids = [
       ...new Set([
         ...allIngredients.map(getId),
@@ -270,6 +241,29 @@ export class PublisherFactoryService
           mediaUrl,
         };
       });
+    return { hydrateIngredients, urls };
+  }
+
+  private async hydrateMedia(
+    context: PublishContext,
+    children: ThreadChild[] = [],
+  ): Promise<{
+    hydratedContext: PublishContext;
+    hydratedChildren: ThreadChild[];
+  }> {
+    const allIngredients = [
+      ...(context.post.ingredients || []),
+      ...children.flatMap((child) => child.ingredients || []),
+    ];
+    const coverImageId = readChannelSettingString(
+      context.settings,
+      INSTAGRAM_COVER_IMAGE_SETTING_KEY,
+    )?.trim();
+    const { hydrateIngredients, urls } = await this.executionMedia(
+      context,
+      allIngredients,
+      coverImageId,
+    );
     return {
       hydratedContext: {
         ...context,

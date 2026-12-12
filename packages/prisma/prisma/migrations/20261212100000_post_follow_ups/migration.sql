@@ -65,13 +65,13 @@ CREATE INDEX "post_follow_ups_due_idx" ON "post_follow_ups"("status", "isDeleted
 ALTER TABLE "post_follow_ups" ADD CONSTRAINT "post_follow_ups_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "post_follow_ups" ADD CONSTRAINT "post_follow_ups_brand_scope_fkey" FOREIGN KEY ("brandId", "organizationId") REFERENCES "brands"("id", "organizationId") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "post_follow_ups" ADD CONSTRAINT "post_follow_ups_brand_scope_fkey" FOREIGN KEY ("brandId", "organizationId") REFERENCES "brands"("id", "organizationId") ON DELETE RESTRICT ON UPDATE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 
 -- AddForeignKey
-ALTER TABLE "post_follow_ups" ADD CONSTRAINT "post_follow_ups_source_post_scope_fkey" FOREIGN KEY ("sourcePostId", "organizationId", "brandId") REFERENCES "posts"("id", "organizationId", "brandId") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "post_follow_ups" ADD CONSTRAINT "post_follow_ups_source_post_scope_fkey" FOREIGN KEY ("sourcePostId", "organizationId", "brandId") REFERENCES "posts"("id", "organizationId", "brandId") ON DELETE RESTRICT ON UPDATE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 
 -- AddForeignKey
-ALTER TABLE "post_follow_ups" ADD CONSTRAINT "post_follow_ups_credential_scope_fkey" FOREIGN KEY ("destinationCredentialId", "organizationId", "brandId") REFERENCES "credentials"("id", "organizationId", "brandId") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "post_follow_ups" ADD CONSTRAINT "post_follow_ups_credential_scope_fkey" FOREIGN KEY ("destinationCredentialId", "organizationId", "brandId") REFERENCES "credentials"("id", "organizationId", "brandId") ON DELETE RESTRICT ON UPDATE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 
 -- AddForeignKey
 ALTER TABLE "post_follow_ups" ADD CONSTRAINT "post_follow_ups_approvedByUserId_fkey" FOREIGN KEY ("approvedByUserId") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

@@ -7,6 +7,7 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/post-follow-up.contract';
 import { postExecutionStateReadFilter } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { X_QUOTE_REFUSED_CODE } from '@genfeedai/contracts/api-types/contracts/x-quote-post.contract';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const REFUSAL_EVIDENCE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -20,6 +21,7 @@ const REFUSAL_EVIDENCE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
  * trusted for a week, so an upgraded plan is found by trying again.
  */
 @Injectable()
+@Traced()
 export class XQuoteEntitlementService {
   constructor(private readonly prisma: PrismaService) {}
 
@@ -79,7 +81,7 @@ export class XQuoteEntitlementService {
           lastAttemptAt: { not: null },
           platform: 'twitter',
           targetError: {
-            equals: { code: X_QUOTE_REFUSED_CODE },
+            equals: X_QUOTE_REFUSED_CODE,
             path: ['code'],
           },
         },

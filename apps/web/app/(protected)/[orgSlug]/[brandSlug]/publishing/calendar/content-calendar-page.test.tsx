@@ -38,7 +38,7 @@ import {
   type AppRouterInstance,
 } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeQueryClient } from '@/components/providers/query-client';
 import { usePostsLayoutSlots } from '@/features/posts/hooks/use-posts-layout-slots/use-posts-layout-slots';
 import type {
@@ -544,12 +544,19 @@ async function renderLoaded() {
 
 describe('ContentCalendarPage', () => {
   beforeEach(() => {
+    // The queued release is upcoming, while the March example is overdue.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-11T12:00:00.000Z'));
     vi.clearAllMocks();
     calendarRenderProps.length = 0;
     findArticlesMock.mockResolvedValue([]);
     findReleasesMock.mockResolvedValue([release()]);
     listSlotsMock.mockResolvedValue([]);
     listCadencesMock.mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('keeps the calendar available after loading an empty schedule', async () => {
@@ -1378,9 +1385,11 @@ describe('ContentCalendarPage', () => {
       });
     });
     await waitFor(() => {
-      expect(latestCalendarProps().items).toHaveLength(1);
+      expect(screen.getByTestId('drawer-pending')).toHaveTextContent('idle');
+      expect(latestCalendarProps().items).toMatchObject([
+        { id: 'release-1', release: { title: 'Campaign release (moved)' } },
+      ]);
     });
-    expect(screen.getByTestId('drawer-pending')).toHaveTextContent('idle');
   });
 
   it('badges missing slots and leaves skipped or filled holes off the calendar', async () => {

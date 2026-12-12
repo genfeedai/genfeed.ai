@@ -53,6 +53,7 @@ import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { CronPostsService } from '@workers/crons/posts/cron.posts.service';
+import { PostFollowUpDeliveryService } from '@workers/services/post-follow-up-delivery.service';
 import { PostRepeatSchedulerService } from '@workers/services/post-repeat-scheduler.service';
 import { ScheduledPostDeliveryService } from '@workers/services/scheduled-post-delivery.service';
 import { ScheduledPostDiscoveryService } from '@workers/services/scheduled-post-discovery.service';
@@ -348,6 +349,10 @@ export async function createIsolatedPublishHarness(): Promise<IsolatedPublishHar
       },
       AgentArtifactReferenceService,
       CronPostsService,
+      {
+        provide: PostFollowUpDeliveryService,
+        useValue: { deliverDueFollowUps: async () => undefined },
+      },
       {
         // One process owns the lane, so the lock is always free.
         provide: ScheduledPostSweepLockService,

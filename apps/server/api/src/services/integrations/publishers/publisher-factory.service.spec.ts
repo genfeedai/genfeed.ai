@@ -354,6 +354,18 @@ describe('PublisherFactoryService', () => {
       ]);
     });
 
+    it('reposts by provider id even when original media is no longer available', async () => {
+      issueServerPublish.mockRejectedValue(new Error('Media unavailable'));
+      await expect(
+        service.getPublisher('TWITTER')?.publishFollowUp?.({
+          action: 'repost',
+          organization: { id: 'org-1' },
+          organizationId: 'org-1',
+          source: { externalId: 'ext-1', ingredients: [{ id: 'old-media' }] },
+        } as never),
+      ).resolves.toMatchObject({ success: true });
+    });
+
     it('refuses a follow-up run for another organization', async () => {
       await expect(
         service.getPublisher('TWITTER')?.publishFollowUp?.({

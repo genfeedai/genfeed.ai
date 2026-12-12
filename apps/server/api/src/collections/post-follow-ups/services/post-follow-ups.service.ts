@@ -20,6 +20,7 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/post-follow-up.contract';
 import type { IPostFollowUp } from '@genfeedai/contracts/interfaces';
 import { type Post, type PostFollowUp, toPrismaJson } from '@genfeedai/prisma';
+import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -591,8 +592,4 @@ export class PostFollowUpsService {
       url: row.url,
     };
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

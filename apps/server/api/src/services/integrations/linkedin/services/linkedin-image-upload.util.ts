@@ -245,51 +245,54 @@ export interface LinkedInReshareInput {
  * reshared. LinkedIn refuses it when the author turned resharing off.
  * Resolves with the new post's URN, or null when LinkedIn returned none.
  */
-export async function createLinkedInReshare(
-  httpService: HttpService,
-  params: LinkedInReshareInput,
-  resolveAuth: (
-    organizationId: string,
-    brandId: string,
-    credentialId?: string,
-  ) => Promise<{ accessToken: string; authorUrn: string }>,
-): Promise<string | null> {
-  const auth = await resolveAuth(
-    params.organizationId,
-    params.brandId,
-    params.credentialId,
-  );
-  const response = await firstValueFrom(
-    httpService.post(
-      `${LINKEDIN_REST_BASE_URL}/posts`,
-      {
-        author: auth.authorUrn,
-        commentary: escapeLinkedInCommentary(params.commentary),
-        distribution: {
-          feedDistribution: 'MAIN_FEED',
-          targetEntities: [],
-          thirdPartyDistributionChannels: [],
+export const createLinkedInReshare = traced(
+  'createLinkedInReshare',
+  async (
+    httpService: HttpService,
+    params: LinkedInReshareInput,
+    resolveAuth: (
+      organizationId: string,
+      brandId: string,
+      credentialId?: string,
+    ) => Promise<{ accessToken: string; authorUrn: string }>,
+  ): Promise<string | null> => {
+    const auth = await resolveAuth(
+      params.organizationId,
+      params.brandId,
+      params.credentialId,
+    );
+    const response = await firstValueFrom(
+      httpService.post(
+        `${LINKEDIN_REST_BASE_URL}/posts`,
+        {
+          author: auth.authorUrn,
+          commentary: escapeLinkedInCommentary(params.commentary),
+          distribution: {
+            feedDistribution: 'MAIN_FEED',
+            targetEntities: [],
+            thirdPartyDistributionChannels: [],
+          },
+          isReshareDisabledByAuthor: false,
+          lifecycleState: 'PUBLISHED',
+          reshareContext: { parent: params.parentUrn },
+          visibility: params.visibility,
         },
-        isReshareDisabledByAuthor: false,
-        lifecycleState: 'PUBLISHED',
-        reshareContext: { parent: params.parentUrn },
-        visibility: params.visibility,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${auth.accessToken}`,
-          'Content-Type': 'application/json',
-          'Linkedin-Version': LINKEDIN_REST_VERSION,
-          'X-Restli-Protocol-Version': '2.0.0',
+        {
+          headers: {
+            Authorization: `Bearer ${auth.accessToken}`,
+            'Content-Type': 'application/json',
+            'Linkedin-Version': LINKEDIN_REST_VERSION,
+            'X-Restli-Protocol-Version': '2.0.0',
+          },
         },
-      },
-    ),
-  );
+      ),
+    );
 
-  // The Posts API answers 201 with the new post's URN in a header.
-  const rawId: unknown = response.headers?.['x-restli-id'];
-  return typeof rawId === 'string' && rawId.length > 0 ? rawId : null;
-}
+    // The Posts API answers 201 with the new post's URN in a header.
+    const rawId: unknown = response.headers?.['x-restli-id'];
+    return typeof rawId === 'string' && rawId.length > 0 ? rawId : null;
+  },
+);
 
 /**
  * Replace the text of a published post (Posts API partial update). Only the
