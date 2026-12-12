@@ -10,7 +10,7 @@ const phrases = {
   ],
   intro: [
     'Give someone the moment they recognise your story. The first train you missed together. The name of a favourite bear. We turn those little details into a narrated, animated film where the people you love are the stars.',
-    'Schenke den Augenblick, in dem ihr eure Geschichte erkennt. Der erste verpasste Zug zu zweit. Der Name des Lieblingsteddys. Aus euren kleinen Momenten wird ein erzählter Animationsfilm, in dem ihr die Hauptrollen spielt.',
+    'Schenke den Moment, in dem jemand eure Geschichte wiedererkennt. Der erste verpasste Zug zu zweit. Der Name des Lieblingsteddys. Aus euren kleinen Momenten wird ein erzählter Animationsfilm, in dem ihr die Hauptrollen spielt.',
     'Offrez cet instant où l’on reconnaît son histoire. Le premier train raté à deux. Le nom du doudou préféré. Ces petits détails deviennent un film d’animation raconté, dont vos proches sont les héros.',
     'Regala ese instante en que alguien reconoce su historia. El primer tren que perdisteis juntos. El nombre del osito favorito. Convertimos esos pequeños detalles en una película de animación narrada, protagonizada por quienes más quieres.',
   ],
@@ -126,7 +126,7 @@ const phrases = {
   ],
   timeA: [
     'Look for your story within an hour. You have 12 hours to edit it before automatic approval. Within 24 hours of approval we’ll email your MP4 for mobile and TV.',
-    'Deine Geschichte kommt in etwa einer Stunde. Nach 12 Stunden wird sie automatisch freigegeben. Innerhalb von 24 Stunden nach Freigabe erhältst du den MP4-Link für Handy und TV.',
+    'Deine Geschichte ist in etwa einer Stunde fertig. Du hast 12 Stunden Zeit, sie anzupassen, danach wird sie automatisch freigegeben. Innerhalb von 24 Stunden nach Freigabe schicken wir dir den MP4-Link für Handy und TV per E-Mail.',
     'Votre histoire arrive en une heure environ. Vous avez 12 heures pour la modifier avant validation automatique. Sous 24 heures après validation, vous recevrez le lien du MP4 pour mobile et télévision.',
     'Recibirás tu historia en aproximadamente una hora. Tienes 12 horas para editarla antes de la aprobación automática. En las 24 horas siguientes te enviaremos el enlace al MP4 para móvil y televisión.',
   ],
@@ -229,7 +229,7 @@ const phrases = {
   ],
   step3Title: [
     'Make the story yours',
-    'Mach die Geschichte zu eurer',
+    'Feinschliff für eure Geschichte',
     'Personnalisez l’histoire',
     'Haz tuya la historia',
   ],
@@ -448,7 +448,7 @@ const phrases = {
   ],
   failed: [
     'We couldn’t complete the story. Contact support with your order email.',
-    'Die Geschichte konnte nicht erstellt werden. Kontaktiere den Support mit deiner Bestelladresse.',
+    'Die Geschichte konnte nicht erstellt werden. Schreib dem Support mit der E-Mail-Adresse deiner Bestellung.',
     'Création impossible. Contactez l’assistance avec l’adresse de votre commande.',
     'No pudimos terminar la historia. Contacta con soporte con el correo de tu pedido.',
   ],
@@ -556,7 +556,7 @@ const examples = {
   ],
   everything: [
     'Wrap the memory of a snowy walk and a joke only you two understand.',
-    'Verschenke einen Schneespaziergang und den Witz, den nur ihr versteht.',
+    'Verschenke die Erinnerung an einen Spaziergang im Schnee und an den Witz, den nur ihr versteht.',
     'Offrez le souvenir d’une balade sous la neige et d’une blague entre vous.',
     'Regala el recuerdo de un paseo por la nieve y una broma que solo entendéis.',
   ],
