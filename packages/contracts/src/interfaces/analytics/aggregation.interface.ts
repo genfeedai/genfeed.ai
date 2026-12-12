@@ -124,6 +124,7 @@ export interface ITimeSeriesPlatformMetricsResponse {
 
 /** Time series API response data point with platform breakdown */
 export interface ITimeSeriesApiDataPoint {
+  [platform: string]: string | ITimeSeriesPlatformMetricsResponse | undefined;
   date: string;
   instagram?: ITimeSeriesPlatformMetricsResponse;
   tiktok?: ITimeSeriesPlatformMetricsResponse;

@@ -129,6 +129,22 @@ describe('useTimeseries', () => {
     expect(result.current.timeseriesCachedAt).toBeNull();
   });
 
+  it('keeps additional network series instead of dropping their measured gains', async () => {
+    mockGetTimeSeries.mockResolvedValue([
+      { date: '2025-01-01', threads: { views: 25 }, instagram: { views: 0 } },
+    ]);
+    const { result } = renderTimeseries({
+      dateRange: DATE_RANGE,
+      scope: PageScope.ORGANIZATION,
+    });
+    await waitFor(() => expect(result.current.isTimeseriesLoading).toBe(false));
+    expect(result.current.timeseriesData[0]).toMatchObject({
+      threads: 25,
+      instagram: 0,
+      youtube: null,
+    });
+  });
+
   it('treats a non-array payload as empty data', async () => {
     mockGetTimeSeries.mockResolvedValue({ unexpected: true });
 

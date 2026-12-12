@@ -63,6 +63,15 @@ describe('AnalyticsResponseProjection', () => {
     expect(rows[1]?.instagram).toMatchObject({ views: null });
   });
 
+  it('retains measured networks beyond the original fixed chart list', () => {
+    const [day] = projection.buildTimeSeries(
+      [{ day: '2026-01-01', platform: 'THREADS', views: 25 }],
+      new Date('2026-01-01'),
+      new Date('2026-01-01'),
+    );
+    expect(day?.threads).toMatchObject({ views: 25 });
+  });
+
   it('preserves overview metric and zero-baseline growth definitions', () => {
     expect(
       projection.buildOverview(

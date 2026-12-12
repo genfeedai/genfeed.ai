@@ -6,6 +6,7 @@ import type { EmptyStateAction } from '@ui/primitives/empty-state';
 type SocialPlatform = Platform;
 
 export interface PlatformTimeSeriesDataPoint {
+  [platform: string]: string | number | null | undefined;
   date: string;
   instagram?: number | null;
   tiktok?: number | null;

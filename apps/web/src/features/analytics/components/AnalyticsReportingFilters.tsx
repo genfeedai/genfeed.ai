@@ -89,10 +89,14 @@ export default function AnalyticsReportingFilters() {
               'linkedin',
               'pinterest',
               'reddit',
-            ].map((value) => ({
-              value,
-              label: value === 'all' ? 'All networks' : value,
-            })),
+              'medium',
+              ...identities.map((account) => account.platform),
+            ]
+              .filter((value, index, values) => values.indexOf(value) === index)
+              .map((value) => ({
+                value,
+                label: value === 'all' ? 'All networks' : value,
+              })),
           },
           {
             key: 'credentialId',

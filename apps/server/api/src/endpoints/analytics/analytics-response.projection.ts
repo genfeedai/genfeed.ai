@@ -369,6 +369,7 @@ export class AnalyticsResponseProjection {
     platformData: Map<string, PlatformMetrics>,
   ): Record<string, unknown> {
     return {
+      ...Object.fromEntries(platformData),
       date,
       facebook:
         platformData.get(CredentialPlatform.FACEBOOK) ||

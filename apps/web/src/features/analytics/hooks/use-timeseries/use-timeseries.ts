@@ -61,6 +61,13 @@ interface TimeseriesRead {
 function toPlatformPoints(data: unknown): PlatformTimeSeriesDataPoint[] {
   const items = Array.isArray(data) ? (data as ITimeSeriesApiDataPoint[]) : [];
   return items.map((item) => ({
+    ...Object.fromEntries(
+      Object.entries(item).flatMap(([platform, metrics]) =>
+        typeof metrics === 'object' && metrics !== null
+          ? [[platform, metrics.views ?? null]]
+          : [],
+      ),
+    ),
     date: item.date,
     facebook: item.facebook?.views ?? null,
     instagram: item.instagram?.views ?? null,

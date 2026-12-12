@@ -210,13 +210,11 @@ export default function AnalyticsOverview({
             ) : (
               <PlatformTimeSeriesChart
                 data={timeseriesData}
-                platforms={[
-                  Platform.INSTAGRAM,
-                  Platform.TIKTOK,
-                  Platform.YOUTUBE,
-                  Platform.TWITTER,
-                  Platform.FACEBOOK,
-                ]}
+                platforms={Object.values(Platform).filter((platform) =>
+                  timeseriesData.some(
+                    (point) => typeof point[platform] === 'number',
+                  ),
+                )}
                 isLoading={false}
                 height={TIMESERIES_CHART_HEIGHT}
               />
