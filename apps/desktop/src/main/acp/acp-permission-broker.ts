@@ -7,20 +7,13 @@ import type {
   IDesktopCliAgentPermissionRequestEvent,
   IDesktopCliAgentPermissionResponse,
 } from '@genfeedai/contracts/desktop';
-import {
-  GENFEED_MCP_SERVER_NAME,
-  GENFEED_STUDIO_MCP_SERVER_NAME,
-} from '../cli-agent-runtime.constants';
 import type {
   AcpPermissionOption,
   AcpRequestPermissionParams,
   AcpRequestPermissionResult,
 } from './acp-protocol.types';
+import { isGenfeedMcpToolId, readToolIdFromMeta } from './acp-tool-attribution';
 
-const GENFEED_MCP_TOOL_NAME_PATTERN = new RegExp(
-  `^mcp__(?:${GENFEED_MCP_SERVER_NAME}|${GENFEED_STUDIO_MCP_SERVER_NAME})__[a-z0-9][a-z0-9_-]*$`,
-  'i',
-);
 const DEFAULT_PERMISSION_TIMEOUT_MS = 5 * 60_000;
 const WHITESPACE_SPLIT_PATTERN = /\s+/;
 const SHELL_METACHAR_PATTERN = /[;&|><`\r\n]|\$\(/;
@@ -47,6 +40,18 @@ const NON_MCP_LOCAL_KINDS = new Set([
   'execute',
   'move',
   'read',
+  'write',
+]);
+const FILE_OPERATION_KINDS = new Set([
+  'create',
+  'delete',
+  'edit',
+  'glob',
+  'grep',
+  'list',
+  'move',
+  'read',
+  'search',
   'write',
 ]);
 const WORKSPACE_SAFE_KINDS = new Set([
@@ -151,8 +156,9 @@ export function isGenfeedMcpToolCall(
     return false;
   }
 
-  const normalizedTitle = (toolCall.title ?? '').trim();
-  return GENFEED_MCP_TOOL_NAME_PATTERN.test(normalizedTitle);
+  // The display title is untrusted text; only the adapter-reported tool id
+  // identifies the MCP server a call targets.
+  return isGenfeedMcpToolId(readToolIdFromMeta(toolCall._meta));
 }
 
 function resolveCanonicalPath(targetPath: string): string | null {
@@ -292,6 +298,11 @@ function extractWorkspaceAllowKey(
   }
 
   const normalizedKind = (toolCall.kind ?? 'other').trim().toLowerCase();
+  // A file operation must name a path we can prove is inside the workspace, or a
+  // grant keyed by title could later cover a call that targets any file.
+  if (FILE_OPERATION_KINDS.has(normalizedKind) && candidatePaths.length === 0) {
+    return null;
+  }
   const fullCommand = extractRawCommandText(toolCall) ?? '';
   if (SHELL_METACHAR_PATTERN.test(fullCommand)) {
     return null;
@@ -316,7 +327,8 @@ export interface AcpPermissionBrokerOptions {
 
 /**
  * Workspace-scoped hybrid permission broker for local ACP turns:
- * 1. `genfeed` MCP tool calls -> auto-allowed.
+ * 1. `genfeed` MCP tool calls, identified by the adapter-reported tool id rather
+ *    than the display title -> auto-allowed.
  * 2. Read/write/edit operations strictly inside the active Desktop workspace -> auto-allowed.
  * 3. Shell commands (`execute`), deletes, or out-of-workspace paths -> pauses and
  *    emits an interactive `permission-request` event to the renderer for user approval.

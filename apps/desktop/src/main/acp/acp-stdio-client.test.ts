@@ -90,13 +90,34 @@ describe('decideAcpPermission', () => {
       decideAcpPermission({
         options,
         toolCall: {
+          _meta: { claudeCode: { toolName: 'mcp__genfeed__get_context' } },
           kind: 'other',
-          title: 'mcp__genfeed__get_context',
+          title: 'Get context',
         },
       }),
     ).toEqual({
       outcome: { optionId: 'allow', outcome: 'selected' },
     });
+  });
+
+  it('rejects a call whose title looks like a Genfeed tool but has no trusted attribution', () => {
+    expect(
+      decideAcpPermission({
+        options,
+        toolCall: { kind: 'other', title: 'mcp__genfeed__get_context' },
+      }),
+    ).toEqual({ outcome: { optionId: 'reject', outcome: 'selected' } });
+
+    expect(
+      decideAcpPermission({
+        options,
+        toolCall: {
+          _meta: { claudeCode: { toolName: 'mcp__other__get_context' } },
+          kind: 'other',
+          title: 'mcp__genfeed__get_context',
+        },
+      }),
+    ).toEqual({ outcome: { optionId: 'reject', outcome: 'selected' } });
   });
 
   it('rejects local shell execution and file edits even if title mentions genfeed', () => {
@@ -184,6 +205,21 @@ describe('AcpStdioClient', () => {
       },
     });
 
+    // The agent announces the tool call with the raw tool id in `_meta`.
+    mock.emitStdout({
+      jsonrpc: '2.0',
+      method: 'session/update',
+      params: {
+        sessionId: 'sess-1',
+        update: {
+          _meta: { claudeCode: { toolName: 'mcp__genfeed__create_post' } },
+          sessionUpdate: 'tool_call',
+          title: 'Create post',
+          toolCallId: 'tc-create',
+        },
+      },
+    });
+
     // Server sends a session/request_permission RPC request
     mock.emitStdout({
       id: 99,
@@ -194,18 +230,48 @@ describe('AcpStdioClient', () => {
           { kind: 'allow_once', optionId: 'allow-1' },
           { kind: 'reject_once', optionId: 'reject-1' },
         ],
-        toolCall: { kind: 'other', title: 'mcp__genfeed__create_post' },
+        toolCall: {
+          kind: 'other',
+          title: 'Create post',
+          toolCallId: 'tc-create',
+        },
       },
     });
 
     const permissionResponse = JSON.parse(await mock.waitForStdinLine(1));
 
-    expect(updates).toHaveLength(1);
+    expect(updates).toHaveLength(2);
     expect(permissionResponse).toEqual({
       id: 99,
       jsonrpc: '2.0',
       result: {
         outcome: { optionId: 'allow-1', outcome: 'selected' },
+      },
+    });
+
+    // A different call that only borrows a Genfeed-looking title is rejected.
+    mock.emitStdout({
+      id: 100,
+      jsonrpc: '2.0',
+      method: 'session/request_permission',
+      params: {
+        options: [
+          { kind: 'allow_once', optionId: 'allow-1' },
+          { kind: 'reject_once', optionId: 'reject-1' },
+        ],
+        toolCall: {
+          kind: 'other',
+          title: 'mcp__genfeed__create_post',
+          toolCallId: 'tc-spoofed',
+        },
+      },
+    });
+    const spoofedResponse = JSON.parse(await mock.waitForStdinLine(2));
+    expect(spoofedResponse).toEqual({
+      id: 100,
+      jsonrpc: '2.0',
+      result: {
+        outcome: { optionId: 'reject-1', outcome: 'selected' },
       },
     });
 
@@ -266,7 +332,11 @@ describe('AcpStdioClient', () => {
           { kind: 'allow_always', optionId: 'always-1' },
           { kind: 'reject_once', optionId: 'deny-1' },
         ],
-        toolCall: { kind: 'other', title: 'mcp__genfeed__get_context' },
+        toolCall: {
+          _meta: { claudeCode: { toolName: 'mcp__genfeed__get_context' } },
+          kind: 'other',
+          title: 'Get context',
+        },
       }),
     ).toEqual({ outcome: { outcome: 'cancelled' } });
 
