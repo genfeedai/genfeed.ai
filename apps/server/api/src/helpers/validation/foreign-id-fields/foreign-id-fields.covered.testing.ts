@@ -170,6 +170,17 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'collections/posts/services/post-write-id-ownership.postgres.spec.ts',
     },
     {
+      // A Library move against real PostgreSQL: an asset of another
+      // organization is refused as not found and left in place, and a target
+      // brand of an organization the caller does not belong to is refused
+      // with nothing moved.
+      fields: [
+        'MoveIngredientsToBrandDto.ids',
+        'MoveIngredientsToBrandDto.targetBrandId',
+      ],
+      spec: 'collections/ingredients/services/ingredient-brand-move.service.postgres.spec.ts',
+    },
+    {
       // The thread of a local CLI turn: the real ownership check refuses a
       // thread of another organization, and the controller runs no tool and
       // keeps no card behind a refusal (agent-tools.controller.scope.spec.ts).
