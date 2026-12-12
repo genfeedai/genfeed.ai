@@ -109,6 +109,7 @@ function MasonryVideoTile({
   onCopyPrompt,
   onReprompt,
   onGenerateCaptions,
+  onMarkArchived,
   onMarkValidated,
   onMarkRejected,
   onSeeDetails,
@@ -246,6 +247,7 @@ function MasonryVideoTile({
                 }
               : actions.actionStates
           }
+          onMarkArchived={onMarkArchived}
           handlers={
             transformActions
               ? {

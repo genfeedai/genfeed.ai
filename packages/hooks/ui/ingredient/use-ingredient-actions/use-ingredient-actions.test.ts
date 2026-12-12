@@ -595,6 +595,19 @@ describe('useIngredientActions', () => {
   });
 
   describe('handleMarkArchived', () => {
+    it('notifies the list owner of the archived asset without resetting its rows', async () => {
+      const onArchived = vi.fn();
+      const onRefresh = vi.fn();
+      const { result } = renderHook(() =>
+        useIngredientActions({ onArchived, onRefresh }),
+      );
+      await act(async () =>
+        result.current.handlers.handleMarkArchived(mockVideoIngredient),
+      );
+      expect(onArchived).toHaveBeenCalledWith(mockVideoIngredient);
+      expect(onRefresh).not.toHaveBeenCalled();
+    });
+
     it('should archive ingredient successfully', async () => {
       const onRefresh = vi.fn();
       const { result } = renderHook(() => useIngredientActions({ onRefresh }));

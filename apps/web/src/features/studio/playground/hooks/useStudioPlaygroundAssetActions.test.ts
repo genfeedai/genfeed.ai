@@ -7,6 +7,7 @@ import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const updateAsset = vi.fn();
 const mocks = vi.hoisted(() => ({
   createFromAsset: vi.fn(),
   bulkDelete: vi.fn(),
@@ -127,6 +128,7 @@ describe('useStudioPlaygroundAssetActions', () => {
     };
     const { result } = renderHook(() =>
       useStudioPlaygroundAssetActions({
+        updateAsset,
         onAttachReference: vi.fn(),
         onInspectIngredient: vi.fn(),
         onRefresh: vi.fn(),
@@ -142,6 +144,7 @@ describe('useStudioPlaygroundAssetActions', () => {
     const onRefresh = vi.fn();
     const { result } = renderHook(() =>
       useStudioPlaygroundAssetActions({
+        updateAsset,
         onAttachReference,
         onRefresh,
         onInspectIngredient,
@@ -166,6 +169,7 @@ describe('useStudioPlaygroundAssetActions', () => {
   it('opens a video in the Studio editor through the editor route', () => {
     const { result } = renderHook(() =>
       useStudioPlaygroundAssetActions({
+        updateAsset,
         onInspectIngredient: vi.fn(),
         onAttachReference: vi.fn(),
         onRefresh: vi.fn(),
@@ -184,6 +188,7 @@ describe('useStudioPlaygroundAssetActions', () => {
     const onRefresh = vi.fn();
     const { result } = renderHook(() =>
       useStudioPlaygroundAssetActions({
+        updateAsset,
         onInspectIngredient: vi.fn(),
         onAttachReference: vi.fn(),
         onRefresh,
@@ -217,6 +222,7 @@ describe('useStudioPlaygroundAssetActions', () => {
     );
     const { result } = renderHook(() =>
       useStudioPlaygroundAssetActions({
+        updateAsset,
         onInspectIngredient: vi.fn(),
         onAttachReference: vi.fn(),
         onRefresh: vi.fn(),
@@ -241,6 +247,7 @@ describe('useStudioPlaygroundAssetActions', () => {
     const onRefresh = vi.fn();
     const { result } = renderHook(() =>
       useStudioPlaygroundAssetActions({
+        updateAsset,
         onInspectIngredient: vi.fn(),
         onAttachReference: vi.fn(),
         onRefresh,
@@ -261,6 +268,7 @@ describe('useStudioPlaygroundAssetActions', () => {
     const onRefresh = vi.fn();
     const { result } = renderHook(() =>
       useStudioPlaygroundAssetActions({
+        updateAsset,
         onInspectIngredient: vi.fn(),
         onAttachReference: vi.fn(),
         onRefresh,
@@ -280,7 +288,13 @@ describe('useStudioPlaygroundAssetActions', () => {
     expect(mocks.patch).toHaveBeenNthCalledWith(2, ingredient.id, {
       status: IngredientStatus.VALIDATED,
     });
-    expect(onRefresh).toHaveBeenCalledTimes(2);
+    expect(updateAsset).toHaveBeenCalledWith(ingredient.id, {
+      isFavorite: true,
+    });
+    expect(updateAsset).toHaveBeenCalledWith(ingredient.id, {
+      status: IngredientStatus.VALIDATED,
+    });
+    expect(onRefresh).not.toHaveBeenCalled();
   });
 
   it('confirms deletion before removing an ingredient', async () => {
@@ -288,6 +302,7 @@ describe('useStudioPlaygroundAssetActions', () => {
     const onRefresh = vi.fn();
     const { result } = renderHook(() =>
       useStudioPlaygroundAssetActions({
+        updateAsset,
         onInspectIngredient: vi.fn(),
         onAttachReference: vi.fn(),
         onDeleted,
@@ -317,7 +332,8 @@ describe('useStudioPlaygroundAssetActions', () => {
       type: 'ingredients-delete',
     });
     expect(onDeleted).toHaveBeenCalledWith(ingredient.id);
-    expect(onRefresh).toHaveBeenCalledOnce();
+    expect(updateAsset).toHaveBeenCalledWith(ingredient.id, null);
+    expect(onRefresh).not.toHaveBeenCalled();
     expect(mocks.notificationsSuccess).toHaveBeenCalledWith('Moved to Trash');
   });
 
@@ -327,6 +343,7 @@ describe('useStudioPlaygroundAssetActions', () => {
     );
     const { result } = renderHook(() =>
       useStudioPlaygroundAssetActions({
+        updateAsset,
         onInspectIngredient: vi.fn(),
         onAttachReference: vi.fn(),
         onRefresh: vi.fn(),
@@ -350,6 +367,7 @@ describe('useStudioPlaygroundAssetActions', () => {
     );
     const { result } = renderHook(() =>
       useStudioPlaygroundAssetActions({
+        updateAsset,
         onInspectIngredient: vi.fn(),
         onAttachReference: vi.fn(),
         onRefresh: vi.fn(),
@@ -379,6 +397,7 @@ describe('useStudioPlaygroundAssetActions', () => {
     const onDeleted = vi.fn();
     const { result } = renderHook(() =>
       useStudioPlaygroundAssetActions({
+        updateAsset,
         onInspectIngredient: vi.fn(),
         onAttachReference: vi.fn(),
         onDeleted,
@@ -408,6 +427,7 @@ describe('useStudioPlaygroundAssetActions', () => {
     const onRefresh = vi.fn();
     const { result } = renderHook(() =>
       useStudioPlaygroundAssetActions({
+        updateAsset,
         onInspectIngredient: vi.fn(),
         onAttachReference: vi.fn(),
         onDeleted,
@@ -440,13 +460,15 @@ describe('useStudioPlaygroundAssetActions', () => {
       type: 'ingredients-delete',
     });
     expect(onDeleted).toHaveBeenCalledWith('live-job-1');
-    expect(onRefresh).toHaveBeenCalledOnce();
+    expect(updateAsset).toHaveBeenCalledWith('ingredient-failed-1', null);
+    expect(onRefresh).not.toHaveBeenCalled();
   });
 
   it('keeps a persisted failed card visible when soft-delete fails', async () => {
     const onDeleted = vi.fn();
     const { result } = renderHook(() =>
       useStudioPlaygroundAssetActions({
+        updateAsset,
         onInspectIngredient: vi.fn(),
         onAttachReference: vi.fn(),
         onDeleted,
@@ -490,6 +512,7 @@ it('passes only the supplied shared recovery capability through the action adapt
   };
   const { result } = renderHook(() =>
     useStudioPlaygroundAssetActions({
+      updateAsset,
       failedRecovery: capability,
       onAttachReference: vi.fn(),
       onInspectIngredient: vi.fn(),

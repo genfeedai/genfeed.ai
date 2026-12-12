@@ -60,6 +60,7 @@ type AssetStatusSocketPayload = {
  */
 export interface UseIngredientActionsOptions {
   scopeKey?: string;
+  onArchived?: (ingredient: IIngredient) => void;
   onDeleteIngredient?: (ingredient: IIngredient) => void | Promise<void>;
   onPublishIngredient?: (ingredient: IIngredient) => void;
   onRefresh?: () => void | Promise<void>;
@@ -112,6 +113,7 @@ export interface VideoExtendConfirmData {
 
 export function useIngredientActions({
   scopeKey,
+  onArchived,
   onDeleteIngredient,
   onPublishIngredient,
   onRefresh,
@@ -502,7 +504,7 @@ export function useIngredientActions({
 
       await executeSilentWithActionState<unknown, MasonryActionStates>({
         errorMessage: 'Failed to archive ingredient',
-        onSuccess: onRefresh,
+        onSuccess: onArchived ? () => onArchived(ingredient) : onRefresh,
         operation: async () => {
           const service = await getIngredientsService();
           return service.patch(ingredient.id, {
@@ -514,7 +516,7 @@ export function useIngredientActions({
         url: `PATCH /ingredients/${ingredient.id} [status: archived]`,
       });
     },
-    [onRefresh, getIngredientsService],
+    [onArchived, onRefresh, getIngredientsService],
   );
 
   const handleMarkValidated = useCallback(

@@ -96,6 +96,30 @@ describe('Harness Learning status and safety controls', () => {
     mocks.accounts.mockResolvedValue([account()]);
     mocks.control.mockResolvedValue({ status: 'completed' });
   });
+  it('keeps other accounts mounted while reconciling Pause', async () => {
+    const read = deferred<LearningAccountView[]>();
+    const accounts = [
+      account(),
+      account({ id: 'other', credentialId: 'credential-2' }),
+    ];
+    mocks.accounts
+      .mockResolvedValueOnce(accounts)
+      .mockReturnValueOnce(read.promise);
+    render(<AgentLearningTab brandId="brand-1" />);
+    await loaded();
+    const untouched = screen.getByText('credential-2');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Pause' })[0]);
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('button', { name: 'Pause' })[0],
+      ).toBeDisabled(),
+    );
+    await act(async () => {});
+    expect(screen.getByText('credential-2')).toBe(untouched);
+    await act(async () => read.resolve(accounts));
+    await loaded();
+    expect(screen.getByText('credential-2')).toBe(untouched);
+  });
   it('waits for matching ready scope, aborts reads and never fetches an unresolved scope', async () => {
     mocks.scope.isReady = false;
     const view = render(<AgentLearningTab brandId="brand-1" />);

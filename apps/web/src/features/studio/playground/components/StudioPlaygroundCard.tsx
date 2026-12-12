@@ -536,6 +536,7 @@ export default function StudioPlaygroundCard({
       transformActions: assetActions.transformActions,
       onCopyPrompt: assetActions.onCopyPrompt,
       onDeleteIngredient: assetActions.onDeleteIngredient,
+      onMarkArchived: assetActions.onMarkArchived,
       onMarkRejected: assetActions.onMarkRejected,
       onMarkValidated: assetActions.onMarkValidated,
       onPublishIngredient: assetActions.onPublishIngredient,
@@ -566,7 +567,6 @@ export default function StudioPlaygroundCard({
               image={masonryIngredient as IImage}
               onConvertToVideo={assetActions.onConvertToVideo}
               onCreateVariation={assetActions.onCreateVariation}
-              onMarkArchived={assetActions.onMarkArchived}
               onMediaError={handleMediaError}
               onUseAsVideoReference={assetActions.onUseAsVideoReference}
             />
@@ -583,34 +583,34 @@ export default function StudioPlaygroundCard({
 
         {/* Grid cards share the Library tile overlays; Inspector carries
             reference, clips and source. */}
-        <>
-          {/* Always visible, so a still poster never reads as an image. */}
-          {isVideo || (job.ingredient && unbrandedMode) ? (
-            <div className="pointer-events-none absolute top-1.5 left-1.5 z-10 flex items-center gap-1">
-              {isVideo ? (
-                <Badge
-                  icon={<Film aria-hidden="true" className="size-3.5" />}
-                  variant="secondary"
-                >
-                  <span className="sr-only">{translate('videoBadge')}</span>
-                  {videoDuration ? formatDuration(videoDuration) : null}
-                </Badge>
-              ) : null}
-              {job.ingredient && unbrandedMode ? (
-                <BrandModeBadge brandMode={unbrandedMode} />
-              ) : null}
-            </div>
-          ) : null}
-          {job.ingredient ? (
-            <IngredientTileOverlays
-              ingredient={job.ingredient}
-              isReviewEnabled
-              onReviewUpdated={assetActions.onRefresh}
-            />
-          ) : (
-            renderHoverDetails(true)
-          )}
-        </>
+        {/* Always visible, so a still poster never reads as an image. */}
+        {isVideo || (job.ingredient && unbrandedMode) ? (
+          <div className="pointer-events-none absolute top-1.5 left-1.5 z-10 flex items-center gap-1">
+            {isVideo ? (
+              <Badge
+                icon={<Film aria-hidden="true" className="size-3.5" />}
+                variant="secondary"
+              >
+                <span className="sr-only">{translate('videoBadge')}</span>
+                {videoDuration ? formatDuration(videoDuration) : null}
+              </Badge>
+            ) : null}
+            {job.ingredient && unbrandedMode ? (
+              <BrandModeBadge brandMode={unbrandedMode} />
+            ) : null}
+          </div>
+        ) : null}
+        {job.ingredient ? (
+          <IngredientTileOverlays
+            ingredient={job.ingredient}
+            isReviewEnabled
+            onReviewUpdated={
+              assetActions.onReviewUpdated ?? assetActions.onRefresh
+            }
+          />
+        ) : (
+          renderHoverDetails(true)
+        )}
       </article>
     );
   }
