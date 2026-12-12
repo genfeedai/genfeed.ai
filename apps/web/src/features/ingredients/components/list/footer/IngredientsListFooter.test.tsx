@@ -14,11 +14,15 @@ vi.mock(
   () => ({
     useIngredientActions: () => ({
       handlers: { handleDownload: vi.fn(), handleShare: vi.fn() },
+      loadingStates: { isDownloading: false },
     }),
   }),
 );
 vi.mock('@genfeedai/hooks/media/use-authorized-media-preview', () => ({
   useAuthorizedMediaPreview: () => null,
+}));
+vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
+  default: () => <div data-testid="ingredient-quick-actions" />,
 }));
 
 vi.mock('@/components/lazy/modal/LazyModal', () => ({
