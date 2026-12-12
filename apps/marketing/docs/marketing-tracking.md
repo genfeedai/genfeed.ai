@@ -57,3 +57,13 @@ Only these reach `window.dataLayer`, with no identity or free text:
   (with `checkoutKind`).
 
 Add an event to the allowlist next to its PostHog capture, not in a component.
+
+## Christmas films
+
+The poster view emits `event_preview_viewed` after the watermarked image is available.
+The film upload, preview, checkout and purchase use the existing consent-aware
+data layer. The product code is `film`. Checkout and purchase include the tier,
+comma-separated add-on codes, currency and value. The purchase amount belongs
+to the confirmed Checkout session, including for follow-up purchases. Keep
+private links, names, email, answers, photos and Stripe identifiers out of
+event properties.

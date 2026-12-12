@@ -32,6 +32,7 @@ import {
   Ip,
   Param,
   Post,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -74,8 +75,8 @@ export class PublicEventsController {
   @Header('Cache-Control', PRIVATE_NO_STORE)
   @Header('X-Robots-Tag', 'noindex, nofollow')
   @RateLimit({ limit: 120, scope: 'ip', windowMs: 600_000 })
-  film(@Param('token') token: string) {
-    return this.films.view(token);
+  film(@Param('token') token: string, @Query('session_id') sessionId?: string) {
+    return this.films.view(token, sessionId);
   }
 
   @Post('films/:token/checkout')

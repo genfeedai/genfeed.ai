@@ -142,7 +142,7 @@ export class EventFilmsService {
     return { ...order, film: order.film };
   }
 
-  async view(token: string): Promise<EventFilmView> {
+  async view(token: string, sessionId?: string): Promise<EventFilmView> {
     const order = await this.find(token);
     const { film } = order;
     if (film.nextRunAt && film.nextRunAt <= new Date())
@@ -154,6 +154,17 @@ export class EventFilmsService {
       return item?.storageKey ? sign(item.storageKey) : undefined;
     };
     const paid = Boolean(order.paidAt);
+    const purchase =
+      paid && typeof sessionId === 'string' && sessionId.length <= 255
+        ? await this.prisma.eventOrderCheckout.findFirst({
+            where: {
+              orderId: order.id,
+              stripeSessionId: sessionId,
+              status: 'paid',
+            },
+            select: { amountCents: true, filmAddons: true },
+          })
+        : null;
     const files: EventFilmView['files'] = {};
     if (paid) {
       for (const key of ['book', 'radio', 'song', 'tv', 'print'] as const) {
@@ -167,6 +178,7 @@ export class EventFilmsService {
             film.items
               .filter((row) => row.kind === 'still')
               .map(async (row) => ({
+                id: row.id,
                 narration: row.narration ?? '',
                 url: await sign(row.storageKey ?? ''),
               })),
@@ -174,6 +186,13 @@ export class EventFilmsService {
         : undefined;
     return {
       paid,
+      names: film.names,
+      purchase: purchase
+        ? {
+            amountCents: purchase.amountCents,
+            addons: FILM_ADDONS.filter((k) => purchase.filmAddons.includes(k)),
+          }
+        : undefined,
       amountCents: order.amountCents,
       currency: getEventCurrency(order.locale),
       tier: filmTier(film.tier),
