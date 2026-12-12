@@ -138,7 +138,7 @@ test.describe('Campaign setup and responsive actions', () => {
     await page.goto(brandPath('/publishing/campaigns/new'));
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: /Product launch/ }).click();
+    await dialog.getByRole('radio', { name: /Product launch/ }).click();
     await expect(dialog.getByLabel('Campaign name or idea')).toHaveValue(
       /Launch our product/,
     );
