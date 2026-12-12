@@ -10,6 +10,7 @@ export type INotificationPayloadTypes =
   | ITelegramMessagePayload
   | IEmailPayload
   | IDiscordCardPayload
+  | IStreakNotificationPayload
   | IArticleNotificationPayload
   | IPostPublishedNotificationPayload
   | IVercelNotificationPayload
@@ -118,6 +119,14 @@ export interface IReviewGatePendingEmailPayload {
 
 export interface IDiscordCardPayload {
   card: IDiscordEmbed;
+}
+
+/** Operator streak card: names the organization and user it is about. */
+export interface IStreakNotificationPayload extends IDiscordCardPayload {
+  organizationId: string;
+  organizationLabel?: string;
+  userId: string;
+  userLabel?: string;
 }
 
 export interface IDiscordEmbed {

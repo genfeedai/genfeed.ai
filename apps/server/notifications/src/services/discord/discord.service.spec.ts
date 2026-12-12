@@ -610,6 +610,12 @@ describe('DiscordService', () => {
     });
   });
 
+  it('exposes an operator alert sender without a direct streak sender', async () => {
+    const { service } = await createService();
+    expect(service.sendAlertNotification).toBeTypeOf('function');
+    expect(service).not.toHaveProperty('sendStreakNotification');
+  });
+
   describe('sendAlertNotification', () => {
     it('posts an operator alert card to the alerts channel, not the posts channel', async () => {
       mockDiscordBotService.getAlertsWebhook.mockResolvedValue(

@@ -5,6 +5,7 @@ import {
   getActionDefinition,
 } from './action-registry';
 import { countExplicitActionContracts } from './contracts/explicit-action-contracts';
+import { getMaintenanceActionContract } from './contracts/maintenance-action-contracts';
 import {
   JSON_DOCUMENT_SCHEMA,
   materializeJsonDocumentSchema,
@@ -82,6 +83,15 @@ function expectConcreteClosedSchema(
 }
 
 describe('Genfeed action registry', () => {
+  it.each([
+    'streak.record.notify-at-risk',
+    'streak.record.notify-broken',
+    'streak.record.notify-freeze',
+  ])('does not offer the retired %s action or its input contract', (id) => {
+    expect(getActionDefinition(id)).toBeUndefined();
+    expect(getMaintenanceActionContract(id)).toBeUndefined();
+  });
+
   it('contains exactly one definition for every action ID', () => {
     const ids = ALL_ACTIONS.map((action) => action.id);
 

@@ -1,6 +1,7 @@
 import { IngredientCategory } from '@genfeedai/contracts';
 import type {
   IChannelDeliveryRequest,
+  IStreakNotificationPayload,
   ModelScanReport,
 } from '@genfeedai/contracts/interfaces';
 import {
@@ -249,14 +250,13 @@ describe('ChannelMessageDispatcherService', () => {
     'streak_milestone',
   ])('rejects retired Discord action %s without delivery', async (action) => {
     const { dispatcher } = makeDispatcher();
+    const payload: IStreakNotificationPayload = {
+      card: { title: 'Streak', description: 'A 7-day streak' },
+      organizationId: 'org-1',
+      userId: 'user-1',
+    };
     await expect(
-      dispatcher.dispatch(
-        request({
-          action,
-          payload: { card: { title: 'Streak', description: 'A 7-day streak' } },
-          type: 'discord',
-        }),
-      ),
+      dispatcher.dispatch(request({ action, payload, type: 'discord' })),
     ).rejects.toBeInstanceOf(InvalidChannelMessageError);
   });
 
