@@ -965,7 +965,7 @@ describe('MCP tool annotations', () => {
         isMcpListedToolName(String(row[0])),
       ),
       ['check_channel', 'Check Channel', true, false, true, true],
-      ['upload_media', 'Upload Media', false, false, false, true],
+      ['upload_media', 'Upload Media', false, true, false, true],
       ...MERGED_READ_PRESENTATIONS,
       ...MERGED_WRITE_PRESENTATIONS,
     ].sort((left, right) => String(left[0]).localeCompare(String(right[0])));

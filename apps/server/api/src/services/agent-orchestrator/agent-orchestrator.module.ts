@@ -24,11 +24,13 @@ import { CredentialsCoreModule } from '@api/collections/credentials/credentials-
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { DashboardLayoutsModule } from '@api/collections/dashboard-layouts/dashboard-layouts.module';
 import { EditorProjectsModule } from '@api/collections/editor-projects/editor-projects.module';
+import { FoldersModule } from '@api/collections/folders/folders.module';
 import { ImagesCoreModule } from '@api/collections/images/images-core.module';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
 import { McpApprovalsModule } from '@api/collections/mcp-approvals/mcp-approvals.module';
 import { MembersModule } from '@api/collections/members/members.module';
 import { MembersService } from '@api/collections/members/services/members.service';
+import { MetadataModule } from '@api/collections/metadata/metadata.module';
 import { ModelsModule } from '@api/collections/models/models.module';
 import { NewslettersModule } from '@api/collections/newsletters/newsletters.module';
 import { OptimizersModule } from '@api/collections/optimizers/optimizers.module';
@@ -124,6 +126,7 @@ import { AgentGenerationScopeService } from '@api/services/agent-orchestrator/to
 import { AgentGenerationSettingsToolHandler } from '@api/services/agent-orchestrator/tools/agent-generation-settings-tool-handler.service';
 import { AgentInstagramInspirationToolHandler } from '@api/services/agent-orchestrator/tools/agent-instagram-inspiration-tool-handler.service';
 import { AgentKnowledgeToolHandler } from '@api/services/agent-orchestrator/tools/agent-knowledge-tool-handler.service';
+import { AgentLibraryToolHandler } from '@api/services/agent-orchestrator/tools/agent-library-tool-handler.service';
 import { AgentLivestreamToolHandler } from '@api/services/agent-orchestrator/tools/agent-livestream-tool-handler.service';
 import { AgentMediaAssetGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-asset-generation.service';
 import { AgentMediaGenerationToolHandler } from '@api/services/agent-orchestrator/tools/agent-media-generation-tool-handler.service';
@@ -259,6 +262,7 @@ import { Module } from '@nestjs/common';
     CreditsModule,
     OptimizersModule,
     DashboardLayoutsModule,
+    FoldersModule,
     ImagesCoreModule,
     IngredientsModule,
     UploadsModule,
@@ -267,6 +271,7 @@ import { Module } from '@nestjs/common';
     LlmDispatcherModule,
     MarketplaceIntegrationModule,
     McpApprovalsModule,
+    MetadataModule,
     MediaReadinessModule,
     MediaUrlsModule,
     NewslettersModule,
@@ -350,6 +355,7 @@ import { Module } from '@nestjs/common';
     AgentXActionsToolHandler,
     AgentThreadToolHandler,
     AgentMemoryGoalsToolHandler,
+    AgentLibraryToolHandler,
     AgentProactiveToolHandler,
     AgentPublishToolHandler,
     AgentQualityToolHandler,

@@ -164,21 +164,26 @@ describe('MCP catalog bindings', () => {
     expect(() =>
       validateMcpCatalogBindings(ALL_TOOLS, () => 'unknown'),
     ).toThrow('executor drift');
-    const changes = [
-      { requiredRole: 'admin' as const },
-      { creditCost: 1 },
-      { creditPricing: { mode: 'fixed' as const, amount: 1 } },
-      { mutationPolicy: 'approval-required' as const },
-      {
-        annotations: {
-          readOnlyHint: true,
-          destructiveHint: true,
-          idempotentHint: false,
-          openWorldHint: true,
-        },
-      },
-    ];
     for (const canonicalName of names) {
+      const changes = [
+        { requiredRole: 'admin' as const },
+        { creditCost: 1 },
+        { creditPricing: { mode: 'fixed' as const, amount: 1 } },
+        {
+          mutationPolicy:
+            getToolByName(canonicalName)?.mutationPolicy === 'approval-required'
+              ? ('direct' as const)
+              : ('approval-required' as const),
+        },
+        {
+          annotations: {
+            readOnlyHint: true,
+            destructiveHint: true,
+            idempotentHint: false,
+            openWorldHint: true,
+          },
+        },
+      ];
       const executed = getMcpCatalogOperations(canonicalName).map(
         (operation) => operation.executionName,
       );
