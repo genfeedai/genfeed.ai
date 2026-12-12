@@ -32,6 +32,8 @@ export class PlatformAccountTaskHandlers {
         this.lifecycleEmails.processLifecycleEmails(),
       [PLATFORM_SCHEDULED_TASKS.CREATOR_SUBSCRIPTION_RENEWAL]: () =>
         this.credits.renewCreatorSubscriptions(),
+      [PLATFORM_SCHEDULED_TASKS.ORGANIC_SEARCH_SYNC]: () =>
+        this.credentials.syncOrganicSearch(),
       [PLATFORM_SCHEDULED_TASKS.CREDENTIAL_TOKEN_REFRESH]: () =>
         this.credentials.refreshExpiringTokens(),
       [PLATFORM_SCHEDULED_TASKS.LIFETIME_DEAL_CREDIT_GRANT]: () =>

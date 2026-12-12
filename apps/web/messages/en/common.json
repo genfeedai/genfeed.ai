@@ -314,6 +314,13 @@
         "retry": "Try again",
         "title": "Choose accounts"
       },
+      "searchProperty": {
+        "title": "Choose a Search Console property",
+        "description": "Select the website this brand can read. Genfeed cannot change your Google settings.",
+        "connect": "Connect property",
+        "empty": "No accessible properties found.",
+        "error": "Could not load or connect this property."
+      },
       "selectAdsAccount": {
         "alreadyConnected": "Already connected",
         "back": "Go back",

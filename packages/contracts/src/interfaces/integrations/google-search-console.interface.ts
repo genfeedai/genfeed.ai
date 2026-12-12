@@ -44,3 +44,49 @@ export interface GoogleSearchConsoleSearchAnalyticsResult {
   rows: GoogleSearchConsoleSearchAnalyticsRow[];
   responseAggregationType?: string;
 }
+
+export type SearchMetrics = Pick<
+  GoogleSearchConsoleSearchAnalyticsRow,
+  'clicks' | 'impressions' | 'position' | 'ctr'
+>;
+export interface SearchOpportunity {
+  query: string;
+  page: string;
+  reason: 'decline' | 'ranking' | 'ctr' | 'overlap';
+  impressions: number;
+  clicks: number;
+  position: number;
+  previousClicks?: number;
+  competingPage?: string;
+  brief: string;
+}
+export interface SearchPageAudit {
+  page: string;
+  issues: string[];
+  title?: string;
+  canonical?: string;
+  indexing?: string;
+  internalLinks?: number;
+}
+export interface OrganicSearchReport {
+  siteUrl: string;
+  startDate: string;
+  endDate: string;
+  previousStartDate: string;
+  previousEndDate: string;
+  current: SearchMetrics;
+  previous: SearchMetrics;
+  daily: GoogleSearchConsoleSearchAnalyticsRow[];
+  pages: GoogleSearchConsoleSearchAnalyticsRow[];
+  queries: GoogleSearchConsoleSearchAnalyticsRow[];
+  countries: GoogleSearchConsoleSearchAnalyticsRow[];
+  devices: GoogleSearchConsoleSearchAnalyticsRow[];
+  opportunities: SearchOpportunity[];
+  audits: SearchPageAudit[];
+  sitemaps: { path: string; errors: number; warnings: number }[] | null;
+}
+export interface OrganicSearchResult {
+  properties: string[];
+  report?: OrganicSearchReport;
+  weeklyReview?: { endDate: string; opportunities: SearchOpportunity[] };
+}

@@ -11,6 +11,8 @@ import { isConnectFailure } from '@api/services/integrations/_shared/connect-fai
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
 import { GoogleBusinessService } from '@api/services/integrations/google-business/services/google-business.service';
+import { GoogleSearchConsoleService } from '@api/services/integrations/google-search-console/services/google-search-console.service';
+import { OrganicSearchService } from '@api/services/integrations/google-search-console/services/organic-search.service';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
 import { PinterestService } from '@api/services/integrations/pinterest/services/pinterest.service';
@@ -105,10 +107,13 @@ export class CronCredentialsService {
     private readonly youtubeService: YoutubeService,
     @InjectQueue(CREDENTIAL_REFRESH_QUEUE)
     private readonly refreshQueue: Queue<CredentialRefreshJobData>,
+    private readonly searchConsole: GoogleSearchConsoleService,
+    private readonly organicSearch: OrganicSearchService,
   ) {
     this.platformRefreshers = new Map<CredentialPlatform, TokenRefreshService>([
       [CredentialPlatform.FACEBOOK, this.facebookService],
       [CredentialPlatform.GOOGLE_ADS, this.googleAdsService],
+      [CredentialPlatform.GOOGLE_SEARCH_CONSOLE, this.searchConsole],
       [CredentialPlatform.GOOGLE_BUSINESS, this.googleBusinessService],
       [CredentialPlatform.INSTAGRAM, this.instagramService],
       [CredentialPlatform.LINKEDIN, this.linkedInService],
@@ -355,5 +360,39 @@ export class CronCredentialsService {
 
       return { credentialId: credential.id, error, success: false };
     }
+  }
+
+  async syncOrganicSearch() {
+    const result = await this.credentialsService.findAll(
+      {
+        where: {
+          platform: CredentialPlatform.GOOGLE_SEARCH_CONSOLE,
+          isDeleted: false,
+          isConnected: true,
+        },
+      },
+      { pagination: false },
+    );
+    let completed = 0,
+      failed = 0;
+    for (const credential of result.docs as CredentialDocument[]) {
+      const { userId, brandId, organizationId, externalId } = credential;
+      if (!userId || !brandId || !organizationId || !externalId) continue;
+      try {
+        await this.organicSearch.review({
+          organizationId,
+          brandId,
+          userId,
+          siteUrl: externalId,
+        });
+        completed++;
+      } catch {
+        failed++;
+        this.logger.warn('Search Console sync failed', {
+          credentialId: credential.id,
+        });
+      }
+    }
+    return { completed, failed };
   }
 }

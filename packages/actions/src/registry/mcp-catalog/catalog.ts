@@ -46,7 +46,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_insights',
     description:
-      'Read performance: overview analytics, content and video analytics, LinkedIn analytics, performance analysis, trending topics and what worked for the brand. Read-only.',
+      'Read performance: overview (metric organic_search for Google Search Console queries, pages, audits and article briefs), content and video analytics, LinkedIn analytics, performance analysis, trending topics and what worked for the brand. Read-only.',
     claudeActions: [
       'overview',
       'content',

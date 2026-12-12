@@ -1714,6 +1714,13 @@
         "retry": "Reintentar",
         "title": "Elegir cuentas"
       },
+      "searchProperty": {
+        "title": "Elige una propiedad de Search Console",
+        "description": "Selecciona el sitio que esta marca puede consultar. Genfeed no puede cambiar tu configuración de Google.",
+        "connect": "Conectar propiedad",
+        "empty": "No se encontraron propiedades accesibles.",
+        "error": "No se pudo cargar o conectar esta propiedad."
+      },
       "selectAdsAccount": {
         "alreadyConnected": "Ya conectada",
         "back": "Volver",

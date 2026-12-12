@@ -130,6 +130,42 @@ export class GoogleSearchConsoleService {
     }
   }
 
+  async sitemaps(token: string, site: string) {
+    try {
+      const { data } = await firstValueFrom(
+        this.httpService.get<{
+          sitemap?: { path: string; errors?: string; warnings?: string }[];
+        }>(`${this.BASE_URL}/sites/${encodeURIComponent(site)}/sitemaps`, {
+          headers: this.getHeaders(token),
+          timeout: 7000,
+        }),
+      );
+      return (data.sitemap ?? []).slice(0, 25).map((item) => ({
+        path: item.path,
+        errors: Number(item.errors ?? 0),
+        warnings: Number(item.warnings ?? 0),
+      }));
+    } catch {
+      return null;
+    }
+  }
+
+  async indexStatus(token: string, siteUrl: string, inspectionUrl: string) {
+    try {
+      const { data } = await firstValueFrom(
+        this.httpService.post<{
+          inspectionResult?: { indexStatusResult?: { coverageState?: string } };
+        }>(
+          'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect',
+          { inspectionUrl, siteUrl },
+          { headers: this.getHeaders(token), timeout: 7000 },
+        ),
+      );
+      return data.inspectionResult?.indexStatusResult?.coverageState;
+    } catch {
+      return undefined;
+    }
+  }
   async refreshToken(
     organizationId: string,
     brandId: string,

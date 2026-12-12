@@ -5,10 +5,15 @@ import {
   CreateCredentialVerifyDto,
 } from '@api/collections/credentials/dto/create-credential.dto';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
-import { claimOAuthVerifyCredential } from '@api/collections/credentials/utils/oauth-verify-claim.util';
+import {
+  claimOAuthVerifyCredential,
+  verifiedOAuthState,
+} from '@api/collections/credentials/utils/oauth-verify-claim.util';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import {
   serializeCollection,
@@ -16,7 +21,11 @@ import {
 } from '@api/helpers/utils/response/response.util';
 import { GoogleSearchConsoleService } from '@api/services/integrations/google-search-console/services/google-search-console.service';
 import { GoogleSearchConsoleOAuthService } from '@api/services/integrations/google-search-console/services/google-search-console-oauth.service';
-import { ApiKeyScope, CredentialPlatform } from '@genfeedai/contracts';
+import {
+  ApiKeyScope,
+  CredentialPlatform,
+  MemberRole,
+} from '@genfeedai/contracts';
 import type { GoogleSearchConsoleDimension } from '@genfeedai/contracts/interfaces';
 import {
   CredentialOAuthSerializer,
@@ -34,11 +43,15 @@ import {
   Get,
   HttpException,
   HttpStatus,
+  Param,
   Post,
   Query,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { SelectSearchPropertyDto } from '../dto/select-search-property.dto';
+import { OrganicSearchService } from '../services/organic-search.service';
 
 const DEFAULT_GSC_DIMENSIONS: GoogleSearchConsoleDimension[] = [
   'query',
@@ -48,6 +61,7 @@ const DEFAULT_GSC_DIMENSIONS: GoogleSearchConsoleDimension[] = [
 ];
 
 @AutoSwagger()
+@UseGuards(RolesGuard)
 @Controller('services/google-search-console')
 export class GoogleSearchConsoleController {
   private readonly constructorName = String(this.constructor.name);
@@ -58,10 +72,20 @@ export class GoogleSearchConsoleController {
     private readonly googleSearchConsoleOAuthService: GoogleSearchConsoleOAuthService,
     private readonly googleSearchConsoleService: GoogleSearchConsoleService,
     private readonly loggerService: LoggerService,
+    private readonly organic: OrganicSearchService,
   ) {}
 
+  @Get('connect-readiness')
+  getConnectReadiness() {
+    return {
+      status: this.googleSearchConsoleOAuthService.isConfigured()
+        ? 'available'
+        : 'unavailable',
+    };
+  }
   @Post('connect')
   @RequiredScopes(ApiKeyScope.ADMIN)
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   async connect(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -75,7 +99,10 @@ export class GoogleSearchConsoleController {
       organizationId: user.organizationId,
     });
 
-    if (!brand) {
+    if (
+      !brand ||
+      (user.allowedBrandIds && !user.allowedBrandIds.includes(brand.id))
+    ) {
       throw new HttpException(
         {
           detail: 'You do not have access to this brand',
@@ -100,6 +127,7 @@ export class GoogleSearchConsoleController {
 
   @Post('verify')
   @RequiredScopes(ApiKeyScope.ADMIN)
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   async verify(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -146,37 +174,122 @@ export class GoogleSearchConsoleController {
       await this.googleSearchConsoleOAuthService.exchangeAuthCodeForAccessToken(
         body.code,
       );
-    const sites = await this.googleSearchConsoleService.listSites(
-      tokens.accessToken,
-    );
-    const primarySite = sites[0];
-
-    if (!primarySite) {
+    const sites = await this.readableSites(tokens.accessToken);
+    if (!sites.length)
       throw new BadRequestException(
-        'No verified Google Search Console properties found for this account. Verify a property in Google Search Console, then reconnect.',
+        'No readable Google Search Console properties found.',
       );
-    }
+    const connection = {
+      accessToken: tokens.accessToken,
+      accessTokenExpiry: tokens.expiresIn
+        ? new Date(Date.now() + tokens.expiresIn * 1000)
+        : undefined,
+      refreshToken: tokens.refreshToken,
+    };
+    const only = sites.length === 1 ? sites[0] : undefined;
+    const updated = only
+      ? await this.credentialsService.connectAccount(
+          credential.id,
+          credential.organizationId,
+          { handle: only.siteUrl, id: only.siteUrl, name: only.siteUrl },
+          connection,
+        )
+      : await this.credentialsService.patch(credential.id, {
+          ...connection,
+          isConnected: false,
+          isDeleted: false,
+          oauthState: verifiedOAuthState(body.state),
+        });
+    return serializeSingle(request, CredentialSerializer, updated);
+  }
 
-    const updatedCredential = await this.credentialsService.connectAccount(
-      credential.id,
-      credential.organizationId,
-      {
-        handle: primarySite.siteUrl || 'Google Search Console',
-        // The verified property URL is this connection's account identity — a
-        // brand may hold several properties, each its own credential.
-        id: primarySite.siteUrl,
-        name: primarySite.permissionLevel || 'Google Search Console property',
-      },
-      {
-        accessToken: tokens.accessToken,
-        accessTokenExpiry: tokens.expiresIn
-          ? new Date(Date.now() + tokens.expiresIn * 1000)
-          : undefined,
-        refreshToken: tokens.refreshToken,
-      },
+  private async readableSites(token: string) {
+    const sites = await this.googleSearchConsoleService.listSites(token);
+    return sites.filter(
+      (site) =>
+        site.siteUrl &&
+        ['siteOwner', 'siteFullUser', 'siteRestrictedUser'].includes(
+          site.permissionLevel,
+        ),
     );
+  }
 
-    return serializeSingle(request, CredentialSerializer, updatedCredential);
+  private async pendingSites(user: User, id: string) {
+    const credential = await this.credentialsService.findOne({
+      id,
+      organizationId: user.organizationId,
+      userId: user.userId ?? user.id,
+      platform: CredentialPlatform.GOOGLE_SEARCH_CONSOLE,
+      isConnected: false,
+    });
+    if (
+      !credential?.accessToken ||
+      credential.externalId ||
+      credential.isConnected ||
+      credential.isDeleted ||
+      !credential.brandId ||
+      (user.allowedBrandIds &&
+        !user.allowedBrandIds.includes(credential.brandId))
+    )
+      throw new BadRequestException('No pending Search Console connection.');
+    return this.readableSites(EncryptionUtil.decrypt(credential.accessToken));
+  }
+
+  @TenantReadPolicy('owner')
+  @Get(':credentialId/accounts')
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
+  async listProperties(
+    @CurrentUser() user: User,
+    @Param('credentialId') id: string,
+  ) {
+    return { properties: await this.pendingSites(user, id) };
+  }
+
+  @Post(':credentialId/select-account')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
+  async selectProperty(
+    @Req() request: Request,
+    @CurrentUser() user: User,
+    @Param('credentialId') id: string,
+    @Body() body: SelectSearchPropertyDto,
+  ) {
+    const site = (await this.pendingSites(user, id)).find(
+      (item) => item.siteUrl === body.siteUrl,
+    );
+    if (!site)
+      throw new BadRequestException(
+        'Select a property available to this Google account.',
+      );
+    const connected = await this.credentialsService.connectAccount(
+      id,
+      user.organizationId,
+      { handle: site.siteUrl, id: site.siteUrl, name: site.siteUrl },
+      {},
+    );
+    return serializeSingle(request, CredentialSerializer, connected);
+  }
+
+  @TenantReadPolicy('owner')
+  @Get('report')
+  async report(
+    @CurrentUser() user: User,
+    @Query('brandId') brandId: string,
+    @Query('siteUrl') siteUrl?: string,
+    @Query('days') days?: string,
+  ) {
+    if (
+      !brandId ||
+      (user.allowedBrandIds && !user.allowedBrandIds.includes(brandId))
+    )
+      throw new BadRequestException('Choose an accessible brand.');
+    return this.organic.read({
+      organizationId: user.organizationId,
+      userId: user.userId ?? user.id,
+      brandId,
+      siteUrl,
+      days: days ? Number(days) : 28,
+    });
   }
 
   @TenantReadPolicy('owner')
@@ -187,7 +300,7 @@ export class GoogleSearchConsoleController {
     @Query('brandId') brandId?: string,
     @Query('credentialId') credentialId?: string,
   ) {
-    const accessToken = await this.getAccessTokenFromCredential(
+    const { accessToken, externalId } = await this.getAccessTokenFromCredential(
       user,
       brandId,
       credentialId,
@@ -195,7 +308,7 @@ export class GoogleSearchConsoleController {
     const sites = await this.googleSearchConsoleService.listSites(accessToken);
 
     return serializeCollection(request, GoogleSearchConsoleSiteSerializer, {
-      docs: sites,
+      docs: sites.filter((site) => site.siteUrl === externalId),
     });
   }
 
@@ -223,10 +336,11 @@ export class GoogleSearchConsoleController {
       );
     }
 
-    const accessToken = await this.getAccessTokenFromCredential(
+    const { accessToken } = await this.getAccessTokenFromCredential(
       user,
       brandId,
       credentialId,
+      siteUrl,
     );
     const result = await this.googleSearchConsoleService.getSearchAnalytics(
       accessToken,
@@ -273,20 +387,31 @@ export class GoogleSearchConsoleController {
     user: User,
     brandId?: string,
     credentialId?: string,
-  ): Promise<string> {
+    siteUrl?: string,
+  ) {
+    if (
+      !brandId ||
+      (user.allowedBrandIds && !user.allowedBrandIds.includes(brandId))
+    )
+      throw new BadRequestException('Choose an accessible brand.');
     const credential = await this.credentialsService.findOneSelect(
       {
-        ...(brandId ? { brandId: brandId } : {}),
+        brandId,
+        ...(siteUrl ? { externalId: siteUrl } : {}),
         ...(credentialId ? { id: credentialId } : {}),
         isConnected: true,
         organizationId: user.organizationId,
         platform: CredentialPlatform.GOOGLE_SEARCH_CONSOLE,
         userId: user.userId ?? user.id,
       },
-      { accessToken: true },
+      { accessToken: true, externalId: true },
     );
 
-    if (!credential?.accessToken) {
+    if (
+      !credential?.accessToken ||
+      !credential.externalId ||
+      (siteUrl && siteUrl !== credential.externalId)
+    ) {
       throw new HttpException(
         {
           detail:
@@ -297,6 +422,9 @@ export class GoogleSearchConsoleController {
       );
     }
 
-    return EncryptionUtil.decrypt(credential.accessToken);
+    return {
+      accessToken: EncryptionUtil.decrypt(credential.accessToken),
+      externalId: credential.externalId,
+    };
   }
 }

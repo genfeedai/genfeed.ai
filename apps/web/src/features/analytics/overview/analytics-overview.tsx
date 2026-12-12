@@ -22,6 +22,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import AnalyticsTopAccounts from '@/features/analytics/accounts/analytics-top-accounts';
+import OrganicSearchPanel from '@/features/analytics/organic-search/OrganicSearchPanel';
 import AnalyticsOverviewAlerts from './analytics-overview-alerts';
 import AnalyticsOverviewHero from './analytics-overview-hero';
 import AnalyticsOverviewLeaderboards from './analytics-overview-leaderboards';
@@ -100,22 +101,27 @@ export default function AnalyticsOverview({
   const isEmptyOverview =
     scope !== PageScope.SUPERADMIN && dashboardState === 'empty';
 
+  const search = scope === PageScope.BRAND ? <OrganicSearchPanel /> : null;
   if (isEmptyOverview && !isLoading) {
     return (
-      <EmptyState
-        surface="card"
-        icon={ChartColumn}
-        title={translate('emptyTitle')}
-        action={{
-          label: translate('connectAccounts'),
-          onClick: () => router.push(connectAccountsHref),
-        }}
-      />
+      <>
+        {search}
+        <EmptyState
+          surface="card"
+          icon={ChartColumn}
+          title={translate('emptyTitle')}
+          action={{
+            label: translate('connectAccounts'),
+            onClick: () => router.push(connectAccountsHref),
+          }}
+        />
+      </>
     );
   }
 
   return (
     <>
+      {search}
       <AnalyticsAgentDashboard
         agentBlocks={agentBlocks}
         currentUser={currentUser}

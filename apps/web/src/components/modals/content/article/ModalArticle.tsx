@@ -46,6 +46,7 @@ const WHITESPACE_RUNS_PATTERN = /\s+/g;
 const ARTICLE_COUNT_VALUES = [1, 2, 3, 4];
 
 export default function ModalArticle({
+  initialPrompt,
   onConfirm,
   onCreated,
 }: ModalArticleProps) {
@@ -58,14 +59,14 @@ export default function ModalArticle({
   const notificationsService = NotificationsService.getInstance();
   const formRef = useFocusFirstInput<HTMLFormElement>();
 
-  const [useAI, setUseAI] = useState(false);
+  const [useAI, setUseAI] = useState(Boolean(initialPrompt));
 
   const form = useForm<ArticleModalSchema>({
     defaultValues: {
       content: '',
       count: '1',
       label: '',
-      prompt: '',
+      prompt: initialPrompt ?? '',
     },
     mode: 'onChange',
     resolver: standardSchemaResolver(articleModalSchema),
@@ -148,7 +149,7 @@ export default function ModalArticle({
         // AI generation mode
         const generatedArticles = await service.generateArticles({
           category: ArticleCategory.POST,
-          count: parseInt(formData.count!, 10),
+          count: parseInt(formData.count ?? '', 10),
           prompt: formData.prompt?.trim() ?? '',
         });
 
@@ -170,8 +171,8 @@ export default function ModalArticle({
       } else {
         // Manual creation mode
         const result: Article = await service.post({
-          content: formData.content!,
-          label: formData.label!,
+          content: formData.content ?? '',
+          label: formData.label ?? '',
           slug: formData.label
             ?.toLowerCase()
             .replace(WHITESPACE_RUNS_PATTERN, '-'), // Simple slug generation

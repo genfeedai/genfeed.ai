@@ -135,6 +135,8 @@ describe('CronCredentialsService token refresh', () => {
             return jobs;
           },
         },
+        refresher('google-search-console'),
+        { review: vi.fn() },
       ] as unknown as Ctor),
     );
   });
@@ -176,6 +178,22 @@ describe('CronCredentialsService token refresh', () => {
     ]);
   });
 
+  it('refreshes only the expiring Search Console credential', async () => {
+    credentials = [
+      credential('search', { platform: 'GOOGLE_SEARCH_CONSOLE' }),
+      credential('later', {
+        platform: 'GOOGLE_SEARCH_CONSOLE',
+        accessTokenExpiry: inDays(1),
+      }),
+    ];
+    await sweepAndDrain();
+    expect(refreshed).toEqual([
+      {
+        args: ['org-1', 'brand-1', 'search'],
+        refresher: 'google-search-console',
+      },
+    ]);
+  });
   it('queues one job per expiring credential, once an hour', async () => {
     credentials = [credential('cred-a'), credential('cred-b')];
 

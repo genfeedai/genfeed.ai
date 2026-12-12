@@ -1714,6 +1714,13 @@
         "retry": "Réessayer",
         "title": "Choisir des comptes"
       },
+      "searchProperty": {
+        "title": "Choisir une propriété Search Console",
+        "description": "Sélectionnez le site accessible en lecture pour cette marque. Genfeed ne peut pas modifier vos paramètres Google.",
+        "connect": "Connecter la propriété",
+        "empty": "Aucune propriété accessible.",
+        "error": "Impossible de charger ou de connecter cette propriété."
+      },
       "selectAdsAccount": {
         "alreadyConnected": "Déjà connecté",
         "back": "Retour",

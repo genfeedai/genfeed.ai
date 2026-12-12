@@ -22,9 +22,36 @@ live campaigns.
 
 ### Google Search Console
 
-Search Console uses the shared Google OAuth client plus
-`GOOGLE_SEARCH_CONSOLE_REDIRECT_URI`. The current OAuth scope is read-only and
-is used for search property and performance data.
+Select a brand, then open **Connectors → Socials → Connect account → Analytics → Google Search Console**.
+An owner or administrator signs in with a Google account that can read the website.
+If several properties are available, choose the exact domain or URL prefix. A domain
+property such as `sc-domain:example.com` includes subdomains. A URL prefix covers
+only that part of the site. One readable property connects immediately.
+
+- **Analytics → Overview → Organic search** compares 7, 28 or 90 days against
+  the preceding period. The last three days are left out to allow for reporting
+  delays. Totals come from daily data. Tables show leading results, so their
+  rows may not add up to the property total.
+- **Articles → Search opportunities** opens a suggested brief in the article
+  composer. Review the query, landing page and proposed angle before generating.
+  Existing publications stay unchanged.
+- In the Genfeed agent, ask for a review of the brand's organic search performance.
+  MCP clients can call `get_insights` with `action: "overview"` and
+  `input: { "metric": "organic_search", "brandId": "...", "period": "90d" }`.
+  Pass `siteUrl` when the brand holds multiple connections. Reads are scoped to
+  the connecting user, organization and brand.
+
+The daily job at 09:25 UTC refreshes a rolling 28-day report and saves a weekly
+review in the cache. Disconnecting stops future reads. The technical check lists
+up to 25 submitted sitemaps and examines up to three priority landing pages for
+indexing and basic HTML issues. Search terms and pages are sampled from Google.
+A missing row does not establish zero traffic.
+
+For self-hosting, enable the Search Console API in the shared Google OAuth
+project and register the web app callback `/oauth/google-search-console`.
+Set `GOOGLE_SEARCH_CONSOLE_REDIRECT_URI` to that exact absolute URL.
+The tile appears when the callback and shared Google OAuth credentials are
+configured. The requested scope is `webmasters.readonly`.
 
 ### Meta Ads
 
