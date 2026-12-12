@@ -160,10 +160,9 @@ jobs:
       PORT: "3000"
       DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/test
       REDIS_URL: redis://localhost:6379
-      # OpenRouter routes every generator, and every judge without a direct key.
+      # openai/* and anthropic/* models bill the direct key when it is set.
+      # Every other model, and those two without a key, goes through OpenRouter.
       OPENROUTER_API_KEY: ${{ secrets.CONTENT_EVAL_OPENROUTER_API_KEY }}
-      # Optional. When set, openai/* and anthropic/* judges call the provider
-      # directly (plan API credits); when empty they route via OpenRouter.
       OPENAI_API_KEY: ${{ secrets.CONTENT_EVAL_OPENAI_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.CONTENT_EVAL_ANTHROPIC_API_KEY }}
       CONTENT_EVAL_GENFEED_API_KEY: ${{ secrets.CONTENT_EVAL_GENFEED_API_KEY }}

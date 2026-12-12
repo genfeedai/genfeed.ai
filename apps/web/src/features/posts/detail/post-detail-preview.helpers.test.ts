@@ -220,6 +220,7 @@ describe('buildPostTargetPreview', () => {
     );
 
     expect(preview?.target.executionState).toBe(TargetExecutionState.DRAFT);
+    expect(preview?.target.isInboxDelivery).toBe(true);
   });
 
   it('still shows a TikTok post with a public URL as published', () => {

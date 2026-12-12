@@ -381,6 +381,19 @@ async function mockTasksArea(page: Page) {
   await routeTaskApi(page, '/tasks/task-101', async (route) => {
     const request = route.request();
 
+    if (request.method() === 'GET') {
+      await route.fulfill({
+        body: JSON.stringify(
+          buildTaskDocument(
+            tasks.find((task) => task.id === 'task-101') ?? TASK_ONE,
+          ),
+        ),
+        contentType: 'application/json',
+        status: 200,
+      });
+      return;
+    }
+
     if (request.method() === 'PATCH') {
       const payload =
         (request.postDataJSON() as Record<string, string> | null) ?? {};
@@ -407,9 +420,9 @@ async function mockTasksArea(page: Page) {
 }
 
 /**
- * The task list is a table: the task title is a link to the detail page and
- * clicking the rest of the row opens the right sidebar (`?taskId=`). Rows do
- * not expose a button, so locate them by their row role.
+ * The task list is a table: the task title is a link and clicking the rest of
+ * the row opens the same task modal (`?taskId=`). Rows do not expose a button,
+ * so locate them by their row role.
  */
 function taskRow(page: Page, title: string) {
   return page.getByRole('row', { name: new RegExp(title) });
@@ -421,9 +434,9 @@ function taskTitleLink(page: Page, title: string) {
 
 /**
  * Click the row's cell padding, not the title link or a status/priority
- * select, so the click is handled by the row itself and opens the sidebar.
+ * select, so the click is handled by the row itself and opens the modal.
  */
-async function openTaskInspector(page: Page, title: string): Promise<void> {
+async function openTaskModal(page: Page, title: string): Promise<void> {
   await taskRow(page, title)
     .locator('td')
     .first()
@@ -439,16 +452,9 @@ test.describe('Tasks', () => {
     await mockTasksArea(authenticatedPage);
   });
 
-  test('loads the tasks list, filters it, and opens the task overlay', async ({
+  test('loads the tasks list, filters it, and opens the task modal', async ({
     authenticatedPage,
   }) => {
-    // Org-scoped: the workspace shell resolves which surface (and therefore
-    // which inspector adapter) is active from the client-side pathname
-    // itself (`resolveWorkspaceShellRoute` in workspace-shell-registry.ts),
-    // which only recognizes the `/:orgSlug/~/workspace/tasks` shape. The bare
-    // path still server-renders the same page, but the client never treats
-    // the tasks surface as "effective," so selecting a row never opens the
-    // inspector rail.
     const tasksUrl = orgPath(APP_ROUTES.WORKSPACE.TASKS);
     await authenticatedPage.goto(tasksUrl, { waitUntil: 'domcontentloaded' });
     await assertNoErrorBoundaryFallback(authenticatedPage, tasksUrl);
@@ -456,12 +462,11 @@ test.describe('Tasks', () => {
     await expect(
       authenticatedPage.getByRole('heading', { name: 'Tasks' }),
     ).toBeVisible();
-    // Rows render the task's title as a link to the detail page, not its
-    // identifier — the identifier only shows in that link's href, on the
-    // standalone detail page and in the inspector's "Open full page" link.
+    // Rows render the task's title as the only link: it opens the task over
+    // the list (`?taskId=`), and the description is never a link.
     await expect(
       taskTitleLink(authenticatedPage, 'Regression in task orchestration'),
-    ).toHaveAttribute('href', `${orgPath(APP_ROUTES.WORKSPACE.TASKS)}/GEN-101`);
+    ).toHaveAttribute('href', /[?&]taskId=task-101(&|$)/);
     await expect(
       taskTitleLink(authenticatedPage, 'Analytics export is failing'),
     ).toBeVisible();
@@ -483,26 +488,36 @@ test.describe('Tasks', () => {
     ).toHaveCount(0);
 
     await chooseStatus(/^All Statuses/);
-    // Clicking the row (not the title link, which opens the detail page)
-    // selects the task.
-    await openTaskInspector(
-      authenticatedPage,
-      'Regression in task orchestration',
-    );
+    await openTaskModal(authenticatedPage, 'Regression in task orchestration');
 
     await expect(authenticatedPage).toHaveURL(/[?&]taskId=task-101(&|$)/);
 
-    // Selecting a row projects the task into the workspace inspector rail
-    // (same pattern as the library's asset inspector) — not a modal dialog.
-    const inspector = authenticatedPage.getByTestId('workspace-task-inspector');
-    await expect(inspector).toBeVisible();
+    // The task opens as the app's large modal over the list, with its own URL.
+    const modal = authenticatedPage.getByRole('dialog');
+    await expect(modal).toBeVisible();
     await expect(
-      inspector.getByText('Regression in task orchestration'),
+      modal.getByRole('heading', {
+        level: 2,
+        name: 'Regression in task orchestration',
+      }),
+    ).toHaveCount(1);
+    await expect(
+      modal.getByText('Add stale-state badge to timeline cards'),
     ).toBeVisible();
-    await expect(inspector.getByText(/comments \(4\)/i)).toBeVisible();
     await expect(
-      inspector.getByRole('link', { name: 'Open full page' }),
+      modal.getByRole('link', { name: 'Open as page' }),
     ).toHaveAttribute('href', `${orgPath(APP_ROUTES.WORKSPACE.TASKS)}/GEN-101`);
+
+    // Closing drops the task from the URL and leaves the list as it was.
+    await authenticatedPage.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    await expect(authenticatedPage).not.toHaveURL(/[?&]taskId=/);
+
+    // A reload on the task's URL brings the modal back.
+    await authenticatedPage.goto(`${tasksUrl}?taskId=task-101`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await expect(authenticatedPage.getByRole('dialog')).toBeVisible();
   });
 
   test('creates a new task from the list view', async ({
@@ -552,34 +567,27 @@ test.describe('Tasks', () => {
     await assertNoErrorBoundaryFallback(authenticatedPage, taskRoute);
 
     expect(new URL(authenticatedPage.url()).pathname).toBe(taskRoute);
-    // The task title is the page's single level-one heading (Container
-    // chrome, screen-reader-only while the shell breadcrumb carries visible
-    // page identity) and the visible level-two heading of the task header.
-    await expect(
-      authenticatedPage.getByRole('heading', {
-        level: 1,
-        name: 'Regression in task orchestration',
-      }),
-    ).toHaveCount(1);
+    // The title shows once, as the visible heading of the task; the
+    // Container's screen-reader-only heading carries it for the page.
     await expect(
       authenticatedPage.getByRole('heading', {
         level: 2,
         name: 'Regression in task orchestration',
       }),
-    ).toBeVisible();
+    ).toHaveCount(1);
     await expect(
       authenticatedPage.getByText('Add stale-state badge to timeline cards'),
     ).toBeVisible();
-    await expect(
-      authenticatedPage.getByRole('button', { name: 'In Progress' }),
-    ).toBeVisible();
 
-    await authenticatedPage
-      .getByRole('button', { name: 'In Progress' })
-      .click();
-    await expect(
-      authenticatedPage.getByRole('button', { name: 'In Review' }),
-    ).toBeVisible();
+    // Status is a property of the task, edited in place from its rail.
+    const status = authenticatedPage
+      .getByTestId('task-detail-rail')
+      .getByRole('combobox')
+      .first();
+    await expect(status).toHaveText(/In Progress/);
+    await status.click();
+    await authenticatedPage.getByRole('option', { name: 'In Review' }).click();
+    await expect(status).toHaveText(/In Review/);
 
     // The comment bar is the shared composer: type, pick a teammate after
     // an `@`, and post with the Comment button.
@@ -622,17 +630,11 @@ test.describe('Tasks', () => {
     await expect(composer).toBeEmpty();
   });
 
-  test('following "Back to issues" from the detail page still activates the inspector', async ({
+  test('following "Back to tasks" from the detail page returns to the list and opens the modal', async ({
     authenticatedPage,
   }) => {
-    // Root-cause regression coverage for #5397: `issue-detail.tsx`'s back
-    // link used to build a bare `APP_ROUTES.WORKSPACE.TASKS` href. The
-    // workspace-shell registry only recognizes the scoped
-    // `/:orgSlug/~/workspace/tasks` pathname (`resolveWorkspaceShellRoute`),
-    // so following that link left a real user on a pathname where selecting
-    // a row would never open the inspector rail. The fix scopes the link via
-    // `useOrgUrl()`'s `href()` — this proves the round trip through the
-    // product's own link, not just a direct navigation to the scoped route.
+    // The back link is scoped by `useOrgUrl()`'s `href()`, so it returns to the
+    // org-scoped list rather than a bare path.
     const detailRoute = orgPath(`${APP_ROUTES.WORKSPACE.TASKS}/GEN-101`);
     await authenticatedPage.goto(detailRoute, {
       waitUntil: 'domcontentloaded',
@@ -640,23 +642,19 @@ test.describe('Tasks', () => {
     await assertNoErrorBoundaryFallback(authenticatedPage, detailRoute);
 
     await authenticatedPage
-      .getByRole('link', { name: 'Back to issues' })
+      .getByRole('link', { name: 'Back to tasks' })
       .click();
 
     const tasksUrl = orgPath(APP_ROUTES.WORKSPACE.TASKS);
     await expect(authenticatedPage).toHaveURL(new RegExp(`${tasksUrl}$`));
     await assertNoErrorBoundaryFallback(authenticatedPage, tasksUrl);
 
-    await openTaskInspector(
-      authenticatedPage,
-      'Regression in task orchestration',
-    );
+    await openTaskModal(authenticatedPage, 'Regression in task orchestration');
     await expect(authenticatedPage).toHaveURL(/[?&]taskId=task-101(&|$)/);
-
-    const inspector = authenticatedPage.getByTestId('workspace-task-inspector');
-    await expect(inspector).toBeVisible();
     await expect(
-      inspector.getByText('Regression in task orchestration'),
+      authenticatedPage
+        .getByRole('dialog')
+        .getByRole('heading', { name: 'Regression in task orchestration' }),
     ).toBeVisible();
   });
 });

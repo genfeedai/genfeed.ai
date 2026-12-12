@@ -75,19 +75,6 @@ function buildPreviewSettings(post: IPost): Record<string, unknown> {
 }
 
 /**
- * A TikTok Inbox receipt finishes the target without a public post, so the
- * preview shows it as the draft it is in TikTok, never as Published.
- */
-function resolvePreviewExecutionState(post: IPost): TargetExecutionState {
-  if (isTikTokInboxDelivered(post)) {
-    return TargetExecutionState.DRAFT;
-  }
-  return isPostPublished(post)
-    ? TargetExecutionState.PUBLISHED
-    : (post.targetExecutionState ?? TargetExecutionState.DRAFT);
-}
-
-/**
  * Live preview contract for the post-editor sidebar: the same post being
  * edited, rendered through the shared per-platform preview renderers.
  * Returns `null` when the post has no resolved platform — the editor has
@@ -106,6 +93,7 @@ export function buildPostTargetPreview(
     return null;
   }
 
+  const isInboxDelivery = post.isInboxDelivery ?? isTikTokInboxDelivered(post);
   const caption = stripHtmlToPlainText(descriptionDraft || post.description);
 
   return {
@@ -138,7 +126,12 @@ export function buildPostTargetPreview(
       attachments: [],
       createdAt: post.createdAt,
       credentialId: post.credentialId ?? '',
-      executionState: resolvePreviewExecutionState(post),
+      executionState: isInboxDelivery
+        ? TargetExecutionState.DRAFT
+        : isPostPublished(post)
+          ? TargetExecutionState.PUBLISHED
+          : (post.targetExecutionState ?? TargetExecutionState.DRAFT),
+      isInboxDelivery,
       id: `${post.id}-target`,
       isDeleted: post.isDeleted,
       order: 0,

@@ -2,7 +2,6 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { ButtonSize, ButtonVariant, ViewType } from '@genfeedai/contracts';
 import {
-  APP_ROUTES,
   EMPTY_PAGE_TOTALS,
   ITEMS_PER_PAGE,
 } from '@genfeedai/contracts/constants';
@@ -15,7 +14,6 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import { updateCachedQueries } from '@hooks/auth/update-cached-queries/update-cached-queries';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { usePagedAuthedQuery } from '@hooks/auth/use-paged-authed-query/use-paged-authed-query';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { type Task, TasksService } from '@services/management/tasks.service';
@@ -54,6 +52,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { useAdminSearchParam } from '@/components/content/admin-filters/useAdminSearchParam';
+import TaskDetailModal from '@/features/tasks/components/task-detail/task-detail-modal';
 import type {
   IssuesListAction,
   IssuesListState,
@@ -74,7 +73,6 @@ import {
   useTaskPriorityLabels,
   useTaskStatusLabels,
 } from './task-pills';
-import { useTaskSelection } from './task-selection-context';
 
 /** Columns the tasks endpoint can order by. */
 const TASK_SORT_KEYS = ['title', 'status'];
@@ -189,7 +187,6 @@ export default function IssuesList() {
   const { brandId: selectedBrandId, organizationId } = useBrand();
   const brandId = selectedBrandId || null;
   const queryClient = useQueryClient();
-  const { href } = useOrgUrl();
   const notificationsService = useMemo(
     () => NotificationsService.getInstance(),
     [],
@@ -214,10 +211,6 @@ export default function IssuesList() {
     statusParam && STATUS_ORDER.includes(statusParam as TaskStatus)
       ? (statusParam as TaskStatus)
       : '';
-  const selection = useTaskSelection();
-  const selectTask = selection?.selectTask;
-  const commitTask = selection?.commitTask;
-  const selectionRevision = selection?.revision ?? 0;
   const [state, dispatch] = useReducer(
     issuesListReducer,
     initialIssuesListState,
@@ -325,54 +318,23 @@ export default function IssuesList() {
   );
 
   const handleSelectIssue = useCallback(
-    (issue: Task) => {
-      selectTask?.(issue, 'user');
-      setTaskUrl(issue.id);
-    },
-    [selectTask, setTaskUrl],
+    (issue: Task) => setTaskUrl(issue.id),
+    [setTaskUrl],
   );
 
-  // `?taskId=` is the source of truth for the inspector: resolve it from the
-  // loaded list first, and only fetch when the task is outside the current page.
-  // use-effect-audit: ignore abortable request
-  useEffect(() => {
-    if (!taskId) {
-      selectTask?.(null);
-      return;
-    }
-    const abortController = new AbortController();
-    const issue = issues.find((item) => item.id === taskId);
-    if (issue) {
-      selectTask?.(issue);
-    } else if (!isLoading) {
-      void getTasksService()
-        .then((service) => service.findOne(taskId))
-        .then((task) => {
-          if (!abortController.signal.aborted) selectTask?.(task);
-        })
-        .catch(() => {
-          if (!abortController.signal.aborted)
-            notificationsService.error(translate('openTaskError'));
-        });
-    }
-    return () => {
-      abortController.abort();
-    };
-  }, [
-    taskId,
-    issues,
-    isLoading,
-    getTasksService,
-    notificationsService,
-    selectTask,
-    translate,
-  ]);
+  const taskHref = (id: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('taskId', id);
+    return `${pathname}?${params}`;
+  };
 
-  // The inspector saves through the shared selection; refetch so rows match.
-  // use-effect-audit: ignore refetches after the shared inspector store reports a save
-  useEffect(() => {
-    if (selectionRevision > 0) void reloadIssues();
-  }, [selectionRevision, reloadIssues]);
+  const taskIndex = taskId
+    ? issues.findIndex((item) => item.id === taskId)
+    : -1;
+  const neighbourIds = {
+    next: taskIndex >= 0 ? (issues[taskIndex + 1]?.id ?? null) : null,
+    previous: taskIndex > 0 ? (issues[taskIndex - 1]?.id ?? null) : null,
+  };
 
   const updateIssue = async (
     issue: Task,
@@ -406,8 +368,7 @@ export default function IssuesList() {
         },
         () => updated,
       );
-      if (selection?.selectedTask?.id === issue.id) commitTask?.(updated);
-      else await reloadIssues();
+      await reloadIssues();
     } catch {
       notificationsService.error(translate('updateTaskError'));
     } finally {
@@ -561,19 +522,19 @@ export default function IssuesList() {
               header: translate('taskColumn'),
               sortable: true,
               render: (issue) => (
-                <Link
-                  className="block w-full text-left text-sm font-medium hover:underline"
-                  href={href(
-                    `${APP_ROUTES.WORKSPACE.TASKS}/${issue.identifier}`,
-                  )}
-                >
-                  <span className="block">{issue.title}</span>
+                <div className="w-full text-left">
+                  <Link
+                    className="block text-sm font-medium hover:underline"
+                    href={taskHref(issue.id)}
+                  >
+                    {issue.title}
+                  </Link>
                   {issue.description ? (
                     <span className="mt-1 block line-clamp-2 text-xs font-normal text-muted-foreground">
                       {issue.description}
                     </span>
                   ) : null}
-                </Link>
+                </div>
               ),
             },
             {
@@ -624,6 +585,15 @@ export default function IssuesList() {
       )}
       {!isLoading && hasItems ? (
         <AutoPagination showTotal totalLabel="tasks" totals={pageTotals} />
+      ) : null}
+      {taskId ? (
+        <TaskDetailModal
+          key={taskId}
+          neighbourIds={neighbourIds}
+          onClose={() => setTaskUrl(null)}
+          onOpenTask={setTaskUrl}
+          taskId={taskId}
+        />
       ) : null}
       <Dialog
         open={showCreateDialog}

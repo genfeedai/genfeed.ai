@@ -219,6 +219,12 @@ secret `CONTENT_EVAL_OPENROUTER_API_KEY`, and for media cells variables
 `CONTENT_EVAL_GENFEED_API_URL`, `CONTENT_EVAL_KELDER_BRAND_ID` and secret
 `CONTENT_EVAL_GENFEED_API_KEY`.
 
+Optional secrets `CONTENT_EVAL_OPENAI_API_KEY` and
+`CONTENT_EVAL_ANTHROPIC_API_KEY` send `openai/*` and `anthropic/*` calls
+straight to that provider and bill that key. Without them those calls go through
+OpenRouter. The credit cap applies either way; a direct call is priced from the
+model catalogue because the provider reports no cost.
+
 ## Adding a generation type
 
 1. Add a row to `GENERATION_TYPES` with the enum members it covers, the file

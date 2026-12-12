@@ -32,8 +32,7 @@ describe('ReviewInboxDecisionService', () => {
   const workflowExecutor = { submitReviewGateApproval: vi.fn() };
   const mcpApprovals = { findOwned: vi.fn(), resolve: vi.fn() };
   const scheduledBatches = {
-    assertCanApprove: vi.fn(),
-    recordReview: vi.fn(),
+    approve: vi.fn(),
     schedule: vi.fn(),
   };
   const moduleAccess = { assertAccess: vi.fn() };
@@ -268,10 +267,9 @@ describe('ReviewInboxDecisionService', () => {
     };
 
     beforeEach(() => {
-      scheduledBatches.assertCanApprove.mockReset();
-      scheduledBatches.recordReview.mockReset();
+      scheduledBatches.approve.mockReset();
       mcpApprovals.findOwned.mockResolvedValue(batchApproval);
-      mcpApprovals.resolve.mockResolvedValue({
+      scheduledBatches.approve.mockResolvedValue({
         ...batchApproval,
         resolvedAt: new Date('2026-10-03T00:00:00.000Z'),
       });
@@ -284,6 +282,7 @@ describe('ReviewInboxDecisionService', () => {
           itemId: 'mcp_approval:apr-1',
         }),
       ).rejects.toThrow(BadRequestException);
+      expect(scheduledBatches.approve).not.toHaveBeenCalled();
       expect(mcpApprovals.resolve).not.toHaveBeenCalled();
     });
 
@@ -295,11 +294,12 @@ describe('ReviewInboxDecisionService', () => {
           itemId: 'mcp_approval:apr-1',
         }),
       ).rejects.toThrow(BadRequestException);
+      expect(scheduledBatches.approve).not.toHaveBeenCalled();
       expect(mcpApprovals.resolve).not.toHaveBeenCalled();
     });
 
     it('is not approved when the reviewer removed every post', async () => {
-      scheduledBatches.assertCanApprove.mockImplementation(async () => {
+      scheduledBatches.approve.mockImplementation(async () => {
         throw new BadRequestException('Every post was removed.');
       });
 
@@ -332,29 +332,11 @@ describe('ReviewInboxDecisionService', () => {
         scheduled: { created: 2, failed: 1 },
         status: 'approved',
       });
-      expect(scheduledBatches.schedule).toHaveBeenCalledWith(
-        expect.anything(),
+      expect(scheduledBatches.approve).toHaveBeenCalledWith(
+        batchApproval,
         [1],
         user,
       );
-    });
-
-    it('keeps the removed posts on the approval before it is approved', async () => {
-      scheduledBatches.schedule.mockResolvedValue({ created: [], errors: [] });
-
-      await service.decide(user, fullAccess, {
-        decision: 'approve',
-        excludedIndexes: [1],
-        itemId: 'mcp_approval:apr-1',
-      });
-
-      expect(scheduledBatches.recordReview).toHaveBeenCalledWith(
-        batchApproval,
-        [1],
-      );
-      expect(
-        scheduledBatches.recordReview.mock.invocationCallOrder[0],
-      ).toBeLessThan(mcpApprovals.resolve.mock.invocationCallOrder[0] ?? 0);
     });
 
     it('declines without scheduling anything', async () => {

@@ -3266,37 +3266,4 @@ describe('AgentChatContainer', () => {
 
     portalTarget.remove();
   });
-
-  it('keeps an empty conversation composer in an overlay slot', () => {
-    const apiService = createApiService();
-    const portalTarget = document.createElement('div');
-    document.body.append(portalTarget);
-
-    storeState.pendingInputRequest = null;
-    storeState.messages = [];
-
-    const { container } = render(
-      <ConversationComposerShellProvider
-        contextLabel="Workspace"
-        draftScopeKey="acme:new:0"
-        placement="overlay"
-        portalTarget={portalTarget}
-        shellState="overlay"
-      >
-        <AgentChatContainer
-          apiService={apiService as never}
-          emptyStateTitle="Start a conversation"
-        />
-      </ConversationComposerShellProvider>,
-    );
-
-    expect(
-      container.querySelector('[data-testid="agent-chat-input-shell"]'),
-    ).toBeNull();
-    expect(
-      portalTarget.querySelector('[data-layout-mode="inflow"]'),
-    ).not.toBeNull();
-
-    portalTarget.remove();
-  });
 });

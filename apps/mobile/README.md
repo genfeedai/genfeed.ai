@@ -1,54 +1,13 @@
 # Genfeed Mobile (`@genfeedai/mobile`)
 
-Expo/React Native application delivering Genfeed on the go—approvals, notifications, media previews, and soon lightweight editing.
+The Expo app opens the Library after sign-in. Browse images and videos, inspect asset details, view analytics and change appearance in Settings. Better Auth session cookies are stored with Expo Secure Store. On a physical device the app requests notification permission and attempts to register the Expo push token.
 
-## Capabilities
+[Review and publishing](https://github.com/genfeedai/genfeed.ai/issues/6311) are planned. Use the web app to approve or schedule posts. The mobile app has no approval queue or offline publishing flow.
 
-- Review and approve generated assets.
-- Receive push notifications from the notifications service.
-- View queues, analytics snapshots, and recent activity.
-- (Planned) Trigger quick edits and share assets directly from mobile.
+## Development
 
-## Setup
+Run `bun install` at the repository root. See [environment configuration](ENV.md) for API, Google sign-in and notification settings. The default API points to Genfeed Cloud. Set the API URL to your development server for local testing.
 
-```bash
-bun install
-cp .env.example .env        # configure API + Notifications endpoints, feature flags
-bun run start              # choose iOS simulator, Android emulator, or Expo Go
-```
+From `apps/mobile`, run `bun run start` for the Expo dev server, `bun run ios` for the iOS simulator or `bun run android` for Android. Use `bun run test` for Vitest and `bun run lint` for Expo lint.
 
-### Scripts
-
-```bash
-bun run lint        # eslint
-bun run test        # jest/vitest (configure as needed)
-bun run build       # expo export (if configured)
-```
-
-## Architecture Notes
-
-- Uses Expo Router (file-based navigation under `app/`).
-- Service layer will mirror frontend packages; keep API calls centralised.
-- Socket.io integration planned for live updates from `notifications.genfeed.ai`.
-- Authentication uses Better Auth sessions stored securely via Expo Secure Store.
-- Design tokens should align with the frontend/mobile shared system.
-
-## Current Focus (September 2025)
-
-- Wire native Better Auth social sign-in and magic-link callbacks.
-- Implement approvals queue with optimistic actions.
-- Integrate Socket.io notifications + Expo push notifications.
-- Add offline caching for queued actions and media previews.
-
-## Useful Links
-
-- Docs placeholder: [`docs.genfeed.ai/mobile`](https://docs.genfeed.ai/mobile)
-- API service: `./api.genfeed.ai`
-- Notifications service: `./notifications.genfeed.ai`
-- MCP quickstart: [`docs.genfeed.ai/mcp-quickstart`](https://docs.genfeed.ai/mcp-quickstart)
-- Browser extension: `./extension.genfeed.ai` (shared flows)
-- App store listings (placeholders):
-  - [`Apple App Store`](https://apps.apple.com/app/idTBD)
-  - [`Google Play`](https://play.google.com/store/apps/details?id=TBD)
-
-Update this README as the mobile app expands beyond approvals.
+Routes live in [app](app). The [API modules](services/api) load organization and brand scope and fetch Library, analytics and settings data.

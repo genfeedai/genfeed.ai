@@ -143,7 +143,9 @@ describe('WorkspaceOverlayHost', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.className).toContain('-translate-x-1/2');
     expect(dialog.className).not.toContain('gen-dialog-panel-right');
-    expect(screen.getByTestId('workspace-overlay-composer-slot')).toBeVisible();
+    expect(
+      screen.queryByTestId('workspace-overlay-composer-slot'),
+    ).not.toBeInTheDocument();
   });
 
   it('renders nothing for unresolved or untrusted overlay state', () => {

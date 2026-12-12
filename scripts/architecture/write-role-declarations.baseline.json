@@ -229,7 +229,6 @@
   "apps/server/api/src/endpoints/public/controllers/brand-os/public.brand-os.controller.ts": 1,
   "apps/server/api/src/endpoints/public/controllers/brands/public.brands.controller.ts": 1,
   "apps/server/api/src/endpoints/public/controllers/media/public-media.controller.ts": 2,
-  "apps/server/api/src/endpoints/public/controllers/previews/public.previews.controller.ts": 2,
   "apps/server/api/src/endpoints/public/controllers/waitlist/public.waitlist.controller.ts": 1,
   "apps/server/api/src/endpoints/public/controllers/youtube-clipper/public-youtube-clipper.controller.ts": 2,
   "apps/server/api/src/endpoints/public/controllers/youtube-long-form/public-youtube-long-form.controller.ts": 3,
