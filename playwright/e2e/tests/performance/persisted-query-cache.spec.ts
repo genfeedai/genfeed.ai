@@ -43,13 +43,13 @@ async function hasStoredSnapshot(page: Page): Promise<boolean> {
 
 /**
  * A reload used to rebuild the Overview from zero (epic #10926, #10928). The
- * query cache of the last visit is kept on the device, so the metrics come
+ * query cache of the last visit is kept on the device, so the attention items come
  * back at once and the network only refreshes them.
  */
 test.describe('Workspace overview — cache kept across a reload', () => {
   test.setTimeout(90_000);
 
-  test('shows the last metrics while the overview request is still pending', async ({
+  test('shows the last review items while the overview request is still pending', async ({
     authenticatedPage: page,
   }) => {
     await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
@@ -57,10 +57,10 @@ test.describe('Workspace overview — cache kept across a reload', () => {
     const dashboardPage = new DashboardPage(page);
 
     await dashboardPage.goto();
-    const ready = dashboardPage.statsSection
-      .getByTestId('metric-card')
-      .filter({ hasText: 'Ready to review' });
-    await expect(ready).toContainText('2');
+    const ready = dashboardPage.attentionSection.getByText(
+      'Thumbnail direction generated',
+    );
+    await expect(ready).toBeVisible();
     await expect.poll(() => hasStoredSnapshot(page)).toBe(true);
 
     let releaseRequest: () => void = () => undefined;
@@ -74,8 +74,10 @@ test.describe('Workspace overview — cache kept across a reload', () => {
 
     await page.reload({ waitUntil: 'domcontentloaded' });
 
-    await expect(ready).toContainText('2');
-    await expect(ready).not.toHaveAttribute('aria-busy', 'true');
+    await expect(ready).toBeVisible();
+    await expect(
+      dashboardPage.attentionSection.getByTestId('skeleton-card'),
+    ).toHaveCount(0);
     releaseRequest();
   });
 });

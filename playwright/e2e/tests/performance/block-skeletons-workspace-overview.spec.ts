@@ -2,18 +2,17 @@ import { mockAnalyticsData } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import {
   expectBlockWithinShiftBudget,
-  expectTileLabelsVisible,
   holdRequests,
   measureBlock,
 } from '../../utils/block-skeleton-helpers';
 
 const ROUTE = '/test-org/brand-1/workspace/overview';
 
-// The home activity block asks for exactly five rows of the brand's activity.
+// Read enough history to deduplicate outcomes, then show five rows.
 function isHomeActivityRead(url: URL): boolean {
   return (
     url.pathname.endsWith('/activities') &&
-    url.searchParams.get('limit') === '5' &&
+    url.searchParams.get('limit') === '50' &&
     url.searchParams.has('brandId')
   );
 }
@@ -47,7 +46,7 @@ function recentActivities() {
 test.describe('Workspace overview — block skeletons', () => {
   test.setTimeout(90_000);
 
-  test('shows titles and tile labels at once and fills each block on its own', async ({
+  test('shows action and activity titles and fills each block independently', async ({
     authenticatedPage: page,
   }) => {
     await mockAnalyticsData(page);
@@ -69,7 +68,11 @@ test.describe('Workspace overview — block skeletons', () => {
     await expect(
       activity.getByRole('heading', { name: 'Recent activity' }),
     ).toBeVisible();
-    await expectTileLabelsVisible(page, ['Ready to review', 'Failed today']);
+    await expect(
+      page
+        .getByTestId('operational-home-needs-you')
+        .getByRole('heading', { name: 'Attention queue' }),
+    ).toBeVisible();
     await expect(
       activity.locator('[data-slot="skeleton"]').first(),
     ).toBeVisible();

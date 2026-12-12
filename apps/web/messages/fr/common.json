@@ -1053,7 +1053,8 @@
     "library": "Bibliothèque",
     "messages": "Messages",
     "workspace": "Espace de travail",
-    "connectors": "Connecteurs"
+    "connectors": "Connecteurs",
+    "forYou": "Pour vous"
   },
   "appRail": {
     "apps": "Applications",
@@ -2315,7 +2316,17 @@
       "empty": "Aucune activité récente pour l'instant.",
       "open": "Voir l'activité",
       "title": "Activité récente",
-      "unavailable": "L'activité récente est temporairement indisponible. Les résumés des approbations, de la publication et des identifiants restent disponibles."
+      "unavailable": "L'activité récente est temporairement indisponible. Les résumés des approbations, de la publication et des identifiants restent disponibles.",
+      "modulesLabel": "Modules d’activité",
+      "fullHistory": "Historique complet",
+      "openObject": "Ouvrir {title}",
+      "modules": {
+        "all": "Toute l’activité",
+        "library": "Bibliothèque",
+        "publishing": "Publication",
+        "automation": "Automatisation",
+        "discovery": "Découverte"
+      }
     },
     "approvals": {
       "empty": "Rien n'attend d'être relu.",
@@ -2339,7 +2350,8 @@
       "manage": "Gérer les comptes",
       "reconnect": "Reconnecter",
       "title": "Comptes",
-      "unavailable": "L'état des identifiants est temporairement indisponible. Les résumés des approbations, de la publication et de l'activité restent disponibles."
+      "unavailable": "L'état des identifiants est temporairement indisponible. Les résumés des approbations, de la publication et de l'activité restent disponibles.",
+      "attentionAbove": "Les problèmes de compte figurent dans la file ci-dessus."
     },
     "publishing": {
       "empty": "Aucune publication pour l'instant. Créez une publication pour commencer à publier.",
@@ -3319,17 +3331,25 @@
         "live": "Source en direct"
       },
       "untitled": "Sans titre",
-      "engagementCount": "{value} d'engagement",
       "metrics": {
-        "comments": "{count} commentaires",
-        "likes": "{count} mentions J'aime",
+        "comments": "commentaires",
+        "likes": "mentions J’aime",
         "mentions": "{count} mentions",
-        "shares": "{count} partages",
-        "views": "{count} vues"
+        "shares": "partages",
+        "views": "vues"
       },
       "rank": "Rang n° {rank}",
       "velocityPerHour": "{value}/h",
-      "videoBadge": "Vidéo"
+      "videoBadge": "Vidéo",
+      "followingReason": "Source que vous suivez",
+      "savedReason": "Référence enregistrée",
+      "topicReason": "Sujet de marque : {topic}",
+      "brandReason": "Recherche liée à la marque",
+      "published": "Publié",
+      "observed": "Observé",
+      "dateUnavailable": "date indisponible",
+      "timeUnavailable": "heure indisponible",
+      "metricsUnavailable": "Mesures indisponibles"
     },
     "desk": {
       "filters": {
@@ -3363,8 +3383,8 @@
         "lightTable": "Table lumineuse"
       },
       "errors": {
-        "loadTitle": "Échec du chargement du Desk",
-        "loadDescription": "Réessayez pour récupérer le dernier signal de découverte.",
+        "loadTitle": "Une source de découverte est indisponible",
+        "loadDescription": "Les signaux disponibles restent visibles. Réessayez pour lire les derniers résultats.",
         "retry": "Réessayer",
         "remixUnavailable": "Le remix n'est pas disponible pour cet élément."
       },
@@ -3372,7 +3392,14 @@
       "emptyState": {
         "connectAccounts": "Connecter des comptes",
         "followCreators": "Suivre des créateurs",
-        "checkSourceHealth": "Vérifier l'état des sources"
+        "checkSourceHealth": "Vérifier l'état des sources",
+        "filteredTitle": "Aucun signal correspondant",
+        "filteredDescription": "Aucun signal chargé ne correspond à ces filtres. Effacez-les pour retrouver le flux collecté.",
+        "clearFilters": "Effacer les filtres",
+        "collectedTitle": "Aucun signal de marque collecté",
+        "setupTitle": "Personnalisez votre flux de découverte",
+        "collectedDescription": "Aucune observation correspondante dans les sources configurées. Vérifiez leur état et la dernière synchronisation avant une nouvelle analyse.",
+        "setupDescription": "Suivez une source ou définissez des sujets de marque. Actualiser lit les résultats existants sans lancer d’analyse."
       },
       "selectionBar": {
         "count": "{count} sélectionné(s)",
@@ -3426,7 +3453,21 @@
         "trends": "Tendances publiques",
         "imported": "Importées",
         "outliers": "Outliers"
-      }
+      },
+      "forYou": "Pour vous",
+      "overviewDescription": "Sujets de marque, sources suivies et références enregistrées. Classement selon les compteurs disponibles depuis la publication, sans mesure de croissance.",
+      "browseMarket": "Voir les tendances du marché",
+      "editContext": "Modifier le contexte de marque",
+      "sourceFailureTitle": "Certaines sources suivies n’ont pas pu se synchroniser",
+      "sourceFailureDescription": "{sources}. Ouvrez Sources pour consulter la dernière tentative. Les observations disponibles restent visibles.",
+      "readiness": {
+        "coverage": "Couverture des sources",
+        "locked": "Sources verrouillées",
+        "state": "État du flux",
+        "ready": "Prêt",
+        "waiting": "En attente"
+      },
+      "refresh": "Actualiser"
     },
     "outliers": {
       "empty": "Aucun outlier ne correspond à ces filtres",

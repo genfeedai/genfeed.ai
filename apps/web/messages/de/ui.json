@@ -94,7 +94,12 @@
     "preparingVideo": "Video wird vorbereitet",
     "playbackUpgrade": "Das Abspielen von TikTok- und Instagram-Videos in Genfeed ist in bezahlten Tarifen enthalten.",
     "viewPlans": "Tarife ansehen",
-    "playbackUnavailable": "Dieses Video kann hier nicht abgespielt werden. Öffnen Sie es auf der Plattform."
+    "playbackUnavailable": "Dieses Video kann hier nicht abgespielt werden. Öffnen Sie es auf der Plattform.",
+    "scopeLabel": "Rechercheumfang",
+    "forBrand": "Für diese Marke",
+    "marketView": "Markt",
+    "popularNow": "Aktuell beliebt · {window}. Quellenabdeckung variiert; Wachstum erfordert gemessene Verlaufsdaten.",
+    "coverage": "{fresh} von {total} Quellensegmenten aktuell."
   },
   "platformStatus": {
     "available": "Verfügbar",

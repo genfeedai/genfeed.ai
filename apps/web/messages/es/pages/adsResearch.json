@@ -218,5 +218,34 @@
   "advertiserHandleOrPageName": "Usuario o nombre de página del anunciante",
   "advertiserHandle": "Usuario del anunciante",
   "watchlistPlatform": "Plataforma de la lista de seguimiento",
-  "platform": "Plataforma"
+  "platform": "Plataforma",
+  "overview": {
+    "failedTitle": "No se pudo cargar la investigación de anuncios",
+    "filteredTitle": "Ningún anuncio coincide con los filtros actuales",
+    "savedTitle": "Aún no hay creatividades guardadas",
+    "ownedTitle": "No hay anuncios propios disponibles",
+    "competitorsTitle": "Elige un competidor para investigar",
+    "unavailableTitle": "La cobertura de competidores no está disponible",
+    "emptyTitle": "No hay anuncios rastreados disponibles",
+    "failedDescription": "Actualizar lee los resultados existentes sin gastar un análisis. Los resultados disponibles siguen visibles.",
+    "filteredDescription": "Borra los filtros para ver la colección disponible.",
+    "savedDescription": "Guarda creatividades de competidores para conservar sus referencias y remezclarlas después.",
+    "ownedDescription": "Gestiona tus cuentas de anuncios y la cobertura de fuentes.",
+    "archiveDescription": "Aquí solo aparecen anuncios recopilados. Seguir o volver a analizar a un competidor usa un análisis. Abrir esta página no consume ninguno.",
+    "refresh": "Actualizar resultados",
+    "clearFilters": "Borrar filtros",
+    "manageConnections": "Gestionar conexiones",
+    "browseAds": "Ver anuncios de competidores",
+    "chooseCompetitors": "Elegir competidores",
+    "watchlistError": "No se pudieron cargar los competidores. Actualiza los resultados o abre Competidores para reintentar.",
+    "coverageLabel": "Cobertura de competidores",
+    "lastScan": "Último análisis correcto:",
+    "notRecorded": "sin registrar",
+    "freshness": {
+      "fresh": "actualizado",
+      "stale": "desactualizado",
+      "empty": "vacío",
+      "unavailable": "no disponible"
+    }
+  }
 }
