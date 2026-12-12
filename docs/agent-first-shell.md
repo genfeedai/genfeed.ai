@@ -50,7 +50,3 @@ Self-hosted and Desktop do not add product-analytics call-home; their safety
 counters remain in local operator logs. Never attach prompts, messages,
 generated content, credentials, tokens, exception text, or direct identifiers
 to shell analytics.
-
-The durable roadmap and verification ledger live in epic #1670. The former
-rollout ledger #1682 is historical and should remain closed after the permanent
-cutover.

@@ -47,7 +47,13 @@ function readExtension(url: URL): string {
 
 function readFileName(url: URL): string | undefined {
   const filename = url.pathname.split('/').filter(Boolean).at(-1);
-  return filename ? decodeURIComponent(filename).slice(0, 180) : undefined;
+  if (!filename) return undefined;
+  try {
+    return decodeURIComponent(filename).slice(0, 180);
+  } catch {
+    // A malformed escape (`%ZZ`) keeps the raw segment rather than failing the batch.
+    return filename.slice(0, 180);
+  }
 }
 
 /** The stored file name; an SVG is stored as a PNG, so its name follows. */
