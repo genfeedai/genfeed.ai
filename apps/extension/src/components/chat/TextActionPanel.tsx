@@ -7,6 +7,7 @@ import {
 } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
 import type { ReactElement } from 'react';
 import { RecoveryActions, RoutingNotice } from '~components/chat/ActionRouting';
@@ -66,9 +67,9 @@ export function TextActionPanel({
       ) : null}
 
       {error ? (
-        <p role="alert" className="text-xs text-destructive">
+        <InlineMessage size="xs" tone="error">
           {error}
-        </p>
+        </InlineMessage>
       ) : null}
 
       {!result ? (

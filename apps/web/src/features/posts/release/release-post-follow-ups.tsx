@@ -20,6 +20,7 @@ import { NotificationsService } from '@services/core/notifications.service';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import {
   Select,
@@ -297,9 +298,9 @@ export default function ReleasePostFollowUps({
               <p className="text-xs text-foreground">{followUp.heldReason}</p>
             ) : null}
             {followUp.failureMessage ? (
-              <p className="text-xs text-destructive">
+              <InlineMessage role="none" size="xs" tone="error">
                 {followUp.failureMessage}
-              </p>
+              </InlineMessage>
             ) : null}
             {followUp.url ? (
               <Link

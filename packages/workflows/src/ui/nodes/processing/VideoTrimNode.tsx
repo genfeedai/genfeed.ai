@@ -1,6 +1,11 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import type { VideoTrimNodeData } from '@genfeedai/contracts/types';
 import { NodeStatusEnum } from '@genfeedai/contracts/types';
 import { formatMinutesSeconds } from '@genfeedai/helpers/formatting/duration/duration.helper';
@@ -9,6 +14,7 @@ import { Input } from '@genfeedai/ui/primitives/input';
 import { Label } from '@genfeedai/ui/primitives/label';
 import { Slider } from '@genfeedai/ui/primitives/slider';
 import Spinner from '@genfeedai/ui/primitives/spinner';
+import Card from '@ui/card/Card';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import type { NodeProps } from '@xyflow/react';
 import { CircleAlert, Expand, RefreshCw, Scissors } from 'lucide-react';
@@ -156,11 +162,15 @@ function VideoTrimNodeComponent(props: NodeProps) {
         </div>
 
         {/* Trim Duration Display */}
-        <div className="p-2 bg-background border border-border rounded text-center">
+        <Card
+          bodyClassName="items-center"
+          padding={CardPadding.SM}
+          variant={CardVariant.INSET}
+        >
           <span className="text-sm font-medium">
             Clip Length: {formatMinutesSeconds(trimDuration)}
           </span>
-        </div>
+        </Card>
 
         {/* Output Preview */}
         {nodeData.outputVideo && (

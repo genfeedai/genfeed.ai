@@ -9,6 +9,7 @@ import { AgentWorkspaceFolderControl } from '@genfeedai/agent/components/AgentWo
 import type { AgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { Badge } from '@ui/primitives/badge';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   OptionSelect,
   type OptionSelectOption,
@@ -140,12 +141,14 @@ export function AgentDesktopRuntimeBar({
         ) : null}
       </div>
       {runtimeNotice ? (
-        <p
-          className="min-w-0 text-2xs text-warning"
+        <InlineMessage
+          size="xs"
+          tone="warning"
+          className="min-w-0"
           data-testid="agent-desktop-runtime-notice"
         >
           {runtimeNotice}
-        </p>
+        </InlineMessage>
       ) : null}
     </div>
   );

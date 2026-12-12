@@ -9,6 +9,7 @@ import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Textarea } from '@ui/primitives/textarea';
 import Image from 'next/image';
@@ -89,14 +90,16 @@ function MotionProjectViewBody({
     >
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
         {isModuleWorkEnabled ? null : <MotionNotice controller={controller} />}
-        {api.project.isLoading ? <p role="status">{t('loading')}</p> : null}
+        {api.project.isLoading ? (
+          <InlineMessage tone="muted">{t('loading')}</InlineMessage>
+        ) : null}
         {project && (
           <section className="space-y-3" aria-label={t('history')}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="gen-heading-sm">{project.label}</h2>
-              <span role="status" aria-live="polite" className="text-sm">
+              <InlineMessage as="span" tone="muted">
                 {current?.status} · {current?.progress ?? 0}%
-              </span>
+              </InlineMessage>
             </div>
             <OptionTileGroup
               ariaLabel={t('history')}

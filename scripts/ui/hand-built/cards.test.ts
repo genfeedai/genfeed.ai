@@ -37,6 +37,26 @@ describe('cards guard', () => {
       'a paragraph boxed as a panel',
       '<p className="rounded-md border border-border p-3 text-sm">x</p>',
     ],
+    [
+      'a square panel with a fill and a full border',
+      '<div className="my-2 border border-border bg-background p-4">x</div>',
+    ],
+    [
+      'a bare rounded corner',
+      '<div className="rounded border border-border bg-muted p-3">x</div>',
+    ],
+    [
+      'a secondary or popover fill',
+      '<div className="rounded-lg bg-secondary p-4">x</div>',
+    ],
+    [
+      'a status panel',
+      '<div role="status" className="rounded-xl border border-border bg-card p-5">x</div>',
+    ],
+    [
+      'an alert panel',
+      '<div role="alert" className="rounded-md bg-muted p-3">x</div>',
+    ],
   ])('flags %s', (_name, jsx) => {
     expect(rulesFor(jsx)).toEqual(['hand-built-card']);
   });
@@ -79,6 +99,30 @@ describe('cards guard', () => {
       '<div role="checkbox" className="rounded-md border border-border bg-card px-3 py-2">x</div>',
     ],
     ['a layout wrapper', '<div className="flex flex-col gap-4 p-4">x</div>'],
+    [
+      'an option tile',
+      '<div role="option" className="rounded-md border border-border bg-card px-3 py-2">x</div>',
+    ],
+    [
+      'a computed role',
+      '<div role={role} className="rounded-md border border-border bg-card p-3">x</div>',
+    ],
+    [
+      'a chip with short vertical padding',
+      '<div className="rounded border border-border bg-muted px-2 py-1">x</div>',
+    ],
+    [
+      'a toast with a large shadow',
+      '<div className="rounded-lg border border-border bg-card p-4 shadow-lg">x</div>',
+    ],
+    [
+      'a square fill alone (a layout band)',
+      '<aside className="bg-background p-4">x</aside>',
+    ],
+    [
+      'a square border alone (a frame)',
+      '<div className="border border-border p-4">x</div>',
+    ],
   ])('allows %s', (_name, jsx) => {
     expect(rulesFor(jsx)).toEqual([]);
   });
@@ -167,53 +211,5 @@ describe('cards guard', () => {
       'export const X = () => (<div><p className="text-xs text-muted-foreground">Stars</p><p className="text-3xl font-bold">{stars}</p></div>);';
 
     expect(scanSource(source, 'apps/marketing/app/page.tsx')).toEqual([]);
-  });
-
-  it.each([
-    ['a bare border', '<div className="border">x</div>'],
-    ['a divider', '<header className="border-b p-4">x</header>'],
-    ['a responsive side border', '<aside className="md:border-l">x</aside>'],
-    ['a thick border', '<span className="border-2 px-2">x</span>'],
-    [
-      'a border inside cn() with a non-color variable',
-      '<Badge className={cn("border px-2", currentMeta.variant)}>x</Badge>',
-    ],
-    [
-      'a border styled only as dashed',
-      '<div className="border border-dashed">x</div>',
-    ],
-    [
-      'a bodyClassName border',
-      '<Panel bodyClassName="border-t pt-3">x</Panel>',
-    ],
-  ])('flags a colorless border: %s', (_name, jsx) => {
-    expect(rulesFor(jsx)).toEqual(['colorless-border']);
-  });
-
-  it.each([
-    ['the border token', '<div className="border-b border-border">x</div>'],
-    ['a tinted border', '<span className="border border-current/20">x</span>'],
-    ['a hue border', '<span className="border border-primary/20">x</span>'],
-    [
-      'a transparent border',
-      '<div className="border-t border-transparent">x</div>',
-    ],
-    ['a border reset', '<div className="border-0">x</div>'],
-    ['a table collapse', '<table className="border-collapse">x</table>'],
-    ['a side color', '<div className="border-l-2 border-l-primary">x</div>'],
-    [
-      'a color set in style',
-      '<div className="border" style={{ borderColor: color }}>x</div>',
-    ],
-    [
-      'a color from a border expression',
-      '<div className={cn("border", getStatusBorderColor(status))}>x</div>',
-    ],
-    [
-      'an allowed one-off',
-      '<div>{/* ui-guard-allow:colorless-border -- currentColor ring */}<span className="border-2">x</span></div>',
-    ],
-  ])('allows %s', (_name, jsx) => {
-    expect(rulesFor(jsx)).toEqual([]);
   });
 });

@@ -5,6 +5,7 @@ import { toConnectedAccount } from '@helpers/publisher/connected-account.helper'
 import Card from '@ui/card/Card';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCampaignAccounts } from '@/features/campaigns/hooks/use-campaign-accounts';
@@ -23,7 +24,7 @@ export default function CampaignAccounts({ brandId }: CampaignAccountsProps) {
           {t('accounts.description')}
         </p>
         {isPending ? (
-          <p role="status">{t('accounts.loading')}</p>
+          <InlineMessage tone="muted">{t('accounts.loading')}</InlineMessage>
         ) : isError ? (
           <div role="alert">
             <p>{t('accounts.failed')}</p>

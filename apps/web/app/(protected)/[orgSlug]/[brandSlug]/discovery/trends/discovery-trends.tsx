@@ -10,6 +10,7 @@ import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Flame } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -176,9 +177,7 @@ export default function DiscoveryTrends() {
             : discovery('marketDescription')}
         </p>
         {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {discovery('loadError')}
-          </p>
+          <InlineMessage tone="error">{discovery('loadError')}</InlineMessage>
         ) : null}
         {corpusHealth ? (
           <div className="space-y-1 text-sm text-muted-foreground">

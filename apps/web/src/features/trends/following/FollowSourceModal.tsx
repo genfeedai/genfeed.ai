@@ -2,7 +2,6 @@
 import {
   ButtonSize,
   ButtonVariant,
-  CardPadding,
   CardVariant,
   ComponentSize,
   formatPlatformLabel,
@@ -22,10 +21,10 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { SocialSourcesService } from '@services/social/social-sources.service';
 import Card from '@ui/card/Card';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
+import Loading from '@ui/loading/default/Loading';
 import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { Checkbox } from '@ui/primitives/checkbox';
 import {
   Dialog,
   DialogBody,
@@ -37,8 +36,8 @@ import {
 } from '@ui/primitives/dialog';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Form } from '@ui/primitives/form';
+import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import FormSearchbar from '@ui/primitives/searchbar';
-import Spinner from '@ui/primitives/spinner';
 import { Download, Plus, Search, UserPlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -114,9 +113,6 @@ function isCandidateSelectable(candidate: {
 }): boolean {
   return candidate.isValid && !candidate.isAlreadyFollowed;
 }
-
-const CHECKBOX_CLASS_NAME =
-  'mt-1 size-4 shrink-0 !border-foreground/50 data-checked:!border-foreground data-checked:!bg-foreground data-checked:!text-background';
 
 export default function FollowSourceModal({
   brandId,
@@ -300,14 +296,6 @@ export default function FollowSourceModal({
     runSearch(postReference.authorHandle).catch(() => undefined);
   }, [postReference, runSearch]);
 
-  const toggleCandidate = useCallback((key: string) => {
-    setSelectedKeys((current) =>
-      current.includes(key)
-        ? current.filter((item) => item !== key)
-        : [...current, key],
-    );
-  }, []);
-
   const selectAllSelectable = useCallback(() => {
     setSelectedKeys(selectableCandidates.map((item) => item.key));
   }, [selectableCandidates]);
@@ -411,7 +399,7 @@ export default function FollowSourceModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{translate('title')}</DialogTitle>
           <DialogDescription>{translate('description')}</DialogDescription>
@@ -437,13 +425,7 @@ export default function FollowSourceModal({
               </div>
               {!postReference ? (
                 <Button
-                  icon={
-                    isSearching ? (
-                      <Spinner className="size-4" />
-                    ) : (
-                      <Search className="size-4" />
-                    )
-                  }
+                  icon={<Search className="size-4" />}
                   isLoading={isSearching}
                   label="Search"
                   type="submit"
@@ -478,13 +460,7 @@ export default function FollowSourceModal({
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    icon={
-                      isImporting ? (
-                        <Spinner className="size-4" />
-                      ) : (
-                        <Download className="size-4" />
-                      )
-                    }
+                    icon={<Download className="size-4" />}
                     isLoading={isImporting}
                     label="Import post"
                     onClick={() => {
@@ -510,10 +486,7 @@ export default function FollowSourceModal({
             ) : null}
 
             {isSearching ? (
-              <div className="flex items-center justify-center gap-2 py-10 text-sm text-foreground/60">
-                <Spinner className="size-4" />
-                {translate('lookingUp')}
-              </div>
+              <Loading isFullSize={false} message={translate('lookingUp')} />
             ) : null}
 
             {!isSearching &&
@@ -553,7 +526,13 @@ export default function FollowSourceModal({
                   ) : null}
                 </div>
 
-                <ul aria-label="Source search results" className="space-y-2">
+                <OptionTileGroup
+                  ariaLabel="Source search results"
+                  columns={1}
+                  onValueChange={setSelectedKeys}
+                  type="multiple"
+                  value={selectedKeys}
+                >
                   {candidates.map((candidate) => {
                     const platformOption = PLATFORM_OPTIONS.find(
                       (option) => option.value === candidate.platform,
@@ -562,47 +541,55 @@ export default function FollowSourceModal({
                       ? translate(platformOption.labelKey)
                       : candidate.platform;
                     const canSelect = isCandidateSelectable(candidate);
-                    const isChecked = selectedKeySet.has(candidate.key);
-                    const selectLabel = `Select ${platformLabel} @${candidate.handle}`;
                     const avatarUrl = getSafeExternalUrl(candidate.avatarUrl);
+                    const lookupError = candidate.isValid
+                      ? undefined
+                      : candidate.error;
 
-                    const rowBody = (
-                      <>
-                        {canSelect ? (
-                          // pointer-events-none: row owns the toggle (avoids double-toggle
-                          // from nested checkbox button + row click). Matches MultiSelect.
-                          <div className="pointer-events-none">
-                            <Checkbox
-                              aria-hidden
-                              className={CHECKBOX_CLASS_NAME}
-                              isChecked={isChecked}
-                              name={`follow-source-${candidate.key}`}
-                              onChange={() => {
-                                // Selection is owned by the row click/keyboard handler.
-                              }}
-                              tabIndex={-1}
-                            />
-                          </div>
-                        ) : (
-                          <div className="mt-1 size-4 shrink-0" />
-                        )}
-
-                        {avatarUrl ? (
-                          <Avatar
-                            alt={
-                              candidate.displayName || `@${candidate.handle}`
-                            }
-                            name={candidate.displayName || candidate.handle}
-                            size="lg"
-                            src={avatarUrl}
-                          />
-                        ) : null}
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-medium text-foreground">
-                              @{candidate.handle}
+                    return (
+                      <OptionTile
+                        ariaLabel={
+                          canSelect
+                            ? `Select ${platformLabel} @${candidate.handle}`
+                            : undefined
+                        }
+                        description={
+                          candidate.displayName || lookupError ? (
+                            <span className="flex flex-col gap-1">
+                              {candidate.displayName ? (
+                                <span className="flex flex-wrap items-center gap-2">
+                                  <span className="min-w-0 truncate">
+                                    {candidate.displayName}
+                                  </span>
+                                  {typeof candidate.followersCount ===
+                                  'number' ? (
+                                    <Badge variant="secondary">
+                                      {`${formatCompactNumber(candidate.followersCount)} followers`}
+                                    </Badge>
+                                  ) : null}
+                                </span>
+                              ) : null}
+                              {lookupError ? <span>{lookupError}</span> : null}
                             </span>
+                          ) : undefined
+                        }
+                        icon={
+                          avatarUrl ? (
+                            <Avatar
+                              alt={
+                                candidate.displayName || `@${candidate.handle}`
+                              }
+                              name={candidate.displayName || candidate.handle}
+                              size="lg"
+                              src={avatarUrl}
+                            />
+                          ) : undefined
+                        }
+                        isUnavailable={!canSelect}
+                        key={candidate.key}
+                        title={
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span>@{candidate.handle}</span>
                             <PlatformBadge
                               platform={candidate.platform}
                               size={ComponentSize.SM}
@@ -617,63 +604,13 @@ export default function FollowSourceModal({
                                 {translate('notFound')}
                               </Badge>
                             ) : null}
-                          </div>
-                          {candidate.displayName ? (
-                            <p className="mt-0.5 truncate text-xs text-foreground/60">
-                              {candidate.displayName}
-                              {typeof candidate.followersCount === 'number'
-                                ? ` · ${formatCompactNumber(candidate.followersCount)} followers`
-                                : ''}
-                            </p>
-                          ) : null}
-                          {!candidate.isValid && candidate.error ? (
-                            <p className="mt-1 text-xs text-foreground/50">
-                              {candidate.error}
-                            </p>
-                          ) : null}
-                        </div>
-                      </>
-                    );
-
-                    return (
-                      <li key={candidate.key}>
-                        {canSelect ? (
-                          <div
-                            aria-checked={isChecked}
-                            aria-label={selectLabel}
-                            className={`flex w-full items-start gap-3 rounded-card border px-3 py-3 text-left transition-colors ${
-                              isChecked
-                                ? 'cursor-pointer border-foreground/40 bg-foreground/5'
-                                : 'cursor-pointer border-border bg-card hover:bg-hover/40'
-                            }`}
-                            onClick={() => {
-                              toggleCandidate(candidate.key);
-                            }}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter' || event.key === ' ') {
-                                event.preventDefault();
-                                toggleCandidate(candidate.key);
-                              }
-                            }}
-                            role="checkbox"
-                            tabIndex={0}
-                          >
-                            {rowBody}
-                          </div>
-                        ) : (
-                          <Card
-                            variant={CardVariant.BORDERED}
-                            padding={CardPadding.SM}
-                            className="opacity-80"
-                            bodyClassName="flex-row items-start"
-                          >
-                            {rowBody}
-                          </Card>
-                        )}
-                      </li>
+                          </span>
+                        }
+                        value={candidate.key}
+                      />
                     );
                   })}
-                </ul>
+                </OptionTileGroup>
               </>
             ) : null}
 

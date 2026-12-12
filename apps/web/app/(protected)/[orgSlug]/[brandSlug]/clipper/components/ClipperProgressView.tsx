@@ -13,6 +13,7 @@ import Card from '@ui/card/Card';
 import CollectionGrid from '@ui/collection/CollectionGrid';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Progress } from '@ui/primitives/progress';
 import Spinner from '@ui/primitives/spinner';
 import { Textarea } from '@ui/primitives/textarea';
@@ -192,9 +193,9 @@ export default function ClipperProgressView({
             {t('retrySourceProcessing')}
           </Button>
           {isSourceRetryExhausted ? (
-            <p role="status" className="text-xs text-muted-foreground">
+            <InlineMessage size="xs" tone="muted">
               {t('sourceRetryLimitReached')}
-            </p>
+            </InlineMessage>
           ) : null}
         </Card>
       ) : null}
@@ -239,9 +240,7 @@ export default function ClipperProgressView({
             onChange={(event) => setFeedback(event.target.value)}
           />
           {decisionError ? (
-            <p className="text-sm text-destructive" role="alert">
-              {decisionError}
-            </p>
+            <InlineMessage tone="error">{decisionError}</InlineMessage>
           ) : null}
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button

@@ -17,6 +17,7 @@ import { logger } from '@services/core/logger.service';
 import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Progress } from '@ui/primitives/progress';
 import Spinner from '@ui/primitives/spinner';
 import { X } from 'lucide-react';
@@ -186,7 +187,7 @@ export function ExecutionPanel({
           </div>
         ) : error ? (
           <div className="space-y-3">
-            <p className="text-sm text-destructive">{error}</p>
+            <InlineMessage tone="error">{error}</InlineMessage>
             <Button
               variant={ButtonVariant.SECONDARY}
               onClick={() => {
@@ -278,9 +279,9 @@ export function ExecutionPanel({
                         <Badge status={result.status} />
                       </div>
                       {result.error && (
-                        <p className="text-sm text-destructive">
+                        <InlineMessage role="none" tone="error">
                           {result.error}
-                        </p>
+                        </InlineMessage>
                       )}
                       {result.progress != null && result.progress < 100 && (
                         <Progress

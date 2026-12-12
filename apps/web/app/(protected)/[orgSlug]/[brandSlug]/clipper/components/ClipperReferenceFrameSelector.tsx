@@ -5,6 +5,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -97,13 +98,13 @@ export default function ClipperReferenceFrameSelector({
           {translate('referenceFramesAreNotAvailable')}
         </p>
       ) : referenceFrames.status === 'pending' ? (
-        <p className="mt-3 text-xs text-muted-foreground" role="status">
+        <InlineMessage className="mt-3" size="xs" tone="muted">
           {translate('preparingReferenceFramesYouCan')}
-        </p>
+        </InlineMessage>
       ) : isUnavailable ? (
-        <p className="mt-3 text-xs text-muted-foreground" role="status">
+        <InlineMessage className="mt-3" size="xs" tone="muted">
           {translate('noReferenceFramePreviewsAre')}
-        </p>
+        </InlineMessage>
       ) : (
         <OptionTileGroup
           ariaLabel={selectionLabels('referenceFrames')}
@@ -173,9 +174,9 @@ export default function ClipperReferenceFrameSelector({
       )}
 
       {referenceFrames?.status === 'partial' ? (
-        <p className="mt-3 text-xs text-warning" role="status">
+        <InlineMessage className="mt-3" size="xs" tone="warning">
           {translate('someReferenceFramesCouldNot')}
-        </p>
+        </InlineMessage>
       ) : null}
 
       {renderDiagnostics(diagnostics, translate)}

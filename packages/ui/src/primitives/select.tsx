@@ -39,6 +39,7 @@ import {
   fieldControlTriggerClassName,
 } from './field-control';
 import { focusRingClassName } from './focus-ring';
+import { InlineMessage } from './inline-message';
 import { Label } from './label';
 
 /**
@@ -145,7 +146,7 @@ function SelectTrigger({
   children?: ReactNode;
   /** Drop the chevron when the trigger is itself a pill or badge. */
   hideIndicator?: boolean;
-  size?: Exclude<FieldControlSize, 'lg'>;
+  size?: Exclude<FieldControlSize, 'lg' | 'touch'>;
   variant?: keyof typeof selectTriggerVariantClassNames;
 }) {
   return (
@@ -518,7 +519,11 @@ function SelectFieldInner<T extends FieldValues = FieldValues>({
         </SelectContent>
       </Select>
 
-      {error ? <span className="text-xs text-destructive">{error}</span> : null}
+      {error ? (
+        <InlineMessage size="xs" tone="error">
+          {error}
+        </InlineMessage>
+      ) : null}
     </div>
   );
 }

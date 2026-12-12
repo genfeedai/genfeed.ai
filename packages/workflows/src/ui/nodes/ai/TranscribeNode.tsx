@@ -1,7 +1,11 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import type {
   TranscribeLanguage,
   TranscribeNodeData,
@@ -18,6 +22,7 @@ import {
   SelectValue,
 } from '@genfeedai/ui/primitives/select';
 import Spinner from '@genfeedai/ui/primitives/spinner';
+import Card from '@ui/card/Card';
 import type { NodeProps } from '@xyflow/react';
 import { CircleAlert, Expand, FileText, RefreshCw } from 'lucide-react';
 import { memo, useCallback, useMemo } from 'react';
@@ -146,9 +151,15 @@ function TranscribeNodeComponent(props: NodeProps) {
         {/* Output Transcript */}
         {nodeData.outputText && (
           <div className="relative">
-            <div className="p-2 bg-background border border-border rounded text-sm max-h-32 overflow-y-auto whitespace-pre-wrap">
-              {nodeData.outputText}
-            </div>
+            <Card
+              className="max-h-32 overflow-y-auto"
+              padding={CardPadding.SM}
+              variant={CardVariant.INSET}
+            >
+              <p className="whitespace-pre-wrap text-sm">
+                {nodeData.outputText}
+              </p>
+            </Card>
             <Button
               withWrapper={false}
               variant={ButtonVariant.OVERLAY}

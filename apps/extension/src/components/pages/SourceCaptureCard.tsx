@@ -1,6 +1,7 @@
 import { ButtonVariant, CardPadding, CardVariant } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   Select,
   SelectContent,
@@ -49,9 +50,9 @@ export function SourceCaptureCard({
         </p>
       </div>
       {preview.limitation ? (
-        <p className="text-xs text-muted-foreground" role="status">
+        <InlineMessage size="xs" tone="muted">
           {preview.limitation}
-        </p>
+        </InlineMessage>
       ) : null}
       {preview.excerpt ? (
         <p className="line-clamp-4 text-sm text-foreground">

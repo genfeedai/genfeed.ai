@@ -18,6 +18,7 @@ import {
   DialogFooter,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Textarea } from '@ui/primitives/textarea';
@@ -372,13 +373,14 @@ export function FilmStart({
             <Input
               type="email"
               autoComplete="email"
+              className="h-11 md:h-8"
               aria-label={t('email')}
               placeholder="name@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && <InlineMessage tone="error">{error}</InlineMessage>}
         </DialogBody>
         <DialogFooter className="flex-row justify-between p-5">
           <Button

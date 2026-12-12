@@ -7,6 +7,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
@@ -140,16 +141,12 @@ export default function SkillDetailCard({
             value={skillDraft.name}
           />
           {errorFor('name') ? (
-            <p
-              id={`${fieldIdPrefix}-name-error`}
-              role="alert"
-              className="text-sm text-destructive"
-            >
+            <InlineMessage id={`${fieldIdPrefix}-name-error`} tone="error">
               {translate('errors.fieldTooLong', {
                 field: translate('fields.name'),
                 maximum: errorFor('name')?.maximum ?? 0,
               })}
-            </p>
+            </InlineMessage>
           ) : null}
         </div>
 
@@ -178,16 +175,15 @@ export default function SkillDetailCard({
             value={skillDraft.description}
           />
           {errorFor('description') ? (
-            <p
+            <InlineMessage
               id={`${fieldIdPrefix}-description-error`}
-              role="alert"
-              className="text-sm text-destructive"
+              tone="error"
             >
               {translate('errors.fieldTooLong', {
                 field: translate('fields.description'),
                 maximum: errorFor('description')?.maximum ?? 0,
               })}
-            </p>
+            </InlineMessage>
           ) : null}
         </div>
 
@@ -216,16 +212,15 @@ export default function SkillDetailCard({
             value={skillDraft.defaultInstructions}
           />
           {errorFor('defaultInstructions') ? (
-            <p
+            <InlineMessage
               id={`${fieldIdPrefix}-default-instructions-error`}
-              role="alert"
-              className="text-sm text-destructive"
+              tone="error"
             >
               {translate('errors.fieldTooLong', {
                 field: translate('fields.defaultInstructions'),
                 maximum: errorFor('defaultInstructions')?.maximum ?? 0,
               })}
-            </p>
+            </InlineMessage>
           ) : null}
         </div>
 
@@ -266,16 +261,15 @@ export default function SkillDetailCard({
                 value={skillDraft.systemPromptTemplate}
               />
               {errorFor('systemPromptTemplate') ? (
-                <p
+                <InlineMessage
                   id={`${fieldIdPrefix}-system-prompt-error`}
-                  role="alert"
-                  className="text-sm text-destructive"
+                  tone="error"
                 >
                   {translate('errors.fieldTooLong', {
                     field: translate('fields.systemPromptTemplate'),
                     maximum: errorFor('systemPromptTemplate')?.maximum ?? 0,
                   })}
-                </p>
+                </InlineMessage>
               ) : null}
             </div>
           </CollapsibleContent>

@@ -1,6 +1,7 @@
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
@@ -54,13 +55,15 @@ export default function AnnouncementComposeForm({
             onChange={(e) => onFieldChange('tweetText', e.target.value)}
             disabled={isSubmitting}
           />
-          <span
-            className={`absolute bottom-2 right-3 text-xs tabular-nums ${
-              tweetOverLimit ? 'text-destructive' : 'text-muted-foreground'
-            }`}
+          <InlineMessage
+            as="span"
+            className="absolute bottom-2 right-3 tabular-nums"
+            role="none"
+            size="xs"
+            tone={tweetOverLimit ? 'error' : 'muted'}
           >
             {tweetCharCount}/{TWEET_MAX_CHARS}
-          </span>
+          </InlineMessage>
         </div>
       </div>
 

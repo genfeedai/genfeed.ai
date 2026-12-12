@@ -8,7 +8,8 @@ import Container from '@ui/layout/container/Container';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { Toggle } from '@ui/primitives/toggle';
+import { InlineMessage } from '@ui/primitives/inline-message';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Suspense, useMemo } from 'react';
@@ -238,9 +239,9 @@ function WorkflowTemplatesPageContent() {
     <Container {...catalogChrome}>
       {previewOnly ? (
         <div className="mb-4 flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <p role="status" className="text-sm sm:min-w-56 sm:flex-1">
+          <InlineMessage className="sm:min-w-56 sm:flex-1" tone="muted">
             {translate('subscriptionRequired')}
-          </p>
+          </InlineMessage>
           {selection ? (
             <Button
               variant={ButtonVariant.SECONDARY}
@@ -258,9 +259,9 @@ function WorkflowTemplatesPageContent() {
         </div>
       ) : !isBootstrapping && actionError && !actionError.subscriptionScope ? (
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <p className="text-sm text-destructive" role="alert">
+          <InlineMessage tone="error">
             {actionError.detail ?? translate(`errors.${actionError.key}`)}
-          </p>
+          </InlineMessage>
           {actionError.key === 'bootstrap' && templateId ? (
             <Button
               variant={ButtonVariant.SECONDARY}
@@ -293,30 +294,23 @@ function WorkflowTemplatesPageContent() {
           <section
             aria-label={translate('sections.browseByType')}
             data-testid="templates-browse-section"
-            className="flex items-center gap-2 overflow-x-auto pb-1"
+            className="overflow-x-auto pb-1"
           >
-            {categoryOptions.map((option) => {
-              const active = selectedCategory === option.id;
-              return (
-                <Toggle
-                  key={option.id}
-                  size="sm"
-                  className="shrink-0 rounded-lg bg-muted px-3 text-xs data-[state=on]:bg-foreground data-[state=on]:text-background"
-                  aria-label={option.label}
-                  pressed={active}
-                  data-testid={
-                    option.id === 'all'
-                      ? undefined
-                      : 'workflow-template-type-tile'
-                  }
-                  onPressedChange={() =>
-                    dispatch({ type: 'SET_CATEGORY', category: option.id })
-                  }
-                >
-                  {option.label}
-                </Toggle>
-              );
-            })}
+            <SegmentedControl
+              ariaLabel={translate('sections.browseByType')}
+              onValueChange={(category) =>
+                dispatch({ type: 'SET_CATEGORY', category })
+              }
+              options={categoryOptions.map((option) => ({
+                label: option.label,
+                testId:
+                  option.id === 'all'
+                    ? undefined
+                    : 'workflow-template-type-tile',
+                value: option.id,
+              }))}
+              value={selectedCategory}
+            />
           </section>
         ) : null}
         <CollectionSection

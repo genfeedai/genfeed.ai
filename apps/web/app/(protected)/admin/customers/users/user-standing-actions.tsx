@@ -16,6 +16,7 @@ import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { Textarea } from '@ui/primitives/textarea';
 import { getApiErrorMessage } from '@utils/error/error-handler.util';
@@ -133,13 +134,8 @@ export default function UserStandingActions({
         ) : null}
       </div>
       {churn ? (
-        <p
-          className={
-            churn.failedSubscriptions.length > 0
-              ? 'text-sm text-destructive'
-              : 'text-sm text-muted-foreground'
-          }
-          role={churn.failedSubscriptions.length > 0 ? 'alert' : 'status'}
+        <InlineMessage
+          tone={churn.failedSubscriptions.length > 0 ? 'error' : 'muted'}
         >
           {churn.failedSubscriptions.length > 0
             ? translate('churnStillBilling', {
@@ -149,12 +145,10 @@ export default function UserStandingActions({
             : churn.cancelledSubscriptions > 0
               ? translate('churnEnded', { count: churn.cancelledSubscriptions })
               : translate('churnDone')}
-        </p>
+        </InlineMessage>
       ) : null}
       {error && standing !== 'active' ? (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
+        <InlineMessage tone="error">{error}</InlineMessage>
       ) : null}
 
       <Modal

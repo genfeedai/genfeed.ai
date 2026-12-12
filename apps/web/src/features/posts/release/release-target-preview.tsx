@@ -10,6 +10,7 @@ import type {
   IReleaseGroup,
 } from '@genfeedai/contracts/interfaces';
 import { Badge } from '@ui/primitives/badge';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useMemo } from 'react';
 import TargetPreview from '@/components/previews/TargetPreview';
 import ThreadPreviewPanel from '@/features/posts/components/posts/preview/thread-preview-panel/ThreadPreviewPanel';
@@ -40,9 +41,15 @@ function replyStatus(post: {
   return (
     <>
       {post.targetError?.message ? (
-        <span className="mr-auto truncate text-xs text-destructive">
+        <InlineMessage
+          as="span"
+          className="mr-auto truncate"
+          role="none"
+          size="xs"
+          tone="error"
+        >
           {post.targetError.message}
-        </span>
+        </InlineMessage>
       ) : null}
       <Badge variant={badgeVariantForTone(badge.tone)}>{badge.label}</Badge>
     </>

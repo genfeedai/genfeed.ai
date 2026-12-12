@@ -32,6 +32,7 @@ import {
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { Copy, Ellipsis, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
@@ -412,9 +413,14 @@ const PostsGrid = memo(
                 {post.status === PostStatus.FAILED &&
                   post.targetError?.message && (
                     <SimpleTooltip label={post.targetError.message}>
-                      <p className="mt-3 truncate text-xs text-destructive">
+                      <InlineMessage
+                        className="mt-3 truncate"
+                        role="none"
+                        size="xs"
+                        tone="error"
+                      >
                         {post.targetError.message}
-                      </p>
+                      </InlineMessage>
                     </SimpleTooltip>
                   )}
 

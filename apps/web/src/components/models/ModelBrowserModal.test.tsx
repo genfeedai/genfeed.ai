@@ -2,7 +2,7 @@
 
 import { ModelCategory, QualityTier } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModelBrowserModal } from './ModelBrowserModal';
 
@@ -108,7 +108,7 @@ describe('ModelBrowserModal', () => {
   it('selects a model, records it as recent and closes', () => {
     const { onClose, onSelect } = renderModal({});
 
-    fireEvent.click(screen.getByRole('button', { name: /Flux 2 Pro/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Flux 2 Pro/ }));
 
     expect(onSelect).toHaveBeenCalledWith(MODELS[2]);
     expect(mocks.addRecentModel).toHaveBeenCalledWith({
@@ -119,14 +119,26 @@ describe('ModelBrowserModal', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('marks the current model as pressed', () => {
+  it('marks the current model as the checked option of the model group', () => {
     renderModal({ selectedKey: 'black-forest-labs/flux-2-pro' });
 
+    const group = screen.getByRole('radiogroup', { name: 'All models' });
     expect(
-      screen
-        .getByRole('button', { name: /Flux 2 Pro/ })
-        .getAttribute('aria-pressed'),
+      within(group)
+        .getByRole('radio', { name: /Flux 2 Pro/ })
+        .getAttribute('aria-checked'),
     ).toBe('true');
+  });
+
+  it('picks the current model again and closes when it is pressed', () => {
+    const { onClose, onSelect } = renderModal({
+      selectedKey: 'black-forest-labs/flux-2-pro',
+    });
+
+    fireEvent.click(screen.getByRole('radio', { name: /Flux 2 Pro/ }));
+
+    expect(onSelect).toHaveBeenCalledWith(MODELS[2]);
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('shows loading, error and empty states', () => {

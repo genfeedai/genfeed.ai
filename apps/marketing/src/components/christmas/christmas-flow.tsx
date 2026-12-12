@@ -13,6 +13,7 @@ import {
   DialogFooter,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import Spinner from '@ui/primitives/spinner';
 import { WEBSITE_ANALYTICS_EVENTS } from '@website-src/analytics/analytics-events';
@@ -352,9 +353,9 @@ export function ChristmasFlowProvider({
                   </div>
                 )}
                 {uploadError ? (
-                  <p className="mt-3 text-sm text-destructive" role="alert">
+                  <InlineMessage className="mt-3" tone="error">
                     {uploadError}
-                  </p>
+                  </InlineMessage>
                 ) : null}
                 <ul className="mt-5 flex flex-col gap-2.5 text-sm text-muted-foreground">
                   {copy.upload.tips.map((tip) => (
@@ -459,6 +460,7 @@ export function ChristmasFlowProvider({
                 <div className="mt-4">
                   <Input
                     autoComplete="email"
+                    className="h-11 md:h-8"
                     hasError={Boolean(checkoutError)}
                     id="christmas-email"
                     inputMode="email"
@@ -471,9 +473,9 @@ export function ChristmasFlowProvider({
                   />
                 </div>
                 {checkoutError ? (
-                  <p className="mt-2 text-sm text-destructive" role="alert">
+                  <InlineMessage className="mt-2" tone="error">
                     {checkoutError}
-                  </p>
+                  </InlineMessage>
                 ) : null}
                 <p className="mt-4 text-xs text-muted-foreground">
                   {copy.checkout.note}

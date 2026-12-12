@@ -15,6 +15,7 @@ import { VideosService } from '@services/ingredients/videos.service';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Textarea } from '@ui/primitives/textarea';
 import { useTranslations } from 'next-intl';
@@ -233,7 +234,9 @@ export default function StoryboardRunScenes({
           className="max-w-sm"
         />
       ) : null}
-      {libraryError ? <p role="alert">{libraryError}</p> : null}
+      {libraryError ? (
+        <InlineMessage tone="error">{libraryError}</InlineMessage>
+      ) : null}
       <ContentLibraryPicker
         isOpen={isPickerOpen}
         onOpenChange={setPickerOpen}
@@ -255,9 +258,7 @@ export default function StoryboardRunScenes({
           : t('awaitingAnalysis')}
       </div>
       {pipeline?.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {pipeline.error}
-        </p>
+        <InlineMessage tone="error">{pipeline.error}</InlineMessage>
       ) : null}
       <div className="flex flex-wrap gap-2">
         <Button
@@ -535,7 +536,7 @@ export default function StoryboardRunScenes({
               ) : null}
             </div>
             {progress ? (
-              <p role="status" className="text-xs">
+              <InlineMessage role="none" size="xs" tone="muted">
                 {t('progress', {
                   image: progress.image.state,
                   video: progress.video.state,
@@ -543,18 +544,20 @@ export default function StoryboardRunScenes({
                   actual: progress.actualDurationSeconds ?? 0,
                 })}{' '}
                 {progress.image.error ?? progress.video.error}
-              </p>
+              </InlineMessage>
             ) : null}
           </div>
         );
       })}
       {hasIncompleteIdentity ? (
-        <p className="text-xs text-destructive">{t('identityPairRequired')}</p>
+        <InlineMessage size="xs" tone="error">
+          {t('identityPairRequired')}
+        </InlineMessage>
       ) : null}
       {dirty ? (
-        <p role="status" className="text-xs text-muted-foreground">
+        <InlineMessage size="xs" tone="muted">
           {t.has?.('unsavedChanges') ? t('unsavedChanges') : 'Unsaved changes'}
-        </p>
+        </InlineMessage>
       ) : null}
       <Button
         label={t('save')}

@@ -4,6 +4,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import type { IMetadata } from '@genfeedai/contracts/interfaces';
 import { formatDuration } from '@genfeedai/helpers';
 import type { ModalGalleryItemMusicProps } from '@genfeedai/props/modals/modal-gallery.props';
+import Card from '@ui/card/Card';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
 import { Button } from '@ui/primitives/button';
 import { Music } from 'lucide-react';
@@ -22,15 +23,10 @@ export default function ModalGalleryItemMusic({
   const audioUrl = useIngredientMediaUrl(music);
 
   return (
-    <div
-      className={`relative p-4 transition-[box-shadow,background-color] cursor-pointer group ${
-        isSelected
-          ? 'shadow-border-strong bg-primary/5'
-          : 'shadow-border hover:shadow-border-strong bg-background'
-      }`}
-    >
+    <Card className="relative" isInteractive isSelected={isSelected}>
       <div className="flex items-center gap-3">
         <Button
+          aria-pressed={isSelected}
           className="flex min-w-0 flex-1 items-center gap-3 text-left"
           onClick={() => onSelect(music)}
           type="button"
@@ -68,12 +64,6 @@ export default function ModalGalleryItemMusic({
           stopOnUnmount
         />
       </div>
-
-      {isSelected && (
-        <div className="absolute top-2 right-2">
-          <div className="size-2 bg-primary rounded-full" />
-        </div>
-      )}
-    </div>
+    </Card>
   );
 }

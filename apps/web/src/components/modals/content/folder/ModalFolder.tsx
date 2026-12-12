@@ -2,16 +2,12 @@ import { type FolderSchema, folderSchema } from '@genfeedai/client/schemas';
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { ButtonVariant, ModalEnum, PageScope } from '@genfeedai/contracts';
 import type { IBrand, IFolder } from '@genfeedai/contracts/interfaces';
-import {
-  hasFormErrors,
-  parseFormErrors,
-} from '@genfeedai/helpers/ui/form-error/form-error.helper';
 import type { ModalFolderProps } from '@genfeedai/props/modals/modal.props';
 import { FoldersService } from '@genfeedai/services/content/folders.service';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
 import ModalActions from '@ui/modals/actions/ModalActions';
+import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
 import Modal from '@ui/modals/modal/Modal';
-import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
@@ -112,15 +108,7 @@ export default function ModalFolder({
       onClose={handleModalClose}
     >
       <Form ref={formRef} onSubmit={onSubmit}>
-        {hasFormErrors(form.formState.errors) && (
-          <Alert variant="destructive">
-            <div className="space-y-1">
-              {parseFormErrors(form.formState.errors).map((error) => (
-                <div key={error}>{error}</div>
-              ))}
-            </div>
-          </Alert>
-        )}
+        <ModalFormErrors errors={form.formState.errors} />
 
         <FormControl label={t('label')}>
           <Input

@@ -29,7 +29,7 @@ export default function ContainerTitle({
 
   const titleContent = (
     <>
-      <h1 className="text-base font-semibold tracking-[-0.01em] text-foreground">
+      <h1 className="text-base font-semibold tracking-normal text-foreground">
         {title}
       </h1>
       {hasBreadcrumb ? (

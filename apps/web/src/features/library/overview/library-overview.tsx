@@ -25,6 +25,7 @@ import KPISection from '@ui/kpi/kpi-section/KPISection';
 import { Alert, AlertActions, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { ClipboardCheck, Library, ScanFace, TriangleAlert } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -202,9 +203,9 @@ export default function LibraryOverview({
             </AlertActions>
           </Alert>
         ) : recent.isLoading ? (
-          <p role="status" className="text-sm text-muted-foreground">
+          <InlineMessage tone="muted">
             {translate('recentLoading')}
-          </p>
+          </InlineMessage>
         ) : recent.items.length === 0 ? (
           <EmptyState
             description={translate('recentEmpty')}

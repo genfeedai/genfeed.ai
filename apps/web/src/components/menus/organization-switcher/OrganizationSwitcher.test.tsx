@@ -471,6 +471,29 @@ describe('OrganizationSwitcher', () => {
     expect(window.location.reload).not.toHaveBeenCalled();
   });
 
+  it('shows a failed create as a destructive alert in the dialog', async () => {
+    mockSubscriptionTier = 'scale';
+    mockCreateOrganization.mockRejectedValueOnce(new Error('network'));
+
+    renderSwitcher();
+
+    await waitFor(() => {
+      expect(capturedFooterActions).toHaveLength(1);
+    });
+    act(() => capturedFooterActions[0]?.onAction());
+
+    fireEvent.change(await screen.findByLabelText(/nameLabel/), {
+      target: { value: 'Globex' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'create' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Could not create the organization. Try again.',
+    );
+    expect(alert.querySelector('[data-slot="alert-icon"]')).not.toBeNull();
+  });
+
   it('renders the organization as a keyboard-operable h-8 chip', async () => {
     renderSwitcher();
 

@@ -1,5 +1,12 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Label } from '@ui/primitives/label';
@@ -53,7 +60,7 @@ export function EngagementOpportunityCard({
   }
 
   return (
-    <div className="my-2 border border-border bg-background p-4">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="mb-3 flex items-center gap-2">
         <MessageSquare className="size-5 text-muted-foreground" />
         <h3 className="text-sm font-semibold">
@@ -68,8 +75,13 @@ export function EngagementOpportunityCard({
       )}
 
       {originalPost && (
-        <div className="mb-3 rounded border border-border bg-muted p-3">
-          <div className="mb-1 flex items-center gap-1.5">
+        <Card
+          className="mb-3"
+          gap={CardGap.SM}
+          padding={CardPadding.SM}
+          variant={CardVariant.INSET}
+        >
+          <div className="flex items-center gap-1.5">
             <span className="text-xs font-medium text-foreground">
               {originalPost.author}
             </span>
@@ -82,7 +94,7 @@ export function EngagementOpportunityCard({
           <p className="line-clamp-3 text-xs text-muted-foreground">
             {originalPost.content}
           </p>
-        </div>
+        </Card>
       )}
 
       <div className="flex flex-col gap-1.5 mb-3">
@@ -101,9 +113,11 @@ export function EngagementOpportunityCard({
             className="w-full resize-none"
           />
         ) : (
-          <div className="rounded border border-border bg-background p-2.5 text-sm text-foreground">
-            {reply || 'No draft reply provided'}
-          </div>
+          <Card padding={CardPadding.SM} variant={CardVariant.BORDERED}>
+            <p className="text-sm text-foreground">
+              {reply || 'No draft reply provided'}
+            </p>
+          </Card>
         )}
       </div>
 
@@ -137,6 +151,6 @@ export function EngagementOpportunityCard({
           Skip
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }

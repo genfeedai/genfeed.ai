@@ -3,9 +3,16 @@ import type {
   AgentUiActionHandler,
   AgentUiActionOf,
 } from '@genfeedai/agent/models/agent-chat.model';
-import { ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
+import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
-import { CircleCheck, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { type ReactElement, useCallback } from 'react';
 
 interface BrandInterviewOfferCardProps {
@@ -53,17 +60,14 @@ export function BrandInterviewOfferCard({
 
   if (isStarted) {
     return (
-      <div className="my-2 border border-success/20 bg-background p-4">
-        <div className="flex items-center gap-2 text-success">
-          <CircleCheck className="size-5" />
-          <span className="text-sm font-medium">Interview started.</span>
-        </div>
-      </div>
+      <Alert className="my-2" variant="success">
+        Interview started.
+      </Alert>
     );
   }
 
   return (
-    <div className="my-2 border border-border bg-background p-4">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="mb-3 flex items-center gap-2">
         <Sparkles className="size-5 text-muted-foreground" />
         <h3 className="text-sm font-semibold text-foreground">
@@ -78,25 +82,35 @@ export function BrandInterviewOfferCard({
       ) : null}
 
       {completenessScore !== null ? (
-        <div className="mb-3 border border-border bg-card/40 p-3">
+        <Card
+          className="mb-3"
+          gap={CardGap.NONE}
+          padding={CardPadding.SM}
+          variant={CardVariant.INSET}
+        >
           <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
             Current completeness
           </p>
           <p className="mt-1 text-sm font-semibold text-foreground">
             {completenessScore}%
           </p>
-        </div>
+        </Card>
       ) : null}
 
       {currentQuestion ? (
-        <div className="mb-3 border border-border bg-card/40 p-3">
+        <Card
+          className="mb-3"
+          gap={CardGap.NONE}
+          padding={CardPadding.SM}
+          variant={CardVariant.INSET}
+        >
           <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
             First question
           </p>
           <p className="mt-1 text-sm text-foreground">
             {currentQuestion.questionText}
           </p>
-        </div>
+        </Card>
       ) : null}
 
       {startCta?.action ? (
@@ -113,6 +127,6 @@ export function BrandInterviewOfferCard({
           {isStarting ? 'Starting...' : (startCta.label ?? 'Start interview')}
         </Button>
       ) : null}
-    </div>
+    </Card>
   );
 }

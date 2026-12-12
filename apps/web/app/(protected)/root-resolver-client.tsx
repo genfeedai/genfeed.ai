@@ -16,6 +16,7 @@ import {
 import { useAccessState } from '@providers/access-state/access-state.provider';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -162,9 +163,9 @@ export default function ProtectedRootResolver() {
 
   if (hasNoBrandAccess)
     return (
-      <p className="px-6 py-12 text-muted-foreground" role="status">
+      <InlineMessage className="px-6 py-12" tone="muted">
         {translate('noBrandAccess')}
-      </p>
+      </InlineMessage>
     );
 
   if (needsWorkspaceAction) {

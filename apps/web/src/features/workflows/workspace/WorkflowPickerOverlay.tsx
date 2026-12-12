@@ -11,6 +11,7 @@ import Card from '@ui/card/Card';
 import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import FormSearchbar from '@ui/primitives/searchbar';
 import Spinner from '@ui/primitives/spinner';
 import { ExternalLink, Paperclip, Zap } from 'lucide-react';
@@ -70,7 +71,7 @@ export function WorkflowPickerOverlay({
           </div>
         ) : error ? (
           <div className="gen-shell-empty-state space-y-3 p-4 text-sm">
-            <p className="text-destructive">{error}</p>
+            <InlineMessage tone="error">{error}</InlineMessage>
             <Button
               onClick={retry}
               size={ButtonSize.SM}

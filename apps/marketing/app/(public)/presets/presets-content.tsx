@@ -31,7 +31,7 @@ function CatalogSignal({
           { label: 'Image and edit', value: pages.length - videoCount },
         ].map((item) => (
           <div key={item.label}>
-            <Text className="text-4xl font-semibold tracking-[-0.02em] text-foreground sm:text-5xl">
+            <Text className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
               {item.value}
             </Text>
             <Text className="mt-3 block text-sm text-muted-foreground">

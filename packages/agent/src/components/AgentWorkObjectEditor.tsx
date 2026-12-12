@@ -7,6 +7,7 @@ import type { AgentWorkObjectActionPayload } from '@genfeedai/contracts/interfac
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import {
   Table,
@@ -189,7 +190,7 @@ export function AgentWorkObjectEditor({
           }}
         />
       )}
-      <p role="status" className="text-xs text-muted-foreground">
+      <InlineMessage size="xs" tone="muted">
         {reviewing
           ? translate('reviewing')
           : dirty
@@ -201,11 +202,11 @@ export function AgentWorkObjectEditor({
               : object.reviewStatus === 'failed'
                 ? translate('failed')
                 : translate('saved')}
-      </p>
+      </InlineMessage>
       {error || object.reviewError ? (
-        <p role="alert" className="text-xs text-destructive">
+        <InlineMessage size="xs" tone="error">
           {error ?? object.reviewError}
-        </p>
+        </InlineMessage>
       ) : null}
       {!isReadOnly ? (
         <div className="flex flex-wrap items-center gap-2">

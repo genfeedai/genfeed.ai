@@ -19,6 +19,7 @@ import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { RefreshCw } from 'lucide-react';
@@ -62,7 +63,9 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
   if (!project)
     return (
       <Container label={t('title')}>
-        <p role={error ? 'alert' : 'status'}>{error || t('loading')}</p>
+        <InlineMessage tone={error ? 'error' : 'muted'}>
+          {error || t('loading')}
+        </InlineMessage>
       </Container>
     );
   const projectName = project.name;
@@ -206,7 +209,7 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
         )}
         <div className="flex flex-wrap items-center gap-3 text-sm">
           {!isFreshIdeasDraft && <span>{formatEnumLabel(project.status)}</span>}
-          <span role="status">
+          <InlineMessage as="span" tone="muted">
             {isSaving
               ? t('saving')
               : hasUnsavedChanges
@@ -214,7 +217,7 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
                 : isFreshIdeasDraft
                   ? null
                   : t('saved')}
-          </span>
+          </InlineMessage>
           {ideas && !draft && (
             <Button
               variant={ButtonVariant.SECONDARY}
@@ -245,7 +248,7 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
             </Button>
           </div>
         )}
-        {notice && <p role="status">{notice}</p>}
+        {notice && <InlineMessage tone="muted">{notice}</InlineMessage>}
         {isFreshIdeasDraft ? null : (
           <OptionTileGroup
             ariaLabel={t('stepsLabel')}
@@ -264,7 +267,9 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
             ))}
           </OptionTileGroup>
         )}
-        {ideas && !isIdeasEnabled && <p role="alert">{t('ideasDisabled')}</p>}
+        {ideas && !isIdeasEnabled && (
+          <InlineMessage tone="error">{t('ideasDisabled')}</InlineMessage>
+        )}
         {ideas && !readiness.ready && (
           <CollectionSection title={t('readiness')}>
             <ul className="space-y-2">

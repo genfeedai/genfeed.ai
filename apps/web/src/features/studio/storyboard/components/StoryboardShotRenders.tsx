@@ -8,6 +8,7 @@ import type {
 } from '@genfeedai/contracts/api-types/contracts/storyboard-shot-render.contract';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Clapperboard, Film, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { StoryboardShotRendersProps } from '@/features/studio/props/storyboard.props';
@@ -82,9 +83,9 @@ export default function StoryboardShotRenders({
                 />
               ) : null}
               {render && !render.isCurrent ? (
-                <p className="text-xs text-warning">
+                <InlineMessage role="none" size="xs" tone="warning">
                   {translate('earlierVersion')}
-                </p>
+                </InlineMessage>
               ) : null}
               {render?.qa?.state === 'checking' ? (
                 <p className="text-xs text-muted-foreground">
@@ -102,20 +103,20 @@ export default function StoryboardShotRenders({
                 </p>
               ) : null}
               {render?.qa?.state === 'failed' ? (
-                <p className="text-xs text-destructive" role="alert">
+                <InlineMessage size="xs" tone="error">
                   {translate('qaFailed', {
                     reasons: render.qa.failures
                       .map((failure) => failure.message)
                       .join('; '),
                   })}
-                </p>
+                </InlineMessage>
               ) : null}
               {render?.qa?.continuity?.state === 'flagged' ? (
-                <p className="text-xs text-warning">
+                <InlineMessage role="none" size="xs" tone="warning">
                   {translate('qaContinuity', {
                     notes: render.qa.continuity.notes.join(' '),
                   })}
-                </p>
+                </InlineMessage>
               ) : null}
             </div>
           );

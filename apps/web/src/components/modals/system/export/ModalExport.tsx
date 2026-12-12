@@ -9,6 +9,7 @@ import { ButtonSize, ButtonVariant, ModalEnum } from '@genfeedai/contracts';
 import { closeModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import type { ModalExportProps } from '@genfeedai/props/modals/modal.props';
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema';
+import CardIcon from '@ui/card/icon/CardIcon';
 import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
@@ -109,11 +110,7 @@ export default function ModalExport({
           {FORMAT_OPTIONS.map(({ Icon, hintKey, label, value }) => (
             <OptionTile
               description={translate(hintKey)}
-              icon={
-                <span className="flex size-8 items-center justify-center rounded-md bg-background-tertiary text-muted-foreground">
-                  <Icon aria-hidden="true" className="size-4" />
-                </span>
-              }
+              icon={<CardIcon icon={Icon} />}
               key={value}
               title={label}
               value={value}

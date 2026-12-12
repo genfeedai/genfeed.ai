@@ -1,12 +1,19 @@
 'use client';
 
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
-import { ButtonSize, ButtonVariant, TagScope } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardEmptySize,
+  TagScope,
+} from '@genfeedai/contracts';
 import type { ITag } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
 import { TagsService } from '@genfeedai/services/content/tags.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
+import Loading from '@ui/loading/default/Loading';
+import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -17,6 +24,7 @@ import {
   DialogTitle,
 } from '@ui/primitives/dialog';
 import { EditableText } from '@ui/primitives/editable-text';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { Input } from '@ui/primitives/input';
 import {
   Popover,
@@ -77,18 +85,22 @@ function TagManagerRow({
           />
         )}
       </div>
-      <span className="shrink-0 text-xs text-foreground/50">
-        {tag.scope === TagScope.ORGANIZATION
-          ? translate('scopeOrganization')
-          : tag.scope === TagScope.GLOBAL
-            ? translate('scopeDefault')
-            : translate('scopeBrand')}
-        {typeof tag.assetCount === 'number' ? ` · ${tag.assetCount}` : ''}
-      </span>
+      <div className="flex shrink-0 items-center gap-1">
+        <Badge variant="outline">
+          {tag.scope === TagScope.ORGANIZATION
+            ? translate('scopeOrganization')
+            : tag.scope === TagScope.GLOBAL
+              ? translate('scopeDefault')
+              : translate('scopeBrand')}
+        </Badge>
+        {typeof tag.assetCount === 'number' ? (
+          <Badge variant="secondary">{tag.assetCount}</Badge>
+        ) : null}
+      </div>
       {isReadOnly ? (
-        <span className="w-24 shrink-0 text-right text-xs text-foreground/50">
-          {translate('readOnly')}
-        </span>
+        <div className="flex w-24 shrink-0 justify-end">
+          <Badge variant="secondary">{translate('readOnly')}</Badge>
+        </div>
       ) : (
         <>
           <Popover>
@@ -298,13 +310,12 @@ export default function LibraryTagManagerDialog({
           </div>
 
           {isLoading ? (
-            <p className="text-sm text-foreground/60" role="status">
-              {translate('loading')}
-            </p>
+            <Loading isFullSize={false} message={translate('loading')} />
           ) : tags.length === 0 ? (
-            <p className="text-sm text-foreground/60">
-              {translate('emptyGuidance')}
-            </p>
+            <EmptyState
+              size={CardEmptySize.SM}
+              title={translate('emptyGuidance')}
+            />
           ) : (
             <ul className="divide-y divide-foreground/5">
               {tags.map((tag) => (

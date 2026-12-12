@@ -6,6 +6,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { Switch } from '@ui/primitives/switch';
 import SettingsRow from '@ui/settings/SettingsRow';
@@ -91,7 +92,9 @@ function ModelOverridePicker({
         </SelectContent>
       </Select>
       {unresolvedKey ? (
-        <p className="mt-1 text-xs text-warning">{unresolvedNotice}</p>
+        <InlineMessage className="mt-1" role="none" size="xs" tone="warning">
+          {unresolvedNotice}
+        </InlineMessage>
       ) : null}
     </>
   );

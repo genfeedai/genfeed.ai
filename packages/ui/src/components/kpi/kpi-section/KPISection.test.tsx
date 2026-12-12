@@ -39,7 +39,7 @@ describe('KPISection', () => {
     expect(heading).toHaveClass(
       'text-xl',
       'font-semibold',
-      'tracking-[-0.02em]',
+      'tracking-tight',
       'text-foreground',
     );
     expect(heading).not.toHaveClass('font-serif-italic');

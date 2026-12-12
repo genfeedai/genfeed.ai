@@ -6,6 +6,7 @@ import type { IBrandKitImportResult } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { BrandsService } from '@services/social/brands.service';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import SettingsSection from '@ui/settings/SettingsSection';
@@ -124,9 +125,9 @@ export default function BrandKitTransferCard({
         </div>
         <p className="text-2xs text-muted-foreground">{t('importHelp')}</p>
         {problem ? (
-          <p role="alert" className="text-xs text-destructive">
+          <InlineMessage size="xs" tone="error">
             {t(problem)}
-          </p>
+          </InlineMessage>
         ) : null}
         {result ? (
           <div role="status" className="flex flex-col gap-1 text-xs">

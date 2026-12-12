@@ -1,7 +1,12 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import type {
   VideoQaFailure,
   VideoQaNodeData,
@@ -12,6 +17,7 @@ import { Checkbox } from '@genfeedai/ui/primitives/checkbox';
 import { Input } from '@genfeedai/ui/primitives/input';
 import { Label } from '@genfeedai/ui/primitives/label';
 import Spinner from '@genfeedai/ui/primitives/spinner';
+import Card from '@ui/card/Card';
 import type { NodeProps } from '@xyflow/react';
 import { ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
@@ -125,7 +131,11 @@ function VideoQaNodeComponent(props: NodeProps) {
         </div>
 
         {report && (
-          <div className="space-y-2 rounded border border-border bg-background p-2">
+          <Card
+            gap={CardGap.SM}
+            padding={CardPadding.SM}
+            variant={CardVariant.INSET}
+          >
             <div
               className={
                 report.passed
@@ -178,7 +188,7 @@ function VideoQaNodeComponent(props: NodeProps) {
                 width={200}
               />
             )}
-          </div>
+          </Card>
         )}
 
         <Button

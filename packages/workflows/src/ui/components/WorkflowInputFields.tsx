@@ -2,6 +2,7 @@
 
 import { Checkbox } from '@genfeedai/ui/primitives/checkbox';
 import Field from '@genfeedai/ui/primitives/field';
+import { InlineMessage } from '@genfeedai/ui/primitives/inline-message';
 import { Input } from '@genfeedai/ui/primitives/input';
 import { SelectField } from '@genfeedai/ui/primitives/select';
 import { Textarea } from '@genfeedai/ui/primitives/textarea';
@@ -199,7 +200,7 @@ function FieldNotes({
       {description ? (
         <p className="text-sm text-muted-foreground">{description}</p>
       ) : null}
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
     </>
   );
 }
