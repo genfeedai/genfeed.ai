@@ -11,26 +11,6 @@ vi.mock('@services/core/environment.service', () => ({
 
 const CLAIM = 'Claim this profile';
 
-function answerClaim({
-  isClaimable = true,
-  claimStatus = 204,
-}: {
-  isClaimable?: boolean;
-  claimStatus?: number;
-} = {}) {
-  const posted: string[] = [];
-  const handler = async (url: string, init?: RequestInit) => {
-    if (init?.method === 'POST') {
-      posted.push(url);
-      return new Response(null, { status: claimStatus });
-    }
-    return new Response(JSON.stringify({ data: { isClaimable } }), {
-      status: 200,
-    });
-  };
-  return { handler, posted };
-}
-
 describe('ClaimProfileButton', () => {
   const originalFetch = globalThis.fetch;
   const fetchMock = vi.fn();
@@ -44,37 +24,26 @@ describe('ClaimProfileButton', () => {
     globalThis.fetch = originalFetch;
   });
 
-  it('shows nothing on a profile that is not waiting to be claimed', async () => {
-    const { handler } = answerClaim({ isClaimable: false });
-    fetchMock.mockImplementation(handler);
-
-    render(<ClaimProfileButton brandId="brand-1" />);
-
-    await vi.waitFor(() => expect(fetchMock.mock.calls.length).toBe(1));
-    expect(screen.queryByText(CLAIM)).not.toBeInTheDocument();
-  });
-
   it('emails the claim link and says where it went', async () => {
-    const { handler, posted } = answerClaim();
-    fetchMock.mockImplementation(handler);
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 
     render(<ClaimProfileButton brandId="brand-1" />);
-    fireEvent.click(await screen.findByText(CLAIM));
+    fireEvent.click(screen.getByText(CLAIM));
 
     expect(await screen.findByRole('status')).toHaveTextContent(
       'We emailed the claim link to the address this profile was prepared for',
     );
-    expect(posted).toEqual([
+    expect(fetchMock).toHaveBeenCalledWith(
       'https://api.genfeed.ai/v1/public/brands/brand-1/claim',
-    ]);
+      { method: 'POST' },
+    );
   });
 
   it('keeps the button and says so when the email could not be sent', async () => {
-    const { handler } = answerClaim({ claimStatus: 429 });
-    fetchMock.mockImplementation(handler);
+    fetchMock.mockResolvedValue(new Response(null, { status: 429 }));
 
     render(<ClaimProfileButton brandId="brand-1" />);
-    fireEvent.click(await screen.findByText(CLAIM));
+    fireEvent.click(screen.getByText(CLAIM));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'We could not send the link',

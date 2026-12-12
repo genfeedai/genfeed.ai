@@ -1,3 +1,4 @@
+import { fetchProfileClaimable } from '@data/profile-claim';
 import { toPlainMedia } from '@data/public-media-transport';
 import { AssetScope } from '@genfeedai/contracts';
 import {
@@ -42,6 +43,8 @@ export interface CreatorProfileData {
   counts: CreatorTabCounts;
   /** True when the creator's public Analytics page can be shown. */
   hasAnalytics: boolean;
+  /** True while the profile was prepared for someone and waits to be claimed. */
+  isClaimable: boolean;
   /** Lifetime totals; null when the API has none or could not answer. */
   reach: IPublicBrandReach | null;
 }
@@ -353,13 +356,20 @@ export const getCreatorProfileData = cache(
       return null;
     }
 
-    const [counts, reach, analytics] = await Promise.all([
+    const [counts, reach, analytics, isClaimable] = await Promise.all([
       getCreatorCounts(brand.id),
       getPublicReach(brand.id),
       getPublicAnalytics(brand.id),
+      fetchProfileClaimable(brand.id),
     ]);
 
-    return { brand, counts, hasAnalytics: analytics !== null, reach };
+    return {
+      brand,
+      counts,
+      hasAnalytics: analytics !== null,
+      isClaimable,
+      reach,
+    };
   },
 );
 

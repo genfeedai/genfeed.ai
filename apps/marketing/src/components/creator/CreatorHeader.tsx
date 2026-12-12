@@ -31,6 +31,7 @@ export default function CreatorHeader({
   brand,
   handle,
   hasAnalytics = false,
+  isClaimable = false,
   profileUrl,
   reach = null,
 }: CreatorHeaderProps): React.ReactElement {
@@ -100,7 +101,9 @@ export default function CreatorHeader({
           </div>
         ) : null}
         <CreatorAccounts brand={brand} handle={handle} />
-        <ClaimProfileButton brandId={brand.id} className={ACTION_CLASS} />
+        {isClaimable ? (
+          <ClaimProfileButton brandId={brand.id} className={ACTION_CLASS} />
+        ) : null}
       </div>
       <ViewTracker id={brand.id} target="profile" />
     </header>

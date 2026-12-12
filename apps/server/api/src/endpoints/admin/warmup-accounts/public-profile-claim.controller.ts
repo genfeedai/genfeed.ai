@@ -1,4 +1,5 @@
 import { ProfileClaimService } from '@api/endpoints/admin/warmup-accounts/profile-claim.service';
+import { SkipRoles } from '@api/helpers/decorators/roles/roles.decorator';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { Public } from '@libs/decorators/public.decorator';
 import {
@@ -32,6 +33,7 @@ export class PublicProfileClaimController {
   }
 
   @Post(':brandId/claim')
+  @SkipRoles()
   @HttpCode(HttpStatus.NO_CONTENT)
   @Header('Cache-Control', 'no-store')
   @RateLimit({ limit: 5, scope: 'ip', windowMs: 60_000 })

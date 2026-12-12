@@ -61,6 +61,8 @@ export interface CreatorHeaderProps {
   handle: string;
   /** The Analytics button shows only when the analytics page can be served. */
   hasAnalytics?: boolean;
+  /** "Claim this profile" shows only while the profile waits to be claimed. */
+  isClaimable?: boolean;
   profileUrl: string;
   reach?: CreatorReach | null;
 }
@@ -94,6 +96,7 @@ export interface CreatorProfileLayoutProps {
   counts: CreatorTabCounts;
   handle: string;
   hasAnalytics?: boolean;
+  isClaimable?: boolean;
   reach?: CreatorReach | null;
 }
 

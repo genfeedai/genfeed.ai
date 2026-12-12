@@ -1,44 +1,25 @@
 'use client';
 
-import {
-  fetchProfileClaimable,
-  requestProfileClaim,
-} from '@data/profile-claim';
+import { requestProfileClaim } from '@data/profile-claim';
 import { ButtonVariant } from '@genfeedai/contracts';
 import type { ClaimProfileButtonProps } from '@props/content/creator.props';
 import { Button } from '@ui/primitives/button';
 import { KeyRound } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
-type ClaimStatus = 'hidden' | 'idle' | 'sending' | 'sent' | 'failed';
+type ClaimStatus = 'idle' | 'sending' | 'sent' | 'failed';
 
 /**
- * "Claim this profile" on a profile Genfeed prepared for someone. It shows
- * only while the profile can be claimed, and emails the claim link to the
+ * "Claim this profile" on a profile Genfeed prepared for someone. The header
+ * renders it only while the profile can be claimed. It emails the claim link to the
  * address the profile was prepared for, never to the visitor, so only that
  * person can take it.
  */
 export default function ClaimProfileButton({
   brandId,
   className,
-}: ClaimProfileButtonProps): React.ReactElement | null {
-  const [status, setStatus] = useState<ClaimStatus>('hidden');
-
-  // use-effect-audit: ignore abortable claimability read for a statically cached page
-  useEffect(() => {
-    const controller = new AbortController();
-    async function load(): Promise<void> {
-      try {
-        if (await fetchProfileClaimable(brandId, controller.signal)) {
-          setStatus('idle');
-        }
-      } catch {
-        // A failed read keeps the button hidden; the profile is unaffected.
-      }
-    }
-    void load();
-    return () => controller.abort();
-  }, [brandId]);
+}: ClaimProfileButtonProps): React.ReactElement {
+  const [status, setStatus] = useState<ClaimStatus>('idle');
 
   async function claim(): Promise<void> {
     setStatus('sending');
@@ -48,8 +29,6 @@ export default function ClaimProfileButton({
       setStatus('failed');
     }
   }
-
-  if (status === 'hidden') return null;
 
   if (status === 'sent') {
     return (

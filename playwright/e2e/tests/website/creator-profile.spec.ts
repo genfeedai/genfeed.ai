@@ -552,29 +552,16 @@ test.describe('Creator profile: posts', () => {
 });
 
 /**
- * "Claim this profile" on a profile prepared for someone: it shows only when
- * the API says the profile can be claimed, and a click asks for the claim
- * email. The claim API is mocked; the profile page is real, so the test stands
- * down where the Genfeed brand's page is not served.
+ * "Claim this profile" shows only on a profile prepared for someone and not
+ * yet claimed. The page reads that while it renders, so the test checks the
+ * Genfeed brand's own profile, which was never prepared for anyone, and stands
+ * down where that page is not served. The click is covered by the component
+ * test.
  */
 test.describe('Creator profile: claim a prepared profile', () => {
-  test('emails the claim link from the profile when it can be claimed', async ({
+  test('shows no claim button on a profile that is not waiting to be claimed', async ({
     page,
   }) => {
-    const claims: string[] = [];
-    await page.route('**/public/brands/*/claim', async (route) => {
-      if (route.request().method() === 'POST') {
-        claims.push(route.request().url());
-        await route.fulfill({ status: 204 });
-        return;
-      }
-      await route.fulfill({
-        body: JSON.stringify({ data: { isClaimable: true } }),
-        contentType: 'application/json',
-        status: 200,
-      });
-    });
-
     const response = await page.goto('/@genfeedai', {
       waitUntil: 'domcontentloaded',
     });
@@ -583,33 +570,7 @@ test.describe('Creator profile: claim a prepared profile', () => {
       'the Genfeed brand page is not served here',
     );
 
-    await page.getByRole('button', { name: 'Claim this profile' }).click();
-
-    await expect(page.getByRole('status')).toContainText(
-      'We emailed the claim link',
-    );
-    expect(claims).toHaveLength(1);
-  });
-
-  test('shows no claim button on a profile that is not waiting to be claimed', async ({
-    page,
-  }) => {
-    await page.route('**/public/brands/*/claim', (route) =>
-      route.fulfill({
-        body: JSON.stringify({ data: { isClaimable: false } }),
-        contentType: 'application/json',
-        status: 200,
-      }),
-    );
-
-    const response = await page.goto('/@genfeedai', {
-      waitUntil: 'networkidle',
-    });
-    test.skip(
-      response?.status() !== 200,
-      'the Genfeed brand page is not served here',
-    );
-
+    await expect(page.getByRole('heading').first()).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Claim this profile' }),
     ).toHaveCount(0);
