@@ -136,6 +136,43 @@ describe('NewsletterSendCard', () => {
     expect(mocks.sendIssue).toHaveBeenCalledWith('newsletter-1', {});
   });
 
+  it('schedules an approved issue using the chosen local send time', async () => {
+    renderCard(issue());
+    await screen.findByRole('button', { name: 'Send to 3 subscribers' });
+    fireEvent.change(screen.getByLabelText('Send later (optional)'), {
+      target: { value: '2099-12-01T10:00' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule send' }));
+    await waitFor(() =>
+      expect(mocks.sendIssue).toHaveBeenCalledWith('newsletter-1', {
+        scheduledFor: new Date('2099-12-01T10:00').toISOString(),
+      }),
+    );
+  });
+
+  it('rejects a send time in the past', async () => {
+    renderCard(issue());
+    await screen.findByRole('button', { name: 'Send to 3 subscribers' });
+    fireEvent.change(screen.getByLabelText('Send later (optional)'), {
+      target: { value: '2020-01-01T10:00' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule send' }));
+    expect(mocks.sendIssue).not.toHaveBeenCalled();
+    expect(mocks.error).toHaveBeenCalled();
+  });
+
+  it('explains an empty audience and links to this brand’s subscribers', async () => {
+    mocks.getSubscriberStats.mockResolvedValue({ ...STATS, active: 0 });
+    renderCard(issue());
+    expect(
+      await screen.findByRole('button', { name: 'Send to 0 subscribers' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('link', { name: 'Manage subscribers' }),
+    ).toHaveAttribute('href', '/acme/studio/newsletter/subscribers');
+    expect(mocks.sendIssue).not.toHaveBeenCalled();
+  });
+
   it("saves the access level into this viewer's cached issue only", async () => {
     const queryClient = createTestQueryClient();
     queryClient.setQueryData(issueKey('user-1', 'org-1'), issue());
