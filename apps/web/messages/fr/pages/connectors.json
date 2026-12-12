@@ -62,6 +62,7 @@
       "failed": "Échec",
       "completed": "Terminée"
     },
+    "eventLabel": "{group}: {event}",
     "lastDelivery": "Dernier envoi {date} · {status}",
     "nothingSentYet": "Rien n’a encore été envoyé",
     "sendTest": "Envoyer un test"

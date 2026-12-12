@@ -1,6 +1,9 @@
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type { IFacebookLiveVideo } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { DialogInlineProvider } from '@ui/primitives/dialog';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import FacebookLiveDialog from '@/features/brands/components/integrations/FacebookLiveDialog';
 
@@ -45,6 +48,23 @@ const started: IFacebookLiveVideo = {
 function renderDialog() {
   return render(
     <FacebookLiveDialog connection={connection} onOpenChange={vi.fn()} open />,
+  );
+}
+
+/** A Connectors page: inline dialogs, and a Go live button that opens this one. */
+function ConnectorsPage() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <DialogInlineProvider>
+      <button onClick={() => setIsOpen(true)} type="button">
+        Go live
+      </button>
+      <FacebookLiveDialog
+        connection={connection}
+        onOpenChange={setIsOpen}
+        open={isOpen}
+      />
+    </DialogInlineProvider>
   );
 }
 
@@ -108,5 +128,24 @@ describe('FacebookLiveDialog', () => {
     expect(
       await screen.findByText(/Could not start the live video/),
     ).toBeVisible();
+  });
+
+  it('opens as its own dialog on a Connectors page and hands focus back on dismissal', async () => {
+    const user = userEvent.setup();
+    render(<ConnectorsPage />);
+
+    const goLive = screen.getByRole('button', { name: 'Go live' });
+    await user.click(goLive);
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Go live on Facebook' }),
+    ).toBeVisible();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(goLive).toHaveFocus();
   });
 });

@@ -213,7 +213,7 @@ export default function SettingsModalFrame({
         size="full"
       >
         <DialogHeader
-          className="h-12 flex-row items-center gap-3 border-b border-border pl-5 pr-2"
+          className="min-h-12 flex-row flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 pl-5 pr-2 md:h-12 md:flex-nowrap md:py-0"
           data-testid={ids.headerId}
         >
           <DialogTitle
@@ -237,9 +237,15 @@ export default function SettingsModalFrame({
             />
           </DialogClose>
         </DialogHeader>
-        <DialogBody className="flex overflow-hidden" scrollable={false}>
+        {/* Below md the menu stacks over the page and keeps to the upper part
+            of the window, so a phone shows the page's fields at full width.
+            Only classes change, so the open page stays open across a resize. */}
+        <DialogBody
+          className="flex flex-col overflow-hidden md:flex-row"
+          scrollable={false}
+        >
           <aside
-            className="flex w-64 shrink-0 flex-col border-r border-border bg-menu"
+            className="flex max-h-[40%] w-full shrink-0 flex-col border-b border-border bg-menu md:max-h-none md:w-64 md:border-r md:border-b-0"
             data-testid={ids.menu}
           >
             <div className="flex flex-col gap-2 p-2">
@@ -261,7 +267,7 @@ export default function SettingsModalFrame({
           </aside>
           <PageHeaderSlotContext.Provider value={slot}>
             <div
-              className="flex min-w-0 flex-1 flex-col overflow-hidden"
+              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
               data-testid={ids.page}
             >
               {children}

@@ -214,6 +214,10 @@ function SettingsModalDialog({
   if (!activeItem) {
     return null;
   }
+  // The brand or organization the page edits. It is part of the page's key, so
+  // a draft typed for one brand never carries over to the next.
+  const scopeEntity =
+    scope === 'brand' ? brandSlug : scope === 'organization' ? orgSlug : '';
 
   const needle = query.trim().toLowerCase();
   const visibleItems = needle
@@ -320,7 +324,7 @@ function SettingsModalDialog({
               <Suspense fallback={null}>
                 <ScopePage
                   id={activeItem.id}
-                  key={activeItem.id}
+                  key={`${activeItem.id}@${scopeEntity ?? ''}`}
                   orgSlug={orgSlug ?? ''}
                   scope={activeItem.scope}
                 />

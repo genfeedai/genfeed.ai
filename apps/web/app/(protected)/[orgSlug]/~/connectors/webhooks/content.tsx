@@ -42,18 +42,6 @@ import type {
   WebhookRow,
 } from '@/features/settings/props/webhooks-content.props';
 
-const EVENT_LABELS: Record<OrganizationWebhookEventType, string> = {
-  'generation.completed': 'Generation completed',
-  'generation.failed': 'Generation failed',
-  'release.failed': 'Release failed',
-  'release.partially_published': 'Release partially published',
-  'release.published': 'Release published',
-  'target.failed': 'Target failed',
-  'target.published': 'Target published',
-  'workflow.execution.completed': 'Workflow execution completed',
-  'workflow.execution.failed': 'Workflow execution failed',
-};
-
 /** The edit page groups the events by what they are about. */
 const WEBHOOK_EVENT_GROUPS: {
   key: 'releases' | 'targets' | 'generations' | 'workflows';
@@ -563,6 +551,11 @@ export default function SettingsWebhooksPage() {
     editingTarget && editingTarget !== 'all'
       ? (rows.find((entry) => entry.id === editingTarget) ?? null)
       : null;
+  // A row opens once its organization's settings have loaded; editing before
+  // that would start from an empty form and save it over the real endpoint.
+  const openRow = (item: WebhookRow) => {
+    if (item.settings) setEditingTarget(item.id);
+  };
 
   if (isEditingAll || editingRow) {
     const trailLabel = isEditingAll
@@ -666,15 +659,25 @@ export default function SettingsWebhooksPage() {
                 label={translate(`eventGroups.${group.key}`)}
               >
                 <div className="flex flex-wrap gap-x-4 gap-y-2 sm:justify-end">
-                  {group.events.map((event) => (
-                    <Checkbox
-                      aria-label={EVENT_LABELS[event]}
-                      isChecked={selectedEvents.has(event)}
-                      key={event}
-                      label={translate(`eventNames.${EVENT_NAME_KEYS[event]}`)}
-                      onCheckedChange={() => toggleEvent(event)}
-                    />
-                  ))}
+                  {group.events.map((event) => {
+                    const eventName = translate(
+                      `eventNames.${EVENT_NAME_KEYS[event]}`,
+                    );
+                    return (
+                      // "Failed" alone is ambiguous across groups, so the name
+                      // says the group too, in the reader's language.
+                      <Checkbox
+                        aria-label={translate('eventLabel', {
+                          event: eventName,
+                          group: translate(`eventGroups.${group.key}`),
+                        })}
+                        isChecked={selectedEvents.has(event)}
+                        key={event}
+                        label={eventName}
+                        onCheckedChange={() => toggleEvent(event)}
+                      />
+                    );
+                  })}
                 </div>
               </SettingsRow>
             ))}
@@ -753,7 +756,8 @@ export default function SettingsWebhooksPage() {
             ariaLabel: (item) =>
               translate('editEndpoint', { organization: item.label }),
             icon: <Pencil aria-hidden="true" />,
-            onClick: (item) => setEditingTarget(item.id),
+            isDisabled: (item) => !item.settings,
+            onClick: openRow,
             tooltip: translate('edit'),
           },
         ]}
@@ -827,7 +831,7 @@ export default function SettingsWebhooksPage() {
         getRowKey={(item) => item.id}
         isLoading={isLoading}
         items={rows}
-        onRowClick={(item) => setEditingTarget(item.id)}
+        onRowClick={openRow}
       />
     </div>
   );

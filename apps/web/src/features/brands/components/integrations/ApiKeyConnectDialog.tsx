@@ -25,7 +25,13 @@ import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import { useTranslations } from 'next-intl';
-import { type FormEvent, type ReactNode, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   getApiKeyConnectFormFields,
   resolveApiKeyConnectErrorMessageKey,
@@ -60,9 +66,17 @@ export default function ApiKeyConnectDialog({
   const [formTarget, setFormTarget] = useState<ApiKeyConnectTarget | null>(
     null,
   );
-  // Bumped on every close and new target: a request still in flight from an
-  // earlier opening must not close or fill the form shown now.
+  // Bumped on every close, new target and unmount: a request still in flight
+  // from an earlier opening must not close or fill the form shown now.
   const submissionGeneration = useRef(0);
+  useEffect(
+    () => () => {
+      // Inline, leaving the page unmounts the form while its request runs; the
+      // parent's onOpenChange then belongs to whichever form opened next.
+      submissionGeneration.current += 1;
+    },
+    [],
+  );
 
   // Each opening passes a new target; start its form from the account being
   // reconnected, if any.

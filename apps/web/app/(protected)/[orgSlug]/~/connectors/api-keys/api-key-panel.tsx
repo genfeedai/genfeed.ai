@@ -5,7 +5,6 @@ import {
   readApiKeyAllowedBrandIds,
   resolveApiKeyPermissionLevels,
 } from '@genfeedai/contracts/constants';
-import type { ApiKeyPermissionLevel } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -17,7 +16,6 @@ import {
 } from '@ui/primitives/definition-list';
 import { RefreshCw, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
 import type { ApiKeyPanelProps } from '@/features/settings/props/api-keys-content.props';
 import ApiKeyPermissionEditor from './api-key-permission-editor';
 import {
@@ -41,13 +39,12 @@ export default function ApiKeyPanel({
   onLevelChange,
   onRevoke,
   onRotate,
+  pendingLevels,
 }: ApiKeyPanelProps) {
   const translate = useTranslations('common.settings.apiKeys');
-  const savedLevels = resolveApiKeyPermissionLevels(apiKey.scopes);
-  // A toggle moves at once and goes back if the save fails; a refetch brings
-  // the saved scopes, which the parent keys this panel on.
-  const [levels, setLevels] = useState(savedLevels);
-  const [isSaving, setIsSaving] = useState(false);
+  // A toggle moves at once and goes back if the save fails: the page holds
+  // the levels being saved until the save settles.
+  const levels = pendingLevels ?? resolveApiKeyPermissionLevels(apiKey.scopes);
   const status = getApiKeyStatus(apiKey);
   const brandIds = readApiKeyAllowedBrandIds(apiKey.metadata);
   const brandsText = brandIds
@@ -56,18 +53,6 @@ export default function ApiKeyPanel({
         .join(', ')
     : translate('fields.allBrands');
   const preset = matchApiKeyPreset(levels);
-
-  const handleLevelChange = async (
-    resourceId: string,
-    level: ApiKeyPermissionLevel,
-  ) => {
-    const previous = levels;
-    setLevels({ ...levels, [resourceId]: level });
-    setIsSaving(true);
-    const isSaved = await onLevelChange(apiKey, resourceId, level);
-    setIsSaving(false);
-    if (!isSaved) setLevels(previous);
-  };
 
   return (
     <div className="flex flex-col gap-5 p-4" data-testid="api-key-panel">
@@ -161,9 +146,11 @@ export default function ApiKeyPanel({
           {translate('panel.permissions')}
         </h4>
         <ApiKeyPermissionEditor
-          isDisabled={isSaving || isMutating}
+          isDisabled={Boolean(pendingLevels) || isMutating}
           levels={levels}
-          onLevelChange={handleLevelChange}
+          onLevelChange={(resourceId, level) =>
+            onLevelChange(apiKey, resourceId, level)
+          }
         />
       </div>
 
