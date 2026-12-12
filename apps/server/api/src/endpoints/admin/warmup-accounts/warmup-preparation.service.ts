@@ -1,4 +1,5 @@
 import { BrandDataMapper } from '@api/collections/brands/services/brand-data.mapper';
+import { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
@@ -37,6 +38,7 @@ export class WarmupPreparationService {
     private readonly moduleRef: ModuleRef,
     private readonly scraper: BrandScraperService,
     private readonly brandDataMapper: BrandDataMapper,
+    private readonly brandKitAssets: BrandKitAssetsService,
   ) {}
 
   async prepare(id: string, actorUserId: string, dto: PrepareWarmupAccountDto) {
@@ -449,12 +451,13 @@ export class WarmupPreparationService {
         'Select the reviewed starter asset again before retrying preparation',
       );
     if (!preparation.assetId && candidate) {
-      const assetId = await this.brands.importWarmupStarter(
+      const assetId = await this.brandKitAssets.importWarmupStarter(
         brandId,
         organizationId,
         actorUserId,
         account.id,
         candidate,
+        (criteria) => this.brands.findOne(criteria),
       );
       if (!assetId)
         throw new BadRequestException(
