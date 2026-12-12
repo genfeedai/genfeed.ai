@@ -15,10 +15,16 @@ export default function ChristmasLegalLinks({
     <nav
       className={`flex items-center gap-5 text-xs text-foreground/60 ${className}`}
     >
-      <Link className="hover:text-foreground" href="/privacy">
+      <Link
+        className="inline-flex min-h-11 items-center hover:text-foreground sm:min-h-0"
+        href="/privacy"
+      >
         {copy.footer.privacy}
       </Link>
-      <Link className="hover:text-foreground" href="/terms">
+      <Link
+        className="inline-flex min-h-11 items-center hover:text-foreground sm:min-h-0"
+        href="/terms"
+      >
         {copy.footer.terms}
       </Link>
     </nav>
