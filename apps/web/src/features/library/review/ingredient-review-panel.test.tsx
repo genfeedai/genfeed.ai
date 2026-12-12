@@ -170,6 +170,8 @@ describe('IngredientReviewPanel (#9948)', () => {
   });
 
   it('lets a reviewer who was asked approve with one click', async () => {
+    const changed = vi.fn();
+    window.addEventListener('library:assets-refresh', changed, { once: true });
     mocks.listForIngredient.mockResolvedValue([
       request({ assigneeUserId: 'user-1', userId: 'user-2' }),
     ]);
@@ -182,6 +184,16 @@ describe('IngredientReviewPanel (#9948)', () => {
     expect(
       screen.getByText('Marco Rossi asked you to review this.'),
     ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(changed.mock.calls[0]?.[0].detail).toEqual({
+        isListRefresh: false,
+        change: {
+          kind: 'review',
+          ids: ['asset-1'],
+          state: LibraryReviewState.APPROVED,
+        },
+      }),
+    );
   });
 
   it('asks the reviewer for a comment before sending changes', async () => {

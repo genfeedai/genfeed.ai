@@ -38,7 +38,10 @@ import VideoUpscaleConfirmControls, {
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { createElement, useCallback, useEffect, useRef, useState } from 'react';
-import { dispatchLibraryAssetsRefresh } from '@/features/ingredients/hooks/library-assets-refresh';
+import {
+  applyLibraryChange,
+  dispatchLibraryAssetsRefresh,
+} from '@/features/ingredients/hooks/library-assets-refresh';
 
 function broadcastLibraryAssetsChanged(): void {
   dispatchLibraryAssetsRefresh({ isListRefresh: false });
@@ -130,7 +133,9 @@ export function useIngredientsActions({
 
         logger.info(`${url} success`);
         notificationsService.success('Ingredient deleted successfully');
-        findAllIngredientsByCategory(true);
+        setIngredients((rows) =>
+          rows.filter((row) => row.id !== ingredient.id),
+        );
         broadcastLibraryAssetsChanged();
       } catch (error) {
         logger.error(`${url} failed`, error);
@@ -140,7 +145,7 @@ export function useIngredientsActions({
       }
     },
     [
-      findAllIngredientsByCategory,
+      setIngredients,
       getIngredientsService,
       notificationsService.error,
       notificationsService.success,
@@ -242,6 +247,10 @@ export function useIngredientsActions({
     executeUpscale,
     clearUpscaleConfirm,
   } = useIngredientActions({
+    onArchived: (ingredient) => {
+      setIngredients((rows) => rows.filter((row) => row.id !== ingredient.id));
+      broadcastLibraryAssetsChanged();
+    },
     onConvertToVideo,
     onDeleteIngredient: handleDeleteIngredient,
     onPublishIngredient: (ingredient: IIngredient) =>
@@ -273,7 +282,7 @@ export function useIngredientsActions({
             ),
           );
 
-          findAllIngredientsByCategory(true);
+          broadcastLibraryAssetsChanged();
         } catch (error) {
           logger.error(`${url} failed`, error);
           notificationsService.error('Failed to update ingredient parent');
@@ -346,8 +355,9 @@ export function useIngredientsActions({
             `Successfully deleted ${data.deleted.length} ingredient(s)`,
         );
 
-        setSelectedIngredientIds([]);
-        findAllIngredientsByCategory(true);
+        const removed = new Set(data.deleted);
+        setSelectedIngredientIds((ids) => ids.filter((id) => !removed.has(id)));
+        setIngredients((rows) => rows.filter((row) => !removed.has(row.id)));
         broadcastLibraryAssetsChanged();
       }
 
@@ -361,7 +371,7 @@ export function useIngredientsActions({
       notificationsService.error('Failed to delete selected ingredients');
     }
   }, [
-    findAllIngredientsByCategory,
+    setIngredients,
     getBulkIngredientsService,
     notificationsService,
     selectedIngredientIds,
@@ -457,7 +467,14 @@ export function useIngredientsActions({
 
         logger.info(`${url} success - folder updated`);
 
-        findAllIngredientsByCategory(true);
+        setIngredients((rows) =>
+          applyLibraryChange(
+            rows,
+            { kind: 'move', ids: [ingredient.id], folderId: folderId ?? null },
+            query,
+          ),
+        );
+        broadcastLibraryAssetsChanged();
       } catch (error) {
         logger.error(`${url} failed`, error);
         notificationsService.error('Failed to move ingredient to folder');
@@ -471,12 +488,7 @@ export function useIngredientsActions({
         );
       }
     },
-    [
-      findAllIngredientsByCategory,
-      getBulkIngredientsService,
-      notificationsService,
-      setIngredients,
-    ],
+    [query, getBulkIngredientsService, notificationsService, setIngredients],
   );
 
   const handleCreateFolder = useCallback(() => {

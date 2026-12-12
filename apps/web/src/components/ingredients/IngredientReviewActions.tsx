@@ -56,7 +56,8 @@ export default function IngredientReviewActions({
       const service = await getService();
       const updated = await service.patch(ingredient.id, { status });
       onUpdated(updated);
-      dispatchLibraryAssetsRefresh({ isListRefresh: true });
+      // The owner applied the decision. Reloading page one drops older pages.
+      dispatchLibraryAssetsRefresh({ isListRefresh: false });
     } catch (error) {
       logger.error('Failed to review Library asset', error);
       NotificationsService.getInstance().error(translate('saveFailed'));

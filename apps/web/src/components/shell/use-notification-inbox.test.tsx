@@ -61,6 +61,48 @@ beforeEach(() => {
 });
 
 describe('useNotificationInbox', () => {
+  it('marks one alert read in a paginated inbox without replaying older pages', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const cursors = [] as string[];
+    mock.service.findNotificationInbox.mockImplementation(async (_, cursor) => {
+      cursors.push(cursor ?? 'first');
+      return {
+        items: [{ id: cursor ?? 'first', readAt: null }],
+        nextCursor:
+          cursor === 'third' ? null : cursor === 'second' ? 'third' : 'second',
+      };
+    });
+    mock.service.readNotificationInbox.mockResolvedValue({
+      id: 'alpha',
+      unreadCount: 0,
+    });
+    const { result } = renderHook(() => useNotificationInbox(true), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.history.hasNextPage).toBe(true));
+    await act(async () => {
+      await result.current.history.fetchNextPage();
+      await result.current.history.fetchNextPage();
+    });
+    expect(cursors).toEqual(['first', 'second', 'third']);
+    cursors.length = 0;
+    await act(async () => {
+      await result.current.read.mutateAsync(['first']);
+    });
+    await waitFor(() =>
+      expect(
+        result.current.history.data?.pages[0].items[0].readAt,
+      ).toBeTruthy(),
+    );
+    expect(result.current.history.data?.pages[1].items[0].readAt).toBeNull();
+    expect(result.current.count.data?.unreadCount).toBe(0);
+    expect(cursors).toEqual([]);
+  });
   it('keeps the unread count visible while opening refreshes it', async () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },

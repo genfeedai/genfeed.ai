@@ -129,6 +129,7 @@ const mocks = vi.hoisted(() => ({
     onToggleFavorite: vi.fn(),
     onUseAsVideoReference: vi.fn(),
   },
+  updateAsset: vi.fn(),
   assetActionsHook: vi.fn(),
   transformHook: vi.fn(),
   confirmBridge: vi.fn(),
@@ -944,6 +945,7 @@ describe('StudioPlaygroundWorkspace', () => {
       removeAttachment: vi.fn(),
     });
     mocks.gallery.mockReturnValue({
+      updateAsset: mocks.updateAsset,
       isLoadingGallery: false,
       refresh: vi.fn(),
       storedJobs: [],
@@ -976,8 +978,16 @@ describe('StudioPlaygroundWorkspace', () => {
       }),
     );
     expect(mocks.assetActionsHook).toHaveBeenLastCalledWith(
-      expect.objectContaining({ transformActions: mocks.transformActions }),
+      expect.objectContaining({
+        transformActions: mocks.transformActions,
+        updateAsset: expect.any(Function),
+      }),
     );
+    const owner = mocks.assetActionsHook.mock.calls.at(-1)?.[0];
+    await owner.updateAsset('saved', { isFavorite: true });
+    expect(mocks.updateAsset).toHaveBeenCalledWith('saved', {
+      isFavorite: true,
+    });
     expect(
       screen.getAllByTestId('workspace-transform-confirmation'),
     ).toHaveLength(1);

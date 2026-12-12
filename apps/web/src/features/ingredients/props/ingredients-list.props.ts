@@ -71,6 +71,7 @@ export interface IngredientsListSidebarProps {
 }
 
 export interface IngredientsListContentProps {
+  excludesValidatedAssets?: boolean;
   recovery?: Omit<
     FailedIngredientsRecoveryProps,
     | 'ingredients'

@@ -143,6 +143,14 @@ const mockVideo: IVideo = {
 } as unknown as IVideo;
 
 describe('MasonryVideo', () => {
+  it('lets the gallery handle archive for its own video', () => {
+    const archive = vi.fn();
+    render(<MasonryVideo video={mockVideo} onMarkArchived={archive} />);
+    const actions = vi.mocked(IngredientQuickActions).mock.calls.at(-1)?.[0];
+    actions?.onMarkArchived?.(mockVideo);
+    expect(archive).toHaveBeenCalledWith(mockVideo);
+  });
+
   it.each([false, true])(
     'binds controlled pending indicators to this source (matching: %s)',
     (isMatchingSource) => {

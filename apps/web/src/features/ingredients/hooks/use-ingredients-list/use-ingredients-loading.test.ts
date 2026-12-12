@@ -148,6 +148,67 @@ describe('useIngredientsLoading', () => {
     });
   });
 
+  it('removes just the successfully moved rows from Unsorted', async () => {
+    ingredientsFindAllMock.mockResolvedValue([
+      { id: 'first' },
+      { id: 'failed' },
+    ] as IIngredient[]);
+    const { result } = renderHook(
+      () =>
+        useIngredientsLoading({
+          ...baseProps,
+          query: { ...baseProps.query, shelf: LibraryShelf.UNSORTED },
+        }),
+      { wrapper: queryClientWrapper() },
+    );
+    await waitFor(() => expect(result.current.ingredients).toHaveLength(2));
+    act(() =>
+      window.dispatchEvent(
+        new CustomEvent(LIBRARY_ASSETS_REFRESH_EVENT, {
+          detail: {
+            isListRefresh: false,
+            change: { kind: 'move', ids: ['first'], folderId: 'folder' },
+          },
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(result.current.ingredients.map((asset) => asset.id)).toEqual([
+        'failed',
+      ]),
+    );
+  });
+
+  it('keeps older rows on a same-list refresh, following fresh cursors', async () => {
+    const findAllPage = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [{ id: 'a' }], nextCursor: 'old' })
+      .mockResolvedValueOnce({ items: [{ id: 'b' }], nextCursor: null })
+      .mockResolvedValueOnce({
+        items: [{ id: 'a', promptText: 'edited' }],
+        nextCursor: 'new',
+      })
+      .mockImplementation(async ({ cursor }) => ({
+        items: [{ id: cursor === 'new' ? 'b' : 'stale' }],
+        nextCursor: null,
+      }));
+    mockGetIngredientsService.mockResolvedValue({ findAllPage });
+    const { result } = renderHook(() => useIngredientsLoading(baseProps), {
+      wrapper: queryClientWrapper(),
+    });
+    await waitFor(() => expect(result.current.hasMoreIngredients).toBe(true));
+    await act(async () => result.current.loadMoreIngredients());
+    await waitFor(() => expect(result.current.ingredients).toHaveLength(2));
+    act(() => window.dispatchEvent(new Event(LIBRARY_ASSETS_REFRESH_EVENT)));
+    await waitFor(() =>
+      expect(result.current.ingredients[0]?.promptText).toBe('edited'),
+    );
+    expect(result.current.ingredients.map((item) => item.id)).toEqual([
+      'a',
+      'b',
+    ]);
+  });
+
   it('returns required fields', () => {
     const { result } = renderHook(() => useIngredientsLoading(baseProps), {
       wrapper: queryClientWrapper(),
@@ -648,6 +709,36 @@ describe('useIngredientsLoading', () => {
       'c',
     ]);
     expect(result.current.hasMoreIngredients).toBe(false);
+  });
+
+  it('keeps older pages when the inspector selection changes in the URL', async () => {
+    ingredientsFindAllMock
+      .mockResolvedValueOnce([{ id: 'newer' } as IIngredient])
+      .mockResolvedValueOnce([{ id: 'older' } as IIngredient]);
+    mockGetIngredientsService.mockResolvedValue({
+      findAllPage: pageOf(ingredientsFindAllMock, {
+        hasNext: true,
+        nextCursor: 'cursor-1',
+      }),
+    });
+    const { result, rerender } = renderHook(
+      (search: string) =>
+        useIngredientsLoading({
+          ...baseProps,
+          query: { ...baseProps.query },
+          parsedSearchParams: new URLSearchParams(search),
+        }),
+      { initialProps: '', wrapper: queryClientWrapper() },
+    );
+    await waitFor(() => expect(result.current.hasMoreIngredients).toBe(true));
+    await act(async () => {
+      await result.current.loadMoreIngredients();
+    });
+    await waitFor(() => expect(result.current.ingredients).toHaveLength(2));
+    const loaded = result.current.ingredients;
+    rerender('selected=older');
+    expect(result.current.ingredients).toBe(loaded);
+    expect(result.current.isLoading).toBe(false);
   });
 
   it('asks for the next page number when the API answers with page links', async () => {
