@@ -3,8 +3,8 @@ import { AssetCategory, AssetParent } from '../../src/enums/asset.enum';
 
 describe('asset.enum', () => {
   describe('AssetCategory', () => {
-    it('should have 4 members', () => {
-      expect(Object.values(AssetCategory)).toHaveLength(4);
+    it('should have 5 members', () => {
+      expect(Object.values(AssetCategory)).toHaveLength(5);
     });
 
     it('should have correct values', () => {
@@ -12,6 +12,7 @@ describe('asset.enum', () => {
       expect(AssetCategory.BANNER).toBe('BANNER');
       expect(AssetCategory.REFERENCE).toBe('REFERENCE');
       expect(AssetCategory.FONT).toBe('FONT');
+      expect(AssetCategory.WARMUP_STARTER).toBe('WARMUP_STARTER');
     });
   });
 

@@ -1,4 +1,4 @@
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { settle } from '@e2e/utils/interaction-helpers';
 import { waitRealTime } from '@e2e/utils/real-time';
@@ -458,10 +458,11 @@ async function loadMarketingPosters(page: Page): Promise<Buffer[]> {
 
 /**
  * The home captures pin their images by id instead of hashing the URL. The
- * nine product images (ad-1..8, post-1) are committed in `home-assets/`:
- * fictional, unbranded skincare packaging with no text or logos.
+ * nine product images (ad-1..8, post-1) live on the CDN under
+ * `assets/site/home/app/inputs/`: fictional, unbranded skincare packaging with
+ * no text or logos.
  */
-const HOME_ASSETS_DIR = path.join(__dirname, 'home-assets');
+const HOME_INPUTS_CDN = 'https://cdn.genfeed.ai/assets/site/home/app/inputs';
 const HOME_MEDIA_FILES = [
   'post-1',
   'ad-1',
@@ -474,13 +475,17 @@ const HOME_MEDIA_FILES = [
   'ad-8',
 ] as const;
 
-async function loadHomeMedia(): Promise<Map<string, Buffer>> {
+async function loadHomeMedia(page: Page): Promise<Map<string, Buffer>> {
   const media = new Map<string, Buffer>();
   for (const file of HOME_MEDIA_FILES) {
-    media.set(
-      `${HOME_CDN}/${file}.webp`,
-      await readFile(path.join(HOME_ASSETS_DIR, `${file}.webp`)),
-    );
+    const url = `${HOME_INPUTS_CDN}/${file}.webp`;
+    const response = await page.request.get(url, { timeout: 30_000 });
+    if (!response.ok()) {
+      throw new Error(
+        `Home capture input ${url} returned ${response.status()}`,
+      );
+    }
+    media.set(`${HOME_CDN}/${file}.webp`, await response.body());
   }
   return media;
 }
@@ -499,7 +504,9 @@ function mediaKey(requestUrl: string): string {
 async function interceptMockMedia(page: Page): Promise<void> {
   const posters = await loadMarketingPosters(page);
   const homeMedia =
-    CAPTURE_SET === 'home' ? await loadHomeMedia() : new Map<string, Buffer>();
+    CAPTURE_SET === 'home'
+      ? await loadHomeMedia(page)
+      : new Map<string, Buffer>();
   const placeholders =
     posters.length > 0
       ? posters

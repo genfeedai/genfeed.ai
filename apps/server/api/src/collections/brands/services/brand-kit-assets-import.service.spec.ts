@@ -29,6 +29,8 @@ const AVATAR = 'https://cdn.genfeed.ai/ingredients/social-avatars/cred-1';
 const TENANT_IMAGE = 'https://cdn.genfeed.ai/ingredients/images/other-org.jpg';
 
 describe('BrandKitAssetsService.importBrandKitAssets CDN fetch', () => {
+  let assetFindFirst: ReturnType<typeof vi.fn>;
+  let assetUpdateMany: ReturnType<typeof vi.fn>;
   let assetCreate: ReturnType<typeof vi.fn>;
   let assetUpdate: ReturnType<typeof vi.fn>;
   let uploadToS3: ReturnType<typeof vi.fn>;
@@ -39,9 +41,9 @@ describe('BrandKitAssetsService.importBrandKitAssets CDN fetch', () => {
       {
         asset: {
           create: assetCreate,
-          findFirst: vi.fn().mockResolvedValue(null),
+          findFirst: assetFindFirst,
           update: assetUpdate,
-          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+          updateMany: assetUpdateMany,
         },
       } as unknown as PrismaService,
       {
@@ -80,10 +82,90 @@ describe('BrandKitAssetsService.importBrandKitAssets CDN fetch', () => {
   }
 
   beforeEach(() => {
+    assetFindFirst = vi.fn().mockResolvedValue(null);
+    assetUpdateMany = vi.fn().mockResolvedValue({ count: 0 });
     assetCreate = vi.fn().mockResolvedValue({ id: 'asset-1' });
     assetUpdate = vi.fn().mockResolvedValue({});
     uploadToS3 = vi.fn().mockResolvedValue({ size: 1024 });
     service = createService(true);
+  });
+
+  describe('private warm-up starters', () => {
+    const candidate = {
+      candidateId: 'banner:2',
+      role: 'banner',
+      sourceType: 'website',
+      url: 'https://example.com/opengraph-image?v=2',
+      width: 1200,
+      height: 630,
+    } as const;
+
+    function importStarter() {
+      return service.importWarmupStarter(
+        'brand-1',
+        'org-1',
+        'user-1',
+        'warmup-1',
+        candidate,
+        async () => ({ id: 'brand-1' }) as never,
+      );
+    }
+
+    beforeEach(() => {
+      probeImageMimeType.mockResolvedValue('image/png');
+    });
+
+    it('stores the reviewed image separately and leaves the master and kit references alone', async () => {
+      assetFindFirst.mockImplementation(async ({ where }) =>
+        where.category === 'BANNER' && !where.origin ? { id: 'master' } : null,
+      );
+      expect(await importStarter()).toBe('asset-1');
+
+      const data = assetCreate.mock.calls[0][0].data;
+      expect(data).toMatchObject({
+        category: 'WARMUP_STARTER',
+        externalId: 'warmup-1',
+        mimeType: 'image/png',
+        origin: candidate.url,
+        parentBrandId: 'brand-1',
+        parentOrgId: 'org-1',
+        parentType: 'BRAND',
+        userId: 'user-1',
+      });
+      expect(data.kitSlot).toBeUndefined();
+      expect(data.referenceCategory).toBeUndefined();
+      expect(assetUpdate.mock.calls[0][0]).toMatchObject({
+        where: { id: 'asset-1' },
+        data: { cloudObjectKey: 'references/asset-1' },
+      });
+      expect(assetUpdateMany).not.toHaveBeenCalled();
+    });
+
+    it('recovers only a stored starter for the same operator, workspace and source', async () => {
+      assetFindFirst.mockResolvedValue({ id: 'previous-upload' });
+      expect(await importStarter()).toBe('previous-upload');
+      expect(assetFindFirst.mock.calls[0][0].where).toMatchObject({
+        category: 'WARMUP_STARTER',
+        externalId: 'warmup-1',
+        origin: candidate.url,
+        parentBrandId: 'brand-1',
+        parentOrgId: 'org-1',
+        parentType: 'BRAND',
+        userId: 'user-1',
+        isDeleted: false,
+        cloudObjectKey: { not: null },
+      });
+      expect(assetCreate).not.toHaveBeenCalled();
+    });
+
+    it('discards a failed download without resolving a starter id', async () => {
+      uploadToS3.mockResolvedValue({ contentType: 'text/html', size: 1024 });
+      expect(await importStarter()).toBeUndefined();
+      expect(assetUpdate).toHaveBeenCalledWith({
+        where: { id: 'asset-1' },
+        data: { isDeleted: true },
+      });
+    });
   });
 
   it('downloads a mirrored social avatar with a signed URL but keeps the plain URL as origin', async () => {
