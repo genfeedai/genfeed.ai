@@ -289,6 +289,7 @@ export default function MessagesPage() {
     initialInboxView: parseMessagesInboxView(
       searchParams.get(MESSAGES_STATUS_QUERY_PARAM),
     ),
+    isBrandScopeResolved: isBrandScopeResolved !== false,
     routeBrandId,
   });
 
@@ -378,6 +379,7 @@ export default function MessagesPage() {
     conversations,
     isLoadingConversations,
     isLoadingMessages,
+    isRealtimeConnected,
     loadConversations,
     loadError,
     messagePagination,
@@ -423,27 +425,13 @@ export default function MessagesPage() {
   );
 
   const handleClearFilters = useCallback(() => {
-    filters.setInboxView('inbox');
-    filters.setConversationType('all');
-    filters.setBrandFilter(routeBrandId ?? ALL_BRANDS_FILTER);
-    filters.setPlatform('all');
-    filters.setAutomationState('all');
-    filters.setCredentialId('');
+    filters.clearFilters();
     selectConversation(null);
     replaceSearchParams((params) => {
       params.delete(MESSAGES_TYPE_QUERY_PARAM);
       params.delete(MESSAGES_STATUS_QUERY_PARAM);
     });
-  }, [
-    filters.setAutomationState,
-    filters.setBrandFilter,
-    filters.setConversationType,
-    filters.setCredentialId,
-    filters.setInboxView,
-    filters.setPlatform,
-    routeBrandId,
-    selectConversation,
-  ]);
+  }, [filters.clearFilters, selectConversation]);
 
   // Social references ride the dock conversation: an existing thread must be
   // bound to the conversation's brand; a new one binds to the selected brand.
@@ -479,6 +467,7 @@ export default function MessagesPage() {
     canWrite,
     conversationType: filters.conversationType,
     getMessagesService,
+    isRealtimeConnected,
     loadConversations,
     onInboxReadStateChange: refreshInboxIndicators,
     onLoadError: setLoadError,
@@ -624,13 +613,9 @@ export default function MessagesPage() {
       onConversationTypeChange={handleConversationTypeChange}
       onCredentialIdChange={filters.setCredentialId}
       onNextPage={() => filters.stepConversationPage(1)}
-      onPlatformChange={(value) => {
-        filters.setPlatform(value);
-      }}
+      onPlatformChange={filters.setPlatform}
       onPreviousPage={() => filters.stepConversationPage(-1)}
-      onSearchChange={(value) => {
-        filters.setSearch(value);
-      }}
+      onSearchChange={filters.setSearch}
       onSelect={selectConversation}
       onSync={handleSync}
       onViewChange={handleViewChange}

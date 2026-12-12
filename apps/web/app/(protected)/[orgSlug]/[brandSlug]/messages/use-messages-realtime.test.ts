@@ -59,6 +59,26 @@ describe('useMessagesRealtime', () => {
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps one subscription and its pending refresh across connection changes', () => {
+    const onRefresh = vi.fn();
+    const { rerender } = renderHook(() =>
+      useMessagesRealtime({ onRefresh, organizationId: 'organization-1' }),
+    );
+
+    act(() => {
+      mocks.eventHandler?.({ conversationId: 'c1', kind: 'message-created' });
+    });
+    mocks.connectionState = 'reconnecting';
+    rerender();
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+
+    expect(mocks.subscribe).toHaveBeenCalledTimes(1);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(onRefresh).toHaveBeenCalledWith(expect.any(Number));
+  });
+
   it('refreshes after an offline connection reconnects', () => {
     const onRefresh = vi.fn();
     const { rerender } = renderHook(() =>

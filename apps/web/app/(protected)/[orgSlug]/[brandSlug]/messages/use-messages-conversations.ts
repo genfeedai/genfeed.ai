@@ -99,6 +99,14 @@ export function useMessagesConversations({
   selectedIdRef.current = selectedId;
   const queryRef = useRef(query);
   queryRef.current = query;
+  // When the last applied refresh started (performance.now()), and the one in
+  // flight: a realtime event received before a refresh started is already in
+  // it, so the event does not fetch everything a second time.
+  const freshAsOfRef = useRef(Number.NEGATIVE_INFINITY);
+  const refreshInFlightRef = useRef<{
+    promise: Promise<void>;
+    startedAt: number;
+  } | null>(null);
 
   const selectConversation = useCallback((conversationId: string | null) => {
     setSelectedId(conversationId);
@@ -109,6 +117,9 @@ export function useMessagesConversations({
   // refetches it. Rows stay on screen while a reload is in flight.
   const loadConversations = useCallback(
     async (signal?: AbortSignal) => {
+      if (!query) {
+        return;
+      }
       setIsLoadingConversations(true);
       setLoadError(null);
 
@@ -236,64 +247,92 @@ export function useMessagesConversations({
     return () => controller.abort();
   }, [getMessagesService, messagePage, selectedId]);
 
-  const refreshSelectedThread = useCallback(async () => {
-    const service = await getMessagesService();
-    // The fresh conversation is read before its transcript, so the transcript
-    // is guaranteed to contain every reply up to that conversation's
-    // inboundSequence — the cursor this refresh may acknowledge.
-    const selectedConversationResult = selectedId
-      ? await service.getConversation(selectedId)
-      : null;
-    const [conversationResult, messageResult] = await Promise.all([
-      service.listPage(query),
-      selectedId
-        ? service.listMessagesPage(selectedId, {
-            limit: 50,
-            page: messagePage,
-          })
-        : Promise.resolve(null),
-    ]);
-    // A switch or a filter change while this ran makes the result stale.
-    if (selectedIdRef.current !== selectedId || queryRef.current !== query) {
-      return;
-    }
-    const { items: nextConversations, ...nextConversationPagination } =
-      conversationResult;
-
-    startTransition(() => {
-      // The fresh conversation replaces its row in place, so the list keeps
-      // the server's order.
-      setListedConversations(
-        selectedConversationResult
-          ? nextConversations.map((conversation) =>
-              conversation.id === selectedConversationResult.id
-                ? selectedConversationResult
-                : conversation,
-            )
-          : nextConversations,
-      );
-      setPinnedConversation(
-        selectedConversationResult &&
-          !nextConversations.some(
-            (conversation) => conversation.id === selectedConversationResult.id,
-          )
-          ? selectedConversationResult
-          : null,
-      );
-      setConversationPagination(nextConversationPagination);
-      if (messageResult && selectedId) {
-        const { items: nextMessages, ...nextMessagePagination } = messageResult;
-        setMessages(nextMessages);
-        setMessagePagination(nextMessagePagination);
-        setAcknowledgeableCursor(
-          toAcknowledgeableCursor(
-            selectedId,
-            selectedConversationResult?.inboundSequence,
-          ),
-        );
+  const fetchSelectedThread = useCallback(
+    async (startedAt: number) => {
+      if (!query) {
+        return;
       }
-    });
-  }, [getMessagesService, messagePage, query, selectedId]);
+      const service = await getMessagesService();
+      // The fresh conversation is read before its transcript, so the transcript
+      // is guaranteed to contain every reply up to that conversation's
+      // inboundSequence — the cursor this refresh may acknowledge.
+      const selectedConversationResult = selectedId
+        ? await service.getConversation(selectedId)
+        : null;
+      const [conversationResult, messageResult] = await Promise.all([
+        service.listPage(query),
+        selectedId
+          ? service.listMessagesPage(selectedId, {
+              limit: 50,
+              page: messagePage,
+            })
+          : Promise.resolve(null),
+      ]);
+      // A switch or a filter change while this ran makes the result stale.
+      if (selectedIdRef.current !== selectedId || queryRef.current !== query) {
+        return;
+      }
+      const { items: nextConversations, ...nextConversationPagination } =
+        conversationResult;
+
+      freshAsOfRef.current = Math.max(freshAsOfRef.current, startedAt);
+      startTransition(() => {
+        // The fresh conversation replaces its row in place, so the list keeps
+        // the server's order.
+        setListedConversations(
+          selectedConversationResult
+            ? nextConversations.map((conversation) =>
+                conversation.id === selectedConversationResult.id
+                  ? selectedConversationResult
+                  : conversation,
+              )
+            : nextConversations,
+        );
+        setPinnedConversation(
+          selectedConversationResult &&
+            !nextConversations.some(
+              (conversation) =>
+                conversation.id === selectedConversationResult.id,
+            )
+            ? selectedConversationResult
+            : null,
+        );
+        setConversationPagination(nextConversationPagination);
+        if (messageResult && selectedId) {
+          const { items: nextMessages, ...nextMessagePagination } =
+            messageResult;
+          setMessages(nextMessages);
+          setMessagePagination(nextMessagePagination);
+          setAcknowledgeableCursor(
+            toAcknowledgeableCursor(
+              selectedId,
+              selectedConversationResult?.inboundSequence,
+            ),
+          );
+        }
+      });
+    },
+    [getMessagesService, messagePage, query, selectedId],
+  );
+
+  const refreshSelectedThread = useCallback(() => {
+    const startedAt = performance.now();
+    const inFlight = {
+      promise: fetchSelectedThread(startedAt),
+      startedAt,
+    };
+    refreshInFlightRef.current = inFlight;
+    inFlight.promise
+      .finally(() => {
+        if (refreshInFlightRef.current === inFlight) {
+          refreshInFlightRef.current = null;
+        }
+      })
+      .catch(() => {
+        // The caller handles the failure.
+      });
+    return inFlight.promise;
+  }, [fetchSelectedThread]);
 
   const selectedConversation = useMemo(
     () =>
@@ -362,17 +401,28 @@ export function useMessagesConversations({
     selectedUnreadCount,
   ]);
 
-  const handleRealtimeRefresh = useCallback(async () => {
-    await refreshSelectedThread();
-    onUnreadStateChange?.();
-  }, [onUnreadStateChange, refreshSelectedThread]);
+  // An explicit refresh (after an action) usually lands just before its own
+  // realtime echo; the echo then reuses it instead of fetching again.
+  const handleRealtimeRefresh = useCallback(
+    async (eventReceivedAt: number) => {
+      const inFlight = refreshInFlightRef.current;
+      if (inFlight && inFlight.startedAt >= eventReceivedAt) {
+        await inFlight.promise.catch(() => undefined);
+      }
+      if (freshAsOfRef.current < eventReceivedAt) {
+        await refreshSelectedThread();
+      }
+      onUnreadStateChange?.();
+    },
+    [onUnreadStateChange, refreshSelectedThread],
+  );
 
   const organizationId =
     scopedOrganizationId ||
     selectedConversation?.organizationId ||
     conversations[0]?.organizationId;
 
-  useMessagesRealtime({
+  const connectionState = useMessagesRealtime({
     onRefresh: handleRealtimeRefresh,
     onSyncResult,
     organizationId,
@@ -383,6 +433,8 @@ export function useMessagesConversations({
     conversations,
     isLoadingConversations,
     isLoadingMessages,
+    // While connected, background sync results arrive as realtime events.
+    isRealtimeConnected: connectionState === 'connected',
     loadConversations,
     loadError,
     messagePage,

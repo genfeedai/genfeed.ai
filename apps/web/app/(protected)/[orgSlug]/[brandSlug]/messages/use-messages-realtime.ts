@@ -28,24 +28,30 @@ export function useMessagesRealtime({
   const { connectionState, isReady, subscribe } = useSocketManager();
   const previousConnectionState = useRef<MessagesConnectionState | null>(null);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastEventAt = useRef(0);
+  // Latest values, read by the long-lived subscription below so that a
+  // connection-state change does not resubscribe and drop a pending refresh.
   const latestRefresh = useRef(onRefresh);
+  latestRefresh.current = onRefresh;
   const latestSyncResult = useRef(onSyncResult);
+  latestSyncResult.current = onSyncResult;
+  const latestConnectionState = useRef(connectionState);
+  latestConnectionState.current = connectionState;
 
-  // use-effect-audit: ignore keeps refs to the latest callbacks and values
-  useEffect(() => {
-    latestRefresh.current = onRefresh;
-    latestSyncResult.current = onSyncResult;
-  }, [onRefresh, onSyncResult]);
-
-  const refresh = useCallback(() => {
-    Promise.resolve(latestRefresh.current()).catch(() => {
+  const refresh = useCallback((eventReceivedAt: number) => {
+    captureMessagesSurfaceEvent({
+      action: 'realtime-refresh',
+      connectionState: latestConnectionState.current,
+      outcome: 'started',
+    });
+    Promise.resolve(latestRefresh.current(eventReceivedAt)).catch(() => {
       captureMessagesSurfaceEvent({
         action: 'realtime-refresh',
-        connectionState,
+        connectionState: latestConnectionState.current,
         outcome: 'failed',
       });
     });
-  }, [connectionState]);
+  }, []);
 
   // use-effect-audit: ignore timer outside React
   useEffect(() => {
@@ -58,17 +64,14 @@ export function useMessagesRealtime({
         clearTimeout(refreshTimer.current);
       }
       refreshTimer.current = setTimeout(() => {
-        captureMessagesSurfaceEvent({
-          action: 'realtime-refresh',
-          connectionState,
-          outcome: 'started',
-        });
-        refresh();
+        refreshTimer.current = null;
+        refresh(lastEventAt.current);
       }, 250);
     };
     const unsubscribe = subscribe<
       SocialInboxRealtimeEvent | SocialInboxSyncRealtimeEvent
     >(WebSocketPaths.socialInbox(organizationId), (event) => {
+      lastEventAt.current = performance.now();
       if (isSyncResultEvent(event)) {
         latestSyncResult.current?.(event);
       }
@@ -82,7 +85,7 @@ export function useMessagesRealtime({
         refreshTimer.current = null;
       }
     };
-  }, [connectionState, isReady, organizationId, refresh, subscribe]);
+  }, [isReady, organizationId, refresh, subscribe]);
 
   // use-effect-audit: ignore reports to analytics, an external system
   useEffect(() => {
@@ -93,12 +96,8 @@ export function useMessagesRealtime({
       connectionState === 'connected' &&
       (previous === 'offline' || previous === 'reconnecting')
     ) {
-      captureMessagesSurfaceEvent({
-        action: 'realtime-refresh',
-        connectionState,
-        outcome: 'started',
-      });
-      refresh();
+      // Events may have been missed while offline: nothing earlier covers them.
+      refresh(performance.now());
     }
   }, [connectionState, refresh]);
 

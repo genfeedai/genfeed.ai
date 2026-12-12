@@ -10,7 +10,8 @@ export interface UseMessagesConversationsParams {
   readonly onSyncResult?: (event: SocialInboxSyncRealtimeEvent) => void;
   /** Called after the inbox's read state may have changed (thread read, realtime refresh). */
   readonly onUnreadStateChange?: () => void;
-  readonly query: SocialInboxQuery;
+  /** Null until the inbox scope is known; nothing loads until then. */
+  readonly query: SocialInboxQuery | null;
   /** The conversation the address names; it changes on Back or an in-app link. */
   readonly requestedConversationId: string | null;
   readonly scopedOrganizationId?: string;

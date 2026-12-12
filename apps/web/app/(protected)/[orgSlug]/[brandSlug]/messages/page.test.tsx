@@ -68,7 +68,8 @@ const mocks = vi.hoisted(() => ({
   href: vi.fn((path: string) => `/acme/demo${path}`),
   listMessagesPage: vi.fn(),
   markRead: vi.fn(),
-  realtimeRefresh: null as (() => Promise<void>) | null,
+  realtimeConnectionState: 'connected' as 'connected' | 'offline',
+  realtimeRefresh: null as ((eventReceivedAt: number) => Promise<void>) | null,
   refreshInboxIndicators: vi.fn(),
   searchParams: new URLSearchParams(),
   listPage: vi.fn(),
@@ -356,9 +357,13 @@ vi.mock('./messages-surface-adapter', () => ({
 }));
 
 vi.mock('./use-messages-realtime', () => ({
-  useMessagesRealtime: ({ onRefresh }: { onRefresh: () => Promise<void> }) => {
+  useMessagesRealtime: ({
+    onRefresh,
+  }: {
+    onRefresh: (eventReceivedAt: number) => Promise<void>;
+  }) => {
     mocks.realtimeRefresh = onRefresh;
-    return 'connected';
+    return mocks.realtimeConnectionState;
   },
 }));
 
@@ -457,6 +462,7 @@ describe('SocialMessagesPage', () => {
     ];
     mocks.brandContext.credentialsLoading = false;
     mocks.brandContext.isBrandScopeResolved = true;
+    mocks.realtimeConnectionState = 'connected';
     mocks.workspaceNavPanel = null;
     mocks.searchParams = new URLSearchParams();
     window.history.replaceState(null, '', '/acme/demo/messages');
@@ -999,7 +1005,7 @@ describe('SocialMessagesPage', () => {
     expect(mocks.markRead).not.toHaveBeenCalled();
 
     await act(async () => {
-      await mocks.realtimeRefresh?.();
+      await mocks.realtimeRefresh?.(performance.now());
     });
 
     await waitFor(() =>
@@ -1009,6 +1015,35 @@ describe('SocialMessagesPage', () => {
         expect.any(AbortSignal),
       ),
     );
+  });
+
+  it('skips a realtime refresh for an event a refresh since then already fetched', async () => {
+    render(<SocialMessagesPage />);
+    expect(
+      await screen.findByText('Here is a drafted answer.'),
+    ).toBeInTheDocument();
+
+    const eventReceivedAt = performance.now();
+    await act(async () => {
+      await mocks.realtimeRefresh?.(eventReceivedAt);
+    });
+    const listCallsAfterRefresh = mocks.listPage.mock.calls.length;
+    const threadCallsAfterRefresh = mocks.listMessagesPage.mock.calls.length;
+
+    // The same event again (a burst the first refresh covered): no fetch.
+    await act(async () => {
+      await mocks.realtimeRefresh?.(eventReceivedAt);
+    });
+    expect(mocks.listPage).toHaveBeenCalledTimes(listCallsAfterRefresh);
+    expect(mocks.listMessagesPage).toHaveBeenCalledTimes(
+      threadCallsAfterRefresh,
+    );
+
+    // A newer event still refreshes.
+    await act(async () => {
+      await mocks.realtimeRefresh?.(performance.now());
+    });
+    expect(mocks.listPage).toHaveBeenCalledTimes(listCallsAfterRefresh + 1);
   });
 
   it('does not send a read receipt for an already read conversation', async () => {
@@ -1383,12 +1418,29 @@ describe('SocialMessagesPage', () => {
     expect(mocks.syncXDms).toHaveBeenCalledTimes(1);
     expect(mocks.syncLinkedInDms).toHaveBeenCalledTimes(1);
     await waitFor(() =>
-      expect(mocks.listPage.mock.calls.length).toBeGreaterThan(callsAfterLoad),
-    );
-    await waitFor(() =>
       expect(
         screen.getByText(/Partial failure: X failed to queue/),
       ).toBeInTheDocument(),
+    );
+    // Realtime is connected: finished jobs refresh the inbox, so queueing
+    // them does not reload it.
+    expect(mocks.listPage).toHaveBeenCalledTimes(callsAfterLoad);
+  });
+
+  it('reloads the inbox after a sync when realtime is offline', async () => {
+    mocks.realtimeConnectionState = 'offline';
+    render(<SocialMessagesPage />);
+
+    const syncButton = await screen.findByRole('button', {
+      name: 'Sync inbox',
+    });
+    const callsAfterLoad = mocks.listPage.mock.calls.length;
+
+    fireEvent.click(syncButton);
+
+    await waitFor(() => expect(mocks.syncYoutube).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(mocks.listPage).toHaveBeenCalledTimes(callsAfterLoad + 1),
     );
   });
 
