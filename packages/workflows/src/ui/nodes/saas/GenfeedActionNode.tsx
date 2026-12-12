@@ -2,6 +2,7 @@
 
 import { getActionDefinition } from '@genfeedai/actions';
 import { readRecord } from '@genfeedai/contracts/constants/type-guards.constant';
+import { InlineMessage } from '@genfeedai/ui/primitives/inline-message';
 import type { NodeProps } from '@xyflow/react';
 import { useTranslations } from 'next-intl';
 import { memo, useCallback, useMemo } from 'react';
@@ -101,9 +102,9 @@ function GenfeedActionNodeComponent(props: NodeProps) {
             : translate('noConfigurationRequired')}
         </p>
       ) : (
-        <p className="px-0.5 text-xs text-destructive">
+        <InlineMessage className="px-0.5" role="none" size="xs" tone="error">
           {translate('unavailableDescription')}
-        </p>
+        </InlineMessage>
       )}
     </BaseNode>
   );

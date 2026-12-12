@@ -1,8 +1,8 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Progress } from '@ui/primitives/progress';
 import { type ReactElement, useState } from 'react';
-
 import { useChat } from '~hooks/use-chat';
 import type { ChatMessage } from '~models/chat.model';
 import { AgentToolsService } from '~services/agent-tools.service';
@@ -128,15 +128,14 @@ export function ContentPreview({ message }: ContentPreviewProps): ReactElement {
               tone={content.length > charLimit ? 'destructive' : 'primary'}
               value={Math.min((content.length / charLimit) * 100, 100)}
             />
-            <span
-              className={`text-2xs ${
-                content.length > charLimit
-                  ? 'text-destructive'
-                  : 'text-muted-foreground'
-              }`}
+            <InlineMessage
+              as="span"
+              role="none"
+              size="xs"
+              tone={content.length > charLimit ? 'error' : 'muted'}
             >
               {content.length}/{charLimit}
-            </span>
+            </InlineMessage>
           </div>
         )}
 
@@ -163,11 +162,15 @@ export function ContentPreview({ message }: ContentPreviewProps): ReactElement {
           )}
 
           {insertStatus === 'inserted' && (
-            <span className="text-xs text-success">Inserted</span>
+            <InlineMessage as="span" size="xs" tone="success">
+              Inserted
+            </InlineMessage>
           )}
 
           {insertStatus === 'failed' && (
-            <span className="text-xs text-destructive">Insert failed</span>
+            <InlineMessage as="span" size="xs" tone="error">
+              Insert failed
+            </InlineMessage>
           )}
 
           {currentPlatform ? (
@@ -194,9 +197,9 @@ export function ContentPreview({ message }: ContentPreviewProps): ReactElement {
           </Button>
         </div>
         {draftError ? (
-          <p role="alert" className="mt-2 text-xs text-destructive">
+          <InlineMessage className="mt-2" size="xs" tone="error">
             {draftError}
-          </p>
+          </InlineMessage>
         ) : null}
       </div>
     </div>

@@ -36,6 +36,7 @@ import { usePanelNavigationStore } from '~store/use-panel-navigation-store';
 import type { ExtensionMessage } from '~types/extension';
 
 import '~style.css';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 
@@ -275,9 +276,9 @@ function SidePanelContent() {
       </div>
     ) : authState.status === 'blocked' ? (
       <div className="flex h-screen flex-col items-center justify-center gap-3 bg-background p-6">
-        <p role="alert" className="text-sm text-muted-foreground">
+        <InlineMessage role="alert" tone="muted">
           {authState.error}
-        </p>
+        </InlineMessage>
         <div className="flex flex-wrap gap-2">
           <Button type="button" onClick={retryAuth}>
             Retry
@@ -341,7 +342,9 @@ function SidePanelContent() {
           onTabChange={setActiveTab}
         />
         {workspace.status === 'refreshing' && (
-          <p role="status">Checking your Genfeed workspace…</p>
+          <InlineMessage tone="muted">
+            Checking your Genfeed workspace…
+          </InlineMessage>
         )}
         <main
           inert={workspace.status !== 'ready'}

@@ -7,6 +7,7 @@ import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.h
 import type { PublicationInsightDetailsProps } from '@genfeedai/props/extension/publication-insights.props';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   Select,
   SelectContent,
@@ -173,8 +174,8 @@ function PublicationInsightDetails({
             : 'Open Genfeed to connect the original account'}
         </a>
       )}
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {error && <InlineMessage tone="error">{error}</InlineMessage>}
+      {notice && <InlineMessage tone="muted">{notice}</InlineMessage>}
     </div>
   );
 }
@@ -207,9 +208,9 @@ export function PublicationInsightsPanel() {
       ) : (
         <>
           {state.isLoading && (
-            <p role="status" className="text-xs">
+            <InlineMessage size="xs" tone="muted">
               Loading publication analytics
-            </p>
+            </InlineMessage>
           )}
           {data?.total === 0 && (
             <p className="text-xs">
@@ -307,9 +308,9 @@ export function PublicationInsightsPanel() {
           {state.error && (
             <>
               {!state.insight && (
-                <p role="alert" className="text-xs">
+                <InlineMessage size="xs" tone="error">
                   {state.error}
-                </p>
+                </InlineMessage>
               )}
               <Button
                 withWrapper={false}

@@ -1,5 +1,5 @@
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { PromptBarNoticeProps } from '@genfeedai/props/prompt-bars/prompt-bar-notice.props';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import type { ReactElement } from 'react';
 
 /**
@@ -12,14 +12,8 @@ export default function PromptBarNotice({
   tone = 'error',
 }: PromptBarNoticeProps): ReactElement {
   return (
-    <p
-      className={cn(
-        'p-3 text-sm',
-        tone === 'error' ? 'text-destructive' : 'text-muted-foreground',
-      )}
-      role={tone === 'error' ? 'alert' : 'status'}
-    >
+    <InlineMessage className="p-3" tone={tone === 'error' ? 'error' : 'muted'}>
       {children}
-    </p>
+    </InlineMessage>
   );
 }

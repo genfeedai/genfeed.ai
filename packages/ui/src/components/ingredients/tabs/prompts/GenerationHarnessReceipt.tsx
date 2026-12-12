@@ -6,6 +6,7 @@ import BrandPaletteProof from '@ui/ingredients/tabs/prompts/BrandPaletteProof';
 import BrandReferencesNote from '@ui/ingredients/tabs/prompts/BrandReferencesNote';
 import StructuredPromptBlocks from '@ui/ingredients/tabs/prompts/StructuredPromptBlocks';
 import KnowledgeReceiptList from '@ui/knowledge/KnowledgeReceiptList';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 
 export default function GenerationHarnessReceipt({
@@ -25,9 +26,9 @@ export default function GenerationHarnessReceipt({
           </p>
         ) : null}
         {receipt.isEnhancementFailed ? (
-          <p className="text-xs text-warning">
+          <InlineMessage role="none" size="xs" tone="warning">
             {translate('enhancementFailedHint')}
-          </p>
+          </InlineMessage>
         ) : receipt.brandMode === 'raw' ? (
           <p className="text-xs text-muted-foreground">
             {translate('brandModeHint.raw')}

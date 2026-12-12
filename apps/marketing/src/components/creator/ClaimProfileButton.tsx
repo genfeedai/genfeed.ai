@@ -4,6 +4,7 @@ import { requestProfileClaim } from '@data/profile-claim';
 import { ButtonVariant } from '@genfeedai/contracts';
 import type { ClaimProfileButtonProps } from '@props/content/creator.props';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 
@@ -32,19 +33,19 @@ export default function ClaimProfileButton({
 
   if (status === 'sent') {
     return (
-      <p className="text-center text-sm text-foreground/80" role="status">
+      <InlineMessage className="text-center" tone="muted">
         Check your inbox. We emailed the claim link to the address this profile
         was prepared for.
-      </p>
+      </InlineMessage>
     );
   }
 
   return (
     <div className="flex flex-col gap-2">
       {status === 'failed' ? (
-        <p className="text-center text-sm text-foreground/60" role="alert">
+        <InlineMessage className="text-center" role="alert" tone="muted">
           We could not send the link. Try again in a minute.
-        </p>
+        </InlineMessage>
       ) : null}
       <Button
         className={className}
