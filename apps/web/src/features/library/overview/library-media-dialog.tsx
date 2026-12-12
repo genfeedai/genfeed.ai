@@ -130,7 +130,7 @@ function LibraryMediaSession({
           opener.current?.focus({ preventScroll: true });
         }}
       >
-        <DialogHeader className="border-b p-4 pr-12">
+        <DialogHeader className="border-b border-border p-4 pr-12">
           <DialogTitle className="truncate">{label}</DialogTitle>
           <DialogDescription>
             {translate('position', {
@@ -170,7 +170,7 @@ function LibraryMediaSession({
                   ariaLabel={label}
                 />
               </div>
-              <div className="flex items-center justify-between border-t p-2">
+              <div className="flex items-center justify-between border-t border-border p-2">
                 <Button
                   ariaLabel={translate('previous')}
                   disabled={index === 0}
@@ -197,7 +197,7 @@ function LibraryMediaSession({
                 </Button>
               </div>
             </div>
-            <aside className="max-h-44 space-y-4 overflow-auto border-t p-4 md:max-h-[62dvh] md:border-t-0 md:border-l">
+            <aside className="max-h-44 space-y-4 overflow-auto border-t border-border p-4 md:max-h-[62dvh] md:border-t-0 md:border-l">
               <p className="text-xs text-muted-foreground">
                 {metadata.join(' · ')}
               </p>
@@ -228,7 +228,7 @@ function LibraryMediaSession({
             </aside>
           </div>
           <div
-            className="flex gap-2 overflow-x-auto border-t p-3"
+            className="flex gap-2 overflow-x-auto border-t border-border p-3"
             role="group"
             aria-label={translate('thumbnails')}
             onKeyDown={(event) => {

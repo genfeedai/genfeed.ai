@@ -41,7 +41,7 @@ const service = (token: string) =>
 export default function OrganicSearchPanel({ onBrief }: PanelProps) {
   const t = useTranslations('common.organicSearch');
   return (
-    <Collapsible className="mb-4 border-b">
+    <Collapsible className="mb-4 border-b border-border">
       <CollapsibleTrigger>
         {onBrief ? t('briefs') : t('title')}
       </CollapsibleTrigger>
@@ -165,7 +165,7 @@ function Report({
           {items.map((item) => (
             <div
               key={item.query + item.page}
-              className="flex flex-wrap items-center justify-between gap-3 border-t py-3"
+              className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3"
             >
               <div className="min-w-0 flex-1 break-words">
                 <strong>{item.query}</strong> ·{' '}
@@ -206,7 +206,7 @@ function Report({
                   ))
                 )}
                 {report.audits.map((audit) => (
-                  <div className="border-t py-2" key={audit.page}>
+                  <div className="border-t border-border py-2" key={audit.page}>
                     <p className="break-all">{audit.page}</p>
                     <p>{audit.indexing ?? t('unavailable')}</p>
                     <p>{audit.issues.join(' · ') || t('passed')}</p>
@@ -236,7 +236,7 @@ function SearchMetricsTable({ report }: { report: OrganicSearchReport }) {
     <>
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {metrics.map((metric) => (
-          <div key={metric} className="border-l pl-3">
+          <div key={metric} className="border-l border-border pl-3">
             <dt>{t(metric)}</dt>
             <dd className="text-xl font-semibold tabular-nums">
               {value(report.current, metric)}
@@ -269,7 +269,7 @@ function SearchMetricsTable({ report }: { report: OrganicSearchReport }) {
           </thead>
           <tbody>
             {report[group].map((row) => (
-              <tr key={row.keys[0]} className="border-t">
+              <tr key={row.keys[0]} className="border-t border-border">
                 <td className="max-w-80 break-words py-2 text-left">
                   {row.keys[0]}
                 </td>
