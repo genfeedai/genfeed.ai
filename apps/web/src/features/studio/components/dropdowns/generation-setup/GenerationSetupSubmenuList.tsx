@@ -75,7 +75,7 @@ export default function GenerationSetupSubmenuList({
     <div className={cn('flex', previewKind ? 'h-[22rem]' : 'min-h-0')}>
       <div className="flex w-52 min-w-0 flex-col">
         {isSearchable ? (
-          <div className="border-b border-border">
+          <div className="border-b border-border focus-within:border-foreground/50">
             <Input
               aria-label={translate('searchField', {
                 field: label.toLowerCase(),
