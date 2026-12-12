@@ -224,10 +224,14 @@ describe('useMessagesInboxFilters', () => {
   });
 
   it('builds no query on a brand route until the brand scope resolves', () => {
+    const initialProps: {
+      isBrandScopeResolved: boolean;
+      routeBrandId: string | undefined;
+    } = { isBrandScopeResolved: false, routeBrandId: undefined };
     const { rerender, result } = renderHook(
-      (props: { isBrandScopeResolved: boolean; routeBrandId?: string }) =>
+      (props: typeof initialProps) =>
         useMessagesInboxFilters({ brandSlug: 'demo', ...props }),
-      { initialProps: { isBrandScopeResolved: false } },
+      { initialProps },
     );
 
     expect(result.current.query).toBeNull();
@@ -266,7 +270,7 @@ describe('useMessagesInboxFilters', () => {
     act(() => {
       result.current.setBrandFilter('brand-2');
       result.current.setPlatform('youtube');
-      result.current.setAutomationState('auto');
+      result.current.setAutomationState('automated');
       result.current.setCredentialId('youtube-account');
       result.current.stepConversationPage(1);
       result.current.setSearch('launch');
