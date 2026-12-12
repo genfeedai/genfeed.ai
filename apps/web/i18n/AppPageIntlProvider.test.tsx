@@ -20,6 +20,7 @@ import { useAppLocale } from './app-locale';
 import * as localePacks from './locale-packs';
 import { resetLocaleStore } from './locale-store';
 import { loadMessages } from './messages';
+import adminMessages from './page-scopes/admin';
 import workspaceMessages from './page-scopes/workspace';
 import { pseudoLocalizeMessage } from './pseudo';
 
@@ -365,11 +366,14 @@ function ReportingProbe() {
   );
 }
 
-it('provides reporting selection copy when analytics is embedded in the organization workspace', () => {
+it.each([
+  { surface: 'organization workspace', messages: workspaceMessages },
+  { surface: 'admin customer pages', messages: adminMessages },
+])('provides reporting selection copy on $surface', ({ messages }) => {
   const onError = vi.fn();
   render(
     <ParentProvider onError={onError}>
-      <AppPageIntlProvider pages={workspaceMessages}>
+      <AppPageIntlProvider pages={messages}>
         <ReportingProbe />
       </AppPageIntlProvider>
     </ParentProvider>,
