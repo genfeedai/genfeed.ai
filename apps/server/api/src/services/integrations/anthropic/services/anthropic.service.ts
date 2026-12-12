@@ -6,6 +6,7 @@ import type {
   ToolResultBlockParam,
 } from '@anthropic-ai/sdk/resources/messages';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
+import { toAnthropicOutputSchema } from '@api/services/integrations/anthropic/services/anthropic-output-schema.util';
 import type {
   OpenRouterChatCompletionParams,
   OpenRouterChatCompletionResponse,
@@ -298,7 +299,9 @@ export class AnthropicService {
         // Claude Sonnet 5.5 and Opus 5.5, which reject forced tool_choice.
         requestParams.output_config = {
           format: {
-            schema: params.response_format.json_schema.schema,
+            schema: toAnthropicOutputSchema(
+              params.response_format.json_schema.schema,
+            ) as Record<string, unknown>,
             type: 'json_schema',
           },
         };
