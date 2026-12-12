@@ -135,7 +135,7 @@ const Card = memo(function Card({
               {hasLabel ? (
                 <LabelTag
                   className={cn(
-                    'min-w-0 text-sm font-semibold tracking-[-0.01em]',
+                    'min-w-0 text-sm font-semibold tracking-normal',
                     isLabelWrapped ? 'break-words' : 'truncate',
                   )}
                 >

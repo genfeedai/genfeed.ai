@@ -171,7 +171,7 @@ export default function ChristmasPhotos({
   if (loadState === 'gone' || loadState === 'error') {
     return (
       <div className="container mx-auto max-w-2xl px-6 pb-16 pt-4">
-        <h1 className="text-4xl font-semibold leading-tight tracking-[-0.02em]">
+        <h1 className="text-4xl font-semibold leading-tight tracking-tight">
           {loadState === 'gone'
             ? copy.photos.expiredTitle
             : copy.photos.heading}
@@ -212,7 +212,7 @@ export default function ChristmasPhotos({
       <p className="inline-flex rounded-full border border-border px-3 py-1 text-xs font-semibold text-foreground/70">
         {copy.photos.badge}
       </p>
-      <h1 className="mt-3 text-4xl font-semibold leading-tight tracking-[-0.02em] sm:text-5xl">
+      <h1 className="mt-3 text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
         {copy.photos.heading}
       </h1>
 

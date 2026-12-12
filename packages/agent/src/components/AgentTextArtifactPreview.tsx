@@ -88,7 +88,7 @@ function NewsletterPreview({
           <Mail className="size-3.5" />
           Newsletter preview
         </div>
-        <h3 className="text-base font-semibold tracking-[-0.02em] text-foreground">
+        <h3 className="text-base font-semibold tracking-tight text-foreground">
           {subject}
         </h3>
         <DefinitionList variant="properties">

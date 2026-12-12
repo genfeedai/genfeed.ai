@@ -586,7 +586,6 @@ function isTextFieldElement(node: ts.JsxOpeningLikeElement): boolean {
   );
 }
 
-const MIN_NEGATIVE_TRACKING_EM = -0.02;
 const HEAVY_WEIGHT_PATTERN = /^font-(?:bold|extrabold|black)$/u;
 const POSITIVE_TRACKING_PATTERN =
   /^tracking-(?:wide|wider|widest|\[\+?\d*\.?\d+(?:em|px|rem)\])$/u;
@@ -599,18 +598,14 @@ function isOffTokenTrackingToken(token: string): boolean {
   return POSITIVE_TRACKING_PATTERN.test(baseClassToken(token));
 }
 
+/**
+ * Negative tracking goes through the two tokens only: `tracking-tight` (the
+ * -0.02em floor) and `tracking-normal` (-0.011em). Any arbitrary
+ * `tracking-[-…em]` is flagged, inside the floor or past it.
+ */
 function isTightTrackingToken(token: string): boolean {
   const base = baseClassToken(token);
-  if (base === 'tracking-tighter') {
-    return true;
-  }
-  const match = ARBITRARY_TRACKING_PATTERN.exec(base);
-  if (!match) {
-    return false;
-  }
-
-  const value = Number(match[1]);
-  return Number.isFinite(value) && value < MIN_NEGATIVE_TRACKING_EM - 1e-9;
+  return base === 'tracking-tighter' || ARBITRARY_TRACKING_PATTERN.test(base);
 }
 
 function isControlElement(node: ts.JsxOpeningLikeElement): boolean {
@@ -1055,7 +1050,7 @@ export function formatDesignSystemRegressions(
                 : finding.kind === 'off-token-tracking'
                   ? 'use tracking-label (0.18em), the only positive tracking DESIGN.md allows'
                   : finding.kind === 'tight-tracking'
-                    ? 'use tracking-tight (-0.02em, the tightest tracking DESIGN.md allows)'
+                    ? 'use tracking-tight (-0.02em, the floor) or tracking-normal (-0.011em); no arbitrary negative tracking'
                     : finding.kind === 'off-scale-icon-size'
                       ? 'use an icon step: size-3.5 (14px), size-4 (16px) or size-5 (20px)'
                       : finding.kind === 'off-ladder-opacity'
