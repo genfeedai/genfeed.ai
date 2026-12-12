@@ -18,17 +18,13 @@
  *    `Text`). Use `@ui/card/metric-card/MetricCard`, which renders the value
  *    first and the label under it (`appearance="inset"` inside a card).
  *    Marketing and mobile apps own their own display type and are skipped.
- *  - `colorless-border`: a border width class (`border`, `border-t`,
- *    `border-2` …) on an element whose classes set no border color. Tailwind
- *    v4 draws it in `currentColor`, which is white text color in dark mode.
- *    Add `border-border` (or a tinted `border-<hue>/20`). A color set in an
- *    inline `style` or by a `*border*`/`*color*` expression passes.
+ *
+ * Colorless borders, rings and outlines live in ./colorless-border.ts.
  *
  * Escape hatch (one line above the element or on the attribute):
  *   // ui-guard-allow:hand-built-card -- <reason>
  *   // ui-guard-allow:card-restyle -- <reason>
  *   // ui-guard-allow:hand-built-stat -- <reason>
- *   // ui-guard-allow:colorless-border -- <reason>
  *
  * Baseline: scripts/ui/hand-built/cards.baseline.json maps a file to the count
  * of known violations. It only ratchets down; its entries are the border-only
@@ -50,8 +46,7 @@ const CLASSNAME_WORD_PATTERN = /classname/i;
 export type CardsGuardRule =
   | 'hand-built-card'
   | 'card-restyle'
-  | 'hand-built-stat'
-  | 'colorless-border';
+  | 'hand-built-stat';
 
 export interface CardsGuardViolation {
   detail: string;
@@ -103,15 +98,6 @@ const RESTYLE_TOKEN =
   /^!?(p[xytblrse]?-|bg-|border($|-)|rounded|shadow|ring|text-(?!left$|right$)|font-|leading-|tracking-|backdrop-|space-[xy]-|gap-|divide-|outline|transition|duration|ease-)/;
 
 const ALLOW_MARKER = 'ui-guard-allow:';
-
-// Border width classes, and the border classes that are not a color.
-const BORDER_WIDTH_TOKEN =
-  /^!?border(-[trblxyse])?(-(2|4|8|\d*px|\[[^\]]*px\]))?$/;
-const BORDER_NON_COLOR_TOKEN =
-  /^!?border(-[trblxyse])?-(0|2|4|8|solid|dashed|dotted|double|hidden|none|collapse|separate|spacing.*|\d*px|\[[^\]]*px\])$/;
-const BORDER_COLOR_TOKEN = /^!?border(-[trblxyse])?-./;
-const DYNAMIC_BORDER_COLOR = /border|colou?r|tone/i;
-const CLASS_ATTRIBUTE = /^(className|[a-z]+ClassName)$/;
 
 // Hand-built stat tiles: a big bold value next to a small label.
 const STAT_SKIPPED_PREFIXES = ['apps/marketing/', 'apps/mobile/'];
@@ -283,74 +269,6 @@ function isHandBuiltStat(node: ts.JsxElement): boolean {
   );
 }
 
-/** Non-literal parts of a class value, such as `variant` or `getTone(x)`. */
-function dynamicPartsOf(node: ts.Node, out: string[]): void {
-  if (
-    ts.isStringLiteral(node) ||
-    ts.isNoSubstitutionTemplateLiteral(node) ||
-    ts.isTemplateHead(node) ||
-    ts.isTemplateMiddle(node) ||
-    ts.isTemplateTail(node)
-  ) {
-    return;
-  }
-  if (
-    ts.isIdentifier(node) ||
-    ts.isPropertyAccessExpression(node) ||
-    ts.isElementAccessExpression(node)
-  ) {
-    out.push(node.getText());
-    return;
-  }
-  ts.forEachChild(node, (child) => dynamicPartsOf(child, out));
-}
-
-/**
- * The border width classes of an element that sets no border color, joined
- * for the report, or null when its borders have a color.
- */
-function colorlessBorderOf(
-  element: ts.JsxOpeningElement | ts.JsxSelfClosingElement,
-): string | null {
-  const attributes = attributesOf(element);
-  const classAttributes = attributes.filter((attribute) =>
-    CLASS_ATTRIBUTE.test(attribute.name.getText()),
-  );
-  const tokens = classAttributes.flatMap(tokensOf).map(stripVariants);
-  const widths = tokens.filter((token) => BORDER_WIDTH_TOKEN.test(token));
-  if (widths.length === 0) {
-    return null;
-  }
-  const hasColor = tokens.some(
-    (token) =>
-      BORDER_COLOR_TOKEN.test(token) &&
-      !BORDER_WIDTH_TOKEN.test(token) &&
-      !BORDER_NON_COLOR_TOKEN.test(token),
-  );
-  if (hasColor) {
-    return null;
-  }
-  const style = attributes.find(
-    (attribute) => attribute.name.getText() === 'style',
-  );
-  if (
-    style?.initializer &&
-    DYNAMIC_BORDER_COLOR.test(style.initializer.getText())
-  ) {
-    return null;
-  }
-  const dynamicParts: string[] = [];
-  for (const attribute of classAttributes) {
-    if (attribute.initializer) {
-      dynamicPartsOf(attribute.initializer, dynamicParts);
-    }
-  }
-  if (dynamicParts.some((part) => DYNAMIC_BORDER_COLOR.test(part))) {
-    return null;
-  }
-  return widths.join(' ');
-}
-
 function scanContent(
   filePath: string,
   relativePath: string,
@@ -374,16 +292,6 @@ function scanContent(
     const line =
       sourceFile.getLineAndCharacterOfPosition(element.getStart()).line + 1;
     const attributes = attributesOf(element);
-
-    const colorless = colorlessBorderOf(element);
-    if (colorless && !isAllowed(sourceFile, 'colorless-border', element)) {
-      violations.push({
-        detail: `<${tagName}> ${colorless}`,
-        file: relativePath,
-        line,
-        rule: 'colorless-border',
-      });
-    }
 
     if (SURFACE_ELEMENTS.has(tagName)) {
       const classAttribute = attributes.find(
@@ -560,7 +468,7 @@ if (isMainModule()) {
 
   if (failures.length > 0) {
     logger.error(
-      'Hand-built card surface, Card restyle, stat tile or colorless border found. Use Card props (variant, padding, gap, as, tone, isSelected, isInteractive) and put layout classes only on the call site; empty and error boxes use EmptyState and Alert. Stat tiles use MetricCard (value first, label under it; appearance="inset" inside a card). A border width class needs a color token (border-border, or border-<hue>/20 on a tinted chip). To keep a one-off, add `// ui-guard-allow:<rule> -- reason`.',
+      'Hand-built card surface, Card restyle or stat tile found. Use Card props (variant, padding, gap, as, tone, isSelected, isInteractive) and put layout classes only on the call site; empty and error boxes use EmptyState and Alert. Stat tiles use MetricCard (value first, label under it; appearance="inset" inside a card). To keep a one-off, add `// ui-guard-allow:<rule> -- reason`.',
     );
     for (const failure of failures) {
       logger.error(`- ${failure}`);
@@ -577,7 +485,5 @@ if (isMainModule()) {
   if (failures.length > 0 || stale.length > 0) {
     process.exit(1);
   }
-  logger.log(
-    'No hand-built card surfaces, Card restyles, stat tiles or colorless borders found.',
-  );
+  logger.log('No hand-built card surfaces, Card restyles or stat tiles found.');
 }

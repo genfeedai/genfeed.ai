@@ -92,26 +92,20 @@ function AccountGridTile({
 
   if (lane.kind === 'cards') {
     return (
-      <div
-        aria-label={title}
-        className="cursor-pointer text-left"
+      <Button
+        ariaLabel={title}
+        className="block w-full cursor-pointer text-left"
         data-testid="account-grid-tile"
         onClick={() => onSelectRelease(release.id)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            onSelectRelease(release.id);
-          }
-        }}
-        role="button"
-        tabIndex={0}
+        variant={ButtonVariant.UNSTYLED}
+        withWrapper={false}
       >
         <TargetPreview
           credential={target.credential ?? lane.credential}
           release={release}
           target={target}
         />
-      </div>
+      </Button>
     );
   }
 
@@ -126,12 +120,11 @@ function AccountGridTile({
     <Button
       ariaLabel={title}
       className={cn(
-        'relative block w-full overflow-hidden border bg-muted text-left',
+        'relative block w-full overflow-hidden border border-border bg-muted text-left',
         aspectClass,
         tone === 'failed' && 'border-destructive',
         tone === 'review' && 'border-warning',
-        tone === 'upcoming' && 'border-dashed border-border',
-        tone === 'published' && 'border-border',
+        tone === 'upcoming' && 'border-dashed',
       )}
       data-testid="account-grid-tile"
       onClick={() => onSelectRelease(release.id)}
