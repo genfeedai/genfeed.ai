@@ -1,3 +1,5 @@
+import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
+import { mockAnalyticsData } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import {
   expectBlockWithinShiftBudget,
@@ -5,10 +7,10 @@ import {
   measureBlock,
 } from '../../utils/block-skeleton-helpers';
 
-const ROUTE = '/test-org/brand-1/analytics/overview';
+const ROUTE =
+  '/test-org/brand-1/analytics/overview?startDate=2026-01-02&endDate=2026-01-04';
 
-// A block's height follows its data, so the shift budget is measured against a
-// block with as many rows as the skeleton reserves (three).
+// Account choices load independently of the visible reporting scope.
 function topAccountRows() {
   return ['instagram', 'tiktok', 'youtube'].map((platform) => ({
     coverage: 1,
@@ -37,12 +39,39 @@ function topAccountRows() {
   }));
 }
 
+test.use({ navigateOnSetup: false });
+
 test.describe('Analytics overview — block skeletons', () => {
   test.setTimeout(90_000);
 
-  test('shows titles and tile labels at once and fills each block on its own', async ({
+  test('keeps reporting selection stable while account choices load independently', async ({
     authenticatedPage: page,
   }) => {
+    await mockAnalyticsData(page);
+    await page.route(
+      createPlaywrightMockApiRoutePattern('analytics/overview(?:\\?.*)?$'),
+      (route) =>
+        route.fulfill({
+          json: {
+            data: {
+              id: 'period',
+              type: 'analytics',
+              attributes: {
+                totalViews: 1200,
+                totalEngagement: 640,
+                totalPosts: 12,
+                avgEngagementRate: 3.2,
+                viewDestinations: 3,
+                eligibleDestinations: 3,
+                coveredDestinations: 3,
+                publishedDestinations: 3,
+                totalImpressions: 2000,
+                growth: { views: 0, posts: 0, engagement: 0 },
+              },
+            },
+          },
+        }),
+    );
     await page.route(
       (url) => url.pathname.endsWith('/brands/brand-1/analytics'),
       (route) =>
@@ -66,7 +95,7 @@ test.describe('Analytics overview — block skeletons', () => {
         }),
     );
     await page.route(
-      (url) => url.pathname.endsWith('/accounts/top'),
+      (url) => url.pathname.endsWith('/analytics/accounts'),
       (route) =>
         route.fulfill({
           body: JSON.stringify({
@@ -81,29 +110,39 @@ test.describe('Analytics overview — block skeletons', () => {
         }),
     );
     const held = await holdRequests(page, (url) =>
-      url.pathname.endsWith('/accounts/top'),
+      url.pathname.endsWith('/analytics/accounts'),
     );
 
     await page.goto(ROUTE, { waitUntil: 'domcontentloaded' });
     await held.whenHeld;
 
-    const topAccounts = page.getByTestId('analytics-top-accounts');
+    const reporting = page.getByRole('group', { name: 'Reporting filters' });
     await expect(
-      topAccounts.getByRole('heading', { name: 'Top accounts' }),
+      reporting.getByRole('button', { name: /Filters/ }),
     ).toBeVisible();
-    await expect(
-      topAccounts.locator('[data-slot="skeleton"]').first(),
-    ).toBeVisible();
-
-    // Metric tiles never wait on the held block.
     await expect(page.getByTestId('metric-card').first()).toBeVisible();
-
-    const whileLoading = await measureBlock(topAccounts);
+    await expect(
+      page.getByTestId('metric-card').first().locator('[data-slot="skeleton"]'),
+    ).toHaveCount(0);
+    const whileLoading = await measureBlock(reporting);
+    const choicesLoaded = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith('/analytics/accounts'),
+    );
     held.release();
-    await expect(topAccounts.locator('[data-slot="skeleton"]')).toHaveCount(0);
+    await choicesLoaded;
+    await reporting.getByRole('button', { name: /Filters/ }).click();
+    await page.getByRole('menuitem', { name: /^Account/ }).hover();
+    await expect(
+      page.getByRole('menuitemradio', {
+        name: 'Brand instagram · instagram',
+        exact: true,
+      }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
     await expectBlockWithinShiftBudget(
       whileLoading,
-      await measureBlock(topAccounts),
+      await measureBlock(reporting),
     );
   });
 });

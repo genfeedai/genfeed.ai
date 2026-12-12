@@ -33,6 +33,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   buildSourcePostVariationsHref,
   isSourcePostVariationPlatform,
@@ -702,10 +703,16 @@ export default function PostDetail({
   if (presentation === 'sidebar') {
     let panelBody: ReactNode;
     if (error) {
-      panelBody = <p className="p-4 text-sm text-destructive">{error}</p>;
+      panelBody = (
+        <InlineMessage className="p-4" tone="error">
+          {error}
+        </InlineMessage>
+      );
     } else if (!post && !isLoading) {
       panelBody = (
-        <p className="p-4 text-sm text-destructive">{translate('notFound')}</p>
+        <InlineMessage className="p-4" tone="error">
+          {translate('notFound')}
+        </InlineMessage>
       );
     } else if (!post) {
       panelBody = (
@@ -873,6 +880,7 @@ export default function PostDetail({
               <div className="flex min-w-0 flex-1 flex-col">
                 {isStandalonePage && isPublished ? (
                   <PostDetailPublished
+                    postId={post.id}
                     comments={
                       publishedComments.length > 0 ? (
                         <PostDetailComments
@@ -891,7 +899,6 @@ export default function PostDetail({
                     }
                     isTikTokInboxDelivered={isTikTokInboxDelivered(post)}
                     post={threadPreview}
-                    stats={analyticsStats}
                   />
                 ) : (
                   <PostDetailContent

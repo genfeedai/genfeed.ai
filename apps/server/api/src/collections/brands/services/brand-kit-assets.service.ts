@@ -1,15 +1,12 @@
 import { ASSET_ORIGIN_GENERATION_PENDING } from '@api/collections/assets/constants/asset-origin.constant';
-import {
-  brandKitSlotWhere,
-  toBrandKitSlot,
-} from '@api/collections/assets/utils/brand-kit-slot.util';
+import { brandKitSlotWhere } from '@api/collections/assets/utils/brand-kit-slot.util';
 import {
   ASSET_UPLOAD_TYPE_BY_ROLE,
   BRAND_KIT_RESOLVED_REFERENCE_LIMIT,
-  BRAND_KIT_ROLE_BY_PRISMA_CATEGORY,
   PRISMA_ASSET_CATEGORY_BY_ROLE,
 } from '@api/collections/brands/constants/brand-kit-assets.constant';
 import type { BrandKitSlotImageWrite } from '@api/collections/brands/interfaces/brand-kit-bundle.interface';
+import type { IBrandKitAssetCandidateValidation } from '@api/collections/brands/interfaces/brand-kit-import-candidate.interface';
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
 import {
   isUntypedImageUrl,
@@ -21,6 +18,11 @@ import {
   readStoredFileName,
   validateBrandKitAssetCandidate,
 } from '@api/collections/brands/utils/brand-kit-import-candidate.util';
+import {
+  type BrandKitAssetRankedRow,
+  buildBrandAssetCdnUrl,
+  populateBrandKitAssets,
+} from '@api/collections/brands/utils/brand-kit-resolved-assets.util';
 import { resolveBrandLogoCdnUrls } from '@api/collections/brands/utils/brand-logo-urls.util';
 import { detectRasterImageMimeType } from '@api/collections/brands/utils/raster-image-mime.util';
 import {
@@ -39,19 +41,15 @@ import {
   FileInputType,
   ReferenceImageCategory,
 } from '@genfeedai/contracts';
-import {
-  BRAND_KIT_LOGO_SLOTS,
-  BRAND_KIT_PLATFORM_SLOTS,
-  getBrandKitPlatformSlotSpec,
-} from '@genfeedai/contracts/constants';
+import { getBrandKitPlatformSlotSpec } from '@genfeedai/contracts/constants';
 import type {
   BrandKitAssetRole,
+  IBrandKitAssetCandidate,
   IBrandKitAssetImportCandidate,
   IBrandKitAssetImportRequest,
   IBrandKitAssetImportResponse,
   IBrandKitAssetImportResult,
   IBrandKitPlatformFillResult,
-  IBrandKitResolvedAsset,
   IBrandKitResolvedAssets,
 } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
@@ -60,9 +58,6 @@ import { ConfigService } from '@libs/config/config.service';
 import { signCdnUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
-
-const TRAILING_SLASHES_PATTERN = /\/+$/;
-const LEADING_SLASHES_PATTERN = /^\/+/;
 
 const BRAND_KIT_DEFAULT_SLOT_BY_ROLE = {
   banner: BrandKitSlot.BANNER_MASTER,
@@ -97,78 +92,6 @@ function toReferenceImageCategory(
   );
 }
 
-/**
- * The columns the resolver reads, kept as a Prisma select so the row type stays
- * tied to the schema even though the batched read goes through `$queryRaw`.
- */
-const BRAND_KIT_ASSET_SELECT = {
-  category: true,
-  cloudObjectKey: true,
-  displayName: true,
-  id: true,
-  kitSlot: true,
-  mimeType: true,
-  originalFormat: true,
-  parentBrandId: true,
-  referenceCategory: true,
-} satisfies Prisma.AssetSelect;
-
-/** Display order of logo variants and platform slots; also the pick order. */
-const BRAND_KIT_SLOT_ORDER = new Map<string, number>(
-  [...BRAND_KIT_LOGO_SLOTS, ...BRAND_KIT_PLATFORM_SLOTS].map((spec, index) => [
-    spec.slot,
-    index,
-  ]),
-);
-
-function compareBrandKitSlots(
-  left: IBrandKitResolvedAsset,
-  right: IBrandKitResolvedAsset,
-): number {
-  return (
-    (BRAND_KIT_SLOT_ORDER.get(left.slot ?? '') ?? Number.MAX_SAFE_INTEGER) -
-    (BRAND_KIT_SLOT_ORDER.get(right.slot ?? '') ?? Number.MAX_SAFE_INTEGER)
-  );
-}
-/**
- * Sort a kit's logos and banners into slot order and pick the primary logo and
- * master banner. Rows arrive newest first, so the fallback is the newest asset,
- * matching the logo the leaderboards resolve.
- */
-function orderBrandKitSlots(kit: IBrandKitResolvedAssets): void {
-  const newestLogo = kit.logos?.[0];
-  const newestBanner = kit.banners?.[0];
-  kit.logos?.sort(compareBrandKitSlots);
-  kit.banners?.sort(compareBrandKitSlots);
-  kit.logo =
-    kit.logos?.find((asset) => asset.slot === BrandKitSlot.LOGO_PRIMARY) ??
-    newestLogo;
-  kit.banner =
-    kit.banners?.find((asset) => asset.slot === BrandKitSlot.BANNER_MASTER) ??
-    newestBanner;
-  if (!kit.logo) delete kit.logo;
-  if (!kit.banner) delete kit.banner;
-}
-type BrandKitAssetRecord = Prisma.AssetGetPayload<{
-  select: typeof BRAND_KIT_ASSET_SELECT;
-}>;
-/**
- * The subset `toResolvedBrandKitAsset` actually reads.
- *
- * The batched resolver goes through `$queryRaw`, so its `category` arrives as a
- * plain string rather than the generated `AssetCategory` union. Everything the
- * mapper touches is shared, so it takes the narrower shape and both callers fit.
- */
-type BrandKitAssetFields = Omit<
-  BrandKitAssetRecord,
-  'category' | 'kitSlot' | 'referenceCategory'
-> & {
-  kitSlot: string | null;
-  referenceCategory: ReferenceImageCategory | null;
-};
-type BrandKitAssetRankedRow = BrandKitAssetFields & {
-  category: string;
-};
 type BrandKitAssetBrandFinder = (
   criteria: Record<string, unknown>,
 ) => Promise<BrandDocument | null>;
@@ -337,30 +260,7 @@ export class BrandKitAssetsService {
         ranked."id" ASC
     `;
 
-    for (const row of rows) {
-      const kit = row.parentBrandId
-        ? resolved.get(row.parentBrandId)
-        : undefined;
-      const role = BRAND_KIT_ROLE_BY_PRISMA_CATEGORY.get(row.category);
-
-      if (!kit || !role) {
-        continue;
-      }
-
-      const asset = this.toResolvedBrandKitAsset(row, role);
-      if (role === 'reference') {
-        kit.references.push(asset);
-      } else if (role === 'logo') {
-        kit.logos = [...(kit.logos ?? []), asset];
-      } else {
-        kit.banners = [...(kit.banners ?? []), asset];
-      }
-    }
-
-    for (const kit of resolved.values()) {
-      orderBrandKitSlots(kit);
-    }
-
+    populateBrandKitAssets(resolved, rows, this.configService.cdnUrl);
     return resolved;
   }
 
@@ -418,7 +318,12 @@ export class BrandKitAssetsService {
     }
 
     const masterUrl = this.signForFetch(
-      this.buildBrandAssetCdnUrl(master.id, 'banner', master.cloudObjectKey),
+      buildBrandAssetCdnUrl(
+        this.configService.cdnUrl,
+        master.id,
+        'banner',
+        master.cloudObjectKey,
+      ),
     );
     const results: IBrandKitPlatformFillResult[] = [];
     for (const slot of new Set(slots)) {
@@ -523,6 +428,46 @@ export class BrandKitAssetsService {
     return this.configService.isAuthorizedMediaDeliveryEnabled
       ? signCdnUrl(url, this.configService.mediaUrlConfig)
       : url;
+  }
+
+  /** Only the locked warm-up dispatch chooses this destination. A scanned
+   * role describes the source image, never permission to edit the kit. */
+  async importWarmupStarter(
+    brandId: string,
+    organizationId: string,
+    userId: string,
+    warmupAccountId: string,
+    rawCandidate: IBrandKitAssetCandidate,
+    findBrand: BrandKitAssetBrandFinder,
+  ): Promise<string | undefined> {
+    const brand = await findBrand(scopedWhere(organizationId, { id: brandId }));
+    if (!brand) throw new NotFoundException('Brand', brandId);
+
+    const candidate = await this.resolveCandidateMimeType(rawCandidate);
+    const validation = validateBrandKitAssetCandidate(candidate);
+    if (validation.diagnostics.length) return undefined;
+
+    const starter = {
+      category: AssetCategory.WARMUP_STARTER,
+      externalId: warmupAccountId,
+      origin: validation.url.href,
+      parentBrandId: brandId,
+      parentOrgId: organizationId,
+      parentType: 'BRAND',
+      userId,
+    } as const;
+    // Recover an upload that finished before preparation persisted its assetId.
+    const existing = await this.prisma.asset.findFirst({
+      where: { ...starter, isDeleted: false, cloudObjectKey: { not: null } },
+      select: { id: true },
+    });
+    if (existing) return existing.id;
+
+    const result = await this.storeImportedImage(candidate, validation, {
+      ...starter,
+      uploadPolicy: 'warmup_starter',
+    });
+    return result.assetId;
   }
 
   async importBrandKitAssets(
@@ -654,35 +599,62 @@ export class BrandKitAssetsService {
       return conflict;
     }
 
+    return this.storeImportedImage(candidate, validation, {
+      category,
+      kitSlot:
+        candidate.role === 'reference'
+          ? undefined
+          : BRAND_KIT_DEFAULT_SLOT_BY_ROLE[candidate.role],
+      origin: sourceUrl,
+      parentBrandId: brandId,
+      parentOrgId: organizationId,
+      parentType: 'BRAND',
+      referenceCategory,
+      uploadPolicy: 'brand_kit_import',
+      userId,
+    });
+  }
+
+  private async storeImportedImage(
+    candidate: IBrandKitAssetImportCandidate,
+    validation: IBrandKitAssetCandidateValidation,
+    destination: Pick<
+      Prisma.AssetUncheckedCreateInput,
+      | 'category'
+      | 'externalId'
+      | 'kitSlot'
+      | 'referenceCategory'
+      | 'uploadPolicy'
+    > & {
+      parentBrandId: string;
+      parentOrgId: string;
+      parentType: 'BRAND';
+      origin: string;
+      userId: string;
+    },
+  ): Promise<IBrandKitAssetImportResult> {
+    const { candidateId } = candidate;
+    const starter = destination.category === AssetCategory.WARMUP_STARTER;
+    const folder = starter
+      ? ASSET_UPLOAD_TYPE_BY_ROLE.reference
+      : ASSET_UPLOAD_TYPE_BY_ROLE[candidate.role];
     const asset = await this.prisma.asset.create({
       data: {
-        category,
-        // A scanned logo or banner lands in the default slot: the primary
-        // logo or the master banner. Variants are the owner's call.
-        ...(candidate.role === 'reference'
-          ? {}
-          : { kitSlot: BRAND_KIT_DEFAULT_SLOT_BY_ROLE[candidate.role] }),
+        ...destination,
         displayName: candidate.label,
         mimeType: validation.mimeType,
-        origin: sourceUrl,
         originalFileName: readStoredFileName(validation.url, validation.isSvg),
-        parentBrandId: brandId,
-        parentOrgId: organizationId,
-        parentType: 'BRAND' as Prisma.AssetCreateInput['parentType'],
-        referenceCategory,
         residency: 'cloud',
-        uploadPolicy: 'brand_kit_import',
-        userId,
-      } satisfies Prisma.AssetUncheckedCreateInput,
+      },
     });
 
     try {
       const uploadMeta = await this.filesClientService.uploadToS3(
         asset.id,
-        ASSET_UPLOAD_TYPE_BY_ROLE[candidate.role],
+        folder,
         {
           type: FileInputType.URL,
-          url: this.resolveFetchUrl(sourceUrl),
+          url: this.resolveFetchUrl(destination.origin),
         },
       );
 
@@ -702,25 +674,26 @@ export class BrandKitAssetsService {
         };
       }
 
-      const publicUrl =
-        typeof uploadMeta.publicUrl === 'string'
+      const publicUrl = starter
+        ? undefined
+        : typeof uploadMeta.publicUrl === 'string'
           ? uploadMeta.publicUrl
           : this.buildImportedAssetUrl(asset.id, candidate.role);
 
       await this.prisma.asset.update({
         where: { id: asset.id },
         data: {
-          cloudObjectKey: `${ASSET_UPLOAD_TYPE_BY_ROLE[candidate.role]}/${asset.id}`,
+          cloudObjectKey: `${folder}/${asset.id}`,
           mimeType: storedMimeType ?? validation.mimeType,
           sizeBytes:
             typeof uploadMeta.size === 'number' ? uploadMeta.size : undefined,
         },
       });
 
-      if (candidate.replaceExisting) {
+      if (!starter && candidate.replaceExisting) {
         await this.softDeleteReplacedBrandAssets(
-          brandId,
-          organizationId,
+          destination.parentBrandId,
+          destination.parentOrgId,
           candidate.role,
           asset.id,
         );
@@ -730,7 +703,9 @@ export class BrandKitAssetsService {
         assetId: asset.id,
         candidateId,
         diagnostics: [],
-        referenceCategory,
+        referenceCategory: toReferenceImageCategory(
+          destination.referenceCategory,
+        ),
         role: candidate.role,
         status: 'imported',
         url: publicUrl,
@@ -947,45 +922,5 @@ export class BrandKitAssetsService {
     role: BrandKitAssetRole,
   ): string {
     return `/${ASSET_UPLOAD_TYPE_BY_ROLE[role]}/${assetId}`;
-  }
-
-  /**
-   * Absolute CDN URL for a stored brand asset.
-   *
-   * `cloudObjectKey` is the authoritative S3 key when the upload completed;
-   * `{uploadType}/{assetId}` is the same shape this service writes and is the
-   * fallback for rows created before the key was recorded. Absolute — unlike
-   * `buildImportedAssetUrl`'s relative form — because the consumers are LLM
-   * prompts and generation nodes that must fetch it without a page origin.
-   */
-  private buildBrandAssetCdnUrl(
-    assetId: string,
-    role: BrandKitAssetRole,
-    cloudObjectKey?: string | null,
-  ): string {
-    const objectKey =
-      cloudObjectKey?.trim() || `${ASSET_UPLOAD_TYPE_BY_ROLE[role]}/${assetId}`;
-    const cdnBase = this.configService.cdnUrl.replace(
-      TRAILING_SLASHES_PATTERN,
-      '',
-    );
-
-    return `${cdnBase}/${objectKey.replace(LEADING_SLASHES_PATTERN, '')}`;
-  }
-
-  private toResolvedBrandKitAsset(
-    asset: BrandKitAssetFields,
-    role: BrandKitAssetRole,
-  ): IBrandKitResolvedAsset {
-    return {
-      id: asset.id,
-      label: asset.displayName ?? undefined,
-      mimeType: asset.mimeType ?? undefined,
-      ...(asset.originalFormat ? { originalFormat: asset.originalFormat } : {}),
-      referenceCategory: asset.referenceCategory ?? undefined,
-      role,
-      ...(role === 'reference' ? {} : { slot: toBrandKitSlot(asset.kitSlot) }),
-      url: this.buildBrandAssetCdnUrl(asset.id, role, asset.cloudObjectKey),
-    };
   }
 }

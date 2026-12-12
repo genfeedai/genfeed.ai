@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -109,34 +116,40 @@ describe('Dialog scrolling', () => {
   });
 });
 
-describe('Dialog in place (DialogInlineProvider)', () => {
-  function Rotate({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
-    const [open, setOpen] = useState(true);
-    return (
-      <DialogInlineProvider>
-        <p>Page content</p>
-        <Dialog
-          onOpenChange={(next) => {
-            onOpenChange(next);
-            setOpen(next);
-          }}
-          open={open}
-        >
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Rotate key</DialogTitle>
-              <DialogDescription>The old key stops working.</DialogDescription>
-            </DialogHeader>
-            <DialogBody>Body</DialogBody>
-            <DialogFooter>
-              <DialogClose>Cancel</DialogClose>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </DialogInlineProvider>
-    );
-  }
+function Rotate({
+  onOpenChange,
+  showCloseButton,
+}: {
+  onOpenChange: (open: boolean) => void;
+  showCloseButton?: boolean;
+}) {
+  const [open, setOpen] = useState(true);
+  return (
+    <DialogInlineProvider>
+      <p>Page content</p>
+      <Dialog
+        onOpenChange={(next) => {
+          onOpenChange(next);
+          setOpen(next);
+        }}
+        open={open}
+      >
+        <DialogContent showCloseButton={showCloseButton}>
+          <DialogHeader>
+            <DialogTitle>Rotate key</DialogTitle>
+            <DialogDescription>The old key stops working.</DialogDescription>
+          </DialogHeader>
+          <DialogBody>Body</DialogBody>
+          <DialogFooter>
+            <DialogClose>Cancel</DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </DialogInlineProvider>
+  );
+}
 
+describe('Dialog in place (DialogInlineProvider)', () => {
   it('renders a section of the page, named by its title, with no modal', () => {
     render(<Rotate onOpenChange={vi.fn()} />);
 
@@ -146,7 +159,64 @@ describe('Dialog in place (DialogInlineProvider)', () => {
     expect(section.parentElement).toContainElement(
       screen.getByText('Page content'),
     );
+  });
+
+  it('closes once from the default close control, by keyboard too', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(<Rotate onOpenChange={onOpenChange} />);
+
+    const close = within(
+      screen.getByRole('region', { name: 'Rotate key' }),
+    ).getByRole('button', { name: 'Close' });
+    close.focus();
+    await user.keyboard('{Enter}');
+
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole('region', { name: 'Rotate key' })).toBeNull();
+  });
+
+  it('leaves the default close control out when the caller opts out', () => {
+    render(<Rotate onOpenChange={vi.fn()} showCloseButton={false} />);
+
+    expect(screen.getByRole('region', { name: 'Rotate key' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+  });
+
+  it('keeps an exempted dialog a modal that returns focus when dismissed', async () => {
+    const user = userEvent.setup();
+    const onPageClose = vi.fn();
+    render(
+      <DialogInlineProvider>
+        <Dialog onOpenChange={onPageClose} open>
+          <DialogContent>
+            <DialogTitle>Account</DialogTitle>
+            <DialogInlineProvider isInline={false}>
+              <Dialog>
+                <DialogTrigger>Go live</DialogTrigger>
+                <DialogContent>
+                  <DialogTitle>Facebook Live</DialogTitle>
+                </DialogContent>
+              </Dialog>
+            </DialogInlineProvider>
+          </DialogContent>
+        </Dialog>
+      </DialogInlineProvider>,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Go live' });
+    await user.click(trigger);
+    const live = await screen.findByRole('dialog', { name: 'Facebook Live' });
+
+    await user.click(within(live).getByRole('button', { name: 'Close' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(trigger).toHaveFocus();
+    expect(onPageClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('region', { name: 'Account' })).toBeVisible();
   });
 
   it('closes through onOpenChange from its close control', () => {

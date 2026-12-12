@@ -6,6 +6,8 @@ import type { HTMLAttributes, ReactElement, ReactNode } from 'react';
 
 type WorkspaceSurfaceDensity = 'compact' | 'comfortable';
 export type WorkspaceSurfaceTone =
+  | 'attention'
+  | 'critical'
   | 'default'
   | 'muted'
   | 'elevated'
@@ -13,7 +15,14 @@ export type WorkspaceSurfaceTone =
   | 'outlined';
 
 const FRAME_TONE_CLASSES: Record<WorkspaceSurfaceTone, string> = {
+  // Work waiting on the user: a coloured frame so it never reads as one more
+  // card. The body stays on the card colour; a tinted fill turns muddy in dark.
+  attention:
+    'rounded-card border border-warning/50 bg-card text-card-foreground shadow-none',
   card: 'rounded-card bg-card text-card-foreground shadow-border',
+  // Broken work waiting on the user (failed runs, lost accounts).
+  critical:
+    'rounded-card border border-destructive/50 bg-card text-card-foreground shadow-none',
   default: 'rounded-card bg-card text-card-foreground shadow-border',
   elevated: 'rounded-card bg-card text-card-foreground shadow-border-strong',
   muted: 'rounded-card bg-card text-card-foreground shadow-border',
@@ -34,6 +43,8 @@ const CONTENT_GAP_CLASSES: Record<WorkspaceSurfaceDensity, string> = {
 export interface WorkspaceSurfaceProps
   extends Omit<HTMLAttributes<HTMLElement>, 'children' | 'title'> {
   actions?: ReactNode;
+  /** Controls inside the frame that remain available while the rows load. */
+  toolbar?: ReactNode;
   isLoading?: boolean;
   loadingLabel?: string;
   /**
@@ -73,6 +84,7 @@ export function WorkspaceSurface({
   loadingLabel = 'Loading card',
   loadingRows,
   title,
+  toolbar,
   tone = 'default',
   ...props
 }: WorkspaceSurfaceProps): ReactElement {
@@ -88,7 +100,7 @@ export function WorkspaceSurface({
               {title ? (
                 <h2
                   className={cn(
-                    'font-semibold tracking-[-0.02em] text-foreground',
+                    'font-semibold tracking-tight text-foreground',
                     density === 'compact'
                       ? 'text-base'
                       : 'text-base sm:text-lg',
@@ -126,6 +138,7 @@ export function WorkspaceSurface({
         aria-busy={isLoading || undefined}
         data-slot="workspace-surface-body"
       >
+        {toolbar}
         {isLoading && loadingRows ? (
           <>
             <span className="sr-only" role="status">

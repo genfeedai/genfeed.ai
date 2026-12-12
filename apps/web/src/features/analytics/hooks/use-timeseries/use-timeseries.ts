@@ -37,6 +37,8 @@ const NO_POINTS: PlatformTimeSeriesDataPoint[] = [];
 export interface UseTimeseriesOptions {
   scope: PageScope;
   dateRange: DateRange;
+  platform?: string;
+  credentialId?: string;
   /** Changes on the analytics Refresh: re-reads in the background. */
   refreshTrigger?: number;
 }
@@ -59,16 +61,23 @@ interface TimeseriesRead {
 function toPlatformPoints(data: unknown): PlatformTimeSeriesDataPoint[] {
   const items = Array.isArray(data) ? (data as ITimeSeriesApiDataPoint[]) : [];
   return items.map((item) => ({
+    ...Object.fromEntries(
+      Object.entries(item).flatMap(([platform, metrics]) =>
+        typeof metrics === 'object' && metrics !== null
+          ? [[platform, metrics.views ?? null]]
+          : [],
+      ),
+    ),
     date: item.date,
-    facebook: item.facebook?.views ?? 0,
-    instagram: item.instagram?.views ?? 0,
-    linkedin: item.linkedin?.views ?? 0,
-    medium: item.medium?.views ?? 0,
-    pinterest: item.pinterest?.views ?? 0,
-    reddit: item.reddit?.views ?? 0,
-    tiktok: item.tiktok?.views ?? 0,
-    twitter: item.twitter?.views ?? 0,
-    youtube: item.youtube?.views ?? 0,
+    facebook: item.facebook?.views ?? null,
+    instagram: item.instagram?.views ?? null,
+    linkedin: item.linkedin?.views ?? null,
+    medium: item.medium?.views ?? null,
+    pinterest: item.pinterest?.views ?? null,
+    reddit: item.reddit?.views ?? null,
+    tiktok: item.tiktok?.views ?? null,
+    twitter: item.twitter?.views ?? null,
+    youtube: item.youtube?.views ?? null,
   }));
 }
 
@@ -76,6 +85,8 @@ export function useTimeseries({
   dateRange,
   refreshTrigger,
   scope,
+  platform,
+  credentialId,
 }: UseTimeseriesOptions): UseTimeseriesReturn {
   const { brandId, organizationId } = useCollectionScope();
   const scopedBrandId = scope === PageScope.BRAND ? brandId : undefined;
@@ -92,6 +103,8 @@ export function useTimeseries({
     brandId ?? 'none',
     startDateKey ?? 'none',
     endDateKey ?? 'none',
+    platform ?? 'all',
+    credentialId ?? 'all',
   );
 
   const query = useAuthedQuery({
@@ -104,8 +117,13 @@ export function useTimeseries({
         const points = toPlatformPoints(
           await service.getTimeSeries({
             ...(scopedBrandId ? { brandId: scopedBrandId } : {}),
+            ...(scope !== PageScope.SUPERADMIN && organizationId
+              ? { organizationId }
+              : {}),
             endDate,
             startDate,
+            platform,
+            credentialId,
           }),
         );
         TIMESERIES_CACHE?.set(savedCopyKey, points, TIMESERIES_CACHE_TTL_MS);
@@ -136,6 +154,8 @@ export function useTimeseries({
       scopedBrandId ?? null,
       startDateKey,
       endDateKey,
+      platform,
+      credentialId,
     ],
     refreshKey: refreshTrigger,
     service: (token: string) => AnalyticsService.getInstance(token),

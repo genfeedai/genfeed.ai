@@ -3,10 +3,14 @@
 import {
   ButtonSize,
   ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
   EditorEffectType,
   EditorTrackType,
 } from '@genfeedai/contracts';
 import type { IEditorEffect } from '@genfeedai/contracts/interfaces';
+import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { Slider } from '@ui/primitives/slider';
 import { X } from 'lucide-react';
@@ -190,11 +194,13 @@ function EditorEffectsPanel({
                       );
                       if (!config) return null;
                       return (
-                        <div
+                        <Card
                           key={effect.type}
-                          className="bg-muted/50 rounded p-2"
+                          gap={CardGap.SM}
+                          padding={CardPadding.SM}
+                          variant={CardVariant.INSET}
                         >
-                          <div className="flex items-center justify-between mb-1">
+                          <div className="flex items-center justify-between">
                             <span className="text-sm font-medium">
                               {translate(`effectLabels.${config.type}`)}
                             </span>
@@ -225,7 +231,7 @@ function EditorEffectsPanel({
                               {effect.intensity}%
                             </span>
                           </div>
-                        </div>
+                        </Card>
                       );
                     })}
                   </div>

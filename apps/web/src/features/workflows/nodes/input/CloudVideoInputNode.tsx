@@ -158,7 +158,7 @@ function CloudVideoInputNodeComponent(props: NodeProps): React.JSX.Element {
           <div className="space-y-2">
             <div
               className={
-                'overflow-hidden rounded bg-black/20' // design-system-allow-content-color
+                'overflow-hidden rounded bg-black/20' // design-system-allow-content-color -- media letterbox
               }
             >
               <VideoPlayer

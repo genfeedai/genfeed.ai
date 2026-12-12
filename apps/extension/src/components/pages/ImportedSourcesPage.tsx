@@ -1,5 +1,6 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ImportedSourceCard } from '~components/pages/ImportedSourceCard';
 import { SourceCaptureCard } from '~components/pages/SourceCaptureCard';
@@ -368,14 +369,14 @@ export function ImportedSourcesPage({
         start generation.
       </p>
       {error ? (
-        <p className="text-xs text-destructive" role="alert">
+        <InlineMessage size="xs" tone="error">
           {error}
-        </p>
+        </InlineMessage>
       ) : null}
       {notice ? (
-        <p className="text-xs text-muted-foreground" role="status">
+        <InlineMessage size="xs" tone="muted">
           {notice}
-        </p>
+        </InlineMessage>
       ) : null}
       <div className="space-y-1">
         <p className="text-xs font-medium">Brand</p>

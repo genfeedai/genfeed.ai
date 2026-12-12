@@ -1,9 +1,9 @@
 'use client';
 
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
-import MediaLightbox from '@ui/layouts/lightbox/MediaLightbox';
 import { LazyModalFolder } from '@/components/lazy/modal/LazyModal';
 import type { IngredientsListFooterProps } from '@/features/ingredients/props/ingredients-list.props';
+import LibraryMediaDialog from '@/features/library/overview/library-media-dialog';
 
 export default function IngredientsListFooter({
   scope,
@@ -18,7 +18,7 @@ export default function IngredientsListFooter({
   return (
     <>
       {mediaIngredients.length > 0 && (
-        <MediaLightbox
+        <LibraryMediaDialog
           startIndex={lightboxIndex}
           open={lightboxOpen}
           onClose={onCloseLightbox}

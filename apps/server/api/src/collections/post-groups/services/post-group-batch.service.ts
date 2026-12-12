@@ -8,6 +8,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { ReleaseStatus } from '@genfeedai/contracts';
 import {
+  type IScheduledReleaseBatchChannel,
   type IScheduledReleaseBatchItemError,
   type IScheduledReleaseBatchMedia,
   type IScheduledReleaseBatchPost,
@@ -165,6 +166,32 @@ function describeFailure(error: unknown): string | null {
     }
   }
   return error.message || FALLBACK_ERROR;
+}
+
+/**
+ * The positions of a batch to create, when the reviewer left some posts out
+ * (#13003). Undefined creates them all. Each must be a distinct position in
+ * the batch, and at least one must remain.
+ */
+export function readBatchIndexes(
+  value: unknown,
+  total: number,
+): number[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    !value.every(
+      (entry): entry is number =>
+        Number.isSafeInteger(entry) && entry >= 0 && entry < total,
+    ) ||
+    new Set(value).size !== value.length
+  ) {
+    throw new BadRequestException(
+      'indexes must list distinct positions of releases in this batch.',
+    );
+  }
+  return [...value].sort((a, b) => a - b);
 }
 
 /**
@@ -462,10 +489,35 @@ export class PostGroupBatchService {
       : [];
     const leadBrandId = readString(records[0]?.brandId) ?? brandIds[0];
     const posts = records.map((release, index): IScheduledReleaseBatchPost => {
-      const target = readRecords(release.targets)[0] ?? {};
-      const credential = credentialsById.get(
-        readString(target.credentialId) ?? '',
+      const channels = readRecords(release.targets).map(
+        (target): IScheduledReleaseBatchChannel => {
+          const credential = credentialsById.get(
+            readString(target.credentialId) ?? '',
+          );
+          return {
+            accountHandle: credential?.externalHandle ?? null,
+            accountLabel: credential?.externalName ?? null,
+            platform: readString(target.platform) ?? '',
+            scheduledAt:
+              readString(target.scheduledDate) ??
+              readString(release.scheduledDate),
+            text:
+              readString(target.caption) ??
+              readString(release.baseContent) ??
+              '',
+            timezone:
+              readString(target.timezone) ?? readString(release.timezone),
+          };
+        },
       );
+      const lead: IScheduledReleaseBatchChannel = channels[0] ?? {
+        accountHandle: null,
+        accountLabel: null,
+        platform: '',
+        scheduledAt: readString(release.scheduledDate),
+        text: readString(release.baseContent) ?? '',
+        timezone: readString(release.timezone),
+      };
       const media = readRecords(release.media)
         .flatMap((item, position): IScheduledReleaseBatchMedia[] => {
           const ingredient = ingredientsById.get(
@@ -484,19 +536,13 @@ export class PostGroupBatchService {
         })
         .sort((a, b) => a.order - b.order);
       return {
-        accountHandle: credential?.externalHandle ?? null,
-        accountLabel: credential?.externalName ?? null,
+        ...lead,
+        channels,
         error: null,
         index,
         isRemoved: false,
         media,
-        platform: readString(target.platform) ?? '',
         releaseId: null,
-        scheduledAt:
-          readString(target.scheduledDate) ?? readString(release.scheduledDate),
-        text:
-          readString(target.caption) ?? readString(release.baseContent) ?? '',
-        timezone: readString(target.timezone) ?? readString(release.timezone),
         title: readString(release.title) ?? '',
       };
     });

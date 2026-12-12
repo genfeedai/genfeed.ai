@@ -6,6 +6,7 @@ import {
   type ReactNode,
   useId,
 } from 'react';
+import { InlineMessage } from './inline-message';
 import { Label } from './label';
 
 export interface FieldElementProps {
@@ -66,21 +67,21 @@ export default function Field({
         : children}
 
       {helpText ? (
-        <p id={helpTextId} className="text-sm text-muted-foreground">
+        <InlineMessage id={helpTextId} tone="muted" role="none">
           {helpText}
-        </p>
+        </InlineMessage>
       ) : null}
 
       {description ? (
-        <p id={descriptionId} className="text-sm text-muted-foreground">
+        <InlineMessage id={descriptionId} tone="muted" role="none">
           {description}
-        </p>
+        </InlineMessage>
       ) : null}
 
       {error ? (
-        <p id={errorId} className="text-sm text-destructive">
+        <InlineMessage id={errorId} tone="error">
           {error}
-        </p>
+        </InlineMessage>
       ) : null}
     </div>
   );

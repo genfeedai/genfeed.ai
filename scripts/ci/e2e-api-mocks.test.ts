@@ -19,6 +19,67 @@ const ELEMENT_COLLECTION_KEYS = [
 ] as const;
 
 describe('Playwright API mocks', () => {
+  it.each(['/v1', ''])(
+    'matches Newsletter singleton contracts through %s',
+    (prefix) => {
+      const base = `https://api.genfeed.ai${prefix}/brands/brand-1/newsletter`;
+      expect(
+        buildUnhandledApiMockBody(
+          `${base}/analytics?from=2026-01-01&to=2026-01-07`,
+        ),
+      ).toMatchObject({
+        data: {
+          from: '2026-01-01',
+          to: '2026-01-07',
+          sends: [],
+          growth: [],
+          topLinks: [],
+          sources: [],
+          recentActivity: [],
+          totals: { activeSubscribers: 0, openRate: 0, clickRate: 0 },
+        },
+      });
+      expect(buildUnhandledApiMockBody(`${base}/settings`)).toMatchObject({
+        data: {
+          id: 'brand-1',
+          type: 'newsletter-settings',
+          attributes: {
+            brandId: 'brand-1',
+            paidPriceCredits: null,
+            isAttributionEnabled: true,
+            isWelcomeEnabled: false,
+            senderName: null,
+          },
+        },
+      });
+      expect(buildUnhandledApiMockBody(`${base}/usage`)).toEqual({
+        data: {
+          plan: 'unlimited',
+          subscribers: 0,
+          subscriberLimit: null,
+          emailsThisMonth: 0,
+          emailLimit: null,
+        },
+      });
+      expect(buildUnhandledApiMockBody(`${base}/subscribers/stats`)).toEqual({
+        data: {
+          total: 0,
+          active: 0,
+          pending: 0,
+          unsubscribed: 0,
+          bounced: 0,
+          complained: 0,
+        },
+      });
+      expect(buildUnhandledApiMockBody(`${base}/subscribers`)).toMatchObject({
+        data: [],
+      });
+      expect(buildUnhandledApiMockBody(`${base}/sends`)).toMatchObject({
+        data: [],
+      });
+    },
+  );
+
   it.each([null, 'org-1'])(
     'returns paginated unit economics for %s',
     (organizationId) => {

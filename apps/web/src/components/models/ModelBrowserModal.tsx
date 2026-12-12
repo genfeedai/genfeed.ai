@@ -1,14 +1,10 @@
 'use client';
 
-import {
-  ButtonVariant,
-  ComponentSize,
-  QualityTier,
-} from '@genfeedai/contracts';
+import { ComponentSize, QualityTier } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import { useSettingsStore } from '@genfeedai/workflows/ui/stores';
+import CardIcon from '@ui/card/icon/CardIcon';
 import { Badge } from '@ui/primitives/badge';
-import { Button } from '@ui/primitives/button';
 import {
   Dialog,
   DialogBody,
@@ -18,6 +14,7 @@ import {
   DialogTitle,
 } from '@ui/primitives/dialog';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import Searchbar from '@ui/primitives/searchbar';
 import Spinner from '@ui/primitives/spinner';
 import { Clock, Sparkles } from 'lucide-react';
@@ -46,41 +43,25 @@ function matchesQuery(model: IModel, query: string): boolean {
 
 function ModelTile({
   isRecent = false,
-  isSelected,
   model,
-  onSelect,
 }: {
   isRecent?: boolean;
-  isSelected: boolean;
   model: IModel;
-  onSelect: (model: IModel) => void;
 }) {
   const translate = useTranslations('pages.workflows.modelPicker');
 
   return (
-    <Button
-      aria-pressed={isSelected}
-      className="h-auto w-full justify-start rounded-xl bg-card p-3 text-left shadow-border"
-      onClick={() => onSelect(model)}
-      textTransform="none"
-      variant={ButtonVariant.UNSTYLED}
-      withWrapper={false}
-    >
-      <span className="flex w-full items-center gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Sparkles className="size-4" />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-sm font-medium">{model.label}</span>
-          {model.description ? (
-            <span className="truncate text-xs text-muted-foreground">
-              {model.description}
-            </span>
-          ) : null}
-        </span>
+    <OptionTile
+      description={model.description || undefined}
+      icon={<CardIcon icon={Sparkles} />}
+      title={model.label}
+      trailing={
         <span className="flex shrink-0 items-center gap-1.5">
           {isRecent ? (
-            <Clock className="size-3.5 text-muted-foreground" />
+            <Clock
+              aria-hidden="true"
+              className="size-3.5 text-muted-foreground"
+            />
           ) : null}
           {model.qualityTier ? (
             <Badge variant={TIER_VARIANT[model.qualityTier]}>
@@ -88,8 +69,49 @@ function ModelTile({
             </Badge>
           ) : null}
         </span>
-      </span>
-    </Button>
+      }
+      value={model.key}
+    />
+  );
+}
+
+function ModelTileGroup({
+  isRecent = false,
+  label,
+  models,
+  onSelect,
+  selectedKey,
+}: {
+  isRecent?: boolean;
+  label: string;
+  models: IModel[];
+  onSelect: (model: IModel) => void;
+  selectedKey?: string;
+}) {
+  const handleValueChange = (key: string | undefined) => {
+    // Pressing the current model again still picks it and closes the browser.
+    const model = models.find((entry) => entry.key === (key ?? selectedKey));
+    if (model) {
+      onSelect(model);
+    }
+  };
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-xs font-medium text-muted-foreground">{label}</h3>
+      <OptionTileGroup
+        ariaLabel={label}
+        className="sm:grid-cols-2"
+        columns={1}
+        isDeselectable
+        onValueChange={handleValueChange}
+        value={selectedKey}
+      >
+        {models.map((model) => (
+          <ModelTile isRecent={isRecent} key={model.key} model={model} />
+        ))}
+      </OptionTileGroup>
+    </section>
   );
 }
 
@@ -162,12 +184,11 @@ function ModelBrowserModalComponent({
         />
         <DialogBody className="flex max-h-[24rem] flex-col gap-5">
           {isLoading ? (
-            <div
-              aria-label={translate('loading')}
-              className="flex justify-center py-10"
-              role="status"
-            >
-              <Spinner className="size-6 text-primary" />
+            <div className="flex justify-center py-10">
+              <Spinner
+                ariaLabel={translate('loading')}
+                size={ComponentSize.LG}
+              />
             </div>
           ) : hasError ? (
             <EmptyState title={translate('error')} />
@@ -176,38 +197,20 @@ function ModelBrowserModalComponent({
           ) : (
             <>
               {recent.length > 0 ? (
-                <section className="flex flex-col gap-2">
-                  <h3 className="text-xs font-medium text-muted-foreground">
-                    {translate('recent')}
-                  </h3>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {recent.map((model) => (
-                      <ModelTile
-                        isRecent
-                        isSelected={model.key === selectedKey}
-                        key={model.key}
-                        model={model}
-                        onSelect={handleSelect}
-                      />
-                    ))}
-                  </div>
-                </section>
+                <ModelTileGroup
+                  isRecent
+                  label={translate('recent')}
+                  models={recent}
+                  onSelect={handleSelect}
+                  selectedKey={selectedKey}
+                />
               ) : null}
-              <section className="flex flex-col gap-2">
-                <h3 className="text-xs font-medium text-muted-foreground">
-                  {translate('all')}
-                </h3>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {visibleModels.map((model) => (
-                    <ModelTile
-                      isSelected={model.key === selectedKey}
-                      key={model.key}
-                      model={model}
-                      onSelect={handleSelect}
-                    />
-                  ))}
-                </div>
-              </section>
+              <ModelTileGroup
+                label={translate('all')}
+                models={visibleModels}
+                onSelect={handleSelect}
+                selectedKey={selectedKey}
+              />
             </>
           )}
         </DialogBody>

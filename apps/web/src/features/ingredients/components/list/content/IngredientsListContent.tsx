@@ -46,6 +46,7 @@ import MediaPlayer from '@ui/media-player/MediaPlayer';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import {
   Eye,
@@ -304,12 +305,16 @@ function IngredientLedgerAssetCell({
         )}
         {failureReason ? (
           <SimpleTooltip label={failureReason}>
-            <span
-              className="truncate text-xs text-destructive"
+            <InlineMessage
+              as="span"
+              className="truncate"
               data-testid={`ingredient-failure-reason-${ingredient.id}`}
+              role="none"
+              size="xs"
+              tone="error"
             >
               {failureReason}
-            </span>
+            </InlineMessage>
           </SimpleTooltip>
         ) : promptText ? (
           <SimpleTooltip label={promptText}>

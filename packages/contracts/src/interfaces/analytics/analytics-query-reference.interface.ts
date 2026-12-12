@@ -9,6 +9,7 @@ export type AnalyticsQueryMetric =
   | 'views';
 
 export type AnalyticsQueryFilterKey =
+  | 'credentialId'
   | 'metric'
   | 'patternType'
   | 'platform'

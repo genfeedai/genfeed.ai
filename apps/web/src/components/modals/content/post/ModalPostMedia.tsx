@@ -3,15 +3,18 @@
 import {
   ButtonSize,
   ButtonVariant,
+  CardEmptySize,
   formatEnumLabel,
   IngredientCategory,
 } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { formatMinutesSeconds } from '@genfeedai/helpers/formatting/duration/duration.helper';
 import type { ModalPostMediaProps } from '@genfeedai/props/modals/modal.props';
+import InsetSurface from '@ui/display/inset-surface/InsetSurface';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import FormControl from '@ui/primitives/field';
 import { ImagePlus, Library, Upload, Video, X } from 'lucide-react';
 import Image from 'next/image';
@@ -125,35 +128,41 @@ export default function ModalPostMedia({
         </div>
 
         {items.length === 0 ? (
-          <p className="text-xs text-foreground/60">{translate('noMedia')}</p>
+          <EmptyState
+            description={translate('noMedia')}
+            size={CardEmptySize.SM}
+          />
         ) : (
           <ol aria-label={translate('media')} className="space-y-2">
             {items.map((item, index) => (
-              <li
-                className="flex items-start gap-3 rounded-md border border-border p-2"
-                key={item.id}
-              >
-                <MediaPreview item={item} />
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <span className="truncate text-sm font-medium">
-                    {index + 1}. {getMediaName(item)}
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {getMediaFacts(item).map((fact) => (
-                      <Badge key={fact}>{fact}</Badge>
-                    ))}
+              <li key={item.id}>
+                <InsetSurface
+                  className="flex items-start gap-3"
+                  density="compact"
+                  tone="contrast"
+                >
+                  <MediaPreview item={item} />
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <span className="truncate text-sm font-medium">
+                      {index + 1}. {getMediaName(item)}
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {getMediaFacts(item).map((fact) => (
+                        <Badge key={fact}>{fact}</Badge>
+                      ))}
+                    </div>
                   </div>
-                </div>
-                <Button
-                  ariaLabel={translate('removeMedia', {
-                    name: getMediaName(item),
-                  })}
-                  icon={<X className="size-4" />}
-                  isDisabled={isDisabled}
-                  onClick={() => onRemove(item.id)}
-                  size={ButtonSize.ICON}
-                  variant={ButtonVariant.GHOST}
-                />
+                  <Button
+                    ariaLabel={translate('removeMedia', {
+                      name: getMediaName(item),
+                    })}
+                    icon={<X className="size-4" />}
+                    isDisabled={isDisabled}
+                    onClick={() => onRemove(item.id)}
+                    size={ButtonSize.ICON}
+                    variant={ButtonVariant.GHOST}
+                  />
+                </InsetSurface>
               </li>
             ))}
           </ol>

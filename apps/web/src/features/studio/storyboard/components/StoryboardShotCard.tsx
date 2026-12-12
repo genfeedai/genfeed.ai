@@ -23,6 +23,7 @@ import {
 } from '@ui/primitives/dropdown-menu';
 import { EditableText } from '@ui/primitives/editable-text';
 import Field from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Label } from '@ui/primitives/label';
 import { Slider } from '@ui/primitives/slider';
 import { Textarea } from '@ui/primitives/textarea';
@@ -294,13 +295,12 @@ export default function StoryboardShotCard({
             size={ButtonSize.SM}
             variant={ButtonVariant.GHOST}
           />
-          <span
-            className={cn(
-              'ml-auto flex items-center gap-1.5 text-xs',
-              isStillFresh || isStillGenerating
-                ? 'text-muted-foreground'
-                : 'text-warning',
-            )}
+          <InlineMessage
+            as="span"
+            className="ml-auto flex items-center gap-1.5"
+            role="none"
+            size="xs"
+            tone={isStillFresh || isStillGenerating ? 'muted' : 'warning'}
           >
             {isStillFresh ? (
               <CircleCheck className="size-3.5" aria-hidden />
@@ -308,7 +308,7 @@ export default function StoryboardShotCard({
               <CircleAlert className="size-3.5" aria-hidden />
             )}
             {translate('stillStatus', { status: shot.stillFreshness })}
-          </span>
+          </InlineMessage>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button

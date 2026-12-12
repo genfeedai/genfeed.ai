@@ -3,7 +3,15 @@ import type {
   AgentUiActionHandler,
   AgentUiActionOf,
 } from '@genfeedai/agent/models/agent-chat.model';
-import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+  ComponentSize,
+} from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -58,7 +66,11 @@ export function LivestreamBotCard({
       </div>
 
       <div className="space-y-3 p-4">
-        <div className="border border-border bg-card/40 p-3">
+        <Card
+          gap={CardGap.NONE}
+          padding={CardPadding.SM}
+          variant={CardVariant.INSET}
+        >
           <div className="text-sm font-medium text-foreground">
             {action.botName || 'Livestream bot'}
           </div>
@@ -79,7 +91,7 @@ export function LivestreamBotCard({
               {action.sessionStatus}
             </Badge>
           ) : null}
-        </div>
+        </Card>
 
         {(action.ctas?.length ?? 0) > 0 ? (
           <div className="flex flex-wrap gap-2">

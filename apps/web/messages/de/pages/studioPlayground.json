@@ -98,9 +98,11 @@
     "newest": "Neueste zuerst",
     "oldest": "Älteste zuerst",
     "sort": "Sortieren",
-    "type": "Typ"
+    "type": "Typ",
+    "clear": "Filter zurücksetzen",
+    "noMatch": "Keine passenden Generierungen: {type}",
+    "resultCount": "{count, plural, one {# Generierung} other {# Generierungen}}"
   },
-  "searchPlaceholder": "Generierungen suchen",
   "estimatedCredits": "Geschätzt {credits} Credits",
   "estimatedCreditsForSeconds": "Geschätzt {credits} Credits für einen Clip von ca. {seconds} s",
   "summary": {

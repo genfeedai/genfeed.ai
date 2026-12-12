@@ -29,6 +29,7 @@ let mockConfirmedOrganizationId: string | null = 'org_1';
 let mockOrganizationStatus = 'matched';
 let mockParams: { orgSlug?: string } = { orgSlug: 'acme-org' };
 let mockPathname = '/acme-org/~/agent/new';
+let mockSearch = '';
 let capturedFooterActions: SwitcherDropdownFooterAction[] = [];
 let capturedItems: SwitcherDropdownItem[] = [];
 let capturedOnSelect: ((id: string) => void) | undefined;
@@ -63,7 +64,7 @@ vi.mock('next/image', () => ({
 vi.mock('next/navigation', () => ({
   usePathname: () => mockPathname,
   useParams: () => mockParams,
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mockSearch),
   useRouter: () => ({
     prefetch: mockPrefetch,
     push: mockPush,
@@ -206,6 +207,7 @@ describe('OrganizationSwitcher', () => {
   });
 
   beforeEach(() => {
+    mockSearch = '';
     capturedFooterActions = [];
     capturedItems = [];
     capturedIsLoading = undefined;
@@ -469,6 +471,29 @@ describe('OrganizationSwitcher', () => {
     expect(window.location.reload).not.toHaveBeenCalled();
   });
 
+  it('shows a failed create as a destructive alert in the dialog', async () => {
+    mockSubscriptionTier = 'scale';
+    mockCreateOrganization.mockRejectedValueOnce(new Error('network'));
+
+    renderSwitcher();
+
+    await waitFor(() => {
+      expect(capturedFooterActions).toHaveLength(1);
+    });
+    act(() => capturedFooterActions[0]?.onAction());
+
+    fireEvent.change(await screen.findByLabelText(/nameLabel/), {
+      target: { value: 'Globex' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'create' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Could not create the organization. Try again.',
+    );
+    expect(alert.querySelector('[data-slot="alert-icon"]')).not.toBeNull();
+  });
+
   it('renders the organization as a keyboard-operable h-8 chip', async () => {
     renderSwitcher();
 
@@ -577,6 +602,38 @@ describe('OrganizationSwitcher', () => {
     expect(mockPush).toHaveBeenCalledWith('/bravo/~/library/assets');
     expect(window.location.assign).not.toHaveBeenCalled();
     expect(window.location.reload).not.toHaveBeenCalled();
+  });
+
+  it('follows where the member went while the switch was confirming', async () => {
+    mockParams = { orgSlug: 'alpha' };
+    mockPathname = '/alpha/moonrise/library/assets';
+    mockSearch = 'settings=organization:general';
+    mockOrganizations = TWO_ORGS;
+    mockConfirmedOrganizationId = 'org_alpha';
+    let confirmSwitch: (slug: string) => void = () => undefined;
+    mockSwitchOrganization.mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => {
+          confirmSwitch = resolve;
+        }),
+    );
+
+    const view = renderSwitcher();
+    await waitFor(() => expect(capturedOnSelect).toBeDefined());
+    capturedOnSelect?.('org_bravo');
+    expect(mockPrefetch).toHaveBeenCalledWith(
+      '/bravo/~/library/assets?settings=organization%3Ageneral',
+    );
+
+    // The member closes Settings and opens Analytics before the API answers.
+    mockPathname = '/alpha/moonrise/analytics';
+    mockSearch = '';
+    view.rerender(
+      <OrganizationSwitcher subscriptionTier={mockSubscriptionTier} />,
+    );
+    await act(async () => confirmSwitch('bravo'));
+
+    expect(mockPush).toHaveBeenCalledWith('/bravo/~/analytics');
   });
 
   it('ignores selecting the already-active org', async () => {

@@ -5,6 +5,7 @@ import { MemberRole } from '@genfeedai/contracts';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { logger } from '@services/core/logger.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Switch } from '@ui/primitives/switch';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
@@ -131,25 +132,17 @@ export default function OrganizationMcpApprovalCard() {
         />
       </SettingsRow>
       {isLoading ? (
-        <p role="status" className="text-xs text-muted-foreground">
+        <InlineMessage size="xs" tone="muted">
           {translate('loading')}
-        </p>
+        </InlineMessage>
       ) : null}
       {isPending ? (
-        <p role="status" className="text-xs text-muted-foreground">
+        <InlineMessage size="xs" tone="muted">
           {translate('saving')}
-        </p>
+        </InlineMessage>
       ) : null}
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-      {notice ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {notice}
-        </p>
-      ) : null}
+      {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
+      {notice ? <InlineMessage tone="muted">{notice}</InlineMessage> : null}
     </SettingsSection>
   );
 }

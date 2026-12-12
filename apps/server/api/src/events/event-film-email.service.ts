@@ -25,6 +25,8 @@ const COPY = {
     ready: 'Your Christmas film is ready to watch and download',
     action: 'Open your story',
     failed: 'We couldn’t complete your film. Open your private page for help.',
+    guarantee:
+      'Not quite right? Reply or write to support@genfeed.ai within 14 days and we remake your film once, free. Still not happy? Full refund.',
   },
   de: {
     reminder:
@@ -38,6 +40,8 @@ const COPY = {
     action: 'Deine Geschichte öffnen',
     failed:
       'Dein Film konnte nicht erstellt werden. Hilfe findest du auf deiner privaten Seite.',
+    guarantee:
+      'Nicht ganz richtig? Schreib innerhalb von 14 Tagen an support@genfeed.ai, dann erstellen wir deinen Film einmal kostenlos neu. Immer noch nicht zufrieden? Volle Erstattung.',
   },
   fr: {
     reminder:
@@ -52,6 +56,8 @@ const COPY = {
     action: 'Ouvrir mon histoire',
     failed:
       'Nous n’avons pas pu terminer votre film. Consultez votre page privée pour obtenir de l’aide.',
+    guarantee:
+      'Pas tout à fait ça ? Écrivez à support@genfeed.ai dans les 14 jours et nous refaisons votre film une fois, gratuitement. Toujours pas convaincu ? Remboursement intégral.',
   },
   es: {
     reminder: 'Tu cartel te espera. Regala el papel protagonista esta Navidad.',
@@ -65,6 +71,8 @@ const COPY = {
     action: 'Abrir mi historia',
     failed:
       'No pudimos terminar tu película. Visita tu página privada para recibir ayuda.',
+    guarantee:
+      '¿No es lo que esperabas? Escribe a support@genfeed.ai en 14 días y rehacemos tu película una vez, gratis. ¿Sigues sin estar contento? Reembolso completo.',
   },
 };
 @Traced()
@@ -90,17 +98,24 @@ export class EventFilmEmailService {
     const link = optOut
       ? `<p><a href="${escapeSystemEmailHtml(optOut)}">${copy.unsubscribe}</a></p>`
       : '';
+    const guarantee = phase === 'ready' ? copy.guarantee : null;
     const key = phase === 'reminder' ? `reminder-${slot}` : phase;
     await this.notifications.deliverEmail({
       to: order.email,
       idempotencyKey: `events/film/${order.id}/${key}`,
       subject: title,
-      text: [title, url, ...(optOut ? [copy.unsubscribe, optOut] : [])].join(
-        '\n\n',
-      ),
+      text: [
+        title,
+        url,
+        ...(guarantee ? [guarantee] : []),
+        ...(optOut ? [copy.unsubscribe, optOut] : []),
+      ].join('\n\n'),
       html: buildSystemEmailHtml({
         action: { label: copy.action, url },
-        bodyHtml: buildSystemEmailParagraph(title) + link,
+        bodyHtml:
+          buildSystemEmailParagraph(title) +
+          (guarantee ? buildSystemEmailParagraph(guarantee) : '') +
+          link,
         fallbackUrl: url,
         footerNote: EVENT_READY_EMAIL_COPY[locale].footerNote,
         preheader: title,

@@ -94,7 +94,12 @@
     "preparingVideo": "Préparation de la vidéo",
     "playbackUpgrade": "La lecture des vidéos TikTok et Instagram dans Genfeed est réservée aux offres payantes.",
     "viewPlans": "Voir les offres",
-    "playbackUnavailable": "Cette vidéo ne peut pas être lue ici. Ouvrez-la sur la plateforme."
+    "playbackUnavailable": "Cette vidéo ne peut pas être lue ici. Ouvrez-la sur la plateforme.",
+    "scopeLabel": "Périmètre de recherche",
+    "forBrand": "Pour cette marque",
+    "marketView": "Marché",
+    "popularNow": "Populaire actuellement · {window}. La couverture varie ; la croissance nécessite un historique mesuré.",
+    "coverage": "{fresh} segments de source à jour sur {total}."
   },
   "platformStatus": {
     "available": "Disponible",
@@ -1737,8 +1742,7 @@
     "enterPostCaption": "Saisissez la légende de la publication",
     "visibility": "Visibilité",
     "viewDetails": "Voir les détails",
-    "cancel": "Annuler",
-    "characterCount": "{count}/{limit} caractères"
+    "cancel": "Annuler"
   },
   "modalAvatar": {
     "generateVideo": "Générer une vidéo",

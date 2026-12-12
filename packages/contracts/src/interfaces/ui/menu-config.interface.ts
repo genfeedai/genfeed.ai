@@ -11,6 +11,7 @@ export type AppContext =
   | 'discovery'
   | 'library'
   | 'messages'
+  | 'newsletter'
   | 'publishing'
   | 'playground'
   | 'storyboard'

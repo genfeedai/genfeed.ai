@@ -30,6 +30,7 @@ import { BaseService } from '@api/shared/services/base/base.service';
 import { getToolByName } from '@genfeedai/actions';
 import { buildLogicalWriteKey } from '@genfeedai/actions/server';
 import { ActivityKey, ActivitySource, MemberRole } from '@genfeedai/contracts';
+import { MCP_APPROVAL_EXCLUDED_INDEXES_ARGUMENT } from '@genfeedai/contracts/interfaces';
 import {
   type McpApproval,
   McpApprovalStatus,
@@ -53,6 +54,11 @@ import {
  * rejected until some are approved/declined.
  */
 const MAX_PENDING_APPROVALS_PER_ORG = 100;
+/**
+ * How long a run approval still answers `isRecentRunIncluded`: the window in
+ * which a release keyed by its content is deduplicated too (#13003).
+ */
+export const MCP_APPROVAL_RECENT_RUN_WINDOW_MS = 10 * 60 * 1000;
 
 @Traced()
 @Injectable()
@@ -75,8 +81,15 @@ export class McpApprovalsService extends BaseService<
     organizationId: string,
     userId: string,
     toolName: string,
-    args: Record<string, unknown>,
+    requestedArgs: Record<string, unknown>,
     options?: {
+      /**
+       * Return an approval of this exact call that ran within
+       * `MCP_APPROVAL_RECENT_RUN_WINDOW_MS` instead of opening a new one: the
+       * MCP server asks this before it runs a confirmation that follows a
+       * scheduling review card, which may have run already (#13003).
+       */
+      isRecentRunIncluded?: boolean;
       threadId?: string;
       scope?: { brandId?: string; contextVersion: number };
       generationContext?: Pick<
@@ -88,6 +101,13 @@ export class McpApprovalsService extends BaseService<
       >;
     },
   ): Promise<McpApproval> {
+    // Only an Approve records the posts left out of a batch (#13003): a call
+    // that names them itself would schedule fewer posts than its card shows.
+    const args = Object.fromEntries(
+      Object.entries(requestedArgs).filter(
+        ([key]) => key !== MCP_APPROVAL_EXCLUDED_INDEXES_ARGUMENT,
+      ),
+    );
     // An abandoned request is closed before it can match this call or count
     // toward the cap.
     await expireStaleMcpApprovals(this.prisma.mcpApproval, organizationId);
@@ -102,6 +122,19 @@ export class McpApprovalsService extends BaseService<
       toolName,
       userId,
     });
+    if (options?.isRecentRunIncluded) {
+      const recentRun = (await this.delegate.findFirst({
+        where: scopedWhere(organizationId, {
+          executedAt: {
+            gte: new Date(Date.now() - MCP_APPROVAL_RECENT_RUN_WINDOW_MS),
+          },
+          idempotencyKey,
+          status: McpApprovalStatus.APPROVED,
+        }),
+        orderBy: { executedAt: 'desc' },
+      })) as McpApproval | null;
+      if (recentRun) return recentRun;
+    }
     const existing = (await this.delegate.findFirst({
       where: scopedWhere(organizationId, {
         // An executed approval has done its work: a later identical call is a
@@ -185,8 +218,14 @@ export class McpApprovalsService extends BaseService<
       throw error;
     }
 
+    await this.notifyRequested(approval);
+    return approval;
+  }
+
+  /** The alert policy puts the request in the requester's bell. */
+  private async notifyRequested(approval: McpApproval): Promise<void> {
+    const { organizationId, toolName, userId } = approval;
     try {
-      // The alert policy puts the request in the requester's bell.
       await this.activityRecorder.record({
         alert: {
           deduplicationKey: `${ActivityKey.MCP_APPROVAL_REQUESTED}/${approval.id}`,
@@ -207,8 +246,6 @@ export class McpApprovalsService extends BaseService<
         error: (error as Error)?.message,
       });
     }
-
-    return approval;
   }
 
   /** Replace a pending consent identity without approving or executing it.
@@ -343,6 +380,8 @@ export class McpApprovalsService extends BaseService<
     result?: Record<string, unknown>,
     apiKeyContext?: ApiKeyPublishingContext,
     transaction?: Prisma.TransactionClient,
+    /** Batch posts the requester left out on the review card (#13003). */
+    excludedIndexes?: readonly number[],
   ): Promise<McpApproval> {
     const delegate = transaction?.mcpApproval ?? this.delegate;
     const findOwned = async () => {
@@ -355,10 +394,21 @@ export class McpApprovalsService extends BaseService<
       }
       return approval;
     };
+    // Recorded in the same update as the Approve, so every later run of the
+    // approval schedules only the posts the requester kept.
+    let approvedArguments: Record<string, unknown> | undefined;
     if (decision === 'approve') {
       const approval = await findOwned();
       if (isPublishingMcpApprovalTool(approval.toolName)) {
         assertApiKeyPublishingScope(apiKeyContext ?? {}, 'approve');
+      }
+      if (excludedIndexes?.length) {
+        approvedArguments = {
+          ...(isRecord(approval.arguments) ? approval.arguments : {}),
+          [MCP_APPROVAL_EXCLUDED_INDEXES_ARGUMENT]: [...excludedIndexes].sort(
+            (a, b) => a - b,
+          ),
+        };
       }
     }
 
@@ -389,6 +439,9 @@ export class McpApprovalsService extends BaseService<
           resolvedByUserId: decidedBy.actorUserId,
         }),
         ...(result !== undefined && { result: toPrismaJson(result) }),
+        ...(approvedArguments && {
+          arguments: toPrismaJson(approvedArguments),
+        }),
       },
     });
 

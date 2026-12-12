@@ -1861,13 +1861,24 @@
       "empty": "No recent activity yet.",
       "open": "View activity",
       "title": "Recent activity",
-      "unavailable": "Recent activity is temporarily unavailable. Approval, publishing, and credential summaries remain available."
+      "unavailable": "Recent activity is temporarily unavailable. Approval, publishing, and credential summaries remain available.",
+      "modulesLabel": "Activity modules",
+      "fullHistory": "Full history",
+      "openObject": "Open {title}",
+      "modules": {
+        "all": "All activity",
+        "library": "Library",
+        "publishing": "Publishing",
+        "automation": "Automation",
+        "discovery": "Discovery"
+      }
     },
     "approvals": {
       "empty": "Nothing is waiting for review.",
       "open": "Open queue",
       "openItem": "Open",
       "overflow": "{count} more waiting",
+      "count": "{count, plural, one {# item needs attention} other {# items need attention}}",
       "readyToReview": "Ready to review",
       "viewAll": "View all",
       "title": "Attention queue",
@@ -1885,7 +1896,8 @@
       "manage": "Manage accounts",
       "reconnect": "Reconnect",
       "title": "Accounts",
-      "unavailable": "Credential health is temporarily unavailable. Approval, publishing, and activity summaries remain available."
+      "unavailable": "Credential health is temporarily unavailable. Approval, publishing, and activity summaries remain available.",
+      "attentionAbove": "Account problems are listed in the attention queue above."
     },
     "publishing": {
       "empty": "No posts yet. Create a post to start publishing.",
@@ -2493,6 +2505,7 @@
         "enableScheduleFor": "Enable schedule for {name}",
         "openWorkflow": "Open {name}",
         "sectionAll": "All workflows",
+        "sectionsLabel": "Workflow sections",
         "sectionRecent": "Recent",
         "sectionFavorites": "Favorites",
         "sectionMostUsed": "Most used by your team",
@@ -2529,7 +2542,7 @@
           "save": "Failed to save the schedule"
         },
         "loading": "Loading schedule…",
-        "nextRun": "Next run {nextRun}",
+        "nextRun": "Next run",
         "paused": "Paused",
         "recurring": {
           "description": "Run this workflow automatically on the cadence and timezone below.",
@@ -2865,17 +2878,25 @@
         "live": "Live source"
       },
       "untitled": "Untitled",
-      "engagementCount": "{value} engagement",
       "metrics": {
-        "comments": "{count} comments",
-        "likes": "{count} likes",
+        "comments": "comments",
+        "likes": "likes",
         "mentions": "{count} mentions",
-        "shares": "{count} shares",
-        "views": "{count} views"
+        "shares": "shares",
+        "views": "views"
       },
       "rank": "Rank #{rank}",
       "velocityPerHour": "{value}/h",
-      "videoBadge": "Video"
+      "videoBadge": "Video",
+      "followingReason": "From a source you follow",
+      "savedReason": "Saved reference",
+      "topicReason": "Brand topic: {topic}",
+      "brandReason": "Brand-relevant research",
+      "published": "Published",
+      "observed": "Observed",
+      "dateUnavailable": "date unavailable",
+      "timeUnavailable": "time unavailable",
+      "metricsUnavailable": "Measurements unavailable"
     },
     "desk": {
       "filters": {
@@ -2909,8 +2930,8 @@
         "lightTable": "Light table"
       },
       "errors": {
-        "loadTitle": "Failed to load the Desk",
-        "loadDescription": "Retry to fetch the latest discovery signal.",
+        "loadTitle": "A discovery source is unavailable",
+        "loadDescription": "Available signals stay visible. Retry to read the latest results.",
         "retry": "Retry",
         "remixUnavailable": "Remix is not available for this item."
       },
@@ -2918,7 +2939,14 @@
       "emptyState": {
         "connectAccounts": "Connect accounts",
         "followCreators": "Follow creators",
-        "checkSourceHealth": "Check source health"
+        "checkSourceHealth": "Check source health",
+        "filteredTitle": "No matching signals",
+        "filteredDescription": "No loaded signals match these filters. Clear filters to return to the collected feed.",
+        "clearFilters": "Clear filters",
+        "collectedTitle": "No collected brand signals yet",
+        "setupTitle": "Personalize your discovery feed",
+        "collectedDescription": "No matching observations from configured sources. Check source health and last sync before scanning again.",
+        "setupDescription": "Follow a source or set brand topics. Refresh reads existing results without running a scan."
       },
       "selectionBar": {
         "count": "{count} selected",
@@ -2972,7 +3000,40 @@
         "trends": "Public trends",
         "imported": "Imported",
         "outliers": "Outliers"
-      }
+      },
+      "forYou": "For you",
+      "overviewDescription": "Brand topics, followed sources and saved references. Ranked by available counts since publication, not measured growth.",
+      "browseMarket": "Browse market trends",
+      "editContext": "Edit brand context",
+      "sourceFailureTitle": "Some followed sources couldn’t sync",
+      "sourceFailureDescription": "{sources}. Open Sources to inspect the last attempt. Available observations remain visible.",
+      "readiness": {
+        "coverage": "Source coverage",
+        "locked": "Locked sources",
+        "state": "Feed state",
+        "ready": "Ready",
+        "waiting": "Waiting"
+      },
+      "refresh": "Refresh"
+    },
+    "hookRemix": {
+      "brand": "Brand",
+      "cancel": "Cancel",
+      "create": "Create Remix",
+      "createFailed": "Failed to create hook remix",
+      "ctaClip": "CTA Clip",
+      "description": "Extract the viral hook from this video and combine it with your CTA clip to create a new remix.",
+      "hookDuration": "Hook Duration: {seconds}s",
+      "loadingClips": "Loading clips...",
+      "seconds": "{seconds}s",
+      "selectBrand": "Select a brand",
+      "selectBrandFirst": "Select a brand first",
+      "selectCtaClip": "Select a CTA clip",
+      "source": "Source",
+      "sourceValue": "{title} by @{handle}",
+      "title": "Hook Remix",
+      "untitled": "Untitled",
+      "views": "Views"
     },
     "outliers": {
       "empty": "No outliers match these filters",
@@ -3350,6 +3411,13 @@
         "highlightOne": "Browse and install ready-made workflows",
         "highlightTwo": "Run on a schedule",
         "highlightThree": "Combine generation and publishing steps"
+      },
+      "newsletter": {
+        "description": "Write issues, manage subscribers and track email delivery.",
+        "summary": "Write and save issues, manage your brand’s subscribers, then preview and send approved issues. Track delivery, clicks and estimated opens in one place.",
+        "highlightOne": "Compose, save and reopen newsletter issues",
+        "highlightTwo": "Manage subscribers and sender settings",
+        "highlightThree": "Schedule sends and measure delivery"
       }
     },
     "noMatches": "No apps match your search.",
@@ -3598,7 +3666,11 @@
     },
     "libraryBadge": "{count, plural, one {# new result in the Library} other {# new results in the Library}}",
     "onboardingLocked": "Opens once you finish onboarding.",
-    "onboardingLockedLink": "{label} opens once you finish onboarding."
+    "onboardingLockedLink": "{label} opens once you finish onboarding.",
+    "newsletter": {
+      "label": "Newsletter",
+      "description": "Write issues, manage subscribers and track email delivery."
+    }
   },
   "navigationProgress": {
     "loading": "Loading page"
@@ -3741,7 +3813,11 @@
     "library": "Library",
     "messages": "Messages",
     "workspace": "Workspace",
-    "connectors": "Connectors"
+    "connectors": "Connectors",
+    "issues": "Issues",
+    "write": "Write",
+    "subscribers": "Subscribers",
+    "forYou": "For you"
   },
   "forgotPasswordForm": {
     "requestFailed": "Failed to request a reset link. Please try again.",

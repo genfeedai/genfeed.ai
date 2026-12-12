@@ -109,9 +109,9 @@ export {
   DrawerTrigger,
 } from './drawer';
 export {
-  type DropzoneFieldProps,
-  default as DropzoneField,
-} from './dropzone-field';
+  DropzoneSurface,
+  type DropzoneSurfaceProps,
+} from './dropzone-surface';
 export { EditableText, type EditableTextProps } from './editable-text';
 export { EmptyState } from './empty-state';
 export {
@@ -138,6 +138,13 @@ export {
   GridFrameRow,
   type GridFrameRowProps,
 } from './grid-frame';
+export {
+  InlineMessage,
+  type InlineMessageProps,
+  type InlineMessageSize,
+  type InlineMessageTone,
+} from './inline-message';
+export { inlineMessageVariants } from './inline-message.variants';
 export { Input, type InputProps } from './input';
 export {
   InputGroup,
@@ -210,6 +217,7 @@ export {
   SelectTrigger,
   SelectValue,
 } from './select';
+export { SelectionMark, type SelectionMarkProps } from './selection-mark';
 export { Separator } from './separator';
 export { Skeleton } from './skeleton';
 export { Slider } from './slider';

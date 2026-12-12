@@ -17,6 +17,7 @@ import {
   ThreadListSubtitle,
 } from '@ui/lists/thread-list/ThreadList';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SquarePlay } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
@@ -71,8 +72,12 @@ export default function MotionProjectList(): ReactElement {
       titleVisibility="sr-only"
     >
       <div className="flex flex-col gap-2">
-        {projects.error ? <p role="alert">{projects.error.message}</p> : null}
-        {projects.isLoading ? <p role="status">{t('loading')}</p> : null}
+        {projects.error ? (
+          <InlineMessage tone="error">{projects.error.message}</InlineMessage>
+        ) : null}
+        {projects.isLoading ? (
+          <InlineMessage tone="muted">{t('loading')}</InlineMessage>
+        ) : null}
         {isEmpty && query ? (
           <CreativeProjectsEmptyState
             icon={SquarePlay}

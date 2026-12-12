@@ -336,23 +336,9 @@ const PromptBarExpandedView = memo(function PromptBarExpandedView() {
         )}
       >
         <div className="flex h-full items-center justify-center">
-          <div
-            className={
-              'rounded-lg border border-primary/20 bg-black/50 px-4 py-3 text-center backdrop-blur-sm' /* design-system-allow-content-color -- drop-target scrim */
-            }
-          >
-            <p
-              className={
-                'text-sm font-medium text-white' /* design-system-allow-content-color -- drop-target scrim */
-              }
-            >
-              {dropLabel}
-            </p>
-            <p
-              className={
-                'mt-1 text-xs text-white/60' /* design-system-allow-content-color -- drop-target scrim */
-              }
-            >
+          <div className="rounded-lg border border-primary/20 bg-background/80 px-4 py-3 text-center backdrop-blur-sm">
+            <p className="text-sm font-medium text-foreground">{dropLabel}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
               Files upload to your library and attach to this prompt.
             </p>
           </div>

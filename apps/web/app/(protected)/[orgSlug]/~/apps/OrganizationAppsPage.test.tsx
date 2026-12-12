@@ -158,7 +158,7 @@ describe('OrganizationAppsPage (#7842)', () => {
       screen
         .getAllByTestId(/^apps-app-(?!detail)/)
         .map((element) => element.dataset.testid),
-    ).toEqual(['apps-app-turbo', 'apps-app-storyboard']);
+    ).toEqual(['apps-app-turbo', 'apps-app-newsletter', 'apps-app-storyboard']);
   });
 
   it('shows the search and the grid without filters or a view toggle', () => {
@@ -247,7 +247,7 @@ describe('OrganizationAppsPage (#7842)', () => {
     };
     render(<OrganizationAppsPage />);
 
-    expect(screen.getAllByTestId(/^apps-app-(?!detail)/)).toHaveLength(7);
+    expect(screen.getAllByTestId(/^apps-app-(?!detail)/)).toHaveLength(8);
   });
 
   it('opens an installed app and installs one that is not installed', async () => {
@@ -409,7 +409,7 @@ describe('OrganizationAppsPage (#7842)', () => {
     await user.click(screen.getByRole('button', { name: 'Show all apps' }));
 
     expect(screen.queryByTestId('apps-empty')).toBeNull();
-    expect(screen.getAllByTestId(/^apps-app-(?!detail)/)).toHaveLength(2);
+    expect(screen.getAllByTestId(/^apps-app-(?!detail)/)).toHaveLength(3);
   });
 
   it('blocks repeat installs and removals while saving', async () => {
@@ -490,14 +490,23 @@ describe('OrganizationAppsPage (#7842)', () => {
     };
     render(<OrganizationAppsPage />);
     const rows = screen.getAllByTestId(/^apps-app-(?!detail)/);
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(8);
     for (const row of rows) {
       await user.click(within(row).getByRole('button', { name: /^Select / }));
-      expect(
-        decodeURIComponent(
-          within(detail()).getByRole('img').getAttribute('src') ?? '',
-        ),
-      ).toContain('/app-catalog/');
+      if (row.dataset.testid === 'apps-app-newsletter') {
+        expect(within(detail()).queryByRole('img')).toBeNull();
+        expect(
+          within(detail()).getByText(
+            'Compose, save and reopen newsletter issues',
+          ),
+        ).toBeVisible();
+      } else {
+        expect(
+          decodeURIComponent(
+            within(detail()).getByRole('img').getAttribute('src') ?? '',
+          ),
+        ).toContain('/app-catalog/');
+      }
     }
   });
 });

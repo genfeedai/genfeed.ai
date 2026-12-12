@@ -340,3 +340,55 @@ describe('isObservedTrendContent', () => {
     ).toBe(true);
   });
 });
+
+describe('durable discovery identity', () => {
+  it('collapses an exact saved source reference while keeping similar artwork from distinct sources', async () => {
+    const { deduplicateDeskItems, toDeskItemFromTrend } = await import(
+      './desk-items'
+    );
+    const source = {
+      id: 'one',
+      platform: 'youtube',
+      sourceReferenceId: 'ref-1',
+      sourceUrl: 'https://youtube.com/watch?v=one',
+      matchedTrends: [],
+      metrics: {},
+      title: 'Same title',
+    } as unknown as import('@props/trends/trends-page.props').TrendContentItem;
+    const first = toDeskItemFromTrend(source);
+    const duplicate = toDeskItemFromTrend({ ...source, id: 'two' });
+    const separate = toDeskItemFromTrend({
+      ...source,
+      id: 'three',
+      sourceReferenceId: 'ref-2',
+      sourceUrl: 'https://youtube.com/watch?v=two',
+    });
+    expect(
+      deduplicateDeskItems([first, duplicate, separate]).map((item) => item.id),
+    ).toEqual(['one', 'three']);
+  });
+  it('keeps the saved reference and its source facet when the same URL is also a trend', async () => {
+    const {
+      deduplicateDeskItems,
+      toDeskItemFromSourcePost,
+      toDeskItemFromTrend,
+    } = await import('./desk-items');
+    const trend = toDeskItemFromTrend({
+      id: 'trend',
+      platform: 'youtube',
+      sourceUrl: 'https://youtube.com/watch?v=one',
+      matchedTrends: [],
+    } as unknown as import('@props/trends/trends-page.props').TrendContentItem);
+    const saved = toDeskItemFromSourcePost(
+      {
+        id: 'saved',
+        platform: 'youtube',
+        contentType: 'video',
+        sourceUrl: trend.sourceUrl,
+      } as import('@genfeedai/contracts/interfaces').ISourcePost,
+      { isImportedPost: true },
+    );
+    expect(deduplicateDeskItems([trend, saved])).toEqual([saved]);
+    expect(saved.source).toBe('imported');
+  });
+});

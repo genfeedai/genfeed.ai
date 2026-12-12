@@ -257,7 +257,7 @@ export default function NewsletterSendCard({
         {translate('audience', { count: activeCount })}{' '}
         <NextLink
           className="underline"
-          href={href(APP_ROUTES.PUBLISHING.NEWSLETTER)}
+          href={href(APP_ROUTES.NEWSLETTER.SUBSCRIBERS)}
         >
           {translate('manageSubscribers')}
         </NextLink>

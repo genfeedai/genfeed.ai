@@ -1,5 +1,13 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
-import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+  ComponentSize,
+} from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { Button } from '@ui/primitives/button';
 import { Flame, SquarePen, TrendingUp } from 'lucide-react';
@@ -17,7 +25,7 @@ export function TrendingTopicsCard({
   const trends = action.trends ?? [];
 
   return (
-    <div className="my-2 border border-border bg-background p-4">
+    <Card className="my-2" gap={CardGap.NONE} variant={CardVariant.BORDERED}>
       <div className="mb-3 flex items-center gap-2">
         <Flame className="size-5 text-muted-foreground" />
         <h3 className="text-sm font-semibold">
@@ -38,9 +46,11 @@ export function TrendingTopicsCard({
       ) : (
         <div className="space-y-1.5">
           {trends.map((trend) => (
-            <div
+            <Card
+              bodyClassName="flex-row items-center justify-between"
               key={trend.id}
-              className="flex items-center justify-between rounded bg-muted p-2.5"
+              padding={CardPadding.SM}
+              variant={CardVariant.INSET}
             >
               <div className="flex items-center gap-2 min-w-0 flex-1">
                 <TrendingUp className="size-3.5 shrink-0 text-muted-foreground" />
@@ -75,10 +85,10 @@ export function TrendingTopicsCard({
                 <SquarePen className="size-3.5" />
                 Create Post
               </Button>
-            </div>
+            </Card>
           ))}
         </div>
       )}
-    </div>
+    </Card>
   );
 }

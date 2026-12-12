@@ -8,6 +8,7 @@ import workspaceOverview from '../../messages/en/pages/workspaceOverview.json';
 const messages = {
   analytics: {
     accounts: analytics.accounts,
+    reporting: analytics.reporting,
     organizationOverview: analytics.organizationOverview,
   },
   workspaceOverview,

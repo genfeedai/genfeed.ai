@@ -98,9 +98,11 @@
     "newest": "Plus récents d’abord",
     "oldest": "Plus anciens d’abord",
     "sort": "Trier",
-    "type": "Type"
+    "type": "Type",
+    "clear": "Effacer les filtres",
+    "noMatch": "Aucune génération de type {type} ne correspond",
+    "resultCount": "{count, plural, one {# génération} other {# générations}}"
   },
-  "searchPlaceholder": "Rechercher des générations",
   "estimatedCredits": "Estimation : {credits} crédits",
   "estimatedCreditsForSeconds": "Estimation : {credits} crédits pour un clip d’environ {seconds} s",
   "summary": {

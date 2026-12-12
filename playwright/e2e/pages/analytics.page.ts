@@ -109,20 +109,6 @@ export class AnalyticsPage {
     return this.page.getByRole('button', { name: /^Filters/ });
   }
 
-  /**
-   * Choose `option` of the single-choice facet `facet` from the Filters menu.
-   * The menu closes once an option is picked.
-   */
-  async selectFilter(facet: string, option: string): Promise<void> {
-    await this.filtersButton.click();
-    await this.page
-      .getByRole('menuitem', { name: new RegExp(`^${facet}`) })
-      .click();
-    await this.page
-      .getByRole('menuitemradio', { exact: true, name: option })
-      .click();
-  }
-
   async goto(): Promise<void> {
     await this.page.goto(this.url);
     await this.waitForPageLoad();

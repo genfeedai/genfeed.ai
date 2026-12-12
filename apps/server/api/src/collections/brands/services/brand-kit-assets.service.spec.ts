@@ -111,6 +111,22 @@ describe('BrandKitAssetsService.resolveBrandKitAssets', () => {
     expect(assets.logo?.mimeType).toBeUndefined();
   });
 
+  it('keeps private starters out of the resolved kit even alongside the master banner', async () => {
+    queryRaw.mockResolvedValueOnce([
+      rankedRow({
+        category: 'WARMUP_STARTER',
+        id: 'starter',
+        cloudObjectKey: 'references/starter',
+      }),
+      rankedRow({ category: 'BANNER', id: 'master', kitSlot: 'BANNER_MASTER' }),
+    ]);
+    const kit = await service.resolveBrandKitAssets('brand-1', 'org-1');
+    expect(kit.banner?.id).toBe('master');
+    expect(kit.banners?.map((banner) => banner.id)).toEqual(['master']);
+    expect(kit.references).toEqual([]);
+    expect(kit.logos).toBeUndefined();
+  });
+
   it('selects the newest logo and banner deterministically', async () => {
     queryRaw.mockResolvedValueOnce([
       rankedRow({ cloudObjectKey: 'logos/newest-logo', id: 'newest-logo' }),

@@ -65,23 +65,12 @@ import IngredientStackStrip from './IngredientStackStrip';
 import IngredientTagsControl from './IngredientTagsControl';
 import IngredientUsedInPosts from './IngredientUsedInPosts';
 import IngredientVersionHistory from './IngredientVersionHistory';
-import { getIngredientShelf } from './ingredient-shelf.util';
+import {
+  getIngredientShelf,
+  LIBRARY_SHELF_BADGE_VARIANTS,
+} from './ingredient-shelf.util';
 import { requestLibraryAssetRename } from './library-asset-metadata-event';
 import { useIngredientGenerationCost } from './use-ingredient-generation-cost';
-
-const SHELF_VARIANTS: Record<
-  LibraryShelf,
-  'info' | 'warning' | 'success' | 'destructive' | 'secondary'
-> = {
-  [LibraryShelf.REFERENCES]: 'secondary',
-  [LibraryShelf.GENERATING]: 'info',
-  [LibraryShelf.UNSORTED]: 'secondary',
-  [LibraryShelf.NEEDS_REVIEW]: 'warning',
-  [LibraryShelf.APPROVED]: 'success',
-  [LibraryShelf.REJECTED]: 'destructive',
-  [LibraryShelf.FAILED]: 'destructive',
-  [LibraryShelf.ARCHIVED]: 'secondary',
-};
 
 const CREDITS_FORMAT = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
@@ -313,7 +302,10 @@ export default function IngredientInspectorRail({
         />
       ) : null}
       {!isAudio && (previewUrl || videoUrl || modelUrl) ? (
-        <div className="relative h-[clamp(12rem,35dvh,24rem)] w-full shrink-0 overflow-hidden rounded-lg bg-foreground/5">
+        <div
+          data-library-media-id={ingredient.id}
+          className="relative h-[clamp(12rem,35dvh,24rem)] w-full shrink-0 overflow-hidden rounded-lg bg-foreground/5"
+        >
           {modelUrl ? (
             <ModelViewer
               key={ingredient.id}
@@ -353,7 +345,10 @@ export default function IngredientInspectorRail({
       <div className="flex flex-col gap-2">
         <IngredientMetadataFields key={ingredient.id} ingredient={ingredient} />
         {shelf ? (
-          <Badge className="w-fit" variant={SHELF_VARIANTS[shelf]}>
+          <Badge
+            className="w-fit"
+            variant={LIBRARY_SHELF_BADGE_VARIANTS[shelf]}
+          >
             {LIBRARY_SHELF_LABELS[shelf]}
           </Badge>
         ) : null}

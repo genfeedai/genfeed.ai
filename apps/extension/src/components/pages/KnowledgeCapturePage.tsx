@@ -1,5 +1,6 @@
 import { ButtonVariant, KnowledgeSourcePurpose } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import {
@@ -237,9 +238,9 @@ export function KnowledgeCapturePage({
         text before saving.
       </p>
       {error && (
-        <p role="alert" className="text-xs text-destructive">
+        <InlineMessage size="xs" tone="error">
           {error}
-        </p>
+        </InlineMessage>
       )}
       <div className="space-y-1">
         <p className="text-xs font-medium">Brand</p>
@@ -412,7 +413,7 @@ export function KnowledgeCapturePage({
           .map((row) => (
             <div key={row.id} className="border border-border p-3 space-y-2">
               <p className="text-sm font-medium">{row.title}</p>
-              <p role="status" className="text-xs text-muted-foreground">
+              <InlineMessage size="xs" tone="muted">
                 {row.state === 'ready'
                   ? 'Ready in Knowledge'
                   : row.state === 'queued' || row.state === 'processing'
@@ -420,7 +421,7 @@ export function KnowledgeCapturePage({
                     : row.state === 'failed'
                       ? row.error
                       : 'Waiting to save'}
-              </p>
+              </InlineMessage>
               {row.state === 'failed' && (
                 <Button
                   variant={ButtonVariant.SECONDARY}

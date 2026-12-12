@@ -1053,7 +1053,11 @@
     "library": "Bibliothek",
     "messages": "Nachrichten",
     "workspace": "Arbeitsbereich",
-    "connectors": "Konnektoren"
+    "connectors": "Konnektoren",
+    "issues": "Ausgaben",
+    "write": "Schreiben",
+    "subscribers": "Abonnenten",
+    "forYou": "Für dich"
   },
   "appRail": {
     "apps": "Apps",
@@ -1251,7 +1255,11 @@
     },
     "libraryBadge": "{count, plural, one {# neues Ergebnis in der Bibliothek} other {# neue Ergebnisse in der Bibliothek}}",
     "onboardingLocked": "Öffnet sich, sobald das Onboarding abgeschlossen ist.",
-    "onboardingLockedLink": "{label} öffnet sich, sobald das Onboarding abgeschlossen ist."
+    "onboardingLockedLink": "{label} öffnet sich, sobald das Onboarding abgeschlossen ist.",
+    "newsletter": {
+      "label": "Newsletter",
+      "description": "Ausgaben schreiben, Abonnenten verwalten und E-Mail-Zustellung verfolgen."
+    }
   },
   "apps": {
     "title": "Apps",
@@ -1338,6 +1346,13 @@
         "highlightOne": "Fertige Workflows durchsuchen und installieren",
         "highlightTwo": "Nach Zeitplan ausführen",
         "highlightThree": "Erzeugungs- und Veröffentlichungsschritte kombinieren"
+      },
+      "newsletter": {
+        "description": "Ausgaben schreiben, Abonnenten verwalten und E-Mail-Zustellung verfolgen.",
+        "summary": "Schreibe und speichere Ausgaben, verwalte die Abonnenten deiner Marke und versende freigegebene Ausgaben nach einer Vorschau. Verfolge Zustellungen, Klicks und geschätzte Öffnungen an einem Ort.",
+        "highlightOne": "Newsletter-Ausgaben schreiben, speichern und wieder öffnen",
+        "highlightTwo": "Abonnenten und Absendereinstellungen verwalten",
+        "highlightThree": "Versand planen und Zustellungen messen"
       }
     },
     "noMatches": "Keine App passt zu Ihrer Suche.",
@@ -2315,13 +2330,24 @@
       "empty": "Noch keine aktuelle Aktivität.",
       "open": "Aktivität ansehen",
       "title": "Letzte Aktivität",
-      "unavailable": "Die letzte Aktivität ist vorübergehend nicht verfügbar. Zusammenfassungen zu Freigaben, Veröffentlichung und Zugangsdaten bleiben verfügbar."
+      "unavailable": "Die letzte Aktivität ist vorübergehend nicht verfügbar. Zusammenfassungen zu Freigaben, Veröffentlichung und Zugangsdaten bleiben verfügbar.",
+      "modulesLabel": "Aktivitätsmodule",
+      "fullHistory": "Vollständiger Verlauf",
+      "openObject": "{title} öffnen",
+      "modules": {
+        "all": "Alle Aktivitäten",
+        "library": "Mediathek",
+        "publishing": "Veröffentlichung",
+        "automation": "Automatisierung",
+        "discovery": "Entdecken"
+      }
     },
     "approvals": {
       "empty": "Nichts wartet auf Prüfung.",
       "open": "Warteschlange öffnen",
       "openItem": "Öffnen",
       "overflow": "{count} weitere warten",
+      "count": "{count, plural, one {# Eintrag braucht Aufmerksamkeit} other {# Einträge brauchen Aufmerksamkeit}}",
       "readyToReview": "Bereit zur Prüfung",
       "viewAll": "Alle anzeigen",
       "title": "Aufmerksamkeitswarteschlange",
@@ -2339,7 +2365,8 @@
       "manage": "Konten verwalten",
       "reconnect": "Erneut verbinden",
       "title": "Konten",
-      "unavailable": "Der Zustand der Zugangsdaten ist vorübergehend nicht verfügbar. Zusammenfassungen zu Freigaben, Veröffentlichung und Aktivität bleiben verfügbar."
+      "unavailable": "Der Zustand der Zugangsdaten ist vorübergehend nicht verfügbar. Zusammenfassungen zu Freigaben, Veröffentlichung und Aktivität bleiben verfügbar.",
+      "attentionAbove": "Kontoprobleme stehen oben in der Aufgabenliste."
     },
     "publishing": {
       "empty": "Noch keine Beiträge. Erstellen Sie einen Beitrag, um mit dem Veröffentlichen zu beginnen.",
@@ -2947,6 +2974,7 @@
         "enableScheduleFor": "Zeitplan für {name} aktivieren",
         "openWorkflow": "{name} öffnen",
         "sectionAll": "Alle Workflows",
+        "sectionsLabel": "Workflow-Bereiche",
         "sectionRecent": "Zuletzt",
         "sectionFavorites": "Favoriten",
         "sectionMostUsed": "Am häufigsten von Ihrem Team genutzt",
@@ -2983,7 +3011,7 @@
           "save": "Der Zeitplan konnte nicht gespeichert werden"
         },
         "loading": "Zeitplan wird geladen…",
-        "nextRun": "Nächster Lauf {nextRun}",
+        "nextRun": "Nächster Lauf",
         "paused": "Pausiert",
         "recurring": {
           "description": "Führen Sie diesen Workflow automatisch im unten gewählten Rhythmus und in der Zeitzone aus.",
@@ -3319,17 +3347,25 @@
         "live": "Live-Quelle"
       },
       "untitled": "Ohne Titel",
-      "engagementCount": "{value} Engagement",
       "metrics": {
-        "comments": "{count} Kommentare",
-        "likes": "{count} Likes",
+        "comments": "Kommentare",
+        "likes": "Gefällt-mir-Angaben",
         "mentions": "{count} Erwähnungen",
-        "shares": "{count} Shares",
-        "views": "{count} Aufrufe"
+        "shares": "geteilte Inhalte",
+        "views": "Aufrufe"
       },
       "rank": "Rang {rank}",
       "velocityPerHour": "{value}/Std.",
-      "videoBadge": "Video"
+      "videoBadge": "Video",
+      "followingReason": "Aus einer gefolgten Quelle",
+      "savedReason": "Gespeicherte Referenz",
+      "topicReason": "Markenthema: {topic}",
+      "brandReason": "Markenrelevante Recherche",
+      "published": "Veröffentlicht",
+      "observed": "Beobachtet",
+      "dateUnavailable": "Datum nicht verfügbar",
+      "timeUnavailable": "Zeit nicht verfügbar",
+      "metricsUnavailable": "Messwerte nicht verfügbar"
     },
     "desk": {
       "filters": {
@@ -3363,8 +3399,8 @@
         "lightTable": "Leuchttisch"
       },
       "errors": {
-        "loadTitle": "Der Desk konnte nicht geladen werden",
-        "loadDescription": "Versuchen Sie es erneut, um das neueste Entdeckungssignal abzurufen.",
+        "loadTitle": "Eine Entdeckungsquelle ist nicht verfügbar",
+        "loadDescription": "Verfügbare Signale bleiben sichtbar. Erneut versuchen, um die neuesten Ergebnisse zu lesen.",
         "retry": "Erneut versuchen",
         "remixUnavailable": "Remix ist für dieses Element nicht verfügbar."
       },
@@ -3372,7 +3408,14 @@
       "emptyState": {
         "connectAccounts": "Konten verbinden",
         "followCreators": "Creators folgen",
-        "checkSourceHealth": "Quellenzustand prüfen"
+        "checkSourceHealth": "Quellenzustand prüfen",
+        "filteredTitle": "Keine passenden Signale",
+        "filteredDescription": "Keine geladenen Signale passen zu diesen Filtern. Filter zurücksetzen, um den gesammelten Feed zu sehen.",
+        "clearFilters": "Filter zurücksetzen",
+        "collectedTitle": "Noch keine Markensignale gesammelt",
+        "setupTitle": "Entdeckungsfeed personalisieren",
+        "collectedDescription": "Keine passenden Beobachtungen aus konfigurierten Quellen. Vor einem neuen Scan Quellenstatus und letzte Synchronisierung prüfen.",
+        "setupDescription": "Einer Quelle folgen oder Markenthemen festlegen. Aktualisieren liest vorhandene Ergebnisse ohne neuen Scan."
       },
       "selectionBar": {
         "count": "{count} ausgewählt",
@@ -3426,7 +3469,40 @@
         "trends": "Öffentliche Trends",
         "imported": "Importiert",
         "outliers": "Ausreißer"
-      }
+      },
+      "forYou": "Für dich",
+      "overviewDescription": "Markenthemen, gefolgte Quellen und gespeicherte Referenzen. Nach verfügbaren Zählerständen seit Veröffentlichung sortiert, ohne gemessenes Wachstum.",
+      "browseMarket": "Markttrends ansehen",
+      "editContext": "Markenkontext bearbeiten",
+      "sourceFailureTitle": "Einige gefolgte Quellen konnten nicht synchronisiert werden",
+      "sourceFailureDescription": "{sources}. Unter Quellen finden Sie den letzten Versuch. Verfügbare Beobachtungen bleiben sichtbar.",
+      "readiness": {
+        "coverage": "Quellenabdeckung",
+        "locked": "Gesperrte Quellen",
+        "state": "Feedstatus",
+        "ready": "Bereit",
+        "waiting": "Wartend"
+      },
+      "refresh": "Aktualisieren"
+    },
+    "hookRemix": {
+      "brand": "Marke",
+      "cancel": "Abbrechen",
+      "create": "Remix erstellen",
+      "createFailed": "Hook-Remix konnte nicht erstellt werden",
+      "ctaClip": "CTA-Clip",
+      "description": "Extrahiere den viralen Hook aus diesem Video und kombiniere ihn mit deinem CTA-Clip zu einem neuen Remix.",
+      "hookDuration": "Hook-Dauer: {seconds}s",
+      "loadingClips": "Clips werden geladen...",
+      "seconds": "{seconds}s",
+      "selectBrand": "Marke auswählen",
+      "selectBrandFirst": "Zuerst eine Marke auswählen",
+      "selectCtaClip": "CTA-Clip auswählen",
+      "source": "Quelle",
+      "sourceValue": "{title} von @{handle}",
+      "title": "Hook-Remix",
+      "untitled": "Ohne Titel",
+      "views": "Aufrufe"
     },
     "outliers": {
       "empty": "Keine Ausreißer entsprechen diesen Filtern",

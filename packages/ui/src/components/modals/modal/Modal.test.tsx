@@ -111,6 +111,18 @@ describe('Modal', () => {
     expect(screen.getByText('Modal content')).toBeInTheDocument();
   });
 
+  it('announces the error prop as a destructive alert', () => {
+    render(
+      <Modal id="modal-error" title="Upload media" error="Upload failed">
+        <div>Modal content</div>
+      </Modal>,
+    );
+    triggerOpen('modal-error');
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Upload failed');
+  });
+
   it('scrolls the body inside the padded modal shell', () => {
     render(
       <Modal id="modal-scroll" title="Scrollable modal">

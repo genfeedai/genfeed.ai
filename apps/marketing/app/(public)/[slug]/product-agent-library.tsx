@@ -1,4 +1,5 @@
 import type { Product } from '@data/products.data';
+import { CardGap, CardVariant } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
@@ -25,17 +26,16 @@ export default function ProductAgentLibrary({ librarySections }: Props) {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {section.agents.map((agent) => (
-                  <div
+                  <Card
+                    gap={CardGap.SM}
                     key={agent.name}
-                    className="border border-border bg-background p-4"
+                    variant={CardVariant.INSET}
                   >
-                    <Text weight="semibold" className="mb-2">
-                      {agent.name}
-                    </Text>
+                    <Text weight="semibold">{agent.name}</Text>
                     <Text as="p" size="sm" color="muted">
                       {agent.description}
                     </Text>
-                  </div>
+                  </Card>
                 ))}
               </div>
             </div>

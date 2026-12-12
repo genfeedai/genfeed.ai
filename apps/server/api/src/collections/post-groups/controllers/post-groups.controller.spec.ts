@@ -111,9 +111,11 @@ describe('PostGroupsController', () => {
               _org: string,
               _user: string,
               releases: unknown[],
-              options: { keyBase: string },
+              options: { indexes?: number[]; keyBase: string },
             ) => ({
-              created: releases.map((_, index) => ({
+              created: (
+                options.indexes ?? releases.map((_, index) => index)
+              ).map((index) => ({
                 index,
                 releaseId: `${options.keyBase}:${index}`,
               })),
@@ -524,6 +526,37 @@ describe('PostGroupsController', () => {
         errors: [],
       });
     });
+
+    it('creates only the releases the reviewer kept (#13003)', async () => {
+      expect(
+        await controller.createBatch(user, {
+          idempotencyKey: 'approval-1',
+          indexes: [2, 0],
+          releases: [{}, {}, {}],
+        }),
+      ).toEqual({
+        created: [
+          { index: 0, releaseId: 'approval-1:0' },
+          { index: 2, releaseId: 'approval-1:2' },
+        ],
+        errors: [],
+      });
+    });
+
+    it.each([[[]], [[3]], [[0, 0]], [[-1]], [[1.5]], ['0']])(
+      'refuses indexes %j that are not distinct positions in the batch',
+      async (indexes) => {
+        await expect(
+          controller.createBatch(user, {
+            idempotencyKey: 'k',
+            indexes,
+            releases: [{}, {}, {}],
+          }),
+        ).rejects.toThrow(
+          'indexes must list distinct positions of releases in this batch.',
+        );
+      },
+    );
 
     it('refuses every batch route to a key limited to other brands', async () => {
       const limited = { ...user, allowedBrandIds: ['brand-limited'] };

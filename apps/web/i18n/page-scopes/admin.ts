@@ -47,6 +47,7 @@ const messages = {
     brandsList: analytics.brandsList,
     metricLabels: analytics.metricLabels,
     organizationOverview: analytics.organizationOverview,
+    reporting: analytics.reporting,
     platformDetail: analytics.platformDetail,
     postsList: analytics.postsList,
     topPosts: analytics.topPosts,

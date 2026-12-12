@@ -172,7 +172,9 @@ describe('AnalyticsAccountDetail', () => {
     const link = await screen.findByRole('link', { name: 'Winner' });
     expect(link).toHaveAttribute(
       'href',
-      '/acme/moonrise/publishing/posts/post-1',
+      expect.stringContaining(
+        '/acme/moonrise/publishing/posts/post-1?startDate=',
+      ),
     );
 
     fireEvent.click(link);

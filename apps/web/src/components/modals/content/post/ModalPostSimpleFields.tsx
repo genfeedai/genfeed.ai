@@ -9,12 +9,9 @@ import {
 import { CHANNEL_CAPABILITIES } from '@genfeedai/contracts/api-types/contracts';
 import { getPostVisibilityOptions } from '@genfeedai/helpers/content/posts.helper';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
-import {
-  hasFormErrors,
-  parseFormErrors,
-} from '@genfeedai/helpers/ui/form-error/form-error.helper';
 import type { ModalPostSimpleFieldsProps } from '@genfeedai/props/modals/modal.props';
 import { getConnectedAccountText } from '@ui/display/connected-account/connected-account.util';
+import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
@@ -73,15 +70,7 @@ export default function ModalPostSimpleFields({
   } | null>(null);
   // The AI draft is one click away, not a prompt bar on top of the editor.
   const [isDraftOpen, setIsDraftOpen] = useState(false);
-  const errors = hasFormErrors(form.formState.errors) ? (
-    <Alert variant="destructive">
-      <div className="space-y-1">
-        {parseFormErrors(form.formState.errors).map((error) => (
-          <div key={error}>{error}</div>
-        ))}
-      </div>
-    </Alert>
-  ) : null;
+  const errors = <ModalFormErrors errors={form.formState.errors} />;
 
   // Step one of the composer: only where the post goes.
   if (composer?.step === 'channels') {
@@ -97,11 +86,6 @@ export default function ModalPostSimpleFields({
             onToggleCredential={composer.onToggleCredential}
             onSelectDestination={composer.onSelectDestination}
           />
-          {composer.destination ? (
-            <p className="text-sm text-foreground/70">
-              {composerTranslate('handoff')}
-            </p>
-          ) : null}
         </div>
       </FieldsScrollRegion>
     );
@@ -306,9 +290,9 @@ export default function ModalPostSimpleFields({
                   </p>
                 ) : null}
                 {composer.hasLinkCost ? (
-                  <p className="text-xs text-warning" role="status">
+                  <Alert role="status" size="sm" variant="warning">
                     {composerTranslate('linkCostHelp')}
-                  </p>
+                  </Alert>
                 ) : null}
               </div>
             ) : null}

@@ -17,7 +17,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
-import type { ApiKey } from '@genfeedai/models/auth/api-key.model';
+import { ApiKey } from '@genfeedai/models/auth/api-key.model';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { updateCachedQueries } from '@hooks/auth/update-cached-queries/update-cached-queries';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
@@ -180,6 +180,11 @@ function AuthorizedApiKeysContent({
   const [isCreating, setIsCreating] = useState(false);
   const [isCleaning, setIsCleaning] = useState(false);
   const [mutatingKeyId, setMutatingKeyId] = useState<string | null>(null);
+  // The levels a permission save is writing, per key. Held here rather than in
+  // the panel, which remounts (Rotate, Revoke, a refetch) while a save runs.
+  const [pendingLevels, setPendingLevels] = useState<
+    Readonly<Record<string, Record<string, ApiKeyPermissionLevel>>>
+  >({});
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [accessFilter, setAccessFilter] = useState<string[]>([]);
@@ -449,29 +454,52 @@ function AuthorizedApiKeysContent({
     apiKey: ApiKey,
     resourceId: string,
     level: ApiKeyPermissionLevel,
-  ): Promise<boolean> => {
+  ) => {
     const isCurrent = currentOperation();
-    if (!isCurrent()) return false;
+    // One save per key at a time: a second change would be computed from
+    // scopes the first save is about to replace.
+    if (!isCurrent() || pendingLevels[apiKey.id]) return;
     const scopes = applyApiKeyPermissionLevel(apiKey.scopes, resourceId, level);
     if (scopes.length === 0) {
       NotificationsService.getInstance().error(
         translate('errors.noPermission'),
       );
-      return false;
+      return;
     }
 
+    setPendingLevels((current) => ({
+      ...current,
+      [apiKey.id]: {
+        ...resolveApiKeyPermissionLevels(apiKey.scopes),
+        [resourceId]: level,
+      },
+    }));
     try {
       const service = await acquireService(isCurrent);
-      if (!service || !isCurrent()) return false;
+      if (!service || !isCurrent()) return;
       await service.patch(apiKey.id, { scopes });
-      if (!isCurrent()) return false;
+      if (!isCurrent()) return;
+      // Into the cached pages before the lock lifts: if the refresh fails or a
+      // later refresh cancels it, the next change still starts from what was
+      // saved, never from the scopes this save replaced.
+      await updateCachedQueries<IPagedItems<ApiKey>>(
+        queryClient,
+        { queryKey: scopeKey },
+        (current) => ({
+          ...current,
+          items: current.items.map((item) =>
+            item.id === apiKey.id ? new ApiKey({ ...item, scopes }) : item,
+          ),
+        }),
+      );
       await refreshApiKeys();
-      return true;
     } catch (error) {
-      if (!isCurrent() || isCancelledRequest(error)) return false;
+      if (!isCurrent() || isCancelledRequest(error)) return;
       logger.error('Failed to update Genfeed API key permissions', error);
       NotificationsService.getInstance().error(translate('errors.update'));
-      return false;
+    } finally {
+      // Saved, the refetched scopes show the new level; failed, the saved one.
+      setPendingLevels(({ [apiKey.id]: _settled, ...rest }) => rest);
     }
   };
 
@@ -600,13 +628,15 @@ function AuthorizedApiKeysContent({
       onRevoke={(ids) => void handleRevokeMany(ids)}
     />
   ) : openKey ? (
-    // Keyed on the saved scopes, so a refetch resets the page's toggles.
     <ApiKeyPanel
       apiKey={openKey}
       brands={brands}
       isMutating={mutatingKeyId === openKey.id}
-      key={`${openKey.id}:${[...openKey.scopes].sort().join(',')}`}
-      onLevelChange={handleLevelChange}
+      key={openKey.id}
+      onLevelChange={(apiKey, resourceId, level) =>
+        void handleLevelChange(apiKey, resourceId, level)
+      }
+      pendingLevels={pendingLevels[openKey.id]}
       onRevoke={confirmRevoke}
       onRotate={(target) => setDialog({ apiKey: target, type: 'rotate' })}
     />

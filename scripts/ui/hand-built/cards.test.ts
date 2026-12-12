@@ -25,6 +25,38 @@ describe('cards guard', () => {
       'surface classes split across cn() arguments',
       '<div className={cn("rounded-card shadow-border", isOn && "bg-card p-4")}>x</div>',
     ],
+    [
+      'a border-only panel',
+      '<section className="rounded-lg border border-border p-4">x</section>',
+    ],
+    [
+      'a link tile',
+      '<Link href="/x" className="rounded-lg border-border bg-card p-3">x</Link>',
+    ],
+    [
+      'a paragraph boxed as a panel',
+      '<p className="rounded-md border border-border p-3 text-sm">x</p>',
+    ],
+    [
+      'a square panel with a fill and a full border',
+      '<div className="my-2 border border-border bg-background p-4">x</div>',
+    ],
+    [
+      'a bare rounded corner',
+      '<div className="rounded border border-border bg-muted p-3">x</div>',
+    ],
+    [
+      'a secondary or popover fill',
+      '<div className="rounded-lg bg-secondary p-4">x</div>',
+    ],
+    [
+      'a status panel',
+      '<div role="status" className="rounded-xl border border-border bg-card p-5">x</div>',
+    ],
+    [
+      'an alert panel',
+      '<div role="alert" className="rounded-md bg-muted p-3">x</div>',
+    ],
   ])('flags %s', (_name, jsx) => {
     expect(rulesFor(jsx)).toEqual(['hand-built-card']);
   });
@@ -67,6 +99,30 @@ describe('cards guard', () => {
       '<div role="checkbox" className="rounded-md border border-border bg-card px-3 py-2">x</div>',
     ],
     ['a layout wrapper', '<div className="flex flex-col gap-4 p-4">x</div>'],
+    [
+      'an option tile',
+      '<div role="option" className="rounded-md border border-border bg-card px-3 py-2">x</div>',
+    ],
+    [
+      'a computed role',
+      '<div role={role} className="rounded-md border border-border bg-card p-3">x</div>',
+    ],
+    [
+      'a chip with short vertical padding',
+      '<div className="rounded border border-border bg-muted px-2 py-1">x</div>',
+    ],
+    [
+      'a toast with a large shadow',
+      '<div className="rounded-lg border border-border bg-card p-4 shadow-lg">x</div>',
+    ],
+    [
+      'a square fill alone (a layout band)',
+      '<aside className="bg-background p-4">x</aside>',
+    ],
+    [
+      'a square border alone (a frame)',
+      '<div className="border border-border p-4">x</div>',
+    ],
   ])('allows %s', (_name, jsx) => {
     expect(rulesFor(jsx)).toEqual([]);
   });

@@ -1,10 +1,12 @@
 'use client';
+
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import { ErrorFallback } from '@ui/error/ErrorFallback';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { useTranslations } from 'next-intl';
 import AnalyticsPostCard from '@/features/analytics/posts-list/analytics-post-card';
 import type { AnalyticsPostsGridProps } from '@/features/analytics/props/analytics-posts-grid.props';
+import { analyticsDestinationKey } from '@/features/analytics/reporting-selection';
 
 const GRID_CLASS_NAME =
   'grid grid-cols-1 gap-4 @[32rem]:grid-cols-2 @[56rem]:grid-cols-3 @[80rem]:grid-cols-4';
@@ -59,7 +61,7 @@ export default function AnalyticsPostsGrid({
       <div className={GRID_CLASS_NAME}>
         {items.map((item) => (
           <AnalyticsPostCard
-            key={item.postId}
+            key={analyticsDestinationKey(item)}
             item={item}
             hasAudience={hasAudience}
             onSelectPost={onSelectPost}

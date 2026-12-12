@@ -14,6 +14,7 @@ import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
 import Table from '@ui/display/table/Table';
 import Loading from '@ui/loading/default/Loading';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 
@@ -155,9 +156,9 @@ export default function AnalyticsAccountXGrowth({
 
   if (isFailed || !report) {
     return (
-      <p className="text-sm text-muted-foreground" role="alert">
+      <InlineMessage role="alert" tone="muted">
         {translate('xGrowthLoadError')}
-      </p>
+      </InlineMessage>
     );
   }
 

@@ -20,3 +20,9 @@ export interface AssetRemovalResponse {
   /** True when a read of the asset no longer finds it. */
   verified: boolean;
 }
+
+/** Library assets to move, and the brand they move to (#13016). */
+export interface AssetMoveParams {
+  assetIds: string[];
+  targetBrandId: string;
+}

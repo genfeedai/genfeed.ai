@@ -69,7 +69,6 @@ export class AnalyticsController {
 
   constructor(
     private readonly loggerService: LoggerService,
-
     private readonly analyticsService: AnalyticsService,
     private readonly analyticsExportService: AnalyticsExportService,
     private readonly businessAnalyticsService: BusinessAnalyticsService,
@@ -89,7 +88,6 @@ export class AnalyticsController {
   async getBusinessAnalytics(@Req() req: ExpressRequest): Promise<unknown> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url);
-
     const data = await this.businessAnalyticsService.getBusinessAnalytics();
     return serializeSingle(req, BusinessAnalyticsSerializer, data);
   }
@@ -181,7 +179,6 @@ export class AnalyticsController {
   async getTrends(@Req() req: ExpressRequest) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url);
-
     try {
       const safeFetchTrends = (
         fetcher: () => Promise<unknown[]>,
@@ -228,6 +225,9 @@ export class AnalyticsController {
         req.query?.startDate || '',
         req.query?.endDate || '',
         req.query?.brandId || '',
+        req.query?.platform || '',
+        req.query?.credentialId || '',
+        req.query?.postId || '',
       ]),
     tags: ['analytics', 'timeseries'],
     ttl: 300,
@@ -244,17 +244,14 @@ export class AnalyticsController {
       organizationId,
     );
 
-    // Default dates if not provided (7 days, ending yesterday)
     let finalStartDate = query.startDate;
     let finalEndDate = query.endDate;
 
     if (!finalStartDate || !finalEndDate) {
-      // End date is yesterday (today's data is incomplete)
       const defaultEndDate = new Date();
       defaultEndDate.setDate(defaultEndDate.getDate() - 1);
       defaultEndDate.setHours(23, 59, 59, 999);
 
-      // Start date is 7 days before end date
       const defaultStartDate = new Date(defaultEndDate);
       defaultStartDate.setDate(defaultStartDate.getDate() - 7);
       defaultStartDate.setHours(0, 0, 0, 0);
@@ -274,6 +271,7 @@ export class AnalyticsController {
       finalEndDate,
       organizationId,
       query.brandId,
+      query,
     );
 
     return serializeSingle(
@@ -290,6 +288,9 @@ export class AnalyticsController {
         req.query?.startDate || 'default',
         req.query?.endDate || 'default',
         req.query?.brandId || '',
+        req.query?.platform || '',
+        req.query?.credentialId || '',
+        req.query?.postId || '',
       ]),
     tags: ['analytics', 'overview'],
     ttl: 300,
@@ -312,6 +313,7 @@ export class AnalyticsController {
       query.endDate,
       query.brandId,
       organizationId,
+      query,
     );
     return serializeSingle(req, AnalyticsOverviewSerializer, data);
   }
@@ -344,6 +346,7 @@ export class AnalyticsController {
       query.platform as CredentialPlatform,
       organizationId,
       query.source,
+      query,
     );
     return serializeSingle(req, AnalyticsTopPostSerializer, data);
   }
@@ -355,6 +358,9 @@ export class AnalyticsController {
         req.query?.startDate || 'default',
         req.query?.endDate || 'default',
         req.query?.brandId || '',
+        req.query?.platform || '',
+        req.query?.credentialId || '',
+        req.query?.postId || '',
       ]),
     tags: ['analytics', 'platforms'],
     ttl: 300,
@@ -389,6 +395,9 @@ export class AnalyticsController {
         req.query?.endDate || 'default',
         req.query?.metric || 'views',
         req.query?.brandId || '',
+        req.query?.platform || '',
+        req.query?.credentialId || '',
+        req.query?.postId || '',
       ]),
     tags: ['analytics', 'growth'],
     ttl: 300,
@@ -423,6 +432,9 @@ export class AnalyticsController {
         req.query?.startDate || 'default',
         req.query?.endDate || 'default',
         req.query?.brandId || '',
+        req.query?.platform || '',
+        req.query?.credentialId || '',
+        req.query?.postId || '',
         req.query?.platform || '',
       ]),
     tags: ['analytics', 'engagement'],

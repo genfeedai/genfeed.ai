@@ -144,7 +144,8 @@ describe('ModalBrandCreate', () => {
   it('renders the create brand form in a dialog', () => {
     render(<ModalBrandCreate {...defaultProps} />);
 
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    // The dialog keeps the shared surface: no muted re-skin.
+    expect(screen.getByRole('dialog')).not.toHaveClass('bg-muted');
     expect(
       screen.getByRole('heading', { name: 'New brand' }),
     ).toBeInTheDocument();

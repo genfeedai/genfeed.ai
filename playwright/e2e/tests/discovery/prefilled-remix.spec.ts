@@ -685,10 +685,12 @@ test.describe('Discovery prefilled remix handoff', () => {
       `${BRAND_BASE}/discovery/ads?platform=meta&source=saved`,
     );
     await expect(
-      authenticatedPage.getByText('No ads match the current filters.'),
+      authenticatedPage.getByText('No ads match the current filters', {
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('button', { name: 'Filters' }),
+      authenticatedPage.getByRole('button', { name: /^Filters/ }),
     ).toBeVisible();
     await expect(
       authenticatedPage.getByRole('button', { name: 'Refresh' }),
@@ -738,7 +740,7 @@ test.describe('Discovery prefilled remix handoff', () => {
     const refreshBaseline = savedGetCount;
     await authenticatedPage.getByRole('button', { name: 'Refresh' }).click();
     await expect.poll(() => savedGetCount).toBeGreaterThan(refreshBaseline);
-    await authenticatedPage.getByRole('button', { name: 'Filters' }).click();
+    await authenticatedPage.getByRole('button', { name: /^Filters/ }).click();
     await expect(authenticatedPage.getByText('Timeframe')).toBeHidden();
     // The open menu is modal and hides the page behind it, so close it first.
     await authenticatedPage.keyboard.press('Escape');

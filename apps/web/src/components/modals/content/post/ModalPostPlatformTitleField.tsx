@@ -3,8 +3,8 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { IPostPlatformConfig } from '@genfeedai/contracts/interfaces';
 import { Button } from '@ui/primitives/button';
+import FormControl from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
-import { Label } from '@ui/primitives/label';
 import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -39,27 +39,30 @@ export default function ModalPostPlatformTitleField({
   const isGenerating = generatingTitleFor === config.credentialId;
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-1">
-        <Label
-          htmlFor={`platform-title-${config.credentialId || config.platform}`}
-        >
-          {translate('title')}
-        </Label>
-        <Button
-          variant={ButtonVariant.GHOST}
-          size={ButtonSize.XS}
-          onClick={() =>
-            handleGenerateContent(config.credentialId, config.platform, 'title')
-          }
-          isDisabled={!isEnabled || isLoading || isGenerating}
-          isLoading={isGenerating}
-          icon={<Sparkles className="size-3.5" />}
-          label={isGenerating ? 'Generating…' : 'Generate'}
-        />
-      </div>
+    <FormControl
+      htmlFor={`platform-title-${config.credentialId || config.platform}`}
+      label={
+        <span className="flex w-full items-center justify-between gap-2">
+          <span>{translate('title')}</span>
+          <Button
+            variant={ButtonVariant.GHOST}
+            size={ButtonSize.XS}
+            onClick={() =>
+              handleGenerateContent(
+                config.credentialId,
+                config.platform,
+                'title',
+              )
+            }
+            isDisabled={!isEnabled || isLoading || isGenerating}
+            isLoading={isGenerating}
+            icon={<Sparkles className="size-3.5" />}
+            label={isGenerating ? 'Generating…' : 'Generate'}
+          />
+        </span>
+      }
+    >
       <Input
-        id={`platform-title-${config.credentialId || config.platform}`}
         type="text"
         value={config.label}
         onChange={(event) => {
@@ -74,6 +77,6 @@ export default function ModalPostPlatformTitleField({
         placeholder={globalLabel || 'Enter title'}
         disabled={!isEnabled || isLoading}
       />
-    </div>
+    </FormControl>
   );
 }

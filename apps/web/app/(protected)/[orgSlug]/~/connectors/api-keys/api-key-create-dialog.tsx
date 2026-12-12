@@ -92,7 +92,7 @@ export default function ApiKeyCreateDialog({
 
   return (
     <Dialog onOpenChange={(open) => (open ? undefined : onClose())} open>
-      <DialogContent className="max-w-2xl">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>{translate('create.title')}</DialogTitle>
           <DialogDescription>

@@ -235,11 +235,6 @@ export interface ModalPostFooterProps {
   isFormValid?: boolean;
 }
 
-export interface ModalPostSimpleHeaderProps {
-  title: string;
-  description: string;
-}
-
 /** Non-social destinations offered next to the connected accounts. */
 export type ComposerDestination = 'article' | 'newsletter';
 

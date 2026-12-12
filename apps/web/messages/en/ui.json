@@ -94,7 +94,12 @@
     "preparingVideo": "Preparing video",
     "playbackUpgrade": "Playing TikTok and Instagram videos in Genfeed is on paid plans.",
     "viewPlans": "View plans",
-    "playbackUnavailable": "This video can't be played here. Open it on the platform."
+    "playbackUnavailable": "This video can't be played here. Open it on the platform.",
+    "scopeLabel": "Research scope",
+    "forBrand": "For this brand",
+    "marketView": "Market",
+    "popularNow": "Popular now · {window}. Source coverage varies; growth requires measured history.",
+    "coverage": "{fresh} of {total} source segments fresh."
   },
   "platformStatus": {
     "available": "Available",
@@ -1737,8 +1742,7 @@
     "enterPostCaption": "Enter post caption",
     "visibility": "Visibility",
     "viewDetails": "View Details",
-    "cancel": "Cancel",
-    "characterCount": "{count}/{limit} characters"
+    "cancel": "Cancel"
   },
   "modalAvatar": {
     "generateVideo": "Generate Video",

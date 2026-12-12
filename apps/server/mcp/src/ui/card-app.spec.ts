@@ -2370,3 +2370,76 @@ it('plays ready versions inline and replaces a pending version without allowing 
   await vi.advanceTimersByTimeAsync(15000);
   expect(hostCalls('tools/call')).toHaveLength(1);
 });
+
+describe('the scheduling review card (#13003)', () => {
+  function reviewResult(count: number) {
+    return withApprovalCard({
+      content: [],
+      isError: true,
+      structuredContent: {
+        approvalId: 'apr-review',
+        batch: {
+          invalid: [],
+          isApprovableHere: true,
+          posts: Array.from({ length: count }, (_, index) => ({
+            accountHandle: 'acme',
+            accountLabel: 'Acme',
+            channels: [
+              {
+                accountHandle: 'acme',
+                accountLabel: 'Acme',
+                platform: 'linkedin',
+                scheduledAt: '2026-12-20T10:00:00.000Z',
+                text: `Caption ${index + 1}`,
+                timezone: 'UTC',
+              },
+              {
+                accountHandle: null,
+                accountLabel: 'Acme Page',
+                platform: 'facebook',
+                scheduledAt: '2026-12-20T10:00:00.000Z',
+                text: `Facebook caption ${index + 1}`,
+                timezone: 'UTC',
+              },
+            ],
+            index,
+            media: [],
+            platform: 'linkedin',
+            scheduledAt: '2026-12-20T10:00:00.000Z',
+            text: `Caption ${index + 1}`,
+            timezone: 'UTC',
+            title: `Post ${index + 1}`,
+          })),
+          total: count,
+        },
+        canApproveInCard: true,
+        code: 'approval_pending',
+        nextStepUrl: 'https://app.genfeed.ai/acme/main/publishing/approvals',
+        scheduleReview: {
+          details: Array.from({ length: count }, (_, index) => ({
+            channels: ['linkedin', 'facebook'],
+            index,
+            settings: [],
+          })),
+          isBatch: count > 1,
+        },
+        toolName: 'create_scheduled_release',
+      },
+    });
+  }
+
+  it('keeps every post and the Approve of a full batch, past the usual card count', () => {
+    message('ui/notifications/tool-result', reviewResult(50));
+
+    expect(document.body.textContent).toContain('Post 50');
+    expect(document.body.textContent).toContain('Approve & schedule 50');
+  });
+
+  it('shows each channel with its own account and caption', () => {
+    message('ui/notifications/tool-result', reviewResult(1));
+
+    expect(document.body.textContent).toContain('linkedin · @acme');
+    expect(document.body.textContent).toContain('facebook · Acme Page');
+    expect(document.body.textContent).toContain('Facebook caption 1');
+  });
+});

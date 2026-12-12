@@ -27,6 +27,7 @@ import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { ListRow } from '@ui/lists/list-row/ListRow';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
 import { Building2, Plus } from 'lucide-react';
 import Link from 'next/link';
@@ -149,9 +150,9 @@ export default function OrgLandingContent() {
 
   if (hasNoBrandAccess)
     return (
-      <p className="px-6 py-12 text-muted-foreground" role="status">
+      <InlineMessage className="px-6 py-12" tone="muted">
         {translate('noBrandAccess')}
-      </p>
+      </InlineMessage>
     );
 
   if (isRedirecting) {

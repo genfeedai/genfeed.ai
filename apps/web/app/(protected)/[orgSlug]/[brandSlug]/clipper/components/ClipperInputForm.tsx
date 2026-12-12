@@ -2,6 +2,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { SHELL_ICON_CLASS } from '@ui/constants/shell-chrome.constant';
 import CreativeAppPromptBar from '@ui/layout/creative-app-prompt-bar/CreativeAppPromptBar';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import {
@@ -11,6 +12,7 @@ import {
 } from '@ui/primitives/popover';
 import { Progress } from '@ui/primitives/progress';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
+import PromptBarNotice from '@ui/prompt-bars/components/shell/PromptBarNotice';
 import PromptBarCompactSelect from '@ui/prompt-bars/components/toolbar/PromptBarCompactSelect';
 import PromptBarIconButton from '@ui/prompt-bars/components/toolbar/PromptBarIconButton';
 import PromptBarSendButton from '@ui/prompt-bars/components/toolbar/PromptBarSendButton';
@@ -86,14 +88,17 @@ export default function ClipperInputForm({
       <CreativeAppPromptBar
         banner={
           error || isDraftSaveFailed ? (
-            <div className="grid gap-1 px-3.5 py-2.5 text-sm text-destructive">
-              {error ? <p role="alert">{error}</p> : null}
+            <>
+              {error ? <PromptBarNotice>{error}</PromptBarNotice> : null}
               {isDraftSaveFailed ? (
-                <p data-testid="clipper-draft-save-state" role="status">
+                <PromptBarNotice
+                  data-testid="clipper-draft-save-state"
+                  tone="warning"
+                >
                   {t('draftSaveFailed')}
-                </p>
+                </PromptBarNotice>
               ) : null}
-            </div>
+            </>
           ) : undefined
         }
         beforeBody={
@@ -142,16 +147,16 @@ export default function ClipperInputForm({
             />
             <p className="text-xs text-muted-foreground">{t('sourceLimits')}</p>
             {sourceFile ? (
-              <p className="text-xs text-foreground" role="status">
+              <InlineMessage size="xs">
                 {t('fileSizeMegabytes', {
                   name: sourceFile.name,
                   size: (sourceFile.size / 1024 / 1024).toFixed(1),
                 })}
-              </p>
+              </InlineMessage>
             ) : draftFilename ? (
-              <p className="text-xs text-foreground" role="status">
+              <InlineMessage size="xs">
                 {t('draftRepickFile', { name: draftFilename })}
-              </p>
+              </InlineMessage>
             ) : null}
             {isSubmitting && uploadProgress > 0 ? (
               <div>

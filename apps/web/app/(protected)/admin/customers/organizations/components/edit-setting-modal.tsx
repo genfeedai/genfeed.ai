@@ -14,9 +14,6 @@ import type {
   SettingInputProps,
 } from '@/features/admin/props/organization-settings.props';
 
-const inputClassName =
-  'flex h-10 w-full border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:border-foreground/50 disabled:cursor-not-allowed disabled:opacity-50';
-
 function SettingInput({
   label,
   type,
@@ -49,7 +46,6 @@ function SettingInput({
         <Field label={label}>
           <Input
             type="number"
-            className={inputClassName}
             value={editedValue as number}
             onChange={onScalarChange}
             disabled={isSaving}
@@ -61,7 +57,6 @@ function SettingInput({
         <Field label={label}>
           <Input
             type="text"
-            className={inputClassName}
             value={editedValue as string}
             onChange={onScalarChange}
             disabled={isSaving}

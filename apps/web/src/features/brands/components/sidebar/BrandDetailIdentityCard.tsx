@@ -27,6 +27,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { BrandsService } from '@services/social/brands.service';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { getIngredientDisplayLabel } from '@utils/media/ingredient-type.util';
 import Link from 'next/link';
@@ -325,9 +326,9 @@ export default function BrandDetailIdentityCard({
         />
 
         {heygen.error ? (
-          <p role="status" className="text-xs text-muted-foreground">
+          <InlineMessage size="xs" tone="muted">
             {heygen.error}
-          </p>
+          </InlineMessage>
         ) : null}
         {heygen.isReconnectRequired ? (
           <Button
@@ -343,15 +344,15 @@ export default function BrandDetailIdentityCard({
         ) : null}
         {brand.agentConfig?.heygenAvatarId &&
         !brand.agentConfig.defaultAvatarRef ? (
-          <p role="status" className="text-xs text-muted-foreground">
+          <InlineMessage size="xs" tone="muted">
             {translate('reselectAvatar')}
-          </p>
+          </InlineMessage>
         ) : null}
         {brandDefaultVoiceRef?.provider === VoiceProvider.HEYGEN &&
         !brandDefaultVoiceRef.connection ? (
-          <p role="status" className="text-xs text-muted-foreground">
+          <InlineMessage size="xs" tone="muted">
             {translate('reselectVoice')}
-          </p>
+          </InlineMessage>
         ) : null}
         <BrandIdentityVoiceField
           catalogOptions={catalogOptions}

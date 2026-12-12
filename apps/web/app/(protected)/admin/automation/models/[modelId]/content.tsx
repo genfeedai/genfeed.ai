@@ -13,10 +13,13 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
 import { AdminModelDetailService } from '@services/admin/model-detail.service';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Card from '@ui/card/Card';
 import Table from '@ui/display/table/Table';
+import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import {
@@ -132,15 +135,24 @@ export default function ModelDetailContent() {
   const busy = update.isPending || providerUpdate.isPending;
   if (isPending)
     return (
-      <p className="p-6 text-muted-foreground" role="status">
+      <InlineMessage className="p-6" tone="muted">
         {t('loading')}
-      </p>
+      </InlineMessage>
     );
   if (isError || !model)
     return (
-      <div className="p-6 space-y-3">
-        <p role="alert">{t('loadError')}</p>
-        <Button onClick={() => void refetch()}>{t('retry')}</Button>
+      <div className="p-6">
+        <Alert variant="destructive">
+          <AlertDescription>{t('loadError')}</AlertDescription>
+          <AlertActions>
+            <Button
+              variant={ButtonVariant.SECONDARY}
+              onClick={() => void refetch()}
+            >
+              {t('retry')}
+            </Button>
+          </AlertActions>
+        </Alert>
       </div>
     );
   const draft = modelDraft?.id === model.id ? modelDraft : model;
@@ -463,9 +475,9 @@ export default function ModelDetailContent() {
         </Form>
       </section>
       {(update.isError || providerUpdate.isError) && (
-        <p role="alert" className="text-destructive">
-          {t('saveError')}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{t('saveError')}</AlertDescription>
+        </Alert>
       )}
       <section className="space-y-4" aria-labelledby="model-routing">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -596,8 +608,7 @@ export default function ModelDetailContent() {
           </Select>
         </div>
         <div className="grid gap-6 md:grid-cols-2">
-          <div className="rounded-lg border p-4">
-            <h3 className="mb-4 font-medium">{t('generationsOverTime')}</h3>
+          <Card isHeaderInside label={t('generationsOverTime')}>
             <div
               className="h-64"
               role="img"
@@ -620,9 +631,8 @@ export default function ModelDetailContent() {
                 </AreaChart>
               </ResponsiveContainer>
             </div>
-          </div>
-          <div className="rounded-lg border p-4">
-            <h3 className="mb-4 font-medium">{t('usageByProvider')}</h3>
+          </Card>
+          <Card isHeaderInside label={t('usageByProvider')}>
             <div
               className="h-64"
               role="img"
@@ -637,7 +647,7 @@ export default function ModelDetailContent() {
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          </div>
+          </Card>
         </div>
         {!model.usage.length && (
           <p className="text-sm text-muted-foreground">{t('noUsage')}</p>

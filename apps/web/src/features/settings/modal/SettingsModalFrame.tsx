@@ -213,7 +213,7 @@ export default function SettingsModalFrame({
         size="full"
       >
         <DialogHeader
-          className="h-12 flex-row items-center gap-3 border-b border-border pl-5 pr-2"
+          className="min-h-12 flex-row flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 pl-5 pr-2 md:h-12 md:flex-nowrap md:py-0"
           data-testid={ids.headerId}
         >
           <DialogTitle
@@ -237,9 +237,15 @@ export default function SettingsModalFrame({
             />
           </DialogClose>
         </DialogHeader>
-        <DialogBody className="flex overflow-hidden" scrollable={false}>
+        {/* Below md the menu stacks over the page and keeps to the upper part
+            of the window, so a phone shows the page's fields at full width.
+            Only classes change, so the open page stays open across a resize. */}
+        <DialogBody
+          className="flex flex-col overflow-hidden md:flex-row"
+          scrollable={false}
+        >
           <aside
-            className="flex w-64 shrink-0 flex-col border-r border-border bg-menu"
+            className="flex max-h-[40%] w-full shrink-0 flex-col border-b border-border bg-menu md:max-h-none md:w-64 md:border-r md:border-b-0"
             data-testid={ids.menu}
           >
             <div className="flex flex-col gap-2 p-2">
@@ -261,7 +267,7 @@ export default function SettingsModalFrame({
           </aside>
           <PageHeaderSlotContext.Provider value={slot}>
             <div
-              className="flex min-w-0 flex-1 flex-col overflow-hidden"
+              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
               data-testid={ids.page}
             >
               {children}
@@ -294,15 +300,17 @@ export function ModalPageHeading({
   trail,
 }: ModalPageHeaderProps): ReactElement {
   const ids = MODAL_TEST_IDS[testId];
+  // Below md the title takes a line of its own and the page's buttons wrap
+  // under it, so a long label (German Brands) never pushes them off the window.
   return (
     <div
-      className="flex min-w-0 flex-1 items-center gap-3"
+      className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 md:flex-nowrap"
       data-testid={testId === 'settings-modal' ? ids.titleRow : undefined}
     >
       <div className="sr-only" ref={refs.titleElement} />
       <h1
         className={cn(
-          'min-w-0 flex-1 truncate text-foreground',
+          'min-w-0 flex-1 truncate text-foreground max-md:basis-full',
           testId === 'settings-modal'
             ? 'text-sm font-medium'
             : 'text-xl font-semibold',
@@ -314,18 +322,18 @@ export function ModalPageHeading({
       </h1>
       {trail}
       <div
-        className="flex items-center gap-1 empty:hidden"
+        className="flex flex-wrap items-center gap-1 empty:hidden"
         data-testid={ids.iconActions}
         ref={refs.iconActionsElement}
       />
       <div
-        className="flex items-center gap-2 empty:hidden"
+        className="flex flex-wrap items-center gap-2 empty:hidden"
         data-modal-controls=""
         data-testid="page-header-secondary"
         ref={refs.secondaryElement}
       />
       <div
-        className="flex items-center gap-2 empty:hidden"
+        className="flex flex-wrap items-center gap-2 empty:hidden"
         data-modal-controls=""
         data-testid="page-header-primary"
         ref={refs.primaryElement}

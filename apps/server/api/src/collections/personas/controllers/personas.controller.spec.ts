@@ -404,6 +404,26 @@ describe('PersonasController', () => {
         data: { handle: 'anna', id: personaId, label: 'Anna' },
       });
     });
+
+    it('creates the character in the brand the caller names', async () => {
+      const namedBrandId = testId('named-brand');
+      mockServiceMethods.createFromApprovedSheet.mockResolvedValue({
+        handle: 'anna',
+        id: personaId,
+        label: 'Anna',
+      });
+
+      await controller.createFromSheet(request, mockUser, {
+        assetId: testId('asset'),
+        brandId: namedBrandId,
+        handle: 'anna',
+        label: 'Anna',
+      });
+
+      expect(mockServiceMethods.createFromApprovedSheet).toHaveBeenCalledWith(
+        expect.objectContaining({ brandId: namedBrandId, organizationId }),
+      );
+    });
   });
 
   describe('getMentions', () => {

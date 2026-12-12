@@ -1180,11 +1180,7 @@ describe('AdsResearchPageClient', () => {
     expect(screen.getAllByRole('alert')[0]).toHaveTextContent(
       'detail unavailable',
     );
-    expect(
-      screen.getByText(
-        'No ads match the current filters. Adjust filters or widen the timeframe.',
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Couldn’t load ads research')).toBeInTheDocument();
     expect(
       screen.queryByText('Connect Meta, Google/YouTube, TikTok, or X Ads'),
     ).not.toBeInTheDocument();
@@ -1193,9 +1189,7 @@ describe('AdsResearchPageClient', () => {
     useQueryStates[0].isLoading = true;
     rerender(<AdsResearchPageClient />);
     expect(
-      screen.queryByText(
-        'No ads match the current filters. Adjust filters or widen the timeframe.',
-      ),
+      screen.queryByText('Couldn’t load ads research'),
     ).not.toBeInTheDocument();
 
     useQueryCallIndex = 0;
@@ -1312,11 +1306,7 @@ describe('AdsResearchPageClient', () => {
         name: 'Source: My Accounts',
       }),
     ).toHaveAttribute('data-count', '0');
-    expect(
-      screen.getByText(
-        'No ads match the current filters. Adjust filters or widen the timeframe.',
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText('No owned ads available')).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Manage ad connections' }),
     ).not.toBeInTheDocument();
@@ -1594,8 +1584,7 @@ describe('AdsResearchPageClient', () => {
   });
 
   it('does not call a search empty while the competitor search is still loading', () => {
-    const emptyText =
-      'No ads match the current filters. Adjust filters or widen the timeframe.';
+    const emptyText = 'Choose a competitor to research';
     useQueryStates[0].data = {
       ...resultsState,
       connectedAds: [],

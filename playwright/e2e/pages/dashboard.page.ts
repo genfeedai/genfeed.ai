@@ -38,12 +38,8 @@ export class DashboardPage {
   readonly logoutButton: Locator;
   readonly profileLink: Locator;
 
-  // Statistics/Widgets — the operational-home metric grid
-  // (`operational-home-sections.tsx`'s `MetricCardGrid`). The dashboard's
-  // former video/image/credit/storage counters were retired with the
-  // operational-home rebuild (#2093); analytics now lives at
-  // /analytics/overview.
-  readonly statsSection: Locator;
+  // Actionable review and account attention queue.
+  readonly attentionSection: Locator;
 
   // Activity feed — the operational-home activity surface
   // (`ActivitySurface` in operational-home-sections.tsx).
@@ -114,8 +110,8 @@ export class DashboardPage {
       'a:has-text("Profile"), a[href*="profile"]',
     );
 
-    // Statistics widgets
-    this.statsSection = page.getByTestId('operational-home-metrics');
+    // Attention queue
+    this.attentionSection = page.getByTestId('operational-home-needs-you');
 
     // Activity feed
     this.activitySection = page.getByTestId('operational-home-activity');
@@ -354,8 +350,8 @@ export class DashboardPage {
     expect(count).toBeGreaterThanOrEqual(minCount);
   }
 
-  async assertStatsDisplayed(): Promise<void> {
-    await expect(this.statsSection).toBeVisible();
+  async assertAttentionDisplayed(): Promise<void> {
+    await expect(this.attentionSection).toBeVisible();
   }
 
   async assertNavigationWorks(): Promise<void> {

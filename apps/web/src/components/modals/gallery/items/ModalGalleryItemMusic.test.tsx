@@ -29,17 +29,20 @@ vi.mock('@ui/media-player/MediaPlayer', () => ({
 // Mock dependencies
 vi.mock('@ui/primitives/button', () => ({
   Button: ({
+    'aria-pressed': ariaPressed,
     children,
     label,
     onClick,
     className,
   }: {
+    'aria-pressed'?: boolean;
     children?: ReactNode;
     className?: string;
     label?: ReactNode;
     onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   }) => (
     <button
+      aria-pressed={ariaPressed}
       onClick={onClick}
       className={className}
       data-testid={label ? 'play-button' : undefined}
@@ -90,10 +93,11 @@ describe('ModalGalleryItemMusic', () => {
     const { container } = render(
       <ModalGalleryItemMusic {...defaultProps} isSelected={true} />,
     );
-    // The root div uses the strong shadow-border ring + tinted background when selected
-    const rootDiv = container.firstChild as HTMLElement;
-    expect(rootDiv).toHaveClass('shadow-border-strong');
-    expect(rootDiv).toHaveClass('bg-primary/5');
+    // The shared Card draws the selection ring; the select button reports it.
+    expect(container.firstChild).toHaveClass('ring-primary/50');
+    expect(
+      screen.getByRole('button', { name: /^Test Music/i }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('calls onSelect when clicked', async () => {
@@ -170,21 +174,14 @@ describe('ModalGalleryItemMusic', () => {
     expect(screen.getByText('Untitled')).toBeInTheDocument();
   });
 
-  it('displays selection indicator when selected', () => {
-    const { container } = render(
-      <ModalGalleryItemMusic {...defaultProps} isSelected={true} />,
-    );
-    // Check for the selection dot
-    const selectionDot = container.querySelector('.bg-primary.rounded-full');
-    expect(selectionDot).toBeInTheDocument();
-  });
-
-  it('does not display selection indicator when not selected', () => {
+  it('reports an unselected track as not pressed', () => {
     const { container } = render(
       <ModalGalleryItemMusic {...defaultProps} isSelected={false} />,
     );
-    const selectionDot = container.querySelector('.absolute.top-2.right-2');
-    expect(selectionDot).not.toBeInTheDocument();
+    expect(container.firstChild).not.toHaveClass('ring-primary/50');
+    expect(
+      screen.getByRole('button', { name: /^Test Music/i }),
+    ).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('does not display duration when metadataDuration is not provided', () => {

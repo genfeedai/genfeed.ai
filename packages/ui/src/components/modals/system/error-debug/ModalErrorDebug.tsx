@@ -16,6 +16,7 @@ import {
   subscribe,
 } from '@genfeedai/services/core/error-debug-store';
 import { Pre } from '@genfeedai/ui';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import Card from '@ui/card/Card';
 import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
@@ -27,20 +28,31 @@ import {
   resolveErrorDebugSummary,
 } from '@ui/modals/system/error-debug/error-debug-copy.util';
 import { Button } from '@ui/primitives/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@ui/primitives/collapsible';
+import {
+  DefinitionDetail,
+  DefinitionList,
+  DefinitionRow,
+  DefinitionTerm,
+} from '@ui/primitives/definition-list';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
-import { Check, ChevronDown, ChevronRight, Copy } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
 interface ErrorSectionProps {
   children?: ReactNode;
   title: string;
+  /** Present on collapsible sections: whether the body is open. */
   isExpanded?: boolean;
-  onToggle?: () => void;
-  /** Optional section copy payload — shows a Copy control in the header. */
-  copyText?: string;
-  onCopy?: (text: string) => void | Promise<void>;
-  copyLabel?: string;
+  onExpandedChange?: (isExpanded: boolean) => void;
+  /** Section copy payload, copied by the Copy control in the header. */
+  copyText: string;
+  copyLabel: string;
 }
 
 function handleCancel(): void {
@@ -51,61 +63,45 @@ function ErrorSection({
   children,
   title,
   isExpanded,
-  onToggle,
+  onExpandedChange,
   copyText,
-  onCopy,
-  copyLabel = 'Copy section',
+  copyLabel,
 }: ErrorSectionProps) {
-  const showBody = onToggle ? isExpanded : true;
+  const copyControl = copyText ? (
+    <CopyButton value={copyText} label={copyLabel} />
+  ) : null;
+
+  if (!onExpandedChange) {
+    return (
+      <Card variant={CardVariant.BORDERED} gap={CardGap.NONE}>
+        <div className="flex items-center gap-2">
+          <h3 className="min-w-0 flex-1 text-sm font-medium">{title}</h3>
+          {copyControl}
+        </div>
+        {children}
+      </Card>
+    );
+  }
 
   return (
     <Card variant={CardVariant.BORDERED} gap={CardGap.NONE}>
-      <div className="flex items-center gap-2">
-        {onToggle ? (
-          <Button
-            withWrapper={false}
-            variant={ButtonVariant.UNSTYLED}
-            onClick={onToggle}
-            className="flex min-w-0 flex-1 items-center gap-2 text-left text-foreground"
-          >
-            {isExpanded ? (
-              <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-            ) : (
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-            )}
-            <h3 className="font-semibold text-foreground">{title}</h3>
-          </Button>
-        ) : (
-          <h3 className="min-w-0 flex-1 font-semibold text-foreground">
-            {title}
+      <Collapsible open={isExpanded} onOpenChange={onExpandedChange}>
+        <div className="flex items-center gap-2">
+          <h3 className="min-w-0 flex-1">
+            <CollapsibleTrigger className="gap-2 py-1 hover:no-underline">
+              {title}
+            </CollapsibleTrigger>
           </h3>
-        )}
-
-        {copyText && onCopy ? (
-          <Button
-            withWrapper={false}
-            variant={ButtonVariant.GHOST}
-            size={ButtonSize.ICON}
-            className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
-            ariaLabel={copyLabel}
-            tooltip={copyLabel}
-            icon={<Copy className="size-3.5" />}
-            onClick={() => {
-              void onCopy(copyText);
-            }}
-          />
-        ) : null}
-      </div>
-
-      {showBody ? children : null}
+          {copyControl}
+        </div>
+        <CollapsibleContent>{children}</CollapsibleContent>
+      </Collapsible>
     </Card>
   );
 }
 
 export default function ModalErrorDebug() {
   const clipboardService = ClipboardService.getInstance();
-  const preClassName =
-    'mt-2 max-h-48 overflow-y-auto border border-border bg-background text-foreground/90';
 
   const [errorInfo, setErrorInfo] = useState<IErrorDebugInfo | null>(null);
   const [isResponseExpanded, setIsResponseExpanded] = useState(true);
@@ -132,24 +128,14 @@ export default function ModalErrorDebug() {
     setDidCopyAgent(false);
   };
 
-  const handleCopyText = useCallback(
-    async (text: string) => {
-      if (!text.trim()) {
-        return;
-      }
-      await clipboardService.copyToClipboard(text);
-    },
-    [clipboardService],
-  );
-
   const handleCopyForAgent = useCallback(async () => {
     if (!errorInfo) {
       return;
     }
-    await handleCopyText(formatErrorDebugForAgent(errorInfo));
+    await clipboardService.copyToClipboard(formatErrorDebugForAgent(errorInfo));
     setDidCopyAgent(true);
     window.setTimeout(() => setDidCopyAgent(false), 2000);
-  }, [errorInfo, handleCopyText]);
+  }, [clipboardService, errorInfo]);
 
   const requestCopy = errorInfo ? formatErrorDebugRequest(errorInfo) : '';
   const responseCopy = errorInfo ? formatErrorDebugResponse(errorInfo) : '';
@@ -161,10 +147,8 @@ export default function ModalErrorDebug() {
     <Modal
       id={ModalEnum.ERROR_DEBUG}
       title="Request failed"
-      isError
       error={summary}
       onClose={handleModalClosed}
-      modalBoxClassName="rounded-xl"
     >
       {errorInfo && (
         <>
@@ -173,64 +157,66 @@ export default function ModalErrorDebug() {
               title="Request"
               copyText={requestCopy}
               copyLabel="Copy request"
-              onCopy={handleCopyText}
             >
-              <div className="mt-3 grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-sm">
+              <DefinitionList variant="properties" className="mt-3">
                 {errorInfo.url && (
-                  <>
-                    <span className="text-muted-foreground">URL</span>
+                  <DefinitionRow>
+                    <DefinitionTerm>URL</DefinitionTerm>
                     <SimpleTooltip label={errorInfo.url}>
-                      <span className="truncate font-mono text-foreground">
+                      <DefinitionDetail className="truncate font-mono">
                         {errorInfo.url}
-                      </span>
+                      </DefinitionDetail>
                     </SimpleTooltip>
-                  </>
+                  </DefinitionRow>
                 )}
 
                 {errorInfo.method && (
-                  <>
-                    <span className="text-muted-foreground">Method</span>
-                    <span className="font-mono uppercase">
+                  <DefinitionRow>
+                    <DefinitionTerm>Method</DefinitionTerm>
+                    <DefinitionDetail className="font-mono uppercase">
                       {errorInfo.method}
-                    </span>
-                  </>
+                    </DefinitionDetail>
+                  </DefinitionRow>
                 )}
 
                 {errorInfo.status && (
-                  <>
-                    <span className="text-muted-foreground">Status</span>
-                    <span className="font-mono">
+                  <DefinitionRow>
+                    <DefinitionTerm>Status</DefinitionTerm>
+                    <DefinitionDetail className="font-mono">
                       {errorInfo.status} {errorInfo.statusText || ''}
-                    </span>
-                  </>
+                    </DefinitionDetail>
+                  </DefinitionRow>
                 )}
 
                 {errorInfo.errorCode && (
-                  <>
-                    <span className="text-muted-foreground">Code</span>
-                    <span className="font-mono">{errorInfo.errorCode}</span>
-                  </>
+                  <DefinitionRow>
+                    <DefinitionTerm>Code</DefinitionTerm>
+                    <DefinitionDetail className="font-mono">
+                      {errorInfo.errorCode}
+                    </DefinitionDetail>
+                  </DefinitionRow>
                 )}
 
-                <span className="text-muted-foreground">Time</span>
-                <span className="font-mono text-xs">{errorInfo.timestamp}</span>
-              </div>
+                <DefinitionRow>
+                  <DefinitionTerm>Time</DefinitionTerm>
+                  <DefinitionDetail className="font-mono">
+                    {errorInfo.timestamp}
+                  </DefinitionDetail>
+                </DefinitionRow>
+              </DefinitionList>
             </ErrorSection>
 
             {responseCopy ? (
               <ErrorSection
                 title="Response"
                 isExpanded={isResponseExpanded}
-                onToggle={() => setIsResponseExpanded(!isResponseExpanded)}
+                onExpandedChange={setIsResponseExpanded}
                 copyText={responseCopy}
                 copyLabel="Copy response"
-                onCopy={handleCopyText}
               >
-                {isResponseExpanded ? (
-                  <Pre variant="debug" size="xs" className={preClassName}>
-                    {responseCopy}
-                  </Pre>
-                ) : null}
+                <Pre variant="debug" size="xs" className="mt-2">
+                  {responseCopy}
+                </Pre>
               </ErrorSection>
             ) : null}
 
@@ -238,16 +224,13 @@ export default function ModalErrorDebug() {
               <ErrorSection
                 title="Stack"
                 isExpanded={isStackExpanded}
-                onToggle={() => setIsStackExpanded(!isStackExpanded)}
+                onExpandedChange={setIsStackExpanded}
                 copyText={errorInfo.stack}
                 copyLabel="Copy stack"
-                onCopy={handleCopyText}
               >
-                {isStackExpanded ? (
-                  <Pre variant="debug" size="xs" className={preClassName}>
-                    {errorInfo.stack}
-                  </Pre>
-                ) : null}
+                <Pre variant="debug" size="xs" className="mt-2">
+                  {errorInfo.stack}
+                </Pre>
               </ErrorSection>
             ) : null}
 
@@ -255,16 +238,13 @@ export default function ModalErrorDebug() {
               <ErrorSection
                 title="Context"
                 isExpanded={isContextExpanded}
-                onToggle={() => setIsContextExpanded(!isContextExpanded)}
+                onExpandedChange={setIsContextExpanded}
                 copyText={contextCopy}
                 copyLabel="Copy context"
-                onCopy={handleCopyText}
               >
-                {isContextExpanded ? (
-                  <Pre variant="debug" size="xs" className={preClassName}>
-                    {contextCopy}
-                  </Pre>
-                ) : null}
+                <Pre variant="debug" size="xs" className="mt-2">
+                  {contextCopy}
+                </Pre>
               </ErrorSection>
             ) : null}
           </div>

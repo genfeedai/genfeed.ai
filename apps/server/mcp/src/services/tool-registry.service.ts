@@ -7,10 +7,7 @@ import {
 } from '@genfeedai/actions';
 import { formatAgentError } from '@genfeedai/agent/server';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import {
-  type AgentToolResult,
-  type IScheduledReleaseBatchItemError,
-} from '@genfeedai/contracts/interfaces';
+import { type AgentToolResult } from '@genfeedai/contracts/interfaces';
 import { serializeMediaArtifact } from '@genfeedai/helpers';
 import {
   filterToolsByRole,
@@ -39,17 +36,10 @@ import { ClientService } from '@mcp/services/client.service';
 import { executeAgentToolCall } from '@mcp/services/execute-agent-tool-call.util';
 import { withAccountOrganizations } from '@mcp/services/mcp-account-organizations.util';
 import {
-  attachApprovalResultSafely,
-  claimRedeemableApproval,
-  pendingApprovalResult,
-  readCardApprovalAnswer,
-  settleApprovalAnswer,
-} from '@mcp/services/mcp-approval-answer.util';
-import {
-  isMcpApprovalRedeemable,
   requiresMcpAgentConfirmation,
   requiresMcpToolApproval,
 } from '@mcp/services/mcp-approval-gate.util';
+import { McpApprovalRunner } from '@mcp/services/mcp-approval-runner.util';
 import {
   isBrandContextUri,
   readBrandContextResource,
@@ -77,10 +67,9 @@ import {
   jsonResource,
   markdownResource,
 } from '@mcp/services/mcp-resource-contents.util';
+import { isScheduleReviewCall } from '@mcp/services/mcp-schedule-review.util';
 import {
-  batchPendingFor,
   prepareToolBatch,
-  settledBatchText,
   withOmittedReleases,
 } from '@mcp/services/mcp-scheduled-batch.util';
 import { finalizeMcpToolResult } from '@mcp/services/mcp-tool-result.util';
@@ -93,11 +82,9 @@ import {
   PRE_DISPATCH_TOOL_NAMES,
   WORKFLOW_CONTROL_TOOL_NAMES,
 } from '@mcp/services/tool-executor-kinds';
-import type {
-  McpApprovalAnswer,
-  McpApprovalResource,
-} from '@mcp/shared/interfaces/approval.interface';
+import type { McpApprovalAnswer } from '@mcp/shared/interfaces/approval.interface';
 import type { McpResource } from '@mcp/shared/interfaces/mcp-resource.interface';
+import type { SchedulerToolOptions } from '@mcp/shared/interfaces/scheduler-tool.interface';
 import {
   accountToolText,
   dataToolResult,
@@ -118,7 +105,6 @@ import { CONTENT_TOOL_NAMES, handleContentTool } from '@mcp/tools/content.tool';
 import { handleGoogleAdsTool } from '@mcp/tools/google-ads.tool';
 import {
   isMcpToolRefusal,
-  isYoutubeApprovalRequired,
   McpUpstreamError,
   mcpToolErrorResult,
   toMcpToolErrorResult,
@@ -176,11 +162,9 @@ import {
 } from '@mcp/tools/workspace-app.tool';
 import { withCardActions } from '@mcp/ui/card-action-views';
 import { cardResource } from '@mcp/ui/card-app';
-import { CARD_APPROVAL_PROOF_META_KEY } from '@mcp/ui/card-approval-proof';
 import {
   isContentCardsUri,
   MCP_CARD_RESOURCE_HASH,
-  withApprovalCard,
   withCardMetadata,
 } from '@mcp/ui/card-data';
 import { withoutBrandLogos } from '@mcp/ui/card-fields';
@@ -354,10 +338,10 @@ export class ToolRegistryService implements OnModuleInit {
 
       // The resolver runs the deferred action; it must not be gated as a write.
       if (name === 'resolve_approval') {
-        return await this.handleResolveApproval(args ?? {});
+        return await this.approvals.resolve(args ?? {});
       }
       if (name === 'answer_approval') {
-        return await this.handleAnswerApproval(args ?? {});
+        return await this.approvals.answerFromCard(args ?? {});
       }
 
       // A generation or draft names its brand before any approval or charge.
@@ -372,7 +356,7 @@ export class ToolRegistryService implements OnModuleInit {
       // The requester answered this call's approval prompt (#9647). Settle it
       // against that approval before the current policy, so a decline holds.
       if (params.approvalAnswer) {
-        return await this.answerApproval(params.approvalAnswer, name, args);
+        return await this.approvals.answer(params.approvalAnswer, name, args);
       }
 
       // Declared approvals and credit spenders wait for confirmation, unless the
@@ -385,40 +369,51 @@ export class ToolRegistryService implements OnModuleInit {
       let isConversationConfirmed = false;
       // YouTube: the agent's own `confirmed` flag never counts. The call waits
       // for the member's Approve on the card or prompt of their own client, and
-      // runs with the proof of that answer (`runApprovedApproval`).
+      // runs with the proof of that answer (`McpApprovalRunner.runApproved`).
       const isYoutubeCall =
         requiresMcpAgentConfirmation(name, args) && namesYoutubeTarget(args);
       if (isYoutubeCall) {
         const { confirmed: _confirmed, ...unconfirmedArgs } = args ?? {};
         args = unconfirmedArgs;
       }
+      // Scheduling posts shows a review card first where the client draws one
+      // (#13003); a client without cards keeps the in-conversation confirmation.
+      const isCardReview =
+        !isYoutubeCall &&
+        isScheduleReviewCall(name, args) &&
+        this.approvals.canAnswerInCard();
       // Publishing is confirmed with the person in the conversation, never queued on
       // the web: without `confirmed: true` nothing runs and the agent is told to ask.
       if (!isYoutubeCall && requiresMcpAgentConfirmation(name, args)) {
-        if (args?.confirmed !== true) {
+        if (args?.confirmed !== true && !isCardReview) {
           return unconfirmedResult(this.preview, name, args, prepared.invalid);
         }
-        const { confirmed: _confirmed, ...confirmedArgs } = args;
-        args = confirmedArgs;
-        isConversationConfirmed = true;
+        if (args?.confirmed === true) {
+          const { confirmed: _confirmed, ...confirmedArgs } = args;
+          args = confirmedArgs;
+          isConversationConfirmed = true;
+        }
+      }
+      if (isCardReview && isConversationConfirmed) {
+        const card = await this.approvals.supersedeReviewCard(name, args ?? {});
+        if (card) return card;
       }
 
       if (
         isYoutubeCall ||
+        (isCardReview && !isConversationConfirmed) ||
         (await requiresMcpToolApproval(this.clientService, name, args))
       ) {
-        const approval = await this.clientService.createApproval(
+        const queued = await this.approvals.queue(
           name,
           args ?? {},
+          isCardReview,
+          prepared.invalid,
         );
-        const settled = settledBatchText(approval);
-        if (settled) return this.textResult(settled);
-        // A reviewer approved this exact call in the Genfeed review inbox
-        // (#7340); repeating it runs the approved action once.
-        if (approval.status === 'APPROVED' && !approval.result) {
-          return await this.runApprovedApproval(approval);
-        }
-        return this.pendingResult(approval, args ?? {}, prepared.invalid);
+        return (
+          queued ??
+          unconfirmedResult(this.preview, name, args, prepared.invalid)
+        );
       }
 
       // The API only learns of the person's yes through this proof: it clears
@@ -432,7 +427,7 @@ export class ToolRegistryService implements OnModuleInit {
           : await this.executeTool(name, toolArgs);
         return withOmittedReleases(done, prepared.invalid);
       } catch (error: unknown) {
-        return await this.queueYoutubeRefusal(
+        return await this.approvals.queueYoutubeRefusal(
           error,
           name,
           toolArgs,
@@ -440,23 +435,27 @@ export class ToolRegistryService implements OnModuleInit {
         );
       }
     } catch (error: unknown) {
-      // A failure the classifier names (publishing held, rate limited, bad
-      // input) or the API refused with a 4xx is a handled refusal the caller
-      // is told about, not a fault.
-      if (isMcpToolRefusal(error)) {
-        this.logger.warn(`Tool call ${name} was refused:`, error);
-      } else if (error instanceof McpUpstreamError && error.report) {
-        // The API client already reported this failure as the fault. Log the
-        // tool-level outcome under the same id so the two read as one failure.
-        this.logger.warn(`Tool call ${name} failed upstream:`, {
-          ...error.report,
-          status: error.status,
-        });
-      } else {
-        this.logger.error(`Error handling tool call ${name}:`, error);
-      }
-      return mcpToolFailureResult(error);
+      return this.failureResult(name, error);
     }
+  }
+
+  private failureResult(name: string, error: unknown) {
+    // A failure the classifier names (publishing held, rate limited, bad
+    // input) or the API refused with a 4xx is a handled refusal the caller
+    // is told about, not a fault.
+    if (isMcpToolRefusal(error)) {
+      this.logger.warn(`Tool call ${name} was refused:`, error);
+    } else if (error instanceof McpUpstreamError && error.report) {
+      // The API client already reported this failure as the fault. Log the
+      // tool-level outcome under the same id so the two read as one failure.
+      this.logger.warn(`Tool call ${name} failed upstream:`, {
+        ...error.report,
+        status: error.status,
+      });
+    } else {
+      this.logger.error(`Error handling tool call ${name}:`, error);
+    }
+    return mcpToolFailureResult(error);
   }
 
   static classify(name: string): ExecutorKind {
@@ -494,8 +493,14 @@ export class ToolRegistryService implements OnModuleInit {
     name: string,
     args: Record<string, unknown>,
     approvedApprovalId?: string,
+    schedulerOptions?: SchedulerToolOptions,
   ) {
-    const result = await this.dispatchTool(name, args, approvedApprovalId);
+    const result = await this.dispatchTool(
+      name,
+      args,
+      approvedApprovalId,
+      schedulerOptions,
+    );
     const kind = ToolRegistryService.classify(name);
     return finalizeMcpToolResult(
       name,
@@ -511,6 +516,7 @@ export class ToolRegistryService implements OnModuleInit {
     name: string,
     args: Record<string, unknown>,
     approvedApprovalId?: string,
+    schedulerOptions?: SchedulerToolOptions,
   ) {
     switch (ToolRegistryService.classify(name)) {
       case 'tool-discovery':
@@ -615,6 +621,7 @@ export class ToolRegistryService implements OnModuleInit {
           name,
           args,
           approvedApprovalId,
+          schedulerOptions,
         );
       case 'skills-pro':
         return handleSkillsProTool(this.clientService, name, args);
@@ -632,218 +639,22 @@ export class ToolRegistryService implements OnModuleInit {
    * `approve` here redeems an approval a person already granted there, so no
    * agent can approve its own queued write.
    */
-  private async handleResolveApproval(args: Record<string, unknown>) {
-    const approvalId = String(args.approvalId ?? '');
-    const decision =
-      args.decision === 'approve'
-        ? 'approve'
-        : args.decision === 'decline'
-          ? 'decline'
-          : null;
+  private approvalRunner?: McpApprovalRunner;
 
-    if (!approvalId || !decision) {
-      throw new Error(
-        'approvalId and decision (approve | decline) are required',
-      );
-    }
-
-    if (decision === 'decline') {
-      await this.clientService.resolveApproval(approvalId, 'decline');
-      return this.textResult('Approval declined. The action was not executed.');
-    }
-
-    const approval = await this.claimApprovalOrRecoverRetry(approvalId);
-    return this.runApprovedApproval(approval);
-  }
-
-  /**
-   * The Approve and Decline buttons on the approval card (#9754). The click
-   * and a model's tool call reach the server as the same request, so only a
-   * call carrying the proof minted for this approval and this member counts as
-   * the person's answer. The API still accepts it only from the member who
-   * asked for the action, as an owner or admin.
-   */
-  private handleAnswerApproval(args: Record<string, unknown>) {
-    const answer = readCardApprovalAnswer(this.cardApprovalProofs, args);
-    return this.answerApproval(answer, undefined, undefined);
-  }
-
-  /** Settle a requester's answer, then run, re-queue or report it. */
-  private async answerApproval(
-    answer: McpApprovalAnswer,
-    toolName: string | undefined,
-    args: Record<string, unknown> | undefined,
-  ) {
-    const settled = await settleApprovalAnswer(
-      this.clientService,
-      this.logger,
-      toolName,
-      answer,
-    );
-    if (settled.kind === 'run') {
-      return await this.runApprovedApproval(settled.approval);
-    }
-    return settled.kind === 'pending'
-      ? await this.pendingResult(
-          settled.approval,
-          args ?? settled.approval.arguments ?? {},
-        )
-      : this.textResult(settled.message);
-  }
-
-  /**
-   * Run an APPROVED approval exactly once and persist its outcome. Reached from
-   * `resolve_approval` and when the requester repeats a call a reviewer has
-   * since approved in the Genfeed review inbox (#7340).
-   */
-  private async runApprovedApproval(approval: McpApprovalResource) {
-    const approvalId = approval.id;
-    // Defense-in-depth: only execute tools that are actually approval-gated, so
-    // a stray approval row created for a non-write tool cannot be run via the
-    // admin resolve path.
-    if (!isMcpApprovalRedeemable(approval.toolName)) {
-      const message = `Approval ${approvalId} references a read-only tool "${approval.toolName}"; not executed.`;
-      await this.attachApprovalResultSafe(approvalId, { error: message });
-      throw new Error(message);
-    }
-
-    // Agent-executor tools record their own outcome on the API, inside the
-    // execution fence. A failure that never reached that fence (identity or
-    // authorization check, transport) consumed nothing, so it must not be
-    // written onto the approval: that would make it permanently unredeemable.
-    const apiOwnsOutcome =
-      ToolRegistryService.classify(approval.toolName) === 'agent-executor';
-
-    // Direct-dispatch tools have no API-side fence, so they take the
-    // execution claim here: whoever loses it must not run the tool again.
-    if (
-      !apiOwnsOutcome &&
-      !(await this.clientService.claimApprovalExecution(approvalId))
-    ) {
-      throw new Error(
-        `Approval ${approvalId} has already run or is running; not executed again.`,
-      );
-    }
-
-    let result: Awaited<ReturnType<typeof this.executeTool>>;
-    try {
-      // The member answered Approve on this approval, so the API may run a
-      // YouTube action in it. The proof names this approval only.
-      const approvedArgs = approval.arguments ?? {};
-      const execute = () =>
-        this.clientService.runYoutubeApproved(approval.id, () =>
-          this.executeTool(approval.toolName, approvedArgs, approval.id),
-        );
-      // A publish the member approved is as good as one they confirmed in the conversation.
-      result = requiresMcpAgentConfirmation(approval.toolName, approvedArgs)
-        ? await this.clientService.runConfirmed(execute)
-        : await execute();
-    } catch (error: unknown) {
-      if (!apiOwnsOutcome) {
-        // Direct-dispatch tools have no API-side fence, so the failure is
-        // recorded and the approval stays terminal to prevent a double run.
-        await this.attachApprovalResultSafe(approvalId, {
-          error: (error as Error)?.message ?? String(error),
-        });
-      }
-      throw error;
-    }
-
-    if (apiOwnsOutcome && (result as { isError?: boolean }).isError) {
-      return result;
-    }
-
-    await this.attachApprovalResultSafe(
-      approvalId,
-      result as Record<string, unknown>,
-    );
-
-    return result;
-  }
-
-  /**
-   * Redeem an approval a reviewer already approved in the Genfeed review inbox.
-   * The MCP caller never approves: whoever drives this connection may be a
-   * model reading untrusted content, so it must not be able to approve its own
-   * queued write. A PENDING approval is refused with the inbox link; an
-   * APPROVED one with no recorded outcome runs, and {@link runApprovedApproval}
-   * fences that run to at most once (the API fences agent-executor tools,
-   * direct-dispatch tools take the execution claim first).
-   */
-  private claimApprovalOrRecoverRetry(
-    approvalId: string,
-  ): Promise<McpApprovalResource> {
-    return claimRedeemableApproval(this.clientService, approvalId);
-  }
-
-  private attachApprovalResultSafe(
-    approvalId: string,
-    result: Record<string, unknown>,
-  ): Promise<void> {
-    return attachApprovalResultSafely(
-      this.clientService,
-      this.logger,
-      approvalId,
-      result,
-    );
-  }
-
-  /**
-   * The API refused because the call acts on YouTube and no member approved
-   * it: queue it for the member's Approve and show the card. Any other
-   * failure is rethrown.
-   */
-  private async queueYoutubeRefusal(
-    error: unknown,
-    name: string,
-    args: Record<string, unknown>,
-    invalidReleases: IScheduledReleaseBatchItemError[],
-  ) {
-    if (!isYoutubeApprovalRequired(error) || !isMcpApprovalRedeemable(name)) {
-      throw error;
-    }
-    const approval = await this.clientService.createApproval(name, args);
-    return this.pendingResult(approval, args, invalidReleases);
-  }
-
-  private async pendingResult(
-    approval: McpApprovalResource,
-    args: Record<string, unknown>,
-    invalidReleases: IScheduledReleaseBatchItemError[] = [],
-  ) {
-    const canResolveApproval = this.getTools().some(
-      (candidate) => candidate.name === 'resolve_approval',
-    );
-    const batch = await batchPendingFor(
-      this.clientService,
-      approval,
-      invalidReleases,
-      this.logger,
-    );
-    // The card answers through `answer_approval`, which this connection must
-    // list; a connection without it keeps the review-inbox link.
-    const proof = this.getTools().some(
-      (candidate) => candidate.name === 'answer_approval',
-    )
-      ? this.cardApprovalProofs?.mint(approval.id)
-      : undefined;
-    const result = withApprovalCard(
-      pendingApprovalResult(
-        approval,
-        args,
-        canResolveApproval,
-        batch,
-        proof !== undefined,
-      ),
-    );
-    // `_meta` reaches the card view and stays out of the model's context.
-    return proof === undefined
-      ? result
-      : { ...result, _meta: { [CARD_APPROVAL_PROOF_META_KEY]: proof } };
-  }
-
-  private textResult(text: string) {
-    return { content: [{ text, type: 'text' }] };
+  /** Created on first use: es2022 field initialisers run before parameter properties. */
+  private get approvals(): McpApprovalRunner {
+    this.approvalRunner ??= new McpApprovalRunner({
+      cardApprovalProofs: this.cardApprovalProofs,
+      client: this.clientService,
+      executeTool: (name, args, approvalId, options) =>
+        this.executeTool(name, args, approvalId, options),
+      isAgentExecutor: (name) =>
+        ToolRegistryService.classify(name) === 'agent-executor',
+      listsTool: (name) =>
+        this.getTools().some((candidate) => candidate.name === name),
+      logger: this.logger,
+    });
+    return this.approvalRunner;
   }
 
   private mediaOrigins(): string[] {

@@ -53,8 +53,13 @@ const SCANNED_EXTENSION = /\.(tsx|jsx)$/;
 const IGNORED_PATH =
   /(^|\/)(node_modules|dist|build|\.next|coverage|tests?|__tests__|__mocks__)\/|\.(test|spec|stories)\.[jt]sx?$|\.d\.ts$/;
 
+/** Tests, stories, declarations and build output, which no guard scans. */
+export function isIgnoredPath(file: string): boolean {
+  return IGNORED_PATH.test(file);
+}
+
 export function isScannedFile(file: string): boolean {
-  return SCANNED_EXTENSION.test(file) && !IGNORED_PATH.test(file);
+  return SCANNED_EXTENSION.test(file) && !isIgnoredPath(file);
 }
 
 export function listScannedFiles(rootDir: string): string[] {

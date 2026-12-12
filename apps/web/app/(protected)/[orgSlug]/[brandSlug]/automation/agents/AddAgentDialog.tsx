@@ -47,7 +47,7 @@ export default function AddAgentDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-4xl border border-border bg-background">
+      <DialogContent className="w-[calc(100vw-2rem)]" size="xl">
         <DialogHeader>
           <DialogTitle>{translate('title')}</DialogTitle>
           <DialogDescription>{translate('description')}</DialogDescription>

@@ -5,6 +5,7 @@ import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import Card from '@ui/card/Card';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Badge } from '@ui/primitives/badge';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
 import type {
@@ -112,11 +113,15 @@ function PostPreviewItem({
           ))}
           <div className="mt-2 flex items-center justify-end gap-2">
             {status}
-            <span
-              className={`text-xs tabular-nums ${isOverLimit ? 'text-destructive font-medium' : 'text-foreground/50'}`}
+            <InlineMessage
+              as="span"
+              className="tabular-nums"
+              role="none"
+              size="xs"
+              tone={isOverLimit ? 'error' : 'muted'}
             >
               {charCount}/{TWITTER_CHAR_LIMIT}
-            </span>
+            </InlineMessage>
           </div>
         </Card>
       </div>

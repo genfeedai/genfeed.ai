@@ -12,16 +12,12 @@ import type {
   IModelProviderContracts,
 } from '@genfeedai/contracts/interfaces';
 import {
-  hasFormErrors,
-  parseFormErrors,
-} from '@genfeedai/helpers/ui/form-error/form-error.helper';
-import {
   getModelCategoryBadgeColors,
   getModelProviderBadgeColors,
   getModelProviderLabel,
 } from '@genfeedai/helpers/ui/model-badge.helper';
 import ModalActions from '@ui/modals/actions/ModalActions';
-import { Alert } from '@ui/primitives/alert';
+import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
@@ -88,15 +84,7 @@ export default function ModalModelFormContent({
 
   return (
     <Form ref={formRef} onSubmit={onSubmit}>
-      {hasFormErrors(form.formState.errors) && (
-        <Alert variant="destructive">
-          <div className="space-y-1">
-            {parseFormErrors(form.formState.errors).map((error) => (
-              <div key={error}>{error}</div>
-            ))}
-          </div>
-        </Alert>
-      )}
+      <ModalFormErrors errors={form.formState.errors} />
       <FormControl label={translate('label.label')}>
         <Input
           type="text"

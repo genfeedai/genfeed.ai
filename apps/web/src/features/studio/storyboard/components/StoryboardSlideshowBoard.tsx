@@ -22,6 +22,7 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EditableText } from '@ui/primitives/editable-text';
 import Field from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Textarea } from '@ui/primitives/textarea';
 import { ArrowLeft, ArrowRight, ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -98,19 +99,19 @@ export default function StoryboardSlideshowBoard({
           {translate('swipeHint')}
         </p>
         {overChannelBy > 0 ? (
-          <p role="alert" className="text-sm text-warning">
+          <InlineMessage role="alert" tone="warning">
             {translate('channelLimit', {
               channel: 'Instagram',
               count: slides.length,
               extra: overChannelBy,
               max: STORYBOARD_SLIDESHOW_INSTAGRAM_MAX_SLIDES,
             })}
-          </p>
+          </InlineMessage>
         ) : null}
         <div className="flex flex-wrap items-center gap-3">
-          <p role="status" className="text-sm">
+          <InlineMessage tone="muted">
             {translate('progress', { ready, total: slides.length })}
-          </p>
+          </InlineMessage>
           {isDrawing ? (
             <GenerationStatus
               status="generating"
@@ -199,9 +200,9 @@ export default function StoryboardSlideshowBoard({
                     compact
                   />
                 ) : slide.stillFreshness === 'stale' ? (
-                  <p role="status" className="text-xs text-muted-foreground">
+                  <InlineMessage role="none" size="xs" tone="muted">
                     {translate('imageStale')}
-                  </p>
+                  </InlineMessage>
                 ) : null}
                 <Field label={translate('description')}>
                   <Textarea

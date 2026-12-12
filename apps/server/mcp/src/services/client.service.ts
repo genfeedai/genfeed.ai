@@ -75,6 +75,10 @@ import type {
   ArticleSearchResult,
 } from '@mcp/shared/interfaces/article.interface';
 import type {
+  SaveCharacterParams,
+  SavedCharacterResponse,
+} from '@mcp/shared/interfaces/character.interface';
+import type {
   AssetRemovalResponse,
   PostRemovalResponse,
 } from '@mcp/shared/interfaces/content-removal.interface';
@@ -135,7 +139,7 @@ export class ClientService {
   private readonly agent: AgentClient;
   private readonly media: MediaClient;
   private readonly analytics: AnalyticsClient;
-  private readonly content: ContentClient;
+  readonly content: ContentClient;
   private readonly clipper: ClipperClient;
   readonly workspaceApp: WorkspaceAppClient;
   readonly brandKit: BrandKitClient;
@@ -285,10 +289,9 @@ export class ClientService {
   }
 
   createApproval(
-    toolName: string,
-    args: Record<string, unknown>,
+    ...args: Parameters<AgentClient['createApproval']>
   ): Promise<McpApprovalResource> {
-    return this.agent.createApproval(toolName, args);
+    return this.agent.createApproval(...args);
   }
 
   isApprovalRequired(): Promise<boolean> {
@@ -307,8 +310,8 @@ export class ClientService {
     return this.agent.resolveApproval(approvalId, decision, result);
   }
 
-  confirmApproval(approvalId: string, decision: McpApprovalDecision) {
-    return this.agent.confirmApproval(approvalId, decision);
+  confirmApproval(...args: Parameters<AgentClient['confirmApproval']>) {
+    return this.agent.confirmApproval(...args);
   }
 
   claimApprovalExecution(approvalId: string): Promise<boolean> {
@@ -390,6 +393,10 @@ export class ClientService {
 
   deleteAsset(assetId: string): Promise<AssetRemovalResponse> {
     return this.content.deleteAsset(assetId);
+  }
+
+  saveCharacter(params: SaveCharacterParams): Promise<SavedCharacterResponse> {
+    return this.content.saveCharacter(params);
   }
 
   searchArticles(params: ArticleSearchParams): Promise<ArticleSearchResult[]> {

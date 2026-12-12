@@ -1,6 +1,5 @@
 'use client';
 
-import { CardPadding, CardVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import {
   closeModal,
@@ -9,7 +8,7 @@ import {
   subscribeModal,
 } from '@genfeedai/helpers/ui/modal/modal.helper';
 import type { ModalProps } from '@genfeedai/props/modals/modal.props';
-import Card from '@ui/card/Card';
+import { Alert } from '@ui/primitives/alert';
 import {
   Dialog,
   DialogBody,
@@ -17,7 +16,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
-import { TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 
 /**
@@ -30,7 +28,6 @@ export default function Modal({
   accessibleTitle,
   children,
   isFullScreen = false,
-  isError = false,
   showCloseButton = true,
   error,
   onClose,
@@ -117,23 +114,9 @@ export default function Modal({
             {title && <DialogTitle>{title}</DialogTitle>}
 
             {error && (
-              <Card
-                variant={CardVariant.BORDERED}
-                padding={CardPadding.SM}
-                className="mt-4"
-                bodyClassName="flex-row items-center"
-                role={isError ? 'alert' : undefined}
-              >
-                <div className="text-sm font-medium text-foreground">
-                  <TriangleAlert
-                    className={cn(
-                      'size-5 shrink-0',
-                      isError ? 'text-warning' : 'text-muted-foreground',
-                    )}
-                  />
-                  <span>{error}</span>
-                </div>
-              </Card>
+              <Alert variant="destructive" className="mt-4">
+                {error}
+              </Alert>
             )}
           </DialogHeader>
         )}

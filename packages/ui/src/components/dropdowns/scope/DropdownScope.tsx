@@ -112,7 +112,7 @@ export default function DropdownScope({
         isIconOnly
           ? cn(className, 'relative')
           : cn(
-              'h-auto w-auto cursor-pointer border px-2.5 py-0.5 font-medium text-xs uppercase transition-opacity hover:opacity-80',
+              'h-auto w-auto cursor-pointer border border-current/20 px-2.5 py-0.5 font-medium text-xs uppercase transition-opacity hover:opacity-80',
               currentMeta.variant,
               className,
             )
