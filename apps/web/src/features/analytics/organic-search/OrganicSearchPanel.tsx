@@ -26,7 +26,7 @@ const service = (token: string) =>
   new ServicesService('google-search-console', token);
 
 export default function OrganicSearchPanel({ onBrief }: PanelProps) {
-  const t = useTranslations('pages.analytics.search');
+  const t = useTranslations('common.organicSearch');
   const [open, setOpen] = useState(false);
   return (
     <details
@@ -58,7 +58,7 @@ function Report({
   organizationId,
   onBrief,
 }: PanelProps & { brandId: string; organizationId: string }) {
-  const t = useTranslations('pages.analytics.search');
+  const t = useTranslations('common.organicSearch');
   const connectors = useConnectorsModalHref();
   const [siteUrl, setSite] = useState<string>();
   const [days, setDays] = useState(28);
@@ -204,7 +204,7 @@ function Report({
 }
 
 function SearchMetricsTable({ report }: { report: OrganicSearchReport }) {
-  const t = useTranslations('pages.analytics.search');
+  const t = useTranslations('common.organicSearch');
   const locale = useLocale();
   const [group, setGroup] = useState<(typeof dimensions)[number]>('queries');
   function value(row: SearchMetrics, key: keyof SearchMetrics) {
