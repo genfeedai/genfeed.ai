@@ -690,45 +690,39 @@ describe('AnthropicService', () => {
       },
     };
 
-    it('translates response_format into a forced tool call', async () => {
+    it('sends response_format as native structured output, never a forced tool call', async () => {
+      // Claude Sonnet 5.5 and Opus 5.5 answer a forced tool_choice with a 400.
       mockCreate.mockResolvedValue({
-        content: [
-          {
-            id: 'tool-1',
-            input: { name: 'Q1' },
-            name: 'content_plan',
-            type: 'tool_use',
-          },
-        ],
+        content: [{ text: '{"name":"Q1"}', type: 'text' }],
         id: 'msg-1',
-        stop_reason: 'tool_use',
+        stop_reason: 'end_turn',
         usage: { input_tokens: 10, output_tokens: 5 },
       });
 
-      await service.chatCompletion(structuredParams);
+      await service.chatCompletion({
+        ...structuredParams,
+        model: 'anthropic/claude-sonnet-5.5',
+      });
 
       const [sent] = mockCreate.mock.calls[0] as [Record<string, unknown>];
-      expect(sent.tools).toEqual([
-        expect.objectContaining({
-          input_schema: structuredParams.response_format?.json_schema.schema,
-          name: 'content_plan',
-        }),
-      ]);
-      expect(sent.tool_choice).toEqual({ name: 'content_plan', type: 'tool' });
+      expect(sent.tool_choice).toBeUndefined();
+      expect(sent.tools).toBeUndefined();
+      expect(sent.output_config).toEqual({
+        format: {
+          schema: structuredParams.response_format?.json_schema.schema,
+          type: 'json_schema',
+        },
+      });
     });
 
-    it('surfaces the tool input as message content so callers see JSON text', async () => {
+    it('returns the structured JSON as message content', async () => {
       mockCreate.mockResolvedValue({
         content: [
-          {
-            id: 'tool-1',
-            input: { name: 'Q1' },
-            name: 'content_plan',
-            type: 'tool_use',
-          },
+          { thinking: '', signature: 'sig', type: 'thinking' },
+          { text: '{"name":"Q1"}', type: 'text' },
         ],
         id: 'msg-1',
-        stop_reason: 'tool_use',
+        stop_reason: 'end_turn',
         usage: { input_tokens: 10, output_tokens: 5 },
       });
 
@@ -737,6 +731,19 @@ describe('AnthropicService', () => {
       expect(result.choices[0].message.content).toBe('{"name":"Q1"}');
       expect(result.choices[0].message.tool_calls).toBeUndefined();
       expect(result.choices[0].finish_reason).toBe('stop');
+    });
+
+    it('reports a cut-off answer as length', async () => {
+      mockCreate.mockResolvedValue({
+        content: [{ text: '{"name":', type: 'text' }],
+        id: 'msg-1',
+        stop_reason: 'max_tokens',
+        usage: { input_tokens: 10, output_tokens: 5 },
+      });
+
+      const result = await service.chatCompletion(structuredParams);
+
+      expect(result.choices[0].finish_reason).toBe('length');
     });
   });
 });
