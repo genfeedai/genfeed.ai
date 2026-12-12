@@ -2,12 +2,14 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { MoveIngredientsToBrandDto } from '@api/collections/ingredients/dto/move-ingredients-to-brand.dto';
 import { IngredientBrandMoveService } from '@api/collections/ingredients/services/ingredient-brand-move.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { API_KEY_MEDIA_WRITE_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { CacheService } from '@api/services/cache/cache.service';
+import { MemberRole } from '@genfeedai/contracts';
 import type {
   ILibraryAssetMoveResult,
   ILibraryAssetMoveTargets,
@@ -65,6 +67,7 @@ export class IngredientsMovesController {
    * reported as moved, or refused with its reason.
    */
   @Post('moves')
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
   @RequiredScopes(...API_KEY_MEDIA_WRITE_SCOPES)
   @HttpCode(HttpStatus.OK)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

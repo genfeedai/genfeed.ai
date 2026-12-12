@@ -446,7 +446,10 @@ export async function handleContentTool(
     case 'move_library_assets': {
       const assetIds = readAssetIds(args);
       const targetBrandId = requireArticleString(args, 'targetBrandId', 160);
-      const result = await client.moveAssets({ assetIds, targetBrandId });
+      const result = await client.content.moveAssets({
+        assetIds,
+        targetBrandId,
+      });
       return {
         structuredContent: { data: result },
         content: [{ type: 'text' as const, text: describeMove(result) }],

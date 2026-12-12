@@ -40,7 +40,7 @@ function build(
     isApprovalRequired: vi.fn().mockResolvedValue(true),
     listBrands: vi.fn().mockResolvedValue([]),
     listOrganizations: vi.fn().mockResolvedValue(ORGANIZATIONS),
-    moveAssets: vi.fn().mockResolvedValue(MOVE_RESULT),
+    content: { moveAssets: vi.fn().mockResolvedValue(MOVE_RESULT) },
     runConfirmed: vi.fn(async (work: () => Promise<unknown>) => work()),
     runInOrganization: vi.fn(
       async (_organizationId: string, work: () => Promise<unknown>) => work(),
@@ -83,7 +83,7 @@ describe('move_library_assets', () => {
     });
     expect(JSON.stringify(result)).toContain('Nothing was moved');
     expect(client.createApproval).not.toHaveBeenCalled();
-    expect(client.moveAssets).not.toHaveBeenCalled();
+    expect(client.content.moveAssets).not.toHaveBeenCalled();
   });
 
   it('moves the assets once the person has agreed, and reports every asset', async () => {
@@ -97,7 +97,7 @@ describe('move_library_assets', () => {
       structuredContent: { data: unknown };
     };
 
-    expect(client.moveAssets).toHaveBeenCalledWith({
+    expect(client.content.moveAssets).toHaveBeenCalledWith({
       assetIds: ['asset-1', 'asset-2'],
       targetBrandId: 'brand-b',
     });
@@ -124,7 +124,7 @@ describe('move_library_assets', () => {
       'org-a',
       expect.any(Function),
     );
-    expect(client.moveAssets).toHaveBeenCalledWith({
+    expect(client.content.moveAssets).toHaveBeenCalledWith({
       assetIds: ['asset-1', 'asset-2'],
       targetBrandId: 'brand-b',
     });
@@ -151,7 +151,7 @@ describe('move_library_assets', () => {
 
     expect(result).toMatchObject({ isError: true });
     expect(JSON.stringify(result)).toContain(field);
-    expect(client.moveAssets).not.toHaveBeenCalled();
+    expect(client.content.moveAssets).not.toHaveBeenCalled();
   });
 
   it('sends each asset id once', async () => {
@@ -166,7 +166,7 @@ describe('move_library_assets', () => {
       name: 'move_library_assets',
     });
 
-    expect(client.moveAssets).toHaveBeenCalledWith({
+    expect(client.content.moveAssets).toHaveBeenCalledWith({
       assetIds: ['asset-1', 'asset-2'],
       targetBrandId: 'brand-b',
     });
@@ -181,7 +181,7 @@ describe('move_library_assets', () => {
     });
 
     expect(JSON.stringify(result)).toContain('Nothing was moved');
-    expect(client.moveAssets).not.toHaveBeenCalled();
+    expect(client.content.moveAssets).not.toHaveBeenCalled();
   });
 
   it('is not offered to the Claude connector', async () => {
@@ -193,6 +193,6 @@ describe('move_library_assets', () => {
     });
 
     expect(result).toMatchObject({ isError: true });
-    expect(client.moveAssets).not.toHaveBeenCalled();
+    expect(client.content.moveAssets).not.toHaveBeenCalled();
   });
 });

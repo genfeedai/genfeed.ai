@@ -146,6 +146,7 @@ export class IngredientBrandMoveService {
     if (!organization) {
       return null;
     }
+    // sql-risk-audit: ignore unbounded-read -- one organization's own brands, bounded by its plan's brand count; a cap would hide move targets from the picker.
     const brands = await this.prisma.brand.findMany({
       orderBy: { label: 'asc' },
       select: { id: true, label: true },
@@ -644,15 +645,40 @@ async function moveOrganizationKeyedRows(
   ingredientId: string,
   targetOrganizationId: string,
 ): Promise<void> {
-  const where = {
-    ingredientId,
-    organizationId: { not: targetOrganizationId },
-    // Live and trashed rows alike.
-    OR: [{ isDeleted: false }, { isDeleted: true }],
-  };
   const data = { organizationId: targetOrganizationId };
-  await tx.caption.updateMany({ data, where });
-  await tx.mediaModeration.updateMany({ data, where });
-  await tx.mediaPerception.updateMany({ data, where });
-  await tx.mediaTextDecision.updateMany({ data, where });
+  // Live and trashed rows alike. Each `where` stays inline so its tenant
+  // guard is visible at the write.
+  const anyDeletion = [{ isDeleted: false }, { isDeleted: true }];
+  await tx.caption.updateMany({
+    data,
+    where: {
+      ingredientId,
+      OR: anyDeletion,
+      organizationId: { not: targetOrganizationId },
+    },
+  });
+  await tx.mediaModeration.updateMany({
+    data,
+    where: {
+      ingredientId,
+      OR: anyDeletion,
+      organizationId: { not: targetOrganizationId },
+    },
+  });
+  await tx.mediaPerception.updateMany({
+    data,
+    where: {
+      ingredientId,
+      OR: anyDeletion,
+      organizationId: { not: targetOrganizationId },
+    },
+  });
+  await tx.mediaTextDecision.updateMany({
+    data,
+    where: {
+      ingredientId,
+      OR: anyDeletion,
+      organizationId: { not: targetOrganizationId },
+    },
+  });
 }
