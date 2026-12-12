@@ -1,16 +1,17 @@
+import { CardPadding, CardVariant } from '@genfeedai/contracts';
 import {
   CHRISTMAS_FILM,
   FILM_ADDONS,
   FILM_RECIPIENTS,
   FILM_TIERS,
   type FilmRecipient,
-  type FilmTier,
   getEventCurrency,
 } from '@genfeedai/contracts/constants';
+import Card from '@ui/card/Card';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { localizedPath } from '@website-src/i18n/locale-pages';
 import Link from 'next/link';
-import { formatPrice } from './christmas-format';
+import { filmDuration, formatPrice } from './christmas-format';
 import { filmCopy } from './film-copy';
 import { FilmStart } from './film-start';
 
@@ -97,10 +98,6 @@ function PaperWinter() {
     </svg>
   );
 }
-export function filmDuration(key: FilmTier) {
-  const seconds = CHRISTMAS_FILM.tiers[key].seconds;
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
 export function FilmLanding({
   locale,
   recipient,
@@ -114,7 +111,7 @@ export function FilmLanding({
     <section className="container mx-auto space-y-14 px-6 pb-12 pt-28">
       <div className="grid items-center gap-8 md:grid-cols-[1.3fr_1fr]">
         <div className="space-y-5">
-          <p className="text-sm font-semibold tracking-wide">{t('preview')}</p>
+          <p className="text-sm font-semibold tracking-label">{t('preview')}</p>
           <h1 className="text-balance font-serif text-5xl leading-tight tracking-tight md:text-7xl">
             {recipient ? gift(recipient) : t('title')}
           </h1>
@@ -172,9 +169,12 @@ export function FilmLanding({
         <h2 className="font-serif text-3xl">{t('versions')}</h2>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
           {FILM_TIERS.map((k) => (
-            <div
+            <Card
               key={k}
-              className={`relative rounded-2xl border p-6 ${k === 'keepsake' ? 'border-foreground bg-foreground/10' : 'border-border bg-card'}`}
+              variant={CardVariant.BORDERED}
+              padding={CardPadding.XL}
+              isSelected={k === 'keepsake'}
+              className="relative"
             >
               {k === 'keepsake' && (
                 <span className="absolute right-4 top-4 text-xs font-semibold">
@@ -186,7 +186,7 @@ export function FilmLanding({
                 {CHRISTMAS_FILM.tiers[k].scenes} {t('scenes')} ·{' '}
                 {formatPrice(CHRISTMAS_FILM.tiers[k].prices[currency], locale)}
               </p>
-            </div>
+            </Card>
           ))}
         </div>
       </div>

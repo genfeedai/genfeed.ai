@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from '@ui/primitives/dialog';
 import { Input } from '@ui/primitives/input';
+import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Textarea } from '@ui/primitives/textarea';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { localizedPath } from '@website-src/i18n/locale-pages';
@@ -190,7 +191,7 @@ export function FilmStart({
     <Dialog open={open} onOpenChange={setOpen}>
       <Button
         type="button"
-        className="h-auto min-h-12 whitespace-normal rounded-full px-7"
+        className="h-auto min-h-12 whitespace-normal"
         onClick={() => setOpen(true)}
       >
         {t(photoOrderToken ? 'upsell' : 'start')}
@@ -222,7 +223,12 @@ export function FilmStart({
                   : t('preview')}
           </DialogDescription>
           {current?.type === 'choice' && (
-            <div className="grid gap-2">
+            <OptionTileGroup
+              ariaLabel={current.label[locale]}
+              columns={1}
+              value={value}
+              onValueChange={answer}
+            >
               {(key === 'recipient'
                 ? FILM_RECIPIENTS.map((r) => ({ value: r, text: gift(r) }))
                 : current.options?.map((o) => ({
@@ -230,22 +236,9 @@ export function FilmStart({
                     text: o.label[locale],
                   }))
               )?.map((o) => (
-                <Button
-                  key={o.value}
-                  type="button"
-                  aria-pressed={value === o.value}
-                  variant={
-                    value === o.value
-                      ? ButtonVariant.DEFAULT
-                      : ButtonVariant.SECONDARY
-                  }
-                  className="h-auto min-h-11 whitespace-normal"
-                  onClick={() => answer(o.value)}
-                >
-                  {o.text}
-                </Button>
+                <OptionTile key={o.value} value={o.value} title={o.text} />
               ))}
-            </div>
+            </OptionTileGroup>
           )}
           {current?.type === 'people' && (
             <>

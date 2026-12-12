@@ -1,15 +1,24 @@
 'use client';
-import { ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import {
   CHRISTMAS_FILM,
   type EventFilmView,
   FILM_ADDONS,
   FILM_TIERS,
   type FilmAddon,
+  type FilmTier,
   filmAddonAllowed,
   filmPrice,
 } from '@genfeedai/contracts/constants';
+import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { Label } from '@ui/primitives/label';
+import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Textarea } from '@ui/primitives/textarea';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import Image from 'next/image';
@@ -20,7 +29,7 @@ import {
   getFilm,
   updateFilm,
 } from './christmas-api';
-import { formatPrice } from './christmas-format';
+import { filmDuration, formatPrice } from './christmas-format';
 import {
   createOnceStore,
   createPollStore,
@@ -110,41 +119,39 @@ function Offer({ data, token, locale }: OrderProps) {
     }
   }
   return (
-    <div className="space-y-6 rounded-2xl border border-border bg-card p-5">
+    <Card
+      variant={CardVariant.BORDERED}
+      padding={CardPadding.LG}
+      gap={CardGap.LG}
+    >
       {!paid && (
         <fieldset className="grid gap-3">
           <legend className="mb-3 text-xl font-semibold">
             {t('versions')}
           </legend>
-          {FILM_TIERS.map((k) => {
-            const { seconds, prices, scenes } = CHRISTMAS_FILM.tiers[k];
-            return (
-              <label
+          <OptionTileGroup<FilmTier>
+            ariaLabel={t('versions')}
+            columns={1}
+            onValueChange={setTier}
+            value={tier}
+          >
+            {FILM_TIERS.map((k) => (
+              <OptionTile
                 key={k}
-                className="flex cursor-pointer items-center gap-3 rounded-xl border border-border p-3 has-checked:border-foreground"
-              >
-                <input
-                  type="radio"
-                  name="tier"
-                  checked={k === tier}
-                  onChange={() => setTier(k)}
-                />
-                <span>
-                  {Math.floor(seconds / 60)}:
-                  {String(seconds % 60).padStart(2, '0')} · {scenes}{' '}
-                  {t('scenes')}
-                  {k === 'keepsake' && (
-                    <small className="block font-semibold">
-                      {t('popular')}
-                    </small>
-                  )}
-                </span>
-                <strong className="ml-auto">
-                  {formatPrice(prices[currency], locale)}
-                </strong>
-              </label>
-            );
-          })}
+                value={k}
+                title={`${filmDuration(k)} · ${CHRISTMAS_FILM.tiers[k].scenes} ${t('scenes')}`}
+                description={k === 'keepsake' ? t('popular') : undefined}
+                trailing={
+                  <strong>
+                    {formatPrice(
+                      CHRISTMAS_FILM.tiers[k].prices[currency],
+                      locale,
+                    )}
+                  </strong>
+                }
+              />
+            ))}
+          </OptionTileGroup>
         </fieldset>
       )}
       {options.includes('book') && data.posterUrl && (
@@ -176,28 +183,26 @@ function Offer({ data, token, locale }: OrderProps) {
             )}
           </p>
         )}
-        {options.map((k) => (
-          <label
-            key={k}
-            className="flex cursor-pointer items-center gap-3 border-b border-border py-4"
-          >
-            <input
-              type="checkbox"
-              checked={selected.includes(k)}
-              onChange={(e) =>
-                setSelected(
-                  e.target.checked
-                    ? [...selected, k]
-                    : selected.filter((o) => o !== k),
-                )
+        <OptionTileGroup<FilmAddon>
+          ariaLabel={t('extras')}
+          columns={1}
+          type="multiple"
+          value={selected}
+          onValueChange={setSelected}
+        >
+          {options.map((k) => (
+            <OptionTile
+              key={k}
+              value={k}
+              title={t(k)}
+              trailing={
+                <span>
+                  {formatPrice(CHRISTMAS_FILM.addons[k][currency], locale)}
+                </span>
               }
             />
-            {t(k)}
-            <span className="ml-auto">
-              {formatPrice(CHRISTMAS_FILM.addons[k][currency], locale)}
-            </span>
-          </label>
-        ))}
+          ))}
+        </OptionTileGroup>
       </fieldset>
       {error && <p role="alert">{t('error')}</p>}
       <Button
@@ -209,8 +214,8 @@ function Offer({ data, token, locale }: OrderProps) {
         {busy ? t('busy') : t(paid ? 'more' : 'buy')} ·{' '}
         {formatPrice(total, locale)}
       </Button>
-      <p className="text-sm text-foreground/75">{t('guarantee')}</p>
-    </div>
+      <p className="text-sm text-foreground/70">{t('guarantee')}</p>
+    </Card>
   );
 }
 function Review({
@@ -265,7 +270,7 @@ function Review({
             height={320}
           />
           <div className="grid gap-3">
-            <label>
+            <Label>
               {i + 1}
               <Textarea
                 value={lines[i] ?? s.narration}
@@ -277,7 +282,7 @@ function Review({
                   )
                 }
               />
-            </label>
+            </Label>
             <Button
               type="button"
               variant={ButtonVariant.SECONDARY}
