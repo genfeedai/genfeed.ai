@@ -228,7 +228,7 @@ export default function SettingsModalFrame({
           <DialogClose asChild>
             <Button
               ariaLabel={iconTranslate('close')}
-              className="ml-auto size-8 shrink-0 text-muted-foreground"
+              className="ml-auto size-8 shrink-0"
               icon={<X className="size-4" />}
               size={ButtonSize.ICON}
               type="button"
