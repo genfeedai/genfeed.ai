@@ -235,21 +235,6 @@ export class ChannelMessageDispatcherService {
           title: String(card?.title ?? 'Genfeed alert'),
         });
       }
-      case 'streak_at_risk':
-      case 'streak_broken':
-      case 'streak_freeze_used':
-      case 'streak_milestone': {
-        const card = readPayloadRecord(payload, 'card');
-        return this.discordService.sendStreakNotification({
-          color: typeof card?.color === 'number' ? card.color : 0xf97316,
-          description: String(card?.description ?? ''),
-          organizationId: readPayloadString(payload, 'organizationId'),
-          organizationLabel: readPayloadString(payload, 'organizationLabel'),
-          title: String(card?.title ?? 'Genfeed streak'),
-          userId: readPayloadString(payload, 'userId'),
-          userLabel: readPayloadString(payload, 'userLabel'),
-        });
-      }
       default:
         throw new InvalidChannelMessageError('Unsupported Discord action');
     }

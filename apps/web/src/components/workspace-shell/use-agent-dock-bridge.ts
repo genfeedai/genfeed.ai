@@ -94,7 +94,8 @@ export function useAgentDockBridge({
   }, [hasOpenedAgentDock, isAgentDockHost, loadConversationDockPanel]);
 
   // Mount the conversation on first open, or when a registered overlay needs
-  // its composer before the dock was ever opened.
+  // the dock conversation (a picker attaches its choice to the dock composer)
+  // before the dock was ever opened.
   if (
     !hasOpenedAgentDock &&
     isAgentDockHost &&

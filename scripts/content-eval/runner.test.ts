@@ -11,6 +11,7 @@ import { contentEvalReportSchema } from './contracts';
 import { createStubDispatcher } from './dispatchers/stub';
 import { CrossFamilyViolationError } from './families';
 import { buildContestants, runContentEval } from './runner';
+import { GENERATION_MAX_TOKENS } from './suites/compare';
 
 const FIXTURES = fileURLToPath(
   new URL(
@@ -282,7 +283,9 @@ describe('runContentEval with the stub dispatcher', () => {
     expect(challengerRows).toHaveLength(3);
     for (const row of challengerRows) {
       expect(row.voidReason).toMatch(
-        /^generation cut off at the 1024-token limit/,
+        new RegExp(
+          `^generation cut off at the ${GENERATION_MAX_TOKENS}-token limit`,
+        ),
       );
       expect(row.output).toBeNull();
       // The provider billed the full token limit; the void row keeps it.
@@ -294,7 +297,7 @@ describe('runContentEval with the stub dispatcher', () => {
         (call) =>
           call.model === CHALLENGER &&
           call.isFailed &&
-          call.completionTokens === 1024,
+          call.completionTokens === GENERATION_MAX_TOKENS,
       ),
     ).toBe(true);
     expect(

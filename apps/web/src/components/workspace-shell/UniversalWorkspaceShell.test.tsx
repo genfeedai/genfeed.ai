@@ -384,28 +384,6 @@ vi.mock('@ui/primitives/button', async () => {
   };
 });
 
-vi.mock('@ui/overlays/context-inspector/ContextInspector', () => ({
-  default: ({
-    children,
-    onOpenChange,
-    isOpen,
-  }: {
-    children: ReactNode;
-    onOpenChange: (isOpen: boolean) => void;
-    isOpen: boolean;
-  }) =>
-    isOpen ? (
-      <div data-testid="workspace-dialog">
-        {children}
-        <button
-          type="button"
-          aria-label="Dismiss workspace overlay"
-          onClick={() => onOpenChange(false)}
-        />
-      </div>
-    ) : null,
-}));
-
 vi.mock('@ui/primitives/drawer', () => ({
   Drawer: ({ children, open }: { children: ReactNode; open?: boolean }) =>
     open ? children : null,
@@ -1216,27 +1194,18 @@ describe('UniversalWorkspaceShell', () => {
       'data-shell-state',
       'overlay',
     );
-    expect(screen.getByTestId('workspace-dialog')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText('Studio')).toBeInTheDocument();
     expect(screen.getByText('Authorized workflow picker')).toBeInTheDocument();
+    // The prompt bar stays in the dock behind the dialog; the dialog holds none.
     expect(
-      screen.getByTestId('workspace-overlay-composer-slot'),
-    ).toBeInTheDocument();
-    expect(
-      screen
-        .getByTestId('workspace-overlay-composer-slot')
-        .closest('[data-composer-visible]'),
-    ).toHaveAttribute('data-composer-visible', 'true');
+      screen.queryByTestId('workspace-overlay-composer-slot'),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByTestId('universal-workspace-shell').parentElement,
-    ).toHaveAttribute(
-      'data-composer-target',
-      'workspace-overlay-composer-slot',
-    );
+    ).toHaveAttribute('data-composer-visible', 'true');
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Dismiss workspace overlay' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     // Loaded straight from a URL, not pushed by this session: dismissal
     // replaces the overlay params rather than assuming an owned history entry.
@@ -1317,7 +1286,7 @@ describe('UniversalWorkspaceShell', () => {
       'overflow-hidden',
     );
     expect(screen.getByText('Workflow graph editor')).toBeInTheDocument();
-    expect(screen.queryByTestId('workspace-dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -1462,9 +1431,7 @@ describe('UniversalWorkspaceShell', () => {
         <div>Workspace</div>
       </UniversalWorkspaceShell>,
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Dismiss workspace overlay' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     expect(router.back).toHaveBeenCalledTimes(1);
   });
@@ -1481,7 +1448,7 @@ describe('UniversalWorkspaceShell', () => {
       </UniversalWorkspaceShell>,
     );
 
-    expect(screen.getByTestId('workspace-dialog')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByTestId('underlying-canvas')).toBeInTheDocument();
 
     navigation.searchParams = new URLSearchParams();
@@ -1491,7 +1458,7 @@ describe('UniversalWorkspaceShell', () => {
       </UniversalWorkspaceShell>,
     );
 
-    expect(screen.queryByTestId('workspace-dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByTestId('underlying-canvas')).toBeInTheDocument();
     expect(router.push).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();

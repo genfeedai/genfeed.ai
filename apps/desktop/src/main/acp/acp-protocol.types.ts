@@ -193,6 +193,7 @@ export interface AcpRequestPermissionParams {
   options?: AcpPermissionOption[];
   sessionId?: string;
   toolCall?: {
+    _meta?: Record<string, unknown>;
     kind?: string;
     rawInput?: unknown;
     title?: string;

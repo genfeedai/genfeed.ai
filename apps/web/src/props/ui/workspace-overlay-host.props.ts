@@ -3,10 +3,9 @@ import type {
   WorkspaceShellOverlayRegistration,
   WorkspaceShellOverlayRequest,
 } from '@genfeedai/contracts/interfaces';
-import type { ReactNode, Ref, RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 export interface WorkspaceOverlayHostProps {
-  readonly composerPortalRef?: Ref<HTMLDivElement>;
   readonly content?: ReactNode;
   readonly fallbackFocusRef: RefObject<HTMLElement | null>;
   readonly isOpen: boolean;

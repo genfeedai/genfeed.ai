@@ -154,6 +154,68 @@ export function findDialogBodyViolations(
   return violations;
 }
 
+const SIDE_PLACEMENT_PATTERN =
+  /\bplacement\s*=\s*(?:"(?:left|right)"|'(?:left|right)'|\{[^}]*['"`](?:left|right)['"`][^}]*\})/;
+const PHONE_ONLY_PATTERN = /(?:^|[\s'"`])md:hidden(?=[\s'"`])/;
+
+/**
+ * The opening `<DialogContent ...>` tag from `start`, up to its closing `>`,
+ * skipping `>` inside braces (arrow functions, generics) and quotes.
+ */
+function readOpeningTag(content: string, start: number): string {
+  let depth = 0;
+  let quote: string | null = null;
+  for (let index = start; index < content.length; index += 1) {
+    const char = content[index];
+    if (quote) {
+      if (char === quote && content[index - 1] !== '\\') {
+        quote = null;
+      }
+    } else if (char === '"' || char === "'" || char === '`') {
+      quote = char;
+    } else if (char === '{') {
+      depth += 1;
+    } else if (char === '}') {
+      depth -= 1;
+    } else if (char === '>' && depth === 0 && content[index - 1] !== '=') {
+      return content.slice(start, index + 1);
+    }
+  }
+  return content.slice(start);
+}
+
+/**
+ * The right side of the screen belongs to the docked panel, and the left to
+ * the rail, so a `Dialog` never opens as a left or right sheet on desktop. A
+ * side placement is allowed only when it is phone-only (`md:hidden`, like the
+ * mobile menu drawer in `AppLayout`). Anything else is a centered dialog.
+ */
+export function findDialogPlacementViolations(
+  filePath: string,
+  content: string,
+): Violation[] {
+  if (filePath.replaceAll('\\', '/').endsWith('/primitives/dialog.tsx')) {
+    return [];
+  }
+
+  const violations: Violation[] = [];
+  for (const match of content.matchAll(DIALOG_CONTENT_OPEN_PATTERN)) {
+    const start = match.index ?? 0;
+    const tag = readOpeningTag(content, start);
+    if (!SIDE_PLACEMENT_PATTERN.test(tag) || PHONE_ONLY_PATTERN.test(tag)) {
+      continue;
+    }
+    violations.push({
+      file: path.relative(ROOT, filePath),
+      line: content.slice(0, start).split('\n').length,
+      reason:
+        'A `Dialog` with `placement` left or right opens a side sheet. The right side is the docked panel only, so use the centered dialog (a `size` preset), or make a phone-only drawer with `md:hidden` like the mobile menu in `AppLayout`.',
+    });
+  }
+
+  return violations;
+}
+
 function isAllowedDialogImportFile(filePath: string): boolean {
   const normalized = filePath.replaceAll('\\', '/');
   return ALLOWED_DIALOG_IMPORT_PATH_SEGMENTS.some((segment) =>
@@ -198,6 +260,7 @@ export function findViolations(
 
   violations.push(...findOverlayViolations(filePath, content));
   violations.push(...findDialogBodyViolations(filePath, content));
+  violations.push(...findDialogPlacementViolations(filePath, content));
 
   return violations;
 }

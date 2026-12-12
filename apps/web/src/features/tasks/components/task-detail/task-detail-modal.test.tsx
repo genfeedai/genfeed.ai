@@ -1,0 +1,101 @@
+import '@testing-library/jest-dom/vitest';
+import type { Task } from '@services/management/tasks.service';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
+const mocks = vi.hoisted(() => ({
+  model: { isLoading: false, task: null as unknown },
+}));
+
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({ href: (path: string) => `/acme/moonrise${path}` }),
+}));
+
+vi.mock('@/features/tasks/hooks/use-task-detail', () => ({
+  useTaskDetail: () => mocks.model,
+}));
+
+vi.mock('./task-detail-view', () => ({
+  default: ({ layout }: { layout: string }) => (
+    <div data-testid="task-detail-view">{layout}</div>
+  ),
+}));
+
+import TaskDetailModal from './task-detail-modal';
+
+const TASK = {
+  id: 'task-1',
+  identifier: 'GEN-5',
+  title: 'Plan launch',
+} as Task;
+
+function renderModal(
+  overrides: Partial<Parameters<typeof TaskDetailModal>[0]> = {},
+) {
+  const props = {
+    neighbourIds: { next: 'task-2', previous: null },
+    onClose: vi.fn(),
+    onOpenTask: vi.fn(),
+    taskId: 'task-1',
+    ...overrides,
+  };
+  render(<TaskDetailModal {...props} />);
+  return props;
+}
+
+describe('TaskDetailModal', () => {
+  beforeEach(() => {
+    mocks.model = { isLoading: false, task: TASK };
+  });
+
+  it('shows the task in the shared dialog, titled by its identifier', () => {
+    renderModal();
+
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'GEN-5' })).toBeVisible();
+    expect(screen.getByTestId('task-detail-view')).toHaveTextContent('modal');
+  });
+
+  it('offers Open as page on the task’s own route', () => {
+    renderModal();
+
+    expect(screen.getByRole('link', { name: 'Open as page' })).toHaveAttribute(
+      'href',
+      '/acme/moonrise/workspace/tasks/GEN-5',
+    );
+  });
+
+  it('moves to the neighbouring tasks and disables the missing one', async () => {
+    const user = userEvent.setup();
+    const props = renderModal();
+
+    expect(
+      screen.getByRole('button', { name: 'Previous task' }),
+    ).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Next task' }));
+
+    expect(props.onOpenTask).toHaveBeenCalledWith('task-2');
+  });
+
+  it('closes on Escape', async () => {
+    const user = userEvent.setup();
+    const props = renderModal();
+
+    await user.keyboard('{Escape}');
+
+    expect(props.onClose).toHaveBeenCalled();
+  });
+
+  it('says so when the task cannot be found', () => {
+    mocks.model = { isLoading: false, task: null };
+    renderModal();
+
+    expect(screen.getByText('Task not found')).toBeVisible();
+  });
+});

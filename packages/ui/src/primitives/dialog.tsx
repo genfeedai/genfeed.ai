@@ -110,21 +110,21 @@ const DIALOG_SIZE_CLASSES: Record<DialogSize, string> = {
   '2xl': 'max-w-6xl',
 };
 
-type DialogPlacement = 'center' | 'right' | 'left' | 'top';
+type DialogPlacement = 'center' | 'left';
 
 const DIALOG_PLACEMENT_CLASSES: Record<DialogPlacement, string> = {
   center:
     'top-1/2 left-1/2 max-h-[90dvh] w-full -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl p-6 duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]',
   left: 'gen-dialog-panel-left inset-y-0 left-0 h-full w-full',
-  right: 'gen-dialog-panel-right inset-y-0 right-0 h-full w-full',
-  top: 'gen-dialog-panel-top inset-x-0 top-0 max-h-dvh w-full',
 };
 
 interface DialogContentProps
   extends ComponentPropsWithRef<typeof DialogPrimitive.Content> {
   /**
-   * `left` and `right` dock a full-height panel to that viewport edge and `top`
-   * a full-width panel to the top edge; the caller sets the cross-axis size.
+   * `left` docks a full-height panel to the left edge; the caller sets its
+   * width. It is for the phone-only menu drawer (`md:hidden`); everything else
+   * is a centered dialog, because the right side is the docked panel only.
+   * `check-modal-standard-usage` enforces it.
    */
   placement?: DialogPlacement;
   showCloseButton?: boolean;

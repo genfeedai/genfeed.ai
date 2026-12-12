@@ -12,6 +12,7 @@ vi.mock('./SupportCreatorButton', () => ({
   ),
 }));
 vi.mock('./CreatorAccounts', () => ({ default: () => null }));
+vi.mock('./ClaimProfileButton', () => ({ default: () => null }));
 
 const brand = {
   description: 'Living my best life',
