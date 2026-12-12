@@ -82,7 +82,7 @@ test.describe('Workflow editor pickers', () => {
       0,
     );
 
-    await dialog.getByRole('button', { name: /Flux 2 Pro/ }).click();
+    await dialog.getByRole('radio', { name: /Flux 2 Pro/ }).click();
 
     await expect(dialog).toBeHidden();
     await expect(

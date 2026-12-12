@@ -541,7 +541,7 @@ test('edits and approves a persisted draft through the actual route with loaded 
     .toEqual(['coffee-clip-1', 'coffee-clip-2']);
   await expect.poll(() => editorRead).toBe(true);
   await expect(page).toHaveURL(/\/editor\/coffee-editor$/);
-  const timelineClips = page.getByRole('button', {
+  const timelineClips = page.getByRole('group', {
     name: 'Timeline clip',
     exact: true,
   });
