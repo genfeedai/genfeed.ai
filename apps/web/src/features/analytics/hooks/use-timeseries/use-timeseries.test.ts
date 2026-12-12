@@ -107,6 +107,7 @@ describe('useTimeseries', () => {
     });
 
     expect(mockGetTimeSeries).toHaveBeenCalledWith({
+      organizationId: 'org-1',
       endDate: '2025-01-07',
       startDate: '2025-01-01',
     });

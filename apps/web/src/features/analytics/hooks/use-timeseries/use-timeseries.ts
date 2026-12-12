@@ -110,6 +110,9 @@ export function useTimeseries({
         const points = toPlatformPoints(
           await service.getTimeSeries({
             ...(scopedBrandId ? { brandId: scopedBrandId } : {}),
+            ...(scope !== PageScope.SUPERADMIN && organizationId
+              ? { organizationId }
+              : {}),
             endDate,
             startDate,
             platform,
