@@ -1742,7 +1742,7 @@ describe('AppProtectedLayout', () => {
     },
   );
 
-  it('shows customers only Overview, Posts, Accounts and Newsletter in Analytics (#5502)', () => {
+  it('shows customers only Overview, Posts and Newsletter in Analytics (#5502)', () => {
     mockPathname.value = '/analytics/overview';
     mockBrandState.settings.hasOrganizationBilling = true;
     mockBrandState.settings.isReleasePreviewEnabled = false;
@@ -1757,7 +1757,6 @@ describe('AppProtectedLayout', () => {
     expect(items.map((item) => item.label)).toEqual([
       'Overview',
       'Posts',
-      'Accounts',
       'Newsletter',
     ]);
   });

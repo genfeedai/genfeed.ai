@@ -2,7 +2,13 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PublishedPostPerformance from './PublishedPostPerformance';
 
+vi.mock('next-intl', async () => ({
+  useTranslations: (await import('@app-tests/next-intl.stub'))
+    .translateFromCatalog,
+}));
+
 const state = vi.hoisted(() => ({
+  search: 'startDate=2026-01-01&endDate=2026-01-07',
   query: {
     data: undefined as unknown,
     isPending: false,
@@ -24,8 +30,7 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => `/org/brand${path}` }),
 }));
 vi.mock('next/navigation', () => ({
-  useSearchParams: () =>
-    new URLSearchParams('startDate=2026-01-01&endDate=2026-01-07'),
+  useSearchParams: () => new URLSearchParams(state.search),
 }));
 vi.mock('./PostDetailAnalytics', () => ({
   default: ({ stats }: { stats: Array<{ label: string; value: string }> }) => (
@@ -40,6 +45,7 @@ vi.mock('./PostDetailAnalytics', () => ({
 }));
 
 beforeEach(() => {
+  state.search = 'startDate=2026-01-01&endDate=2026-01-07';
   state.query = {
     data: undefined,
     isPending: false,
@@ -103,5 +109,39 @@ describe('published destination performance', () => {
     screen.getByRole('button', { name: 'Retry' }).click();
     expect(state.query.refetch).toHaveBeenCalled();
     expect(screen.queryByText('Views: 0')).not.toBeInTheDocument();
+  });
+  it('binds query identity, both reads and the return URL to network and account', async () => {
+    state.search += '&platform=twitter&credentialId=caccount000000000000000001';
+    render(<PublishedPostPerformance postId="outside-top-50" />);
+    const service = {
+      getOverview: vi.fn().mockResolvedValue({}),
+      getTopContent: vi.fn().mockResolvedValue([]),
+    };
+    const options = state.options as {
+      queryKey: unknown[];
+      queryFn: (service: unknown) => Promise<unknown>;
+    };
+    await options.queryFn(service);
+    const selected = expect.objectContaining({
+      platform: 'twitter',
+      credentialId: 'caccount000000000000000001',
+      postId: 'outside-top-50',
+    });
+    expect(service.getOverview).toHaveBeenCalledWith(selected);
+    expect(service.getTopContent).toHaveBeenCalledWith(selected);
+    expect(options.queryKey).toEqual(
+      expect.arrayContaining(['twitter', 'caccount000000000000000001']),
+    );
+    expect(screen.getByText(/twitter · caccount/)).toBeVisible();
+    expect(screen.getByRole('link')).toHaveAttribute(
+      'href',
+      '/org/brand/analytics/posts?postId=outside-top-50&startDate=2026-01-01&endDate=2026-01-07&platform=twitter&credentialId=caccount000000000000000001',
+    );
+  });
+  it('disables invalid account selections rather than requesting all accounts', () => {
+    state.search += '&credentialId=invalid';
+    render(<PublishedPostPerformance postId="post" />);
+    expect((state.options as { enabled: boolean }).enabled).toBe(false);
+    expect(screen.getByRole('alert')).toHaveTextContent('selection is invalid');
   });
 });

@@ -1,5 +1,6 @@
 export interface AnalyticsPostGridItem {
   postId: string;
+  credentialId?: string;
   performanceQuery?: string;
   source?: string | null;
   metricsStatus?: 'pending' | 'unavailable' | 'collected';

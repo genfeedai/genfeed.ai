@@ -11,6 +11,12 @@ import { Skeleton } from '@ui/primitives/skeleton';
 import { Eye, Heart } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import {
+  analyticsDestinationKey,
+  buildAnalyticsPerformanceQuery,
+  isAnalyticsReportingSelectionValid,
+} from '@/features/analytics/reporting-selection';
 import type { TopPostData } from '@/hooks/data/analytics/use-top-posts/use-top-posts';
 import PostDetailAnalytics from './PostDetailAnalytics';
 
@@ -25,6 +31,7 @@ export default function PublishedPostPerformance({
 }: {
   postId: string;
 }) {
+  const translate = useTranslations('pages.posts.detail.reporting');
   const { organizationId, brandId } = useCollectionScope();
   const { href } = useOrgUrl();
   const params = useSearchParams();
@@ -32,7 +39,15 @@ export default function PublishedPostPerformance({
     params.get('startDate') ?? undefined,
     params.get('endDate') ?? undefined,
   );
+  const selection = {
+    startDate,
+    endDate,
+    platform: params.get('platform') || undefined,
+    credentialId: params.get('credentialId') || undefined,
+  };
+  const validSelection = isAnalyticsReportingSelectionValid(selection);
   const query = useAuthedQuery({
+    enabled: validSelection,
     isReady: Boolean(organizationId && brandId && postId),
     queryKey: [
       'analytics',
@@ -42,32 +57,47 @@ export default function PublishedPostPerformance({
       postId,
       startDate,
       endDate,
+      selection.platform,
+      selection.credentialId,
     ],
     service: (token: string) => AnalyticsService.getInstance(token),
     queryFn: async (service): Promise<PublishedPostMeasurements> => {
-      const selection = { organizationId, brandId, postId, startDate, endDate };
+      const querySelection = { organizationId, brandId, postId, ...selection };
       const [overview, destinations] = await Promise.all([
-        service.getOverview(selection),
-        service.getTopContent({ ...selection, limit: 100 }),
+        service.getOverview(querySelection),
+        service.getTopContent({ ...querySelection, limit: 100 }),
       ]);
       return { overview, destinations: destinations as TopPostData[] };
     },
   });
   const overview = query.data?.overview;
   const analyticsHref = href(
-    `/analytics/posts?postId=${encodeURIComponent(postId)}&startDate=${startDate}&endDate=${endDate}`,
+    `/analytics/posts?postId=${encodeURIComponent(postId)}&${buildAnalyticsPerformanceQuery(selection)}`,
   );
   return (
-    <section aria-label="Performance" className="space-y-3">
-      <h2 className="text-sm font-medium text-muted-foreground">Performance</h2>
+    <section aria-label={translate('title')} className="space-y-3">
+      <h2 className="text-sm font-medium text-muted-foreground">
+        {translate('title')}
+      </h2>
       <p className="text-xs text-muted-foreground">
-        Measured gains · {startDate} – {endDate} · UTC
+        {translate('period', { startDate, endDate })} ·{' '}
+        {translate('selection', {
+          network: selection.platform ?? translate('allNetworks'),
+          account: selection.credentialId ?? translate('allAccounts'),
+        })}
       </p>
-      {query.isPending ? <Skeleton height={80} width="100%" /> : null}
+      {validSelection && query.isPending ? (
+        <Skeleton height={80} width="100%" />
+      ) : null}
+      {!validSelection ? (
+        <p role="alert">{translate('invalidSelection')}</p>
+      ) : null}
       {query.isError ? (
         <div role="status">
-          Couldn’t load performance.{' '}
-          <Button onClick={() => void query.refetch()}>Retry</Button>
+          {translate('loadError')}{' '}
+          <Button onClick={() => void query.refetch()}>
+            {translate('retry')}
+          </Button>
         </div>
       ) : null}
       {overview ? (
@@ -75,42 +105,44 @@ export default function PublishedPostPerformance({
           <PostDetailAnalytics
             stats={[
               {
-                label: 'Views',
+                label: translate('views'),
                 value:
                   overview.viewDestinations > 0
                     ? overview.totalViews.toLocaleString()
-                    : 'Unavailable',
+                    : translate('unavailable'),
                 icon: Eye,
                 accent: 'text-primary',
               },
               {
-                label: 'Engagement',
+                label: translate('engagement'),
                 value:
                   overview.coveredDestinations > 0
                     ? overview.totalEngagement.toLocaleString()
-                    : 'Unavailable',
+                    : translate('unavailable'),
                 icon: Heart,
                 accent: 'text-primary',
               },
             ]}
           />
           <p className="text-xs text-muted-foreground" aria-live="polite">
-            {overview.viewDestinations} of {overview.eligibleDestinations}{' '}
-            destinations report view gains. Impressions:{' '}
-            {overview.totalImpressions == null
-              ? 'unavailable'
-              : overview.totalImpressions.toLocaleString()}
-            .
+            {translate('coverage', {
+              reporting: overview.viewDestinations,
+              eligible: overview.eligibleDestinations,
+              impressions:
+                overview.totalImpressions == null
+                  ? translate('unavailable')
+                  : overview.totalImpressions.toLocaleString(),
+            })}
           </p>
           <ul className="space-y-1 text-sm">
             {query.data?.destinations.map((destination) => (
-              <li key={`${destination.postId}:${destination.platform}`}>
+              <li key={analyticsDestinationKey(destination)}>
                 {destination.platform} ·{' '}
                 {destination.totalViews == null
-                  ? 'Views unavailable'
-                  : `${destination.totalViews.toLocaleString()} views`}
+                  ? translate('viewsUnavailable')
+                  : translate('viewCount', { count: destination.totalViews })}
                 {destination.measuredAt
-                  ? ` · Observed ${destination.measuredAt.slice(0, 10)}`
+                  ? ` · ${translate('observed', { date: destination.measuredAt.slice(0, 10) })}`
                   : ''}
               </li>
             ))}
@@ -118,7 +150,7 @@ export default function PublishedPostPerformance({
         </>
       ) : null}
       <Link className="text-sm underline" href={analyticsHref}>
-        View in Analytics
+        {translate('returnToPosts')}
       </Link>
     </section>
   );

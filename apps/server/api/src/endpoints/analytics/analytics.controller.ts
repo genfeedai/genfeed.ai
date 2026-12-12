@@ -69,7 +69,6 @@ export class AnalyticsController {
 
   constructor(
     private readonly loggerService: LoggerService,
-
     private readonly analyticsService: AnalyticsService,
     private readonly analyticsExportService: AnalyticsExportService,
     private readonly businessAnalyticsService: BusinessAnalyticsService,
@@ -89,7 +88,6 @@ export class AnalyticsController {
   async getBusinessAnalytics(@Req() req: ExpressRequest): Promise<unknown> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url);
-
     const data = await this.businessAnalyticsService.getBusinessAnalytics();
     return serializeSingle(req, BusinessAnalyticsSerializer, data);
   }
@@ -181,7 +179,6 @@ export class AnalyticsController {
   async getTrends(@Req() req: ExpressRequest) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url);
-
     try {
       const safeFetchTrends = (
         fetcher: () => Promise<unknown[]>,
@@ -247,17 +244,14 @@ export class AnalyticsController {
       organizationId,
     );
 
-    // Default dates if not provided (7 days, ending yesterday)
     let finalStartDate = query.startDate;
     let finalEndDate = query.endDate;
 
     if (!finalStartDate || !finalEndDate) {
-      // End date is yesterday (today's data is incomplete)
       const defaultEndDate = new Date();
       defaultEndDate.setDate(defaultEndDate.getDate() - 1);
       defaultEndDate.setHours(23, 59, 59, 999);
 
-      // Start date is 7 days before end date
       const defaultStartDate = new Date(defaultEndDate);
       defaultStartDate.setDate(defaultStartDate.getDate() - 7);
       defaultStartDate.setHours(0, 0, 0, 0);

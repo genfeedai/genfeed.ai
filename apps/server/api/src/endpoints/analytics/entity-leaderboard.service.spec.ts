@@ -702,8 +702,11 @@ describe('EntityLeaderboardService', () => {
               rankRows(...brandIds.slice(offset, offset + limit)),
             );
           }
-          const ids = bound[0] as string[];
-          if (sql.includes('AVG("engagementRate")')) {
+          const ids = bound.find(Array.isArray) as string[];
+          if (
+            sql.includes('AS total_views') &&
+            !sql.startsWith('SELECT entity_id, total_engagement FROM')
+          ) {
             return Promise.resolve(
               ids.map((id) => ({
                 avg_engagement_rate: 1,
@@ -1787,12 +1790,11 @@ describe('EntityLeaderboardService', () => {
       );
       expect(currentQuery?.sql).toContain('DISTINCT ON');
       expect(currentQuery?.sql).toContain('"isDeleted" = false');
-      expect(currentQuery?.sql).toContain('COALESCE("impressions", 0)');
+      expect(currentQuery?.sql).toContain('SUM(g."totalViews") AS total_views');
+      expect(currentQuery?.sql).toContain("'unavailable' THEN NULL");
 
-      const previousQuery = capturedQueries.find(
-        (q) =>
-          q.sql.includes('AS total_engagement') &&
-          !q.sql.includes('AS total_views'),
+      const previousQuery = capturedQueries.find((q) =>
+        q.sql.startsWith('SELECT entity_id, total_engagement FROM'),
       );
       expect(previousQuery?.sql).toContain('DISTINCT ON');
       expect(previousQuery?.sql).toContain('"isDeleted" = false');

@@ -21,7 +21,6 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import AnalyticsTopAccounts from '@/features/analytics/accounts/analytics-top-accounts';
 import AnalyticsReportingFilters from '@/features/analytics/components/AnalyticsReportingFilters';
 import OrganicSearchPanel from '@/features/analytics/organic-search/OrganicSearchPanel';
 import AnalyticsOverviewAlerts from './analytics-overview-alerts';
@@ -61,10 +60,12 @@ export default function AnalyticsOverview({
   basePath = '/analytics',
 }: AnalyticsOverviewProps) {
   const translate = useTranslations('pages.analytics.overview');
+  const reporting = useTranslations('pages.analytics.reporting');
   const router = useRouter();
   const { href } = useOrgUrl();
   const {
     analytics,
+    hasReportingSelection,
     agentBlocks,
     brandsLeaderboard,
     cachedLabel,
@@ -104,7 +105,10 @@ export default function AnalyticsOverview({
   const isEmptyOverview =
     scope !== PageScope.SUPERADMIN && dashboardState === 'empty';
 
-  const search = scope === PageScope.BRAND ? <OrganicSearchPanel /> : null;
+  const search =
+    scope === PageScope.BRAND && !hasReportingSelection ? (
+      <OrganicSearchPanel />
+    ) : null;
   if (isEmptyOverview && !isLoading) {
     return (
       <>
@@ -143,15 +147,16 @@ export default function AnalyticsOverview({
         {scope !== PageScope.SUPERADMIN ? <AnalyticsReportingFilters /> : null}
         {scope !== PageScope.SUPERADMIN && !isLoading ? (
           <p className="text-sm text-muted-foreground" aria-live="polite">
-            {analytics.viewDestinations ?? 0} of{' '}
-            {analytics.eligibleDestinations ?? 0} observed destinations report
-            view gains. {analytics.publishedDestinations ?? 0} new deliveries in
-            range. Impressions:{' '}
-            {analytics.totalImpressions == null
-              ? 'unavailable'
-              : analytics.totalImpressions.toLocaleString()}
-            . Performance includes older posts. Missing measurements are
-            excluded, observed zero is retained.
+            {reporting('coverage', {
+              reporting: analytics.viewDestinations ?? 0,
+              eligible: analytics.eligibleDestinations ?? 0,
+              deliveries: analytics.publishedDestinations ?? 0,
+              impressions:
+                analytics.totalImpressions == null
+                  ? reporting('unavailable')
+                  : analytics.totalImpressions.toLocaleString(),
+            })}{' '}
+            {reporting('context')}
           </p>
         ) : null}
         {heroContent && !isLoading ? (
@@ -186,11 +191,8 @@ export default function AnalyticsOverview({
           />
         )}
 
-        {scope !== PageScope.SUPERADMIN ? (
-          <>
-            <AnalyticsTopAccounts />
-            <AnalyticsOverviewPerformanceDataset />
-          </>
+        {scope !== PageScope.SUPERADMIN && !hasReportingSelection ? (
+          <AnalyticsOverviewPerformanceDataset />
         ) : null}
 
         {hasTimeseriesData || isTimeseriesLoading ? (
@@ -267,8 +269,8 @@ export default function AnalyticsOverview({
           performanceQuery={performanceQuery}
           basePath={basePath}
           brandsLeaderboard={brandsLeaderboard}
-          hasBrandLeaderboard={hasBrandLeaderboard}
-          hasOrgLeaderboard={hasOrgLeaderboard}
+          hasBrandLeaderboard={hasBrandLeaderboard && !hasReportingSelection}
+          hasOrgLeaderboard={hasOrgLeaderboard && !hasReportingSelection}
           hasTopPosts={hasTopPosts}
           isLeaderboardLoading={isLeaderboardLoading}
           isTopPostsLoading={isTopPostsLoading}

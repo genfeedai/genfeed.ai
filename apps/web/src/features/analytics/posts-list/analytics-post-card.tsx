@@ -74,6 +74,7 @@ function AnalyticsPostCard({
   onSelectPost,
 }: AnalyticsPostCardProps) {
   const translate = useTranslations('pages.analytics.postCard');
+  const reporting = useTranslations('pages.analytics.reporting');
   const translateTrack = useTranslations('pages.analytics.trackPost');
   const { href } = useOrgUrl();
   const translateSource = useTranslations('pages.analytics.sourceFilter');
@@ -177,12 +178,12 @@ function AnalyticsPostCard({
 
         {item.measurementBasis === 'period-gain' ? (
           <p className="text-xs text-muted-foreground">
-            Measured gains in selected dates (UTC).
+            {reporting('postPeriod')}
             {item.totalImpressions != null
-              ? ` Impressions: ${formatCompactNumber(item.totalImpressions)}.`
+              ? ` ${reporting('impressions', { count: formatCompactNumber(item.totalImpressions) })}`
               : ''}
             {item.measuredAt
-              ? ` Last observation: ${item.measuredAt.slice(0, 10)}.`
+              ? ` ${reporting('lastObservation', { date: item.measuredAt.slice(0, 10) })}`
               : ''}
           </p>
         ) : null}

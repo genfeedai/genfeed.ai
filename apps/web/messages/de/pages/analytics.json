@@ -632,5 +632,25 @@
   },
   "surface": {
     "visibleAnalyticsQuery": "Sichtbare Analyse-Abfrage"
+  },
+  "reporting": {
+    "network": "Netzwerk",
+    "account": "Konto",
+    "allNetworks": "Alle Netzwerke",
+    "allAccounts": "Alle Konten",
+    "accountUnavailable": "Ausgewähltes Konto nicht verfügbar",
+    "accountDetail": "Kontodetails und Bewertung",
+    "accountChoicesError": "Konten konnten nicht geladen werden. Die aktuellen Filter bleiben aktiv.",
+    "coverage": "{reporting} von {eligible} Zielen melden Aufrufzuwächse. {deliveries} neue Auslieferungen im Zeitraum. Impressionen: {impressions}.",
+    "context": "Gemessene Zuwächse für die ausgewählten Daten (UTC). Ältere Beiträge sind enthalten. Fehlende Messungen werden ausgeschlossen; beobachtete Nullwerte bleiben erhalten.",
+    "postsPublished": "Veröffentlichte Beiträge",
+    "measuredViews": "Gemessene Aufrufe",
+    "measuredEngagement": "Gemessene Interaktionen",
+    "engagementRatio": "Interaktionen / gemessene Aufrufe",
+    "unavailable": "Nicht verfügbar",
+    "postPeriod": "Gemessene Zuwächse für die ausgewählten Daten (UTC).",
+    "impressions": "Impressionen: {count}.",
+    "lastObservation": "Letzte Beobachtung: {date}.",
+    "filters": "Berichtsfilter"
   }
 }

@@ -15,6 +15,8 @@ import { createEntityAttributes } from '@genfeedai/helpers';
  */
 export const analyticsTopPostAttributes = createEntityAttributes([
   'postId',
+  'credentialId',
+  'contentPostId',
   'label',
   'description',
   'platform',

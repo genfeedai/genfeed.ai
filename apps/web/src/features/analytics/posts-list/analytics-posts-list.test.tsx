@@ -161,7 +161,7 @@ describe('AnalyticsPostsList', () => {
 
     expect(screen.queryAllByRole('combobox')).toHaveLength(0);
     expect(screen.getAllByTestId('filter-menu')).toHaveLength(1);
-    for (const name of ['Show posts', 'Rank by', 'Platform', 'Source']) {
+    for (const name of ['Show posts', 'Rank by', 'Source']) {
       expect(screen.getByRole('group', { name })).toBeInTheDocument();
     }
     expect(screen.queryByText('All Platforms')).not.toBeInTheDocument();

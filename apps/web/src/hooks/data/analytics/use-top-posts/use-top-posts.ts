@@ -9,6 +9,8 @@ import { createWorkspaceLocalStorageCache } from '@/lib/device-stores/device-sto
 
 export interface TopPostData {
   postId: string;
+  credentialId?: string;
+  contentPostId?: string;
   source?: string | null;
   metricsStatus?: 'pending' | 'unavailable' | 'collected';
   label?: string;
@@ -34,6 +36,7 @@ export interface TopPostData {
 }
 
 export interface UseTopPostsOptions {
+  postId?: string;
   limit?: number;
   metric?:
     | AnalyticsMetric.VIEWS
@@ -69,6 +72,7 @@ interface TopPostsRead {
 export function useTopPosts(options: UseTopPostsOptions = {}) {
   const {
     limit = 10,
+    postId,
     metric = AnalyticsMetric.VIEWS,
     brandId,
     platform: providedPlatform,
@@ -92,6 +96,7 @@ export function useTopPosts(options: UseTopPostsOptions = {}) {
     platform ?? 'all',
     source ?? 'all',
     credentialId ?? 'all',
+    postId ?? 'all',
     startDateKey ?? 'none',
     endDateKey ?? 'none',
   );
@@ -106,8 +111,9 @@ export function useTopPosts(options: UseTopPostsOptions = {}) {
             limit,
             metric,
             startDate: startDateKey ?? undefined,
-            ...(brandId && { brand: brandId }),
+            ...(brandId && { brandId }),
             ...(platform && { platform }),
+            ...(postId && { postId }),
             ...(credentialId && { credentialId }),
             ...(source && { source }),
           })) as TopPostData[]) || NO_POSTS;
@@ -141,6 +147,7 @@ export function useTopPosts(options: UseTopPostsOptions = {}) {
       platform ?? null,
       source ?? null,
       credentialId ?? null,
+      postId ?? null,
     ],
     refreshKey: refreshTrigger,
     service: (token: string) => AnalyticsService.getInstance(token),

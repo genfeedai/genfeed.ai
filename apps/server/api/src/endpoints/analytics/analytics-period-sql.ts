@@ -13,18 +13,26 @@ export function analyticsSelectionSql(
   return Prisma.sql`
     ${selection.credentialId ? Prisma.sql`AND ${Prisma.raw(`${alias}."credentialId"`)} = ${selection.credentialId}` : Prisma.empty}
     ${selection.platform ? Prisma.sql`AND ${Prisma.raw(`${alias}.platform`)} = ${selection.platform}` : Prisma.empty}
-    ${selection.postId ? Prisma.sql`AND (${Prisma.raw(`${alias}.id`)} = ${selection.postId} OR ${Prisma.raw(`${alias}."originalPostId"`)} = ${selection.postId})` : Prisma.empty}
+    ${
+      selection.postId
+        ? Prisma.sql`AND COALESCE(${Prisma.raw(`${alias}."originalPostId"`)}, ${Prisma.raw(`${alias}.id`)}) = (
+      SELECT COALESCE(selected."originalPostId", selected.id) FROM posts selected
+      WHERE selected.id = ${selection.postId} AND selected."isDeleted" = false
+        AND selected."organizationId" = ${Prisma.raw(`${alias}."organizationId"`)}
+        AND selected."brandId" = ${Prisma.raw(`${alias}."brandId"`)})`
+        : Prisma.empty
+    }
   `;
 }
 
-export function gainExpression(column: string, previous: string): Prisma.Sql {
+function gainExpression(column: string, previous: string): Prisma.Sql {
   return Prisma.raw(
     `CASE WHEN "${column}" IS NULL THEN NULL WHEN ${previous} IS NULL THEN CASE WHEN "publishedAt" >= period_start THEN "${column}" ELSE NULL END WHEN "${column}" < ${previous} THEN 0 ELSE "${column}" - ${previous} END`,
   );
 }
 
 /** Legacy positive counts are evidence; a legacy zero alone is not. */
-export const OBSERVED_VIEWS_SQL = `CASE
+const OBSERVED_VIEWS_SQL = `CASE
   WHEN "metricAvailability"->>'views' = 'unavailable' THEN NULL
   WHEN "metricAvailability"->>'views' = 'observed' THEN "totalViews"
   WHEN "videoViews" IS NOT NULL THEN "videoViews"
@@ -46,7 +54,7 @@ const SNAPSHOT_COLUMNS = Prisma.raw(
  * predecessors do not manufacture a baseline for older posts. Across a gap,
  * a gain belongs to the next measured snapshot; the missing day stays null.
  */
-export function periodHistoryCte(options: {
+function periodHistoryCte(options: {
   brandFilter: Prisma.Sql;
   endDate: Date;
   orgFilter: Prisma.Sql;

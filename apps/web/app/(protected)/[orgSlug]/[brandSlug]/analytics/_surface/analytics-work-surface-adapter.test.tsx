@@ -260,27 +260,35 @@ describe('AnalyticsWorkSurfaceAdapter', () => {
     expect(exportModalValue.openExport).toHaveBeenCalledTimes(1);
   });
 
-  it('hides the scoped export while the Extension source filter narrows the page', () => {
-    navigation.pathname = '/acme/moonrise/analytics/posts';
-    const filters: Record<string, string> = analyticsContextValue.filters;
-    filters.source = 'extension';
+  it.each([
+    ['source', 'extension'],
+    ['credentialId', 'caccount000000000000000001'],
+  ])(
+    'hides the scoped export while the %s filter narrows the page',
+    (field, value) => {
+      navigation.pathname = '/acme/moonrise/analytics/posts';
+      const filters: Record<string, string> = analyticsContextValue.filters;
+      filters[field] = value;
 
-    try {
-      render(
-        <AnalyticsWorkspaceSurfaceAdapterProvider>
-          <AnalyticsWorkSurfaceAdapter>
-            <AnalyticsScopedExportMenu />
-          </AnalyticsWorkSurfaceAdapter>
-        </AnalyticsWorkspaceSurfaceAdapterProvider>,
-      );
+      try {
+        render(
+          <AnalyticsWorkspaceSurfaceAdapterProvider>
+            <AnalyticsWorkSurfaceAdapter>
+              <AnalyticsScopedExportMenu />
+            </AnalyticsWorkSurfaceAdapter>
+          </AnalyticsWorkspaceSurfaceAdapterProvider>,
+        );
 
-      // The export endpoint has no source scope; offering it would export
-      // posts the page is not showing.
-      expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
-    } finally {
-      delete filters.source;
-    }
-  });
+        // The export endpoint has no source scope; offering it would export
+        // posts the page is not showing.
+        expect(
+          screen.queryByRole('button', { name: 'More actions' }),
+        ).toBeNull();
+      } finally {
+        delete filters[field];
+      }
+    },
+  );
 
   it('hides the scoped export where the visible data has none', () => {
     navigation.pathname = '/acme/~/analytics/brands';

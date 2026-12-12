@@ -208,6 +208,12 @@ export class AnalyticsResponseProjection {
         label: row.label as string,
         platform: toDomainPlatform(row.platform),
         postId: row.post_id as string,
+        credentialId:
+          typeof row.credential_id === 'string' ? row.credential_id : undefined,
+        contentPostId:
+          typeof row.content_post_id === 'string'
+            ? row.content_post_id
+            : (row.post_id as string),
         source: typeof row.source === 'string' ? row.source : null,
         metricsStatus:
           row.metrics_status === 'pending' ||
@@ -223,7 +229,7 @@ export class AnalyticsResponseProjection {
         totalViews: row.total_views == null ? null : Number(row.total_views),
         totalImpressions:
           row.total_impressions == null ? null : Number(row.total_impressions),
-        measuredAt: row.date,
+        measuredAt: row.observed_at ?? null,
         measurementBasis: 'period-gain',
 
         // Observed audience; null when the post never recorded one.

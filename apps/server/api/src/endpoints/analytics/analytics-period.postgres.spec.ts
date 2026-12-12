@@ -261,4 +261,130 @@ describe.skipIf(!connectionString)('period measurements on PostgreSQL', () => {
     );
     expect(unknownAccount).toEqual([]);
   });
+  it('resolves a focused variant to all scoped destinations before ranking and excludes foreign selections', async () => {
+    await post('original', '2026-01-02');
+    await post('variant', '2026-01-02', 'org', 'second-account');
+    await client.query(
+      `UPDATE posts SET "originalPostId" = 'original' WHERE id = 'variant'`,
+    );
+    await post('stale', '2025-12-01', 'org', 'third-account');
+    await client.query(
+      `UPDATE posts SET "originalPostId" = 'original' WHERE id = 'stale'`,
+    );
+    await snapshot('original', 2, 20, 200);
+    await snapshot('variant', 2, 30, 300);
+    await post('foreign', '2026-01-02', 'other');
+    await snapshot('foreign', 2, 900, null, 'other');
+    await client.query(`INSERT INTO posts (id,"publishedAt","organizationId","brandId","credentialId",platform)
+      SELECT 'rank-' || n, '2026-01-02'::timestamp, 'org', 'brand', 'account', 'twitter' FROM generate_series(1,60) n;
+      INSERT INTO post_analytics ("postId", platform, date, "organizationId", "brandId", "totalViews", "metricAvailability")
+      SELECT 'rank-' || n, 'TWITTER', '2026-01-02'::timestamp, 'org', 'brand', 1000+n, '{"views":"observed"}'::jsonb FROM generate_series(1,60) n;`);
+    const prisma = {
+      $queryRaw: async (
+        first: Prisma.Sql | TemplateStringsArray,
+        ...values: unknown[]
+      ) =>
+        run(
+          Array.isArray(first)
+            ? Prisma.sql(first as TemplateStringsArray, ...values)
+            : (first as Prisma.Sql),
+        ),
+      organization: { count: async () => 1 },
+      brand: { count: async () => 1 },
+    };
+    const logger = {
+      log: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
+      warn: vi.fn(),
+    };
+    const service = new AnalyticsService(
+      prisma as never,
+      {} as never,
+      logger as never,
+    );
+    const top = await service.getTopContent(
+      '2026-01-02',
+      '2026-01-04',
+      50,
+      AnalyticsMetric.VIEWS,
+      'brand',
+      CredentialPlatform.TWITTER,
+      'org',
+    );
+    expect(top).toHaveLength(50);
+    expect(top).not.toContainEqual(
+      expect.objectContaining({ postId: 'variant' }),
+    );
+    const selection = { postId: 'variant', platform: 'twitter' };
+    const focused = await service.getTopContent(
+      '2026-01-02',
+      '2026-01-04',
+      50,
+      AnalyticsMetric.VIEWS,
+      'brand',
+      CredentialPlatform.TWITTER,
+      'org',
+      undefined,
+      selection,
+    );
+    expect(focused).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          postId: 'original',
+          contentPostId: 'original',
+          credentialId: 'account',
+          totalViews: 20,
+        }),
+        expect.objectContaining({
+          postId: 'variant',
+          contentPostId: 'original',
+          credentialId: 'second-account',
+          totalViews: 30,
+        }),
+      ]),
+    );
+    expect(focused).toHaveLength(3);
+    expect(focused).toContainEqual(
+      expect.objectContaining({
+        postId: 'stale',
+        totalViews: null,
+        metricsStatus: 'pending',
+        measuredAt: null,
+      }),
+    );
+    expect(
+      await service.getOverview(
+        '2026-01-02',
+        '2026-01-04',
+        'brand',
+        'org',
+        selection,
+      ),
+    ).toMatchObject({ totalViews: 50, eligibleDestinations: 3, totalPosts: 1 });
+    expect(
+      await service.getOverview('2026-01-02', '2026-01-04', 'brand', 'org', {
+        ...selection,
+        credentialId: 'account',
+      }),
+    ).toMatchObject({ totalViews: 20, eligibleDestinations: 1 });
+    expect(
+      await service.getTopContent(
+        '2026-01-02',
+        '2026-01-04',
+        50,
+        AnalyticsMetric.VIEWS,
+        'brand',
+        CredentialPlatform.TWITTER,
+        'org',
+        undefined,
+        { postId: 'foreign' },
+      ),
+    ).toEqual([]);
+    expect(
+      await service.getOverview('2026-01-02', '2026-01-04', 'brand', 'org', {
+        postId: 'foreign',
+      }),
+    ).toMatchObject({ totalViews: 0, eligibleDestinations: 0 });
+  });
 });

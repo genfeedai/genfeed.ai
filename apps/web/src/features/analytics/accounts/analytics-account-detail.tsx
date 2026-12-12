@@ -34,25 +34,32 @@ import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import AnalyticsAccountXGrowth from '@/features/analytics/accounts/analytics-account-x-growth';
 import { useAccountAnalyticsDetail } from '@/features/analytics/accounts/use-account-analytics-detail';
+import { buildAnalyticsPerformanceQuery } from '@/features/analytics/reporting-selection';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
 
 export default function AnalyticsAccountDetail() {
   const translateText = useTranslations('pages.analytics.accounts');
+  const reporting = useTranslations('pages.analytics.reporting');
 
   const translate = useTranslations('pages.analytics.accounts');
   const router = useRouter();
   const { activeHref, href } = useOrgUrl();
   const params = useRouteParams<{ id: string }>();
   const credentialId = params.id ?? '';
-  const { triggerRefresh, dateRange } = useAnalyticsContext();
+  const { triggerRefresh, dateRange, filters } = useAnalyticsContext();
   const { startDate, endDate } = getDateRangeWithDefaults(
     dateRange.startDate ?? undefined,
     dateRange.endDate ?? undefined,
   );
-  const performanceQuery = `startDate=${startDate}&endDate=${endDate}`;
   const [selectedPostId, setSelectedPostId] = useSelectedIdParam();
   const detailQuery = useAccountAnalyticsDetail(credentialId);
   const detail: IAccountAnalyticsDetail | null = detailQuery.data ?? null;
+  const performanceQuery = buildAnalyticsPerformanceQuery({
+    startDate,
+    endDate,
+    credentialId,
+    platform: detail?.identity.platform ?? filters?.platform,
+  });
   const error = detailQuery.isError && !detail ? translate('loadError') : null;
   const isLoading = !detail && !error;
 
@@ -83,7 +90,7 @@ export default function AnalyticsAccountDetail() {
         ),
         render: (row) =>
           row.viewsAvailability === 'unavailable'
-            ? 'Unavailable'
+            ? reporting('unavailable')
             : formatCompactNumberIntl(row.views),
       },
       {
@@ -96,7 +103,7 @@ export default function AnalyticsAccountDetail() {
         render: (row) => formatCompactNumberIntl(row.likes),
       },
     ],
-    [href, translateText, performanceQuery],
+    [href, translateText, performanceQuery, reporting],
   );
 
   if (error) {
@@ -154,8 +161,7 @@ export default function AnalyticsAccountDetail() {
         />
       ) : null}
       <p className="mb-4 text-sm text-muted-foreground">
-        Measured gains in selected dates (UTC). Rankings include older posts.
-        Missing measurements are excluded; observed zero is retained.
+        {reporting('context')}
       </p>
       <div className="grid gap-4 md:grid-cols-3">
         {(detail?.metrics ?? []).map((metric) => (
@@ -168,7 +174,7 @@ export default function AnalyticsAccountDetail() {
             <p className="text-2xl">
               {metric.availability === 'observed' && metric.change !== null
                 ? formatCompactNumberIntl(metric.change)
-                : 'Unavailable'}
+                : reporting('unavailable')}
             </p>
           </Card>
         ))}
@@ -203,7 +209,7 @@ export default function AnalyticsAccountDetail() {
                   <span>
                     {views?.availability === 'observed' && views.change !== null
                       ? formatCompactNumberIntl(views.change)
-                      : 'Unavailable'}
+                      : reporting('unavailable')}
                   </span>
                 </li>
               );

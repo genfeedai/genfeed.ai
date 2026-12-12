@@ -70,23 +70,23 @@ describe('shared menu destinations preserve the route scope', () => {
   );
 
   it('updates shared links when switching brands or clearing the brand', () => {
-    const accounts = brandItems.find((item) => item.label === 'Accounts');
-    expect(accounts).toBeDefined();
-    if (!accounts) throw new Error('Accounts menu item missing');
+    const posts = brandItems.find((item) => item.label === 'Overview');
+    expect(posts).toBeDefined();
+    if (!posts) throw new Error('Overview menu item missing');
 
     const { result, rerender } = renderHook(() => useScopedMenu(brandItems));
-    expect(result.current.prefixHref(accounts)).toBe(
-      '/genfeed/genfeedai/analytics/accounts',
+    expect(result.current.prefixHref(posts)).toBe(
+      '/genfeed/genfeedai/analytics/overview',
     );
 
-    route.pathname = '/genfeed/another-brand/analytics/accounts';
+    route.pathname = '/genfeed/another-brand/analytics/overview';
     rerender();
-    expect(result.current.prefixHref(accounts)).toBe(route.pathname);
-    expect(result.current.isActiveItem(accounts)).toBe(true);
+    expect(result.current.prefixHref(posts)).toBe(route.pathname);
+    expect(result.current.isActiveItem(posts)).toBe(true);
 
-    route.pathname = '/genfeed/~/analytics/accounts';
+    route.pathname = '/genfeed/~/analytics/overview';
     rerender();
-    expect(result.current.prefixHref(accounts)).toBe(route.pathname);
-    expect(result.current.isActiveItem(accounts)).toBe(true);
+    expect(result.current.prefixHref(posts)).toBe(route.pathname);
+    expect(result.current.isActiveItem(posts)).toBe(true);
   });
 });

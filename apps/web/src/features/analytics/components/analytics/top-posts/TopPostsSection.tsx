@@ -12,9 +12,11 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import LeaderboardCard from '@/features/analytics/components/leaderboard/LeaderboardCard';
+import { analyticsDestinationKey } from '@/features/analytics/reporting-selection';
 
 interface TopPost {
   postId: string;
+  credentialId?: string;
   label?: string;
   description?: string;
   platform: string;
@@ -42,7 +44,7 @@ export default function TopPostsSection({
   posts,
   performanceQuery,
   isLoading = false,
-  basePath = '/publishing',
+  basePath = '/publishing/posts',
   className,
   viewAllHref,
 }: TopPostsSectionProps) {
@@ -175,7 +177,7 @@ export default function TopPostsSection({
           <div className="grid grid-cols-3 gap-2">
             {remainingPosts.map((post, index) => (
               <Link
-                key={post.postId}
+                key={analyticsDestinationKey(post)}
                 href={`${basePath}/${post.postId}${performanceQuery ? `?${performanceQuery}` : ''}`}
                 className="relative group"
               >

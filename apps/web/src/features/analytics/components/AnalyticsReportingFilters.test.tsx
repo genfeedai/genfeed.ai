@@ -2,9 +2,18 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import AnalyticsReportingFilters from './AnalyticsReportingFilters';
 
+vi.mock('next-intl', async () => ({
+  useTranslations: (await import('@app-tests/next-intl.stub'))
+    .translateFromCatalog,
+}));
+
 const state = vi.hoisted(() => ({
+  accounts: [] as Array<{
+    identity: { credentialId: string; label: string; platform: string };
+  }>,
   setFilter: vi.fn(),
   options: undefined as unknown,
+  facets: [] as Array<{ key: string; onChange: (value: string) => void }>,
   filters: { credentialId: 'unavailable-account', platform: 'instagram' } as {
     credentialId?: string;
     platform?: string;
@@ -23,7 +32,7 @@ vi.mock('@contexts/analytics/analytics-context', () => ({
 vi.mock('@hooks/auth/use-authed-query/use-authed-query', () => ({
   useAuthedQuery: (options: unknown) => {
     state.options = options;
-    return { data: { accounts: [] }, isError: false };
+    return { data: { accounts: state.accounts }, isError: false };
   },
 }));
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -33,14 +42,24 @@ vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
   useCollectionScope: () => ({ organizationId: 'org', brandId: 'brand' }),
 }));
 vi.mock('@ui/navigation/filter-menu/FilterMenu', () => ({
-  default: ({ onClear }: { onClear: () => void }) => (
-    <button type="button" onClick={onClear}>
-      Clear reporting filters
-    </button>
-  ),
+  default: ({
+    onClear,
+    facets,
+  }: {
+    onClear: () => void;
+    facets: typeof state.facets;
+  }) => {
+    state.facets = facets;
+    return (
+      <button type="button" onClick={onClear}>
+        Clear reporting filters
+      </button>
+    );
+  },
 }));
 beforeEach(() => {
   state.setFilter.mockClear();
+  state.accounts = [];
 });
 it('retains the invalid account as an explicit narrow selection and labels date and network', async () => {
   render(<AnalyticsReportingFilters />);
@@ -62,10 +81,8 @@ it('retains the invalid account as an explicit narrow selection and labels date 
     }),
   );
   expect(state.setFilter).not.toHaveBeenCalled();
-  expect(screen.getByRole('link', { name: 'Posts' })).toHaveAttribute(
-    'href',
-    '/org/brand/analytics/posts?startDate=2026-01-01&endDate=2026-01-07&platform=instagram&credentialId=unavailable-account',
-  );
+  expect(screen.queryByRole('link', { name: 'Posts' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Overview' })).toBeNull();
 });
 it('clears only network and account so dates and other filters survive', () => {
   render(<AnalyticsReportingFilters />);
@@ -73,5 +90,46 @@ it('clears only network and account so dates and other filters survive', () => {
   expect(state.setFilter.mock.calls).toEqual([
     ['platform', undefined],
     ['credentialId', undefined],
+  ]);
+});
+
+it('opens the selected account detail with dates and network while preserving evaluation access', () => {
+  state.accounts = [
+    {
+      identity: {
+        credentialId: 'unavailable-account',
+        label: 'Account one',
+        platform: 'instagram',
+      },
+    },
+  ];
+  render(<AnalyticsReportingFilters />);
+  expect(
+    screen.getByRole('link', { name: 'Account details and evaluation' }),
+  ).toHaveAttribute(
+    'href',
+    '/org/brand/analytics/accounts/unavailable-account?startDate=2026-01-01&endDate=2026-01-07&platform=instagram&credentialId=unavailable-account',
+  );
+});
+
+it('clears an incompatible account when switching networks', () => {
+  render(<AnalyticsReportingFilters />);
+  state.facets.find((facet) => facet.key === 'platform')?.onChange('twitter');
+  expect(state.setFilter.mock.calls).toEqual([
+    ['platform', 'twitter'],
+    ['credentialId', undefined],
+  ]);
+});
+it('aligns the network when selecting an account from another network', () => {
+  state.accounts = [
+    {
+      identity: { credentialId: 'other', label: 'Other', platform: 'twitter' },
+    },
+  ];
+  render(<AnalyticsReportingFilters />);
+  state.facets.find((facet) => facet.key === 'credentialId')?.onChange('other');
+  expect(state.setFilter.mock.calls).toEqual([
+    ['credentialId', 'other'],
+    ['platform', 'twitter'],
   ]);
 });

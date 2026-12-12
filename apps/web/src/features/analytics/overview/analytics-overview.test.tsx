@@ -116,6 +116,7 @@ vi.mock('@genfeedai/contracts', async (importOriginal) => {
 });
 
 const mockAnalyticsContext = {
+  filters: {} as { platform?: string; credentialId?: string },
   dateRange: {
     endDate: new Date('2026-03-09'),
     startDate: new Date('2026-03-03'),
@@ -319,9 +320,20 @@ vi.mock('@ui/display/table/Table', () => ({
 }));
 
 vi.mock('@ui/kpi/kpi-section/KPISection', () => ({
-  default: ({ title, isLoading }: { title: string; isLoading: boolean }) => (
+  default: ({
+    title,
+    isLoading,
+    items,
+  }: {
+    title: string;
+    isLoading: boolean;
+    items: Array<{ label: string }>;
+  }) => (
     <div data-testid="kpi-section" data-loading={isLoading}>
       {title}
+      {items.map((item) => (
+        <span key={item.label}>{item.label}</span>
+      ))}
     </div>
   ),
 }));
@@ -359,6 +371,7 @@ describe('AnalyticsOverview', () => {
       unobserve() {}
     } as unknown as typeof IntersectionObserver;
 
+    mockAnalyticsContext.filters = {};
     mockAnalyticsStore.blocks = [];
     mockAnalyticsStore.isAgentModified = false;
     mockAnalyticsReturn.isLoading = false;
@@ -442,7 +455,7 @@ describe('AnalyticsOverview', () => {
 
     expect(markup).not.toContain('analytics-overview-loading');
     expect(markup).toContain('data-testid="kpi-section" data-loading="true"');
-    expect(markup).toContain('top-accounts-section');
+    expect(markup).not.toContain('top-accounts-section');
     expect(markup).toContain('performance-dataset-section');
     expect(markup).not.toContain('First run');
     expect(markup).not.toContain('Connect accounts to see analytics');
@@ -624,5 +637,22 @@ describe('AnalyticsOverview', () => {
     expect(markup).not.toContain('First run');
     expect(markup).toContain('platform-time-series-chart');
     expect(markup).toContain('top-posts-section');
+  });
+  it('keeps defined performance KPIs and hides broad side sections under a selection', () => {
+    mockAnalyticsContext.filters = {
+      platform: 'twitter',
+      credentialId: 'caccount000000000000000001',
+    };
+    mockAnalyticsReturn.analytics = {
+      ...mockAnalyticsReturn.analytics,
+      totalPosts: 1,
+      totalViews: 20,
+      totalCredentialsConnected: 3,
+    };
+    const markup = renderOverview();
+    expect(markup).toContain('Posts published');
+    expect(markup).toContain('Measured views');
+    expect(markup).not.toContain('top-accounts-section');
+    expect(markup).not.toContain('Top brands');
   });
 });

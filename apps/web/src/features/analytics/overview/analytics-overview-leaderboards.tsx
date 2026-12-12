@@ -115,7 +115,7 @@ export default function AnalyticsOverviewLeaderboards({
           performanceQuery={performanceQuery}
           posts={topPosts}
           isLoading={isTopPostsLoading}
-          basePath={publishingHref(APP_ROUTES.PUBLISHING.ROOT)}
+          basePath={publishingHref(APP_ROUTES.PUBLISHING.POSTS)}
           viewAllHref={publishingHref(
             createPublishingPostsFilterRoute({ publicationState: 'posted' }),
           )}

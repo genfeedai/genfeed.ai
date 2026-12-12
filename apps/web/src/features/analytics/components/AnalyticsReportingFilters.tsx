@@ -8,9 +8,12 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { AnalyticsService } from '@services/analytics/analytics.service';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { buildAnalyticsPerformanceQuery } from '@/features/analytics/reporting-selection';
 
 /** The same URL-backed selection feeds totals, charts and destination rankings. */
 export default function AnalyticsReportingFilters() {
+  const translate = useTranslations('pages.analytics.reporting');
   const { dateRange, filters, setFilter } = useAnalyticsContext();
   const { organizationId, brandId } = useCollectionScope();
   const { href } = useOrgUrl();
@@ -36,35 +39,26 @@ export default function AnalyticsReportingFilters() {
         startDate,
         endDate,
         limit: 100,
+        status: 'all',
       }),
   });
-  const selectionQuery = new URLSearchParams({
+  const selectionQuery = buildAnalyticsPerformanceQuery({
     startDate,
     endDate,
-    ...(filters.platform ? { platform: filters.platform } : {}),
-    ...(filters.credentialId ? { credentialId: filters.credentialId } : {}),
-  }).toString();
+    platform: filters.platform,
+    credentialId: filters.credentialId,
+  });
   const identities =
     accounts.data?.accounts.map((account) => account.identity) ?? [];
   const selectedAccount = identities.find(
     (account) => account.credentialId === filters.credentialId,
   );
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <Link
-        className="text-sm underline"
-        href={href(`/analytics/overview?${selectionQuery}`)}
-      >
-        Overview
-      </Link>
-      {brandId ? (
-        <Link
-          className="text-sm underline"
-          href={href(`/analytics/posts?${selectionQuery}`)}
-        >
-          Posts
-        </Link>
-      ) : null}
+    <div
+      role="group"
+      aria-label={translate('filters')}
+      className="flex flex-wrap items-center gap-3"
+    >
       <FilterMenu
         onClear={() => {
           setFilter('platform', undefined);
@@ -73,12 +67,20 @@ export default function AnalyticsReportingFilters() {
         facets={[
           {
             key: 'platform',
-            label: 'Network',
+            label: translate('network'),
             selection: 'single',
             defaultValue: 'all',
             value: filters.platform ?? 'all',
-            onChange: (value) =>
-              setFilter('platform', value === 'all' ? undefined : value),
+            onChange: (value) => {
+              setFilter('platform', value === 'all' ? undefined : value);
+              if (
+                value !== 'all' &&
+                filters.credentialId &&
+                selectedAccount?.platform !== value
+              ) {
+                setFilter('credentialId', undefined);
+              }
+            },
             options: [
               'all',
               'instagram',
@@ -90,24 +92,36 @@ export default function AnalyticsReportingFilters() {
               'pinterest',
               'reddit',
               'medium',
+              ...(filters.platform ? [filters.platform] : []),
               ...identities.map((account) => account.platform),
             ]
               .filter((value, index, values) => values.indexOf(value) === index)
               .map((value) => ({
                 value,
-                label: value === 'all' ? 'All networks' : value,
+                label: value === 'all' ? translate('allNetworks') : value,
               })),
           },
           {
             key: 'credentialId',
-            label: 'Account',
+            label: translate('account'),
             selection: 'single',
             defaultValue: 'all',
             value: filters.credentialId ?? 'all',
-            onChange: (value) =>
-              setFilter('credentialId', value === 'all' ? undefined : value),
+            onChange: (value) => {
+              setFilter('credentialId', value === 'all' ? undefined : value);
+              const account = identities.find(
+                (identity) => identity.credentialId === value,
+              );
+              if (
+                account &&
+                filters.platform &&
+                account.platform !== filters.platform
+              ) {
+                setFilter('platform', account.platform);
+              }
+            },
             options: [
-              { value: 'all', label: 'All accounts' },
+              { value: 'all', label: translate('allAccounts') },
               ...identities.map((account) => ({
                 value: account.credentialId,
                 label: `${account.label || account.externalHandle || account.credentialId} · ${account.platform}`,
@@ -116,7 +130,7 @@ export default function AnalyticsReportingFilters() {
                 ? [
                     {
                       value: filters.credentialId,
-                      label: 'Selected account unavailable',
+                      label: translate('accountUnavailable'),
                     },
                   ]
                 : []),
@@ -125,16 +139,27 @@ export default function AnalyticsReportingFilters() {
         ]}
       />
       <p className="text-xs text-muted-foreground" aria-live="polite">
-        {startDate} – {endDate} · UTC · {filters.platform ?? 'All networks'} ·{' '}
+        {startDate} – {endDate} · UTC ·{' '}
+        {filters.platform ?? translate('allNetworks')} ·{' '}
         {filters.credentialId
           ? selectedAccount?.label ||
             selectedAccount?.externalHandle ||
-            'Selected account unavailable'
-          : 'All accounts'}
+            translate('accountUnavailable')
+          : translate('allAccounts')}
       </p>
+      {selectedAccount ? (
+        <Link
+          className="text-sm underline"
+          href={href(
+            `/analytics/accounts/${encodeURIComponent(selectedAccount.credentialId)}?${selectionQuery}`,
+          )}
+        >
+          {translate('accountDetail')}
+        </Link>
+      ) : null}
       {accounts.isError ? (
         <p role="status" className="text-xs text-muted-foreground">
-          Couldn’t load account choices. Current filters still apply.
+          {translate('accountChoicesError')}
         </p>
       ) : null}
     </div>

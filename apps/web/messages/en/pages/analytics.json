@@ -632,5 +632,25 @@
   },
   "surface": {
     "visibleAnalyticsQuery": "Visible analytics query"
+  },
+  "reporting": {
+    "network": "Network",
+    "account": "Account",
+    "allNetworks": "All networks",
+    "allAccounts": "All accounts",
+    "accountUnavailable": "Selected account unavailable",
+    "accountDetail": "Account details and evaluation",
+    "accountChoicesError": "Couldn’t load account choices. Current filters still apply.",
+    "coverage": "{reporting} of {eligible} destinations report view gains. {deliveries} new deliveries in range. Impressions: {impressions}.",
+    "context": "Measured gains in selected dates (UTC). Performance includes older posts. Missing measurements are excluded; observed zero is retained.",
+    "postsPublished": "Posts published",
+    "measuredViews": "Measured views",
+    "measuredEngagement": "Measured engagement",
+    "engagementRatio": "Engagement / measured views",
+    "unavailable": "Unavailable",
+    "postPeriod": "Measured gains in selected dates (UTC).",
+    "impressions": "Impressions: {count}.",
+    "lastObservation": "Last observation: {date}.",
+    "filters": "Reporting filters"
   }
 }

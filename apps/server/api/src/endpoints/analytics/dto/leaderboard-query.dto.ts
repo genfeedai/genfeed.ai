@@ -1,6 +1,7 @@
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import {
   AnalyticsMetric,
+  CredentialPlatform,
   OrganizationCategory,
   OrganizationLifecycleStatus,
   OrganizationSourceFilter,
@@ -54,7 +55,7 @@ export class AnalyticsDateRangeDto {
   postId?: string;
 
   @IsOptional()
-  @IsString()
+  @IsEnum(CredentialPlatform)
   declare platform?: string;
 
   @ApiProperty({
@@ -299,7 +300,7 @@ export class AnalyticsFilterQueryDto extends AnalyticsDateRangeDto {
     required: false,
   })
   @IsOptional()
-  @IsString()
+  @IsEnum(CredentialPlatform)
   declare platform?: string;
 }
 
@@ -380,7 +381,7 @@ export class TopContentQueryDto extends AnalyticsDateRangeDto {
     required: false,
   })
   @IsOptional()
-  @IsString()
+  @IsEnum(CredentialPlatform)
   declare platform?: string;
 }
 

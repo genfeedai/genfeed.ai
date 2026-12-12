@@ -157,6 +157,24 @@
       "label": "Commentaires",
       "reply": "Réponse",
       "firstComment": "Premier commentaire"
+    },
+    "reporting": {
+      "title": "Performances",
+      "period": "Gains mesurés · {startDate} – {endDate} · UTC",
+      "selection": "{network} · {account}",
+      "allNetworks": "Tous les réseaux",
+      "allAccounts": "Tous les comptes",
+      "invalidSelection": "Cette sélection est invalide. Revenez aux publications pour choisir un réseau et un compte.",
+      "loadError": "Impossible de charger les performances.",
+      "retry": "Réessayer",
+      "views": "Vues",
+      "engagement": "Interactions",
+      "unavailable": "Indisponible",
+      "coverage": "{reporting} destinations sur {eligible} signalent des gains de vues. Impressions : {impressions}.",
+      "viewsUnavailable": "Vues indisponibles",
+      "viewCount": "{count, number} vues",
+      "observed": "Observé le {date}",
+      "returnToPosts": "Voir dans les statistiques"
     }
   },
   "list": {

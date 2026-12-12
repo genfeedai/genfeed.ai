@@ -421,6 +421,7 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         ${platform ? Prisma.sql`AND p.platform = ${platform}` : Prisma.empty}`
         : Prisma.sql`AND false`,
       metric,
+      Boolean(selection.postId),
     );
 
     return analyticsResponseProjection.buildTopContent(
@@ -440,6 +441,7 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     source: 'extension' | undefined,
     uncollectedScope: PrismaSql,
     metric: AnalyticsMetric,
+    includeHistoricalUncollected: boolean,
   ): Promise<RawAnalyticsRow[]> {
     const postJoin = source
       ? Prisma.sql`INNER JOIN "posts" p ON p.id = pa."postId" AND p."organizationId" = pa."organizationId" AND p."brandId" = pa."brandId" AND p."isDeleted" = false`
@@ -476,6 +478,9 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         p.description AS description,
         p.visibility AS visibility,
         p.source AS source,
+        pa."date" AS observed_at,
+        p."credentialId" AS credential_id,
+        COALESCE(p."originalPostId", p.id) AS content_post_id,
         CASE WHEN pa.effective_views IS NULL THEN 'unavailable' ELSE 'collected' END AS metrics_status,
         b.label AS brand_name,
         NULL AS brand_logo,
@@ -497,6 +502,8 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         NULL AS total_views, NULL AS total_impressions, 0 AS total_likes, 0 AS total_comments, 0 AS total_saves,
         0 AS total_shares, 0 AS engagement_rate, 0 AS total_engagement,
         p.label, p.description, p.visibility, p.source,
+        NULL AS observed_at,
+        p."credentialId" AS credential_id, COALESCE(p."originalPostId", p.id) AS content_post_id,
         CASE WHEN p."isAnalyticsEnabled" THEN 'pending' ELSE 'unavailable' END AS metrics_status,
         b.label AS brand_name, NULL AS brand_logo, NULL AS ingredient_id, NULL AS ingredient_category
       FROM posts p
@@ -504,7 +511,8 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       WHERE p."isDeleted" = false
         ${source ? Prisma.sql`AND p.source = ${source}` : Prisma.empty}
         AND p."targetExecutionState" = ${TargetExecutionState.PUBLISHED}
-        AND p."publishedAt" >= ${startDate} AND p."publishedAt" <= ${endDate}
+        AND p."publishedAt" <= ${endDate}
+        AND (p."publishedAt" >= ${startDate} OR ${includeHistoricalUncollected})
         ${uncollectedScope}
         AND NOT EXISTS (
           SELECT 1 FROM post_analytics uncollected
