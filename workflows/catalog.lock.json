@@ -14,7 +14,7 @@
     },
     {
       "path": "camera-motion-test/workflow.json",
-      "sha256": "fc041c91ce645c51699a24ccbe508e88f0707c5351582d9fe32445cf6386bb1d"
+      "sha256": "a00958adf73c99730bcc18e77204dfeb043fd1d1fa6341d1dd1a5c297aae3526"
     },
     {
       "path": "carousel-brand-titles/workflow.json",
@@ -38,7 +38,7 @@
     },
     {
       "path": "fashion-camera-loop/workflow.json",
-      "sha256": "e3f3748c7e170d701dd74d5aaaf0ca612e86a4a01d78d2171042bb09b2f9286b"
+      "sha256": "382da8b8dbf66dc16c109e793d2d5b8da35fddeed4ffb4bbb2bd3d25e9ed5875"
     },
     {
       "path": "floor-plan-interior-preview/workflow.json",
@@ -182,7 +182,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "8d2cd5d20e71b3e96ceba049a4f3aca6404a4060",
-  "sourceCommittedAt": "2026-12-11T23:05:05.000Z",
+  "sourceCommit": "03f97bec08463bda291f41f66b572dc5e351a199",
+  "sourceCommittedAt": "2026-12-12T00:23:18.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }
