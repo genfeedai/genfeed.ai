@@ -28,6 +28,7 @@ export default function TaskCompleteCircle({
   size = 'md',
 }: TaskCompleteCircleProps) {
   return (
+    // ui-guard-allow:colorless-border -- the ring is drawn in currentColor, which PRIORITY_RING sets per priority
     <Button // ui-guard-allow:unstyled-look -- the priority-coloured completion circle is a bespoke control no variant covers
       aria-checked={isChecked}
       ariaLabel={ariaLabel}

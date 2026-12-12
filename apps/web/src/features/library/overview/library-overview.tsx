@@ -1,6 +1,11 @@
 'use client';
 
-import { ButtonVariant, LibraryShelf } from '@genfeedai/contracts';
+import {
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  LibraryShelf,
+} from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createLibraryShelfRoute,
@@ -15,8 +20,11 @@ import {
 } from '@genfeedai/utils/media/ingredient-preview.util';
 import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import Card from '@ui/card/Card';
 import KPISection from '@ui/kpi/kpi-section/KPISection';
+import { Alert, AlertActions, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { ClipboardCheck, Library, ScanFace, TriangleAlert } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -183,23 +191,26 @@ export default function LibraryOverview({
           </div>
         </div>
         {recent.error ? (
-          <div role="alert" className="rounded-lg border p-4">
-            <p>{translate('recentError')}</p>
-            <Button
-              variant={ButtonVariant.GHOST}
-              onClick={() => recent.refresh()}
-            >
-              {translate('retry')}
-            </Button>
-          </div>
+          <Alert variant="destructive">
+            <AlertTitle>{translate('recentError')}</AlertTitle>
+            <AlertActions>
+              <Button
+                label={translate('retry')}
+                variant={ButtonVariant.SECONDARY}
+                onClick={() => recent.refresh()}
+              />
+            </AlertActions>
+          </Alert>
         ) : recent.isLoading ? (
           <p role="status" className="text-sm text-muted-foreground">
             {translate('recentLoading')}
           </p>
         ) : recent.items.length === 0 ? (
-          <p className="rounded-lg border p-6 text-sm text-muted-foreground">
-            {translate('recentEmpty')}
-          </p>
+          <EmptyState
+            description={translate('recentEmpty')}
+            icon={Library}
+            surface="card"
+          />
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {recent.items.map((item) => (
@@ -208,24 +219,32 @@ export default function LibraryOverview({
                 href={href(
                   `${APP_ROUTES.LIBRARY.ASSETS}?asset=${encodeURIComponent(item.id)}`,
                 )}
-                className="overflow-hidden rounded-xl border bg-card focus-visible:ring-2 focus-visible:ring-ring"
+                className="block h-full rounded-card focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                <div className="relative aspect-square bg-muted">
-                  <RecentAssetThumbnail item={item} />
-                </div>
-                <div className="space-y-1 p-3">
-                  <p className="truncate text-sm font-medium">
-                    {item.metadataLabel || translate('untitled')}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {item.category} ·{' '}
-                    <time dateTime={String(item.createdAt)}>
-                      {new Date(item.createdAt).toLocaleDateString(locale, {
-                        timeZone: 'UTC',
-                      })}
-                    </time>
-                  </p>
-                </div>
+                <Card
+                  bodyClassName="h-full"
+                  className="h-full overflow-hidden"
+                  gap={CardGap.NONE}
+                  isInteractive
+                  padding={CardPadding.NONE}
+                >
+                  <div className="relative aspect-square bg-muted">
+                    <RecentAssetThumbnail item={item} />
+                  </div>
+                  <div className="space-y-1 p-3">
+                    <p className="truncate text-sm font-medium">
+                      {item.metadataLabel || translate('untitled')}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.category} ·{' '}
+                      <time dateTime={String(item.createdAt)}>
+                        {new Date(item.createdAt).toLocaleDateString(locale, {
+                          timeZone: 'UTC',
+                        })}
+                      </time>
+                    </p>
+                  </div>
+                </Card>
               </Link>
             ))}
           </div>

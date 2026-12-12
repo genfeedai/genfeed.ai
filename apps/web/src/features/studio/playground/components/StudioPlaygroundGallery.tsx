@@ -4,6 +4,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { StudioPlaygroundJob } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { EmptyState } from '@ui/primitives/empty-state';
 import { RotateCcw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement, RefObject } from 'react';
@@ -167,23 +168,20 @@ export default function StudioPlaygroundGallery({
             !showEmptyState &&
             !galleryError &&
             visibleJobs.length === 0 ? (
-              <div className="rounded-xl border p-8 text-center">
-                <h2 className="font-medium">
-                  {translate('filters.noMatch', {
-                    type:
-                      resultType === 'all'
-                        ? translate('filters.allTypes')
-                        : getStudioPlaygroundTypeConfig(resultType).label,
-                  })}
-                </h2>
-                <Button
-                  className="mt-3"
-                  variant={ButtonVariant.SECONDARY}
-                  onClick={clearFilters}
-                >
-                  {translate('filters.clear')}
-                </Button>
-              </div>
+              <EmptyState
+                action={{
+                  label: translate('filters.clear'),
+                  onClick: clearFilters,
+                  variant: ButtonVariant.SECONDARY,
+                }}
+                surface="card"
+                title={translate('filters.noMatch', {
+                  type:
+                    resultType === 'all'
+                      ? translate('filters.allTypes')
+                      : getStudioPlaygroundTypeConfig(resultType).label,
+                })}
+              />
             ) : null}
             {!showEmptyState && (isLoadingGallery || visibleJobs.length > 0) ? (
               <StudioPlaygroundResults

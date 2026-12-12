@@ -84,7 +84,7 @@ const checks = [
   },
   {
     // Blocks hand-built card surfaces and className restyles of the shared Card.
-    // Baseline: scripts/ui/hand-built/cards.baseline.json (empty).
+    // Baseline: scripts/ui/hand-built/cards.baseline.json (ratchets down).
     command: ['bun', 'run', 'scripts/ui/hand-built/cards.ts'],
     name: 'Cards and panels (shared Card, no hand-built surfaces or restyles)',
     required: true,
