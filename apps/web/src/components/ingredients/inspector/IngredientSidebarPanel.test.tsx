@@ -9,6 +9,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  deselectAsset: vi.fn(),
   pathname: '/acme/brand/library/assets',
   requestLightbox: vi.fn(),
   selectedIngredient: null as IIngredient | null,
@@ -25,6 +26,7 @@ vi.mock('next-intl', () => ({
 
 vi.mock('@genfeedai/contexts/ui/asset-selection.context', () => ({
   useAssetSelection: () => ({
+    deselectAsset: mocks.deselectAsset,
     requestLightbox: mocks.requestLightbox,
     selectedIngredient: mocks.selectedIngredient,
     setSelectedAsset: mocks.setSelectedAsset,
@@ -107,7 +109,9 @@ function renderPanel() {
 describe('IngredientSidebarPanel', () => {
   beforeEach(() => {
     mocks.pathname = '/acme/brand/library/assets';
+    mocks.deselectAsset.mockClear();
     mocks.requestLightbox.mockClear();
+    window.history.replaceState(null, '', '/');
     mocks.selectedIngredient = null;
     mocks.setSelectedAsset.mockClear();
   });
@@ -130,6 +134,7 @@ describe('IngredientSidebarPanel', () => {
 
   it('closes once the inspected asset is moved to Trash', async () => {
     mocks.selectedIngredient = ingredient;
+    window.history.replaceState(null, '', '/?selected=asset-1');
     renderPanel();
 
     const deleted = await screen.findByRole('checkbox', {
@@ -137,17 +142,22 @@ describe('IngredientSidebarPanel', () => {
     });
     expect(deleted).toBeEnabled();
     fireEvent.click(deleted);
-    expect(mocks.setSelectedAsset).toHaveBeenCalledWith(null);
+    expect(mocks.deselectAsset).toHaveBeenCalledWith('asset-1');
+    expect(window.location.search).toBe('');
   });
 
-  it('stays open when a delete finishes after another asset was selected', async () => {
+  it('keeps the newer selection when an earlier delete finishes', async () => {
     mocks.selectedIngredient = ingredient;
+    window.history.replaceState(null, '', '/?selected=asset-1');
     renderPanel();
 
     fireEvent.click(
       await screen.findByRole('checkbox', { name: 'earlier-asset-deleted' }),
     );
+    // The store clears only a selection that still holds the trashed asset.
+    expect(mocks.deselectAsset).toHaveBeenCalledWith('asset-0');
     expect(mocks.setSelectedAsset).not.toHaveBeenCalled();
+    expect(window.location.search).toBe('?selected=asset-1');
   });
 
   it('offers the full-size preview only where a list answers the request', async () => {

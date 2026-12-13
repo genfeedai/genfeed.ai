@@ -4,7 +4,10 @@ import { useAssetSelection } from '@genfeedai/contexts/ui/asset-selection.contex
 import { ContextSidebarPanel } from '@genfeedai/contexts/ui/context-sidebar-context';
 import { createAdminIngredientRoute } from '@genfeedai/contracts/constants';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
-import { writeSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
+import {
+  readSelectedIdParam,
+  writeSelectedIdParam,
+} from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -32,8 +35,12 @@ const LIGHTBOX_ROUTE_PATTERN =
 export default function IngredientSidebarPanel() {
   const translate = useTranslations('pages.library.inspector');
   const pathname = usePathname() ?? '';
-  const { requestLightbox, selectedIngredient, setSelectedAsset } =
-    useAssetSelection();
+  const {
+    deselectAsset,
+    requestLightbox,
+    selectedIngredient,
+    setSelectedAsset,
+  } = useAssetSelection();
 
   // A selection belongs to the page it was made on; it must not follow the
   // user to another route.
@@ -64,14 +71,10 @@ export default function IngredientSidebarPanel() {
 
   // A delete resolves after its click: by then the user may have selected
   // another asset, which must stay open.
-  const selectedIdRef = useRef(selectedIngredient?.id);
-  // use-effect-audit: ignore mirrors the committed selection for async delete callbacks
-  useEffect(() => {
-    selectedIdRef.current = selectedIngredient?.id;
-  }, [selectedIngredient?.id]);
   const handleDeleted = (deleted: IIngredient) => {
-    if (selectedIdRef.current === deleted.id) {
-      closePanel();
+    deselectAsset(deleted.id);
+    if (readSelectedIdParam() === deleted.id) {
+      writeSelectedIdParam(null);
     }
   };
 

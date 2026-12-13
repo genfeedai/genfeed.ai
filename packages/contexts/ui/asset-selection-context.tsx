@@ -62,6 +62,14 @@ export function AssetSelectionProvider({ children }: LayoutProps) {
     setLightboxRequestCount((count) => count + 1);
   }, []);
 
+  // An async action (a delete) can settle after the user selected another
+  // asset; it must not clear that one.
+  const deselectAsset = useCallback((ingredientId: string) => {
+    setSelectedAsset((current) =>
+      current?.id === ingredientId ? null : current,
+    );
+  }, []);
+
   const clearAll = useCallback(() => {
     setRequestedLightboxIngredient(null);
     setSelectedAsset(null);
@@ -77,6 +85,7 @@ export function AssetSelectionProvider({ children }: LayoutProps) {
       addToGenerationQueue,
       clearAll,
       currentFormat,
+      deselectAsset,
       generatedAssetId,
       generationQueue,
       isGenerating,
@@ -98,6 +107,7 @@ export function AssetSelectionProvider({ children }: LayoutProps) {
       addToGenerationQueue,
       clearAll,
       currentFormat,
+      deselectAsset,
       generatedAssetId,
       generationQueue,
       isGenerating,
