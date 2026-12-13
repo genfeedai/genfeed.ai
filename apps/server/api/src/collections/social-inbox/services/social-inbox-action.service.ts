@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type {
   SocialConversationDocument,
   SocialMessage,
@@ -13,9 +14,13 @@ import type {
   OutboundMessageType,
   OutboundPublishResult,
   OutboundReservation,
+  OutboundWorkflowOptions,
   SocialActionInput,
   SocialConversationPatch,
   SocialInboxScope,
+  SocialWorkflowReplyInput,
+  SocialWorkflowReplyReason,
+  SocialWorkflowReplyResult,
 } from '@api/collections/social-inbox/services/social-inbox.types';
 import {
   buildActionProvenance,
@@ -40,8 +45,10 @@ import {
 } from '@api/collections/workflows/system-workflow-runner.service';
 import { scopedWhere } from '@api/index';
 import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
+import { CacheService } from '@api/services/cache/cache.service';
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
+import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
 import { ThreadsReplyService } from '@api/services/integrations/threads/services/threads-reply.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { mapTwitterApiError } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
@@ -60,6 +67,12 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 
+/** Long enough to cover one provider call; released as soon as the reply settles. */
+const WORKFLOW_REPLY_CLAIM_TTL_SECONDS = 120;
+
+/** Automated reply rows that already answer a commenter (failed ones do not). */
+const ANSWERING_REPLY_STATUSES = ['approved', 'draft', 'pending', 'sent'];
+
 export type { SocialInboxOutboundWorkflowState } from '@api/collections/social-inbox/services/social-inbox-action-state.util';
 
 @Traced()
@@ -72,11 +85,13 @@ export class SocialInboxActionService implements OnModuleInit {
     private readonly facebookService: FacebookService,
     private readonly threadsReplyService: ThreadsReplyService,
     private readonly twitterService: TwitterService,
+    private readonly linkedInService: LinkedInService,
     private readonly queryService: SocialInboxQueryService,
     private readonly readStateService: SocialInboxReadStateService,
     private readonly realtimeService: SocialInboxRealtimeService,
     private readonly systemWorkflowRunner: SystemWorkflowRunnerService,
     private readonly dmSender: SocialInboxDmSenderService,
+    private readonly cacheService: CacheService,
   ) {}
 
   onModuleInit(): void {
@@ -290,6 +305,79 @@ export class SocialInboxActionService implements OnModuleInit {
     return this.runOutboundWorkflow('dm', scope, conversationId, input);
   }
 
+  /**
+   * Answer a comment from a workflow's Post Reply step. A commenter gets one
+   * automated reply per post: their later comments on it are skipped. With
+   * Auto-send off, or on YouTube from a workflow version no member saved in
+   * the app, the reply waits in the Inbox as a draft.
+   */
+  async postWorkflowReply(
+    scope: SocialInboxScope,
+    conversationId: string,
+    input: SocialWorkflowReplyInput,
+  ): Promise<SocialWorkflowReplyResult> {
+    const conversation = await this.queryService.getConversation(
+      scope,
+      conversationId,
+    );
+    // Two comments from one person can land in the same sweep; the claim keeps
+    // their check-then-send from racing. Without Redis the row check still runs.
+    const claimKey = this.cacheService.generateKey(
+      'social-inbox:workflow-reply',
+      conversation.organizationId,
+      conversation.platform,
+      conversation.credentialId ?? 'none',
+      conversation.sourceContentId ?? 'none',
+      conversation.participantExternalId ?? `conversation-${conversation.id}`,
+    );
+    const token = randomUUID();
+    const claim = await this.cacheService.acquireOwnedClaim(
+      claimKey,
+      token,
+      WORKFLOW_REPLY_CLAIM_TTL_SECONDS,
+    );
+    if (claim === 'duplicate') {
+      return { reason: 'reply_in_progress', status: 'skipped' };
+    }
+
+    try {
+      if (await this.hasAnsweredCommenter(conversation, input.idempotencyKey)) {
+        return { reason: 'already_replied', status: 'skipped' };
+      }
+
+      const actionInput: SocialActionInput = {
+        messageType: 'reply',
+        text: input.text,
+        ...(input.idempotencyKey
+          ? { idempotencyKey: input.idempotencyKey }
+          : {}),
+        ...(input.workflowRunId ? { workflowRunId: input.workflowRunId } : {}),
+      };
+      const draftReason = this.readWorkflowDraftReason(conversation, input);
+      if (draftReason) {
+        const draft = await this.createDraft(
+          scope,
+          conversationId,
+          actionInput,
+        );
+        return { message: draft, reason: draftReason, status: 'drafted' };
+      }
+
+      const sent = await this.runOutboundWorkflow(
+        'reply',
+        scope,
+        conversationId,
+        actionInput,
+        { hasYoutubeMemberConsent: true },
+      );
+      return { message: sent, status: 'sent' };
+    } finally {
+      if (claim === 'claimed') {
+        await this.cacheService.releaseOwnedClaim(claimKey, token);
+      }
+    }
+  }
+
   async updateConversation(
     scope: SocialInboxScope,
     conversationId: string,
@@ -325,15 +413,73 @@ export class SocialInboxActionService implements OnModuleInit {
     return updated;
   }
 
+  private readWorkflowDraftReason(
+    conversation: SocialConversationDocument,
+    input: SocialWorkflowReplyInput,
+  ): SocialWorkflowReplyReason | undefined {
+    if (!input.isAutoSendEnabled) return 'auto_send_off';
+    if (conversation.platform === Platform.YOUTUBE && !input.hasMemberConsent)
+      return 'youtube_needs_member_version';
+    return undefined;
+  }
+
+  /**
+   * Whether a workflow already answered this commenter on this post, in any
+   * of their conversations there. A retry of the same step (same idempotency
+   * key) does not count, so it can finish what it started.
+   */
+  private async hasAnsweredCommenter(
+    conversation: SocialConversationDocument,
+    idempotencyKey: string | undefined,
+  ): Promise<boolean> {
+    // Without both a commenter and a post to scope by, only this thread counts.
+    const conversationIds =
+      conversation.participantExternalId && conversation.sourceContentId
+        ? (
+            await this.prisma.socialConversation.findMany({
+              select: { id: true },
+              where: scopedWhere(conversation.organizationId, {
+                credentialId: conversation.credentialId,
+                participantExternalId: conversation.participantExternalId,
+                platform: conversation.platform,
+                sourceContentId: conversation.sourceContentId,
+              }),
+            })
+          ).map((item) => item.id)
+        : [conversation.id];
+    if (!conversationIds.includes(conversation.id)) {
+      conversationIds.push(conversation.id);
+    }
+
+    // A step's own row is the only one that can share its key, so two rows
+    // settle it.
+    const replies = await this.prisma.socialMessage.findMany({
+      select: { idempotencyKey: true },
+      take: 2,
+      where: scopedWhere(conversation.organizationId, {
+        conversationId: { in: conversationIds },
+        direction: 'outbound',
+        messageType: 'reply',
+        status: { in: ANSWERING_REPLY_STATUSES },
+        workflowRunId: { not: null },
+      }),
+    });
+    return replies.some(
+      (reply) => !idempotencyKey || reply.idempotencyKey !== idempotencyKey,
+    );
+  }
+
   private async runOutboundWorkflow(
     messageType: OutboundMessageType,
     scope: SocialInboxScope,
     conversationId: string,
     input: SocialActionInput,
+    options: OutboundWorkflowOptions = {},
   ): Promise<SocialMessageDocument> {
-    // A YouTube comment reply goes out only on a member's own request in the app.
-    // Drafts stay open to MCP and agents; approving one here is the member's yes.
-    if (messageType === 'reply') {
+    // A YouTube comment reply goes out only on a member's request: one made in
+    // the app, or a workflow version a member saved there. Drafts stay open to
+    // MCP and agents; approving one here is the member's yes.
+    if (messageType === 'reply' && !options.hasYoutubeMemberConsent) {
       const conversation = await this.queryService.getConversation(
         scope,
         conversationId,
@@ -613,6 +759,32 @@ export class SocialInboxActionService implements OnModuleInit {
 
     if (conversation.platform === Platform.TWITTER) {
       return this.postTwitterReply(conversation, conversation.brandId, text);
+    }
+
+    if (conversation.platform === Platform.LINKEDIN) {
+      const commentUrn = conversation.externalParentId;
+      // Threads synced before replies shipped hold a bare comment id, which
+      // LinkedIn cannot answer: the next sync opens a thread that can.
+      if (!commentUrn?.startsWith('urn:li:comment:')) {
+        throw new BadRequestException(
+          'LinkedIn reply requires the full comment URN: sync the inbox again',
+        );
+      }
+
+      const result = await this.linkedInService.replyToComment(
+        conversation.organizationId,
+        conversation.brandId,
+        commentUrn,
+        text,
+        conversation.credentialId ?? undefined,
+      );
+
+      return {
+        messageId: result.commentId,
+        ...(conversation.sourceContentUrl
+          ? { url: conversation.sourceContentUrl }
+          : {}),
+      };
     }
 
     throw new BadRequestException(

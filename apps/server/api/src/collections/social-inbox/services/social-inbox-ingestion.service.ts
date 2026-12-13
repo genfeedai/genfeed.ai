@@ -667,6 +667,7 @@ export class SocialInboxIngestionService {
               brandId,
               String(post.externalId),
               { limit, start },
+              credential.id,
             ),
         );
 
@@ -681,7 +682,9 @@ export class SocialInboxIngestionService {
               credentialId: credential.id,
               externalConversationId: comment.threadId,
               externalMessageId: comment.commentId,
-              externalParentId: comment.commentId,
+              // Replies name the parent by its full URN; a bare id cannot be
+              // answered, so such a thread stays read-only.
+              externalParentId: comment.replyToUrn,
               externalThreadId: comment.threadId,
               organizationId: scope.organizationId,
               participantExternalId: comment.authorExternalId,

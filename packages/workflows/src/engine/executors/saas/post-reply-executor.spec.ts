@@ -195,4 +195,72 @@ describe('PostReplyExecutor', () => {
     const result = executor.validate(node);
     expect(result.valid).toBe(true);
   });
+
+  it('accepts LinkedIn as a reply platform', () => {
+    const result = executor.validate({
+      config: { platform: 'linkedin' },
+      id: 'r1',
+      inputs: [],
+      label: 'Reply',
+      type: 'postReply',
+    });
+    expect(result.valid).toBe(true);
+  });
+
+  it('auto-sends unless the node turns Auto-send off', async () => {
+    await executor.execute(
+      makeInput({ platform: 'youtube', postId: 'comment-1', text: 'Thanks!' }),
+    );
+    await executor.execute(
+      makeInput({
+        isAutoSendEnabled: false,
+        platform: 'youtube',
+        postId: 'comment-1',
+        text: 'Thanks!',
+      }),
+    );
+
+    expect(mockPublisher.mock.calls[0]?.[0].isAutoSendEnabled).toBe(true);
+    expect(mockPublisher.mock.calls[1]?.[0].isAutoSendEnabled).toBe(false);
+  });
+
+  it('passes the running workflow version for the consent check', async () => {
+    await executor.execute(
+      makeInput({ platform: 'youtube', postId: 'comment-1', text: 'Thanks!' }),
+    );
+
+    expect(mockPublisher).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workflowId: 'wf-1',
+        workflowVersionId: 'wf-version-1',
+      }),
+    );
+  });
+
+  it('reports a reply the publisher drafted or skipped instead of sent', async () => {
+    mockPublisher.mockResolvedValueOnce({
+      reason: 'already_replied',
+      replyId: 'message-1',
+      replyUrl: '',
+      status: 'skipped',
+    });
+
+    const result = await executor.execute(
+      makeInput({ platform: 'youtube', postId: 'comment-1', text: 'Thanks!' }),
+    );
+
+    expect(result.data).toMatchObject({
+      reason: 'already_replied',
+      status: 'skipped',
+    });
+    expect(result.metadata).toMatchObject({ status: 'skipped' });
+  });
+
+  it('reports a posted reply as sent', async () => {
+    const result = await executor.execute(
+      makeInput({ platform: 'twitter', postId: 'tweet-1', text: 'Thanks!' }),
+    );
+
+    expect(result.data).toMatchObject({ status: 'sent' });
+  });
 });

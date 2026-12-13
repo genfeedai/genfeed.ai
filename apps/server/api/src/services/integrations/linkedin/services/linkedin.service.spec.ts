@@ -1247,6 +1247,7 @@ describe('LinkedInService', () => {
           authorExternalId: 'urn:li:person:abc',
           commentId: 'urn:li:comment:(urn:li:activity:123,456)',
           createdAt: new Date('2026-08-01T10:00:00.000Z'),
+          replyToUrn: 'urn:li:comment:(urn:li:activity:123,456)',
           text: 'Congrats on the launch',
           threadId: 'urn:li:comment:(urn:li:activity:123,456)',
         },
@@ -1254,10 +1255,126 @@ describe('LinkedInService', () => {
           authorExternalId: 'urn:li:person:def',
           commentId: 'urn:li:comment:(urn:li:activity:123,789)',
           createdAt: new Date('2026-08-01T10:01:00.000Z'),
+          replyToUrn: 'urn:li:comment:(urn:li:activity:123,456)',
           text: 'When is the waitlist open?',
           threadId: 'urn:li:comment:(urn:li:activity:123,456)',
         },
       ]);
+    });
+  });
+
+  describe('comment reply targets', () => {
+    it('builds the full comment URN from a numeric id and its activity', async () => {
+      vi.spyOn(service, 'refreshToken').mockResolvedValue({
+        accessToken: 'linkedin-access-token',
+        id: 'cred-1',
+      });
+      mockHttpService.get.mockReturnValue(
+        of({
+          data: {
+            elements: [
+              {
+                actor: 'urn:li:person:abc',
+                id: '6789',
+                message: { text: 'GTM' },
+                object: 'urn:li:activity:123',
+              },
+              {
+                actor: 'urn:li:person:def',
+                id: '6790',
+                message: { text: 'GTM too' },
+              },
+            ],
+          },
+        }),
+      );
+
+      const result = await service.listPostComments(
+        'org-123',
+        'brand-456',
+        'urn:li:share:123',
+        { limit: 50, start: 0 },
+        'cred-1',
+      );
+
+      expect(result.map((comment) => comment.replyToUrn)).toEqual([
+        'urn:li:comment:(urn:li:activity:123,6789)',
+        undefined,
+      ]);
+    });
+  });
+
+  describe('replyToComment', () => {
+    it('posts a nested comment under the comment as the connected member', async () => {
+      vi.spyOn(service, 'refreshToken').mockResolvedValue({
+        accessToken: 'linkedin-access-token',
+        id: 'cred-1',
+      });
+      vi.spyOn(service, 'getUserProfile').mockResolvedValue({
+        id: 'member',
+      } as never);
+      mockHttpService.post.mockReturnValue(
+        of({
+          data: {
+            commentUrn: 'urn:li:comment:(urn:li:activity:123,7000)',
+            id: '7000',
+          },
+        }),
+      );
+
+      const result = await service.replyToComment(
+        'org-123',
+        'brand-456',
+        'urn:li:comment:(urn:li:activity:123,6789)',
+        'Here is the guide',
+        'cred-1',
+      );
+
+      expect(service.refreshToken).toHaveBeenCalledWith(
+        'org-123',
+        'brand-456',
+        'cred-1',
+      );
+      expect(mockHttpService.post).toHaveBeenCalledWith(
+        'https://api.linkedin.com/v2/socialActions/urn%3Ali%3Acomment%3A(urn%3Ali%3Aactivity%3A123%2C6789)/comments',
+        {
+          actor: 'urn:li:person:member',
+          message: { text: 'Here is the guide' },
+          object: 'urn:li:activity:123',
+          parentComment: 'urn:li:comment:(urn:li:activity:123,6789)',
+        },
+        expect.objectContaining({ timeout: 30000 }),
+      );
+      expect(result).toEqual({
+        commentId: 'urn:li:comment:(urn:li:activity:123,7000)',
+      });
+    });
+
+    it('fails when LinkedIn returns no id for the reply', async () => {
+      vi.spyOn(service, 'refreshToken').mockResolvedValue({
+        accessToken: 'linkedin-access-token',
+        id: 'cred-1',
+      });
+      vi.spyOn(service, 'getUserProfile').mockResolvedValue({
+        id: 'member',
+      } as never);
+      mockHttpService.post.mockReturnValue(of({ data: {} }));
+
+      await expect(
+        service.replyToComment(
+          'org-123',
+          'brand-456',
+          'urn:li:comment:(urn:li:activity:123,6789)',
+          'Hi',
+        ),
+      ).rejects.toThrow('LinkedIn did not return the posted reply id');
+    });
+
+    it('refuses a target that is not a comment URN before calling LinkedIn', async () => {
+      await expect(
+        service.replyToComment('org-123', 'brand-456', '6789', 'Hi'),
+      ).rejects.toThrow('Not a LinkedIn comment URN: 6789');
+      expect(mockHttpService.post).not.toHaveBeenCalled();
     });
   });
 

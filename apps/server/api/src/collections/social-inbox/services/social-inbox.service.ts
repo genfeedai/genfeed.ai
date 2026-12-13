@@ -9,6 +9,8 @@ import type {
   SocialInboxListQuery,
   SocialInboxPage,
   SocialInboxScope,
+  SocialWorkflowReplyInput,
+  SocialWorkflowReplyResult,
   XPostRepliesIngestInput,
   XPostRepliesIngestResult,
   YoutubeCommentIngestResult,
@@ -35,6 +37,8 @@ export type {
   SocialInboxListQuery,
   SocialInboxPage,
   SocialInboxScope,
+  SocialWorkflowReplyInput,
+  SocialWorkflowReplyResult,
   XPostRepliesIngestInput,
   XPostRepliesIngestResult,
 } from '@api/collections/social-inbox/services/social-inbox.types';
@@ -163,6 +167,37 @@ export class SocialInboxService {
     );
     await this.readStateService.clearReplyNotifications(scope, conversationId);
     return sent;
+  }
+
+  findCommentConversationId(
+    scope: SocialInboxScope,
+    platform: string,
+    externalMessageId: string,
+  ): Promise<string | null> {
+    return this.queryService.findCommentConversationId(
+      scope,
+      platform,
+      externalMessageId,
+    );
+  }
+
+  async postWorkflowReply(
+    scope: SocialInboxScope,
+    conversationId: string,
+    input: SocialWorkflowReplyInput,
+  ): Promise<SocialWorkflowReplyResult> {
+    const result = await this.actionService.postWorkflowReply(
+      scope,
+      conversationId,
+      input,
+    );
+    if (result.status === 'sent') {
+      await this.readStateService.clearReplyNotifications(
+        scope,
+        conversationId,
+      );
+    }
+    return result;
   }
 
   async sendDm(

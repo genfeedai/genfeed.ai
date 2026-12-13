@@ -104,6 +104,9 @@ describe('TwitterSocialAdapter', () => {
         text: 'Nice tweet!',
         userId: 'brand1',
         workflowRunId: 'workflow-run-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: 'workflow-version-1',
+        isAutoSendEnabled: true,
       });
 
       expect(mockTwitterService.uploadMedia).toHaveBeenCalledWith(
@@ -132,6 +135,9 @@ describe('TwitterSocialAdapter', () => {
         text: 'Nice tweet!',
         userId: 'brand1',
         workflowRunId: 'workflow-run-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: 'workflow-version-1',
+        isAutoSendEnabled: true,
       });
 
       expect(mockTwitterService.uploadMedia).toHaveBeenCalledWith(
@@ -156,6 +162,9 @@ describe('TwitterSocialAdapter', () => {
         text: 'Nice tweet!',
         userId: 'brand1',
         workflowRunId: 'workflow-run-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: 'workflow-version-1',
+        isAutoSendEnabled: true,
       });
 
       expect(mockTwitterService.postTweet).toHaveBeenCalledWith(
@@ -182,6 +191,9 @@ describe('TwitterSocialAdapter', () => {
         text: 'Nice tweet!',
         userId: 'user1',
         workflowRunId: 'workflow-run-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: 'workflow-version-1',
+        isAutoSendEnabled: true,
       });
 
       expect(mockTwitterService.postTweet).toHaveBeenCalledWith(

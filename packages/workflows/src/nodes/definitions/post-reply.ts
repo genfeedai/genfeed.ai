@@ -12,6 +12,7 @@ export type PostReplyPlatform =
   | 'instagram'
   | 'threads'
   | 'facebook'
+  | 'linkedin'
   | 'youtube';
 
 /**
@@ -39,6 +40,8 @@ export interface PostReplyNodeData extends BaseNodeData {
   mediaUrl: string;
   /** Durable social inbox conversation id */
   conversationId: string;
+  /** Post as soon as a comment matches; off queues an Inbox draft. */
+  isAutoSendEnabled: boolean;
 
   /** Output - created reply ID */
   replyId: string | null;
@@ -52,6 +55,7 @@ export interface PostReplyNodeData extends BaseNodeData {
 export const DEFAULT_POST_REPLY_DATA: Partial<PostReplyNodeData> = {
   label: 'Post Reply',
   conversationId: '',
+  isAutoSendEnabled: true,
   mediaUrl: '',
   platform: 'twitter',
   postId: '',

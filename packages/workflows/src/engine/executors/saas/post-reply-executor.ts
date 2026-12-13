@@ -11,7 +11,11 @@ export type ReplyPlatform =
   | 'instagram'
   | 'threads'
   | 'facebook'
+  | 'linkedin'
   | 'youtube';
+
+/** What became of the reply: posted, queued as an Inbox draft, or not needed. */
+export type PostReplyStatus = 'drafted' | 'sent' | 'skipped';
 
 export interface PostReplyConfig {
   /** Platform to reply on */
@@ -24,6 +28,11 @@ export interface PostReplyConfig {
   text?: string;
   /** Optional media URL to attach */
   mediaUrl?: string;
+  /**
+   * Post the reply as soon as the node runs. Off queues it as an Inbox draft
+   * for a member to review. Absent means on.
+   */
+  isAutoSendEnabled?: boolean;
 }
 
 export interface PostReplyResult {
@@ -37,6 +46,10 @@ export interface PostReplyResult {
   platform: ReplyPlatform;
   /** The original post ID that was replied to */
   originalPostId: string;
+  /** Posted, queued as an Inbox draft, or skipped (already answered). */
+  status: PostReplyStatus;
+  /** Why the reply was drafted or skipped instead of posted. */
+  reason?: string;
   /** Error message if failed */
   error?: string;
 }
@@ -61,8 +74,19 @@ export type ReplyPublisher = (params: {
   postId: string;
   text: string;
   workflowRunId: string;
+  /** The workflow and the exact version that runs, for the member consent check. */
+  workflowId: string;
+  workflowVersionId: string;
   mediaUrl?: string;
-}) => Promise<{ replyId: string; replyUrl: string }>;
+  /** False queues the reply as an Inbox draft instead of posting it. */
+  isAutoSendEnabled: boolean;
+}) => Promise<{
+  replyId: string;
+  replyUrl: string;
+  /** Absent means the reply was posted. */
+  status?: PostReplyStatus;
+  reason?: string;
+}>;
 
 /**
  * Post Reply Executor
@@ -90,6 +114,7 @@ export class PostReplyExecutor extends BaseExecutor {
       'instagram',
       'threads',
       'facebook',
+      'linkedin',
       'youtube',
     ];
     if (!platform || !validPlatforms.includes(platform as ReplyPlatform)) {
@@ -141,21 +166,27 @@ export class PostReplyExecutor extends BaseExecutor {
       conversationId,
       credentialId: node.config.credentialId as string | undefined,
       idempotencyKey,
+      isAutoSendEnabled: node.config.isAutoSendEnabled !== false,
       mediaUrl,
       organizationId: context.organizationId,
       platform,
       postId,
       text,
       userId: context.userId,
+      workflowId: context.workflowId,
       workflowRunId: context.runId,
+      workflowVersionId: context.workflowVersionId,
     });
+    const status = result.status ?? 'sent';
 
     const replyResult: PostReplyResult = {
       originalPostId: postId,
       platform,
       replyId: result.replyId,
       replyUrl: result.replyUrl,
+      status,
       success: true,
+      ...(result.reason ? { reason: result.reason } : {}),
     };
 
     return {
@@ -164,6 +195,7 @@ export class PostReplyExecutor extends BaseExecutor {
         platform,
         replyId: result.replyId,
         replyUrl: result.replyUrl,
+        status,
       },
     };
   }

@@ -1,6 +1,12 @@
 export type LinkedInInboxComment = {
   commentId: string;
   threadId: string;
+  /**
+   * The top-level comment a reply answers, as a full `urn:li:comment:(…)`.
+   * LinkedIn nests one level deep, so a reply to a nested comment answers
+   * its parent.
+   */
+  replyToUrn?: string;
   text: string;
   createdAt: Date;
   authorExternalId?: string;
@@ -29,7 +35,9 @@ export type LinkedInDirectMessageListing = {
 
 type LinkedInCommentElement = {
   $URN?: string;
+  commentUrn?: string;
   id?: string;
+  object?: string;
   actor?: string;
   created?: { time?: number };
   message?: { text?: string };

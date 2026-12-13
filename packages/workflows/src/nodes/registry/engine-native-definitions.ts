@@ -24,6 +24,7 @@ export const ENGINE_NATIVE_NODE_DEFINITIONS: Record<
     label: 'Comment Trigger',
     outputs: [
       { id: 'commentId', label: 'Comment ID', type: 'text' },
+      { id: 'conversationId', label: 'Conversation ID', type: 'text' },
       { id: 'contentId', label: 'Content ID', type: 'text' },
       { id: 'contentUrl', label: 'Content URL', type: 'text' },
       { id: 'text', label: 'Comment Text', type: 'text' },

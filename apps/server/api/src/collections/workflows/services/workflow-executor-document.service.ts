@@ -13,6 +13,7 @@ import {
   isHiddenSystemWorkflowMetadata,
   SYSTEM_WORKFLOW_PRINCIPAL_ID,
 } from '@api/collections/workflows/system-workflow.contract';
+import { matchesCommentKeywords } from '@api/collections/workflows/utils/comment-keyword-match.util';
 import { hydrateWorkflowDefinition } from '@api/collections/workflows/workflow-version-definition';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -220,24 +221,11 @@ export class WorkflowExecutorDocumentService {
       return false;
     }
 
-    const text = this.optionalString(data.text)?.toLowerCase() ?? '';
-    const excludedKeywords = this.readStringList(config.excludeKeywords);
-    if (
-      excludedKeywords.length > 0 &&
-      excludedKeywords.some((keyword) => text.includes(keyword.toLowerCase()))
-    ) {
-      return false;
-    }
-
-    const keywords = this.readStringList(config.keywords);
-    if (
-      keywords.length > 0 &&
-      !keywords.some((keyword) => text.includes(keyword.toLowerCase()))
-    ) {
-      return false;
-    }
-
-    return true;
+    return matchesCommentKeywords(
+      this.optionalString(data.text) ?? '',
+      this.readStringList(config.keywords),
+      this.readStringList(config.excludeKeywords),
+    );
   }
 
   private readNodeConfig(node: WorkflowVisualNode): Record<string, unknown> {

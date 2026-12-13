@@ -286,7 +286,7 @@ describe('WorkflowEngineAdapterService', () => {
   });
 
   function createAdapterWithSocialInbox(socialInboxService: {
-    postReply?: ReturnType<typeof vi.fn>;
+    postWorkflowReply?: ReturnType<typeof vi.fn>;
     sendDm?: ReturnType<typeof vi.fn>;
   }): WorkflowEngineAdapterService {
     const args = new Array(42).fill(undefined);
@@ -515,10 +515,13 @@ describe('WorkflowEngineAdapterService', () => {
 
     it('routes workflow social replies through the social inbox when a conversation is present', async () => {
       const socialInboxService = {
-        postReply: vi.fn().mockResolvedValue({
-          externalMessageId: 'reply-message-1',
-          id: 'message-1',
-          sourceUrl: 'https://www.youtube.com/comment/reply-message-1',
+        postWorkflowReply: vi.fn().mockResolvedValue({
+          message: {
+            externalMessageId: 'reply-message-1',
+            id: 'message-1',
+            sourceUrl: 'https://www.youtube.com/comment/reply-message-1',
+          },
+          status: 'sent',
         }),
       };
       const socialAdapter = createAdapterWithSocialInbox(socialInboxService);
@@ -549,7 +552,7 @@ describe('WorkflowEngineAdapterService', () => {
         executionId: 'execution-1',
       });
 
-      expect(socialInboxService.postReply).toHaveBeenCalledWith(
+      expect(socialInboxService.postWorkflowReply).toHaveBeenCalledWith(
         {
           brandId: 'brand-1',
           organizationId: 'org-1',
@@ -557,7 +560,9 @@ describe('WorkflowEngineAdapterService', () => {
         },
         'conversation-1',
         expect.objectContaining({
+          hasMemberConsent: false,
           idempotencyKey: 'workflow:execution-1:reply-node',
+          isAutoSendEnabled: true,
           text: 'Thanks for watching',
           workflowRunId: expect.any(String),
         }),
@@ -567,6 +572,7 @@ describe('WorkflowEngineAdapterService', () => {
         originalPostId: 'comment-1',
         replyId: 'reply-message-1',
         replyUrl: 'https://www.youtube.com/comment/reply-message-1',
+        status: 'sent',
         success: true,
       });
     });

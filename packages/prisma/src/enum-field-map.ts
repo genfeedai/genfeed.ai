@@ -10244,6 +10244,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     allFields: [
       'contentHash',
       'createdAt',
+      'createdOrigin',
       'currentFor',
       'graph',
       'id',

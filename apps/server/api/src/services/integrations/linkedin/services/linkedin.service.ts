@@ -71,6 +71,9 @@ import {
 } from './linkedin-analytics.service';
 
 const LINKEDIN_PERSON_URN_PATTERN = /^urn:li:person:[A-Za-z0-9_-]+$/;
+/** `urn:li:comment:(<post urn>,<comment id>)`; the group is the post URN. */
+const LINKEDIN_COMMENT_URN_PATTERN =
+  /^urn:li:comment:\((urn:li:[^,]+),[^)]+\)$/;
 
 const LINKEDIN_PROVIDER = getIntegrationProviderDefinition('linkedin');
 
@@ -817,6 +820,8 @@ export class LinkedInService {
             createdAt: Number.isNaN(createdAt.getTime())
               ? new Date()
               : createdAt,
+            replyToUrn:
+              element.parentComment ?? this.readCommentUrn(element, commentId),
             text,
             threadId: element.parentComment ?? commentId,
           } satisfies LinkedInInboxComment,
@@ -834,6 +839,90 @@ export class LinkedInService {
       this.loggerService.error(`${url} failed`, error);
       throw error;
     }
+  }
+
+  /**
+   * Reply to a comment on a LinkedIn post, as the connected member.
+   * LinkedIn files the reply under its parent comment: the call targets that
+   * comment and names the activity it sits on, which the comment URN carries.
+   * @param commentUrn - the parent comment, `urn:li:comment:(<activity>,<id>)`.
+   * @param credentialId - which connected LinkedIn account this runs as. A brand
+   *   may hold several; without an id this falls back to its oldest one.
+   */
+  public async replyToComment(
+    organizationId: string,
+    brandId: string,
+    commentUrn: string,
+    text: string,
+    credentialId?: string,
+  ): Promise<{ commentId: string }> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    try {
+      const postUrn = LINKEDIN_COMMENT_URN_PATTERN.exec(commentUrn)?.[1];
+      if (!postUrn) {
+        throw new Error(`Not a LinkedIn comment URN: ${commentUrn}`);
+      }
+
+      const { accessToken, authorUrn } = await this.resolveMemberAuth(
+        organizationId,
+        brandId,
+        credentialId,
+      );
+
+      const response = await firstValueFrom(
+        this.httpService.post<{
+          $URN?: string;
+          commentUrn?: string;
+          id?: string;
+        }>(
+          `https://api.linkedin.com/v2/socialActions/${encodeURIComponent(commentUrn)}/comments`,
+          {
+            actor: authorUrn,
+            message: { text },
+            object: postUrn,
+            parentComment: commentUrn,
+          },
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json',
+              'X-Restli-Protocol-Version': '2.0.0',
+            },
+            timeout: 30000,
+          },
+        ),
+      );
+
+      const commentId =
+        response.data?.commentUrn ?? response.data?.$URN ?? response.data?.id;
+      if (!commentId) {
+        throw new Error('LinkedIn did not return the posted reply id');
+      }
+
+      this.loggerService.log(`${url} succeeded`, { commentId, commentUrn });
+      return { commentId };
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * The comment's full URN. Responses carry it as `commentUrn` or `$URN`;
+   * without either it is built from the activity the comment sits on.
+   */
+  private readCommentUrn(
+    element: NonNullable<LinkedInCommentsResponse['elements']>[number],
+    commentId: string,
+  ): string | undefined {
+    const urn = element.commentUrn ?? element.$URN;
+    if (urn?.startsWith('urn:li:comment:')) return urn;
+    if (commentId.startsWith('urn:li:comment:')) return commentId;
+    if (element.object?.startsWith('urn:li:activity:') && element.id) {
+      return `urn:li:comment:(${element.object},${element.id})`;
+    }
+    return undefined;
   }
 
   /**

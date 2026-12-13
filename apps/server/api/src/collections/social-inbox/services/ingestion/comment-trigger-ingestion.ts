@@ -42,7 +42,7 @@ export async function queueSocialCommentTrigger(
 ): Promise<void> {
   const userId = input.userId ?? message.userId ?? undefined;
   const { prisma, queueService } = ports;
-  if (!queueService || !userId) {
+  if (!queueService || !userId || isAccountOwnComment(input)) {
     return;
   }
 
@@ -80,6 +80,27 @@ export async function queueSocialCommentTrigger(
     claim.attemptedAt,
     queuedJobId,
     prisma,
+  );
+}
+
+/**
+ * Whether the connected account wrote the comment itself, such as its own
+ * replies read back by a sync. A workflow never answers those. LinkedIn names
+ * the author by URN (`urn:li:person:<id>`) and the account by its bare id.
+ */
+export function isAccountOwnComment(
+  input: Pick<
+    InboundSocialMessageInput,
+    'accountExternalId' | 'participantExternalId'
+  >,
+): boolean {
+  const { accountExternalId, participantExternalId } = input;
+  if (!accountExternalId || !participantExternalId) {
+    return false;
+  }
+  return (
+    participantExternalId === accountExternalId ||
+    participantExternalId.endsWith(`:${accountExternalId}`)
   );
 }
 
@@ -143,6 +164,7 @@ function enqueueCommentTrigger(
         authorId: input.participantExternalId,
         authorUsername: input.participantHandle ?? input.participantName,
         brandId: input.brandId,
+        commentedAt: input.createdAt?.toISOString(),
         commentId: input.externalMessageId,
         contentId: input.sourceContentId,
         contentUrl: input.sourceContentUrl,
