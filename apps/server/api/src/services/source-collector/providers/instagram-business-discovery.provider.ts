@@ -4,6 +4,7 @@ import type {
   CollectedSourcePost,
   SourceCollectContext,
   SourceCollectResult,
+  SourcePostMediaSet,
 } from '@api/services/source-collector/source-collector.types';
 import { normalizeSourcePostFlags } from '@api/services/source-collector/source-post-flags';
 import { SocialSourcePlatform } from '@genfeedai/contracts';
@@ -70,6 +71,22 @@ function toContentType(node: InstagramDiscoveryMediaNode): string {
   return 'post';
 }
 
+/**
+ * How complete the node's media is. A single photo or video is whole when
+ * Graph shares its file. A carousel is listed without its items here, so its
+ * completeness stays unknown and saving it waits for a sync through the
+ * account's own Instagram connection, which reads every item.
+ */
+function readMediaSet(
+  node: InstagramDiscoveryMediaNode,
+  mediaUrl: string | undefined,
+): SourcePostMediaSet | undefined {
+  if (readNonEmptyString(node.media_type)?.toUpperCase() === 'CAROUSEL_ALBUM') {
+    return undefined;
+  }
+  return { isComplete: Boolean(mediaUrl), itemCount: 1 };
+}
+
 function mapDiscoveryNode(
   node: InstagramDiscoveryMediaNode,
   discovery: InstagramBusinessDiscovery,
@@ -81,6 +98,7 @@ function mapDiscoveryNode(
   const timestamp = readNonEmptyString(node.timestamp);
   const mediaUrl = readNonEmptyString(node.media_url);
   const thumbnailUrl = readNonEmptyString(node.thumbnail_url) ?? mediaUrl;
+  const mediaSet = readMediaSet(node, mediaUrl);
 
   return {
     authorDisplayName: readNonEmptyString(discovery.name),
@@ -92,6 +110,7 @@ function mapDiscoveryNode(
     contentUrl: readNonEmptyString(node.permalink),
     createdAt: timestamp ? new Date(timestamp) : undefined,
     id,
+    ...(mediaSet ? { mediaSet } : {}),
     mediaUrls: mediaUrl ? [mediaUrl] : [],
     metrics: {
       comments: readCount(node.comments_count),
