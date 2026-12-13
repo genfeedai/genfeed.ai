@@ -1,15 +1,40 @@
 import { Readable } from 'node:stream';
 import { registerStoryActions } from '@api/collections/workflows/utils/story-actions';
 import {
+  fitScore,
   radioMix,
   storyEncoder,
 } from '@api/collections/workflows/utils/story-audio';
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
-import { musicBox } from '@api/events/event-film-music';
 import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import { WorkflowEngine } from '@genfeedai/workflows/engine';
 import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
+
+const tone = (seconds: number): Buffer => {
+  const rate = 44100;
+  const samples = rate * seconds;
+  const wav = Buffer.alloc(44 + samples * 2);
+  wav.write('RIFF', 0, 'ascii');
+  wav.writeUInt32LE(36 + samples * 2, 4);
+  wav.write('WAVEfmt ', 8, 'ascii');
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36, 'ascii');
+  wav.writeUInt32LE(samples * 2, 40);
+  for (let index = 0; index < samples; index++) {
+    wav.writeInt16LE(
+      Math.round(Math.sin((2 * Math.PI * 440 * index) / rate) * 8000),
+      44 + index * 2,
+    );
+  }
+  return wav;
+};
 
 describe('reusable story actions', () => {
   it('embeds every scene in a flattened twelve-page book with a valid cross-reference table', async () => {
@@ -45,14 +70,40 @@ describe('reusable story actions', () => {
   }, 30000);
   it('validates encoder availability and mixes real MP3 with a repeating score when installed', async () => {
     if (!(await storyEncoder())) {
-      await expect(radioMix(musicBox(2), musicBox(1), 5)).rejects.toThrow(
+      await expect(radioMix(tone(2), tone(1), 5)).rejects.toThrow(
         'Story audio requires FFmpeg',
       );
       return;
     }
-    const mp3 = await radioMix(musicBox(2), musicBox(1), 5);
+    const mp3 = await radioMix(tone(2), tone(1), 5);
     expect(mp3.toString('ascii', 0, 3)).toBe('ID3');
     expect(mp3.byteLength).toBeGreaterThan(75000);
+    expect(mp3.subarray(0, 4096).includes('TCOP')).toBe(false);
+    const credited = await radioMix(
+      tone(2),
+      tone(1),
+      5,
+      'Music: “Jul” by Scott Buckley, CC BY 4.0',
+    );
+    // The ID3 header leads the file; TCOP is its copyright frame.
+    const tags = credited.subarray(0, 4096);
+    expect(tags.includes('TCOP')).toBe(true);
+    expect(tags.includes('Music: “Jul” by Scott Buckley, CC BY 4.0')).toBe(
+      true,
+    );
+  }, 20000);
+  it('loops a short carol to the film length and rejects impossible lengths', async () => {
+    await expect(fitScore(tone(1), 2)).rejects.toThrow('Invalid score length');
+    if (!(await storyEncoder())) {
+      await expect(fitScore(tone(1), 12)).rejects.toThrow(
+        'Story audio requires FFmpeg',
+      );
+      return;
+    }
+    const mp3 = await fitScore(tone(1), 12);
+    expect(mp3.toString('ascii', 0, 3)).toBe('ID3');
+    // 12 s at 160 kbit/s is about 240 kB; one unlooped second would be ~20 kB.
+    expect(mp3.byteLength).toBeGreaterThan(200000);
   }, 20000);
   it('rejects a tenant poster before reading another brand’s source', async () => {
     const engine = new WorkflowEngine();

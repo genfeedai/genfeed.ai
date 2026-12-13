@@ -1,5 +1,5 @@
 import { FilmPreviewDto } from '@api/events/dto/event-film.dto';
-import { filmInputs } from '@api/events/event-film-catalog';
+import { filmInputs, filmScore } from '@api/events/event-film-catalog';
 import type { FilmOrder } from '@api/events/event-film-media.service';
 import { filmMotionPrompt } from '@api/events/event-film-pets';
 import { filmQuote } from '@api/events/event-film-pricing';
@@ -52,6 +52,14 @@ describe('film pets', () => {
     expect(inputs.art.style).toContain('Pets are animals');
     expect(inputs.sceneTemplate).toContain('Pets are animals');
     expect(inputs.names).toBe('Noa & Mia');
+  });
+
+  it('scores a film with pets from the same carol as one without', () => {
+    const withPets = { ...order({ pets }), id: 'order-1' } as FilmOrder;
+    const without = { ...order({}), id: 'order-1' } as FilmOrder;
+
+    expect(filmScore(withPets)).toEqual(filmScore(without));
+    expect(filmScore(withPets).url).toMatch(/^https:\/\//);
   });
 
   it('leaves an order without typed pets as it was', () => {

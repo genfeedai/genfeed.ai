@@ -467,6 +467,9 @@ export function FilmOrderPage({ token, locale }: Props) {
             ),
         )}
       </div>
+      {data.musicCredit && (
+        <InlineMessage tone="muted">{data.musicCredit}</InlineMessage>
+      )}
       {phase === 'review' && (
         <Review {...props} draft={draft} setDraft={setDraft} />
       )}

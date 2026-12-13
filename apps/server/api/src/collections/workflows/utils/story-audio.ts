@@ -62,10 +62,13 @@ export const generateSong = traced(
   },
 );
 
-/** Mix only local, previously authorized audio. A pair of quiet bells marks the opening. */
+/**
+ * Mix only local, previously authorized audio. A pair of quiet bells marks the opening.
+ * An attribution-licensed score's credit is written into the MP3's comment and copyright tags.
+ */
 export const radioMix = traced(
   'radioMix',
-  async (voice: Buffer, music: Buffer, seconds = 600) => {
+  async (voice: Buffer, music: Buffer, seconds = 600, credit?: string) => {
     if (!Number.isInteger(seconds) || seconds < 5 || seconds > 600)
       throw new Error('Invalid radio play length');
     const binary = await storyEncoder();
@@ -102,6 +105,14 @@ export const radioMix = traced(
         `[0:a]adelay=1800:all=1[spoken];[1:a]volume=0.16,atrim=duration=${seconds},afade=t=out:st=${seconds - 4}:d=4[score];[2:a]afade=t=out:d=1.5[bell];[3:a]afade=t=out:d=1.5,adelay=500:all=1[chime];[spoken][score][bell][chime]amix=inputs=4:duration=longest:normalize=0,alimiter=limit=0.95[out]`,
         '-map',
         '[out]',
+        ...(credit
+          ? [
+              '-metadata',
+              `comment=${credit}`,
+              '-metadata',
+              `copyright=${credit}`,
+            ]
+          : []),
         '-t',
         String(seconds + 120),
         '-b:a',
@@ -116,6 +127,48 @@ export const radioMix = traced(
         maxBuffer: 1024 * 1024,
       });
       return await readFile(join(dir, 'play.mp3'));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+);
+
+/** Loops a pooled score to the film's length, with a soft start and ending. */
+export const fitScore = traced(
+  'fitScore',
+  async (music: Buffer, seconds: number) => {
+    if (!Number.isFinite(seconds) || seconds < 5 || seconds > 900)
+      throw new Error('Invalid score length');
+    const binary = await storyEncoder();
+    if (!binary) throw new Error('Story audio requires FFmpeg');
+    const dir = await mkdtemp(join(tmpdir(), 'score-'));
+    try {
+      await writeFile(join(dir, 'music'), music);
+      await execute(
+        binary,
+        [
+          '-nostdin',
+          '-v',
+          'error',
+          '-protocol_whitelist',
+          'file',
+          '-stream_loop',
+          '-1',
+          '-i',
+          'music',
+          '-af',
+          `afade=t=in:d=1,afade=t=out:st=${seconds - 4}:d=4`,
+          '-t',
+          String(seconds),
+          '-b:a',
+          '160k',
+          '-c:a',
+          'libmp3lame',
+          'score.mp3',
+        ],
+        { cwd: dir, timeout: 180000, maxBuffer: 1024 * 1024 },
+      );
+      return await readFile(join(dir, 'score.mp3'));
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

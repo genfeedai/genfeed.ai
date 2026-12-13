@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
+  fitScore,
   generateSong,
   radioMix,
 } from '@api/collections/workflows/utils/story-audio';
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { exportStory } from '@api/collections/workflows/utils/story-export';
 import { eventEmailLocale } from '@api/events/event-email.copy';
-import { musicBox } from '@api/events/event-film-music';
+import { filmScore, filmScoreCredit } from '@api/events/event-film-catalog';
 import { filmMotionPrompt } from '@api/events/event-film-pets';
 import { type FilmWithItems, filmEdition } from '@api/events/event-film-render';
 import {
@@ -358,17 +359,30 @@ export class EventFilmMediaService {
         };
       }
       case 'musicSource': {
-        const music = await checkpoint('music', async () => ({
-          costCents: 0,
-          storageKey: await this.store(
-            musicBox(
-              CHRISTMAS_FILM.tiers[filmTier(film.tier)].scenes * 16 + 55,
+        const music = await checkpoint('music', async () => {
+          const score = filmScore(order);
+          const { data } = await downloadBounded(score.url, {
+            destination: { allowedSchemes: ['https:'] },
+            deadlineMs: 60000,
+            maxBytes: 25 * 1024 * 1024,
+            createError: () => new Error('Score download failed'),
+            timeoutError: new Error('Score download expired'),
+          });
+          return {
+            costCents: 0,
+            // The licence credit rides with the recording, so a resumed render credits what was recorded.
+            narration: score.credit,
+            storageKey: await this.store(
+              await fitScore(
+                data,
+                CHRISTMAS_FILM.tiers[filmTier(film.tier)].scenes * 16 + 55,
+              ),
+              'musics',
+              'audio/mpeg',
+              'mp3',
             ),
-            'musics',
-            'audio/wav',
-            'wav',
-          ),
-        }));
+          };
+        });
         return { musicUrl: await this.url(music), sourceType: 'upload' };
       }
       case 'story.compose-film': {
@@ -448,6 +462,7 @@ export class EventFilmMediaService {
           await this.read(this.stored(order, 'radio-speech')),
           await this.read(this.stored(order, 'music')),
           z.literal(600).parse(step.input.durationSeconds),
+          filmScoreCredit(film),
         );
         return {
           costCents: 0,
@@ -485,7 +500,7 @@ export class EventFilmMediaService {
     return this.sign(item.storageKey);
   }
   private async render(
-    { film }: FilmOrder,
+    order: FilmOrder,
     item: EventFilmItem,
     onSubmitted: Submitted,
     title: string,
@@ -494,7 +509,7 @@ export class EventFilmMediaService {
       this.queue,
       this.config.ingredientsEndpoint,
       { organizationId: '', userId: '' },
-      film,
+      { ...order.film, musicCredit: filmScoreCredit(order.film) },
       item,
       onSubmitted,
       title,

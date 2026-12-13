@@ -1,5 +1,5 @@
 import { FilmPreviewDto } from '@api/events/dto/event-film.dto';
-import { filmInputs } from '@api/events/event-film-catalog';
+import { filmInputs, filmScore } from '@api/events/event-film-catalog';
 import type { FilmOrder } from '@api/events/event-film-media.service';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -33,6 +33,19 @@ describe('film narrator', () => {
     ['the voice belongs to another language', GEORGE],
   ])('falls back to the first voice of the language when %s', (_, chosen) => {
     expect(filmInputs(order(chosen)).voice.voiceId).toBe(HELMUT);
+  });
+
+  it('keeps the picked narrator, the pets and the carol apart in one film', () => {
+    const pets = [{ name: 'Bruno', species: 'dog', appearance: 'brown' }];
+    const both = order(STEFAN);
+    both.film.answers = { ...(both.film.answers as object), pets };
+    const inputs = filmInputs(both);
+
+    expect(inputs.voice.voiceId).toBe(STEFAN);
+    expect(inputs.art.characters).toContain('Bruno');
+    expect(filmScore({ ...both, id: 'order-1' })).toEqual(
+      filmScore({ ...order(), id: 'order-1' }),
+    );
   });
 
   it('accepts a preview request with or without a narrator', async () => {

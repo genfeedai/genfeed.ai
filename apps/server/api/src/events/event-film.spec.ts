@@ -120,4 +120,82 @@ describe('story film contracts', () => {
       }
     },
   );
+  it('credits an attribution-licensed score under the closing names', () => {
+    const { scenes } = CHRISTMAS_FILM.tiers.classic;
+    const items = Array.from({ length: scenes }, (_, position) =>
+      ['speech', 'still'].map((kind) => ({
+        id: `${kind}${position}`,
+        position,
+        kind,
+        storageKey: 'ingredients/videos/stored',
+        durationMs: 3500,
+      })),
+    ).flat();
+    const order = {
+      ...film,
+      tier: 'classic',
+      items: [
+        ...items,
+        { kind: 'music', storageKey: 'ingredients/musics/score', id: 'score' },
+      ],
+    } as unknown as FilmWithItems;
+    const plain = filmRender(order, 'A & B', 'https://cdn.test').snapshot;
+    expect(plain.tracks.map((t) => t.id)).not.toContain('credit');
+    const { snapshot } = filmRender(
+      { ...order, musicCredit: 'Music: Jul by Scott Buckley, CC BY 4.0' },
+      'A & B',
+      'https://cdn.test',
+    );
+    const names = snapshot.tracks
+      .find((t) => t.id === 'text')
+      ?.clips.find((clip) => clip.id === 'credits');
+    const credit = snapshot.tracks.find((t) => t.id === 'credit')?.clips[0];
+    expect(credit?.textOverlay?.text).toBe(
+      'Music: Jul by Scott Buckley, CC BY 4.0',
+    );
+    expect(credit?.startFrame).toBe(names?.startFrame);
+    expect(credit?.durationFrames).toBe(names?.durationFrames);
+    expect(credit?.textOverlay?.position.y).toBeGreaterThan(50);
+  });
+  it('credits the pets and the score together in a film with both', () => {
+    const { scenes } = CHRISTMAS_FILM.tiers.classic;
+    const items = Array.from({ length: scenes }, (_, position) =>
+      ['speech', 'still'].map((kind) => ({
+        id: `${kind}${position}`,
+        position,
+        kind,
+        storageKey: 'ingredients/videos/stored',
+        durationMs: 3500,
+      })),
+    ).flat();
+    const { snapshot } = filmRender(
+      {
+        ...film,
+        tier: 'classic',
+        answers: {
+          pets: [{ name: 'Bruno', species: 'dog', appearance: 'brown' }],
+        },
+        musicCredit: 'Music: Jul by Scott Buckley, CC BY 4.0',
+        items: [
+          ...items,
+          {
+            kind: 'music',
+            storageKey: 'ingredients/musics/score',
+            id: 'score',
+          },
+        ],
+      } as unknown as FilmWithItems,
+      'A & B',
+      'https://cdn.test',
+    );
+    const names = snapshot.tracks
+      .find((t) => t.id === 'text')
+      ?.clips.find((clip) => clip.id === 'credits');
+    const credit = snapshot.tracks.find((t) => t.id === 'credit')?.clips[0];
+    expect(names?.textOverlay?.text).toBe('A · B · C · D · Bruno');
+    expect(credit?.textOverlay?.text).toBe(
+      'Music: Jul by Scott Buckley, CC BY 4.0',
+    );
+    expect(credit?.startFrame).toBe(names?.startFrame);
+  });
 });
