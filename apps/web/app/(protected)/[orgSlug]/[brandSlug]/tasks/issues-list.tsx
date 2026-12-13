@@ -211,6 +211,9 @@ export default function IssuesList() {
     statusParam && STATUS_ORDER.includes(statusParam as TaskStatus)
       ? (statusParam as TaskStatus)
       : '';
+  const [createError, setCreateError] = useState<
+    'prefixRequired' | 'createFailed' | null
+  >(null);
   const [state, dispatch] = useReducer(
     issuesListReducer,
     initialIssuesListState,
@@ -275,6 +278,7 @@ export default function IssuesList() {
 
   const handleCreateIssue = useCallback(async () => {
     if (!createTitle.trim() || isCreating) return;
+    setCreateError(null);
     dispatch({ type: 'SET_CREATING', payload: true });
     try {
       const service = await getTasksService();
@@ -287,7 +291,16 @@ export default function IssuesList() {
       dispatch({ type: 'RESET_CREATE_FORM' });
       void reloadIssues();
     } catch (error) {
-      logger.error('Failed to create task', error);
+      if (
+        error instanceof Error &&
+        error.message ===
+          'Organization must have a prefix set before creating tasks'
+      ) {
+        setCreateError('prefixRequired');
+      } else {
+        setCreateError('createFailed');
+        logger.error('Failed to create task', error);
+      }
       dispatch({ type: 'SET_CREATING', payload: false });
     }
   }, [
@@ -597,15 +610,21 @@ export default function IssuesList() {
       ) : null}
       <Dialog
         open={showCreateDialog}
-        onOpenChange={(open) =>
-          dispatch({ type: 'SET_SHOW_CREATE_DIALOG', payload: open })
-        }
+        onOpenChange={(open) => {
+          setCreateError(null);
+          dispatch({ type: 'SET_SHOW_CREATE_DIALOG', payload: open });
+        }}
       >
         <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{translate('createTaskTitle')}</DialogTitle>
           </DialogHeader>
           <DialogBody className="flex flex-col gap-4">
+            {createError && (
+              <p role="alert" className="text-sm text-destructive">
+                {translate(createError)}
+              </p>
+            )}
             <div className="space-y-4">
               <div>
                 <span className="mb-1 block text-xs font-medium text-muted-foreground">

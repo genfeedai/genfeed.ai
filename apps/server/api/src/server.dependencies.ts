@@ -87,6 +87,11 @@ export interface ServerLogger {
 }
 
 export interface ServerTwitterAnalytics {
+  refreshToken(
+    organizationId: string,
+    brandId: string,
+    credentialId: string,
+  ): Promise<Pick<Credential, 'accessToken'>>;
   /** Returns the credential, refreshing its OAuth2 token only when it is about to expire. */
   getValidCredential(
     organizationId: string,

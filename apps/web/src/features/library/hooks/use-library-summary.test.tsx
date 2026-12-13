@@ -126,6 +126,17 @@ describe('useLibrarySummary', () => {
     expect(result.current.error).toBeNull();
   });
 
+  it('recovers one dropped summary request without replaying HTTP failures', async () => {
+    fetchMock
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(createFetchResponse(true, SUMMARY_PAYLOAD));
+    const { result } = renderHook(() => useLibrarySummary(), { wrapper });
+    await waitFor(() =>
+      expect(result.current.summary).toEqual(SUMMARY_PAYLOAD),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('counts every brand on the organization Library', async () => {
     scopeMock.pageScope = 'org';
     fetchMock.mockResolvedValue(createFetchResponse(true, SUMMARY_PAYLOAD));

@@ -40,6 +40,8 @@
     "priorityColumn": "Priorität",
     "statusForTask": "Status für {title}",
     "priorityForTask": "Priorität für {title}",
+    "prefixRequired": "Lege ein Organisationskürzel mit drei Buchstaben fest oder bitte einen Administrator darum.",
+    "createFailed": "Die Aufgabe konnte nicht erstellt werden. Versuche es erneut.",
     "createTaskTitle": "Aufgabe erstellen",
     "creating": "Wird erstellt…",
     "titleLabel": "Titel",

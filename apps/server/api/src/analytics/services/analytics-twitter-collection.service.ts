@@ -22,6 +22,7 @@ import {
   type ServerPostAnalytics,
   type ServerTwitterAnalytics,
 } from '@api/server.dependencies';
+import { readTwitterHttpStatus } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type {
   AnalyticsCollectionAttemptRef,
@@ -132,10 +133,24 @@ export class AnalyticsTwitterCollectionService {
       await admitAnalyticsCollection(authorization);
       const sourceAttemptId = randomUUID(),
         requestStartedAt = new Date();
-      const analyticsMap = await this.twitterService.getMediaAnalyticsBatch(
-        tweetIds,
-        accessToken,
-      );
+      const analyticsMap = await this.twitterService
+        .getMediaAnalyticsBatch(tweetIds, accessToken)
+        .catch(async (error: unknown) => {
+          if (readTwitterHttpStatus(error) !== 401) throw error;
+          // A provider can invalidate a bearer before its recorded expiry. Retry only the read.
+          await admitAnalyticsCollection(authorization);
+          const fresh = await this.twitterService.refreshToken(
+            posts[0].organizationId,
+            posts[0].brandId,
+            credential.id,
+          );
+          if (!fresh.accessToken) throw error;
+          await admitAnalyticsCollection(authorization);
+          return this.twitterService.getMediaAnalyticsBatch(
+            tweetIds,
+            EncryptionUtil.decrypt(fresh.accessToken),
+          );
+        });
 
       const receivedAt = new Date();
       await admitAnalyticsCollection(authorization);

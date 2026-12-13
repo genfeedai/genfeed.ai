@@ -40,6 +40,8 @@
     "priorityColumn": "Prioridad",
     "statusForTask": "Estado de {title}",
     "priorityForTask": "Prioridad de {title}",
+    "prefixRequired": "Configura un prefijo de tres letras para la organización o pídeselo a un administrador.",
+    "createFailed": "No se pudo crear la tarea. Inténtalo de nuevo.",
     "createTaskTitle": "Crear tarea",
     "creating": "Creando…",
     "titleLabel": "Título",

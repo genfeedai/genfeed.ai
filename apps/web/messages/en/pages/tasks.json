@@ -40,6 +40,8 @@
     "priorityColumn": "Priority",
     "statusForTask": "Status for {title}",
     "priorityForTask": "Priority for {title}",
+    "prefixRequired": "Set a three-letter organization prefix before creating tasks, or ask an administrator to set it.",
+    "createFailed": "Could not create the task. Try again.",
     "createTaskTitle": "Create Task",
     "creating": "Creating…",
     "titleLabel": "Title",

@@ -163,7 +163,9 @@ export class ResendService {
             payload.replyTo ||
             ((await this.runtimeSettings.get()).emailReplyToAddress ??
               undefined),
-          subject: payload.subject,
+          subject: payload.subject
+            .replace(/[ \t]*[\r\n]+[ \t\r\n]*/g, ' ')
+            .trim(),
           text: payload.text,
           to: payload.to,
         },

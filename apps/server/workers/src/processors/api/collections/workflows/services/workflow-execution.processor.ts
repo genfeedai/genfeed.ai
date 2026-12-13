@@ -18,7 +18,7 @@ import { withLongJobWorkerOptions } from '@libs/jobs/bullmq-worker-lock.options'
 import { LoggerService } from '@libs/logger/logger.service';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { isExpectedPublishRefusal } from '@workers/monitoring/workflow-failure-fingerprint';
-import { isAgentTurnInsufficientCredits } from '@workers/processors/api/collections/workflows/services/insufficient-credits-failure.util';
+import { agentTurnStopReason } from '@workers/processors/api/collections/workflows/services/agent-turn-stop-reason.util';
 import { isLostPublishClaim } from '@workers/processors/api/collections/workflows/services/lost-publish-claim.util';
 import {
   type ModuleAccessDenial,
@@ -413,17 +413,17 @@ export class WorkflowExecutionProcessor extends WorkerHost {
         workflowId: result.provenance.workflowId,
       };
     }
+    const stopReason = agentTurnStopReason(
+      systemRun.input.canonicalId,
+      result.execution.error,
+    );
     if (
       result.execution.status === WorkflowExecutionStatus.FAILED &&
-      isAgentTurnInsufficientCredits(
-        systemRun.input.canonicalId,
-        result.execution.error,
-      )
+      stopReason
     ) {
-      // The turn's fail node already told the thread. Retrying cannot add
-      // credits, so the job completes instead of reporting a handled state.
+      // The fail node recorded the reason. Keep the failed execution while the user corrects it.
       this.logger.warn(
-        `${this.logContext} agent turn stopped for insufficient credits`,
+        `${this.logContext} agent turn stopped for ${stopReason}`,
         {
           canonicalId: systemRun.input.canonicalId,
           executionId: result.provenance.executionId,

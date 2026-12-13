@@ -1,4 +1,8 @@
-import { type AgentThread, useAgentChatStore } from '@genfeedai/agent';
+import {
+  AgentApiRequestError,
+  type AgentThread,
+  useAgentChatStore,
+} from '@genfeedai/agent';
 import { AgentThreadKind, AgentThreadStatus } from '@genfeedai/contracts';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -49,6 +53,24 @@ describe('useThreadResolution', () => {
     useAgentChatStore.setState({
       threads: [makeThread('review'), makeThread('working')],
     });
+  });
+
+  it('retries an interrupted archived page without duplicating threads', async () => {
+    const api = makeApi([
+      makeThread('recovered', { status: AgentThreadStatus.ARCHIVED }),
+    ]);
+    api.getThreads.mockRejectedValueOnce(
+      new AgentApiRequestError({
+        source: 'network',
+        status: 0,
+        message: 'Failed to fetch',
+      }),
+    );
+    const { result } = renderHook(() => useThreadResolution(api, true));
+    await waitFor(() =>
+      expect(result.current.isResolved('recovered')).toBe(true),
+    );
+    expect(api.getThreads).toHaveBeenCalledTimes(2);
   });
 
   it('starts from the threads already archived, never the master', async () => {

@@ -67,7 +67,7 @@ describe('TasksService', () => {
 
     expect(http.get).toHaveBeenCalledWith('/by-identifier/GEN-42');
     expect(result).toBeInstanceOf(Task);
-    expect(result.id).toBe(taskId);
+    expect(result?.id).toBe(taskId);
   });
 
   it('getChildren GETs the children collection', async () => {
@@ -196,13 +196,20 @@ describe('TasksService', () => {
     });
   });
 
-  it('wraps failures in a structured error', async () => {
+  it('returns the empty detail state for a missing task identifier', async () => {
     http.get.mockRejectedValue({
       response: { data: { message: 'not found' }, status: 404 },
     });
+    await expect(service.getByIdentifier('ABC-123')).resolves.toBeNull();
+  });
 
-    await expect(service.getByIdentifier('GEN-404')).rejects.toMatchObject({
-      status: 404,
+  it('wraps access failures in a structured error', async () => {
+    http.get.mockRejectedValue({
+      response: { data: { message: 'forbidden' }, status: 403 },
+    });
+
+    await expect(service.getByIdentifier('GEN-403')).rejects.toMatchObject({
+      status: 403,
     });
   });
 });

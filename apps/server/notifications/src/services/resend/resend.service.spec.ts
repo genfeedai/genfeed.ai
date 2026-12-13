@@ -133,6 +133,25 @@ describe('ResendService', () => {
     );
   });
 
+  it('folds multiline subjects without changing message bodies or idempotency', async () => {
+    mockSend.mockResolvedValue({ data: { id: 'email' }, error: null });
+    await service.sendEmail({
+      subject: 'Launch\r\n  draft\nreview\rnow',
+      html: '<p>First\nSecond</p>',
+      text: 'First\nSecond',
+      to: 'test@example.com',
+      idempotencyKey: 'notice-1',
+    });
+    expect(mockSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: 'Launch draft review now',
+        html: '<p>First\nSecond</p>',
+        text: 'First\nSecond',
+      }),
+      { idempotencyKey: 'notice-1' },
+    );
+  });
+
   it('sends successfully', async () => {
     configMock.get.mockImplementation((key: string) => {
       if (key === 'RESEND_API_KEY') return 're_test';

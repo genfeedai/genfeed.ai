@@ -307,6 +307,26 @@ describe('IssuesList inline editing and deep links', () => {
     });
   });
 
+  it('explains a missing prefix and preserves the draft for retry', async () => {
+    const createTask = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error('Organization must have a prefix set before creating tasks'),
+      )
+      .mockResolvedValueOnce({});
+    mocks.getService.mockResolvedValue({ findAllPage: mocks.list, createTask });
+    renderIssuesList();
+    fireEvent.click(await screen.findByRole('button', { name: 'New Task' }));
+    const input = screen.getByPlaceholderText('Task title');
+    fireEvent.change(input, { target: { value: 'Draft' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/prefix/);
+    expect(screen.getByDisplayValue('Draft')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(createTask).toHaveBeenCalledTimes(2);
+  });
+
   it('opens the task modal from the taskId query param', async () => {
     mocks.searchParams = new URLSearchParams('taskId=failed-task');
 

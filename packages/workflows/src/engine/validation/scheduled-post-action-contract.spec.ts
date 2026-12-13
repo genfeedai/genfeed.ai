@@ -135,6 +135,30 @@ describe('scheduled-post action source contract', () => {
     },
   );
 
+  it('passes classified delivery failures to finalization and rejects unknown kinds', () => {
+    const result = {
+      ...PUBLISH_RESULT,
+      success: false,
+      executionState: 'failed',
+      externalId: null,
+      errorKind: 'content_rejected',
+    };
+    const delivery = compileScheduledPostContract('scheduled-post.deliver');
+    expect(() => delivery.validateOutput(result, PROVENANCE)).not.toThrow();
+    expect(() =>
+      compileScheduledPostContract('scheduled-post.finalize').validateInput(
+        {
+          ...inputFor('scheduled-post.finalize', 'scheduled_sweep'),
+          delivery: result,
+        },
+        PROVENANCE,
+      ),
+    ).not.toThrow();
+    expect(() =>
+      delivery.validateOutput({ ...result, errorKind: 'unknown' }, PROVENANCE),
+    ).toThrow('$.errorKind');
+  });
+
   it('still rejects an unknown visibility and unrelated properties', () => {
     const contract = compileScheduledPostContract('scheduled-post.deliver');
     expect(() =>

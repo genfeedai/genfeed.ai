@@ -522,6 +522,48 @@ describe('ApifyBaseService', () => {
       expect(httpService.post).toHaveBeenCalledTimes(2);
     });
 
+    it('holds a payment refusal only for the affected actor and retries after expiry', async () => {
+      httpService.post.mockReturnValue(
+        of({ status: 402, data: { error: { message: 'private detail' } } }),
+      );
+      for (const actor of ['test/actor', 'test/actor', 'test/other']) {
+        await expect(service.runActor(actor, {})).rejects.toMatchObject({
+          isNotFound: false,
+        });
+      }
+      expect(httpService.post).toHaveBeenCalledTimes(2);
+      expect(JSON.stringify(loggerService.warn.mock.calls)).not.toContain(
+        'private detail',
+      );
+      now += 15 * 60 * 1000 + 1;
+      await expect(service.runActor('test/actor', {})).rejects.toMatchObject({
+        isNotFound: false,
+      });
+      expect(httpService.post).toHaveBeenCalledTimes(3);
+    });
+
+    it('suspends the token across actors only on an explicit 402 account limit', async () => {
+      httpService.post.mockReturnValue(
+        of({
+          status: 402,
+          data: {
+            error: {
+              type: 'monthly-usage-hard-limit-exceeded',
+              message: 'private detail',
+            },
+          },
+        }),
+      );
+      await expect(service.runActor('test/actor', {})).rejects.toThrow();
+      await expect(service.runActor('test/other', {})).rejects.toThrow(
+        /suspended/i,
+      );
+      expect(httpService.post).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(loggerService.error.mock.calls)).not.toContain(
+        'private detail',
+      );
+    });
+
     describe('actor-start 404', () => {
       const NOT_FOUND_RESPONSE = {
         data: {
@@ -555,7 +597,7 @@ describe('ApifyBaseService', () => {
         expect(held).toMatchObject({ isNotFound: true });
       });
 
-      it('lets only success and 404 through the shared interceptor', async () => {
+      it('lets success and classified refusals through the shared interceptor', async () => {
         httpService.post.mockReturnValue(of(NOT_FOUND_RESPONSE));
         await expect(service.runActor('test/actor', {})).rejects.toBeDefined();
 
@@ -563,8 +605,8 @@ describe('ApifyBaseService', () => {
           validateStatus: (status: number) => boolean;
         };
         expect(
-          [200, 201, 404, 401, 429, 500].map(config.validateStatus),
-        ).toEqual([true, true, true, false, false, false]);
+          [200, 201, 402, 404, 401, 429, 500].map(config.validateStatus),
+        ).toEqual([true, true, true, true, false, false, false]);
       });
 
       it('does not call the same unavailable actor again until the hold ends', async () => {
