@@ -470,7 +470,11 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
   });
 
   it('stores pets and bills each one as an extra cast member at checkout', async () => {
-    const pet = { name: 'Bruno', species: 'dog', appearance: 'brown beagle' };
+    const pet = {
+      name: 'Bruno',
+      species: 'dog' as const,
+      appearance: 'brown beagle',
+    };
     const { token } = await service.preview({
       ...dto,
       email: `pet${email}`,
@@ -478,7 +482,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       answers: [...dto.answers],
       descriptions: [...dto.descriptions],
       pets: [
-        pet as const,
+        pet,
         { name: 'Miso', species: 'cat', appearance: 'black, white paws' },
       ],
     });
