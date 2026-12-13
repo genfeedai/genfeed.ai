@@ -3,9 +3,12 @@
 import type { GenerationPlaceholderProps } from '@genfeedai/props/ui/feedback/generation-placeholder.props';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { estimateGenerationPercent } from '@helpers/generation-eta.helper';
-import { useEffect, useState } from 'react';
-
-const TICK_MS = 500;
+import { useState, useSyncExternalStore } from 'react';
+import {
+  readGenerationClockTick,
+  subscribeGenerationClock,
+  subscribeNothing,
+} from './generation-clock';
 
 function toEpochMs(startedAt: GenerationPlaceholderProps['startedAt']): number {
   return typeof startedAt === 'number'
@@ -43,27 +46,19 @@ export default function GenerationPlaceholder({
   className,
 }: GenerationPlaceholderProps) {
   const start = toEpochMs(startedAt);
-  const [percent, setPercent] = useState(() =>
-    readPercent(start, estimatedDurationMs, progress),
+  const isTimed = Number.isFinite(start);
+  // Re-renders on the shared clock's tick; the time itself is read below.
+  useSyncExternalStore(
+    isTimed ? subscribeGenerationClock : subscribeNothing,
+    readGenerationClockTick,
+    readGenerationClockTick,
   );
+  const current = readPercent(start, estimatedDurationMs, progress);
 
-  // use-effect-audit: ignore runs a setInterval clock for the estimated percentage
-  useEffect(() => {
-    const tick = () =>
-      setPercent((shown) =>
-        Math.max(shown, readPercent(start, estimatedDurationMs, progress)),
-      );
-    tick();
-    if (!Number.isFinite(start)) return;
-    const timer = window.setInterval(tick, TICK_MS);
-    return () => window.clearInterval(timer);
-  }, [start, estimatedDurationMs, progress]);
-
-  // A newly reported value shows on this render, not on the clock's next tick.
-  const shown = Math.max(
-    percent,
-    estimateGenerationPercent({ elapsedMs: 0, progress }),
-  );
+  // The highest value shown so far, so a regressed report never moves it back.
+  const [peak, setPeak] = useState(current);
+  if (current > peak) setPeak(current);
+  const shown = Math.max(peak, current);
 
   return (
     <div
@@ -77,7 +72,7 @@ export default function GenerationPlaceholder({
     >
       <div
         aria-hidden="true"
-        className="absolute inset-0 text-foreground/25 motion-safe:animate-generation-dots"
+        className="absolute inset-0 text-foreground/20 motion-safe:animate-generation-dots"
         data-motion="allow"
         style={{
           backgroundImage:
