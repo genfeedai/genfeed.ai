@@ -1,4 +1,8 @@
 import type { BrandAccessActor } from '@api/authorization/brand-access/brand-access.service';
+import {
+  BREAKOUT_WINNER_DETECTED_EVENT,
+  type BreakoutWinnerDetectedEvent,
+} from '@api/collections/outliers/breakout-winner-detected.event';
 import type { DetectedBreakoutSource } from '@api/collections/outliers/services/breakout-response-execution-queue.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -6,7 +10,8 @@ import { scopedWhere } from '@api/tenancy/scoped-where';
 import { ActivityKey, ActivitySource } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
@@ -60,7 +65,8 @@ function snippet(text: string | null | undefined): string | null {
  * remixing (#5788). The offer only records an activity, so it spends nothing and
  * does not depend on the organization's breakout-response opt-in. One offer per
  * detected response: a repeat collection of the same post returns the first
- * activity and writes nothing.
+ * activity and writes nothing. Every collection still announces the winner, so the
+ * organization's opt-in breakout drafts (#13088) can follow without blocking it.
  */
 @Traced()
 @Injectable()
@@ -71,6 +77,7 @@ export class BreakoutRemixOfferService {
     private readonly prisma: PrismaService,
     private readonly activityRecorder: ActivityRecorderService,
     private readonly logger: LoggerService,
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   /**
@@ -137,6 +144,16 @@ export class BreakoutRemixOfferService {
       sourcePostId: post ? null : (nativePost?.id ?? null),
       version: 1,
     };
+    const winner: BreakoutWinnerDetectedEvent = {
+      brandId: source.brandId,
+      organizationId: source.organizationId,
+      platform: source.platform,
+      postId: payload.postId,
+      responseId: response.id,
+      sourcePostId: payload.sourcePostId,
+      userId: actor.userId,
+    };
+    this.events?.emit(BREAKOUT_WINNER_DETECTED_EVENT, winner);
     const preview =
       snippet(post?.label) ??
       snippet(post?.description) ??

@@ -2,6 +2,7 @@ import { BrandedGenerationReceiptsHttpModule } from '@api/collections/branded-ge
 import { ContentLearningModule } from '@api/collections/content-learning/content-learning.module';
 import { LibraryElementsModule } from '@api/collections/library-elements/library-elements.module';
 import { OutlierLibraryModule } from '@api/collections/outlier-library/outlier-library.module';
+import { BreakoutRepurposeDraftsModule } from '@api/collections/outliers/breakout-repurpose-drafts.module';
 import { OutliersModule } from '@api/collections/outliers/outliers.module';
 import { TurboProjectsModule } from '@api/collections/turbo-projects/turbo-projects.module';
 import { VisualProjectsModule } from '@api/collections/visual-projects/visual-projects.module';
@@ -216,6 +217,8 @@ import { Module } from '@nestjs/common';
     LongFormDeliveriesModule,
     OutlierLibraryModule,
     OutliersModule,
+    // Opt-in breakout drafts follow the winner event of a collection here (#13088).
+    BreakoutRepurposeDraftsModule,
     MarketplaceCreditPurchaseModule,
     MarketplaceIntegrationModule,
     McpApprovalsModule,

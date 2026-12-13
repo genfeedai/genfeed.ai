@@ -837,6 +837,11 @@
         "confirm": "Lässt eine Antwort sich ohne Ihre Prüfung selbst planen",
         "requiresResponses": "Aktivieren Sie zuerst die Breakout-Antworten."
       },
+      "breakoutDrafts": {
+        "label": "Breakout-Entwürfe",
+        "description": "Wenn einer Ihrer Beiträge abhebt, speichern Sie ihn als Entwurf für jeden Ihrer anderen verbundenen Kanäle. Verbraucht keine Credits. Entwürfe werden nie geplant oder veröffentlicht.",
+        "confirm": "Speichert einen Entwurf für jeden anderen verbundenen Kanal, wenn ein Beitrag abhebt"
+      },
       "brandVision": {
         "label": "Marken-Bildprüfungen",
         "description": "Liest Ihre Bilder und Videos auf erforderlichen Text, Logos und Produkte, bevor sie freigegeben werden können.",

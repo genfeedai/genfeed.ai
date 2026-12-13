@@ -2060,6 +2060,9 @@ model OrganizationSetting {
   // provider to read branded visuals. Platform switches stay the master kill switches.
   isBreakoutResponsesEnabled     Boolean           @default(false)
   isBreakoutAutoPublishEnabled   Boolean           @default(false)
+  // #13088. Saves each detected breakout as draft posts for the brand's other connected
+  // channels. Deterministic (no credits); drafts are never scheduled or published.
+  isBreakoutRepurposeDraftsEnabled Boolean         @default(false)
   isBrandVisionChecksEnabled     Boolean           @default(false)
   // Organization half of "Require approval for MCP requests". Off by default; an MCP
   // generation skips the approvals queue only when this and the member's own

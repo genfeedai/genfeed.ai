@@ -252,6 +252,16 @@ export class CreateOrganizationSettingDto {
   @ApiProperty({
     default: false,
     description:
+      "Saves a detected own-account breakout as draft posts for the brand's other connected channels (#13088). Deterministic, never scheduled or published. Off by default; owners and admins may change it.",
+    required: false,
+  })
+  readonly isBreakoutRepurposeDraftsEnabled?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({
+    default: false,
+    description:
       'Paid provider reading of branded visuals (#6727). Off by default; owners and admins may change it.',
     required: false,
   })

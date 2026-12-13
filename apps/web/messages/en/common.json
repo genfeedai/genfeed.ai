@@ -1489,6 +1489,11 @@
         "confirm": "Lets a response schedule itself without your review",
         "requiresResponses": "Turn on breakout responses first."
       },
+      "breakoutDrafts": {
+        "label": "Breakout drafts",
+        "description": "When one of your posts takes off, save it as a draft for each of your other connected channels. Spends no credits. Drafts are never scheduled or published.",
+        "confirm": "Saves a draft for every other connected channel when a post takes off"
+      },
       "brandVision": {
         "label": "Brand vision checks",
         "description": "Read your images and videos for required text, logos and products before they can be approved.",
