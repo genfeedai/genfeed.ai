@@ -3,7 +3,7 @@ import {
   findLibraryAutoSortFolder,
   isFiledLibraryAutoSortKind,
   LIBRARY_AUTO_SORT_MIN_CONFIDENCE,
-} from '@api/collections/ingredients/utils/library-auto-sort.util';
+} from '@api/collections/library-auto-sort/utils/library-auto-sort.util';
 import { testId } from '@helpers/testing/test-id.helper';
 import { describe, expect, it } from 'vitest';
 

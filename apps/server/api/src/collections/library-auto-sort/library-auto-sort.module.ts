@@ -4,8 +4,8 @@
  */
 
 import { CreditsModule } from '@api/collections/credits/credits.module';
-import { LibraryAutoSortController } from '@api/collections/ingredients/controllers/library-auto-sort.controller';
-import { LibraryAutoSortService } from '@api/collections/ingredients/services/library-auto-sort.service';
+import { LibraryAutoSortController } from '@api/collections/library-auto-sort/controllers/library-auto-sort.controller';
+import { LibraryAutoSortService } from '@api/collections/library-auto-sort/services/library-auto-sort.service';
 import { MembersModule } from '@api/collections/members/members.module';
 import { ModelsModule } from '@api/collections/models/models.module';
 import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';

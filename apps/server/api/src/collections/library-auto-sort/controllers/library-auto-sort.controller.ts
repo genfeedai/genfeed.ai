@@ -3,15 +3,16 @@ import { CreditsUtilsService } from '@api/collections/credits/services/credits.u
 import {
   LibraryAutoSortApplyDto,
   LibraryAutoSortUndoDto,
-} from '@api/collections/ingredients/dto/library-auto-sort.dto';
-import { LibraryAutoSortService } from '@api/collections/ingredients/services/library-auto-sort.service';
-import type { LibraryAutoSortActor } from '@api/collections/ingredients/utils/library-auto-sort.util';
+} from '@api/collections/library-auto-sort/dto/library-auto-sort.dto';
+import { LibraryAutoSortService } from '@api/collections/library-auto-sort/services/library-auto-sort.service';
+import type { LibraryAutoSortActor } from '@api/collections/library-auto-sort/utils/library-auto-sort.util';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import {
   Credits,
   DeferCreditsUntilModelResolution,
 } from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -22,7 +23,7 @@ import { API_KEY_MEDIA_WRITE_SCOPES } from '@api/helpers/utils/auth/api-key-rout
 import { finalizeDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
 import { assertOrganizationCreditsAvailable } from '@api/helpers/utils/credits/organization-credits-gate.util';
 import { MINIMUM_ACTION_CREDITS } from '@api/helpers/utils/text-pricing/text-pricing.util';
-import { ActivitySource } from '@genfeedai/contracts';
+import { ActivitySource, MemberRole } from '@genfeedai/contracts';
 import type {
   ILibraryAutoSortApplyResult,
   ILibraryAutoSortSuggestion,
@@ -46,6 +47,9 @@ import type { Request } from 'express';
  *
  * Only suggest costs credits: each image the vision model reads is billed to
  * the organization on the tokens it used. Apply and undo are free.
+ *
+ * Same roles as moving assets to a brand: members who edit the Library, not
+ * analytics or support seats.
  */
 @AutoSwagger()
 @Controller('ingredients/auto-sort')
@@ -58,6 +62,12 @@ export class LibraryAutoSortController {
   ) {}
 
   @Post('suggest')
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
   @RequiredScopes(...API_KEY_MEDIA_WRITE_SCOPES)
   @HttpCode(HttpStatus.OK)
   @UseGuards(CreditsGuard)
@@ -89,6 +99,12 @@ export class LibraryAutoSortController {
   }
 
   @Post('apply')
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
   @RequiredScopes(...API_KEY_MEDIA_WRITE_SCOPES)
   @HttpCode(HttpStatus.OK)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -100,6 +116,12 @@ export class LibraryAutoSortController {
   }
 
   @Post('undo')
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
   @RequiredScopes(...API_KEY_MEDIA_WRITE_SCOPES)
   @HttpCode(HttpStatus.OK)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

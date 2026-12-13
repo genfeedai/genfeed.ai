@@ -1,8 +1,8 @@
-import { LibraryAutoSortService } from '@api/collections/ingredients/services/library-auto-sort.service';
+import { LibraryAutoSortService } from '@api/collections/library-auto-sort/services/library-auto-sort.service';
 import {
   buildLibraryAutoSortCacheKey,
   type LibraryAutoSortActor,
-} from '@api/collections/ingredients/utils/library-auto-sort.util';
+} from '@api/collections/library-auto-sort/utils/library-auto-sort.util';
 import { calculateReportedTextCredits } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
@@ -22,6 +22,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const ORG = testId('org');
 const BRAND = testId('brand');
 const OTHER_BRAND = testId('brand', 2);
+const OTHER_ORG = testId('org', 2);
 const USER = testId('user');
 const OTHER_USER = testId('user', 2);
 const CDN = 'https://cdn.test';
@@ -50,8 +51,18 @@ interface FakeFolder {
 
 interface FakeLink {
   ingredientId: string;
+  organizationId: string;
   postId: string;
   position: number;
+}
+
+interface FolderWhere {
+  brandId?: string;
+  id?: { in: string[] };
+  ingredients?: { none: { isDeleted: boolean } };
+  isDeleted?: boolean;
+  OR?: Array<{ brandId: string | null; organizationId: string }>;
+  organizationId: string;
 }
 
 interface IngredientWhere {
@@ -104,6 +115,7 @@ function matchesIngredient(row: FakeAsset, where: IngredientWhere): boolean {
  */
 function createFakePrisma(state: {
   assets: FakeAsset[];
+  deletedPostIds: string[];
   folders: FakeFolder[];
   links: FakeLink[];
   personaAvatars: string[];
@@ -129,37 +141,40 @@ function createFakePrisma(state: {
           };
         },
       ),
-      findMany: vi.fn(
-        async (args: {
-          where: {
-            brandId?: string;
-            id?: { in: string[] };
-            ingredients?: { none: { isDeleted: boolean } };
-            organizationId: string;
-          };
-        }) =>
-          state.folders
-            .filter(
-              (folder) =>
-                !folder.isDeleted &&
-                folder.organizationId === args.where.organizationId &&
-                (!args.where.id ||
-                  (args.where.id.in.includes(folder.id) &&
-                    folder.brandId === args.where.brandId &&
-                    (!args.where.ingredients ||
-                      !state.assets.some(
-                        (row) => !row.isDeleted && row.folderId === folder.id,
-                      )))),
-            )
-            .map(({ brandId, id, label }) => ({ brandId, id, label })),
-      ),
+      findMany: vi.fn(async (args: { where: FolderWhere }) => {
+        const { where } = args;
+        return state.folders
+          .filter(
+            (folder) =>
+              folder.organizationId === where.organizationId &&
+              (where.isDeleted === undefined ||
+                folder.isDeleted === where.isDeleted) &&
+              (where.id === undefined || where.id.in.includes(folder.id)) &&
+              (where.brandId === undefined ||
+                folder.brandId === where.brandId) &&
+              (where.OR === undefined ||
+                where.OR.some(
+                  (scope) =>
+                    scope.organizationId === folder.organizationId &&
+                    scope.brandId === folder.brandId,
+                )) &&
+              (where.ingredients === undefined ||
+                !state.assets.some(
+                  (row) => !row.isDeleted && row.folderId === folder.id,
+                )),
+          )
+          .map(({ brandId, id, label }) => ({ brandId, id, label }));
+      }),
       updateMany: vi.fn(
         async (args: {
           data: { isDeleted: boolean };
           where: IngredientWhere;
         }) => {
           for (const folder of state.folders) {
-            if (args.where.id?.in.includes(folder.id)) {
+            if (
+              args.where.id?.in.includes(folder.id) &&
+              folder.organizationId === args.where.organizationId
+            ) {
               folder.isDeleted = args.data.isDeleted;
             }
           }
@@ -214,49 +229,38 @@ function createFakePrisma(state: {
         })),
       ),
     },
+    post: {
+      findMany: vi.fn(
+        async (args: { where: { id: { in: string[] }; isDeleted: boolean } }) =>
+          args.where.id.in
+            .filter((id) => !state.deletedPostIds.includes(id))
+            .map((id) => ({ id })),
+      ),
+    },
     postIngredient: {
       findMany: vi.fn(
         async (args: {
           where: {
-            ingredient?: IngredientWhere;
             ingredientId?: { in: string[] };
+            organizationId: string;
             position: number | { gt: number };
             postId?: { in: string[] };
           };
         }) => {
           const { where } = args;
-          if (typeof where.position === 'number') {
-            return state.links
-              .filter(
-                (link) =>
-                  link.position === 0 &&
-                  where.ingredientId?.in.includes(link.ingredientId),
-              )
-              .map(({ ingredientId, postId }) => ({ ingredientId, postId }));
-          }
           return state.links
             .filter(
               (link) =>
-                link.position > 0 && where.postId?.in.includes(link.postId),
+                link.organizationId === where.organizationId &&
+                (typeof where.position === 'number'
+                  ? link.position === where.position
+                  : link.position > where.position.gt) &&
+                (where.ingredientId === undefined ||
+                  where.ingredientId.in.includes(link.ingredientId)) &&
+                (where.postId === undefined ||
+                  where.postId.in.includes(link.postId)),
             )
-            .flatMap((link) => {
-              const row = state.assets.find(
-                (candidate) => candidate.id === link.ingredientId,
-              );
-              return row && matchesIngredient(row, where.ingredient ?? {})
-                ? [
-                    {
-                      ingredient: {
-                        brandId: row.brandId,
-                        id: row.id,
-                        scope: row.scope,
-                        userId: row.userId,
-                      },
-                      postId: link.postId,
-                    },
-                  ]
-                : [];
-            });
+            .map(({ ingredientId, postId }) => ({ ingredientId, postId }));
         },
       ),
     },
@@ -287,7 +291,13 @@ describe('LibraryAutoSortService', () => {
   let service: LibraryAutoSortService;
 
   beforeEach(() => {
-    state = { assets: [], folders: [], links: [], personaAvatars: [] };
+    state = {
+      assets: [],
+      deletedPostIds: [],
+      folders: [],
+      links: [],
+      personaAvatars: [],
+    };
     prisma = createFakePrisma(state);
     cache = createCache();
     visionAnswer = { confidence: 0.9, kind: 'product', reason: 'A bottle' };
@@ -488,9 +498,24 @@ describe('LibraryAutoSortService', () => {
       const filedSlide = asset(3, { folderId: testId('folder', 9) });
       state.assets.push(cover, slide, filedSlide);
       state.links.push(
-        { ingredientId: cover.id, postId: 'post-1', position: 0 },
-        { ingredientId: slide.id, postId: 'post-1', position: 1 },
-        { ingredientId: filedSlide.id, postId: 'post-1', position: 2 },
+        {
+          ingredientId: cover.id,
+          organizationId: ORG,
+          postId: 'post-1',
+          position: 0,
+        },
+        {
+          ingredientId: slide.id,
+          organizationId: ORG,
+          postId: 'post-1',
+          position: 1,
+        },
+        {
+          ingredientId: filedSlide.id,
+          organizationId: ORG,
+          postId: 'post-1',
+          position: 2,
+        },
       );
 
       const suggestion = await service.suggest(actor, () => undefined);
@@ -542,6 +567,88 @@ describe('LibraryAutoSortService', () => {
 
       expect(undone.restoredIds).toEqual([sorted.id]);
       expect(undone.removedFolderIds).toEqual([]);
+    });
+  });
+
+  // Foreign-id coverage: every id a write DTO carries is looked up inside the
+  // caller's organization and brand, so an id of another organization is
+  // refused and nothing is stored (foreign-id-fields.covered.testing.ts).
+  describe('ids of another organization', () => {
+    const foreignFolder: FakeFolder = {
+      brandId: OTHER_BRAND,
+      id: testId('folder', 50),
+      isDeleted: false,
+      label: 'Products',
+      organizationId: OTHER_ORG,
+    };
+
+    beforeEach(() => {
+      state.folders.push({ ...foreignFolder });
+    });
+
+    it('refuses a folder of another organization and files nothing', async () => {
+      const mine = asset(1);
+      state.assets.push(mine);
+
+      const result = await service.apply(actor, [
+        { folderId: foreignFolder.id, ingredientIds: [mine.id] },
+      ]);
+
+      expect(result).toEqual({
+        createdFolderIds: [],
+        moves: [],
+        skippedIds: [mine.id],
+      });
+      expect(mine.folderId).toBeNull();
+      expect(prisma.folder.create).not.toHaveBeenCalled();
+      expect(prisma.ingredient.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('skips assets of another organization and moves none of them', async () => {
+      const foreign = asset(1, {
+        brandId: OTHER_BRAND,
+        organizationId: OTHER_ORG,
+      });
+      state.assets.push(foreign);
+
+      const result = await service.apply(actor, [
+        { ingredientIds: [foreign.id], label: 'Products' },
+      ]);
+
+      expect(result).toEqual({
+        createdFolderIds: [],
+        moves: [],
+        skippedIds: [foreign.id],
+      });
+      expect(foreign.folderId).toBeNull();
+      expect(prisma.folder.create).not.toHaveBeenCalled();
+    });
+
+    it('undo restores nothing and deletes no folder of another organization', async () => {
+      const foreign = asset(1, {
+        brandId: OTHER_BRAND,
+        folderId: foreignFolder.id,
+        organizationId: OTHER_ORG,
+      });
+      const emptyForeign: FakeFolder = {
+        ...foreignFolder,
+        id: testId('folder', 51),
+      };
+      state.assets.push(foreign);
+      state.folders.push(emptyForeign);
+
+      const undone = await service.undo(actor, {
+        createdFolderIds: [emptyForeign.id],
+        moves: [{ folderId: foreignFolder.id, ingredientIds: [foreign.id] }],
+      });
+
+      expect(undone).toEqual({ removedFolderIds: [], restoredIds: [] });
+      expect(foreign.folderId).toBe(foreignFolder.id);
+      expect(
+        state.folders.find((folder) => folder.id === emptyForeign.id),
+      ).toEqual(expect.objectContaining({ isDeleted: false }));
+      expect(prisma.ingredient.updateMany).not.toHaveBeenCalled();
+      expect(prisma.folder.updateMany).not.toHaveBeenCalled();
     });
   });
 });

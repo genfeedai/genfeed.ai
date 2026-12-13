@@ -21,7 +21,7 @@ export interface LibraryAutoSortFolderOption {
 }
 
 /** Bump when the prompt or the kinds change, so old answers are not reused. */
-export const LIBRARY_AUTO_SORT_CACHE_VERSION = 'v1';
+const LIBRARY_AUTO_SORT_CACHE_VERSION = 'v1';
 
 /** A vision answer is kept this long; a click after it expires asks again. */
 export const LIBRARY_AUTO_SORT_CACHE_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -33,6 +33,18 @@ export const LIBRARY_AUTO_SORT_MIN_CONFIDENCE = 0.5;
 export const LIBRARY_AUTO_SORT_VISION_CONCURRENCY = 4;
 
 export const LIBRARY_AUTO_SORT_MAX_TOKENS = 160;
+
+/**
+ * Most folders one sort reads to match a label. A brand past this many still
+ * sorts; a label held only by a later folder gets a new folder of that name.
+ */
+export const LIBRARY_AUTO_SORT_MAX_FOLDERS = 500;
+
+/** Most characters read to spot images used as a character's avatar or reference. */
+export const LIBRARY_AUTO_SORT_MAX_PERSONAS = 500;
+
+/** Most carousel links read for one apply: covers, then their later slides. */
+export const LIBRARY_AUTO_SORT_MAX_CAROUSEL_LINKS = 2000;
 
 const SCREENSHOT_LABEL_PATTERN =
   /screen[\s_-]?shot|cleanshot|screen[\s_-]?capture|capture d.[ée]cran/i;

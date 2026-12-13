@@ -7,13 +7,16 @@ import {
   getLibraryAutoSortFolderLabel,
   isFiledLibraryAutoSortKind,
   LIBRARY_AUTO_SORT_CACHE_TTL_SECONDS,
+  LIBRARY_AUTO_SORT_MAX_CAROUSEL_LINKS,
+  LIBRARY_AUTO_SORT_MAX_FOLDERS,
+  LIBRARY_AUTO_SORT_MAX_PERSONAS,
   LIBRARY_AUTO_SORT_MAX_TOKENS,
   LIBRARY_AUTO_SORT_SYSTEM_PROMPT,
   LIBRARY_AUTO_SORT_VISION_CONCURRENCY,
   type LibraryAutoSortActor,
   type LibraryAutoSortCandidate,
   type LibraryAutoSortClassified,
-} from '@api/collections/ingredients/utils/library-auto-sort.util';
+} from '@api/collections/library-auto-sort/utils/library-auto-sort.util';
 import { calculateReportedTextCredits } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import { CacheService } from '@api/services/cache/cache.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
@@ -144,6 +147,10 @@ export class LibraryAutoSortService {
     const movable = await this.findMovable(actor, requestedIds);
     const slidesByCover = await this.findUnfiledSlides(actor, [...movable]);
     const folders = await this.loadVisibleFolders(actor);
+    const namedFolderIds = await this.findVisibleFolderIds(
+      actor,
+      groups.flatMap((group) => (group.folderId ? [group.folderId] : [])),
+    );
 
     const moves: ILibraryAutoSortMove[] = [];
     const createdFolderIds: string[] = [];
@@ -159,6 +166,7 @@ export class LibraryAutoSortService {
         actor,
         group,
         folders,
+        namedFolderIds,
         createdFolderIds,
       );
       if (!folderId) continue;
@@ -302,6 +310,7 @@ export class LibraryAutoSortService {
   ): Promise<Set<string>> {
     if (ids.length === 0) return new Set();
     const personas = await this.prisma.persona.findMany({
+      orderBy: { id: 'asc' },
       select: {
         avatarIngredientId: true,
         references: {
@@ -318,6 +327,7 @@ export class LibraryAutoSortService {
         ],
         organizationId: actor.organizationId,
       },
+      take: LIBRARY_AUTO_SORT_MAX_PERSONAS,
     });
     const used = new Set<string>();
     for (const persona of personas) {
@@ -453,12 +463,29 @@ export class LibraryAutoSortService {
 
   private loadVisibleFolders(actor: LibraryAutoSortActor) {
     return this.prisma.folder.findMany({
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { brandId: true, id: true, label: true },
+      take: LIBRARY_AUTO_SORT_MAX_FOLDERS,
       where: scopedWhere(actor.organizationId, {
         OR: buildFolderScope(actor.organizationId, actor.brandId),
       }),
     });
+  }
+
+  /** The named folders the member can see; any other id is refused. */
+  private async findVisibleFolderIds(
+    actor: LibraryAutoSortActor,
+    ids: readonly string[],
+  ): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await this.prisma.folder.findMany({
+      select: { id: true },
+      where: scopedWhere(actor.organizationId, {
+        id: { in: [...new Set(ids)] },
+        OR: buildFolderScope(actor.organizationId, actor.brandId),
+      }),
+    });
+    return new Set(rows.map((row) => row.id));
   }
 
   /** Requested assets the member may file: unfiled, live, in their brand, editable. */
@@ -495,47 +522,67 @@ export class LibraryAutoSortService {
     const slidesByCover = new Map<string, string[]>();
     if (coverIds.length === 0) return slidesByCover;
     const coverLinks = await this.prisma.postIngredient.findMany({
+      orderBy: { id: 'asc' },
       select: { ingredientId: true, postId: true },
+      take: LIBRARY_AUTO_SORT_MAX_CAROUSEL_LINKS,
       where: {
         ingredientId: { in: [...coverIds] },
         organizationId: actor.organizationId,
         position: 0,
-        post: { isDeleted: false },
       },
     });
     if (coverLinks.length === 0) return slidesByCover;
 
-    const slideLinks = await this.prisma.postIngredient.findMany({
-      select: {
-        ingredient: {
-          select: { brandId: true, id: true, scope: true, userId: true },
-        },
-        postId: true,
-      },
+    const livePosts = await this.prisma.post.findMany({
+      select: { id: true },
       where: {
-        ingredient: {
-          brandId: actor.brandId,
-          folderId: null,
-          isDeleted: false,
-        },
+        id: { in: [...new Set(coverLinks.map((link) => link.postId))] },
+        isDeleted: false,
         organizationId: actor.organizationId,
-        position: { gt: 0 },
-        postId: { in: [...new Set(coverLinks.map((link) => link.postId))] },
       },
     });
+    if (livePosts.length === 0) return slidesByCover;
+
+    const slideLinks = await this.prisma.postIngredient.findMany({
+      orderBy: { id: 'asc' },
+      select: { ingredientId: true, postId: true },
+      take: LIBRARY_AUTO_SORT_MAX_CAROUSEL_LINKS,
+      where: {
+        organizationId: actor.organizationId,
+        position: { gt: 0 },
+        postId: { in: livePosts.map((post) => post.id) },
+      },
+    });
+    if (slideLinks.length === 0) return slidesByCover;
+
+    const slides = await this.prisma.ingredient.findMany({
+      select: { brandId: true, id: true, scope: true, userId: true },
+      where: {
+        brandId: actor.brandId,
+        folderId: null,
+        id: { in: [...new Set(slideLinks.map((link) => link.ingredientId))] },
+        isDeleted: false,
+        organizationId: actor.organizationId,
+      },
+    });
+    const movableSlides = new Set(
+      slides
+        .filter((slide) => canEditAssetTags(slide, actor.editor))
+        .map((slide) => slide.id),
+    );
 
     for (const cover of coverLinks) {
-      const slides = slideLinks
+      const coverSlides = slideLinks
         .filter(
           (link) =>
             link.postId === cover.postId &&
-            canEditAssetTags(link.ingredient, actor.editor),
+            movableSlides.has(link.ingredientId),
         )
-        .map((link) => link.ingredient.id);
-      if (slides.length === 0) continue;
+        .map((link) => link.ingredientId);
+      if (coverSlides.length === 0) continue;
       slidesByCover.set(cover.ingredientId, [
         ...(slidesByCover.get(cover.ingredientId) ?? []),
-        ...slides,
+        ...coverSlides,
       ]);
     }
     return slidesByCover;
@@ -549,12 +596,11 @@ export class LibraryAutoSortService {
     actor: LibraryAutoSortActor,
     group: ILibraryAutoSortApplyGroup,
     folders: Array<{ brandId: string | null; id: string; label: string }>,
+    namedFolderIds: ReadonlySet<string>,
     createdFolderIds: string[],
   ): Promise<string | null> {
     if (group.folderId) {
-      return folders.some((folder) => folder.id === group.folderId)
-        ? group.folderId
-        : null;
+      return namedFolderIds.has(group.folderId) ? group.folderId : null;
     }
     const label = group.label?.trim();
     if (!label) return null;

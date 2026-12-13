@@ -1,7 +1,7 @@
 import {
   LibraryAutoSortApplyDto,
   LibraryAutoSortUndoDto,
-} from '@api/collections/ingredients/dto/library-auto-sort.dto';
+} from '@api/collections/library-auto-sort/dto/library-auto-sort.dto';
 import { LIBRARY_AUTO_SORT_MAX_APPLY } from '@genfeedai/contracts/api-types/contracts';
 import { testId, testIds } from '@helpers/testing/test-id.helper';
 import { plainToInstance } from 'class-transformer';

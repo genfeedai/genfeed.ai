@@ -21,6 +21,7 @@ import {
 } from '@ui/primitives/dialog';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Input } from '@ui/primitives/input';
+import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Check, Image as ImageIcon, Sparkles } from 'lucide-react';
 import Image from 'next/image';
@@ -66,35 +67,40 @@ function AutoSortThumbnail({
 
   if (!onToggle) {
     return (
-      <div
-        className="relative aspect-square overflow-hidden rounded-md bg-muted"
-        title={item.reason}
-      >
-        {preview}
-      </div>
+      <SimpleTooltip label={item.reason}>
+        <div className="relative aspect-square overflow-hidden rounded-md bg-muted">
+          {preview}
+        </div>
+      </SimpleTooltip>
     );
   }
 
+  // The tile owns the look, focus ring included; the button only fills it.
   return (
-    <Button
-      aria-pressed={!isExcluded}
-      ariaLabel={item.reason}
+    <div
       className={cn(
-        'relative aspect-square w-full overflow-hidden rounded-md bg-muted ring-offset-background transition-opacity focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        'relative aspect-square overflow-hidden rounded-md bg-muted ring-offset-background transition-opacity has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2',
         isExcluded && 'opacity-35',
       )}
-      isDisabled={isDisabled}
-      onClick={onToggle}
-      tooltip={item.reason}
-      variant={ButtonVariant.UNSTYLED}
     >
-      {preview}
-      {isExcluded ? null : (
-        <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <Check aria-hidden className="size-3" />
-        </span>
-      )}
-    </Button>
+      <Button
+        aria-pressed={!isExcluded}
+        ariaLabel={item.reason}
+        className="absolute inset-0 size-full outline-hidden"
+        isDisabled={isDisabled}
+        onClick={onToggle}
+        tooltip={item.reason}
+        variant={ButtonVariant.UNSTYLED}
+        withWrapper={false}
+      >
+        {preview}
+        {isExcluded ? null : (
+          <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Check aria-hidden className="size-3.5" strokeWidth={3} />
+          </span>
+        )}
+      </Button>
+    </div>
   );
 }
 

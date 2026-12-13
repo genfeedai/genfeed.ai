@@ -64,8 +64,8 @@ import { HarnessProfilesModule } from '@api/collections/harness-profiles/harness
 import { ImagesModule } from '@api/collections/images/images.module';
 import { ImportedSourcesModule } from '@api/collections/imported-sources/imported-sources.module';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
-import { LibraryAutoSortModule } from '@api/collections/ingredients/library-auto-sort.module';
 import { InsightsModule } from '@api/collections/insights/insights.module';
+import { LibraryAutoSortModule } from '@api/collections/library-auto-sort/library-auto-sort.module';
 import { LinksModule } from '@api/collections/links/links.module';
 import { ListeningTopicsModule } from '@api/collections/listening-topics/listening-topics.module';
 import { LongFormDeliveriesModule } from '@api/collections/long-form-deliveries/long-form-deliveries.module';

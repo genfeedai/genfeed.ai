@@ -214,6 +214,20 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       fields: ['InviteMemberDto.brandIds'],
       spec: 'collections/organizations/controllers/organizations-members.controller.spec.ts',
     },
+    {
+      // Library auto-sort reads every named folder and asset inside the
+      // caller's organization and brand before it writes: a folder or asset of
+      // another organization is skipped, and undo restores and deletes nothing
+      // outside it.
+      fields: [
+        'LibraryAutoSortApplyGroupDto.folderId',
+        'LibraryAutoSortApplyGroupDto.ingredientIds',
+        'LibraryAutoSortMoveDto.folderId',
+        'LibraryAutoSortMoveDto.ingredientIds',
+        'LibraryAutoSortUndoDto.createdFolderIds',
+      ],
+      spec: 'collections/library-auto-sort/services/library-auto-sort.service.spec.ts',
+    },
   ];
 
 export const COVERED_FOREIGN_ID_FIELDS: readonly string[] =
