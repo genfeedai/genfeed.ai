@@ -3,7 +3,11 @@
 import { useAssetSelection } from '@genfeedai/contexts/ui/asset-selection.context';
 import { ContextSidebarPanel } from '@genfeedai/contexts/ui/context-sidebar-context';
 import { createAdminIngredientRoute } from '@genfeedai/contracts/constants';
-import { writeSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
+import type { IIngredient } from '@genfeedai/contracts/interfaces';
+import {
+  readSelectedIdParam,
+  writeSelectedIdParam,
+} from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -31,8 +35,12 @@ const LIGHTBOX_ROUTE_PATTERN =
 export default function IngredientSidebarPanel() {
   const translate = useTranslations('pages.library.inspector');
   const pathname = usePathname() ?? '';
-  const { requestLightbox, selectedIngredient, setSelectedAsset } =
-    useAssetSelection();
+  const {
+    deselectAsset,
+    requestLightbox,
+    selectedIngredient,
+    setSelectedAsset,
+  } = useAssetSelection();
 
   // A selection belongs to the page it was made on; it must not follow the
   // user to another route.
@@ -56,12 +64,23 @@ export default function IngredientSidebarPanel() {
       : undefined;
   const canOpenPreview = LIGHTBOX_ROUTE_PATTERN.test(pathname);
 
+  const closePanel = () => {
+    setSelectedAsset(null);
+    writeSelectedIdParam(null);
+  };
+
+  // A delete resolves after its click: by then the user may have selected
+  // another asset, which must stay open.
+  const handleDeleted = (deleted: IIngredient) => {
+    deselectAsset(deleted.id);
+    if (readSelectedIdParam() === deleted.id) {
+      writeSelectedIdParam(null);
+    }
+  };
+
   return (
     <ContextSidebarPanel
-      onClose={() => {
-        setSelectedAsset(null);
-        writeSelectedIdParam(null);
-      }}
+      onClose={closePanel}
       selection={
         selectedIngredient
           ? {
@@ -78,6 +97,7 @@ export default function IngredientSidebarPanel() {
         <IngredientInspectorRail
           detailHref={detailHref}
           ingredient={selectedIngredient}
+          onDeleted={handleDeleted}
           onOpenPreview={
             canOpenPreview
               ? () => requestLightbox(selectedIngredient)

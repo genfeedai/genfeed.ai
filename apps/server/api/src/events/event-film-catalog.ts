@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import { eventEmailLocale } from '@api/events/event-email.copy';
 import type { FilmOrder } from '@api/events/event-film-media.service';
+import {
+  filmPets,
+  PET_ART_RULE,
+  PET_SCRIPT_RULE,
+  petCast,
+} from '@api/events/event-film-pets';
 import { CHRISTMAS_FILM, filmTier } from '@genfeedai/contracts/constants';
 import * as presets from '@genfeedai/contracts/constants/preset-catalog.generated';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
@@ -66,7 +72,6 @@ const scoreSchema = z
   )
   .min(1);
 
-/** A pooled carol matching the film's chosen tone, stable for the order. */
 /** The credit stored with the film's score recording; recordings made before the pool carry none. */
 export function filmScoreCredit(film: FilmOrder['film']) {
   return (
@@ -74,6 +79,7 @@ export function filmScoreCredit(film: FilmOrder['film']) {
   );
 }
 
+/** A pooled carol matching the film's chosen tone, stable for the order. */
 export function filmScore({ film, id }: FilmOrder) {
   const tracks = scoreSchema.parse(preset('story-film-music').values.tracks);
   const tone = storyAnswers(film).tone;
@@ -94,7 +100,14 @@ export function filmInputs(
   const style = preset(film.styleKey);
   const title = z.string().parse(readRecord(seasonal.values.title)[locale]);
   const data = readRecord(film.answers);
-  const answers = storyAnswers(film);
+  const pets = filmPets(film.answers);
+  const withPetRule = (prompt: string, rule: string) =>
+    pets.length ? `${prompt} ${rule}` : prompt;
+  const answers: Record<string, unknown> = {
+    ...storyAnswers(film),
+    // Typed pets are the answer to the catalog's `pets` question; older orders keep their text.
+    ...(pets.length ? { pets: petCast(pets) } : {}),
+  };
   const names = film.names.join(' & ');
   const cast = JSON.stringify({
     names: film.names,
@@ -115,12 +128,15 @@ export function filmInputs(
       names: film.names,
       recipient: film.recipient,
     }),
-    sceneTemplate: preset(String(seasonal.values.scenesKey)).prompt,
+    sceneTemplate: withPetRule(
+      preset(String(seasonal.values.scenesKey)).prompt,
+      PET_SCRIPT_RULE,
+    ),
     occasion: seasonal.prompt,
     imagePrompt: seasonal.prompt,
     art: {
       brandId: 'event',
-      style: style.prompt,
+      style: withPetRule(style.prompt, PET_ART_RULE),
       characters: cast,
       ...(referenceImage ? { referenceImage } : {}),
     },

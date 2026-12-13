@@ -64,6 +64,7 @@ export const MCP_CATALOG_TOOLS = [
       'linkedin',
       'performance',
       'trends',
+      'worked',
     ],
     operations: [
       { action: 'overview', executes: 'get_analytics' },

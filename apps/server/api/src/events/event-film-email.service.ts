@@ -17,11 +17,12 @@ const COPY = {
   en: {
     reminder:
       'Your poster is waiting. Give someone you love the leading role this Christmas.',
-    deadline: 'Order by 22 December for a film to share on Christmas Eve',
+    deadline:
+      'Order by 23 December, 12:00 CET, for a film to share on Christmas Eve',
     unsubscribe: 'Stop Christmas film reminders',
     preview: 'Your Christmas film poster is ready',
     review:
-      'Your Christmas story is ready to review. Make any changes within 12 hours before filming begins.',
+      'Your Christmas story is ready to review. Make any changes within 12 hours before filming begins; late orders get a shorter edit window.',
     ready: 'Your Christmas film is ready to watch and download',
     action: 'Open your story',
     failed: 'We couldn’t complete your film. Open your private page for help.',
@@ -31,11 +32,12 @@ const COPY = {
   de: {
     reminder:
       'Dein Plakat wartet auf dich. Verschenke die Hauptrolle zu Weihnachten.',
-    deadline: 'Bestelle bis zum 22. Dezember für einen Film an Heiligabend',
+    deadline:
+      'Bestelle bis zum 23. Dezember, 12:00 Uhr MEZ, für einen Film an Heiligabend',
     unsubscribe: 'Erinnerungen zum Weihnachtsfilm abbestellen',
     preview: 'Dein Weihnachtsfilmplakat ist fertig',
     review:
-      'Deine Geschichte ist fertig. Du hast 12 Stunden für Änderungen, bevor wir den Film erstellen.',
+      'Deine Geschichte ist fertig. Du hast 12 Stunden für Änderungen, bevor wir den Film erstellen; bei späten Bestellungen ist die Frist kürzer.',
     ready: 'Dein Weihnachtsfilm ist fertig zum Anschauen und Herunterladen',
     action: 'Deine Geschichte öffnen',
     failed:
@@ -47,11 +49,11 @@ const COPY = {
     reminder:
       'Votre affiche vous attend. Offrez le premier rôle à un être cher pour Noël.',
     deadline:
-      'Commandez avant la fin du 22 décembre pour offrir le film au réveillon',
+      'Commandez avant le 23 décembre à 12 h (CET) pour offrir le film au réveillon',
     unsubscribe: 'Se désabonner des rappels de Noël',
     preview: 'Votre affiche de Noël est prête',
     review:
-      'Votre histoire est prête. Vous avez 12 heures pour la modifier avant la création du film.',
+      'Votre histoire est prête. Vous avez 12 heures pour la modifier avant la création du film ; les commandes tardives ont un délai plus court.',
     ready: 'Votre film de Noël est prêt à regarder et à télécharger',
     action: 'Ouvrir mon histoire',
     failed:
@@ -62,11 +64,11 @@ const COPY = {
   es: {
     reminder: 'Tu cartel te espera. Regala el papel protagonista esta Navidad.',
     deadline:
-      'Pide tu película antes de que termine el 22 de diciembre para verla en Nochebuena',
+      'Pide tu película antes del 23 de diciembre a las 12:00 (CET) para verla en Nochebuena',
     unsubscribe: 'Dejar de recibir recordatorios de Navidad',
     preview: 'Tu cartel de Navidad está listo',
     review:
-      'Tu historia está lista. Tienes 12 horas para hacer cambios antes de que creemos la película.',
+      'Tu historia está lista. Tienes 12 horas para hacer cambios antes de que creemos la película; los pedidos de última hora tienen un plazo más corto.',
     ready: 'Ya puedes ver y descargar tu película de Navidad',
     action: 'Abrir mi historia',
     failed:

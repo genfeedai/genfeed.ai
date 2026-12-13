@@ -12,6 +12,9 @@ import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-c
 import { FoldersService } from '@services/content/folders.service';
 import { useQuery } from '@tanstack/react-query';
 
+/** Read again by anything that creates or removes Library folders. */
+export const LIBRARY_FOLDERS_QUERY_KEY = 'library-sidebar-folders';
+
 /**
  * The folders of the Library the member is looking at: the brand's own plus
  * organization-wide ones, or the organization's on the all-brands view. The
@@ -41,7 +44,7 @@ export function useLibraryFolders() {
 
       return service.findAll(params);
     },
-    queryKey: ['library-sidebar-folders', folderScope, folderOwnerId],
+    queryKey: [LIBRARY_FOLDERS_QUERY_KEY, folderScope, folderOwnerId],
   });
 
   return { ...query, brandId, folderScope, folders };

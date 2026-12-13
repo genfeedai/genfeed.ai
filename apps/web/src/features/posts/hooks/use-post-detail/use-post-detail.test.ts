@@ -10,6 +10,7 @@ import { createPostFixture } from '@genfeedai/helpers/testing/entity-fixtures';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePostDetail } from '@/features/posts/hooks/use-post-detail/use-post-detail';
+import { usePostDetailQuery } from './use-post-detail-query';
 
 const mockFindOne = vi.fn();
 const mockGetPostsService = vi.fn();
@@ -111,6 +112,16 @@ describe('usePostDetail', () => {
     expect(result.current.post?.id).toBe('post-1');
     expect(result.current.isEditable).toBe(true);
     expect(mockFindOne).toHaveBeenCalledWith('post-1');
+  });
+
+  it('treats a response without a post id as missing', async () => {
+    mockFindOne.mockResolvedValue({});
+    const { result } = renderHook(
+      () => usePostDetailQuery({ postId: 'post-1' }),
+      { wrapper: queryClientWrapper() },
+    );
+    await waitFor(() => expect(result.current.data).toBeNull());
+    expect(result.current.error).toBeNull();
   });
 
   it('refreshes post data when requested', async () => {

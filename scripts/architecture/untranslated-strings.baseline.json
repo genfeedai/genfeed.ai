@@ -126,7 +126,7 @@
     "apps/web/src/features/ingredients/components/list/content/IngredientsListContent.tsx": 2,
     "apps/web/src/features/ingredients/components/tabs/captions/IngredientTabsCaptions.tsx": 2,
     "apps/web/src/features/ingredients/components/tabs/info/IngredientTabsInfo.tsx": 5,
-    "apps/web/src/features/ingredients/components/tabs/sharing/IngredientTabsSharing.tsx": 4,
+    "apps/web/src/features/ingredients/components/tabs/sharing/IngredientTabsSharing.tsx": 3,
     "apps/web/src/features/ingredients/components/tags/manager/TagPickerDropdown.tsx": 7,
     "apps/web/src/features/ingredients/components/tags/manager/TagsList.tsx": 1,
     "apps/web/src/features/ingredients/components/tags/manager/TagsManager.tsx": 1,

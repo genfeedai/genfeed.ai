@@ -8,6 +8,7 @@ import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { exportStory } from '@api/collections/workflows/utils/story-export';
 import { eventEmailLocale } from '@api/events/event-email.copy';
 import { filmScore, filmScoreCredit } from '@api/events/event-film-catalog';
+import { filmMotionPrompt } from '@api/events/event-film-pets';
 import { type FilmWithItems, filmEdition } from '@api/events/event-film-render';
 import {
   embeddedImage,
@@ -294,7 +295,10 @@ export class EventFilmMediaService {
             const data = await this.generator.animate({
               seconds,
               sourceUrl: await this.url(still),
-              prompt: z.string().min(1).parse(input.prompt),
+              prompt: filmMotionPrompt(
+                film.answers,
+                z.string().min(1).parse(input.prompt),
+              ),
               resumePredictionId: item.predictionId,
               onSubmitted,
             });

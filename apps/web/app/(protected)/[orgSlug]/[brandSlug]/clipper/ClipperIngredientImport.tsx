@@ -121,7 +121,10 @@ export default function ClipperIngredientImport({
     const backLabel = t('backToLibrary');
 
     return (
-      <div className="flex h-screen items-center justify-center px-6">
+      <div
+        className="flex h-screen items-center justify-center px-6"
+        role="alert"
+      >
         <EmptyState
           actions={
             <Button

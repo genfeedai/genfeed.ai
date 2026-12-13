@@ -8,6 +8,10 @@ import {
   TREND_SOURCE_PREVIEW_LIMIT,
 } from '@api/collections/trends/services/modules/trend-source.constants';
 import { normalizeTrendSourceClassification } from '@api/collections/trends/utils/trend-source-classification.util';
+import {
+  normalizeProviderText,
+  truncateByCodePoint,
+} from '@api/helpers/utils/provider-text/provider-text.util';
 import { CacheService } from '@api/services/cache/cache.service';
 import type {
   ApifyInstagramPost,
@@ -186,7 +190,14 @@ export class TrendSourceItemsService {
     return cachedItems
       .filter((item): item is TrendSourceItem => this.isTrendSourceItem(item))
       .filter((item) => !FALLBACK_SUFFIX_PATTERN.test(item.id))
-      .slice(0, limit);
+      .slice(0, limit)
+      .map((item) => ({
+        ...item,
+        // Previews stored before provider text was normalized still hold
+        // escaped emoji; heal them on read until the next refresh.
+        text: normalizeProviderText(item.text),
+        title: normalizeProviderText(item.title),
+      }));
   }
 
   /**
@@ -308,13 +319,13 @@ export class TrendSourceItemsService {
         ? new Date(video.createTime * 1000).toISOString()
         : undefined,
       sourceUrl: video.webVideoUrl,
-      text: video.text,
+      text: normalizeProviderText(video.text),
       thumbnailUrl:
         video.videoMeta?.coverUrl ||
         video.videoMeta?.originalCoverUrl ||
         video.authorMeta?.avatar ||
         video.musicMeta?.coverUrl,
-      title: this.truncateText(video.text, 100),
+      title: this.truncateText(normalizeProviderText(video.text), 100),
     };
   }
 
@@ -410,8 +421,6 @@ export class TrendSourceItemsService {
       return undefined;
     }
 
-    return value.length > maxLength
-      ? `${value.slice(0, maxLength - 1)}…`
-      : value;
+    return truncateByCodePoint(value, maxLength);
   }
 }

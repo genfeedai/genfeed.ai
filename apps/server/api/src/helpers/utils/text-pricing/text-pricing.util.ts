@@ -1,6 +1,7 @@
 import {
   calculateAgentExactCredits,
   calculateAgentProviderCostUsd,
+  getAgentChatModel,
 } from '@genfeedai/contracts/constants';
 import { getRuntimeAgentChatMarginMultiplier } from '@genfeedai/pricing';
 
@@ -132,6 +133,50 @@ export function calculateEstimatedTextCredits(
         },
         { completionTokens, promptTokens },
       ),
+      getRuntimeAgentChatMarginMultiplier(),
+    ),
+  );
+}
+
+type ReportedTextUsage = {
+  completion_tokens?: number;
+  cost?: number;
+  is_byok?: boolean;
+  prompt_tokens?: number;
+};
+
+/**
+ * Credits for one completed text round from the usage the provider reported:
+ * its account cost when given, else the catalogue list price of `modelKey`
+ * for the tokens used, at the live agent-chat margin. A round on the
+ * member's own key (BYOK) is free. A model missing from the catalogue bills
+ * {@link MINIMUM_ACTION_CREDITS} rather than run free.
+ */
+export function calculateReportedTextCredits(
+  modelKey: string,
+  usage: ReportedTextUsage | undefined,
+): number {
+  if (usage?.is_byok) {
+    return 0;
+  }
+
+  const pricing = getAgentChatModel(modelKey)?.pricing;
+  const providerCostUsd =
+    usage?.cost ??
+    (pricing
+      ? calculateAgentProviderCostUsd(pricing, {
+          completionTokens: usage?.completion_tokens ?? 0,
+          promptTokens: usage?.prompt_tokens ?? 0,
+        })
+      : undefined);
+
+  if (providerCostUsd === undefined) {
+    return MINIMUM_ACTION_CREDITS;
+  }
+
+  return roundUpTextCredits(
+    calculateAgentExactCredits(
+      providerCostUsd,
       getRuntimeAgentChatMarginMultiplier(),
     ),
   );

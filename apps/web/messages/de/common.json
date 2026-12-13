@@ -1473,7 +1473,9 @@
     "thisAccountAlreadyHasA": "Dieses Konto hat bereits einen verwalteten API-Schlüssel, daher kann das Geheimnis nicht erneut angezeigt werden. Verwenden Sie Ihren vorhandenen Schlüssel oder erstellen Sie in Genfeed Cloud einen neuen.",
     "localEnvValues": "Lokale .env-Werte",
     "provisionedFor": "Bereitgestellt für {email}. Kopieren Sie diesen Schlüssel jetzt und speichern Sie ihn in Ihrer lokalen Umgebung.",
-    "yourAccount": "Ihr Konto"
+    "yourAccount": "Ihr Konto",
+    "copy": "Kopieren",
+    "copied": "Kopiert"
   },
   "loginForm": {
     "back": "Zurück",

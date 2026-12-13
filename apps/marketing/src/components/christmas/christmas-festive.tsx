@@ -10,8 +10,12 @@ const BULBS = [
 
 const BULB_POSITIONS = Array.from({ length: 16 }, (_, position) => position);
 
-const SNOW =
-  'radial-gradient(rgba(255,255,255,.55) 1.2px,transparent 1.8px),radial-gradient(rgba(255,255,255,.35) 1px,transparent 1.6px)' /* design-system-allow-content-color -- snow decoration */;
+/** Red and evergreen stripes, like the ribbon on a wrapped present. */
+const RIBBON =
+  'repeating-linear-gradient(90deg,#b3122b 0 22px,#1f5a3a 22px 44px)' /* design-system-allow-content-color -- Christmas ribbon */;
+
+const GLOW =
+  'radial-gradient(ellipse at 12% 0%,rgba(179,18,43,.10),transparent 55%),radial-gradient(ellipse at 92% 35%,rgba(31,90,58,.10),transparent 55%)' /* design-system-allow-content-color -- Christmas glow on ivory */;
 
 export interface ChristmasFestiveProps {
   className?: string;
@@ -51,7 +55,7 @@ export function ChristmasLights({
   );
 }
 
-/** Soft falling-snow dots and a red glow behind a section. */
+/** A ribbon along the top and a faint red and evergreen glow behind a section. */
 export function ChristmasBackdrop({
   className,
 }: ChristmasFestiveProps): React.ReactElement {
@@ -61,20 +65,10 @@ export function ChristmasBackdrop({
       className={cn('pointer-events-none absolute inset-0 -z-10', className)}
       data-christmas-backdrop
     >
+      <div className="absolute inset-0" style={{ background: GLOW }} />
       <div
-        className="absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(ellipse at 15% 0%,rgba(200,16,46,.35),transparent 55%),radial-gradient(ellipse at 90% 30%,rgba(31,107,58,.30),transparent 55%)' /* design-system-allow-content-color -- Christmas glow */,
-        }}
-      />
-      <div
-        className="absolute inset-0 opacity-60"
-        style={{
-          backgroundImage: SNOW,
-          backgroundPosition: '0 0,13px 21px',
-          backgroundSize: '46px 46px,31px 31px',
-        }}
+        className="absolute inset-x-0 top-0 h-2"
+        style={{ background: RIBBON }}
       />
     </div>
   );

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatPrice } from './christmas-format';
 import { filmCopy } from './film-copy';
 import { FilmOrderPage } from './film-order';
 
@@ -44,6 +45,32 @@ describe('film conversions in the Christmas GTM data layer', () => {
   afterEach(() => {
     window.history.replaceState(null, '', '/');
     window.dataLayer = undefined;
+  });
+
+  it('shows each pet in the order summary and the total', async () => {
+    get.mockResolvedValue({
+      ...order,
+      currency: 'eur',
+      paid: false,
+      phase: 'preview',
+      extraPeople: 1,
+      pets: ['Bruno'],
+    });
+    render(page);
+    const line = await screen.findByText(/Bruno/);
+    expect(line).toHaveTextContent(
+      `2 × ${t('extraPerson')} · Bruno · ${formatPrice(980, 'en')}`,
+    );
+    const buy = screen.getByRole('button', {
+      name: (name) => name.includes(t('buy')),
+    });
+    expect(buy).toHaveTextContent(formatPrice(4970, 'en'));
+    fireEvent.click(buy);
+    await waitFor(() =>
+      expect(checkout).toHaveBeenCalledWith('private', 'classic', [
+        'extraPerson',
+      ]),
+    );
   });
 
   it.each(cases)(

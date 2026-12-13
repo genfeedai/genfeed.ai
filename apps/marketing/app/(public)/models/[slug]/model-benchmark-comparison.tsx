@@ -8,7 +8,7 @@ import type {
   ModelBenchmarkComparison,
   ModelBenchmarkSummary,
 } from '@public/models/[slug]/model-benchmark-loader';
-import { ClipboardService } from '@services/core/clipboard.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Label } from '@ui/primitives/label';
@@ -22,7 +22,7 @@ import {
 import { Heading } from '@ui/typography/heading';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
-import { ArrowRight, Check, Copy, ExternalLink, Share2 } from 'lucide-react';
+import { ArrowRight, ExternalLink, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -132,7 +132,6 @@ export default function ModelBenchmarkComparisonSection({
   const [selectedPromptId, setSelectedPromptId] = useState<string>(
     benchmark.prompts[0]?.id ?? '',
   );
-  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const activeComparison =
     benchmark.comparisons.find((item) => item.id === selectedMatchId) ??
@@ -140,13 +139,6 @@ export default function ModelBenchmarkComparisonSection({
   const activePrompt =
     benchmark.prompts.find((item) => item.id === selectedPromptId) ??
     benchmark.prompts[0];
-
-  async function handleCopyPrompt(id: string, text: string) {
-    const didCopy = await ClipboardService.getInstance().copyToClipboard(text);
-    if (!didCopy) return;
-    setCopiedId(id);
-    setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2000);
-  }
 
   return (
     <section className="space-y-4">
@@ -234,26 +226,15 @@ export default function ModelBenchmarkComparisonSection({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                onClick={() =>
-                  handleCopyPrompt(activeComparison.id, activeComparison.prompt)
-                }
+              <CopyButton
+                copiedLabel="Copied prompt"
+                key={activeComparison.id}
+                label="Copy prompt"
+                showLabel
                 size={ButtonSize.SM}
-                type="button"
+                value={activeComparison.prompt}
                 variant={ButtonVariant.GHOST}
-              >
-                {copiedId === activeComparison.id ? (
-                  <>
-                    <Check className="size-3.5" />
-                    Copied prompt
-                  </>
-                ) : (
-                  <>
-                    <Copy className="size-3.5" />
-                    Copy prompt
-                  </>
-                )}
-              </Button>
+              />
               <Button
                 asChild
                 size={ButtonSize.SM}
@@ -342,26 +323,15 @@ export default function ModelBenchmarkComparisonSection({
               {activePrompt.isDraft ? (
                 <Badge variant="outline">Season Two draft</Badge>
               ) : null}
-              <Button
-                onClick={() =>
-                  handleCopyPrompt(activePrompt.id, activePrompt.prompt)
-                }
+              <CopyButton
+                copiedLabel="Copied prompt"
+                key={activePrompt.id}
+                label="Copy prompt"
+                showLabel
                 size={ButtonSize.SM}
-                type="button"
+                value={activePrompt.prompt}
                 variant={ButtonVariant.GHOST}
-              >
-                {copiedId === activePrompt.id ? (
-                  <>
-                    <Check className="size-3.5" />
-                    Copied prompt
-                  </>
-                ) : (
-                  <>
-                    <Copy className="size-3.5" />
-                    Copy prompt
-                  </>
-                )}
-              </Button>
+              />
               <Button
                 asChild
                 size={ButtonSize.SM}

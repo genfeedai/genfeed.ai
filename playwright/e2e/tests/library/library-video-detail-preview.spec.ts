@@ -165,10 +165,10 @@ test.describe('Library video — detail panel preview', () => {
         )
         .toBeGreaterThanOrEqual(0.35);
       await expect(
-        dialog.getByRole('button', { name: 'Download', exact: true }),
+        dialog.getByRole('button', { name: 'Download original', exact: true }),
       ).toBeVisible();
       await expect(
-        dialog.getByRole('button', { name: 'Copy link' }),
+        dialog.getByRole('button', { name: 'Share', exact: true }),
       ).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(dialog).not.toBeVisible();

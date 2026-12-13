@@ -9,6 +9,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  deselectAsset: vi.fn(),
   pathname: '/acme/brand/library/assets',
   requestLightbox: vi.fn(),
   selectedIngredient: null as IIngredient | null,
@@ -25,6 +26,7 @@ vi.mock('next-intl', () => ({
 
 vi.mock('@genfeedai/contexts/ui/asset-selection.context', () => ({
   useAssetSelection: () => ({
+    deselectAsset: mocks.deselectAsset,
     requestLightbox: mocks.requestLightbox,
     selectedIngredient: mocks.selectedIngredient,
     setSelectedAsset: mocks.setSelectedAsset,
@@ -35,10 +37,12 @@ vi.mock('@/components/ingredients/inspector/IngredientInspectorRail', () => ({
   default: ({
     detailHref,
     ingredient,
+    onDeleted,
     onOpenPreview,
   }: {
     detailHref?: string;
-    ingredient: { metadataLabel: string };
+    ingredient: { id: string; metadataLabel: string };
+    onDeleted?: (ingredient: { id: string }) => void;
     onOpenPreview?: () => void;
   }) => (
     <div>
@@ -48,6 +52,18 @@ vi.mock('@/components/ingredients/inspector/IngredientInspectorRail', () => ({
         aria-label="open-preview"
         disabled={!onOpenPreview}
         onClick={onOpenPreview}
+        type="checkbox"
+      />
+      <input
+        aria-label="asset-deleted"
+        disabled={!onDeleted}
+        onClick={() => onDeleted?.(ingredient)}
+        type="checkbox"
+      />
+      <input
+        aria-label="earlier-asset-deleted"
+        disabled={!onDeleted}
+        onClick={() => onDeleted?.({ id: 'asset-0' })}
         type="checkbox"
       />
     </div>
@@ -93,7 +109,9 @@ function renderPanel() {
 describe('IngredientSidebarPanel', () => {
   beforeEach(() => {
     mocks.pathname = '/acme/brand/library/assets';
+    mocks.deselectAsset.mockClear();
     mocks.requestLightbox.mockClear();
+    window.history.replaceState(null, '', '/');
     mocks.selectedIngredient = null;
     mocks.setSelectedAsset.mockClear();
   });
@@ -112,6 +130,34 @@ describe('IngredientSidebarPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Close sidebar' }));
     expect(mocks.setSelectedAsset).toHaveBeenCalledWith(null);
+  });
+
+  it('closes once the inspected asset is moved to Trash', async () => {
+    mocks.selectedIngredient = ingredient;
+    window.history.replaceState(null, '', '/?selected=asset-1');
+    renderPanel();
+
+    const deleted = await screen.findByRole('checkbox', {
+      name: 'asset-deleted',
+    });
+    expect(deleted).toBeEnabled();
+    fireEvent.click(deleted);
+    expect(mocks.deselectAsset).toHaveBeenCalledWith('asset-1');
+    expect(window.location.search).toBe('');
+  });
+
+  it('keeps the newer selection when an earlier delete finishes', async () => {
+    mocks.selectedIngredient = ingredient;
+    window.history.replaceState(null, '', '/?selected=asset-1');
+    renderPanel();
+
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: 'earlier-asset-deleted' }),
+    );
+    // The store clears only a selection that still holds the trashed asset.
+    expect(mocks.deselectAsset).toHaveBeenCalledWith('asset-0');
+    expect(mocks.setSelectedAsset).not.toHaveBeenCalled();
+    expect(window.location.search).toBe('?selected=asset-1');
   });
 
   it('offers the full-size preview only where a list answers the request', async () => {

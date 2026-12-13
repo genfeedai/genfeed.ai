@@ -100,9 +100,11 @@ const REVIEW_ACTIONS_CLASS = cn(
  */
 export default function IngredientTileOverlays({
   ingredient,
+  isOriginBadgeHidden = false,
   isReviewEnabled,
   onReviewUpdated,
 }: IngredientTileOverlaysProps) {
+  const origin = isOriginBadgeHidden ? undefined : ingredient.origin;
   const isFailed = isFailedIngredient(ingredient);
   const hasNoAsset =
     isFailed || ingredient.status === IngredientStatus.PROCESSING;
@@ -124,10 +126,7 @@ export default function IngredientTileOverlays({
           )}
           data-testid="ingredient-tile-caption"
         >
-          <IngredientOriginBadge
-            className="shrink-0"
-            origin={ingredient.origin}
-          />
+          <IngredientOriginBadge className="shrink-0" origin={origin} />
           <span className="min-w-0 flex-1 truncate font-medium">
             {caption.label}
           </span>
@@ -160,10 +159,7 @@ export default function IngredientTileOverlays({
         </div>
       ) : null}
       {!caption && !hasNoAsset ? (
-        <IngredientOriginBadge
-          className={ORIGIN_BADGE_CLASS}
-          origin={ingredient.origin}
-        />
+        <IngredientOriginBadge className={ORIGIN_BADGE_CLASS} origin={origin} />
       ) : null}
     </>
   );

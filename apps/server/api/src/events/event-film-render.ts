@@ -1,3 +1,4 @@
+import { filmPets } from '@api/events/event-film-pets';
 import { EditorTrackType, IngredientFormat } from '@genfeedai/contracts';
 import { CHRISTMAS_FILM, filmTier } from '@genfeedai/contracts/constants';
 import {
@@ -21,6 +22,7 @@ export interface RenderStory {
   items: StoryAsset[];
   tier: string;
   names: string[];
+  answers?: unknown;
   addons: string[];
   letter: string | null;
   orderId: string;
@@ -205,7 +207,11 @@ export function filmRender(
     0,
     song ? cursor : total,
   );
-  card('credits', film.names.join(' · '), cursor, credits, 56);
+  const cast = [
+    ...film.names,
+    ...filmPets(film.answers).map((pet) => pet.name),
+  ];
+  card('credits', cast.join(' · '), cursor, credits, 56);
   if (film.musicCredit)
     card(
       'music-credit',

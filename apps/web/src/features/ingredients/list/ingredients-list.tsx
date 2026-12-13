@@ -8,6 +8,7 @@ import {
   ButtonVariant,
   FleetReviewStatus,
   IngredientCategory,
+  isLibraryReferenceOrigin,
   LibraryShelf,
   ModalEnum,
   PageScope,
@@ -269,6 +270,13 @@ export default function IngredientsList({
   // the renamed asset may belong elsewhere in the list, so the list reloads
   // in the server's order.
   const isSortedByName = String(query?.sort ?? '').startsWith('label');
+  // On the Imported page every row is an upload or import, so a per-tile
+  // origin badge repeats the page title.
+  const queriedOrigins = query?.origins;
+  const isImportedOnlyView =
+    Array.isArray(queriedOrigins) &&
+    queriedOrigins.length > 0 &&
+    queriedOrigins.every(isLibraryReferenceOrigin);
   // use-effect-audit: ignore subscribes to browser events
   useEffect(() => {
     const handleMetadataChange = (event: Event) => {
@@ -408,6 +416,7 @@ export default function IngredientsList({
                 query?.shelf === LibraryShelf.UNSORTED ||
                 query?.shelf === LibraryShelf.NEEDS_REVIEW
               }
+              isOriginBadgeHidden={isImportedOnlyView}
               type={type}
               activeTypeLabel={activeTypeLabel}
               scope={scope}

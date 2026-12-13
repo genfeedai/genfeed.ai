@@ -32,6 +32,7 @@ import {
   AdsResearchTextFilters,
 } from './AdsResearchFilterMenu';
 import { AdsResearchWatchlistModal } from './AdsResearchWatchlistModal';
+import { describeAdsBlocker } from './ads-blocker-labels';
 import { type AdsDiscoveryStatus, useAdsDiscovery } from './useAdsDiscovery';
 import { useAdsDiscoveryTiles } from './useAdsDiscoveryTiles';
 import { useAdsResearchPageClient } from './useAdsResearchPageClient';
@@ -270,6 +271,10 @@ export default function AdsResearchPageClient() {
             : hasSourceFailure
               ? translate('overview.unavailableTitle')
               : translate('overview.emptyTitle');
+  // Competitors are already watched when their coverage fails, so the empty
+  // state asks to review them instead of choosing new ones.
+  const isCoverageFailure =
+    watchlist.advertisers.length > 0 && hasSourceFailure;
   const headerRight = (
     <SubbarControls
       secondaryActions={
@@ -443,7 +448,7 @@ export default function AdsResearchPageClient() {
                   />
                 </>,
                 advertiser.lastIngestionErrorCode
-                  ? advertiser.lastIngestionErrorCode
+                  ? describeAdsBlocker(advertiser.lastIngestionErrorCode)
                   : null,
               ]}
             />
@@ -554,7 +559,9 @@ export default function AdsResearchPageClient() {
                   ? translate('overview.savedDescription')
                   : source === 'my_accounts'
                     ? translate('overview.ownedDescription')
-                    : translate('overview.archiveDescription')
+                    : isCoverageFailure
+                      ? translate('overview.unavailableDescription')
+                      : translate('overview.archiveDescription')
           }
           action={{
             label: hasLoadFailure
@@ -565,7 +572,10 @@ export default function AdsResearchPageClient() {
                   ? translate('overview.manageConnections')
                   : source === 'saved'
                     ? translate('overview.browseAds')
-                    : translate('overview.chooseCompetitors'),
+                    : isCoverageFailure
+                      ? translate('overview.reviewCompetitors')
+                      : translate('overview.chooseCompetitors'),
+            variant: ButtonVariant.DEFAULT,
             onClick: () => {
               if (hasLoadFailure) {
                 refetch();

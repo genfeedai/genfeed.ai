@@ -83,7 +83,7 @@ export const CHRISTMAS_FILM: EventFilmConfig = {
     song: { eur: 2390, usd: 2399 },
   },
   sampleUrl: null,
-  cutoff: '2026-12-22T22:59:59Z',
+  cutoff: '2026-12-23T11:00:00Z',
 };
 
 export function filmTier(value: string): FilmTier {
@@ -124,6 +124,8 @@ export interface EventFilmView {
   filmType: FilmType;
   addons: FilmAddon[];
   extraPeople: number;
+  /** Pet names; absent from an API deployed before pets existed. */
+  pets?: string[];
   hasLetter: boolean;
   files: Partial<Record<'tv' | 'book' | 'radio' | 'song' | 'print', string>>;
 

@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 describe('story film contracts', () => {
   const film = {
     names: ['A', 'B', 'C', 'D'],
+    answers: {},
     filmType: 'couple',
     addons: [],
     tier: 'classic',
@@ -86,6 +87,9 @@ describe('story film contracts', () => {
       ).flat();
       const order = {
         ...film,
+        answers: {
+          pets: [{ name: 'Bruno', species: 'dog', appearance: 'brown' }],
+        },
         tier,
         items: [
           ...items,
@@ -108,6 +112,7 @@ describe('story film contracts', () => {
           seconds * snapshot.settings.fps,
         );
         expect(snapshot.tracks[0].volume).toBe(0);
+        expect(JSON.stringify(snapshot)).toContain('A · B · C · D · Bruno');
         expect(snapshot.tracks[1].clips).toHaveLength(scenes);
         expect(
           assetManifest.filter((item) => item.clipId.startsWith('clip')),
@@ -151,5 +156,46 @@ describe('story film contracts', () => {
     expect(credit?.startFrame).toBe(names?.startFrame);
     expect(credit?.durationFrames).toBe(names?.durationFrames);
     expect(credit?.textOverlay?.position.y).toBeGreaterThan(50);
+  });
+  it('credits the pets and the score together in a film with both', () => {
+    const { scenes } = CHRISTMAS_FILM.tiers.classic;
+    const items = Array.from({ length: scenes }, (_, position) =>
+      ['speech', 'still'].map((kind) => ({
+        id: `${kind}${position}`,
+        position,
+        kind,
+        storageKey: 'ingredients/videos/stored',
+        durationMs: 3500,
+      })),
+    ).flat();
+    const { snapshot } = filmRender(
+      {
+        ...film,
+        tier: 'classic',
+        answers: {
+          pets: [{ name: 'Bruno', species: 'dog', appearance: 'brown' }],
+        },
+        musicCredit: 'Music: Jul by Scott Buckley, CC BY 4.0',
+        items: [
+          ...items,
+          {
+            kind: 'music',
+            storageKey: 'ingredients/musics/score',
+            id: 'score',
+          },
+        ],
+      } as unknown as FilmWithItems,
+      'A & B',
+      'https://cdn.test',
+    );
+    const names = snapshot.tracks
+      .find((t) => t.id === 'text')
+      ?.clips.find((clip) => clip.id === 'credits');
+    const credit = snapshot.tracks.find((t) => t.id === 'credit')?.clips[0];
+    expect(names?.textOverlay?.text).toBe('A · B · C · D · Bruno');
+    expect(credit?.textOverlay?.text).toBe(
+      'Music: Jul by Scott Buckley, CC BY 4.0',
+    );
+    expect(credit?.startFrame).toBe(names?.startFrame);
   });
 });

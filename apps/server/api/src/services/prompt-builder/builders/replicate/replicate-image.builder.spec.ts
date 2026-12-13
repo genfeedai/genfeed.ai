@@ -1,18 +1,6 @@
 // Mock the helpers module
 vi.mock('@genfeedai/helpers', async () => ({
   ...(await vi.importActual('@genfeedai/helpers')),
-  calculateAspectRatio: vi.fn((width?: number, height?: number) => {
-    if (!width || !height) {
-      return null;
-    }
-    if (width > height) {
-      return '16:9';
-    }
-    if (height > width) {
-      return '9:16';
-    }
-    return '1:1';
-  }),
   getDefaultAspectRatio: vi.fn(() => '16:9'),
   normalizeAspectRatioForModel: vi.fn(
     (_model: string, ratio: string) => ratio || '16:9',
@@ -44,10 +32,7 @@ import {
 } from '@api/services/prompt-builder/utils/replicate-schema.util';
 import { ModelCategory } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import {
-  calculateAspectRatio,
-  getDefaultAspectRatio,
-} from '@genfeedai/helpers';
+import { getDefaultAspectRatio } from '@genfeedai/helpers';
 import { REVIEWED_RATE_SHEET_ENTRIES } from '@genfeedai/pricing';
 import type { ConfigService } from '@libs/config/config.service';
 
@@ -95,20 +80,6 @@ describe('ReplicateImageBuilder', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    (calculateAspectRatio as ReturnType<typeof vi.fn>).mockImplementation(
-      (width?: number, height?: number) => {
-        if (!width || !height) {
-          return null;
-        }
-        if (width > height) {
-          return '16:9';
-        }
-        if (height > width) {
-          return '9:16';
-        }
-        return '1:1';
-      },
-    );
     (getDefaultAspectRatio as ReturnType<typeof vi.fn>).mockReturnValue('16:9');
     (resolveModelSchema as ReturnType<typeof vi.fn>).mockReturnValue(null);
     (detectImageReferenceFields as ReturnType<typeof vi.fn>).mockReturnValue(
@@ -180,6 +151,16 @@ describe('ReplicateImageBuilder', () => {
       expect(result).toMatchObject({ output_format: 'jpg' });
     });
 
+    it('serializes a 4:5 FLUX.3 crop from portrait dimensions', () => {
+      expect(
+        buildImagePrompt(
+          MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE,
+          createParams({ height: 1280, width: 1024 }),
+          'A portrait',
+        ),
+      ).toMatchObject({ aspect_ratio: '4:5' });
+    });
+
     it('should derive the FLUX.3 aspect ratio from square dimensions instead of auto', () => {
       const result = buildImagePrompt(
         MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE,
@@ -205,6 +186,22 @@ describe('ReplicateImageBuilder', () => {
           'Explicit',
         ),
       ).toMatchObject({ aspect_ratio: '4:5' });
+    });
+
+    it.each([
+      MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
+      MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
+      MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_KONTEXT_PRO,
+    ])('matches an unsized reference for %s', (model) => {
+      expect(
+        buildImagePrompt(
+          model,
+          createParams({
+            references: ['https://example.com/image.jpg'],
+          }),
+          'A portrait',
+        ),
+      ).toMatchObject({ aspect_ratio: 'match_input_image' });
     });
 
     it('should build Nano Banana 2 Lite without unsupported resolution fields', () => {
@@ -502,6 +499,7 @@ describe('ReplicateImageBuilder', () => {
         'Multi-image prompt',
       );
 
+      expect(result.aspect_ratio).toBe('16:9');
       expect(result.input_images).toEqual([
         'https://example.com/1.jpg',
         'https://example.com/2.jpg',

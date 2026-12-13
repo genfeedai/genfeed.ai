@@ -1,11 +1,11 @@
 'use client';
 
 import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
-import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
-import { Copy, Sparkles, Undo2 } from 'lucide-react';
+import { Sparkles, Undo2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PresetDescriptionActionsProps } from '@/features/admin/props/presets.props';
@@ -85,16 +85,12 @@ export default function PresetDescriptionActions({
         size={ButtonSize.SM}
         variant={ButtonVariant.SECONDARY}
       />
-      <Button
-        ariaLabel={t('copyDescription')}
-        icon={<Copy className="size-3.5" />}
+      <CopyButton
+        copiedLabel={t('copyDescription')}
         isDisabled={!description}
-        onClick={() =>
-          ClipboardService.getInstance().copyToClipboard(description)
-        }
+        label={t('copyDescription')}
         size={ButtonSize.SM}
-        tooltip={t('copyDescription')}
-        variant={ButtonVariant.GHOST}
+        value={description}
       />
       {previousDescription !== null ? (
         <Button

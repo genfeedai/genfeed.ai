@@ -70,22 +70,6 @@ vi.mock('@genfeedai/ui', () => ({
   }) => <code className={className}>{children}</code>,
 }));
 
-vi.mock('@ui/primitives/button', () => ({
-  Button: ({
-    children,
-    disabled,
-    onClick,
-  }: {
-    children: ReactNode;
-    disabled?: boolean;
-    onClick?: () => void;
-  }) => (
-    <button disabled={disabled} type="button" onClick={onClick}>
-      {children}
-    </button>
-  ),
-}));
-
 describe('CliAuthPage', () => {
   const originalFetch = globalThis.fetch;
   const originalClipboard = navigator.clipboard;

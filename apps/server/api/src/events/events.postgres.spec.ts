@@ -440,7 +440,9 @@ describe.skipIf(!connectionString)(
         cancel_url: string;
         success_url: string;
       };
-      expect(params.cancel_url).toBe('https://genfeed.test/fr/christmas');
+      expect(params.cancel_url).toBe(
+        'https://genfeed.test/fr/christmas/photos',
+      );
       expect(params.success_url).toContain('/fr/christmas/thanks?');
     });
 

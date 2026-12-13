@@ -1,4 +1,5 @@
 import type { FilmCheckoutDto } from '@api/events/dto/event-film.dto';
+import { filmExtras } from '@api/events/event-film-pets';
 import {
   CHRISTMAS_FILM,
   type EventCurrency,
@@ -11,13 +12,16 @@ import type { EventFilm } from '@genfeedai/prisma';
 import { BadRequestException } from '@nestjs/common';
 
 export function filmQuote(
-  film: Pick<EventFilm, 'names' | 'addons' | 'letter' | 'filmType' | 'tier'>,
+  film: Pick<
+    EventFilm,
+    'names' | 'answers' | 'addons' | 'letter' | 'filmType' | 'tier'
+  >,
   dto: FilmCheckoutDto,
   currency: EventCurrency,
   paid: boolean,
 ) {
   const type = FILM_TYPES.find((t) => t === film.filmType);
-  const extras = Math.max(0, film.names.length - 2);
+  const extras = filmExtras(film);
   const addons: FilmAddon[] = dto.addons.filter((key) => key !== 'extraPerson');
   if (!paid && extras) addons.push('extraPerson');
   if (

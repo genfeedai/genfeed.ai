@@ -7,6 +7,7 @@ import {
   getSocialMediaSource,
   isPlaybackSourceUrl,
 } from '@genfeedai/helpers/media/social-media-source.helper';
+import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Button } from '@ui/primitives/button';
@@ -30,6 +31,7 @@ export default function SocialMediaPlayer({
   trendReferenceId,
   sourcePostId,
   playbackUrl,
+  platform,
   ...source
 }: SocialMediaPlayerProps) {
   const translate = useTranslations('ui.discovery');
@@ -47,6 +49,9 @@ export default function SocialMediaPlayer({
   const [isPlaying, setPlaying] = useState(false);
   const [directFailed, setDirectFailed] = useState(false);
   const [embedFailed, setEmbedFailed] = useState(false);
+  // Provider CDN covers (TikTok especially) expire; a failed one shows the
+  // platform icon instead of the browser's broken-image alt text.
+  const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
   const [phase, setPhase] = useState<PreparePhase>('idle');
   const [preparedUrl, setPreparedUrl] = useState<string | null>(null);
   const activeDirect = directFailed
@@ -141,7 +146,7 @@ export default function SocialMediaPlayer({
           ) : null
         ) : (
           <>
-            {thumbnail ? (
+            {thumbnail && failedThumbnail !== thumbnail ? (
               <Image
                 src={thumbnail}
                 alt={title}
@@ -149,7 +154,16 @@ export default function SocialMediaPlayer({
                 unoptimized
                 sizes="(max-width: 768px) 100vw, 33vw"
                 className="object-cover"
+                onError={() => setFailedThumbnail(thumbnail)}
               />
+            ) : platform ? (
+              <div
+                aria-label={title}
+                className="flex size-full items-center justify-center text-muted-foreground"
+                role="img"
+              >
+                {getPlatformIcon(platform, 'size-8')}
+              </div>
             ) : null}
             {phase === 'preparing' ? (
               <LoadingOverlay message={translate('preparingVideo')} />

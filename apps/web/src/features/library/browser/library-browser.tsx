@@ -43,6 +43,7 @@ import { useLibraryCharacterOptions } from './use-library-character-options';
  * type and the other filters, but no shelves, places, upload or tag manager.
  */
 export default function LibraryBrowser({
+  actions,
   place: pagePlace,
   seededOrigins,
   isStacked,
@@ -197,6 +198,7 @@ export default function LibraryBrowser({
           }
           right={
             <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {actions}
               <LibraryBrowserToolbar
                 isRecoveryView={isRecoveryView}
                 onViewModeChange={handleViewModeChange}

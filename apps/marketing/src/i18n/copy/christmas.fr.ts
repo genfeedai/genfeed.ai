@@ -1,10 +1,6 @@
 import type { ChristmasCopy } from './christmas-types';
 
 export const CHRISTMAS_COPY_FR: ChristmasCopy = {
-  band: {
-    cta: 'Créer mes photos',
-    titleLines: ['Vos photos de Noël', 'commencent par une photo'],
-  },
   checkout: {
     emailLabel: 'E-mail pour recevoir vos photos',
     emailPlaceholder: 'vous@exemple.com',

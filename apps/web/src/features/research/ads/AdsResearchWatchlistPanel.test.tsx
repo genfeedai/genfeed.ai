@@ -230,6 +230,26 @@ describe('AdsResearchWatchlistPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('explains a competitor watched on a platform the archive cannot collect', () => {
+    renderPanel({
+      advertisers: advertisers.map((advertiser) =>
+        advertiser.id === 'watched-2'
+          ? {
+              ...advertiser,
+              lastIngestionErrorCode: 'paid_creative_platform_unsupported',
+            }
+          : advertiser,
+      ),
+    });
+
+    expect(
+      screen.getByText(/Ads from this platform cannot be collected/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('paid_creative_platform_unsupported'),
+    ).not.toBeInTheDocument();
+  });
+
   it('uses the singular label for one captured creative (#3537)', () => {
     renderPanel({
       advertisers: advertisers.map((advertiser) =>

@@ -3858,6 +3858,8 @@
     "thisAccountAlreadyHasA": "This account already has a managed API key, so the secret cannot be shown again. Use your existing key or create a new one in Genfeed Cloud.",
     "localEnvValues": "Local .env values",
     "provisionedFor": "Provisioned for {email}. Copy this key now and store it in your local environment.",
-    "yourAccount": "your account"
+    "yourAccount": "your account",
+    "copy": "Copy",
+    "copied": "Copied"
   }
 }

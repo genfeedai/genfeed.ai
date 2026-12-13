@@ -1,4 +1,5 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import { Button } from '@ui/primitives/button';
 import {
   Archive,
@@ -24,7 +25,6 @@ export default function ArticleDetailHeader({
   onDelete,
   onSave,
   onCopyFullArticle,
-  clipboardService,
 }: ArticleDetailHeaderProps) {
   const { isNew, hasXArticleSections, isDirty, isSaving } = state;
   const { canPublish, canArchive } = permissions;
@@ -85,16 +85,14 @@ export default function ArticleDetailHeader({
           />
         )}
 
-        <Button
+        <CopyButton
           label="Copy Article"
-          variant={ButtonVariant.SECONDARY}
+          showLabel
           size={ButtonSize.SM}
-          icon={<Clipboard className="size-4" />}
-          onClick={() =>
-            void clipboardService.copyToClipboard(
-              [formLabel.trim(), plainTextContent].filter(Boolean).join('\n\n'),
-            )
+          value={() =>
+            [formLabel.trim(), plainTextContent].filter(Boolean).join('\n\n')
           }
+          variant={ButtonVariant.SECONDARY}
         />
 
         {hasXArticleSections && (

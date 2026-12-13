@@ -1,8 +1,10 @@
+import type { TrendingVideoDocument } from '@api/collections/trends/schemas/trending-video.schema';
 import {
   readPlaybackFields,
   TREND_PLAYBACK_RETENTION_MS,
   type TrendPlaybackFields,
 } from '@api/collections/trends/services/modules/trend-playback.service';
+import { normalizeProviderText } from '@api/helpers/utils/provider-text/provider-text.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
@@ -12,6 +14,24 @@ const TREND_KEY_SEPARATOR = '\u0000';
 
 export function trendKey(...parts: string[]): string {
   return parts.join(TREND_KEY_SEPARATOR);
+}
+
+/**
+ * Read a stored trending video row. Rows saved before provider text was
+ * normalized still hold escaped emoji; heal them on read until they expire.
+ */
+export function readStoredTrendingVideo(doc: {
+  data: unknown;
+  id: string;
+}): TrendingVideoDocument & { id: string } {
+  const video = doc.data as TrendingVideoDocument;
+  return {
+    ...video,
+    description: normalizeProviderText(video.description),
+    hook: normalizeProviderText(video.hook),
+    id: doc.id,
+    title: normalizeProviderText(video.title),
+  };
 }
 
 /**

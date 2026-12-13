@@ -78,7 +78,10 @@ function FilmTracked({ data }: { data: EventFilmView }) {
 }
 function Offer({ data, token, locale }: OrderProps) {
   const { t } = filmCopy(locale);
-  const { paid, filmType, hasLetter, extraPeople, currency } = data;
+  const { paid, filmType, hasLetter, currency } = data;
+  const pets = data.pets ?? [];
+  // Pets are billed as the same add-on as each person beyond two.
+  const extras = data.extraPeople + pets.length;
   const [tier, setTier] = useState(data.tier);
   const [selected, setSelected] = useState<FilmAddon[]>(
     !paid && hasLetter ? ['letter'] : [],
@@ -93,13 +96,13 @@ function Offer({ data, token, locale }: OrderProps) {
       !data.addons.includes(k),
   );
   const addons: FilmAddon[] =
-    !paid && extraPeople ? [...selected, 'extraPerson'] : selected;
+    !paid && extras ? [...selected, 'extraPerson'] : selected;
   const total = filmPrice(
     CHRISTMAS_FILM,
     currency,
     paid ? null : tier,
     addons,
-    extraPeople,
+    extras,
   );
   if (paid && !options.length) return null;
   async function pay() {
@@ -176,19 +179,20 @@ function Offer({ data, token, locale }: OrderProps) {
       )}
       <fieldset>
         <legend className="text-xl font-semibold">{t('extras')}</legend>
-        {!paid && extraPeople > 0 && (
+        {!paid && extras > 0 && (
           <MetaLine
             as="p"
             className="my-3"
             isInline
             items={[
               <>
-                {extraPeople}
+                {extras}
                 {' × '}
                 {t('extraPerson')}
               </>,
+              pets.join(', '),
               formatPrice(
-                CHRISTMAS_FILM.addons.extraPerson[currency] * extraPeople,
+                CHRISTMAS_FILM.addons.extraPerson[currency] * extras,
                 locale,
               ),
             ]}

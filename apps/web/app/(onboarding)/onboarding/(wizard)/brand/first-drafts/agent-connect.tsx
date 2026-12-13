@@ -18,6 +18,7 @@ import {
 import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
 import { useThemeLogo } from '@hooks/ui/use-theme-logo/use-theme-logo';
 import { EnvironmentService } from '@services/core/environment.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import Card from '@ui/card/Card';
 import ConnectSetupGuide from '@ui/feedback/connect-setup-guide/ConnectSetupGuide';
 import { Button } from '@ui/primitives/button';
@@ -27,7 +28,7 @@ import {
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { Copy, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -184,15 +185,19 @@ export default function AgentConnect({
               </a>
             </Button>
           ) : (
-            <Button
+            <CopyButton
               className="w-full sm:w-auto"
+              copiedLabel={t('copyPrompt')}
               data-testid="onboarding-connect-open"
-              onClick={copyPrompt}
+              isSilent
+              label={t('copyPrompt')}
+              onCopied={() => setIsCopied(true)}
+              onCopyFailed={() => setIsCopied(false)}
+              showLabel
+              value={prompt}
+              variant={ButtonVariant.DEFAULT}
               withWrapper={false}
-            >
-              <Copy aria-hidden="true" className="size-4" />
-              {t('copyPrompt')}
-            </Button>
+            />
           )}
         </div>
         <InlineMessage className="sm:text-right" size="xs" tone="muted">

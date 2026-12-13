@@ -3,12 +3,14 @@ import type { FilmPreviewDto } from '@api/events/dto/event-film.dto';
 import { normalizeEventEmail } from '@api/events/event-email.util';
 import { filmScoreCredit, filmStyleKey } from '@api/events/event-film-catalog';
 import { EventFilmFulfilmentService } from '@api/events/event-film-fulfilment.service';
+import { filmPets } from '@api/events/event-film-pets';
 import { filmEdition } from '@api/events/event-film-render';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
 import { EventUploadsService } from '@api/events/event-uploads.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { filmPetsSchema } from '@genfeedai/contracts/api-types/contracts/event-film-pet.contract';
 import {
   type EventFilmView,
   FILM_ADDONS,
@@ -126,6 +128,7 @@ export class EventFilmsService {
               answers: toPrismaJson({
                 answers: dto.answers,
                 descriptions: dto.descriptions ?? [],
+                pets: filmPetsSchema.parse(dto.pets),
               }),
             },
           },
@@ -214,6 +217,7 @@ export class EventFilmsService {
       filmType: FILM_TYPES.find((type) => type === film.filmType) ?? 'couple',
       addons: FILM_ADDONS.filter((key) => film.addons.includes(key)),
       extraPeople: Math.max(0, film.names.length - 2),
+      pets: filmPets(film.answers).map((pet) => pet.name),
       hasLetter: Boolean(film.letter),
       phase: film.phase,
       unsubscribed: Boolean(film.unsubscribedAt),

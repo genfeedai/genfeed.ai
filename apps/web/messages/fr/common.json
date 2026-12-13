@@ -1473,7 +1473,9 @@
     "thisAccountAlreadyHasA": "Ce compte possède déjà une clé API gérée ; le secret ne peut donc plus être affiché. Utilisez votre clé existante ou créez-en une nouvelle dans Genfeed Cloud.",
     "localEnvValues": "Valeurs .env locales",
     "provisionedFor": "Provisionné pour {email}. Copiez cette clé maintenant et conservez-la dans votre environnement local.",
-    "yourAccount": "votre compte"
+    "yourAccount": "votre compte",
+    "copy": "Copier",
+    "copied": "Copié"
   },
   "loginForm": {
     "back": "Retour",

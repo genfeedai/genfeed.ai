@@ -8,16 +8,16 @@ import {
   type BrandPaletteColor,
 } from '@genfeedai/contracts/api-types/contracts/brand-kit-style.contract';
 import type { IBrandKitLogoColor } from '@genfeedai/contracts/interfaces';
-import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { BrandsService } from '@services/social/brands.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import { Button } from '@ui/primitives/button';
 import { ColorInput } from '@ui/primitives/color-input';
 import { ColorSwatch } from '@ui/primitives/color-swatch';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
-import { Copy, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import type { BrandStyleFieldEditorProps } from '@/features/brands/props/brand-kit-style.props';
@@ -119,17 +119,12 @@ export default function BrandPaletteEditor({
               }
             />
             <code className="text-xs">{row.hex.toUpperCase()}</code>
-            <Button
-              size={ButtonSize.SM}
-              variant={ButtonVariant.GHOST}
-              ariaLabel={t('copyHex', { hex: row.hex.toUpperCase() })}
-              icon={<Copy className="size-3.5" />}
+            <CopyButton
+              copiedLabel={t('copyHex', { hex: row.hex.toUpperCase() })}
               isDisabled={!isBrandKitHexColor(row.hex)}
-              onClick={() =>
-                ClipboardService.getInstance().copyToClipboard(
-                  row.hex.toUpperCase(),
-                )
-              }
+              label={t('copyHex', { hex: row.hex.toUpperCase() })}
+              size={ButtonSize.SM}
+              value={row.hex.toUpperCase()}
             />
             <Input
               className="w-36"

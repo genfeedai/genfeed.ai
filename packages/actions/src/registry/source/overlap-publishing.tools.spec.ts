@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { toMcpTool } from '../../adapters/to-mcp-tool';
+import { getToolByName } from '../tool-registry';
+
+/**
+ * Agent-mode repurposing only writes for the channels the content engine
+ * supports; the service refuses YouTube in agent mode. The schema clients
+ * read must say so, or a client offers a call that always fails.
+ */
+describe('repurpose_post schema', () => {
+  const tool = getToolByName('repurpose_post');
+  if (!tool) throw new Error('repurpose_post is not registered');
+  const exposed = toMcpTool(tool);
+  const properties = exposed.inputSchema.properties as Record<
+    string,
+    { description?: string; enum?: string[] }
+  >;
+
+  it('accepts YouTube as a target channel', () => {
+    expect(properties.platform?.enum).toContain('youtube');
+    expect(properties.mode?.enum).toEqual(['deterministic', 'agent']);
+  });
+
+  it('limits agent mode to the content-engine channels', () => {
+    expect(properties.mode?.description).toContain(
+      'for instagram, twitter, linkedin and tiktok only',
+    );
+    expect(exposed.description).toContain('(not youtube)');
+    expect(tool.description).toContain('YouTube is deterministic only');
+  });
+});

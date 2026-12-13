@@ -14,6 +14,7 @@ import { ClipboardService } from '@services/core/clipboard.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import MetricCard from '@ui/card/metric-card/MetricCard';
@@ -25,7 +26,7 @@ import { Input } from '@ui/primitives/input';
 import DateText from '@ui/time/DateText';
 import { Text } from '@ui/typography/text';
 import { getApiErrorMessage } from '@utils/error/error-handler.util';
-import { Copy, Gift, TriangleAlert } from 'lucide-react';
+import { Gift, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
 import ReferralCodesCard from './referral-codes-card';
@@ -102,13 +103,6 @@ export default function SettingsReferralsPage() {
   }
   const shareUrl = resolveShareUrl(data?.shareUrl ?? '');
 
-  const copyLink = async () => {
-    if (!shareUrl) {
-      return;
-    }
-    await ClipboardService.getInstance().copyToClipboard(shareUrl);
-  };
-
   const createCode = async (input: { brandId?: string; code?: string }) => {
     try {
       await (await getReferralsService()).createCode(input);
@@ -159,17 +153,16 @@ export default function SettingsReferralsPage() {
             isReadOnly
             value={isLoading ? translate('loadingLink') : shareUrl}
           />
-          <Button
+          <CopyButton
             className="shrink-0"
-            type="button"
-            onClick={copyLink}
+            copiedLabel={translate('copyLink')}
             isDisabled={isLoading || !shareUrl}
-            icon={<Copy className="size-4" aria-hidden="true" />}
+            label={translate('copyLink')}
+            showLabel
+            value={shareUrl}
             variant={ButtonVariant.DEFAULT}
             withWrapper={false}
-          >
-            {translate('copyLink')}
-          </Button>
+          />
         </div>
 
         <MetricCardGrid className="border-t border-border pt-4" columns={3}>

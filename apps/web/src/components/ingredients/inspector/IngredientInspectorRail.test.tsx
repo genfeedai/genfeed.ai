@@ -3,6 +3,7 @@ import {
   IngredientOrigin,
   IngredientStatus,
 } from '@genfeedai/contracts';
+import { LIBRARY_ASSETS_REFRESH_EVENT } from '@genfeedai/contracts/constants';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
 import {
@@ -26,6 +27,8 @@ vi.mock('@genfeedai/hooks/media/use-authorized-media-preview', () => ({
 const openPostBatchModal = vi.fn();
 const handleDownload = vi.fn();
 const handleShare = vi.fn();
+const handleDelete = vi.fn();
+let finishDelete: ((ingredient: IIngredient) => void) | undefined;
 const push = vi.fn();
 
 vi.mock(
@@ -47,23 +50,34 @@ vi.mock(
   '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions',
   () => ({
     useIngredientActions: ({
+      onDeleted,
       onPublishIngredient,
     }: {
+      onDeleted?: (ingredient: IIngredient) => void;
       onPublishIngredient: (ingredient: IIngredient) => void;
-    }) => ({
-      handlers: {
-        handleDownload,
-        handlePublish: (ingredient: IIngredient) =>
-          onPublishIngredient(ingredient),
-        handleShare,
-      },
-      loadingStates: { isDownloading: false, isPublishing: false },
-    }),
+    }) => {
+      finishDelete = onDeleted;
+      return {
+        handlers: {
+          handleDelete,
+          handleDownload,
+          handlePublish: (ingredient: IIngredient) =>
+            onPublishIngredient(ingredient),
+          handleShare,
+        },
+        loadingStates: {
+          isDeleting: false,
+          isDownloading: false,
+          isPublishing: false,
+        },
+      };
+    },
   }),
 );
 
 vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
   default: ({
+    onDelete,
     onDownload,
     onPublish,
     onSeeDetails,
@@ -71,6 +85,7 @@ vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
     onUsePrompt,
     selectedIngredient,
   }: {
+    onDelete?: (ingredient: IIngredient) => void;
     onDownload?: (ingredient: IIngredient) => Promise<undefined>;
     onPublish?: (ingredient: IIngredient, platform: string) => void;
     onSeeDetails?: (ingredient: IIngredient) => void;
@@ -79,6 +94,12 @@ vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
     selectedIngredient: IIngredient;
   }) => (
     <div>
+      <input
+        aria-label="delete-action"
+        disabled={!onDelete}
+        onClick={() => onDelete?.(selectedIngredient)}
+        type="checkbox"
+      />
       <input
         aria-label="details-action"
         disabled={!onSeeDetails}
@@ -668,6 +689,27 @@ describe('IngredientInspectorRail', () => {
 
     fireEvent.click(download);
     expect(handleDownload).toHaveBeenCalledWith(ingredient);
+  });
+
+  it('trashes the inspected asset, then refreshes the Library and closes', () => {
+    const onDeleted = vi.fn();
+    const refreshed = vi.fn();
+    window.addEventListener(LIBRARY_ASSETS_REFRESH_EVENT, refreshed);
+    render(
+      <IngredientInspectorRail ingredient={ingredient} onDeleted={onDeleted} />,
+    );
+
+    const remove = screen.getByRole('checkbox', { name: 'delete-action' });
+    expect(remove).toBeEnabled();
+    fireEvent.click(remove);
+    expect(handleDelete).toHaveBeenCalledWith(ingredient);
+    expect(onDeleted).not.toHaveBeenCalled();
+
+    // The shared delete handler names the asset once it is trashed.
+    finishDelete?.(ingredient);
+    expect(refreshed).toHaveBeenCalledTimes(1);
+    expect(onDeleted).toHaveBeenCalledWith(ingredient);
+    window.removeEventListener(LIBRARY_ASSETS_REFRESH_EVENT, refreshed);
   });
 
   it('links See details to the asset page only when it has one', () => {

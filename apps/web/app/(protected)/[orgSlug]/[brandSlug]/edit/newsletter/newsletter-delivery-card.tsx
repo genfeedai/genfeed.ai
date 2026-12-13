@@ -15,9 +15,9 @@ import { toConnectedAccount } from '@helpers/publisher/connected-account.helper'
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { NewslettersService } from '@services/content/newsletters.service';
-import { ClipboardService } from '@services/core/clipboard.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import Card from '@ui/card/Card';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Button } from '@ui/primitives/button';
@@ -31,7 +31,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Text } from '@ui/typography/text';
-import { Clipboard, PlugZap, Send } from 'lucide-react';
+import { PlugZap, Send } from 'lucide-react';
 import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
@@ -60,7 +60,6 @@ export default function NewsletterDeliveryCard({
   const translate = useTranslations('common.longFormDelivery');
   const { credentials } = useBrand();
   const { activeHref } = useOrgUrl();
-  const clipboardService = useMemo(() => ClipboardService.getInstance(), []);
   const notificationsService = useMemo(
     () => NotificationsService.getInstance(),
     [],
@@ -252,15 +251,14 @@ export default function NewsletterDeliveryCard({
               {translate('connectAccounts')}
             </NextLink>
           </Button>
-          <Button
-            label={translate('copyMarkdown')}
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-            icon={<Clipboard className="size-4" />}
+          <CopyButton
+            copiedLabel={translate('copyMarkdown')}
             isDisabled={!hasContent}
-            onClick={() =>
-              void clipboardService.copyToClipboard(newsletter.content)
-            }
+            label={translate('copyMarkdown')}
+            showLabel
+            size={ButtonSize.SM}
+            value={newsletter.content}
+            variant={ButtonVariant.SECONDARY}
           />
         </div>
       )}

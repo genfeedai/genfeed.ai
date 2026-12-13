@@ -1,13 +1,13 @@
 import { ButtonSize, ButtonVariant, CardGap } from '@genfeedai/contracts';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { ArticlesService } from '@services/content/articles.service';
-import { ClipboardService } from '@services/core/clipboard.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { Text } from '@ui/typography/text';
-import { Clipboard, ExternalLink, Eye, Globe } from 'lucide-react';
+import { ExternalLink, Eye, Globe } from 'lucide-react';
 import Image from 'next/image';
 import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -34,7 +34,6 @@ export default function ArticlePublicPageCard({
   const translate = useTranslations('common.articleDetail.publicPage');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isCreatingPreview, setIsCreatingPreview] = useState(false);
-  const clipboardService = useMemo(() => ClipboardService.getInstance(), []);
   const notificationsService = useMemo(
     () => NotificationsService.getInstance(),
     [],
@@ -105,12 +104,13 @@ export default function ArticlePublicPageCard({
                 {translate('open')}
               </NextLink>
             </Button>
-            <Button
+            <CopyButton
+              copiedLabel={translate('copyLink')}
               label={translate('copyLink')}
+              showLabel
               size={ButtonSize.SM}
+              value={linkUrl}
               variant={ButtonVariant.SECONDARY}
-              icon={<Clipboard className="size-4" />}
-              onClick={() => void clipboardService.copyToClipboard(linkUrl)}
             />
           </>
         ) : (

@@ -372,5 +372,9 @@
       "videoLength": "Motion video: 3-30 seconds"
     },
     "runBlocked": "Run blocked. {message}"
+  },
+  "debugPanel": {
+    "copy": "Copy",
+    "copied": "Copied!"
   }
 }

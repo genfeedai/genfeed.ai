@@ -6,7 +6,7 @@ import type { IActivity } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { getPostsPlatformLabel } from '@helpers/content/posts.helper';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
-import { ClipboardService } from '@services/core/clipboard.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
@@ -23,7 +23,7 @@ import {
 } from '@ui/primitives/definition-list';
 import { Pre } from '@ui/primitives/pre';
 import { Text } from '@ui/typography/text';
-import { Check, Circle, Copy, ExternalLink } from 'lucide-react';
+import { Check, Circle, ExternalLink } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -359,19 +359,14 @@ export default function ActivityDetailPanel({
                   <Text as="h3" variant="eyebrow">
                     {translate('detailValue')}
                   </Text>
-                  <Button
-                    icon={<Copy className="size-3.5" />}
-                    onClick={() =>
-                      void ClipboardService.getInstance().copyToClipboard(
-                        fields.raw,
-                      )
-                    }
+                  <CopyButton
+                    copiedLabel={translate('copyValue')}
+                    label={translate('copyValue')}
+                    showLabel
                     size={ButtonSize.SM}
-                    variant={ButtonVariant.GHOST}
+                    value={fields.raw}
                     withWrapper={false}
-                  >
-                    {translate('copyValue')}
-                  </Button>
+                  />
                 </div>
                 <Pre className="max-h-72 overflow-y-auto" variant="debug">
                   {fields.raw}
