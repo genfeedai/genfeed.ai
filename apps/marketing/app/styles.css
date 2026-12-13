@@ -140,6 +140,18 @@
 }
 
 /*
+ * The shared top bars stay see-through once content scrolls under them (90%
+ * with a blur, or 92% at the end of their scroll ramp); on ivory the page's
+ * dark text reads through. On the Christmas pages the bar ends fully solid:
+ * the landing bar as soon as it leaves its clear state at the top, the public
+ * bar along its own --topbar-surface ramp (0 at the top, 1 once scrolled).
+ */
+:root:has([data-christmas-page]) [data-site-topbar]:not([data-clear]) {
+  background-color: hsl(var(--background) / var(--topbar-surface, 1));
+  backdrop-filter: none;
+}
+
+/*
  * The Christmas mark is the brand mark in Christmas red. The top bar on the
  * localized routes comes from the shared locale layout, so the page cannot hand
  * it a different logo: the black raster is pushed out of its own box and the
