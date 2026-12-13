@@ -44,7 +44,7 @@ function SampleButton({ label, url }: { label: string; url: string }) {
   );
 }
 
-export function FilmNarratorField({
+export default function FilmNarratorField({
   locale,
   value,
   onChange,

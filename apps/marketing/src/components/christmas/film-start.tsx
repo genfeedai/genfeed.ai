@@ -25,6 +25,7 @@ import { Textarea } from '@ui/primitives/textarea';
 import { MetaLine } from '@ui/typography/meta-line';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { localizedPath } from '@website-src/i18n/locale-pages';
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { EventApiError, previewFilm, uploadEventPhoto } from './christmas-api';
 import { readEventAttribution } from './christmas-attribution';
@@ -36,7 +37,6 @@ import {
 } from './christmas-format';
 import { trackChristmas, WEBSITE_ANALYTICS_EVENTS } from './christmas-track';
 import { filmCopy } from './film-copy';
-import { FilmNarratorField } from './film-narrator-field';
 import {
   type FilmPetDraft,
   FilmPetFields,
@@ -45,6 +45,11 @@ import {
 } from './film-pet-fields';
 import { narrators, questions } from './film-questions';
 import { useEventTurnstile } from './use-event-turnstile';
+
+// Only the last step shows the voices, so the sample player loads with it.
+const FilmNarratorField = dynamic(() => import('./film-narrator-field'), {
+  ssr: false,
+});
 
 interface Person {
   id: string;

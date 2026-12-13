@@ -112,10 +112,11 @@ describe('Christmas film', () => {
       const play = vi
         .spyOn(window.HTMLMediaElement.prototype, 'play')
         .mockResolvedValue();
+      const bill = await scope.findByRole('button', {
+        name: `${t('playSample')}: Bill`,
+      });
       const george = scope.getByRole('radio', { name: /^George/ });
-      fireEvent.click(
-        scope.getByRole('button', { name: `${t('playSample')}: Bill` }),
-      );
+      fireEvent.click(bill);
       expect(play).toHaveBeenCalledOnce();
       expect(george.getAttribute('aria-checked')).toBe('true');
       play.mockRestore();
