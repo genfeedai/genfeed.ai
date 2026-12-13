@@ -25,6 +25,7 @@ import { Textarea } from '@ui/primitives/textarea';
 import { MetaLine } from '@ui/typography/meta-line';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { localizedPath } from '@website-src/i18n/locale-pages';
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { EventApiError, previewFilm, uploadEventPhoto } from './christmas-api';
 import { readEventAttribution } from './christmas-attribution';
@@ -42,8 +43,13 @@ import {
   filmPet,
   isFilmPetComplete,
 } from './film-pet-fields';
-import { questions } from './film-questions';
+import { narrators, questions } from './film-questions';
 import { useEventTurnstile } from './use-event-turnstile';
+
+// Only the last step shows the voices, so the sample player loads with it.
+const FilmNarratorField = dynamic(() => import('./film-narrator-field'), {
+  ssr: false,
+});
 
 interface Person {
   id: string;
@@ -92,6 +98,9 @@ export function FilmStart({
   const [cast, setCast] = useState<Person[]>([person('lead')]);
   const [extras, setExtras] = useState<Person[]>([]);
   const [pets, setPets] = useState<FilmPetDraft[]>([]);
+  const [narrator, setNarrator] = useState<string>(
+    () => narrators(locale)[0].id,
+  );
   const [photos, setPhotos] = useState<Record<number, File>>({});
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -182,6 +191,7 @@ export function FilmStart({
         tier: 'keepsake',
         names: people.map((p) => p.name.trim()),
         pets: pets.length ? pets.map(filmPet) : undefined,
+        narrator,
         answers: all.map((q) => fields[q.key] ?? ''),
         letter: (type !== 'kids' && answers.letter?.trim()) || undefined,
         email: photoOrderToken ? undefined : email.trim(),
@@ -397,6 +407,13 @@ export function FilmStart({
                 maxLength={current.maxLength ?? 400}
               />
             </>
+          )}
+          {!current && (
+            <FilmNarratorField
+              locale={locale}
+              value={narrator}
+              onChange={setNarrator}
+            />
           )}
           {!current && !photoOrderToken && (
             <Input
