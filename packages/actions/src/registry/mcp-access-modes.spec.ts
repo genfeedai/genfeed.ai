@@ -29,6 +29,8 @@ describe('Claude MCP access policy', () => {
       'get_linkedin_analytics',
       'get_linkedin_connection_status',
       'get_trends',
+      // The MCP instructions send Claude to get_insights(action=worked) before any media.
+      'get_what_worked',
     ])
       expect(isToolAllowedInMcpAccessMode('claude', name), name).toBe(true);
     for (const name of ['get_connection_status', 'get_social_conversations'])
