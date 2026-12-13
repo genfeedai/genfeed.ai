@@ -163,10 +163,14 @@ export default function FilmQuestionnaire({
   // A step is only reachable once every step before it is answered: photos
   // are never saved, so a reload past the photo step goes back to it.
   const firstOpen = visible.findIndex((q) => !isComplete(q));
-  const step = Math.min(
-    urlStep ?? draft.step,
-    firstOpen === -1 ? visible.length : firstOpen,
-  );
+  // While the preview is on its way, the phone's Back cannot reopen a question:
+  // a photo or answer changed then would not be in the film.
+  const step = busy
+    ? visible.length
+    : Math.min(
+        urlStep ?? draft.step,
+        firstOpen === -1 ? visible.length : firstOpen,
+      );
   // Every answer and every move is saved as it happens, so a reload or a
   // return from the ad picks up where the buyer left off.
   function change(next: Partial<FilmDraft>) {

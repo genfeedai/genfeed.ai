@@ -152,6 +152,17 @@ describe('Christmas film', () => {
       });
       expect(scope.getByDisplayValue('mia@example.com')).toBeTruthy();
       expect(window.localStorage.getItem(draftKey)).not.toContain('late@');
+      // Nor can the phone's Back reopen an earlier question.
+      vi.stubGlobal('location', {
+        ...window.location,
+        search: '?recipient=partner&step=1',
+        assign,
+      });
+      fireEvent(window, new PopStateEvent('popstate'));
+      expect(scope.getByLabelText(t('email'))).toBeTruthy();
+      expect(
+        scope.queryByRole('radio', { name: filmCopy('en').gift('mum') }),
+      ).toBeNull();
       finish({ token: 'poster' });
       await waitFor(() =>
         expect(preview).toHaveBeenCalledWith(
