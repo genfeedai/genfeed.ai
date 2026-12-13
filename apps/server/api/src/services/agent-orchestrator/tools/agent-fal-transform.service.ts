@@ -11,6 +11,7 @@ import { ByokProvider } from '@genfeedai/contracts';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import { buildMediaUrl } from '@libs/media/media-url.util';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { ToolExecutionContext } from './agent-tool-executor.service';
@@ -61,6 +62,7 @@ function success(data: Record<string, unknown>): AgentToolResult {
   };
 }
 
+@Traced()
 @Injectable()
 export class AgentFalTransformService {
   constructor(
@@ -102,55 +104,79 @@ export class AgentFalTransformService {
         )
         .digest('base64url');
     if (operation === 'transform_status') {
-      const jobId = params.jobId;
-      if (typeof jobId !== 'string' || jobId.length > 512)
-        return fail('Invalid transform job.');
-      const [prefix, brand, op, requestId, mac, ...extra] = jobId.split('.');
-      const parsed = z
-        .enum(['segment_image', 'segment_video', 'video_sfx'])
-        .safeParse(op);
-      if (
-        prefix !== 'fal1' ||
-        brand !== brandId ||
-        !parsed.success ||
-        !requestId ||
-        !mac ||
-        extra.length
-      )
-        return fail('Invalid transform job.');
-      const expected = Buffer.from(
-        signature([prefix, brand, op, requestId].join('.')),
-      );
-      if (
-        expected.length !== Buffer.byteLength(mac) ||
-        !timingSafeEqual(expected, Buffer.from(mac))
-      )
-        return fail('Transform job unavailable.');
-      const { endpoint, kind } = models[parsed.data];
-      try {
-        const result = await this.fal.readQueuedMedia(
-          encodeFalRequestRef({ endpoint, requestId }),
-          key.apiKey,
-          kind,
-        );
-        return success({
-          id: jobId,
-          jobId,
-          kind,
-          status:
-            result.state === 'completed'
-              ? 'COMPLETED'
-              : result.state === 'failed'
-                ? 'FAILED'
-                : 'PROCESSING',
-          ...(result.state === 'completed' ? { url: result.asset.url } : {}),
-        });
-      } catch {
-        return fail(
-          'Could not read the fal job. Retry check_job with the same jobId.',
-        );
-      }
+      return this.poll(params.jobId, brandId, key.apiKey, signature);
     }
+    return this.submit(
+      operation,
+      params,
+      { organizationId, brandId },
+      key.apiKey,
+      signature,
+    );
+  }
+
+  private async poll(
+    jobId: unknown,
+    brandId: string,
+    apiKey: string,
+    signature: (payload: string) => string,
+  ): Promise<AgentToolResult> {
+    if (typeof jobId !== 'string' || jobId.length > 512)
+      return fail('Invalid transform job.');
+    const [prefix, brand, op, requestId, mac, ...extra] = jobId.split('.');
+    const parsed = z
+      .enum(['segment_image', 'segment_video', 'video_sfx'])
+      .safeParse(op);
+    if (
+      prefix !== 'fal1' ||
+      brand !== brandId ||
+      !parsed.success ||
+      !requestId ||
+      !mac ||
+      extra.length
+    )
+      return fail('Invalid transform job.');
+    const expected = Buffer.from(
+      signature([prefix, brand, op, requestId].join('.')),
+    );
+    if (
+      expected.length !== Buffer.byteLength(mac) ||
+      !timingSafeEqual(expected, Buffer.from(mac))
+    )
+      return fail('Transform job unavailable.');
+    const { endpoint, kind } = models[parsed.data];
+    try {
+      const result = await this.fal.readQueuedMedia(
+        encodeFalRequestRef({ endpoint, requestId }),
+        apiKey,
+        kind,
+      );
+      return success({
+        id: jobId,
+        jobId,
+        kind,
+        status:
+          result.state === 'completed'
+            ? 'COMPLETED'
+            : result.state === 'failed'
+              ? 'FAILED'
+              : 'PROCESSING',
+        ...(result.state === 'completed' ? { url: result.asset.url } : {}),
+      });
+    } catch {
+      return fail(
+        'Could not read the fal job. Retry check_job with the same jobId.',
+      );
+    }
+  }
+
+  private async submit(
+    operation: keyof typeof models,
+    params: Record<string, unknown>,
+    { organizationId, brandId }: { organizationId: string; brandId: string },
+    apiKey: string,
+    signature: (payload: string) => string,
+  ): Promise<AgentToolResult> {
     const image = operation === 'segment_image';
     const id = image ? params.imageId : params.videoId;
     if (typeof id !== 'string' || !id.trim())
@@ -231,7 +257,7 @@ export class AgentFalTransformService {
     const { endpoint, kind } = models[operation];
     try {
       const ref = parseFalRequestRef(
-        await this.fal.submitQueuedMedia(endpoint, input, key.apiKey),
+        await this.fal.submitQueuedMedia(endpoint, input, apiKey),
       );
       if (!ref || !REQUEST_ID.test(ref.requestId))
         return fail(
