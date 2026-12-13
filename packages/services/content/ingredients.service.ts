@@ -4,6 +4,13 @@ import {
   type TagBulkAction,
   VoteEntityModel,
 } from '@genfeedai/contracts';
+import type {
+  ILibraryAutoSortApplyGroup,
+  ILibraryAutoSortApplyResult,
+  ILibraryAutoSortSuggestion,
+  ILibraryAutoSortUndoRequest,
+  ILibraryAutoSortUndoResult,
+} from '@genfeedai/contracts/api-types/contracts';
 import {
   API_ENDPOINTS,
   WATERMARK_EXPORT_ERROR_NAME,
@@ -570,6 +577,33 @@ export class IngredientsService<
     const response = await this.instance.post<ILibraryAssetMoveResult>(
       'moves',
       { ids, targetBrandId },
+    );
+    return response.data;
+  }
+
+  /** Suggest a folder for each unfiled image of the brand; bills the vision model. */
+  public async autoSortSuggest(): Promise<ILibraryAutoSortSuggestion> {
+    const response =
+      await this.instance.post<ILibraryAutoSortSuggestion>('auto-sort/suggest');
+    return response.data;
+  }
+
+  public async autoSortApply(
+    groups: ILibraryAutoSortApplyGroup[],
+  ): Promise<ILibraryAutoSortApplyResult> {
+    const response = await this.instance.post<ILibraryAutoSortApplyResult>(
+      'auto-sort/apply',
+      { groups },
+    );
+    return response.data;
+  }
+
+  public async autoSortUndo(
+    data: ILibraryAutoSortUndoRequest,
+  ): Promise<ILibraryAutoSortUndoResult> {
+    const response = await this.instance.post<ILibraryAutoSortUndoResult>(
+      'auto-sort/undo',
+      data,
     );
     return response.data;
   }
