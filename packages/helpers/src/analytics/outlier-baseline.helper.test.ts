@@ -215,6 +215,32 @@ describe('computeOutlierBaseline', () => {
     });
   });
 
+  it('keeps replies out of the median and never ranks one', () => {
+    const replies = Array.from({ length: 5 }, (_, i) =>
+      post(`reply-${i}`, {
+        isReply: true,
+        publishedAtMs: NOW - (i + 3) * DAY - 1,
+        views: 10,
+      }),
+    );
+    const result = calculate([
+      ...history(5),
+      ...replies,
+      post('viral-reply', { isReply: true, views: 900_000 }),
+    ]);
+    expect(result.median).toBe(30_000);
+    expect(result.sampleSize).toBe(5);
+    expect(result.contributorIds.some((id) => id.includes('reply'))).toBe(
+      false,
+    );
+    expect(result.posts.at(-1)).toMatchObject({
+      isContributor: false,
+      ratio: null,
+      reasons: ['reply'],
+      tier: null,
+    });
+  });
+
   it('retains all exclusion reasons and never scores a pinned post with another defect', () => {
     const result = calculate([
       ...history(5),

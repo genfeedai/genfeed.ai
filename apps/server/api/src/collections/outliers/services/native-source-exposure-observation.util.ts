@@ -22,6 +22,7 @@ import type {
   BreakoutPublicationReference,
 } from '@genfeedai/contracts/interfaces';
 import type { LearningFormat } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
+import { classifySourcePostPublication } from '@genfeedai/helpers';
 import { Prisma } from '@genfeedai/prisma';
 
 const formats: LearningFormat[] = [
@@ -67,6 +68,16 @@ export async function loadNativeSourceExposurePublication(
     !post?.authorId ||
     !post.publishedAt ||
     !Number.isSafeInteger(post.publishedAt.getTime())
+  )
+    return null;
+  // Replies and thread segments are comments, never breakout evidence. An X
+  // item with no recorded reply state fails closed.
+  if (
+    classifySourcePostPublication({
+      platform,
+      raw: post.raw,
+      text: post.text,
+    }) !== 'post'
   )
     return null;
   const source = await tx.socialSource.findFirst({

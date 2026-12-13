@@ -469,6 +469,52 @@ describe('SourcePostLibraryService', () => {
     expect(posts).toEqual([]);
   });
 
+  function ownTweet(raw: Row, text = 'Shipped the new editor'): Row {
+    return ownReel({
+      platform: 'twitter',
+      sourceUrl: 'https://x.com/brand/status/1789',
+      mediaUrls: [],
+      raw,
+      text,
+      authorId: 'x-42',
+    });
+  }
+
+  it.each([
+    [
+      'a reply to another account',
+      ownTweet({ authorId: 'x-42', inReplyToId: 'x-7' }),
+      /replies are comments, not posts.*start a new post/,
+    ],
+    [
+      'a reply collected before reply state was kept',
+      ownTweet({}, '@friend thanks for this'),
+      /replies are comments, not posts/,
+    ],
+    [
+      'a segment of the account’s own thread',
+      ownTweet({ authorId: 'x-42', inReplyToId: 'x-42' }),
+      /part of a thread.*Save the thread's first post/,
+    ],
+  ])(
+    'refuses %s with a way forward, saving nothing',
+    async (_label, row, reason) => {
+      sourcePosts = [row];
+
+      await expect(service.saveAsPost('sp-1', context)).rejects.toThrow(reason);
+      expect(fetchedUrls).toEqual([]);
+      expect(posts).toEqual([]);
+    },
+  );
+
+  it('saves a standalone X post', async () => {
+    sourcePosts = [ownTweet({ authorId: 'x-42', inReplyToId: null })];
+
+    await expect(service.saveAsPost('sp-1', context)).resolves.toMatchObject({
+      isCreated: true,
+    });
+  });
+
   it('refuses TikTok posts, whose video file is not shared', async () => {
     sourcePosts = [ownReel({ platform: 'tiktok' })];
 

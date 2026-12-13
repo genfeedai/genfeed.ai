@@ -12,6 +12,11 @@ export interface OutlierBaselinePostInput extends OutlierBaselineScope {
   isDeleted: boolean;
   isPinned: boolean | null;
   isPromoted: boolean | null;
+  /**
+   * A reply or a self-reply thread segment. Replies are comments, not posts:
+   * they never enter the median and are never ranked.
+   */
+  isReply?: boolean;
 }
 
 export interface OutlierBaselineOptions {
@@ -29,7 +34,8 @@ export type OutlierBaselineExclusionReason =
   | 'immature'
   | 'invalid_publish_date'
   | 'invalid_views'
-  | 'outside_window';
+  | 'outside_window'
+  | 'reply';
 
 export interface OutlierBaselinePostResult {
   id: string;
