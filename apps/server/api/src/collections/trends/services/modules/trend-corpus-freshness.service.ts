@@ -13,6 +13,7 @@ import {
   normalizeTrendSourceClassification,
 } from '@api/collections/trends/utils/trend-source-classification.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import type { TrendRefreshReason } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
 import { platformOrTenantScope } from '@libs/prisma/platform-scope';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
@@ -79,6 +80,33 @@ interface ProviderFailureAccumulator {
 }
 
 const DEFAULT_SOURCE_PREVIEW_STALE_AFTER_DAYS = 3;
+
+/**
+ * Operator wording for the classified reason a refresh failed. The reason is
+ * already a fixed code, so naming it keeps a credential or budget problem from
+ * reading like a generic provider outage.
+ */
+const REFRESH_FAILURE_MESSAGES: Record<TrendRefreshReason, string> = {
+  access_required:
+    'The most recent refresh was refused: the provider account lacks access to this dataset.',
+  actor_unavailable:
+    'The most recent refresh failed: the scraper actor is no longer available.',
+  authentication_required:
+    'The most recent refresh failed: the provider credentials are missing or expired.',
+  budget_exhausted:
+    'The most recent refresh stopped: the provider budget is exhausted.',
+  native_empty:
+    'The most recent refresh returned nothing from the native source.',
+  native_failed: 'The most recent refresh failed at the native source.',
+  native_unavailable:
+    'The native source is unavailable for this platform, and the fallback did not complete.',
+  persistence_failed:
+    'The most recent refresh fetched data but could not save it.',
+  provider_failed: 'The most recent refresh failed at the provider.',
+  rate_limited: 'The most recent refresh was rate limited by the provider.',
+};
+const GENERIC_REFRESH_FAILURE_MESSAGE =
+  'The most recent provider refresh did not complete successfully.';
 const MAX_CORPUS_FRESHNESS_REFERENCE_RECORDS = 5000;
 const MAX_CORPUS_FRESHNESS_TREND_RECORDS = 2000;
 
@@ -136,8 +164,9 @@ export class TrendCorpusFreshnessService {
           (refresh): TrendProviderFailureSummary => ({
             affectedTrendCount: 0,
             latestObservedAt: refresh.lastAttemptAt,
-            message:
-              'The most recent provider refresh did not complete successfully.',
+            message: refresh.reason
+              ? REFRESH_FAILURE_MESSAGES[refresh.reason]
+              : GENERIC_REFRESH_FAILURE_MESSAGE,
             platform: refresh.platform,
             provider:
               refresh.scope === 'scoped'

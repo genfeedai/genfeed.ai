@@ -62,6 +62,8 @@ export interface ITrendVideo {
   medianViews?: number | null;
   sampleSize?: number;
   publishedAt?: string;
+  /** When Genfeed last saw this video in a provider refresh. */
+  lastSeenAt?: string;
   hashtags?: string[];
   soundId?: string;
   soundName?: string;

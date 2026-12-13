@@ -1,3 +1,4 @@
+import type { FilmPet } from '@genfeedai/contracts/api-types/contracts/event-film-pet.contract';
 import {
   EVENT_PAGES,
   type EventFilmView,
@@ -225,6 +226,7 @@ export function previewFilm(input: {
   tier: FilmTier;
   names: string[];
   answers: string[];
+  pets?: FilmPet[];
   descriptions?: string[];
   letter?: string;
   email?: string;

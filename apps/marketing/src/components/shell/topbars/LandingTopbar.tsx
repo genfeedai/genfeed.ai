@@ -97,6 +97,8 @@ export default function LandingTopbar({
 
   return (
     <header
+      data-site-topbar
+      data-clear={isClear ? '' : undefined}
       className={cn(
         'fixed inset-x-0 top-0 z-50 w-full border-b transition-colors duration-200',
         isClear

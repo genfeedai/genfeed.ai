@@ -319,7 +319,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         where: { id },
         data: {
           paidAt: new Date(
-            Date.parse(CHRISTMAS_FILM.cutoff) + (kids ? 1000 : -1000),
+            Date.parse(CHRISTMAS_FILM.cutoff) + (kids ? 1000 : -13 * 3600_000),
           ),
           status: 'generating',
           film: { update: { addons, phase: 'script', nextRunAt: new Date() } },
@@ -329,6 +329,9 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       await advance();
       await advance();
       const review = await service.view(token);
+      const editHours =
+        (Date.parse(review.reviewUntil ?? '') - Date.now()) / 3600_000;
+      expect(Math.round(editHours)).toBe(kids ? 6 : 12);
       if (kids) expect(review.files.print).toContain('.jpg');
       else expect(review.files.print).toBeUndefined();
       expect(review.scenes).toHaveLength(count);
@@ -417,6 +420,34 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     expect((await service.view(next.token)).unsubscribed).toBe(true);
     expect(nextFilmReminder(new Date(cutoff), 0)).toBeNull();
   });
+  it('waits for a later deadline once the three reminders are spent', async () => {
+    const { token } = await preview(`moved${email}`);
+    const order = await prisma.eventOrder.findFirstOrThrow({
+      where: { tokenHash: links.hashToken(token) },
+    });
+    const cutoff = Date.parse(CHRISTMAS_FILM.cutoff);
+    // Scheduled against an earlier cutoff, so it falls due before this deadline.
+    const due = new Date(cutoff - 36 * 3600_000);
+    await prisma.eventFilm.update({
+      where: { orderId: order.id },
+      data: { phase: 'preview', reminderAt: due, reminderCount: 3 },
+    });
+    const send = vi.fn();
+    await new EventFilmRemindersService(
+      db,
+      { send } as never,
+      {} as never,
+      { error: vi.fn() } as never,
+    ).sweep(due);
+    expect(
+      send.mock.calls.filter(([sent]) => sent.id === order.id),
+    ).toHaveLength(0);
+    const film = await prisma.eventFilm.findUniqueOrThrow({
+      where: { orderId: order.id },
+    });
+    expect(film.reminderCount).toBe(3);
+    expect(film.reminderAt?.getTime()).toBe(cutoff - 86400_000);
+  });
   it('purges expired unpaid art and answers while retaining a shared original', async () => {
     const { token } = await preview(`expire${email}`);
     const order = await prisma.eventOrder.findFirstOrThrow({
@@ -467,6 +498,62 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     expect(await prisma.eventFilm.count({ where: { orderId: order.id } })).toBe(
       0,
     );
+  });
+
+  it('stores pets and bills each one as an extra cast member at checkout', async () => {
+    const pet = {
+      name: 'Bruno',
+      species: 'dog' as const,
+      appearance: 'brown beagle',
+    };
+    const { token } = await service.preview({
+      ...dto,
+      email: `pet${email}`,
+      names: ['Lou'],
+      answers: [...dto.answers],
+      descriptions: [...dto.descriptions],
+      pets: [
+        pet,
+        { name: 'Miso', species: 'cat', appearance: 'black, white paws' },
+      ],
+    });
+    expect(await service.view(token)).toMatchObject({
+      extraPeople: 0,
+      pets: ['Bruno', 'Miso'],
+    });
+    await prisma.eventFilm.updateMany({
+      where: { order: { is: { tokenHash: links.hashToken(token) } } },
+      data: { phase: 'preview' },
+    });
+    const create = vi.fn(async (_params: unknown) => ({
+      id: randomUUID(),
+      url: 'https://checkout.test',
+    }));
+    const checkout = new EventCheckoutService(
+      db,
+      {
+        stripe: {
+          products: { retrieve: vi.fn() },
+          customers: { search: async () => ({ data: [{ id: 'buyer' }] }) },
+          checkout: { sessions: { create } },
+        },
+      } as never,
+      { get: () => 'sk_test_local' } as never,
+      links,
+      {} as never,
+      { log: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
+    );
+    await checkout.filmCheckout(
+      token,
+      { tier: 'classic', addons: [] },
+      { granted: true },
+    );
+    expect(create.mock.calls[0][0]).toMatchObject({
+      line_items: [
+        { price_data: { unit_amount: 3990 }, quantity: 1 },
+        { price_data: { unit_amount: 490 }, quantity: 2 },
+      ],
+    });
   });
 
   it('fulfils only the Stripe-confirmed SKU once and disables the film page after a refund', async () => {

@@ -6,6 +6,10 @@ import {
   TREND_ITEM_TTL_MS,
   TrendRefreshHealthService,
 } from '@api/collections/trends/services/modules/trend-refresh-health.service';
+import {
+  indexStoredThumbnails,
+  TrendThumbnailService,
+} from '@api/collections/trends/services/modules/trend-thumbnail.service';
 import { isWithinTimeframe } from '@api/collections/trends/utils/brand-niche.util';
 import { logTrendProviderFailure } from '@api/collections/trends/utils/trend-provider-failure-log.util';
 import {
@@ -20,6 +24,7 @@ import {
 import {
   indexSavedCopies,
   persistViralVideo,
+  readStoredTrendingVideo,
   trendKey,
 } from '@api/collections/trends/utils/trend-video-persistence.util';
 import { CacheService } from '@api/services/cache/cache.service';
@@ -53,6 +58,7 @@ export class TrendVideoService {
     private readonly youtubeService: YoutubeService,
     private readonly refreshHealth: TrendRefreshHealthService,
     private readonly playback: TrendPlaybackService,
+    private readonly thumbnails: TrendThumbnailService,
   ) {}
 
   /**
@@ -132,10 +138,7 @@ export class TrendVideoService {
             : null;
     const since = hours === null ? null : now.getTime() - hours * 3600000;
     const videos = docs
-      .map((doc) => ({
-        ...(doc.data as unknown as TrendingVideoDocument),
-        id: doc.id,
-      }))
+      .map(readStoredTrendingVideo)
       .filter((v) => {
         if (
           since !== null &&
@@ -245,6 +248,7 @@ export class TrendVideoService {
             );
 
             const existingPlayback = indexSavedCopies(existingVideoDocs);
+            const storedThumbnails = indexStoredThumbnails(existingVideoDocs);
 
             let cachedCount = 0;
             let lastPersistError: unknown;
@@ -253,7 +257,11 @@ export class TrendVideoService {
                 await persistViralVideo(
                   this.prisma,
                   platform,
-                  video,
+                  await this.thumbnails.storeThumbnail(
+                    platform,
+                    video,
+                    storedThumbnails,
+                  ),
                   expiresAt,
                   existingVideoIds,
                   existingPlayback,
@@ -825,10 +833,7 @@ export class TrendVideoService {
     });
 
     const videos = docs
-      .map((doc) => ({
-        ...(doc.data as unknown as TrendingVideoDocument),
-        id: doc.id,
-      }))
+      .map(readStoredTrendingVideo)
       .sort(
         (a, b) =>
           (b.velocity ?? 0) - (a.velocity ?? 0) ||

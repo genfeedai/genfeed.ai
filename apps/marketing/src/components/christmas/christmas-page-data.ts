@@ -1,5 +1,6 @@
 import type { FilmRecipient } from '@genfeedai/contracts/constants';
 import { createPageMetadataWithCanonical } from '@web-components/og/marketing-metadata';
+import { getChristmasCopy } from '@website-src/i18n/copy/christmas';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import {
   LOCALIZED_MARKETING_LOCALES,
@@ -12,16 +13,43 @@ import { filmCopy } from './film-copy';
 
 export const CHRISTMAS_PATH = '/christmas';
 
+/** The photo packs, apart from the film that /christmas sells. */
+export const CHRISTMAS_PHOTOS_PATH = '/christmas/photos';
+
 /** Title, description, canonical URL and language links of /christmas in one language. */
 export function buildChristmasMetadata(
   locale: MarketingLocale,
   recipient?: FilmRecipient,
 ) {
   const { t, gift, example } = filmCopy(locale);
-  const path = recipient ? `${CHRISTMAS_PATH}/${recipient}` : CHRISTMAS_PATH;
-  const generate = createPageMetadataWithCanonical(
+  return buildLocalizedMetadata(
+    recipient ? `${CHRISTMAS_PATH}/${recipient}` : CHRISTMAS_PATH,
+    locale,
     recipient ? gift(recipient) : t('title'),
     recipient ? example(recipient) : t('intro'),
+  );
+}
+
+/** Title, description, canonical URL and language links of /christmas/photos in one language. */
+export function buildChristmasPhotosMetadata(locale: MarketingLocale) {
+  const { meta } = getChristmasCopy(locale);
+  return buildLocalizedMetadata(
+    CHRISTMAS_PHOTOS_PATH,
+    locale,
+    meta.title,
+    meta.description,
+  );
+}
+
+function buildLocalizedMetadata(
+  path: string,
+  locale: MarketingLocale,
+  title: string,
+  description: string,
+) {
+  const generate = createPageMetadataWithCanonical(
+    title,
+    description,
     localizedPath(path, locale),
   );
 

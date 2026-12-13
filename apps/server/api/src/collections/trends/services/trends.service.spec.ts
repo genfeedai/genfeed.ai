@@ -16,6 +16,7 @@ import { TrendQueryService } from '@api/collections/trends/services/modules/tren
 import { TrendRefreshHealthService } from '@api/collections/trends/services/modules/trend-refresh-health.service';
 import { TrendSourceItemsService } from '@api/collections/trends/services/modules/trend-source-items.service';
 import { TrendSourcePreviewService } from '@api/collections/trends/services/modules/trend-source-preview.service';
+import { TrendThumbnailService } from '@api/collections/trends/services/modules/trend-thumbnail.service';
 import { TrendVideoService } from '@api/collections/trends/services/modules/trend-video.service';
 import { TrendPreferencesService } from '@api/collections/trends/services/trend-preferences.service';
 import { TrendReferenceCorpusService } from '@api/collections/trends/services/trend-reference-corpus.service';
@@ -181,6 +182,14 @@ describe('TrendsService', () => {
         TrendSourceItemsService,
         TrendSourcePreviewService,
         TrendVideoService,
+        {
+          provide: TrendThumbnailService,
+          useValue: {
+            storeThumbnail: vi.fn((_platform: string, video: unknown) =>
+              Promise.resolve(video),
+            ),
+          },
+        },
         {
           provide: TrendPlaybackService,
           useValue: {

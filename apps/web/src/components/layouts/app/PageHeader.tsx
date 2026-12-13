@@ -64,10 +64,14 @@ export default function PageHeader({
     };
   }, []);
 
+  // Next 16 cacheComponents keeps the previous route mounted in a hidden
+  // React Activity; React hides its portaled title and tools here with an
+  // inline `display: none`. Only visible content may show the header,
+  // otherwise the last route's hidden title leaves an empty band on top.
   return (
     <div
       ref={rootRef}
-      className="@container sticky top-0 z-20 hidden shrink-0 bg-background px-5 pb-1 pt-5 sm:px-6 md:has-[[data-testid=page-header-title]]:block"
+      className="@container sticky top-0 z-20 hidden shrink-0 bg-background px-5 pb-1 pt-5 sm:px-6 md:has-[[data-testid=page-header-title]:not([style*='display:_none'])]:block"
       data-testid="page-header"
     >
       <div className="flex min-h-9 items-center justify-between gap-4">
@@ -99,7 +103,7 @@ export default function PageHeader({
         </div>
       </div>
       <div
-        className="flex items-center justify-between gap-x-3 gap-y-2 has-[>*:not(:empty)]:mt-3 @max-[640px]:flex-col @max-[640px]:items-stretch"
+        className="flex items-center justify-between gap-x-3 gap-y-2 has-[>*:not(:empty):not([style*='display:_none'])]:mt-3 @max-[640px]:flex-col @max-[640px]:items-stretch"
         data-testid="page-header-tools"
         ref={onToolsElement}
       />

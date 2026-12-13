@@ -1,3 +1,4 @@
+import { TrendThumbnailService } from '@api/collections/trends/services/modules/trend-thumbnail.service';
 import { TrendVideoService } from '@api/collections/trends/services/modules/trend-video.service';
 import { Timeframe } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +18,10 @@ describe('TrendVideoService', () => {
 
   const mockPlaybackService = {
     removeExpiredCopies: vi.fn(),
+  };
+
+  const mockFilesClient = {
+    uploadToS3: vi.fn(),
   };
 
   const mockApifyService = {
@@ -114,6 +119,7 @@ describe('TrendVideoService', () => {
     };
 
     mockPlaybackService.removeExpiredCopies.mockResolvedValue(0);
+    mockFilesClient.uploadToS3.mockResolvedValue({});
     mockCacheService.get.mockResolvedValue(null);
     mockCacheService.set.mockResolvedValue(undefined);
     mockYoutubeService.getTrends.mockResolvedValue([]);
@@ -126,6 +132,10 @@ describe('TrendVideoService', () => {
       mockYoutubeService as never,
       refreshHealth as never,
       mockPlaybackService as never,
+      new TrendThumbnailService(
+        mockFilesClient as never,
+        mockLoggerService as never,
+      ),
     );
   });
 
@@ -172,6 +182,30 @@ describe('TrendVideoService', () => {
     ]);
     const videos = await service.getViralVideos({ limit: 12 });
     expect(videos.map((video) => video.id)).toEqual(['db-a', 'db-b']);
+  });
+
+  it('heals escaped emoji stored before provider text was normalized', async () => {
+    mockPrisma.trendingVideo.findMany.mockResolvedValue([
+      makeVideoDoc({
+        description: 'Morning routine \\ud83d\\udd25 #fyp',
+        externalId: 'tiktok-escaped',
+        hook: 'Morning routine \\ud83d\\udd25',
+        platform: 'tiktok',
+        title: 'Morning routine \\ud83d\\udd25 #fyp',
+      }),
+    ]);
+
+    const [viral] = await service.getViralVideos({ limit: 10 });
+    const [leader] = await service.getViralLeaderboard({ limit: 10 });
+
+    for (const video of [viral, leader]) {
+      expect(video).toMatchObject({
+        description: 'Morning routine 🔥 #fyp',
+        hook: 'Morning routine 🔥',
+        id: 'video-1',
+        title: 'Morning routine 🔥 #fyp',
+      });
+    }
   });
 
   it('uses actual publication time and independent cache keys for each window', async () => {
@@ -422,6 +456,92 @@ describe('TrendVideoService', () => {
       expect(written.playbackExpiresAtMs as number).toBeGreaterThan(
         Date.now() + 6.9 * 24 * 60 * 60 * 1000,
       );
+    });
+
+    it('stores a scraped TikTok cover on the CDN so it outlives the signed link', async () => {
+      mockApifyService.getTikTokVideos.mockResolvedValue([
+        {
+          externalId: '7351',
+          thumbnailUrl: 'https://p16-sign.tiktokcdn.com/cover.jpeg?x-expires=1',
+          title: 'Dance',
+        },
+      ]);
+      mockFilesClient.uploadToS3.mockResolvedValue({
+        publicUrl: 'https://cdn.test/ingredients/trend-thumbnails/tiktok/7351',
+        s3Key: 'ingredients/trend-thumbnails/tiktok/7351',
+      });
+
+      await service.fetchAndCacheViralVideos('tiktok', 1);
+
+      expect(mockFilesClient.uploadToS3).toHaveBeenCalledWith(
+        'tiktok/7351',
+        'trend-thumbnails',
+        {
+          type: 'url',
+          url: 'https://p16-sign.tiktokcdn.com/cover.jpeg?x-expires=1',
+        },
+      );
+      const written = mockPrisma.trendingVideo.create.mock.calls[0]?.[0].data
+        .data as Record<string, unknown>;
+      expect(written.thumbnailUrl).toBe(
+        'https://cdn.test/ingredients/trend-thumbnails/tiktok/7351',
+      );
+      expect(written.thumbnailStorageKey).toBe(
+        'ingredients/trend-thumbnails/tiktok/7351',
+      );
+    });
+
+    it('reuses the stored cover on a re-scrape instead of copying it again', async () => {
+      mockApifyService.getTikTokVideos.mockResolvedValue([
+        {
+          externalId: 'b',
+          thumbnailUrl: 'https://p16-sign.tiktokcdn.com/new.jpeg',
+          title: 'B again',
+        },
+      ]);
+      mockPrisma.trendingVideo.findMany.mockResolvedValue([
+        {
+          ...makeVideoDoc({
+            externalId: 'b',
+            platform: 'tiktok',
+            thumbnailStorageKey: 'ingredients/trend-thumbnails/tiktok/b',
+            thumbnailUrl:
+              'https://cdn.test/ingredients/trend-thumbnails/tiktok/b',
+          }),
+          id: 'video-b',
+        },
+      ]);
+
+      await service.fetchAndCacheViralVideos('tiktok', 1);
+
+      expect(mockFilesClient.uploadToS3).not.toHaveBeenCalled();
+      const written = mockPrisma.trendingVideo.update.mock.calls[0]?.[0].data
+        .data as Record<string, unknown>;
+      expect(written.thumbnailUrl).toBe(
+        'https://cdn.test/ingredients/trend-thumbnails/tiktok/b',
+      );
+    });
+
+    it('keeps the scraped cover and the video when the copy fails', async () => {
+      mockApifyService.getTikTokVideos.mockResolvedValue([
+        {
+          externalId: 'c',
+          thumbnailUrl: 'https://p16-sign.tiktokcdn.com/c.jpeg',
+          title: 'C',
+        },
+      ]);
+      mockFilesClient.uploadToS3.mockRejectedValue(new Error('files down'));
+
+      await expect(service.fetchAndCacheViralVideos('tiktok', 1)).resolves.toBe(
+        1,
+      );
+
+      const written = mockPrisma.trendingVideo.create.mock.calls[0]?.[0].data
+        .data as Record<string, unknown>;
+      expect(written.thumbnailUrl).toBe(
+        'https://p16-sign.tiktokcdn.com/c.jpeg',
+      );
+      expect(written).not.toHaveProperty('thumbnailStorageKey');
     });
 
     it('does not invent playback fields for a video that has no saved copy', async () => {

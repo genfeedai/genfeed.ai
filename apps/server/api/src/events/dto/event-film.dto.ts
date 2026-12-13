@@ -3,10 +3,14 @@ import { UploadEventPhotoDto } from '@api/events/dto/upload-event-photo.dto';
 import { EVENT_LOCALES, type EventLocale } from '@api/events/event-locale.util';
 import {
   FILM_ADDONS,
+  FILM_MAX_PETS,
+  FILM_PET_LIMITS,
+  FILM_PET_SPECIES,
   FILM_RECIPIENTS,
   FILM_TIERS,
   FILM_TYPES,
   type FilmAddon,
+  type FilmPetSpecies,
   type FilmRecipient,
   type FilmTier,
   type FilmType,
@@ -25,6 +29,7 @@ import {
   Matches,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -39,6 +44,30 @@ export class FilmCheckoutDto {
 
   @IsIn(FILM_TIERS)
   readonly tier!: FilmTier;
+}
+
+export class FilmPetDto {
+  @IsString()
+  @Matches(NON_BLANK)
+  @MaxLength(FILM_PET_LIMITS.name)
+  readonly name!: string;
+
+  @IsIn(FILM_PET_SPECIES)
+  readonly species!: FilmPetSpecies;
+
+  @ValidateIf(
+    (pet: FilmPetDto) =>
+      pet.species === 'other' || pet.otherSpecies !== undefined,
+  )
+  @IsString()
+  @Matches(NON_BLANK)
+  @MaxLength(FILM_PET_LIMITS.otherSpecies)
+  readonly otherSpecies?: string;
+
+  @IsString()
+  @Matches(NON_BLANK)
+  @MaxLength(FILM_PET_LIMITS.appearance)
+  readonly appearance!: string;
 }
 
 export class FilmPreviewDto extends UploadEventPhotoDto {
@@ -74,6 +103,13 @@ export class FilmPreviewDto extends UploadEventPhotoDto {
   @Matches(NON_BLANK, { each: true })
   @MaxLength(250, { each: true })
   readonly descriptions?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(FILM_MAX_PETS)
+  @ValidateNested({ each: true })
+  @Type(() => FilmPetDto)
+  readonly pets?: FilmPetDto[];
 
   @IsOptional()
   @IsString()

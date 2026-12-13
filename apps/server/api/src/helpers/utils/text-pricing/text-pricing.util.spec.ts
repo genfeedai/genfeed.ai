@@ -1,8 +1,10 @@
 import {
   calculateEstimatedTextCredits,
+  calculateReportedTextCredits,
   estimateTextTokens,
   extractBillableText,
   getMinimumTextCredits,
+  MINIMUM_ACTION_CREDITS,
   roundUpTextCredits,
 } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import { describe, expect, it } from 'vitest';
@@ -114,5 +116,54 @@ describe('text-pricing.util', () => {
       ),
     ).toBe(0.53);
     expect(calculateEstimatedTextCredits(geminiFlash, '', '')).toBe(0);
+  });
+});
+
+describe('calculateReportedTextCredits', () => {
+  const model = 'anthropic/claude-haiku-5.5';
+
+  it('bills nothing when the organization brought its own key', () => {
+    expect(
+      calculateReportedTextCredits(model, {
+        completion_tokens: 500,
+        cost: 1,
+        is_byok: true,
+        prompt_tokens: 5000,
+      }),
+    ).toBe(0);
+  });
+
+  it('bills the provider-reported cost over the token estimate', () => {
+    const tokens = { completion_tokens: 40, prompt_tokens: 900 };
+    const fromTokens = calculateReportedTextCredits(model, tokens);
+    const fromCost = calculateReportedTextCredits(model, {
+      ...tokens,
+      cost: 1,
+    });
+    expect(fromTokens).toBeGreaterThan(0);
+    expect(fromCost).toBeGreaterThan(fromTokens);
+  });
+
+  it('bills more for more tokens', () => {
+    expect(
+      calculateReportedTextCredits(model, {
+        completion_tokens: 4000,
+        prompt_tokens: 400_000,
+      }),
+    ).toBeGreaterThan(
+      calculateReportedTextCredits(model, {
+        completion_tokens: 40,
+        prompt_tokens: 900,
+      }),
+    );
+  });
+
+  it('falls back to the minimum when neither cost nor pricing is known', () => {
+    expect(
+      calculateReportedTextCredits('unknown/not-a-model', {
+        completion_tokens: 40,
+        prompt_tokens: 900,
+      }),
+    ).toBe(MINIMUM_ACTION_CREDITS);
   });
 });

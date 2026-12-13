@@ -69,6 +69,7 @@ function useTileAction<Args extends unknown[], Result>(
 
 const IngredientMediaTile = memo(function IngredientMediaTile({
   ingredient,
+  isOriginBadgeHidden,
   onReviewUpdated,
   onConvertToPortrait,
   onConvertToVideo,
@@ -133,6 +134,7 @@ const IngredientMediaTile = memo(function IngredientMediaTile({
       )}
       <IngredientTileOverlays
         ingredient={ingredient}
+        isOriginBadgeHidden={isOriginBadgeHidden}
         isReviewEnabled={Boolean(shared.isActionsEnabled && onReviewUpdated)}
         onReviewUpdated={onReviewUpdated ?? NOOP}
       />
@@ -155,6 +157,7 @@ export default function IngredientsMediaGrid({
   const tileOptions = {
     isActionsEnabled,
     isDragEnabled,
+    isOriginBadgeHidden: options.isOriginBadgeHidden,
     onDeleteIngredient: useTileAction(options.onDeleteIngredient),
     onMarkArchived: useTileAction(options.onMarkArchived),
     onConvertToPortrait: useTileAction(options.onConvertToPortrait),

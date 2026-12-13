@@ -1020,6 +1020,33 @@ describe('useIngredientActions', () => {
       expect(mockOpenConfirm).not.toHaveBeenCalled();
     });
 
+    it('names the trashed asset to onDeleted in place of a bare refresh', async () => {
+      const onDeleted = vi.fn();
+      const onRefresh = vi.fn();
+      const { result } = renderHook(() =>
+        useIngredientActions({ onDeleted, onRefresh }),
+      );
+
+      await act(async () => {
+        await result.current.handlers.handleDelete(mockVideoIngredient);
+      });
+
+      expect(onDeleted).toHaveBeenCalledWith(mockVideoIngredient);
+      expect(onRefresh).not.toHaveBeenCalled();
+    });
+
+    it('keeps onDeleted silent when the asset could not be trashed', async () => {
+      const onDeleted = vi.fn();
+      mockIngredientsService.delete.mockRejectedValue(new Error('nope'));
+      const { result } = renderHook(() => useIngredientActions({ onDeleted }));
+
+      await act(async () => {
+        await result.current.handlers.handleDelete(mockVideoIngredient);
+      });
+
+      expect(onDeleted).not.toHaveBeenCalled();
+    });
+
     it('asks first when a character uses the asset as a reference', async () => {
       const warning = 'Reference for @vincent';
       mockGetCharacterReferenceWarning.mockResolvedValue(warning);

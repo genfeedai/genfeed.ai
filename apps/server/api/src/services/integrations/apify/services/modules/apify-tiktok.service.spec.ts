@@ -155,6 +155,21 @@ describe('ApifyTikTokService', () => {
       });
     });
 
+    it('decodes escaped emoji in the caption and cuts hook and title by character', async () => {
+      const lead = 'a'.repeat(49);
+      mockBaseService.runActor.mockResolvedValue([
+        makeTikTokVideo({ text: `${lead}\\ud83d\\udd25 more` }),
+      ]);
+
+      const [video] = await service.getTikTokVideos();
+
+      expect(video).toMatchObject({
+        description: `${lead}🔥 more`,
+        hook: `${lead}🔥`,
+        title: `${lead}🔥 more`,
+      });
+    });
+
     it('pulls eight videos per tag whatever limit is asked for', async () => {
       mockBaseService.runActor.mockResolvedValue([]);
 

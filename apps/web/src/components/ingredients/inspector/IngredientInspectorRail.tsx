@@ -73,6 +73,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import IngredientOriginBadge from '@/components/ingredients/ingredient-origin-badge';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
+import { dispatchLibraryAssetsRefresh } from '@/features/ingredients/hooks/library-assets-refresh';
 import IngredientReviewPanel from '@/features/library/review/ingredient-review-panel';
 import type { IngredientInspectorRailProps } from '@/props/content/ingredient.props';
 import IngredientLineageStrip from './IngredientLineageStrip';
@@ -180,6 +181,7 @@ export default function IngredientInspectorRail({
   className,
   detailHref,
   ingredient,
+  onDeleted,
   onOpenPreview,
 }: IngredientInspectorRailProps) {
   const translate = useTranslations('pages.library.inspector');
@@ -190,11 +192,21 @@ export default function IngredientInspectorRail({
   const { href } = useOrgUrl();
   const isPlaygroundAvailable = useIsAppAvailable('playground');
   const isAgentAvailable = useIsAppAvailable('agent');
-  // The rail is a full detail surface, so Publish, Download and Share run the
-  // same handlers the asset cards do. Without them the quick actions render as
-  // locked placeholders.
+  // The rail is a full detail surface, so Publish, Download, Share and Delete
+  // run the same handlers the asset cards do. Without them the quick actions
+  // render as locked placeholders or drop out of the menu.
   const { openPostBatchModal } = usePostModal();
+  const handleDeleted = useCallback(
+    (deleted: IIngredient) => {
+      // The rail lives in the shell, outside the Library list's tree: the list
+      // refetches on this event, and the panel closes on the trashed asset.
+      dispatchLibraryAssetsRefresh({ isListRefresh: true });
+      onDeleted?.(deleted);
+    },
+    [onDeleted],
+  );
   const { handlers, loadingStates } = useIngredientActions({
+    onDeleted: handleDeleted,
     onPublishIngredient: openPostBatchModal,
   });
   const handleSeeDetails = useCallback(() => {
@@ -292,9 +304,11 @@ export default function IngredientInspectorRail({
       <ContextSidebarHeaderSlot>
         <IngredientQuickActions
           align="end"
+          isDeleting={loadingStates.isDeleting}
           isDownloading={loadingStates.isDownloading}
           isHeaderEmbedded
           isPublishing={loadingStates.isPublishing}
+          onDelete={handlers.handleDelete}
           onDownload={handlers.handleDownload}
           onCreateVariation={
             isPlaygroundAvailable &&

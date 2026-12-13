@@ -34,6 +34,7 @@ export const MODEL_CALLERS: Readonly<Record<string, ModelCallerEntry>> =
       'Embeddings, judging, scoring or inspection of existing content; nothing is authored.',
       [
         'collections/contexts/services/context-embedding-provider.service.ts',
+        'collections/library-auto-sort/services/library-auto-sort.service.ts',
         'collections/contexts/services/knowledge-conflict-judge.service.ts',
         'collections/personas/services/character-image-inspection.service.ts',
         'services/brand-publish-policy/brand-policy-judge.service.ts',

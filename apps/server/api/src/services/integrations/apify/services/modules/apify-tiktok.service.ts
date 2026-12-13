@@ -1,3 +1,4 @@
+import { normalizeProviderText } from '@api/helpers/utils/provider-text/provider-text.util';
 import type {
   ApifyNormalizedTikTokComment,
   ApifySoundData,
@@ -356,13 +357,13 @@ export class ApifyTikTokService {
         creatorHandle:
           video.authorMeta?.name || video.authorMeta?.nickname || 'unknown',
         creatorId: video.authorMeta?.id,
-        description: video.text,
+        description: normalizeProviderText(video.text),
         duration: video.videoMeta?.duration,
         engagementRate: metrics.engagementRate,
         externalId: video.id,
         hashtags:
           video.hashtags?.map((h: { name?: string }) => h.name || '') || [],
-        hook: video.text?.substring(0, 50),
+        hook: normalizeProviderText(video.text, 50),
         likeCount,
         platform: 'tiktok',
         publishedAt,
@@ -376,7 +377,7 @@ export class ApifyTikTokService {
         soundDuration: video.musicMeta?.duration,
         thumbnailUrl:
           video.videoMeta?.coverUrl || video.videoMeta?.originalCoverUrl,
-        title: video.text?.substring(0, 100),
+        title: normalizeProviderText(video.text, 100),
         velocity: metrics.velocity,
         videoUrl: video.webVideoUrl,
         viewCount,

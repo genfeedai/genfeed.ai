@@ -76,6 +76,45 @@ describe('IngredientTileOverlays', () => {
     expect(screen.getByText('Uploaded')).toBeInTheDocument();
   });
 
+  it('drops the origin badge where the page already names the origin', () => {
+    render(
+      <IngredientTileOverlays
+        ingredient={makeIngredient(
+          IngredientStatus.UPLOADED,
+          IngredientOrigin.UPLOADED,
+        )}
+        isOriginBadgeHidden
+        isReviewEnabled
+        onReviewUpdated={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByText('Uploaded')).not.toBeInTheDocument();
+    expect(screen.getByTestId('review-actions')).toBeInTheDocument();
+  });
+
+  it('drops the origin badge beside a caption where the page names the origin', () => {
+    render(
+      <IngredientTileOverlays
+        ingredient={
+          {
+            ...makeIngredient(
+              IngredientStatus.UPLOADED,
+              IngredientOrigin.IMPORTED,
+            ),
+            metadata: { label: 'Product shot' },
+          } as unknown as IIngredient
+        }
+        isOriginBadgeHidden
+        isReviewEnabled={false}
+        onReviewUpdated={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Product shot')).toBeInTheDocument();
+    expect(screen.queryByText('Imported')).not.toBeInTheDocument();
+  });
+
   it('hides the origin badge and review actions on a failed tile', () => {
     render(
       <IngredientTileOverlays

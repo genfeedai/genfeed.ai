@@ -19,6 +19,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { claimPendingLibraryAssetRename } from '@/components/ingredients/inspector/library-asset-metadata-event';
 import IngredientsListContent from '@/features/ingredients/components/list/content/IngredientsListContent';
+import type { IngredientsListContentProps } from '@/features/ingredients/props/ingredients-list.props';
 
 const previewVisibility = vi.hoisted(() => ({ visible: false }));
 const library = vi.hoisted(() => ({
@@ -166,12 +167,14 @@ vi.mock(
   () => ({
     default: ({
       emptyActions,
+      isOriginBadgeHidden,
       items,
       onClickIngredient,
       onSeeDetails,
       onReviewUpdated,
     }: {
       emptyActions?: ReactNode;
+      isOriginBadgeHidden?: boolean;
       items: IIngredient[];
       onClickIngredient: (ingredient: IIngredient) => void;
       onSeeDetails: (ingredient: IIngredient) => void;
@@ -183,6 +186,7 @@ vi.mock(
         ) : null}
         <button
           data-item-ids={items.map((item) => item.id).join(',')}
+          data-origin-badge-hidden={String(Boolean(isOriginBadgeHidden))}
           data-testid="media-grid-item"
           onClick={() => onClickIngredient(items[0])}
           type="button"
@@ -466,6 +470,31 @@ describe('IngredientsListContent', () => {
 
     expect(setSelectedAsset).toHaveBeenCalledWith(videoIngredient);
     expect(onOpenLightbox).not.toHaveBeenCalled();
+  });
+
+  it('tells the grid to drop origin badges only when the page names the origin', () => {
+    const gridProps: Partial<IngredientsListContentProps> = {
+      filteredIngredients: [videoIngredient],
+      singularType: IngredientCategory.INGREDIENT,
+      type: 'ingredients',
+      viewMode: 'grid',
+    };
+    const { unmount } = renderContent({
+      ...gridProps,
+      isOriginBadgeHidden: true,
+    });
+
+    expect(screen.getByTestId('media-grid-item')).toHaveAttribute(
+      'data-origin-badge-hidden',
+      'true',
+    );
+    unmount();
+
+    renderContent(gridProps);
+    expect(screen.getByTestId('media-grid-item')).toHaveAttribute(
+      'data-origin-badge-hidden',
+      'false',
+    );
   });
 
   it('honors the Library list control for visual assets', () => {

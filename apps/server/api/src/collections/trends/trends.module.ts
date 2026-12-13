@@ -24,6 +24,7 @@ import { TrendReferenceSyncService } from '@api/collections/trends/services/modu
 import { TrendRefreshHealthService } from '@api/collections/trends/services/modules/trend-refresh-health.service';
 import { TrendSourceItemsService } from '@api/collections/trends/services/modules/trend-source-items.service';
 import { TrendSourcePreviewService } from '@api/collections/trends/services/modules/trend-source-preview.service';
+import { TrendThumbnailService } from '@api/collections/trends/services/modules/trend-thumbnail.service';
 import { TrendVideoService } from '@api/collections/trends/services/modules/trend-video.service';
 import { TrendPreferencesService } from '@api/collections/trends/services/trend-preferences.service';
 import { TrendReferenceCorpusService } from '@api/collections/trends/services/trend-reference-corpus.service';
@@ -35,6 +36,7 @@ import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.in
 import { ByokModule } from '@api/services/byok/byok.module';
 import { CacheModule } from '@api/services/cache/cache.module';
 import { CacheService } from '@api/services/cache/cache.service';
+import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
 import { ApifyModule } from '@api/services/integrations/apify/apify.module';
 import { ApifyService } from '@api/services/integrations/apify/services/apify.service';
 import { InstagramModule } from '@api/services/integrations/instagram/instagram.module';
@@ -96,6 +98,7 @@ import { Module } from '@nestjs/common';
     RedditModule,
     ReplicateModule,
     ResearchAccessModule,
+    FilesClientModule,
     TiktokModule,
     TwitterModule,
     XaiModule,
@@ -169,6 +172,7 @@ import { Module } from '@nestjs/common';
     TrendBrandReadService,
     TrendBrandDigestService,
     TrendPlaybackService,
+    TrendThumbnailService,
     TrendVideoService,
     TrendsService,
     CreditsGuard,

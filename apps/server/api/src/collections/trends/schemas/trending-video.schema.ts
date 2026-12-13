@@ -3,6 +3,7 @@ export interface TrendingVideoDocument {
   publishedAt?: Date | string;
   creatorHandle?: string;
   thumbnailUrl?: string;
+  thumbnailStorageKey?: string;
   externalId?: string;
   platform?: string;
   title?: string;

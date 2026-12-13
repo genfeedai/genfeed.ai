@@ -31,6 +31,7 @@ export * from './curated-media-models.constant';
 export * from './draft-generation.constant';
 export * from './empty-states.constant';
 export * from './error-messages.constant';
+export * from './event-film-pet.constant';
 export * from './event-pages.constant';
 export * from './expert-path.constant';
 export * from './expert-positioning.constant';
