@@ -5,7 +5,11 @@ import type { FilmCheckoutDto } from '@api/events/dto/event-film.dto';
 import { normalizeEventEmail } from '@api/events/event-email.util';
 import { filmExtras } from '@api/events/event-film-pets';
 import { filmQuote } from '@api/events/event-film-pricing';
-import { DEFAULT_EVENT_LOCALE } from '@api/events/event-locale.util';
+import {
+  DEFAULT_EVENT_LOCALE,
+  type EventLocale,
+  toEventLocale,
+} from '@api/events/event-locale.util';
 import { findEventLookGeneration } from '@api/events/event-look-generation';
 import type { EventMetaConsent } from '@api/events/event-meta-consent';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
@@ -155,6 +159,7 @@ export class EventCheckoutService {
       config,
       currency,
       email,
+      locale,
       orderId,
       photos: pack.photos,
       successUrl: this.links.pageUrl(
@@ -198,9 +203,10 @@ export class EventCheckoutService {
       data: { amountCents, lookKeys, orderId: order.id, photos: pack.photos },
     });
 
+    const locale = dto.locale ?? toEventLocale(order.locale);
     const photosUrl = this.links.pageUrl(
       config.slug,
-      dto.locale ?? order.locale,
+      locale,
       `/photos/${token}`,
     );
     const url = await this.createSession({
@@ -210,6 +216,7 @@ export class EventCheckoutService {
       config,
       currency,
       email: order.email,
+      locale,
       orderId: order.id,
       photos: pack.photos,
       successUrl: `${photosUrl}?added=1`,
@@ -314,6 +321,7 @@ export class EventCheckoutService {
           checkoutId: checkout.id,
           amountCents,
           email: order.email,
+          locale: toEventLocale(order.locale),
           photos: 0,
           film: {
             tier: dto.tier,
@@ -341,6 +349,8 @@ export class EventCheckoutService {
     config: EventPageConfig;
     currency: EventCurrency;
     email: string;
+    /** The order's language, so Stripe's page reads like the page before it. */
+    locale: EventLocale;
     orderId: string;
     photos: number;
     successUrl: string;
@@ -390,6 +400,7 @@ export class EventCheckoutService {
           quantity: product.quantity,
         })),
       ),
+      locale: input.locale,
       payment_intent_data: {
         ...(film
           ? {

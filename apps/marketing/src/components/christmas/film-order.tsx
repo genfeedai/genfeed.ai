@@ -53,11 +53,23 @@ interface OrderProps extends Props {
   data: EventFilmView;
   refresh: () => void;
 }
-function FilmTracked({ data }: { data: EventFilmView }) {
+function FilmTracked({
+  data,
+  locale,
+}: {
+  data: EventFilmView;
+  locale: MarketingLocale;
+}) {
   const { paid, tier, currency, addons } = data;
   const [store] = useState(() =>
     createOnceStore(() => {
-      const props = { product: 'film' as const, tier, addons, currency };
+      const props = {
+        product: 'film' as const,
+        tier,
+        addons,
+        currency,
+        locale,
+      };
       if (!paid) {
         trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_PREVIEW_VIEWED, props);
         return;
@@ -111,6 +123,7 @@ function Offer({ data, token, locale }: OrderProps) {
     try {
       const { url } = await filmCheckout(token, tier, addons);
       trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_CHECKOUT_STARTED, {
+        locale,
         product: 'film',
         tier,
         addons,
@@ -405,7 +418,11 @@ export function FilmOrderPage({ token, locale }: Props) {
     <main className="mx-auto max-w-2xl space-y-8 px-5 py-16">
       <h1 className="text-center font-serif text-4xl">{t('title')}</h1>
       {(phase === 'preview' || data.paid) && (
-        <FilmTracked key={String(!!data.purchase)} data={data} />
+        <FilmTracked
+          key={String(!!data.purchase)}
+          data={data}
+          locale={locale}
+        />
       )}
       {data.videoUrl ? (
         <video

@@ -24,7 +24,14 @@ export const CHRISTMAS_PURCHASE_EVENT = 'event_purchase';
 
 type AdFunnelProperties = Pick<
   EventPageAnalyticsProperties,
-  'currency' | 'lookCount' | 'photos' | 'value' | 'product' | 'tier' | 'addons'
+  | 'currency'
+  | 'locale'
+  | 'lookCount'
+  | 'photos'
+  | 'value'
+  | 'product'
+  | 'tier'
+  | 'addons'
 >;
 
 function pushAdFunnelEvent(
@@ -37,6 +44,7 @@ function pushAdFunnelEvent(
     ...(properties.tier ? { tier: properties.tier } : {}),
     ...(properties.addons ? { addons: properties.addons.join(',') } : {}),
     currency: properties.currency?.toUpperCase(),
+    ...(properties.locale ? { locale: properties.locale } : {}),
     lookCount: properties.lookCount,
     photos: properties.photos,
     slug: 'christmas',

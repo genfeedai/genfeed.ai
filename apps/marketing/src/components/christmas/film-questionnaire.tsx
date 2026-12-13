@@ -247,6 +247,7 @@ export default function FilmQuestionnaire({
             (await uploadEventPhoto(photos[i], await turnstile())).uploadId,
           );
         trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_PHOTO_UPLOADED, {
+          locale,
           product: 'film',
           photos: count,
           surface: 'flow',

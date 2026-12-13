@@ -438,12 +438,15 @@ describe.skipIf(!connectionString)(
       });
       const params = sessionsCreate.mock.calls[0]?.[0] as unknown as {
         cancel_url: string;
+        locale: string;
         success_url: string;
       };
       expect(params.cancel_url).toBe(
         'https://genfeed.test/fr/christmas/photos',
       );
       expect(params.success_url).toContain('/fr/christmas/thanks?');
+      // Stripe's page reads in the language of the page the buyer came from.
+      expect(params.locale).toBe('fr');
     });
 
     it('refuses an unknown look, an unknown event and a missing photo', async () => {
@@ -1049,8 +1052,21 @@ describe.skipIf(!connectionString)(
       });
       const params = sessionsCreate.mock.calls[0]?.[0] as unknown as {
         line_items: Array<{ price_data: { currency: string } }>;
+        locale: string;
       };
       expect(params.line_items[0].price_data.currency).toBe('eur');
+      expect(params.locale).toBe('en');
+
+      // Without a page language, the further pack reads in the order's.
+      sessionsCreate.mockClear();
+      await checkout.addLooks(links.tokenFor(orderId), {
+        lookKeys: [LOOK_A, LOOK_B],
+        photos: 3,
+      });
+      const fallback = sessionsCreate.mock.calls[0]?.[0] as unknown as {
+        locale: string;
+      };
+      expect(fallback.locale).toBe('fr');
     });
 
     it('puts every purchase of an address on one named Stripe customer and one named product', async () => {
