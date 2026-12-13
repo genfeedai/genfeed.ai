@@ -151,9 +151,7 @@ test.describe('Workspace overview — one placeholder layout', () => {
     authenticatedPage: page,
   }) => {
     await mockAnalyticsData(page);
-    // The page body is out of scope here: it draws its own blocks, and the
-    // Home connection line grows in on purpose (#10058). A shift counts when it
-    // moved something of the navigation frame.
+    // The page body draws its own blocks. Measure the navigation frame only.
     await page.addInitScript(() => {
       const state = { value: 0 };
       (window as unknown as { __cls: typeof state }).__cls = state;
@@ -161,17 +159,38 @@ test.describe('Workspace overview — one placeholder layout', () => {
         for (const entry of list.getEntries()) {
           const shift = entry as PerformanceEntry & {
             hadRecentInput: boolean;
-            sources: { node: Node | null }[];
+            sources: {
+              node: Node | null;
+              previousRect: DOMRectReadOnly;
+              currentRect: DOMRectReadOnly;
+            }[];
             value: number;
           };
-          const movedNavigation = shift.sources.some(
+          if (shift.hadRecentInput) continue;
+          const navigation = shift.sources.filter(
             ({ node }) =>
-              node !== null &&
-              !node.parentElement?.closest('[data-testid="app-main-content"]'),
+              !node?.parentElement?.closest('[data-testid="app-main-content"]'),
           );
-          if (!shift.hadRecentInput && movedNavigation) {
+          if (navigation.length === shift.sources.length) {
             state.value += shift.value;
+            continue;
           }
+          // Chromium batches the page header and rail into one score when
+          // they move in the same frame. Bound the navigation impact from
+          // above by counting even the overlapping parts of its rectangles.
+          let area = 0;
+          let distance = 0;
+          for (const { previousRect: from, currentRect: to } of navigation) {
+            area += from.width * from.height + to.width * to.height;
+            distance = Math.max(
+              distance,
+              Math.abs(from.x - to.x),
+              Math.abs(from.y - to.y),
+            );
+          }
+          const impact = area / (innerWidth * innerHeight);
+          state.value +=
+            impact * (distance / Math.max(innerWidth, innerHeight));
         }
       }).observe({ buffered: true, type: 'layout-shift' });
     });
