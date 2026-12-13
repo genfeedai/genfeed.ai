@@ -198,12 +198,10 @@ describe('handleAccountManagementTool', () => {
 it('polls a scoped transform receipt and exposes the finished download', async () => {
   const jobId = 'fal1.brand.video_sfx.req-1.signature';
   const url = 'https://output.example/effects.wav';
-  const executeAgentTool = vi
-    .fn()
-    .mockResolvedValue({
-      success: true,
-      data: { id: jobId, kind: 'audio', url, status: 'COMPLETED' },
-    });
+  const executeAgentTool = vi.fn().mockResolvedValue({
+    success: true,
+    data: { id: jobId, kind: 'audio', url, status: 'COMPLETED' },
+  });
   const result = await handleAccountManagementTool(
     { executeAgentTool } as never,
     'get_job_status',

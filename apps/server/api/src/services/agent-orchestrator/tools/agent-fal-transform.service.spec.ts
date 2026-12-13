@@ -3,24 +3,20 @@ import { AgentFalTransformService } from './agent-fal-transform.service';
 
 const ctx = { organizationId: 'org', brandId: 'brand', userId: 'actor' };
 function harness() {
-  const findFirst = vi
-    .fn()
-    .mockResolvedValue({
-      s3Key: 'owned/source',
-      metadata: { width: 640, height: 480 },
-    });
+  const findFirst = vi.fn().mockResolvedValue({
+    s3Key: 'owned/source',
+    metadata: { width: 640, height: 480 },
+  });
   const lookupApiKeyWithIdentity = vi
     .fn()
     .mockResolvedValue({ apiKey: 'tenant-key', credentialId: 'v1' });
   const submitQueuedMedia = vi.fn(
     async (endpoint: string) => `fal-request:${endpoint}:req-1`,
   );
-  const readQueuedMedia = vi
-    .fn()
-    .mockResolvedValue({
-      state: 'completed',
-      asset: { url: 'https://output.example/result' },
-    });
+  const readQueuedMedia = vi.fn().mockResolvedValue({
+    state: 'completed',
+    asset: { url: 'https://output.example/result' },
+  });
   const service = new AgentFalTransformService(
     { ingredient: { findFirst } } as never,
     { lookupApiKeyWithIdentity } as never,
