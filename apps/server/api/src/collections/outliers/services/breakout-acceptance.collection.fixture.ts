@@ -185,6 +185,9 @@ export function buildCollectionHarness(
   const tweets: CollectionHarness['tweets'] = new Map();
   let providerCalls = 0;
   const twitter: ServerTwitterAnalytics = {
+    refreshToken: async () => {
+      throw new Error('Unexpected refresh in collection fixture');
+    },
     getValidCredential: async () => ({
       accessToken: EncryptionUtil.encrypt('acceptance-x-token'),
     }),

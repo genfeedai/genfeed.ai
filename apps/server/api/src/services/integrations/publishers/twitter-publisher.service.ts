@@ -23,6 +23,7 @@ import {
 import { parseTwitterVerificationPage } from '@api/services/integrations/publishers/publisher-verification-pages.util';
 import { mapXFailure } from '@api/services/integrations/publishers/social-publish-error.mappers';
 import {
+  describeQuoteRefusal,
   describeXFollowUpRefusal,
   sendXFollowUp,
   X_FOLLOW_UP_ACTIONS,
@@ -459,7 +460,7 @@ export class TwitterPublisherService extends BasePublisherService {
     if (isTwitterScopeOrTierError(error)) {
       return {
         code: X_QUOTE_REFUSED_CODE,
-        message: `X refused this quote post. X documents quote posts as available only on Enterprise API plans. X said: ${describeTwitterPublishError(error)}`,
+        message: describeQuoteRefusal(error),
       };
     }
 

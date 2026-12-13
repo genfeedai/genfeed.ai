@@ -86,6 +86,7 @@ export function resolveResendFromAddress(options: {
 }
 
 const FROM_ADDRESS_PATTERN = /<([^<>]+)>\s*$/;
+const SUBJECT_LINE_BREAK = /[\r\n]/;
 const DISPLAY_NAME_UNSAFE_PATTERN = /["<>\r\n\\]/g;
 
 /**
@@ -163,7 +164,11 @@ export class ResendService {
             payload.replyTo ||
             ((await this.runtimeSettings.get()).emailReplyToAddress ??
               undefined),
-          subject: payload.subject,
+          subject: payload.subject
+            .replace(/[ \t\r\n]+/g, (space) =>
+              SUBJECT_LINE_BREAK.test(space) ? ' ' : space,
+            )
+            .trim(),
           text: payload.text,
           to: payload.to,
         },

@@ -1,4 +1,8 @@
-import { estimateToolCreditCost, getToolByName } from '@genfeedai/actions';
+import {
+  estimateToolCreditCost,
+  getToolByName,
+  McpToolInputError,
+} from '@genfeedai/actions';
 import { McpApprovalStatus } from '@genfeedai/contracts';
 import type { IScheduledReleaseBatchPending } from '@genfeedai/contracts/interfaces';
 import { describeCreditPricing } from '@genfeedai/mcp-kit';
@@ -274,8 +278,9 @@ export function readCardApprovalAnswer(
   }
   const claim = proofs?.verify(approvalId, args[CARD_APPROVAL_PROOF_ARGUMENT]);
   if (!claim) {
-    throw new Error(
+    throw new McpToolInputError(
       'Only the buttons on the approval card can answer this. Nothing was run; review the action in Genfeed.',
+      CARD_APPROVAL_PROOF_ARGUMENT,
     );
   }
   const excludedIndexes =

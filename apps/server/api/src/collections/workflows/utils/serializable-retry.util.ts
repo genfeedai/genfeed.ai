@@ -66,42 +66,37 @@ function isTransactionStartFailure(error: unknown): boolean {
  * re-running it is safe for any isolation level, including callers whose own
  * conflict handling must not see the pool-pressure error.
  */
-export async function retryTransactionStart<T>(
+export function retryTransactionStart<T>(run: () => Promise<T>): Promise<T> {
+  return retryTransaction(run, 'start-only');
+}
+
+export function runSerializableWithRetry<T>(
+  prisma: SerializableClient,
+  callback: (transaction: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  return retryAbortedTransaction(() =>
+    prisma.$transaction(callback, { isolationLevel: 'Serializable' }),
+  );
+}
+
+// A confirmed abort is safe to retry even for a transaction using an
+// advisory lock under ReadCommitted. Never replay an ambiguous commit.
+export function retryAbortedTransaction<T>(run: () => Promise<T>): Promise<T> {
+  return retryTransaction(run, 'start-or-abort');
+}
+
+async function retryTransaction<T>(
   run: () => Promise<T>,
+  policy: 'start-only' | 'start-or-abort',
 ): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await run();
     } catch (error: unknown) {
-      if (
-        !isTransactionStartFailure(error) ||
-        attempt >= MAX_SERIALIZABLE_ATTEMPTS
-      ) {
-        throw error;
-      }
-      await new Promise((resolve) =>
-        setTimeout(
-          resolve,
-          TRANSACTION_START_BACKOFF_MS * attempt * (1 + Math.random()),
-        ),
-      );
-    }
-  }
-}
-
-export async function runSerializableWithRetry<T>(
-  prisma: SerializableClient,
-  callback: (transaction: Prisma.TransactionClient) => Promise<T>,
-): Promise<T> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await prisma.$transaction(callback, {
-        isolationLevel: 'Serializable',
-      });
-    } catch (error: unknown) {
       const isStartFailure = isTransactionStartFailure(error);
       if (
-        !(isSerializationFailure(error) || isStartFailure) ||
+        (!isStartFailure &&
+          (policy === 'start-only' || !isSerializationFailure(error))) ||
         attempt >= MAX_SERIALIZABLE_ATTEMPTS
       ) {
         throw error;

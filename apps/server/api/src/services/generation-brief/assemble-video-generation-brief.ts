@@ -7,6 +7,7 @@ import {
   videoGenerationBriefSchema,
 } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
 import { calculateAspectRatio } from '@genfeedai/helpers';
+import { BadRequestException } from '@nestjs/common';
 
 export interface AssembleVideoGenerationBriefInput {
   sourceVideo?: VideoGenerationBrief['sourceVideo'];
@@ -53,6 +54,11 @@ function uniqueTexts(values: string[] | undefined): string[] {
 export function assembleVideoGenerationBrief(
   input: AssembleVideoGenerationBriefInput,
 ): VideoGenerationBrief {
+  const objective = input.objective.trim();
+  if (!objective)
+    throw new BadRequestException(
+      'Enter a video prompt before running this workflow.',
+    );
   const provenance: GenerationBriefProvenance[] = [
     { field: 'intent.objective', source: 'user' },
   ];
@@ -150,7 +156,7 @@ export function assembleVideoGenerationBrief(
       ...(composition ? { composition } : {}),
       ...(lighting ? { lighting } : {}),
       ...(motion ? { motion } : {}),
-      objective: input.objective.trim(),
+      objective,
       requestedText,
       ...(scene ? { scene } : {}),
       subjects,

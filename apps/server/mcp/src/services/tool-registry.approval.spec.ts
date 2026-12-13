@@ -1214,7 +1214,10 @@ describe('ToolRegistryService — approval queue', () => {
           },
           name: 'answer_approval',
         }),
-      ).resolves.toMatchObject({ isError: true });
+      ).resolves.toMatchObject({
+        isError: true,
+        structuredContent: { code: 'validation_failed' },
+      });
       expect(client.confirmApproval).not.toHaveBeenCalled();
       expect(client.executeAgentTool).not.toHaveBeenCalled();
     });

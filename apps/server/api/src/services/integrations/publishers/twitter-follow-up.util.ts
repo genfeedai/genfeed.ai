@@ -12,6 +12,17 @@ import {
 } from '@genfeedai/contracts/api-types/contracts';
 import { traced } from '@libs/tracing/traced';
 
+const MENTION_REQUIRED = /\bmentioned\b/i;
+const AUTHOR_REQUIRED = /\bauthor\b/i;
+
+export function describeQuoteRefusal(error: unknown): string {
+  const reason = describeTwitterPublishError(error);
+  if (MENTION_REQUIRED.test(reason) && AUTHOR_REQUIRED.test(reason)) {
+    return 'X refused this quote. Choose a post that mentions the connected account or was written by it.';
+  }
+  return `X refused this quote post. X documents quote posts as available only on Enterprise API plans. X said: ${reason}`;
+}
+
 export const X_FOLLOW_UP_ACTIONS = [
   PostFollowUpAction.REPOST,
   PostFollowUpAction.QUOTE,
@@ -77,7 +88,7 @@ export function describeXFollowUpRefusal(
   if (action === PostFollowUpAction.QUOTE && isTwitterScopeOrTierError(error)) {
     return {
       code: X_QUOTE_REFUSED_CODE,
-      message: `X refused this quote post. X documents quote posts as available only on Enterprise API plans. X said: ${describeTwitterPublishError(error)}`,
+      message: describeQuoteRefusal(error),
     };
   }
   if (isTwitterPostNotFound(error)) {

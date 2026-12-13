@@ -625,7 +625,7 @@ export class AgentToolExecutorService implements OnModuleInit {
         context,
       );
     if (agentMode === 'auto' || agentMode === 'manual') {
-      throw new Error(buildUnresolvedBriefMessage(unresolved));
+      throw new BadRequestException(buildUnresolvedBriefMessage(unresolved));
     }
   }
 

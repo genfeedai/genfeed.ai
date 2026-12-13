@@ -1,3 +1,4 @@
+import { PublishErrorKind } from '@genfeedai/contracts';
 import type { ActionContractSchemas } from './action-contract.interface';
 import {
   BOOLEAN_SCHEMA,
@@ -28,6 +29,7 @@ const PUBLISH_RESULT = closedObjectSchema(
   {
     error: STRING_SCHEMA,
     errorCode: STRING_SCHEMA,
+    errorKind: enumSchema(Object.values(PublishErrorKind)),
     executionState: enumSchema([
       'cancelled',
       'draft',

@@ -978,7 +978,7 @@ describe('WorkflowExecutionProcessor', () => {
       });
     });
 
-    describe('agent turn that ran out of credits', () => {
+    describe('agent turn stopped by a user prerequisite', () => {
       const INSUFFICIENT =
         'Nodes failed: infer-turn: Insufficient credits. You need at least 1 credits for a-model.';
       const turnInput = {
@@ -1032,6 +1032,38 @@ describe('WorkflowExecutionProcessor', () => {
         );
         expect(mockLogger.error).not.toHaveBeenCalled();
       });
+
+      it.each([
+        [
+          'infer-turn',
+          'The model Example was retired. Pick a new model, then run it again.',
+        ],
+        [
+          'execute',
+          'The model Example was retired. Pick a new model, then run it again.',
+        ],
+        [
+          'execute',
+          'Select a brand before generating. Pass brandId from get_brands; the first organization brand is not used automatically.',
+        ],
+      ])(
+        'retains the failed turn without retrying a required choice: %s %s',
+        async (node, reason) => {
+          const failure = `Nodes failed: ${node}: ${reason}`;
+          mockFailedRun(failure);
+          await expect(
+            processor.process(turnJob() as never),
+          ).resolves.toMatchObject({
+            status: WorkflowExecutionStatus.FAILED,
+            executionId: 'exec-failed',
+          });
+          expect(mockLogger.warn).toHaveBeenCalled();
+          mockFailedRun(`${failure}, fail-turn: thread missing`);
+          await expect(
+            processor.process(turnJob() as never),
+          ).rejects.toBeInstanceOf(UnrecoverableError);
+        },
+      );
 
       it('still fails a turn whose node failed for another reason', async () => {
         mockFailedRun(

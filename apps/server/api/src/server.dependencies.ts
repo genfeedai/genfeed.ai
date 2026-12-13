@@ -87,6 +87,8 @@ export interface ServerLogger {
 }
 
 export interface ServerTwitterAnalytics {
+  /** Force refresh after a rejected token, even before its recorded expiry. */
+  refreshToken: ServerTwitterAnalytics['getValidCredential'];
   /** Returns the credential, refreshing its OAuth2 token only when it is about to expire. */
   getValidCredential(
     organizationId: string,

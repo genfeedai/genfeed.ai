@@ -139,6 +139,7 @@ function harness(
         {
           getMediaAnalyticsBatch: batchFetch,
           getValidCredential: vi.fn(async () => credential),
+          refreshToken: vi.fn(async () => credential),
         },
         analytics,
         credentials,

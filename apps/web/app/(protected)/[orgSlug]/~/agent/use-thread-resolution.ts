@@ -1,6 +1,10 @@
 'use client';
 
-import { type AgentThread, useAgentChatStore } from '@genfeedai/agent';
+import {
+  AgentApiRequestError,
+  type AgentThread,
+  useAgentChatStore,
+} from '@genfeedai/agent';
 import { AgentThreadKind, AgentThreadStatus } from '@genfeedai/contracts';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -14,6 +18,29 @@ const RESOLVED_LIST_LIMIT = 50;
 // stops the first load from looping the client forever; past it, the operator
 // pages on with "Load more", one page at a time.
 const RESOLVED_LIST_MAX_PAGES = 100;
+
+async function readArchivedPage(
+  api: ThreadResolutionApi,
+  page: number,
+  signal: AbortSignal,
+) {
+  const read = () =>
+    api.getThreads(
+      { limit: RESOLVED_LIST_LIMIT, page, status: AgentThreadStatus.ARCHIVED },
+      signal,
+    );
+  try {
+    return await read();
+  } catch (error) {
+    if (
+      signal.aborted ||
+      !(error instanceof AgentApiRequestError) ||
+      error.source !== 'network'
+    )
+      throw error;
+    return read();
+  }
+}
 
 /**
  * Which threads are resolved, for the master workspace: the Threads panel and
@@ -63,14 +90,7 @@ export function useThreadResolution(
       for (let page = 1; page <= RESOLVED_LIST_MAX_PAGES; page += 1) {
         let loaded: AgentThread[];
         try {
-          loaded = await apiService.getThreads(
-            {
-              limit: RESOLVED_LIST_LIMIT,
-              page,
-              status: AgentThreadStatus.ARCHIVED,
-            },
-            controller.signal,
-          );
+          loaded = await readArchivedPage(apiService, page, controller.signal);
         } catch (error: unknown) {
           if (!controller.signal.aborted) {
             logger.error('Failed to load resolved threads', { error });
@@ -106,12 +126,9 @@ export function useThreadResolution(
     loadMoreControllerRef.current = controller;
     setIsLoadingMoreResolved(true);
     try {
-      const loaded = await apiService.getThreads(
-        {
-          limit: RESOLVED_LIST_LIMIT,
-          page: nextResolvedPage,
-          status: AgentThreadStatus.ARCHIVED,
-        },
+      const loaded = await readArchivedPage(
+        apiService,
+        nextResolvedPage,
         controller.signal,
       );
       if (controller.signal.aborted) {

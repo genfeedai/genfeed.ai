@@ -11,6 +11,7 @@ import {
   BaseService,
   type JsonApiResponseDocument,
 } from '@services/core/base.service';
+import { isServiceOperationError } from '@services/core/operation-error';
 
 export type TaskLinkedEntityModel =
   | 'Article'
@@ -223,14 +224,19 @@ export class TasksService extends BaseService<
     return this.findAll(params as Record<string, unknown>);
   }
 
-  async getByIdentifier(identifier: string): Promise<Task> {
-    return this.executeWithErrorHandling(
-      `GET ${this.baseURL}/by-identifier/${identifier}`,
-      this.instance
-        .get<JsonApiResponseDocument>(`/by-identifier/${identifier}`)
-        .then((res) => res.data)
-        .then(async (res) => await this.mapOne(res)),
-    );
+  async getByIdentifier(identifier: string): Promise<Task | null> {
+    try {
+      return await this.executeWithErrorHandling<Task>(
+        `GET ${this.baseURL}/by-identifier/${identifier}`,
+        this.instance
+          .get<JsonApiResponseDocument>(`/by-identifier/${identifier}`)
+          .then((res) => res.data)
+          .then(async (res) => await this.mapOne(res)),
+      );
+    } catch (error) {
+      if (isServiceOperationError(error) && error.status === 404) return null;
+      throw error;
+    }
   }
 
   async getChildren(taskId: string): Promise<Task[]> {

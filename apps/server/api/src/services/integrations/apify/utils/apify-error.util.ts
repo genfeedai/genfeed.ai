@@ -79,7 +79,8 @@ export function getApifyErrorMessage(error: unknown): string | undefined {
  * callers must stop retrying rather than hammer the API.
  */
 export function isApifyAccountLimitError(error: unknown): boolean {
-  if (getApifyErrorStatus(error) !== 403) {
+  const status = getApifyErrorStatus(error);
+  if (status !== 403 && status !== 402) {
     return false;
   }
 
@@ -88,6 +89,7 @@ export function isApifyAccountLimitError(error: unknown): boolean {
     return true;
   }
 
+  if (status === 402) return false;
   const message = getApifyErrorMessage(error);
 
   return Boolean(message && ACCOUNT_LIMIT_MESSAGE_PATTERN.test(message));
@@ -131,6 +133,10 @@ export function describeApifyError(error: unknown): string {
   const type = getApifyErrorType(error);
   const message = getApifyErrorMessage(error);
 
+  if (status === 402)
+    return type && ACCOUNT_LIMIT_ERROR_TYPES.has(type)
+      ? `402${type}`
+      : '402 payment required';
   const prefix = [status, type].filter(Boolean).join(' ');
   if (!prefix) {
     return message ?? 'Unknown Apify error';

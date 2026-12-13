@@ -810,6 +810,23 @@ describe('TwitterPublisherService', () => {
           );
         });
 
+        it('explains an author or mention restriction without suggesting a plan upgrade', async () => {
+          mockTweet.mockRejectedValue(
+            Object.assign(new Error('Forbidden'), {
+              code: 403,
+              data: {
+                detail:
+                  'Quote denied. The account must be mentioned or be the author.',
+              },
+            }),
+          );
+          mockSingleTweet.mockResolvedValue({ data: { id: quotedId } });
+          const result = await service.publish(createPublishContext(quotePost));
+          expect(result.errorCode).toBe('x_quote_refused');
+          expect(result.error).toContain('mentions');
+          expect(result.error).not.toContain('Enterprise');
+        });
+
         it('reports a 403 on a quote as X refusing the quote', async () => {
           mockTweet.mockRejectedValue(
             Object.assign(new Error('Request failed with code 403'), {

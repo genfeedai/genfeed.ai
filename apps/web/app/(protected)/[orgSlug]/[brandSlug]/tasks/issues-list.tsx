@@ -1,5 +1,6 @@
 'use client';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
 import { ButtonSize, ButtonVariant, ViewType } from '@genfeedai/contracts';
 import {
   EMPTY_PAGE_TOTALS,
@@ -17,6 +18,7 @@ import { usePagedAuthedQuery } from '@hooks/auth/use-paged-authed-query/use-page
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { type Task, TasksService } from '@services/management/tasks.service';
+import { OrganizationsService } from '@services/organization/organizations.service';
 import { useQueryClient } from '@tanstack/react-query';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
@@ -37,6 +39,7 @@ import {
 } from '@ui/primitives';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import {
   Select,
@@ -73,6 +76,81 @@ import {
   useTaskPriorityLabels,
   useTaskStatusLabels,
 } from './task-pills';
+
+const PREFIX_PATTERN = /^[A-Z]{3}$/;
+
+function TaskPrefixSetup({ organizationId }: { organizationId: string }) {
+  const translate = useTranslations('pages.tasks.list');
+  const { organizations } = useRoutedOrganization();
+  const organization = organizations.find((item) => item.id === organizationId);
+  const getService = useAuthedService(
+    useCallback((token: string) => OrganizationsService.getInstance(token), []),
+  );
+  const [prefix, setPrefix] = useState('');
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>(
+    'idle',
+  );
+
+  if (!organization?.isOwner) {
+    return (
+      <InlineMessage tone="error">{translate('prefixRequired')}</InlineMessage>
+    );
+  }
+  if (status === 'saved') {
+    return (
+      <InlineMessage tone="success">{translate('prefixSaved')}</InlineMessage>
+    );
+  }
+
+  const canSave = PREFIX_PATTERN.test(prefix) && status !== 'saving';
+  async function savePrefix() {
+    if (!canSave) return;
+    setStatus('saving');
+    try {
+      const service = await getService();
+      await service.patch(organizationId, { prefix });
+      setStatus('saved');
+    } catch (error) {
+      // Another session may have completed setup while the dialog was open.
+      setStatus(
+        error instanceof Error &&
+          error.message.includes('Prefix is immutable once set')
+          ? 'saved'
+          : 'failed',
+      );
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <InlineMessage tone="error">{translate('prefixSetup')}</InlineMessage>
+      <div className="flex items-center gap-2">
+        <Input
+          aria-label={translate('prefixLabel')}
+          placeholder={translate('prefixLabel')}
+          disabled={status === 'saving'}
+          value={prefix}
+          maxLength={3}
+          onChange={(event) => {
+            setPrefix(event.target.value.toUpperCase());
+            setStatus('idle');
+          }}
+        />
+        <Button
+          type="button"
+          size={ButtonSize.SM}
+          disabled={!canSave}
+          onClick={savePrefix}
+        >
+          {translate('prefixSave')}
+        </Button>
+      </div>
+      {status === 'failed' && (
+        <InlineMessage tone="error">{translate('prefixFailed')}</InlineMessage>
+      )}
+    </div>
+  );
+}
 
 /** Columns the tasks endpoint can order by. */
 const TASK_SORT_KEYS = ['title', 'status'];
@@ -211,6 +289,9 @@ export default function IssuesList() {
     statusParam && STATUS_ORDER.includes(statusParam as TaskStatus)
       ? (statusParam as TaskStatus)
       : '';
+  const [createError, setCreateError] = useState<
+    'prefixRequired' | 'createFailed' | null
+  >(null);
   const [state, dispatch] = useReducer(
     issuesListReducer,
     initialIssuesListState,
@@ -275,6 +356,7 @@ export default function IssuesList() {
 
   const handleCreateIssue = useCallback(async () => {
     if (!createTitle.trim() || isCreating) return;
+    setCreateError(null);
     dispatch({ type: 'SET_CREATING', payload: true });
     try {
       const service = await getTasksService();
@@ -287,7 +369,16 @@ export default function IssuesList() {
       dispatch({ type: 'RESET_CREATE_FORM' });
       void reloadIssues();
     } catch (error) {
-      logger.error('Failed to create task', error);
+      if (
+        error instanceof Error &&
+        error.message ===
+          'Organization must have a prefix set before creating tasks'
+      ) {
+        setCreateError('prefixRequired');
+      } else {
+        setCreateError('createFailed');
+        logger.error('Failed to create task', error);
+      }
       dispatch({ type: 'SET_CREATING', payload: false });
     }
   }, [
@@ -394,9 +485,14 @@ export default function IssuesList() {
   // when we already have rows.
   const showToolbar = isFiltered || hasItems;
 
-  const openCreateDialog = useCallback(() => {
-    dispatch({ type: 'SET_SHOW_CREATE_DIALOG', payload: true });
+  const setCreateDialogOpen = useCallback((open: boolean) => {
+    setCreateError(null);
+    dispatch({ type: 'SET_SHOW_CREATE_DIALOG', payload: open });
   }, []);
+  const openCreateDialog = useCallback(
+    () => setCreateDialogOpen(true),
+    [setCreateDialogOpen],
+  );
 
   const searchField = showToolbar ? (
     <SearchField
@@ -595,17 +691,24 @@ export default function IssuesList() {
           taskId={taskId}
         />
       ) : null}
-      <Dialog
-        open={showCreateDialog}
-        onOpenChange={(open) =>
-          dispatch({ type: 'SET_SHOW_CREATE_DIALOG', payload: open })
-        }
-      >
+      <Dialog open={showCreateDialog} onOpenChange={setCreateDialogOpen}>
         <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{translate('createTaskTitle')}</DialogTitle>
           </DialogHeader>
           <DialogBody className="flex flex-col gap-4">
+            {createError === 'prefixRequired' ? (
+              <TaskPrefixSetup
+                key={organizationId}
+                organizationId={organizationId}
+              />
+            ) : (
+              createError && (
+                <InlineMessage tone="error">
+                  {translate(createError)}
+                </InlineMessage>
+              )
+            )}
             <div className="space-y-4">
               <div>
                 <span className="mb-1 block text-xs font-medium text-muted-foreground">
@@ -670,9 +773,7 @@ export default function IssuesList() {
             <Button
               variant={ButtonVariant.GHOST}
               size={ButtonSize.SM}
-              onClick={() =>
-                dispatch({ type: 'SET_SHOW_CREATE_DIALOG', payload: false })
-              }
+              onClick={() => setCreateDialogOpen(false)}
             >
               {tCommon('cancel')}
             </Button>

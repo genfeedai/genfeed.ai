@@ -177,7 +177,6 @@ export const TRACED_DEFINITIONS_BASELINE: Readonly<Record<string, number>> = {
   'apps/server/api/src/collections/workflows/system-workflow-mirror.util.ts': 1,
   'apps/server/api/src/collections/workflows/system-workflow-policy.util.ts': 2,
   'apps/server/api/src/collections/workflows/utils/reserved-system-action-admission.util.ts': 1,
-  'apps/server/api/src/collections/workflows/utils/serializable-retry.util.ts': 2,
   'apps/server/api/src/collections/workflows/utils/workflow-extension-source-evidence.util.ts': 1,
   'apps/server/api/src/collections/workflows/utils/workflow-generation-actor-admission.util.ts': 1,
   'apps/server/api/src/collections/workflows/utils/workflow-generation-admission-capture.util.ts': 1,
