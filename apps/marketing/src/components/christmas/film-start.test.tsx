@@ -49,8 +49,8 @@ describe('starting the Christmas film', () => {
   });
 
   it('forgets saved answers after a week', () => {
-    const now = Date.now();
     saveFilmDraft('test', draft);
+    const now = Date.now();
     expect(readFilmDraft('test', now)).toEqual(draft);
     expect(readFilmDraft('test', now + 8 * 24 * 60 * 60 * 1000)).toBeNull();
     expect(window.localStorage.getItem('test')).toBeNull();
