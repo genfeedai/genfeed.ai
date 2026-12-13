@@ -3288,6 +3288,9 @@
     "openDetails": "View details",
     "unavailable": "Source unavailable",
     "loadMore": "Load older notifications",
+    "actions": {
+      "repurpose": "Repurpose to {platform}"
+    },
     "socialReply": {
       "title": "{count, plural, one {# new reply} other {# new replies}} to your posts",
       "titleWithHandle": "{count, plural, one {# new reply} other {# new replies}} on @{handle}",

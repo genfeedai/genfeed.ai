@@ -3759,6 +3759,9 @@
     "openDetails": "Details ansehen",
     "unavailable": "Quelle nicht verfügbar",
     "loadMore": "Ältere Benachrichtigungen laden",
+    "actions": {
+      "repurpose": "Für {platform} wiederverwenden"
+    },
     "socialReply": {
       "title": "{count, plural, one {# neue Antwort} other {# neue Antworten}} auf Ihre Beiträge",
       "titleWithHandle": "{count, plural, one {# neue Antwort} other {# neue Antworten}} auf @{handle}",

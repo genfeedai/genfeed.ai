@@ -10,6 +10,7 @@ export const notificationInboxAttributes = createEntityAttributes([
   'socialReply',
   'severity',
   'activity',
+  'action',
 ]);
 export const notificationInboxCountAttributes = createEntityAttributes([
   'unreadCount',
