@@ -82,7 +82,8 @@ export const CHRISTMAS_FILM: EventFilmConfig = {
     book: { eur: 1490, usd: 1499 },
     song: { eur: 2390, usd: 2399 },
   },
-  sampleUrl: null,
+  sampleUrl:
+    'https://cdn.genfeed.ai/assets/events/christmas/film/sample/christmas-film-sample-en.mp4',
   cutoff: '2026-12-23T11:00:00Z',
 };
 
