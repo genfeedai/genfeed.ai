@@ -2199,6 +2199,7 @@
       "toolbar": "Hilos seleccionados"
     },
     "share": {
+      "action": "Compartir",
       "accessBadge": "{owner} · {level}",
       "accessFor": "Acceso de {name}",
       "accessLevel": "Nivel de acceso",

@@ -2199,6 +2199,7 @@
       "toolbar": "Ausgewählte Threads"
     },
     "share": {
+      "action": "Teilen",
       "accessBadge": "{owner} · {level}",
       "accessFor": "Zugriff für {name}",
       "accessLevel": "Zugriffsstufe",
