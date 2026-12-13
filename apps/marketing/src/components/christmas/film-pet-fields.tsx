@@ -1,11 +1,11 @@
 'use client';
 import { ButtonVariant } from '@genfeedai/contracts';
+import type { FilmPet } from '@genfeedai/contracts/api-types/contracts/event-film-pet.contract';
 import {
   CHRISTMAS_FILM,
   FILM_MAX_PETS,
   FILM_PET_LIMITS,
   FILM_PET_SPECIES,
-  type FilmPet,
   getEventCurrency,
 } from '@genfeedai/contracts/constants';
 import { Button } from '@ui/primitives/button';
@@ -29,6 +29,15 @@ export interface FilmPetFieldsProps {
 /** The request form of a draft: only an `other` animal names its species. */
 export function filmPet({ id, otherSpecies, ...pet }: FilmPetDraft): FilmPet {
   return pet.species === 'other' ? { ...pet, otherSpecies } : pet;
+}
+
+/** Lengths are capped by the fields, and the API validates and trims. */
+export function isFilmPetComplete(pet: FilmPetDraft): boolean {
+  return Boolean(
+    pet.name.trim() &&
+      pet.appearance.trim() &&
+      (pet.species !== 'other' || pet.otherSpecies?.trim()),
+  );
 }
 
 export function FilmPetFields({ locale, pets, onChange }: FilmPetFieldsProps) {

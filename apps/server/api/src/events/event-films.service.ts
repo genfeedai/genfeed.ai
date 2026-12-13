@@ -10,11 +10,11 @@ import { EventUploadsService } from '@api/events/event-uploads.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { filmPetsSchema } from '@genfeedai/contracts/api-types/contracts/event-film-pet.contract';
 import {
   type EventFilmView,
   FILM_ADDONS,
   FILM_TYPES,
-  filmPetsSchema,
   filmTier,
   getEventCurrency,
 } from '@genfeedai/contracts/constants';

@@ -1,4 +1,7 @@
-import { type FilmPet, filmPetsSchema } from '@genfeedai/contracts/constants';
+import {
+  type FilmPet,
+  filmPetsSchema,
+} from '@genfeedai/contracts/api-types/contracts/event-film-pet.contract';
 import type { EventFilm } from '@genfeedai/prisma';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 

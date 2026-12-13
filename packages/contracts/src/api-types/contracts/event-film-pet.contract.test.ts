@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filmPetsSchema } from './event-film-pet.constant';
+import { filmPetsSchema } from './event-film-pet.contract';
 
 const pet = { name: ' Bruno ', species: 'dog', appearance: 'brown beagle' };
 

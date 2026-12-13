@@ -1,10 +1,10 @@
+import type { FilmPet } from '@genfeedai/contracts/api-types/contracts/event-film-pet.contract';
 import {
   EVENT_PAGES,
   type EventFilmView,
   type EventPageConfig,
   type EventSlug,
   type FilmAddon,
-  type FilmPet,
   type FilmRecipient,
   type FilmTier,
   type FilmType,
