@@ -1061,6 +1061,7 @@
   },
   "appRail": {
     "apps": "Aplicaciones",
+    "allApps": "Todas las aplicaciones",
     "search": "Buscar aplicaciones",
     "noApps": "Aún no hay aplicaciones instaladas.",
     "noMatches": "No hay aplicaciones que coincidan.",
@@ -1374,11 +1375,9 @@
     "unavailable": "No disponible en este momento."
   },
   "appsMenu": {
-    "trigger": "Aplicaciones",
+    "trigger": "CLI y conector MCP",
     "desktop": {
-      "title": "Aplicación de escritorio",
-      "subtitle": "Mac · Apple Silicon",
-      "download": "Descargar"
+      "downloadForMac": "Descargar para Mac"
     },
     "mcp": {
       "title": "Conector MCP",
@@ -1391,6 +1390,7 @@
     },
     "cli": {
       "title": "CLI",
+      "get": "Obtener la CLI",
       "subtitle": "Ejecuta Genfeed desde tu terminal",
       "install": "Instalar",
       "hide": "Ocultar",
@@ -1399,10 +1399,6 @@
       "npm": "npm",
       "copy": "Copiar el comando de instalación",
       "next": "Después ejecuta genfeed login y aprueba el acceso en tu navegador."
-    },
-    "more": {
-      "label": "Más aplicaciones en tu espacio de trabajo",
-      "action": "Abrir Aplicaciones"
     }
   },
   "navigationProgress": {

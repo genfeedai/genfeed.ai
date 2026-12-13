@@ -2037,6 +2037,59 @@ describe('AppRail', () => {
       expect(screen.queryByTestId('app-rail-more')).toBeNull();
     });
 
+    it('keeps More for its All apps link when every installed app is on the rail', () => {
+      render(
+        <AppRail
+          appsHref="/acme/~/apps"
+          currentPath="/acme/~/workspace/overview"
+          orgSlug="acme"
+          installedAppIds={['playground']}
+          pinnedAppIds={['playground']}
+        />,
+      );
+
+      const more = screen.getByTestId('app-rail-more');
+      expect(more).not.toHaveAttribute('data-active');
+      fireEvent.click(more);
+      expect(screen.getByTestId('app-rail-more-apps')).toHaveAttribute(
+        'href',
+        '/acme/~/apps',
+      );
+      fireEvent.click(screen.getByTestId('app-rail-more-apps'));
+      expect(screen.queryByTestId('app-rail-more-menu')).toBeNull();
+    });
+
+    it('marks More and its All apps link current on the Apps page', () => {
+      render(
+        <AppRail
+          appsHref="/acme/~/apps"
+          currentPath="/acme/~/apps"
+          orgSlug="acme"
+        />,
+      );
+
+      const more = screen.getByTestId('app-rail-more');
+      expect(more).toHaveAttribute('data-active', 'true');
+      fireEvent.click(more);
+      expect(screen.getByTestId('app-rail-more-apps')).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+    });
+
+    it('has no All apps link without an Apps page', () => {
+      render(
+        <AppRail
+          orgSlug="acme"
+          installedAppIds={['playground', 'turbo']}
+          pinnedAppIds={['playground']}
+        />,
+      );
+
+      fireEvent.click(screen.getByTestId('app-rail-more'));
+      expect(screen.queryByTestId('app-rail-more-apps')).toBeNull();
+    });
+
     describe('when the rail is shorter than its apps', () => {
       const originalClientHeight = Object.getOwnPropertyDescriptor(
         HTMLElement.prototype,

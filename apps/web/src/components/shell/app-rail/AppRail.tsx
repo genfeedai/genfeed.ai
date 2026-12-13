@@ -202,8 +202,11 @@ function AppRailItem({
 const RAIL_FIRST_PREFETCH_DELAY_MS = 1_500;
 /** The app area's `p-2 pb-1`: 8px above the first item, 4px below the last. */
 const RAIL_AREA_PADDING_PX = 12;
+/** The organization's Apps page, reached from the More menu's header. */
+const APPS_PATH_PATTERN = /^\/[^/]+\/[^/]+\/apps(?:\/|$)/;
 
 export function AppRail({
+  appsHref,
   badges,
   brandAwareSlug,
   brandSlug,
@@ -619,12 +622,17 @@ export function AppRail({
   const visibleRailCount = getRailVisibleCount({
     availableHeight:
       appAreaHeight === null ? null : appAreaHeight - RAIL_AREA_PADDING_PX,
-    hasMoreItems: moreItems.length > 0,
+    hasMoreItems: moreItems.length > 0 || Boolean(appsHref),
     total: railItems.length,
   });
   const visibleRailItems = railItems.slice(0, visibleRailCount);
   const overflowItems = [...railItems.slice(visibleRailCount), ...moreItems];
-  const showMore = !isAdminChrome && !isOnboarding && overflowItems.length > 0;
+  // More also carries the Apps page link, so it stays while that link exists.
+  const showMore =
+    !isAdminChrome &&
+    !isOnboarding &&
+    (overflowItems.length > 0 || Boolean(appsHref));
+  const isAppsActive = APPS_PATH_PATTERN.test(currentPath ?? '');
   return (
     <TooltipProvider delayDuration={300} skipDelayDuration={200}>
       <SidebarHighlightGroup>
@@ -657,7 +665,9 @@ export function AppRail({
                 {showMore ? (
                   <AppRailMore
                     activeAppId={activeAppId}
+                    appsHref={appsHref}
                     badges={badges}
+                    isAppsActive={isAppsActive}
                     isPinned={(appId) => railItemIds.some((id) => id === appId)}
                     items={overflowItems}
                     onOpen={(item) => handleNavigate(item, 'click')}

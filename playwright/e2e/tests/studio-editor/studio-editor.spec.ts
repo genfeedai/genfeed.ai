@@ -358,7 +358,7 @@ test.describe('Studio Editor', () => {
   });
 
   test.describe('Studio Editor Navigation', () => {
-    test('should open Apps from the topbar Apps link', async ({
+    test('should open Apps from the rail More menu', async ({
       authenticatedPage,
     }) => {
       await mockEditorProjects(authenticatedPage);
@@ -366,10 +366,10 @@ test.describe('Studio Editor', () => {
 
       await assertRouteRenders(authenticatedPage, studioPage.url);
 
-      // Studio tools are separate apps (#5502): the topbar's Apps menu ends
-      // with Open Apps (formerly the Store), where members install and pin them.
-      await authenticatedPage.getByTestId('topbar-apps-menu').click();
-      await authenticatedPage.getByTestId('apps-menu-open-apps').click();
+      // Studio tools are separate apps (#5502): the rail's More menu heads
+      // with All apps (formerly the Store), where members install and pin them.
+      await authenticatedPage.getByTestId('app-rail-more').click();
+      await authenticatedPage.getByTestId('app-rail-more-apps').click();
 
       await expect(authenticatedPage).toHaveURL(/\/apps(?:[/?#]|$)/);
       await expectNoErrorOverlay(authenticatedPage);

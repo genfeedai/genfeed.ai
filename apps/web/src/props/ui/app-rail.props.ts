@@ -34,6 +34,8 @@ interface AppRailBadge {
 }
 
 export interface AppRailProps {
+  /** The organization's Apps page, linked from the More menu's header. */
+  appsHref?: string;
   /** Verified organization preferences for the daily loop. Null waits for settings; undefined is a neutral reusable surface. */
   modulePreferences?: OrganizationModulePreferences | null;
   /**
@@ -122,8 +124,12 @@ export interface AppRailProps {
 export interface AppRailMoreProps {
   /** The open app: the More button takes the active fill while it waits inside the menu. */
   activeAppId?: string | null;
+  /** The Apps page, linked from the menu's header; without it there is no header. */
+  appsHref?: string;
   /** Count pills keyed by app id, so an unread count is not lost behind More. */
   badges?: AppRailProps['badges'];
+  /** The Apps page is open: the More button takes the active fill. */
+  isAppsActive?: boolean;
   /** Apps that already hold a rail slot: they need no pin. */
   isPinned?: (appId: string) => boolean;
   /** Apps the member can open that do not fit on the rail, or are not on it. */
