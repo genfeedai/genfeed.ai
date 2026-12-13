@@ -31,7 +31,9 @@ vi.mock('@/components/shell/rail-preferences.provider', () => ({
   }),
 }));
 // The rail only forwards module access; the app list is the home page's.
+const availability = vi.hoisted(() => ({ hasAppsBeyondDashboard: false }));
 vi.mock('@/components/shell/app-rail/app-rail.availability', () => ({
+  hasAppsBeyondDashboard: () => availability.hasAppsBeyondDashboard,
   resolveAvailableRailApps: () => [],
 }));
 const installedApps = vi.hoisted(() => ({
@@ -279,6 +281,20 @@ type RailProps = {
 };
 
 describe('AppProtectedRail', () => {
+  beforeEach(() => {
+    availability.hasAppsBeyondDashboard = false;
+  });
+
+  it('links More to the Apps page once the organization has an app beyond the dashboard', () => {
+    availability.hasAppsBeyondDashboard = true;
+    render(<AppProtectedRail orgSlug="acme" />);
+
+    expect(appRailSpy.mock.lastCall?.[0]).toHaveProperty(
+      'appsHref',
+      '/acme/~/apps',
+    );
+  });
+
   it('uses only Workspace, Library and Messages counts', () => {
     badgeCounts.workspace = 4;
     render(<AppProtectedRail orgSlug="acme" />);
@@ -293,8 +309,8 @@ describe('AppProtectedRail', () => {
         surface: 'desktop',
       }),
     );
-    // The Apps link lives in the topbar, not the rail.
-    expect(appRailSpy.mock.lastCall?.[0]).not.toHaveProperty('appsHref');
+    // Nothing beyond the dashboard: More has no All apps link.
+    expect(appRailSpy.mock.lastCall?.[0]).toHaveProperty('appsHref', undefined);
     // The member's order and pins flow in and out through the shared context.
     expect(appRailSpy.mock.lastCall?.[0]).toMatchObject({
       hiddenAppIds: ['library'],

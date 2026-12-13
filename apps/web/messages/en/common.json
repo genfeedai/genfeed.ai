@@ -3443,11 +3443,9 @@
     "unavailable": "Unavailable right now."
   },
   "appsMenu": {
-    "trigger": "Apps",
+    "trigger": "CLI and MCP connector",
     "desktop": {
-      "title": "Desktop app",
-      "subtitle": "Mac · Apple Silicon",
-      "download": "Download"
+      "downloadForMac": "Download for Mac"
     },
     "mcp": {
       "title": "MCP connector",
@@ -3460,6 +3458,7 @@
     },
     "cli": {
       "title": "CLI",
+      "get": "Get the CLI",
       "subtitle": "Run Genfeed from your terminal",
       "install": "Install",
       "hide": "Hide",
@@ -3468,14 +3467,11 @@
       "npm": "npm",
       "copy": "Copy install command",
       "next": "Then run genfeed login and approve access in your browser."
-    },
-    "more": {
-      "label": "More apps in your workspace",
-      "action": "Open Apps"
     }
   },
   "appRail": {
     "apps": "Apps",
+    "allApps": "All apps",
     "search": "Search apps",
     "noApps": "No apps installed yet.",
     "noMatches": "No matching apps.",

@@ -9,7 +9,10 @@ import { Terminal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import AppsMenuRow from '@/components/shell/apps-menu/AppsMenuRow';
-import type { AppsMenuPackageManager } from '@/props/ui/apps-menu.props';
+import type {
+  AppsMenuCliRowProps,
+  AppsMenuPackageManager,
+} from '@/props/ui/apps-menu.props';
 
 const INSTALL_COMMANDS: Record<AppsMenuPackageManager, string> = {
   bun: 'bun add -g @genfeedai/cli',
@@ -17,9 +20,11 @@ const INSTALL_COMMANDS: Record<AppsMenuPackageManager, string> = {
 };
 
 /** The CLI: Install reveals the install command for bun or npm, to copy. */
-export default function AppsMenuCliRow() {
+export default function AppsMenuCliRow({
+  isDefaultOpen = false,
+}: AppsMenuCliRowProps) {
   const translate = useTranslations('common.appsMenu');
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(isDefaultOpen);
   const [manager, setManager] = useState<AppsMenuPackageManager>('bun');
   const command = INSTALL_COMMANDS[manager];
 

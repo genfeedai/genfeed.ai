@@ -20,4 +20,9 @@ export interface AppsMenuConnectorRowProps {
   onNavigate: () => void;
 }
 
+export interface AppsMenuCliRowProps {
+  /** Show the install command on open, where the CLI is the menu's lead item. */
+  isDefaultOpen?: boolean;
+}
+
 export type AppsMenuPackageManager = 'bun' | 'npm';

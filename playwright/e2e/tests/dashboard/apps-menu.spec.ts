@@ -8,9 +8,10 @@ import { expect, test } from '../../fixtures/auth.fixture';
 import { DashboardPage } from '../../pages/dashboard.page';
 
 /**
- * The topbar Apps menu (`TopbarAppsMenu`): the Desktop app, the MCP connector
- * and the CLI in one place. It replaces the Connect card the Overview used to
- * show until an agent had verified a connection (#11279).
+ * The topbar Apps menu (`TopbarAppsMenu`): Download for Mac beside a caret on
+ * a Mac, "Get the CLI" elsewhere, both opening the CLI and the MCP connector.
+ * It replaces the Connect card the Overview used to show until an agent had
+ * verified a connection (#11279).
  */
 
 const API_KEYS = createPlaywrightMockApiRoutePattern('api-keys(?:[/?]|$)');
@@ -54,7 +55,12 @@ test.describe('Topbar Apps menu', () => {
       CONNECT_HREF,
     );
 
-    await menu.getByRole('button', { name: 'Install' }).click();
+    // Off a Mac the CLI is the menu's lead item and opens with its command
+    // showing; on a Mac it sits behind Install.
+    const install = menu.getByRole('button', { name: 'Install' });
+    if (await install.isVisible()) {
+      await install.click();
+    }
     await expect(menu.getByText('bun add -g @genfeedai/cli')).toBeVisible();
     await menu.getByRole('radio', { name: 'npm' }).click();
     await expect(menu.getByText('npm install -g @genfeedai/cli')).toBeVisible();
