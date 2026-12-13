@@ -130,6 +130,8 @@ export interface EventFilmView {
   failureKind?: string | null;
   posterUrl?: string;
   videoUrl?: string;
+  /** Attribution the score's licence asks for, shown beside the downloads. */
+  musicCredit?: string;
   reviewUntil?: string;
   regenerations: number;
   purchase?: { amountCents: number; addons: FilmAddon[] };

@@ -67,6 +67,13 @@ const scoreSchema = z
   .min(1);
 
 /** A pooled carol matching the film's chosen tone, stable for the order. */
+/** The credit stored with the film's score recording; recordings made before the pool carry none. */
+export function filmScoreCredit(film: FilmOrder['film']) {
+  return (
+    film.items.find((item) => item.kind === 'music')?.narration ?? undefined
+  );
+}
+
 export function filmScore({ film, id }: FilmOrder) {
   const tracks = scoreSchema.parse(preset('story-film-music').values.tracks);
   const tone = storyAnswers(film).tone;

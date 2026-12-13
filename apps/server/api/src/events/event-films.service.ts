@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FilmPreviewDto } from '@api/events/dto/event-film.dto';
 import { normalizeEventEmail } from '@api/events/event-email.util';
-import { filmStyleKey } from '@api/events/event-film-catalog';
+import { filmScoreCredit, filmStyleKey } from '@api/events/event-film-catalog';
 import { EventFilmFulfilmentService } from '@api/events/event-film-fulfilment.service';
 import { filmEdition } from '@api/events/event-film-render';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
@@ -225,6 +225,8 @@ export class EventFilmsService {
       posterUrl: await file('poster'),
       videoUrl:
         paid && film.phase === 'ready' ? await file('render') : undefined,
+      musicCredit:
+        paid && film.phase === 'ready' ? filmScoreCredit(film) : undefined,
     };
   }
 

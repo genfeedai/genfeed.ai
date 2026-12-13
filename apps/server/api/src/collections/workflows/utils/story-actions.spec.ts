@@ -78,6 +78,19 @@ describe('reusable story actions', () => {
     const mp3 = await radioMix(tone(2), tone(1), 5);
     expect(mp3.toString('ascii', 0, 3)).toBe('ID3');
     expect(mp3.byteLength).toBeGreaterThan(75000);
+    expect(mp3.subarray(0, 4096).includes('TCOP')).toBe(false);
+    const credited = await radioMix(
+      tone(2),
+      tone(1),
+      5,
+      'Music: “Jul” by Scott Buckley, CC BY 4.0',
+    );
+    // The ID3 header leads the file; TCOP is its copyright frame.
+    const tags = credited.subarray(0, 4096);
+    expect(tags.includes('TCOP')).toBe(true);
+    expect(tags.includes('Music: “Jul” by Scott Buckley, CC BY 4.0')).toBe(
+      true,
+    );
   }, 20000);
   it('loops a short carol to the film length and rejects impossible lengths', async () => {
     await expect(fitScore(tone(1), 2)).rejects.toThrow('Invalid score length');

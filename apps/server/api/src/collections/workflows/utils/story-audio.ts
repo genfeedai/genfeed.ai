@@ -62,10 +62,13 @@ export const generateSong = traced(
   },
 );
 
-/** Mix only local, previously authorized audio. A pair of quiet bells marks the opening. */
+/**
+ * Mix only local, previously authorized audio. A pair of quiet bells marks the opening.
+ * An attribution-licensed score's credit is written into the MP3's comment and copyright tags.
+ */
 export const radioMix = traced(
   'radioMix',
-  async (voice: Buffer, music: Buffer, seconds = 600) => {
+  async (voice: Buffer, music: Buffer, seconds = 600, credit?: string) => {
     if (!Number.isInteger(seconds) || seconds < 5 || seconds > 600)
       throw new Error('Invalid radio play length');
     const binary = await storyEncoder();
@@ -102,6 +105,14 @@ export const radioMix = traced(
         `[0:a]adelay=1800:all=1[spoken];[1:a]volume=0.16,atrim=duration=${seconds},afade=t=out:st=${seconds - 4}:d=4[score];[2:a]afade=t=out:d=1.5[bell];[3:a]afade=t=out:d=1.5,adelay=500:all=1[chime];[spoken][score][bell][chime]amix=inputs=4:duration=longest:normalize=0,alimiter=limit=0.95[out]`,
         '-map',
         '[out]',
+        ...(credit
+          ? [
+              '-metadata',
+              `comment=${credit}`,
+              '-metadata',
+              `copyright=${credit}`,
+            ]
+          : []),
         '-t',
         String(seconds + 120),
         '-b:a',

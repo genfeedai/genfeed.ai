@@ -33,8 +33,8 @@ vi.mock('@libs/security/bounded-download', async (importOriginal) => ({
 vi.mock('@api/collections/workflows/utils/story-audio', () => ({
   fitScore: async () => Buffer.from('score'),
   generateSong: async () => Buffer.from('song'),
-  radioMix: async (voice: Buffer, music: Buffer) =>
-    Buffer.concat([voice, music.subarray(0, 4)]),
+  radioMix: async (voice: Buffer, music: Buffer, _s: number, credit = '') =>
+    Buffer.concat([voice, music.subarray(0, 4), Buffer.from(credit)]),
 }));
 vi.mock('@api/events/event-film-catalog', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@api/events/event-film-catalog')>()),
@@ -43,6 +43,7 @@ vi.mock('@api/events/event-film-catalog', async (importOriginal) => ({
     mood: 'tender',
     title: 'Carol',
     url: 'https://cdn.genfeed.ai/score.mp3',
+    credit: 'Music: Carol, CC BY 4.0',
   }),
 }));
 vi.unmock('@genfeedai/prisma');
@@ -353,11 +354,16 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       expect(ready.videoUrl).toContain('.mp4');
       expect(ready.files.tv).toContain('.mp4');
       expect(ready.files.tv).not.toEqual(ready.videoUrl);
+      expect(ready.musicCredit).toBe('Music: Carol, CC BY 4.0');
       expect(seen).toContain('Edited line 0');
       expect(sent).toEqual(['preview', 'review', 'ready']);
       if (kids) {
         expect(ready.files.book).toContain('.pdf');
         expect(ready.files.radio).toContain('.mp3');
+        const radio = [...mediaStore.values()].find((data) =>
+          data.includes('Music: Carol'),
+        );
+        expect(radio).toBeDefined();
         expect(ready.files.song).toContain('.mp3');
         expect(seen).toContain('The story of Lou.');
       } else {

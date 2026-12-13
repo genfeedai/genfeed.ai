@@ -7,7 +7,7 @@ import {
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { exportStory } from '@api/collections/workflows/utils/story-export';
 import { eventEmailLocale } from '@api/events/event-email.copy';
-import { filmScore } from '@api/events/event-film-catalog';
+import { filmScore, filmScoreCredit } from '@api/events/event-film-catalog';
 import { type FilmWithItems, filmEdition } from '@api/events/event-film-render';
 import {
   embeddedImage,
@@ -356,7 +356,8 @@ export class EventFilmMediaService {
       }
       case 'musicSource': {
         const music = await checkpoint('music', async () => {
-          const { data } = await downloadBounded(filmScore(order).url, {
+          const score = filmScore(order);
+          const { data } = await downloadBounded(score.url, {
             destination: { allowedSchemes: ['https:'] },
             deadlineMs: 60000,
             maxBytes: 25 * 1024 * 1024,
@@ -365,6 +366,8 @@ export class EventFilmMediaService {
           });
           return {
             costCents: 0,
+            // The licence credit rides with the recording, so a resumed render credits what was recorded.
+            narration: score.credit,
             storageKey: await this.store(
               await fitScore(
                 data,
@@ -455,6 +458,7 @@ export class EventFilmMediaService {
           await this.read(this.stored(order, 'radio-speech')),
           await this.read(this.stored(order, 'music')),
           z.literal(600).parse(step.input.durationSeconds),
+          filmScoreCredit(film),
         );
         return {
           costCents: 0,
@@ -501,7 +505,7 @@ export class EventFilmMediaService {
       this.queue,
       this.config.ingredientsEndpoint,
       { organizationId: '', userId: '' },
-      { ...order.film, musicCredit: filmScore(order).credit },
+      { ...order.film, musicCredit: filmScoreCredit(order.film) },
       item,
       onSubmitted,
       title,

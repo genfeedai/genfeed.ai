@@ -1,4 +1,4 @@
-import { filmScore } from '@api/events/event-film-catalog';
+import { filmScore, filmScoreCredit } from '@api/events/event-film-catalog';
 import type { FilmOrder } from '@api/events/event-film-media.service';
 import { describe, expect, it } from 'vitest';
 
@@ -70,5 +70,22 @@ describe('film score', () => {
     expect(filmScore(order('order-7', 'tender'))).toEqual(
       filmScore(order('order-7', 'tender')),
     );
+  });
+  it('credits the recording stored with the film, not a fresh pick', () => {
+    const film = (narration: string | null) =>
+      ({
+        items: [
+          { kind: 'speech', narration: 'Once upon a time' },
+          { kind: 'music', narration },
+        ],
+      }) as unknown as FilmOrder['film'];
+    expect(filmScoreCredit(film('Music: Jul, CC BY 4.0'))).toBe(
+      'Music: Jul, CC BY 4.0',
+    );
+    // A score recorded before the pool shipped is the synthesized music box.
+    expect(filmScoreCredit(film(null))).toBeUndefined();
+    expect(
+      filmScoreCredit({ items: [] } as unknown as FilmOrder['film']),
+    ).toBeUndefined();
   });
 });
