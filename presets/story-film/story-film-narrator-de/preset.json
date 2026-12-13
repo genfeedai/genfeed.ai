@@ -12,6 +12,26 @@
     "settings": {
       "stability": 0.62,
       "similarityBoost": 0.75
-    }
+    },
+    "voices": [
+      {
+        "id": "dFA3XRddYScy6ylAYTIO",
+        "slug": "helmut",
+        "name": "Helmut",
+        "description": "Ein ruhiger Märchenerzähler"
+      },
+      {
+        "id": "iMHt6G42evkXunaDU065",
+        "slug": "stefan",
+        "name": "Stefan",
+        "description": "Sanft, wie eine Gutenachtgeschichte"
+      },
+      {
+        "id": "VNHNa6nN6yJdVF3YRyuF",
+        "slug": "hilde",
+        "name": "Hilde",
+        "description": "Eine ältere Märchenerzählerin"
+      }
+    ]
   }
 }

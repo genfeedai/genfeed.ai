@@ -108,6 +108,19 @@ describe('Christmas film', () => {
       }
       expect(scope.getByText(t('notice'))).toBeTruthy();
       expect(upload).not.toHaveBeenCalled();
+      // Listening to a sample never changes the pick.
+      const play = vi
+        .spyOn(window.HTMLMediaElement.prototype, 'play')
+        .mockResolvedValue();
+      const george = scope.getByRole('radio', { name: /^George/ });
+      fireEvent.click(
+        scope.getByRole('button', { name: `${t('playSample')}: Bill` }),
+      );
+      expect(play).toHaveBeenCalledOnce();
+      expect(george.getAttribute('aria-checked')).toBe('true');
+      play.mockRestore();
+      if (mode === 'describe')
+        fireEvent.click(scope.getByRole('radio', { name: /^Bill/ }));
       fireEvent.change(scope.getByLabelText(t('email')), {
         target: { value: 'mia@example.com' },
       });
@@ -117,6 +130,10 @@ describe('Christmas film', () => {
           expect.objectContaining({
             names: ['Mia'],
             email: 'mia@example.com',
+            narrator:
+              mode === 'describe'
+                ? 'pqHfZKP75CvOlQylNhV4'
+                : 'JBFqnCBsd6RMkjVDRZzb',
             descriptions: mode === 'describe' ? ['Glasses'] : undefined,
             uploadIds: mode === 'describe' ? undefined : ['file'],
             pets:

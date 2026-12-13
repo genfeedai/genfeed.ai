@@ -12,6 +12,20 @@
     "settings": {
       "stability": 0.62,
       "similarityBoost": 0.75
-    }
+    },
+    "voices": [
+      {
+        "id": "W5JElH3dK1UYYAiHH7uh",
+        "slug": "martin-osborne",
+        "name": "Martín Osborne",
+        "description": "Una voz masculina cálida de España"
+      },
+      {
+        "id": "RgXx32WYOGrd7gFNifSf",
+        "slug": "eva-dorado",
+        "name": "Eva Dorado",
+        "description": "Una voz femenina cálida de España"
+      }
+    ]
   }
 }

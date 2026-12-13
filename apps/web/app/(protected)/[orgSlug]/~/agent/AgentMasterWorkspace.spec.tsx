@@ -285,6 +285,52 @@ describe('AgentMasterWorkspace', () => {
       );
     });
 
+    it('reopens /agent split after the operator chose split and left the page', () => {
+      const { unmount } = renderInShell();
+      fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
+      unmount();
+
+      renderInShell();
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'threads',
+      );
+      expect(screen.getByTestId('topbar-panel-toggle')).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+    });
+
+    it('reopens /agent focused after the operator closed the column on a thread', () => {
+      window.localStorage.setItem('genfeed:agent-layout', 'split');
+      mocks.pathname = '/acme/moonrise/agent/thread-1';
+      const { unmount } = render(
+        <ShellPanelToggleProvider>
+          <TopBarStub />
+          <AgentMasterWorkspace openThreadId="thread-1" />
+        </ShellPanelToggleProvider>,
+      );
+      fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
+      unmount();
+
+      mocks.pathname = '/acme/moonrise/agent';
+      renderInShell();
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'closed',
+      );
+    });
+
+    it('still opens a thread named in the URL when the last layout was focused', () => {
+      window.localStorage.setItem('genfeed:agent-layout', 'focused');
+      mocks.pathname = '/acme/moonrise/agent/thread-1';
+      render(<AgentMasterWorkspace openThreadId="thread-1" />);
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'threads',
+      );
+    });
+
     it('shows the start screen only in a new workspace with a brand kit', () => {
       const { rerender } = render(<AgentMasterWorkspace openThreadId={null} />);
       expect(screen.getByTestId('agent-workspace-shell')).toHaveAttribute(
