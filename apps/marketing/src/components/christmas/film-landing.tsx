@@ -432,9 +432,10 @@ function FilmCast({ locale }: { locale: MarketingLocale }) {
           description={t('photoLede')}
           title={t('photoTitle')}
         />
-        <ul className="-mx-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-2 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0">
+        {/* Stacked on phones: a drag slider inside a swipe carousel fights the swipe. */}
+        <ul className="grid gap-8 md:grid-cols-3 md:gap-4">
           {CAST.map((who) => (
-            <li className="w-[80%] shrink-0 snap-center md:w-auto" key={who}>
+            <li key={who}>
               <FilmCastCompare
                 characterSrc={film(`characters/${who}.webp`)}
                 dragLabel={t('dragCompare')}

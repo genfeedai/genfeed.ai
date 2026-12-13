@@ -214,7 +214,7 @@ export default function ChristmasPhotoLanding({
               <Heading as="h2" size="3xl">
                 {copy.pricing.title}
               </Heading>
-              <ul className="mt-8 grid grid-cols-3 gap-2 sm:gap-3">
+              <ul className="mt-8 grid gap-3 sm:grid-cols-3">
                 {packsFor(config, locale).map((pack) => {
                   const isPopular = pack.photos === MOST_POPULAR_PACK_PHOTOS;
                   return (
@@ -225,23 +225,32 @@ export default function ChristmasPhotoLanding({
                       padding={CardPadding.MD}
                       variant={CardVariant.BORDERED}
                     >
-                      <p className="text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">
-                        {formatPrice(pack.cents, locale)}
-                      </p>
-                      <Text as="p" className="mt-1" color="muted" size="sm">
-                        {photos(pack.photos)}
-                      </Text>
-                      {isPopular ? (
-                        <Badge
-                          casing="normal"
-                          className="mt-2"
-                          shape="pill"
+                      {/* A row on phones (price, count, badge), a column from sm. */}
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:block">
+                        <p className="text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">
+                          {formatPrice(pack.cents, locale)}
+                        </p>
+                        <Text
+                          as="p"
+                          className="sm:mt-1"
+                          color="muted"
                           size="sm"
-                          variant="inverse"
                         >
-                          {copy.looksStep.popular}
-                        </Badge>
-                      ) : null}
+                          {photos(pack.photos)}
+                        </Text>
+                        {isPopular ? (
+                          <div className="ml-auto sm:ml-0 sm:mt-2">
+                            <Badge
+                              casing="normal"
+                              shape="pill"
+                              size="sm"
+                              variant="inverse"
+                            >
+                              {copy.looksStep.popular}
+                            </Badge>
+                          </div>
+                        ) : null}
+                      </div>
                     </Card>
                   );
                 })}
