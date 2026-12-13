@@ -12,6 +12,26 @@
     "settings": {
       "stability": 0.62,
       "similarityBoost": 0.75
-    }
+    },
+    "voices": [
+      {
+        "id": "JBFqnCBsd6RMkjVDRZzb",
+        "slug": "george",
+        "name": "George",
+        "description": "A warm storyteller"
+      },
+      {
+        "id": "pqHfZKP75CvOlQylNhV4",
+        "slug": "bill",
+        "name": "Bill",
+        "description": "Older, wise and measured"
+      },
+      {
+        "id": "pFZP5JQG7iQjIQuC4Bku",
+        "slug": "lily",
+        "name": "Lily",
+        "description": "A velvety woman’s voice"
+      }
+    ]
   }
 }

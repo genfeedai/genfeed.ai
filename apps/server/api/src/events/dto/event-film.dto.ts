@@ -111,6 +111,12 @@ export class FilmPreviewDto extends UploadEventPhotoDto {
   @Type(() => FilmPetDto)
   readonly pets?: FilmPetDto[];
 
+  /** A voice ID from the narrator preset of `locale`; the render ignores any other. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  readonly narrator?: string;
+
   @IsOptional()
   @IsString()
   @Matches(NON_BLANK)

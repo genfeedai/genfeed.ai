@@ -227,6 +227,7 @@ export function previewFilm(input: {
   names: string[];
   answers: string[];
   pets?: FilmPet[];
+  narrator?: string;
   descriptions?: string[];
   letter?: string;
   email?: string;

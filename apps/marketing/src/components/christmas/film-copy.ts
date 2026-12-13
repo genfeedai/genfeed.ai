@@ -107,6 +107,13 @@ const phrases = {
     'Race, couleur et signes distinctifs',
     'Raza, color y rasgos distintivos',
   ],
+  narrator: ['Narrator', 'Erzählstimme', 'Voix du récit', 'Voz narradora'],
+  playSample: [
+    'Play or pause sample',
+    'Hörprobe abspielen oder anhalten',
+    'Écouter ou arrêter l’extrait',
+    'Reproducir o pausar la muestra',
+  ],
   letter: [
     'Your letter read aloud',
     'Dein vorgelesener Brief',

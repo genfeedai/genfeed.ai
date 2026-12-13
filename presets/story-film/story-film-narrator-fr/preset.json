@@ -12,6 +12,20 @@
     "settings": {
       "stability": 0.62,
       "similarityBoost": 0.75
-    }
+    },
+    "voices": [
+      {
+        "id": "a5n9pJUnAhX4fn7lx3uo",
+        "slug": "martin-dupont",
+        "name": "Martin Dupont",
+        "description": "Une voix d’homme chaleureuse"
+      },
+      {
+        "id": "EMuO6fFLrXKOryHzij6K",
+        "slug": "grandma-clo",
+        "name": "Mamie Clo",
+        "description": "Une grand-mère tout en douceur"
+      }
+    ]
   }
 }

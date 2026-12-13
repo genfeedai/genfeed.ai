@@ -36,13 +36,14 @@ import {
 } from './christmas-format';
 import { trackChristmas, WEBSITE_ANALYTICS_EVENTS } from './christmas-track';
 import { filmCopy } from './film-copy';
+import { FilmNarratorField } from './film-narrator-field';
 import {
   type FilmPetDraft,
   FilmPetFields,
   filmPet,
   isFilmPetComplete,
 } from './film-pet-fields';
-import { questions } from './film-questions';
+import { narrators, questions } from './film-questions';
 import { useEventTurnstile } from './use-event-turnstile';
 
 interface Person {
@@ -92,6 +93,9 @@ export function FilmStart({
   const [cast, setCast] = useState<Person[]>([person('lead')]);
   const [extras, setExtras] = useState<Person[]>([]);
   const [pets, setPets] = useState<FilmPetDraft[]>([]);
+  const [narrator, setNarrator] = useState<string>(
+    () => narrators(locale)[0].id,
+  );
   const [photos, setPhotos] = useState<Record<number, File>>({});
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -182,6 +186,7 @@ export function FilmStart({
         tier: 'keepsake',
         names: people.map((p) => p.name.trim()),
         pets: pets.length ? pets.map(filmPet) : undefined,
+        narrator,
         answers: all.map((q) => fields[q.key] ?? ''),
         letter: (type !== 'kids' && answers.letter?.trim()) || undefined,
         email: photoOrderToken ? undefined : email.trim(),
@@ -397,6 +402,13 @@ export function FilmStart({
                 maxLength={current.maxLength ?? 400}
               />
             </>
+          )}
+          {!current && (
+            <FilmNarratorField
+              locale={locale}
+              value={narrator}
+              onChange={setNarrator}
+            />
           )}
           {!current && !photoOrderToken && (
             <Input
