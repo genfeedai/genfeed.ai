@@ -174,6 +174,22 @@ describe('InstagramBusinessDiscoveryProvider', () => {
     expect(post.mediaSet).toBeUndefined();
   });
 
+  it.each([
+    ['a missing', {}],
+    ['an unrecognised', { media_type: 'STORY_SET' }],
+  ])(
+    'leaves a node with %s media type without a media set, because it could hold several items',
+    async (_label, mediaType) => {
+      const post = await collectOne({
+        ...mediaType,
+        media_url: 'https://cdn/m1.jpg',
+      });
+
+      expect(post.mediaUrls).toEqual(['https://cdn/m1.jpg']);
+      expect(post.mediaSet).toBeUndefined();
+    },
+  );
+
   it('requests view_count for every media node', async () => {
     httpService.get.mockReturnValueOnce(discoveryResponse(['m1']));
 

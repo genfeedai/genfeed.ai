@@ -72,16 +72,19 @@ function toContentType(node: InstagramDiscoveryMediaNode): string {
 }
 
 /**
- * How complete the node's media is. A single photo or video is whole when
- * Graph shares its file. A carousel is listed without its items here, so its
- * completeness stays unknown and saving it waits for a sync through the
- * account's own Instagram connection, which reads every item.
+ * How complete the node's media is. Only a confirmed single photo or video
+ * (`IMAGE`, `VIDEO`) is one item, whole when Graph shares its file. A carousel
+ * is listed without its items here, and a missing or unrecognised type could
+ * hide several, so their completeness stays unknown and saving them waits for
+ * a sync through the account's own Instagram connection, which reads every
+ * item.
  */
 function readMediaSet(
   node: InstagramDiscoveryMediaNode,
   mediaUrl: string | undefined,
 ): SourcePostMediaSet | undefined {
-  if (readNonEmptyString(node.media_type)?.toUpperCase() === 'CAROUSEL_ALBUM') {
+  const mediaType = readNonEmptyString(node.media_type)?.toUpperCase();
+  if (mediaType !== 'IMAGE' && mediaType !== 'VIDEO') {
     return undefined;
   }
   return { isComplete: Boolean(mediaUrl), itemCount: 1 };

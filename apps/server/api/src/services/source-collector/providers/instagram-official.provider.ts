@@ -91,18 +91,25 @@ function toContentType(node: InstagramGraphMediaNode): string {
  * The post's media files in order. A carousel's parent `media_url` is only its
  * first item, so each child's file is read instead; a child without one (a
  * removed or restricted item), or a list Graph split across pages, marks the
- * set incomplete rather than dropping items silently.
+ * set incomplete rather than dropping items silently. Only a confirmed single
+ * photo or video (`IMAGE`, `VIDEO`) counts as one item: a missing or
+ * unrecognised type could hide several, so its set stays unmarked (unknown)
+ * and saving it is refused.
  */
 function readMedia(node: InstagramGraphMediaNode): {
-  mediaSet: SourcePostMediaSet;
+  mediaSet?: SourcePostMediaSet;
   mediaUrls: string[];
 } {
   const mediaType = readNonEmptyString(node.media_type)?.toUpperCase();
   if (mediaType !== 'CAROUSEL_ALBUM') {
     const mediaUrl = readNonEmptyString(node.media_url);
+    const mediaUrls = mediaUrl ? [mediaUrl] : [];
+    if (mediaType !== 'IMAGE' && mediaType !== 'VIDEO') {
+      return { mediaUrls };
+    }
     return {
       mediaSet: { isComplete: Boolean(mediaUrl), itemCount: 1 },
-      mediaUrls: mediaUrl ? [mediaUrl] : [],
+      mediaUrls,
     };
   }
   const children = Array.isArray(node.children?.data) ? node.children.data : [];
@@ -147,7 +154,7 @@ function mapMediaNode(
       (shortcode ? `https://www.instagram.com/p/${shortcode}/` : undefined),
     createdAt: timestamp ? new Date(timestamp) : undefined,
     id,
-    mediaSet,
+    ...(mediaSet ? { mediaSet } : {}),
     mediaUrls,
     metrics: {
       comments: readCount(node.comments_count),
