@@ -133,6 +133,16 @@ describe('ResendService', () => {
     );
   });
 
+  it('trims long whitespace runs and keeps spacing inside a subject line', async () => {
+    mockSend.mockResolvedValue({ data: { id: 'email' }, error: null });
+    await service.sendEmail({
+      subject: `One  two${' '.repeat(64000)}\r\n \t\n three${' '.repeat(64000)}`,
+      html: '<p>Hello</p>',
+      to: 'test@example.com',
+    });
+    expect(mockSend.mock.calls[0]?.[0].subject).toBe('One  two three');
+  });
+
   it('folds multiline subjects without changing message bodies or idempotency', async () => {
     mockSend.mockResolvedValue({ data: { id: 'email' }, error: null });
     await service.sendEmail({

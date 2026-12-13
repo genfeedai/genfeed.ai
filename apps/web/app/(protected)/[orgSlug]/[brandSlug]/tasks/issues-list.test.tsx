@@ -49,6 +49,7 @@ vi.mock('@/features/tasks/components/task-detail/task-detail-modal', () => ({
 }));
 
 const mocks = vi.hoisted(() => ({
+  isOwner: false,
   logError: vi.fn(),
   findOne: vi.fn(),
   getService: vi.fn(),
@@ -59,6 +60,15 @@ const mocks = vi.hoisted(() => ({
   searchParams: new URLSearchParams(),
   updateTask: vi.fn(),
 }));
+
+vi.mock(
+  '@genfeedai/contexts/user/organization-context/organization-context',
+  () => ({
+    useRoutedOrganization: () => ({
+      organizations: [{ id: mocks.organizationId, isOwner: mocks.isOwner }],
+    }),
+  }),
+);
 
 vi.mock('@services/core/logger.service', () => ({
   logger: { error: mocks.logError },
@@ -305,6 +315,66 @@ describe('IssuesList inline editing and deep links', () => {
       findAllPage: mocks.list,
       updateTask: mocks.updateTask,
     });
+  });
+
+  it('clears errors on cancel and keeps prefix setup away from regular members', async () => {
+    mocks.isOwner = false;
+    const createTask = vi
+      .fn()
+      .mockRejectedValue(
+        new Error('Organization must have a prefix set before creating tasks'),
+      );
+    mocks.getService.mockResolvedValue({ findAllPage: mocks.list, createTask });
+    renderIssuesList();
+    fireEvent.click(await screen.findByRole('button', { name: 'New Task' }));
+    fireEvent.change(screen.getByPlaceholderText('Task title'), {
+      target: { value: 'Draft' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/owner/);
+    expect(screen.queryByRole('button', { name: 'Set prefix' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New Task' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('lets the owner set a permanent prefix once without losing the draft', async () => {
+    mocks.isOwner = true;
+    const patch = vi.fn().mockResolvedValue({ prefix: 'ABC' });
+    const createTask = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error('Organization must have a prefix set before creating tasks'),
+      )
+      .mockResolvedValueOnce({});
+    mocks.getService.mockResolvedValue({
+      findAllPage: mocks.list,
+      createTask,
+      patch,
+    });
+    renderIssuesList();
+    fireEvent.click(await screen.findByRole('button', { name: 'New Task' }));
+    fireEvent.change(screen.getByPlaceholderText('Task title'), {
+      target: { value: 'Draft' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    const save = await screen.findByRole('button', { name: 'Set prefix' });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Task prefix'), {
+      target: { value: 'abc' },
+    });
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith('org-1', { prefix: 'ABC' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Set prefix' })).toBeNull(),
+    );
+    expect(screen.getByDisplayValue('Draft')).toBeTruthy();
+    expect(createTask).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    mocks.isOwner = false;
   });
 
   it('explains a missing prefix and preserves the draft for retry', async () => {

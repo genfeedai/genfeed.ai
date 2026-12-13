@@ -6,10 +6,10 @@ const AGENT_TURN_CANONICAL_ID = 'agent.turn.execute';
 const SINGLE_NODE_INSUFFICIENT_CREDITS_PATTERN =
   /^Nodes failed: [\w.-]+: Insufficient credits\b(?!.*, [\w.-]+: )/s;
 
-// Only a single execute-node refusal qualifies. An additional failed
+// Match both the turn graph and older single-action runs. An additional failed
 // fail-turn node means the thread may never have received the explanation.
 const RETIRED_MODEL =
-  /^Nodes failed: execute: The model [^,\r\n]+ was retired\. Pick a new model, then run it again\.$/;
+  /^Nodes failed: (?:infer-turn|execute): The model [^,\r\n]+ was retired\. Pick a new model, then run it again\.$/;
 const BRAND_REQUIRED =
   'Nodes failed: execute: Select a brand before generating. Pass brandId from get_brands; the first organization brand is not used automatically.';
 

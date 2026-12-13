@@ -1034,12 +1034,22 @@ describe('WorkflowExecutionProcessor', () => {
       });
 
       it.each([
-        'The model Example was retired. Pick a new model, then run it again.',
-        'Select a brand before generating. Pass brandId from get_brands; the first organization brand is not used automatically.',
+        [
+          'infer-turn',
+          'The model Example was retired. Pick a new model, then run it again.',
+        ],
+        [
+          'execute',
+          'The model Example was retired. Pick a new model, then run it again.',
+        ],
+        [
+          'execute',
+          'Select a brand before generating. Pass brandId from get_brands; the first organization brand is not used automatically.',
+        ],
       ])(
-        'retains the failed turn without retrying a required choice: %s',
-        async (reason) => {
-          const failure = 'Nodes failed: execute: ' + reason;
+        'retains the failed turn without retrying a required choice: %s %s',
+        async (node, reason) => {
+          const failure = `Nodes failed: ${node}: ${reason}`;
           mockFailedRun(failure);
           await expect(
             processor.process(turnJob() as never),
@@ -1048,7 +1058,7 @@ describe('WorkflowExecutionProcessor', () => {
             executionId: 'exec-failed',
           });
           expect(mockLogger.warn).toHaveBeenCalled();
-          mockFailedRun(failure + ', fail-turn: thread missing');
+          mockFailedRun(`${failure}, fail-turn: thread missing`);
           await expect(
             processor.process(turnJob() as never),
           ).rejects.toBeInstanceOf(UnrecoverableError);

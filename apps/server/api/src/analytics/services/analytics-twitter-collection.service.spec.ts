@@ -145,6 +145,37 @@ describe('AnalyticsTwitterCollectionService', () => {
     expect(h.accountSnapshots.upsertDailySnapshot).not.toHaveBeenCalled();
   });
 
+  it.each(['read', 'refresh'])(
+    'stops recovery if brand access is revoked during %s',
+    async (stage) => {
+      const h = createHarness();
+      const denied = new Error('brand_revoked');
+      let revoked = false;
+      const authorization = {
+        ...analyticsCollectionAuthorizationFixture,
+        admit: vi.fn(async (brandId?: string) => {
+          if (revoked && brandId === 'brand-1') throw denied;
+        }),
+      };
+      h.twitter.getMediaAnalyticsBatch.mockImplementationOnce(async () => {
+        revoked = stage === 'read';
+        throw Object.assign(new Error('Unauthorized'), { code: 401 });
+      });
+      h.twitter.refreshToken.mockImplementationOnce(async () => {
+        revoked = true;
+        return { accessToken: 'rotated' };
+      });
+      await expect(h.service.collect(input(), authorization)).rejects.toBe(
+        denied,
+      );
+      expect(h.twitter.refreshToken).toHaveBeenCalledTimes(
+        stage === 'read' ? 0 : 1,
+      );
+      expect(h.twitter.getMediaAnalyticsBatch).toHaveBeenCalledOnce();
+      expect(h.collectionState.markFailedBatch).not.toHaveBeenCalled();
+    },
+  );
+
   it('refreshes a rejected user token once and saves only the successful read', async () => {
     const h = createHarness(new Map([['tweet-1', { views: 42 }]]));
     h.twitter.getMediaAnalyticsBatch.mockRejectedValueOnce({ code: 401 });

@@ -226,14 +226,22 @@ export class AnalyticsTwitterCollectionService {
     } catch (error: unknown) {
       if (readTwitterHttpStatus(error) !== 401) throw error;
       // A provider can invalidate a bearer before its recorded expiry. Retry only the read.
-      await admitAnalyticsCollection(authorization);
+      await admitAnalyticsCollection(
+        authorization,
+        post.organizationId,
+        post.brandId,
+      );
       const fresh = await this.twitterService.refreshToken(
         post.organizationId,
         post.brandId,
         credentialId,
       );
       if (!fresh.accessToken) throw error;
-      await admitAnalyticsCollection(authorization);
+      await admitAnalyticsCollection(
+        authorization,
+        post.organizationId,
+        post.brandId,
+      );
       return this.twitterService.getMediaAnalyticsBatch(
         tweetIds,
         EncryptionUtil.decrypt(fresh.accessToken),
