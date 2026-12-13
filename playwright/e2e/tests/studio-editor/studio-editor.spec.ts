@@ -358,7 +358,7 @@ test.describe('Studio Editor', () => {
   });
 
   test.describe('Studio Editor Navigation', () => {
-    test('should open Apps from the rail More menu', async ({
+    test('should reach All apps from the rail More menu', async ({
       authenticatedPage,
     }) => {
       await mockEditorProjects(authenticatedPage);
