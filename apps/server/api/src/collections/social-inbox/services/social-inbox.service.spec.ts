@@ -4163,6 +4163,9 @@ describe('SocialInboxService', () => {
               participantExternalId: expect.any(String),
               sourceContentId: expect.any(String),
             }),
+            direction: 'outbound',
+            isDeleted: false,
+            organizationId: 'org-1',
           }),
         }),
       );

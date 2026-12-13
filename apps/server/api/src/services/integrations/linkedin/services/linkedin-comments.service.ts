@@ -1,7 +1,6 @@
 import type {
   LinkedInCommentsResponse,
   LinkedInInboxComment,
-  LinkedInMemberAuthResolvers,
 } from '@api/services/integrations/linkedin/services/linkedin-inbox.types';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -14,6 +13,23 @@ const LINKEDIN_COMMENT_URN_PATTERN =
   /^urn:li:comment:\((urn:li:[^,]+),[^)]+\)$/;
 
 /**
+ * Resolvers stay local function types, as in `LinkedInAnalyticsService`: the
+ * class is `@Traced` and built by hand, and an imported type in its
+ * constructor would be erased from decorator metadata.
+ */
+type ResolveLinkedInAccessToken = (
+  organizationId: string,
+  brandId: string,
+  credentialId?: string,
+) => Promise<string>;
+
+type ResolveLinkedInMemberAuth = (
+  organizationId: string,
+  brandId: string,
+  credentialId?: string,
+) => Promise<{ accessToken: string; authorUrn: string }>;
+
+/**
  * Reads and answers comments on a member's LinkedIn posts, as the connected
  * member. `LinkedInService` owns the credential and hands in its resolvers.
  */
@@ -24,7 +40,8 @@ export class LinkedInCommentsService {
   constructor(
     private readonly httpService: HttpService,
     private readonly loggerService: LoggerService,
-    private readonly auth: LinkedInMemberAuthResolvers,
+    private readonly resolveAccessToken: ResolveLinkedInAccessToken,
+    private readonly resolveMemberAuth: ResolveLinkedInMemberAuth,
   ) {}
 
   /**
@@ -43,7 +60,7 @@ export class LinkedInCommentsService {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const decryptedAccessToken = await this.auth.resolveAccessToken(
+      const decryptedAccessToken = await this.resolveAccessToken(
         organizationId,
         brandId,
         credentialId,
@@ -128,7 +145,7 @@ export class LinkedInCommentsService {
         throw new Error(`Not a LinkedIn comment URN: ${commentUrn}`);
       }
 
-      const { accessToken, authorUrn } = await this.auth.resolveMemberAuth(
+      const { accessToken, authorUrn } = await this.resolveMemberAuth(
         organizationId,
         brandId,
         credentialId,

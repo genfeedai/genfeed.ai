@@ -24,9 +24,9 @@ export function readWorkflowDraftReason(
 /**
  * Workflow replies that answer this commenter on this post, in any of their
  * conversations there. Without both a commenter and a post to scope by, only
- * this thread counts.
+ * this thread counts. The caller applies the tenant scope with `scopedWhere`.
  */
-export function buildAnsweredCommenterWhere(
+export function buildAnsweredCommenterFilter(
   conversation: SocialConversationDocument,
 ): Prisma.SocialMessageWhereInput {
   const commenterThreads: Prisma.SocialMessageWhereInput =
@@ -41,11 +41,11 @@ export function buildAnsweredCommenterWhere(
         }
       : { conversationId: conversation.id };
 
-  return scopedWhere(conversation.organizationId, {
+  return {
     ...commenterThreads,
     direction: 'outbound',
     messageType: 'reply',
     status: { in: ANSWERING_REPLY_STATUSES },
     workflowRunId: { not: null },
-  });
+  };
 }

@@ -45,7 +45,7 @@ import { SocialInboxReadStateService } from '@api/collections/social-inbox/servi
 import { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
 import { SocialInboxReplySenderService } from '@api/collections/social-inbox/services/social-inbox-reply-sender.service';
 import {
-  buildAnsweredCommenterWhere,
+  buildAnsweredCommenterFilter,
   readWorkflowDraftReason,
 } from '@api/collections/social-inbox/services/social-inbox-workflow-reply.util';
 import {
@@ -431,7 +431,10 @@ export class SocialInboxActionService implements OnModuleInit {
     const replies = await this.prisma.socialMessage.findMany({
       select: { idempotencyKey: true },
       take: 2,
-      where: buildAnsweredCommenterWhere(conversation),
+      where: scopedWhere(
+        conversation.organizationId,
+        buildAnsweredCommenterFilter(conversation),
+      ),
     });
     return replies.some(
       (reply) => !idempotencyKey || reply.idempotencyKey !== idempotencyKey,

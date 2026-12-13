@@ -128,12 +128,10 @@ export class LinkedInService {
     this.commentsService = new LinkedInCommentsService(
       this.httpService,
       this.loggerService,
-      {
-        resolveAccessToken: (organizationId, brandId, credentialId) =>
-          this.resolveAccessToken(organizationId, brandId, credentialId),
-        resolveMemberAuth: (organizationId, brandId, credentialId) =>
-          this.resolveMemberAuth(organizationId, brandId, credentialId),
-      },
+      (organizationId, brandId, credentialId) =>
+        this.resolveAccessToken(organizationId, brandId, credentialId),
+      (organizationId, brandId, credentialId) =>
+        this.resolveMemberAuth(organizationId, brandId, credentialId),
     );
   }
 

@@ -47,17 +47,3 @@ type LinkedInCommentElement = {
 export type LinkedInCommentsResponse = {
   elements?: LinkedInCommentElement[];
 };
-
-/** How `LinkedInCommentsService` gets the connected member's credentials. */
-export interface LinkedInMemberAuthResolvers {
-  resolveAccessToken: (
-    organizationId: string,
-    brandId: string,
-    credentialId?: string,
-  ) => Promise<string>;
-  resolveMemberAuth: (
-    organizationId: string,
-    brandId: string,
-    credentialId?: string,
-  ) => Promise<{ accessToken: string; authorUrn: string }>;
-}

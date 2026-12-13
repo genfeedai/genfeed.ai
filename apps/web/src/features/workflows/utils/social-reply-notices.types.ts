@@ -1,5 +1,5 @@
 /** Keys under `pages.workflows.actionInspector.notices`. */
-export type SocialReplyNoticeKey =
+type SocialReplyNoticeKey =
   | 'instagramLinkNotClickable'
   | 'namePlaceholder'
   | 'youtubeLinkHeld';

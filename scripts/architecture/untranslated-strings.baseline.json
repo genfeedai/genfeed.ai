@@ -15,7 +15,7 @@
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/runs/mission-control.tsx": 4,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/workflows/[id]/layout.tsx": 2,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/workflows/new/layout.tsx": 2,
-    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/workflows/new/WorkflowNewPageClient.tsx": 2,
+    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/workflows/new/WorkflowNewPageClient.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/clipper/ClipperWorkspace.tsx": 3,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/clipper/components/HighlightReviewCard.tsx": 5,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/edit/article/article-detail-header.tsx": 6,
