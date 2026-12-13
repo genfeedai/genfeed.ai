@@ -340,9 +340,54 @@ describe('TrendCorpusFreshnessService', () => {
     expect(result.providerFailures).toContainEqual(
       expect.objectContaining({
         platform: 'youtube',
+        message: 'The most recent refresh failed at the native source.',
         reason: 'refresh_failed',
         latestObservedAt: receipt.lastAttemptAt,
       }),
+    );
+  });
+
+  it('names the classified reason a refresh failed', async () => {
+    refreshHealth.getHealth.mockResolvedValue([
+      {
+        completedAt: '2026-06-13T12:16:00Z',
+        dataset: 'videos',
+        lastAttemptAt: '2026-06-13T12:15:00Z',
+        lastSuccessfulRefreshAt: null,
+        outcome: 'fallback_failed',
+        platform: 'instagram',
+        reason: 'authentication_required',
+        scope: 'global',
+      },
+      {
+        completedAt: '2026-06-13T12:16:00Z',
+        dataset: 'trends',
+        lastAttemptAt: '2026-06-13T12:15:00Z',
+        lastSuccessfulRefreshAt: null,
+        outcome: 'native_failed',
+        platform: 'reddit',
+        reason: null,
+        scope: 'global',
+      },
+    ]);
+
+    const result = await service.getCorpusFreshnessHealth({
+      organizationId: 'org-1',
+    });
+
+    expect(result.providerFailures).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          message:
+            'The most recent refresh failed: the provider credentials are missing or expired.',
+          platform: 'instagram',
+        }),
+        expect.objectContaining({
+          message:
+            'The most recent provider refresh did not complete successfully.',
+          platform: 'reddit',
+        }),
+      ]),
     );
   });
 });

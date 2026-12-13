@@ -254,6 +254,14 @@ describe('toDeskItemFromViralVideo', () => {
 
     expect(result.engagement).toBe(800 + 40 + 12000);
   });
+
+  it('uses the last provider sighting as the observed time', () => {
+    const result = toDeskItemFromViralVideo(
+      makeViralVideo({ lastSeenAt: '2026-12-12T08:00:00.000Z' }),
+    );
+
+    expect(result.observedAt).toBe('2026-12-12T08:00:00.000Z');
+  });
 });
 
 describe('cached video identity fallback', () => {

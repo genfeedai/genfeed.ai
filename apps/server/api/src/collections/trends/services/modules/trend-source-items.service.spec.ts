@@ -395,6 +395,27 @@ describe('TrendSourceItemsService', () => {
       expect(service.getStoredTrendSourcePreview(trend, 5)).toHaveLength(1);
     });
 
+    it('heals escaped emoji stored before provider text was normalized', () => {
+      const trend = makeTrend({
+        metadata: {
+          sourcePreviewCache: [
+            {
+              contentType: 'video',
+              id: 'tt-1',
+              platform: 'tiktok',
+              sourceUrl: 'https://www.tiktok.com/@a/video/1',
+              text: 'so true \\ud83e\\udd26\\ud83c\\udffb',
+              title: 'so true \\ud83e…',
+            },
+          ],
+        },
+      });
+
+      const [item] = service.getStoredTrendSourcePreview(trend, 5);
+      expect(item.text).toBe('so true 🤦🏻');
+      expect(item.title).toBe('so true …');
+    });
+
     it('infers fallback vs live preview state from the first item id', () => {
       expect(
         service.getSourcePreviewState([{ id: 'x-fallback-1' } as never]),
