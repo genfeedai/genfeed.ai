@@ -7,6 +7,8 @@ import type {
   MediaArtifactResult,
 } from '@genfeedai/contracts/interfaces';
 
+const WEBM_URL_PATTERN = /\.webm(\?|$)/i;
+const WAV_URL_PATTERN = /\.wav(\?|$)/i;
 const JPEG_URL_PATTERN = /\.jpe?g(\?|$)/i;
 const WEBP_URL_PATTERN = /\.webp(\?|$)/i;
 const GIF_URL_PATTERN = /\.gif(\?|$)/i;
@@ -97,7 +99,7 @@ export function serializeMediaArtifact(
     return {
       id,
       kind,
-      mimeType: 'video/mp4',
+      mimeType: url && WEBM_URL_PATTERN.test(url) ? 'video/webm' : 'video/mp4',
       renderMode: url ? 'file_download' : 'open_url',
       status,
       url,
@@ -106,6 +108,7 @@ export function serializeMediaArtifact(
   return {
     id,
     kind,
+    ...(url && WAV_URL_PATTERN.test(url) ? { mimeType: 'audio/wav' } : {}),
     renderMode: url ? 'file_download' : 'open_url',
     status,
     url,

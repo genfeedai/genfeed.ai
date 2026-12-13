@@ -166,13 +166,7 @@ export class FalService {
     }
   }
 
-  /**
-   * Generate a video using a fal.ai model (e.g. Kling)
-   *
-   * @param modelId - fal.ai model ID (e.g. 'fal-ai/kling-video')
-   * @param input - Model input params
-   * @returns Video result with URL
-   */
+  /** Submit once and return the endpoint and request id needed for polling. */
   async submitQueuedMedia(
     modelId: string,
     input: Record<string, unknown>,
