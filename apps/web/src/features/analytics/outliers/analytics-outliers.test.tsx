@@ -26,6 +26,12 @@ const mocks = vi.hoisted(() => ({
   listPosts: vi.fn(),
   href: vi.fn((path: string) => `/org/brand${path}`),
   openRemix: vi.fn(),
+  openPostRepurposeModal: vi.fn(),
+  repurpose: vi.fn(),
+  saveAsPost: vi.fn(),
+  notifySuccess: vi.fn(),
+  notifyError: vi.fn(),
+  push: vi.fn(),
   organizationId: 'org-1',
   brandId: 'brand-1' as string | undefined,
   pageScope: 'brand' as 'brand' | 'org',
@@ -61,6 +67,28 @@ vi.mock('@/features/research/remix/DiscoveryRemixProvider', () => ({
   useOptionalDiscoveryRemix: () => ({ openRemix: mocks.openRemix }),
 }));
 
+vi.mock(
+  '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
+  () => ({
+    usePostRepurposeModal: () => ({
+      openPostRepurposeModal: mocks.openPostRepurposeModal,
+    }),
+  }),
+);
+
+vi.mock('@services/core/notifications.service', () => ({
+  NotificationsService: {
+    getInstance: () => ({
+      error: mocks.notifyError,
+      success: mocks.notifySuccess,
+    }),
+  },
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mocks.push }),
+}));
+
 vi.mock('@services/core/logger.service', () => ({
   logger: { error: vi.fn(), info: vi.fn() },
 }));
@@ -89,6 +117,12 @@ describe('AnalyticsOutliers', () => {
     queryClient = createTestQueryClient();
     mocks.listPosts.mockReset();
     mocks.openRemix.mockReset();
+    mocks.openPostRepurposeModal.mockReset();
+    mocks.repurpose.mockReset();
+    mocks.saveAsPost.mockReset();
+    mocks.notifySuccess.mockReset();
+    mocks.notifyError.mockReset();
+    mocks.push.mockReset();
     mocks.getSnapshot.mockReset();
     mocks.listSnapshotPosts.mockReset();
     mocks.getSnapshot.mockResolvedValue({
@@ -113,6 +147,8 @@ describe('AnalyticsOutliers', () => {
       getSnapshot: mocks.getSnapshot,
       listPosts: mocks.listPosts,
       listSnapshotPosts: mocks.listSnapshotPosts,
+      repurpose: mocks.repurpose,
+      saveAsPost: mocks.saveAsPost,
     });
     mocks.brandId = 'brand-1';
     mocks.pageScope = 'brand';
@@ -163,6 +199,137 @@ describe('AnalyticsOutliers', () => {
       expect.objectContaining({ brandId: 'brand-1', limit: 20, page: 1 }),
       expect.any(AbortSignal),
     );
+  });
+
+  it('saves an own-account import, then repurposes the saved post', async () => {
+    mocks.listPosts.mockResolvedValue({
+      docs: [
+        {
+          accountType: 'credential',
+          brandId: 'brand-1',
+          id: 'p1',
+          logicalPostId: 'reel-winner',
+          platform: 'instagram',
+          views: 90000,
+          outlierRatio: 6,
+          outlierTier: 'outlier',
+          postId: null,
+          sourcePostId: 'source-post-1',
+          baselineSnapshotId: 'snap-1',
+          exclusionReasons: [],
+        },
+      ],
+      total: 1,
+    });
+    mocks.saveAsPost.mockResolvedValue({
+      ingredientIds: ['ingredient-1'],
+      isCreated: true,
+      postId: 'saved-post-1',
+    });
+    mocks.repurpose.mockResolvedValue({ id: 'draft-1' });
+
+    render(
+      <AnalyticsProvider>
+        <AnalyticsOutliers />
+      </AnalyticsProvider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('reel-winner')).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'repurpose' }));
+    expect(mocks.openPostRepurposeModal).toHaveBeenCalledWith(
+      { id: 'source-post-1', label: 'reel-winner', platform: 'instagram' },
+      expect.any(Function),
+    );
+    // Opening the picker copies nothing; the save waits for a platform.
+    expect(mocks.saveAsPost).not.toHaveBeenCalled();
+
+    const onSubmit = mocks.openPostRepurposeModal.mock.calls[0][1];
+    await onSubmit('linkedin', 'deterministic');
+
+    expect(mocks.saveAsPost).toHaveBeenCalledWith('source-post-1', {
+      brandId: 'brand-1',
+    });
+    expect(mocks.repurpose).toHaveBeenCalledWith('saved-post-1', {
+      mode: 'deterministic',
+      platform: 'linkedin',
+    });
+    expect(mocks.notifySuccess).toHaveBeenCalledWith('repurposeCreated');
+    expect(mocks.push).toHaveBeenCalledWith(expect.stringContaining('draft-1'));
+  });
+
+  it('shows why an import could not be saved', async () => {
+    mocks.listPosts.mockResolvedValue({
+      docs: [
+        {
+          accountType: 'credential',
+          brandId: 'brand-1',
+          id: 'p1',
+          logicalPostId: 'reel-winner',
+          platform: 'instagram',
+          postId: null,
+          sourcePostId: 'source-post-1',
+          baselineSnapshotId: 'snap-1',
+          exclusionReasons: [],
+        },
+      ],
+      total: 1,
+    });
+    mocks.saveAsPost.mockRejectedValue(
+      new Error('The video is still being copied to your Library.'),
+    );
+
+    render(
+      <AnalyticsProvider>
+        <AnalyticsOutliers />
+      </AnalyticsProvider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('reel-winner')).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'repurpose' }));
+    const onSubmit = mocks.openPostRepurposeModal.mock.calls[0][1];
+    await expect(onSubmit('linkedin', 'deterministic')).rejects.toThrow();
+
+    expect(mocks.notifyError).toHaveBeenCalledWith(
+      'The video is still being copied to your Library.',
+    );
+    expect(mocks.repurpose).not.toHaveBeenCalled();
+  });
+
+  it('offers no repurpose for a tracked competitor post', async () => {
+    mocks.listPosts.mockResolvedValue({
+      docs: [
+        {
+          accountType: 'social_source',
+          brandId: 'brand-1',
+          id: 'p1',
+          logicalPostId: 'competitor-reel',
+          platform: 'instagram',
+          postId: null,
+          sourcePostId: 'source-post-2',
+          baselineSnapshotId: 'snap-1',
+          exclusionReasons: [],
+        },
+      ],
+      total: 1,
+    });
+
+    render(
+      <AnalyticsProvider>
+        <AnalyticsOutliers />
+      </AnalyticsProvider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('competitor-reel')).toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: 'remix' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'repurpose' }),
+    ).not.toBeInTheDocument();
   });
 
   it('opens the baseline in the sidebar on row click and links the name to the post', async () => {

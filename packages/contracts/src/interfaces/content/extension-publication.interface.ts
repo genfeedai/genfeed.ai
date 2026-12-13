@@ -77,7 +77,11 @@ export interface TrackPostLinkInput {
 }
 
 export interface PublicationCaptureOptions {
-  origin: 'link';
+  /**
+   * `link`: a post link the user pasted. `source-post`: a post the brand's own
+   * connected account published, as the provider returned it on sync.
+   */
+  origin: 'link' | 'source-post';
   /**
    * Where the publication sits in its conversation, read from the provider
    * (never from the caller). A reply or thread post is recorded under the

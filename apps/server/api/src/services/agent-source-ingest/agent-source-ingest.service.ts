@@ -7,6 +7,8 @@ import {
 import type {
   AgentSourceIngestContext,
   AgentSourceIngestInput,
+  SourceUrlImport,
+  SourceUrlImportScope,
 } from '@api/services/agent-source-ingest/agent-source-ingest.interface';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientOrigin } from '@genfeedai/contracts';
@@ -41,11 +43,6 @@ export class AgentSourceIngestService {
       throw new BadRequestException(
         'Select exactly one source URL or Library ingredient.',
       );
-    const scope = {
-      organizationId: context.organizationId,
-      brandId: context.brandId ?? null,
-      isDeleted: false,
-    };
     if (input.ingredientId) {
       return this.useExistingSource(input.ingredientId, input.kind, context);
     }
@@ -62,10 +59,40 @@ export class AgentSourceIngestService {
         }),
       )
       .digest('hex');
-    const ingredientId = `c${digest.slice(0, 48)}`;
-    const where = { ...scope, id: ingredientId };
+    return this.importUrl(
+      {
+        url,
+        ingredientId: `c${digest.slice(0, 48)}`,
+        sourceActionId: `agent-source:${digest}`,
+        label: input.title?.trim().slice(0, 200) || 'Imported source',
+        kind: input.kind,
+        retryHint: 'Retry this source from the same thread.',
+      },
+      context,
+      () => this.assertThreadScope(context),
+    );
+  }
+
+  /**
+   * Copies one media URL (checked as a safe destination here) into a Library
+   * ingredient with a caller-chosen, deterministic id, so a repeat call reuses the finished copy, resumes a
+   * queued extraction or retries a failed one instead of importing again.
+   * `assertScope` runs again before the result is committed.
+   */
+  async importUrl(
+    input: SourceUrlImport,
+    scope: SourceUrlImportScope,
+    assertScope: () => Promise<void> = async () => undefined,
+  ): Promise<{ ingredientId: string }> {
+    const { ingredientId } = input;
+    const url = await this.downloader.normalizeUrl(input.url);
     const existing = await this.prisma.ingredient.findFirst({
-      where,
+      where: {
+        id: ingredientId,
+        organizationId: scope.organizationId,
+        brandId: scope.brandId ?? null,
+        isDeleted: false,
+      },
       select: { id: true, status: true, generationStage: true },
     });
     if (existing?.status === IngredientStatus.UPLOADED) return { ingredientId };
@@ -78,8 +105,8 @@ export class AgentSourceIngestService {
       const claim = await this.prisma.ingredient.updateMany({
         where: {
           id: ingredientId,
-          organizationId: context.organizationId,
-          brandId: context.brandId ?? null,
+          organizationId: scope.organizationId,
+          brandId: scope.brandId ?? null,
           isDeleted: false,
           status: IngredientStatus.FAILED,
         },
@@ -94,21 +121,21 @@ export class AgentSourceIngestService {
           'This source import is already in progress. Reopen it instead of creating another import.',
         );
     } else if (!existing) {
-      await this.createSourceIngredient(input, context, ingredientId, digest);
+      await this.createSourceIngredient(input, scope);
     }
     try {
       const artifact = await this.downloader.download(
         url,
         ingredientId,
         input.kind,
-        context,
+        scope,
         pendingJobId,
         async (jobId) => {
           const persisted = await this.prisma.ingredient.updateMany({
             where: {
               id: ingredientId,
-              organizationId: context.organizationId,
-              brandId: context.brandId ?? null,
+              organizationId: scope.organizationId,
+              brandId: scope.brandId ?? null,
               isDeleted: false,
               status: IngredientStatus.PROCESSING,
             },
@@ -120,8 +147,8 @@ export class AgentSourceIngestService {
             );
         },
       );
-      await this.assertThreadScope(context);
-      await this.markUploaded(ingredientId, context, {
+      await assertScope();
+      await this.markUploaded(ingredientId, scope, {
         category: this.category(artifact.kind),
         s3Key: artifact.storageKey,
         fileSize: Math.round(artifact.size),
@@ -143,15 +170,14 @@ export class AgentSourceIngestService {
       await this.prisma.ingredient.updateMany({
         where: {
           id: ingredientId,
-          organizationId: context.organizationId,
-          brandId: context.brandId ?? null,
+          organizationId: scope.organizationId,
+          brandId: scope.brandId ?? null,
           isDeleted: false,
           status: IngredientStatus.PROCESSING,
         },
         data: {
           status: IngredientStatus.FAILED,
-          generationError:
-            'Source import failed. Retry this source from the same thread.',
+          generationError: `Source import failed. ${input.retryHint}`,
         },
       });
       throw error;
@@ -164,7 +190,7 @@ export class AgentSourceIngestService {
    */
   private async markUploaded(
     ingredientId: string,
-    context: AgentSourceIngestContext,
+    context: SourceUrlImportScope,
     data: Prisma.IngredientUpdateInput,
   ): Promise<void> {
     try {
@@ -197,15 +223,13 @@ export class AgentSourceIngestService {
   }
 
   private async createSourceIngredient(
-    input: AgentSourceIngestInput,
-    context: AgentSourceIngestContext,
-    ingredientId: string,
-    digest: string,
+    input: SourceUrlImport,
+    context: SourceUrlImportScope,
   ): Promise<void> {
     try {
       await this.prisma.ingredient.create({
         data: {
-          id: ingredientId,
+          id: input.ingredientId,
           organization: { connect: { id: context.organizationId } },
           ...(context.brandId
             ? { brand: { connect: { id: context.brandId } } }
@@ -215,10 +239,10 @@ export class AgentSourceIngestService {
           category: this.category(input.kind ?? 'video'),
           origin: IngredientOrigin.IMPORTED,
           status: IngredientStatus.PROCESSING,
-          sourceActionId: `agent-source:${digest}`,
+          sourceActionId: input.sourceActionId,
           metadata: {
             create: {
-              label: input.title?.trim().slice(0, 200) || 'Imported source',
+              label: input.label,
               extension: MetadataExtension.MP4,
               isDeleted: false,
             },

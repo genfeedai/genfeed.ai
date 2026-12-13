@@ -1728,6 +1728,7 @@
       "toolbar": "Selected threads"
     },
     "share": {
+      "action": "Share",
       "accessBadge": "{owner} · {level}",
       "accessFor": "Access for {name}",
       "accessLevel": "Access level",

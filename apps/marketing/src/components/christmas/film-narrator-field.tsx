@@ -25,7 +25,7 @@ function SampleButton({ label, url }: { label: string; url: string }) {
   return (
     <Button
       ariaLabel={label}
-      className="size-11 shrink-0 rounded-full"
+      className="size-11 shrink-0"
       icon={
         isLoading ? (
           <Spinner size={ComponentSize.SM} />
@@ -44,7 +44,7 @@ function SampleButton({ label, url }: { label: string; url: string }) {
   );
 }
 
-export function FilmNarratorField({
+export default function FilmNarratorField({
   locale,
   value,
   onChange,

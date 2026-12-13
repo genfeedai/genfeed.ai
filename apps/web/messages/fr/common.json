@@ -2199,6 +2199,7 @@
       "toolbar": "Fils sélectionnés"
     },
     "share": {
+      "action": "Partager",
       "accessBadge": "{owner} · {level}",
       "accessFor": "Accès de {name}",
       "accessLevel": "Niveau d'accès",

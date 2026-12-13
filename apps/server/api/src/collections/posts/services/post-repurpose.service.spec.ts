@@ -243,6 +243,38 @@ describe('PostRepurposeService', () => {
         expect.objectContaining({ ingredients: ['ingredient_1'] }),
       );
     });
+
+    it('turns an imported Instagram reel into a LinkedIn video draft', async () => {
+      postsService.findOne.mockResolvedValue({
+        ...baseSourcePost,
+        category: 'VIDEO',
+        ingredients: [
+          {
+            category: IngredientCategory.VIDEO,
+            id: 'reel_video',
+            status: IngredientStatus.UPLOADED,
+          },
+        ],
+        platform: Platform.INSTAGRAM,
+      });
+
+      await service.repurpose({
+        mode: PostRepurposeMode.DETERMINISTIC,
+        organizationId,
+        platform: Platform.LINKEDIN,
+        postId,
+        userId,
+      });
+
+      expect(postsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          category: 'VIDEO',
+          ingredients: ['reel_video'],
+          originalPostId: postId,
+          platform: Platform.LINKEDIN,
+        }),
+      );
+    });
   });
 
   describe('access control and credential checks', () => {

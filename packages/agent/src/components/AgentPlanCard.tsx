@@ -32,6 +32,25 @@ interface AgentPlanCardProps {
   decision?: AgentPlanDecision;
   footerMessage?: string | null;
   plan: AgentProposedPlan;
+  /**
+   * `dock` sits on the prompt bar while the plan waits on a decision; its
+   * body scrolls so a long plan never pushes the prompt bar off screen.
+   */
+  placement?: 'dock' | 'thread';
+}
+
+/**
+ * The plan that waits on a decision docks on the prompt bar; once it is
+ * decided (or replaced) it reads in the conversation where it was proposed.
+ */
+export function isPlanAwaitingDecision(
+  plan: AgentProposedPlan | null | undefined,
+  decision: AgentPlanDecision | undefined,
+): boolean {
+  return (
+    Boolean(plan && decision) &&
+    (plan?.status ?? 'awaiting_approval') === 'awaiting_approval'
+  );
 }
 
 /** What the agent is told when an empty plan is sent back for a new draft. */
@@ -53,13 +72,14 @@ function getStatusBadgeVariant(
 }
 
 /**
- * A plan the agent proposed, read and decided in the conversation where it
- * was proposed. Request changes opens a note field in the card itself.
+ * A plan the agent proposed. Request changes opens a note field in the card
+ * itself.
  */
 export function AgentPlanCard({
   actions,
   decision,
   footerMessage = null,
+  placement = 'thread',
   plan,
 }: AgentPlanCardProps): ReactElement {
   const translate = useTranslations('agent.plan');
@@ -88,12 +108,15 @@ export function AgentPlanCard({
     status === 'awaiting_approval' &&
     !hasProposedPlanBody(plan);
 
-  return (
+  const isDocked = placement === 'dock';
+
+  const card = (
     <Card
       variant={CardVariant.BORDERED}
       as="section"
-      className="my-3 min-w-0"
+      className={cn('min-w-0', !isDocked && 'my-3')}
       aria-label={translate('title')}
+      data-placement={placement}
       data-testid="agent-plan-card"
     >
       <div className="flex items-center justify-between gap-3">
@@ -105,33 +128,40 @@ export function AgentPlanCard({
         </Badge>
       </div>
 
-      {explanation ? (
-        <p className="mt-3 text-sm leading-6 text-foreground/80">
-          {explanation}
-        </p>
-      ) : null}
+      <div
+        className={cn(
+          isDocked &&
+            'max-h-[min(40dvh,22rem)] overflow-y-auto overscroll-contain',
+        )}
+      >
+        {explanation ? (
+          <p className="mt-3 text-sm leading-6 text-foreground/80">
+            {explanation}
+          </p>
+        ) : null}
 
-      {content ? (
-        <LazySafeMarkdown
-          className={cn(
-            'mt-3 min-w-0 max-w-full break-words [overflow-wrap:anywhere]',
-            AGENT_ASSISTANT_PROSE_CLASS,
-          )}
-          content={content}
-        />
-      ) : steps.length > 0 ? (
-        <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm leading-6 text-foreground/80">
-          {steps.map((step) => (
-            <li key={step.id}>{step.label}</li>
-          ))}
-        </ol>
-      ) : null}
+        {content ? (
+          <LazySafeMarkdown
+            className={cn(
+              'mt-3 min-w-0 max-w-full break-words [overflow-wrap:anywhere]',
+              AGENT_ASSISTANT_PROSE_CLASS,
+            )}
+            content={content}
+          />
+        ) : steps.length > 0 ? (
+          <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm leading-6 text-foreground/80">
+            {steps.map((step) => (
+              <li key={step.id}>{step.label}</li>
+            ))}
+          </ol>
+        ) : null}
 
-      {!hasProposedPlanBody(plan) ? (
-        <p className="mt-3 text-sm text-muted-foreground">
-          {translate('empty')}
-        </p>
-      ) : null}
+        {!hasProposedPlanBody(plan) ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            {translate('empty')}
+          </p>
+        ) : null}
+      </div>
 
       {decision && isEmptyPlanAwaiting ? (
         <div className="mt-3 flex justify-end">
@@ -230,5 +260,13 @@ export function AgentPlanCard({
         </p>
       ) : null}
     </Card>
+  );
+
+  return isDocked ? (
+    <div className="pb-2" data-testid="agent-plan-dock">
+      {card}
+    </div>
+  ) : (
+    card
   );
 }
