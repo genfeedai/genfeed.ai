@@ -262,8 +262,8 @@ describe('runCheckProductRouteInventory', () => {
       issues: [],
       protectedPageCount: 246,
       protectedRouteCount: 275,
-      publicRouteCount: 150,
-      websitePublicRouteCount: 125,
+      publicRouteCount: 154,
+      websitePublicRouteCount: 129,
     });
   });
 });

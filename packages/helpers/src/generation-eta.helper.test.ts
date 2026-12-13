@@ -4,6 +4,7 @@ import {
   buildGenerationEtaSnapshot,
   buildWorkflowEtaSnapshot,
   type EtaConfidence,
+  estimateGenerationPercent,
   estimateWorkflowCriticalPath,
   formatEtaDuration,
   formatEtaRange,
@@ -187,5 +188,57 @@ describe('workflow eta helper', () => {
     expect(remaining.remainingDurationMs).toBeLessThan(
       plan.estimatedDurationMs,
     );
+  });
+});
+
+describe('estimateGenerationPercent', () => {
+  it('reads 90% at the estimated duration and never reaches 100', () => {
+    expect(
+      estimateGenerationPercent({ elapsedMs: 0, estimatedDurationMs: 20_000 }),
+    ).toBe(0);
+    expect(
+      estimateGenerationPercent({
+        elapsedMs: 20_000,
+        estimatedDurationMs: 20_000,
+      }),
+    ).toBe(89);
+    expect(
+      estimateGenerationPercent({
+        elapsedMs: 10 * 60_000,
+        estimatedDurationMs: 20_000,
+      }),
+    ).toBe(99);
+  });
+
+  it('climbs with elapsed time', () => {
+    const readings = [0, 2_000, 5_000, 10_000, 30_000].map((elapsedMs) =>
+      estimateGenerationPercent({ elapsedMs, estimatedDurationMs: 18_000 }),
+    );
+    expect(readings).toEqual([...readings].sort((a, b) => a - b));
+    expect(new Set(readings).size).toBe(readings.length);
+  });
+
+  it('prefers reported progress that is ahead, capped below 100', () => {
+    expect(
+      estimateGenerationPercent({
+        elapsedMs: 1_000,
+        estimatedDurationMs: 60_000,
+        progress: 40,
+      }),
+    ).toBe(40);
+    expect(
+      estimateGenerationPercent({
+        elapsedMs: 1_000,
+        estimatedDurationMs: 60_000,
+        progress: 100,
+      }),
+    ).toBe(99);
+  });
+
+  it('shows 0 without an estimate or valid progress', () => {
+    expect(estimateGenerationPercent({ elapsedMs: 5_000 })).toBe(0);
+    expect(
+      estimateGenerationPercent({ elapsedMs: 5_000, progress: Number.NaN }),
+    ).toBe(0);
   });
 });

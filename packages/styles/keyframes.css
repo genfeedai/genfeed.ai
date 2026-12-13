@@ -67,6 +67,20 @@
     }
   }
 
+  /* Generation placeholder: a soft lit patch that drifts over the dot grid
+     while an image or video is made. Animates `mask-position` only. */
+  --animate-generation-dots: generation-dots 4.8s ease-in-out infinite;
+
+  @keyframes generation-dots {
+    0%,
+    100% {
+      mask-position: 85% 85%;
+    }
+    50% {
+      mask-position: 15% 25%;
+    }
+  }
+
   @keyframes skeleton-sweep {
     0% {
       transform: translateX(-100%);

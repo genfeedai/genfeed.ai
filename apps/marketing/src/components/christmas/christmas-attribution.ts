@@ -31,6 +31,31 @@ export function readEventAttribution(
   ) as EventAttribution;
 }
 
+const AD_TAGS = [
+  'fbclid',
+  'gclid',
+  'ref',
+  'utm_campaign',
+  'utm_content',
+  'utm_medium',
+  'utm_source',
+  'utm_term',
+] as const;
+
+/**
+ * The ad tags of the page the visitor landed on, to carry to the film
+ * questionnaire's own page, where the order reads them.
+ */
+export function carryEventAttribution(search: string): URLSearchParams {
+  const params = new URLSearchParams(search);
+  const carried = new URLSearchParams();
+  for (const tag of AD_TAGS) {
+    const value = params.get(tag);
+    if (value) carried.set(tag, value);
+  }
+  return carried;
+}
+
 /** UTM tags for every link from these pages to Genfeed. `ref` is only passed on when the visitor came with one. */
 export function eventUtm(
   surface: ChristmasSurface,

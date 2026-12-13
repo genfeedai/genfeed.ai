@@ -103,12 +103,15 @@ it('shows a meaningful loading card immediately and while waiting for the tool r
   });
   expect(document.body.textContent).toContain('Waiting for a worker');
   expect(document.body.textContent).toContain('Queued');
+  // No reported progress yet: the video frame starts its estimate at 0%.
+  expect(
+    document.querySelector('[data-slot="generation-placeholder"]'),
+  ).not.toBeNull();
   expect(
     document
       .querySelector('[role="progressbar"]')
-      ?.hasAttribute('aria-valuenow'),
-  ).toBe(false);
-  expect(document.body.textContent).not.toContain('%');
+      ?.getAttribute('aria-valuenow'),
+  ).toBe('0');
 });
 
 describe('brief action feedback', () => {
@@ -1000,7 +1003,11 @@ it('shows backend stage and progress updates, then stops at failure without resu
     id: 'job-failure',
     status: 'QUEUED',
   });
-  expect(document.body.textContent).not.toContain('%');
+  expect(
+    document
+      .querySelector('[role="progressbar"]')
+      ?.getAttribute('aria-valuenow'),
+  ).toBe('0');
   await vi.advanceTimersByTimeAsync(5000);
   reply(hostCalls('tools/call').at(-1)?.id, {
     structuredContent: {
@@ -1252,7 +1259,14 @@ it('keeps checking a slow job beyond five minutes until a terminal result arrive
   }
   await vi.advanceTimersByTimeAsync(5000);
   expect(hostCalls('tools/call')).toHaveLength(61);
-  expect(document.querySelector('.bar.indeterminate')).not.toBeNull();
+  // Past the usual duration the estimate holds just short of done.
+  const estimate = Number(
+    document
+      .querySelector('[role="progressbar"]')
+      ?.getAttribute('aria-valuenow'),
+  );
+  expect(estimate).toBeGreaterThanOrEqual(95);
+  expect(estimate).toBeLessThan(100);
   reply(hostCalls('tools/call').at(-1)?.id, {
     structuredContent: {
       genfeedCards: buildCardView('get_job_status', {
@@ -1264,7 +1278,7 @@ it('keeps checking a slow job beyond five minutes until a terminal result arrive
   });
   await vi.advanceTimersByTimeAsync(15000);
   expect(document.body.textContent).toContain('Failed');
-  expect(document.querySelector('.bar.indeterminate')).toBeNull();
+  expect(document.querySelector('[role="progressbar"]')).toBeNull();
   expect(hostCalls('tools/call')).toHaveLength(61);
 });
 

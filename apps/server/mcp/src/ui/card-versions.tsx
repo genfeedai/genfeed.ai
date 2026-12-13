@@ -8,6 +8,7 @@ import type {
 import {
   FactValue,
   FollowUpButtons,
+  PendingPreview,
   ReloadPreviewButton,
   StatusText,
 } from '@mcp/ui/card-parts';
@@ -19,7 +20,6 @@ import {
   DefinitionRow,
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
-import { Progress } from '@ui/primitives/progress';
 import { Toggle } from '@ui/primitives/toggle';
 import { Heading } from '@ui/typography/heading';
 import { MetaLine } from '@ui/typography/meta-line';
@@ -60,33 +60,12 @@ export function VersionSplit({
       <div className="grid min-w-0 gap-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="min-w-0 bg-muted/40 p-2">
           {current.isPending ? (
-            <div className="pending flex flex-col gap-3 p-3">
-              <Text
-                as="p"
-                role="status"
-                aria-live="polite"
-                size="xs"
-                color="muted"
-              >
-                {current.stage || 'Generating'}
-                {current.progress !== undefined && (
-                  <span className="ml-2 tabular-nums">{current.progress}%</span>
-                )}
-              </Text>
-              {(!isUntrackable || current.progress !== undefined) && (
-                <Progress
-                  isIndeterminate={
-                    current.progress === undefined && !isUntrackable
-                  }
-                  value={current.progress}
-                  aria-label="Generation progress"
-                />
-              )}
-              <Text as="p" size="sm" color="muted">
-                {isUntrackable
-                  ? 'Status unavailable. Ask your assistant to check this job.'
-                  : 'This preview updates when the version is ready.'}
-              </Text>
+            <div className="p-3">
+              <PendingPreview
+                current={current}
+                isUntrackable={isUntrackable}
+                waitingNotice="This preview updates when the version is ready."
+              />
             </div>
           ) : isJobFailed ? (
             <Text as="p" size="sm" color="muted" className="notice p-3">
