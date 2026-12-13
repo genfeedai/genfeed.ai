@@ -65,3 +65,81 @@
     opacity: 0;
   }
 }
+
+/*
+ * Christmas pages are a warm ivory card, not the site's black. The tokens are
+ * swapped on the root, unlayered, so they beat the forced dark theme and also
+ * reach dialogs portalled to <body>. Any page holding [data-christmas-page]
+ * takes them: /christmas, its recipient pages and /christmas/photos.
+ */
+:root:has([data-christmas-page]) {
+  /* biome-ignore lint/complexity/noImportantStyles: next-themes writes `color-scheme: dark` inline on <html>; only !important outranks it. */
+  color-scheme: light !important;
+  --background: 38 58% 94%;
+  --foreground: 354 64% 14%;
+  --card: 40 100% 98%;
+  --card-foreground: 354 64% 14%;
+  --popover: 40 100% 98%;
+  --popover-foreground: 354 64% 14%;
+  --primary: 351 82% 39%;
+  --primary-foreground: 40 100% 98%;
+  --accent: 38 45% 89%;
+  --accent-foreground: 354 64% 14%;
+  --accent-hover: 38 40% 84%;
+  --tertiary: 38 45% 89%;
+  --menu: 38 50% 92%;
+  --muted: 38 50% 90%;
+  --muted-foreground: 15 25% 34%;
+  --border: 37 52% 83%;
+  --border-strong: 37 40% 72%;
+  --input: 37 40% 76%;
+  --ring: 351 82% 39%;
+  --success: 147 49% 24%;
+  --success-foreground: 40 100% 98%;
+  --destructive: 0 72% 45%;
+  --destructive-foreground: 0 0% 100%;
+  --warning: 26 90% 37%;
+  --warning-foreground: 0 0% 100%;
+  --info: 214 100% 40%;
+  --info-foreground: 0 0% 100%;
+  --gray-100: 38 40% 92%;
+  --gray-200: 38 34% 89%;
+  --gray-300: 37 30% 85%;
+  --gray-400: 36 26% 80%;
+  --gray-500: 32 18% 70%;
+  --gray-600: 28 14% 58%;
+  --gray-700: 24 13% 50%;
+  --gray-800: 18 16% 40%;
+  --gray-900: 15 25% 30%;
+  --gray-1000: 354 64% 14%;
+  --gray-alpha-100: rgba(59, 13, 18, 0.03);
+  --gray-alpha-200: rgba(59, 13, 18, 0.06);
+  --gray-alpha-300: rgba(59, 13, 18, 0.1);
+  --gray-alpha-400: rgba(59, 13, 18, 0.14);
+  --gray-alpha-500: rgba(59, 13, 18, 0.24);
+  --gray-alpha-600: rgba(59, 13, 18, 0.36);
+  --gray-alpha-700: rgba(59, 13, 18, 0.45);
+  --gray-alpha-800: rgba(59, 13, 18, 0.56);
+  --gray-alpha-900: rgba(59, 13, 18, 0.68);
+  --gray-alpha-1000: rgba(59, 13, 18, 0.92);
+  --shadow-border: 0 0 0 1px rgba(59, 13, 18, 0.1);
+  --shadow-border-inset: inset 0 0 0 1px rgba(59, 13, 18, 0.1);
+  --shadow-sm: 0 1px 2px rgba(59, 13, 18, 0.05);
+  --shadow-md:
+    0 2px 2px rgba(59, 13, 18, 0.04), 0 8px 8px -8px rgba(59, 13, 18, 0.06);
+  --shadow-lg:
+    0 2px 2px rgba(59, 13, 18, 0.04), 0 8px 16px -4px rgba(59, 13, 18, 0.08);
+  --shadow-menu:
+    0 0 0 1px rgba(59, 13, 18, 0.1), 0 4px 8px -4px rgba(59, 13, 18, 0.06),
+    0 16px 24px -8px rgba(59, 13, 18, 0.08);
+  --shadow-modal:
+    0 0 0 1px rgba(59, 13, 18, 0.1), 0 8px 16px -4px rgba(59, 13, 18, 0.06),
+    0 24px 32px -8px rgba(59, 13, 18, 0.1);
+  --shadow-tooltip:
+    0 0 0 1px rgba(59, 13, 18, 0.1), 0 4px 8px rgba(59, 13, 18, 0.06);
+}
+
+/* The logo is drawn black and inverted for the dark site; on ivory it stays black. */
+:root:has([data-christmas-page]) img[src*="logo.svg"] {
+  filter: none;
+}

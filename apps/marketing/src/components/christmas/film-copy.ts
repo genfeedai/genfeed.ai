@@ -8,6 +8,13 @@ const phrases = {
     'Votre film de Noël, avec vous dans le premier rôle',
     'Tu película de Navidad, contigo en el papel protagonista',
   ],
+  /** The end of title, set apart in the hero. */
+  titleAccent: [
+    'starring you',
+    'mit euch in den Hauptrollen',
+    'avec vous dans le premier rôle',
+    'contigo en el papel protagonista',
+  ],
   intro: [
     'Give someone the moment they recognise your story. The first train you missed together. The name of a favourite bear. We turn those little details into a narrated, animated film where the people you love are the stars.',
     'Schenke den Moment, in dem jemand eure Geschichte wiedererkennt. Der erste verpasste Zug zu zweit. Der Name des Lieblingsteddys. Aus euren kleinen Momenten wird ein erzählter Animationsfilm, in dem ihr die Hauptrollen spielt.',
@@ -173,35 +180,35 @@ const phrases = {
     '¿Y si no nos encanta?',
   ],
   from: ['From', 'Ab', 'À partir de', 'Desde'],
-  seePrices: [
-    'See films and prices',
-    'Filme und Preise',
-    'Voir les films et les prix',
-    'Ver películas y precios',
+  lede: [
+    'Send a photo and a few memories. We turn them into a narrated, animated film to give this Christmas.',
+    'Schick ein Foto und ein paar Erinnerungen. Wir machen daraus einen erzählten Animationsfilm zum Verschenken an Weihnachten.',
+    'Envoyez une photo et quelques souvenirs. Nous en faisons un film d’animation raconté, à offrir pour Noël.',
+    'Envía una foto y algunos recuerdos. Los convertimos en una película de animación narrada para regalar esta Navidad.',
   ],
-  factFree: [
-    'Free poster before you pay',
-    'Gratis-Plakat vor dem Kauf',
-    'Affiche gratuite avant de payer',
-    'Cartel gratis antes de pagar',
+  watchExample: [
+    'Watch an example',
+    'Beispiel ansehen',
+    'Voir un exemple',
+    'Ver un ejemplo',
   ],
-  factReview: [
-    'You approve every word',
-    'Du gibst jedes Wort frei',
-    'Vous validez chaque mot',
-    'Tú apruebas cada palabra',
+  fromExample: [
+    'From an example film',
+    'Aus einem Beispielfilm',
+    'Extrait d’un film d’exemple',
+    'De una película de ejemplo',
   ],
-  factFast: [
-    'Film within 24 h of approval',
-    'Film binnen 24 h nach Freigabe',
-    'Film sous 24 h après validation',
-    'Película en 24 h tras aprobar',
+  photosCta: [
+    'See Christmas photos',
+    'Weihnachtsfotos ansehen',
+    'Voir les photos de Noël',
+    'Ver las fotos de Navidad',
   ],
-  factRefund: [
-    'Free remake, then full refund, within 14 days',
-    'Kostenlose Neufassung, dann volle Erstattung, binnen 14 Tagen',
-    'Film refait gratuitement, puis remboursé, sous 14 jours',
-    'Nueva versión gratis y, si no, reembolso, en 14 días',
+  dragCompare: [
+    'Drag to compare',
+    'Zum Vergleichen ziehen',
+    'Faites glisser pour comparer',
+    'Desliza para comparar',
   ],
   step1Title: [
     'Tell us your story',

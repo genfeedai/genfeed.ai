@@ -15,14 +15,20 @@ export interface SliderProps
     ComponentPropsWithRef<'div'>,
     'defaultValue' | 'onChange' | 'value'
   > {
+  /** The area that takes presses around the track. */
+  controlClassName?: string;
   defaultValue?: number[];
   disabled?: boolean;
+  /** The fill up to the thumb. */
+  indicatorClassName?: string;
   max?: number;
   min?: number;
   /** Runs when a drag or key press settles, not on every step of a drag. */
   onValueCommit?: (value: number[]) => void;
   onValueChange?: (value: number[]) => void;
   step?: number;
+  thumbClassName?: string;
+  trackClassName?: string;
   /** One entry for each thumb. */
   value?: number[];
 }
@@ -36,12 +42,16 @@ export interface SliderProps
 function Slider({
   ref,
   className,
+  controlClassName,
   defaultValue,
   disabled,
+  indicatorClassName,
   onValueChange,
   onValueCommit,
   value,
   min = 0,
+  thumbClassName,
+  trackClassName,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
   ...props
@@ -53,14 +63,26 @@ function Slider({
     className,
   );
   const parts = (
-    <SliderControl className="flex h-5 w-full items-center">
-      <SliderTrack className="relative h-1.5 w-full grow rounded-full bg-primary/20">
-        <SliderIndicator className="rounded-full bg-primary" />
+    <SliderControl
+      className={cn('flex h-5 w-full items-center', controlClassName)}
+    >
+      <SliderTrack
+        className={cn(
+          'relative h-1.5 w-full grow rounded-full bg-primary/20',
+          trackClassName,
+        )}
+      >
+        <SliderIndicator
+          className={cn('rounded-full bg-primary', indicatorClassName)}
+        />
         {thumbSlots.map((slot) => (
           <SliderThumb
             aria-label={ariaLabel}
             aria-labelledby={ariaLabelledBy}
-            className="block size-4 rounded-full border border-primary/50 bg-background shadow transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background data-disabled:pointer-events-none data-disabled:opacity-50"
+            className={cn(
+              'block size-4 rounded-full border border-primary/50 bg-background shadow transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background data-disabled:pointer-events-none data-disabled:opacity-50',
+              thumbClassName,
+            )}
             index={slot}
             key={`thumb-${slot}`}
           />

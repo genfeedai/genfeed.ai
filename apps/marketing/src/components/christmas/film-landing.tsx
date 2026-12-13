@@ -17,6 +17,7 @@ import {
 import { cn } from '@genfeedai/helpers';
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import Card from '@ui/card/Card';
+import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Heading } from '@ui/typography/heading';
@@ -29,14 +30,11 @@ import { localizedPath } from '@website-src/i18n/locale-pages';
 import {
   ArrowRight,
   BookOpen,
-  CalendarCheck,
   Check,
-  Clock,
-  Gift,
   type LucideIcon,
   Mail,
   Music,
-  PenLine,
+  Play,
   Radio,
   ShieldCheck,
   UserPlus,
@@ -44,6 +42,7 @@ import {
 import Image from 'next/image';
 import Link from 'next/link';
 import { filmDuration, formatPrice } from './christmas-format';
+import { FilmCastCompare } from './film-cast-compare';
 import { filmCopy } from './film-copy';
 import { FilmStart } from './film-start';
 
@@ -59,16 +58,20 @@ export interface FilmHeroProps extends FilmLandingProps {
 
 type FilmPhrase = Parameters<ReturnType<typeof filmCopy>['t']>[0];
 
-/** Anchor of the film versions, for the hero's second button. */
+/** Anchor of the film versions. */
 const VERSIONS_ID = 'film-versions';
+
+/** Anchor of the moving example clips, where the hero's play button leads. */
+const EXAMPLES_ID = 'film-examples';
 
 const SECTION = 'container mx-auto px-6 py-16 md:py-24';
 
-const GOLD =
-  'text-[#f4b942]'; /* design-system-allow-content-color -- Christmas gold */
+/** Evergreen beside the red primary; the Christmas pages are ivory, not black. */
+const EVERGREEN =
+  'text-[#1f5a3a]'; /* design-system-allow-content-color -- Christmas evergreen */
 
-const RED_STEP =
-  'bg-[#c8102e] text-white'; /* design-system-allow-content-color -- Christmas red */
+const EVERGREEN_STAMP =
+  'bg-[#1f5a3a] text-white'; /* design-system-allow-content-color -- Christmas evergreen stamp */
 
 /** Frames from example films, drawn with the template and style of a paid film. */
 const film = (path: string) =>
@@ -100,13 +103,6 @@ const CLIPS = ['couple-window', 'kid-forest'] as const;
 
 /** An example photo beside the character drawn from it. */
 const CAST = ['couple', 'grandparents', 'family'] as const;
-
-const FACTS: { icon: LucideIcon; key: FilmPhrase }[] = [
-  { icon: Gift, key: 'factFree' },
-  { icon: PenLine, key: 'factReview' },
-  { icon: Clock, key: 'factFast' },
-  { icon: ShieldCheck, key: 'factRefund' },
-];
 
 const STEPS: { body: FilmPhrase; image: string; title: FilmPhrase }[] = [
   { body: 'step1Body', image: film('photos/family.webp'), title: 'step1Title' },
@@ -186,34 +182,98 @@ function ExampleBadge({ label }: { label: string }) {
   );
 }
 
-/** The film's sample once there is one; until then an example frame. */
-function FilmShowcase({ locale }: { locale: MarketingLocale }) {
+/** The cast member the hero's chip shows, photo then character. */
+const HERO_CAST = 'grandparents';
+
+/** The film framed like a card on the mantelpiece, with its price stamp and a cast chip. */
+function FilmCard({
+  fromPrice,
+  locale,
+}: {
+  fromPrice: string;
+  locale: MarketingLocale;
+}) {
   const { t } = filmCopy(locale);
   return (
-    <figure className="relative aspect-[16/10] w-full overflow-hidden rounded-3xl border border-border bg-card">
-      {CHRISTMAS_FILM.sampleUrl ? (
-        <video
-          className="size-full object-cover"
-          controls
-          playsInline
-          poster={scene('hero-tv')}
-          preload="metadata"
-          src={CHRISTMAS_FILM.sampleUrl}
-        >
-          <track kind="captions" />
-        </video>
-      ) : (
-        <Image
-          alt=""
-          className="object-cover"
-          fill
-          priority
-          sizes="(max-width: 1024px) 100vw, 55vw"
-          src={scene('hero-tv')}
-        />
-      )}
-      <ExampleBadge label={t('example')} />
-    </figure>
+    <div className="relative mx-auto w-full max-w-xl px-2 pt-4 sm:px-4 lg:max-w-none">
+      <figure className="relative rotate-1 rounded-3xl border border-border bg-card p-3 shadow-lg md:p-4">
+        <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-muted">
+          {CHRISTMAS_FILM.sampleUrl ? (
+            <video
+              className="size-full object-cover"
+              controls
+              playsInline
+              poster={scene('hero-tv')}
+              preload="metadata"
+              src={CHRISTMAS_FILM.sampleUrl}
+            >
+              <track kind="captions" />
+            </video>
+          ) : (
+            <>
+              <Image
+                alt=""
+                className="object-cover"
+                fill
+                priority
+                sizes="(max-width: 1024px) 100vw, 55vw"
+                src={scene('hero-tv')}
+              />
+              <a
+                aria-label={t('watchExample')}
+                className="group absolute inset-0 flex items-center justify-center"
+                href={`#${EXAMPLES_ID}`}
+              >
+                <span className="flex size-16 items-center justify-center rounded-full bg-card/90 text-primary shadow-lg transition-transform group-hover:scale-105 md:size-20">
+                  <Play
+                    aria-hidden="true"
+                    className="ml-1 size-7 fill-current md:size-8"
+                  />
+                </span>
+              </a>
+            </>
+          )}
+        </div>
+        <figcaption className="px-1 pt-3 text-right font-serif text-sm italic text-muted-foreground">
+          {t('fromExample')}
+        </figcaption>
+      </figure>
+      <p
+        className={cn(
+          'absolute -top-1 right-0 flex size-20 rotate-[10deg] flex-col items-center justify-center rounded-full text-center leading-tight shadow-lg md:size-24',
+          EVERGREEN_STAMP,
+        )}
+      >
+        <Text as="span" color="inherit" size="xs" variant="eyebrow">
+          {t('from')}
+        </Text>
+        <span className="text-base font-semibold tabular-nums md:text-lg">
+          {fromPrice}
+        </span>
+      </p>
+      <div
+        aria-hidden="true"
+        className="absolute -bottom-4 left-0 flex -rotate-2 items-center gap-2 rounded-full border border-border bg-card p-1.5 pr-3 shadow-lg"
+      >
+        <Avatar size="lg" src={film(`photos/${HERO_CAST}.webp`)} />
+        <ArrowRight className="size-4 text-muted-foreground" />
+        <Avatar size="lg" src={film(`characters/${HERO_CAST}.webp`)} />
+      </div>
+    </div>
+  );
+}
+
+/** The title with its last words set apart, as on a card. */
+function FilmTitle({ locale }: { locale: MarketingLocale }) {
+  const { t } = filmCopy(locale);
+  const title = t('title');
+  const accent = t('titleAccent');
+  if (!title.endsWith(accent)) return title;
+  return (
+    <>
+      {title.slice(0, -accent.length)}
+      <em className="text-primary">{accent}</em>
+    </>
   );
 }
 
@@ -231,24 +291,32 @@ export function FilmHero({
     ),
     locale,
   );
+  const trust = [
+    `${t('from')} ${fromPrice}`,
+    t(isBeforeCutoff() ? 'deadline' : 'late'),
+    t('guaranteeTitle'),
+  ];
   return (
     <section
       className={cn(
-        'container mx-auto grid items-center gap-10 px-6 pb-14 md:pb-20 lg:grid-cols-[1fr_1.15fr] lg:gap-14',
-        isStandalone ? 'pt-28 md:pt-36' : 'pt-10 md:pt-16',
+        'container mx-auto grid items-center gap-10 px-6 pb-16 md:pb-24 lg:grid-cols-[1fr_1.1fr] lg:gap-16',
+        isStandalone ? 'pt-24 md:pt-32' : 'pt-10 md:pt-16',
       )}
     >
-      <div className="min-w-0">
-        <Text as="p" className={GOLD} variant="eyebrow">
+      <div className="order-2 min-w-0 lg:order-1">
+        <Badge casing="normal" shape="pill" size="xl" variant="outline">
           {t('preview')}
-        </Text>
-        <Heading as="h1" className="mt-4 font-serif font-normal" size="display">
-          {recipient ? gift(recipient) : t('title')}
+        </Badge>
+        <Heading as="h1" className="mt-5 font-serif font-normal" size="display">
+          {recipient ? gift(recipient) : <FilmTitle locale={locale} />}
         </Heading>
         <Text as="p" className="mt-6 max-w-xl" variant="lede">
-          {recipient ? example(recipient) : t('intro')}
+          {recipient ? example(recipient) : t('lede')}
         </Text>
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div
+          className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center"
+          data-landing-hero-cta
+        >
           <FilmStart
             className="w-full sm:w-auto"
             locale={locale}
@@ -259,44 +327,29 @@ export function FilmHero({
             asChild
             className="w-full sm:w-auto"
             size={ButtonSize.PUBLIC}
-            variant={ButtonVariant.SECONDARY}
+            variant={ButtonVariant.GHOST}
           >
-            <a href={`#${VERSIONS_ID}`}>{t('seePrices')}</a>
+            <a href={`#${EXAMPLES_ID}`}>
+              <Play aria-hidden="true" className="size-4" />
+              {t('watchExample')}
+            </a>
           </Button>
         </div>
-        <Text
-          as="p"
-          className="mt-5 flex items-center gap-2"
-          color="subtle-70"
-          size="sm"
-        >
-          <CalendarCheck
-            aria-hidden="true"
-            className={cn('size-4 shrink-0', GOLD)}
-          />
-          <MetaLine
-            isInline
-            items={[
-              <>
-                {t('from')} {fromPrice}
-              </>,
-              t(isBeforeCutoff() ? 'deadline' : 'late'),
-            ]}
-          />
-        </Text>
-        <ul className="mt-6 grid gap-x-6 gap-y-2.5 text-sm sm:grid-cols-2">
-          {FACTS.map(({ icon: Icon, key }) => (
-            <li className="flex items-center gap-2.5" key={key}>
-              <Icon
+        <ul className="mt-7 flex flex-col gap-2.5 text-sm sm:flex-row sm:flex-wrap sm:gap-x-6">
+          {trust.map((item) => (
+            <li className="flex items-center gap-2" key={item}>
+              <Check
                 aria-hidden="true"
-                className={cn('size-4 shrink-0', GOLD)}
+                className={cn('size-4 shrink-0', EVERGREEN)}
               />
-              <span>{t(key)}</span>
+              <span>{item}</span>
             </li>
           ))}
         </ul>
       </div>
-      <FilmShowcase locale={locale} />
+      <div className="order-1 min-w-0 lg:order-2">
+        <FilmCard fromPrice={fromPrice} locale={locale} />
+      </div>
     </section>
   );
 }
@@ -336,7 +389,7 @@ function FilmScenes({ locale }: { locale: MarketingLocale }) {
         ))}
       </ul>
 
-      <div className="mt-16 md:mt-24">
+      <div className="mt-16 scroll-mt-24 md:mt-24" id={EXAMPLES_ID}>
         <SectionHeader
           className="mb-10 md:mb-14"
           description={t('motionLede')}
@@ -379,41 +432,26 @@ function FilmCast({ locale }: { locale: MarketingLocale }) {
           description={t('photoLede')}
           title={t('photoTitle')}
         />
-        <ul className="grid gap-6 md:grid-cols-3 md:gap-4">
+        <ul className="-mx-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-2 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0">
           {CAST.map((who) => (
-            <li className="grid grid-cols-2 gap-2" key={who}>
-              {[
-                { label: t('yourPhoto'), src: film(`photos/${who}.webp`) },
-                { label: t('inFilm'), src: film(`characters/${who}.webp`) },
-              ].map(({ label, src }) => (
-                <figure
-                  className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-card"
-                  key={src}
-                >
-                  <Image
-                    alt=""
-                    className="object-cover"
-                    fill
-                    sizes="(max-width: 768px) 50vw, 16vw"
-                    src={src}
-                  />
-                  <Badge
-                    casing="normal"
-                    className="absolute bottom-2.5 left-2.5"
-                    shape="pill"
-                    size="lg"
-                    variant="overlay"
-                  >
-                    {label}
-                  </Badge>
-                </figure>
-              ))}
+            <li className="w-[80%] shrink-0 snap-center md:w-auto" key={who}>
+              <FilmCastCompare
+                characterSrc={film(`characters/${who}.webp`)}
+                dragLabel={t('dragCompare')}
+                inFilmLabel={t('inFilm')}
+                photoSrc={film(`photos/${who}.webp`)}
+                yourPhotoLabel={t('yourPhoto')}
+              />
             </li>
           ))}
         </ul>
-        <Text as="p" className="mt-6 text-center" color="subtle-70" size="sm">
-          {t('photoNote')}
-        </Text>
+        <MetaLine
+          as="p"
+          className="mt-6 text-center"
+          color="muted"
+          items={[t('dragCompare'), t('photoNote')]}
+          size="sm"
+        />
       </section>
     </div>
   );
@@ -448,12 +486,7 @@ export function FilmOffer({ locale, recipient }: FilmLandingProps) {
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                   src={image}
                 />
-                <span
-                  className={cn(
-                    'absolute left-3 top-3 flex size-9 items-center justify-center rounded-full text-sm font-semibold',
-                    RED_STEP,
-                  )}
-                >
+                <span className="absolute left-3 top-3 flex size-9 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
                   {index + 1}
                 </span>
               </div>
@@ -596,7 +629,7 @@ export function FilmOffer({ locale, recipient }: FilmLandingProps) {
                         <li className="flex items-start gap-2.5" key={key}>
                           <Check
                             aria-hidden="true"
-                            className={cn('mt-0.5 size-4 shrink-0', GOLD)}
+                            className={cn('mt-0.5 size-4 shrink-0', EVERGREEN)}
                           />
                           <span>{t(key)}</span>
                         </li>
@@ -638,7 +671,7 @@ export function FilmOffer({ locale, recipient }: FilmLandingProps) {
                 padding={CardPadding.LG}
                 variant={CardVariant.BORDERED}
               >
-                <Icon aria-hidden="true" className={cn('size-6', GOLD)} />
+                <Icon aria-hidden="true" className={cn('size-6', EVERGREEN)} />
                 <Text as="p" className="mt-4 flex-1" weight="medium">
                   {t(k)}
                 </Text>
@@ -683,9 +716,12 @@ export function FilmClose({ locale, recipient }: FilmLandingProps) {
             sizes="(max-width: 1280px) 100vw, 1280px"
             src={scene('couple-window')}
           />
-          <div className="absolute inset-0 -z-10 bg-background/70" />
+          <div className="absolute inset-0 -z-10 bg-background/80" />
           <div className="mx-auto flex max-w-3xl flex-col items-center px-6 py-16 text-center md:px-12 md:py-28">
-            <ShieldCheck aria-hidden="true" className={cn('size-12', GOLD)} />
+            <ShieldCheck
+              aria-hidden="true"
+              className={cn('size-12', EVERGREEN)}
+            />
             <Heading
               as="h2"
               className="mt-6 font-serif font-normal"

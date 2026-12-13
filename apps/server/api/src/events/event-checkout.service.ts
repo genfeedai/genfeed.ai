@@ -148,7 +148,8 @@ export class EventCheckoutService {
     const locale = dto.locale ?? DEFAULT_EVENT_LOCALE;
     const url = await this.createSession({
       amountCents,
-      cancelUrl: this.links.pageUrl(config.slug, locale),
+      // A buyer who backs out returns to the photo offer, not the film page.
+      cancelUrl: this.links.pageUrl(config.slug, locale, '/photos'),
       checkoutId: checkout.id,
       config,
       currency,
