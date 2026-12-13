@@ -401,27 +401,9 @@ export class ApifyBaseService {
         }),
       );
       if (runResponse.status === 402) {
-        const refusal = { response: runResponse };
-        if (isApifyAccountLimitError(refusal)) {
-          throw this.buildAccountLimitException(
-            this.recordAccountLimit(scope, actorId, refusal),
-          );
-        }
-        // An actor may require a separate subscription. Keep other actors available.
-        const until = this.actorAvailability.markUnavailable(
-          scope,
-          actorId,
-          Date.now(),
-          ApifyBaseService.ACCOUNT_LIMIT_SUSPENSION_MS,
-          false,
-        );
-        this.loggerService.warn('Apify actor requires payment', {
-          actorId,
-          caller,
-          scope,
-          until,
+        this.rejectPaymentRequired(scope, actorId, capability, {
+          response: runResponse,
         });
-        throw new ApifyActorUnavailableException(capability, until, false);
       }
       if (runResponse.status === APIFY_ACTOR_NOT_FOUND_STATUS) {
         const until = this.actorAvailability.markUnavailable(scope, actorId);
@@ -566,6 +548,34 @@ export class ApifyBaseService {
     }
 
     return suspension;
+  }
+
+  private rejectPaymentRequired(
+    scope: string,
+    actorId: string,
+    capability: string,
+    refusal: unknown,
+  ): never {
+    if (isApifyAccountLimitError(refusal)) {
+      throw this.buildAccountLimitException(
+        this.recordAccountLimit(scope, actorId, refusal),
+      );
+    }
+    // An actor may require a separate subscription. Keep other actors available.
+    const until = this.actorAvailability.markUnavailable(
+      scope,
+      actorId,
+      Date.now(),
+      ApifyBaseService.ACCOUNT_LIMIT_SUSPENSION_MS,
+      false,
+    );
+    this.loggerService.warn('Apify actor requires payment', {
+      actorId,
+      caller: currentApifyCaller(),
+      scope,
+      until,
+    });
+    throw new ApifyActorUnavailableException(capability, until, false);
   }
 
   /**

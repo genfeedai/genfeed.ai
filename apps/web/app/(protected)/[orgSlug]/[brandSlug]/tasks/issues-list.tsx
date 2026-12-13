@@ -37,6 +37,7 @@ import {
 } from '@ui/primitives';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import {
   Select,
@@ -621,9 +622,9 @@ export default function IssuesList() {
           </DialogHeader>
           <DialogBody className="flex flex-col gap-4">
             {createError && (
-              <p role="alert" className="text-sm text-destructive">
+              <InlineMessage tone="error">
                 {translate(createError)}
-              </p>
+              </InlineMessage>
             )}
             <div className="space-y-4">
               <div>

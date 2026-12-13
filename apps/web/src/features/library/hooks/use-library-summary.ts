@@ -70,16 +70,10 @@ export function useLibrarySummary({
           url.searchParams.set('allBrands', 'true');
         }
 
-        const read = () =>
-          fetch(url.toString(), {
-            headers: token
-              ? {
-                  ...organizationHeaders,
-                  Authorization: `Bearer ${token}`,
-                }
-              : undefined,
-            signal,
-          });
+        const headers = token
+          ? { ...organizationHeaders, Authorization: `Bearer ${token}` }
+          : undefined;
+        const read = () => fetch(url.toString(), { headers, signal });
 
         const response = await read().catch((error: unknown) => {
           if (signal.aborted || !(error instanceof TypeError)) throw error;

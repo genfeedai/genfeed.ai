@@ -133,24 +133,13 @@ export class AnalyticsTwitterCollectionService {
       await admitAnalyticsCollection(authorization);
       const sourceAttemptId = randomUUID(),
         requestStartedAt = new Date();
-      const analyticsMap = await this.twitterService
-        .getMediaAnalyticsBatch(tweetIds, accessToken)
-        .catch(async (error: unknown) => {
-          if (readTwitterHttpStatus(error) !== 401) throw error;
-          // A provider can invalidate a bearer before its recorded expiry. Retry only the read.
-          await admitAnalyticsCollection(authorization);
-          const fresh = await this.twitterService.refreshToken(
-            posts[0].organizationId,
-            posts[0].brandId,
-            credential.id,
-          );
-          if (!fresh.accessToken) throw error;
-          await admitAnalyticsCollection(authorization);
-          return this.twitterService.getMediaAnalyticsBatch(
-            tweetIds,
-            EncryptionUtil.decrypt(fresh.accessToken),
-          );
-        });
+      const analyticsMap = await this.readBatchWithTokenRefresh(
+        tweetIds,
+        accessToken,
+        posts[0],
+        credential.id,
+        authorization,
+      );
 
       const receivedAt = new Date();
       await admitAnalyticsCollection(authorization);
@@ -219,6 +208,36 @@ export class AnalyticsTwitterCollectionService {
       }
 
       throw error;
+    }
+  }
+
+  private async readBatchWithTokenRefresh(
+    tweetIds: string[],
+    accessToken: string,
+    post: TwitterAnalyticsCollectionInput['posts'][number],
+    credentialId: string,
+    authorization?: AnalyticsCollectionAuthorization,
+  ) {
+    try {
+      return await this.twitterService.getMediaAnalyticsBatch(
+        tweetIds,
+        accessToken,
+      );
+    } catch (error: unknown) {
+      if (readTwitterHttpStatus(error) !== 401) throw error;
+      // A provider can invalidate a bearer before its recorded expiry. Retry only the read.
+      await admitAnalyticsCollection(authorization);
+      const fresh = await this.twitterService.refreshToken(
+        post.organizationId,
+        post.brandId,
+        credentialId,
+      );
+      if (!fresh.accessToken) throw error;
+      await admitAnalyticsCollection(authorization);
+      return this.twitterService.getMediaAnalyticsBatch(
+        tweetIds,
+        EncryptionUtil.decrypt(fresh.accessToken),
+      );
     }
   }
 

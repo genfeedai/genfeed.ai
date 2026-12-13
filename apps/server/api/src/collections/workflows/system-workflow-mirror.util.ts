@@ -9,7 +9,7 @@ import {
   SYSTEM_WORKFLOW_TEMPLATE_VERSION,
 } from '@api/collections/workflows/system-workflow.contract';
 import type { SystemWorkflowGraphDefinition } from '@api/collections/workflows/system-workflow-runner.service';
-import { retryTransactionStart } from '@api/collections/workflows/utils/serializable-retry.util';
+import { retryAbortedTransaction } from '@api/collections/workflows/utils/serializable-retry.util';
 import {
   buildWorkflowVersionDefinition,
   createVersionedWorkflow,
@@ -149,7 +149,7 @@ export async function ensureHiddenSystemWorkflowMirror(
         definition.definition,
       );
     };
-    return retryTransactionStart(() =>
+    return retryAbortedTransaction(() =>
       prisma.$transaction(reconcile, { isolationLevel: 'ReadCommitted' }),
     );
   });
