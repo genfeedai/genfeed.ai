@@ -3,6 +3,7 @@ import type { AddEventLooksDto } from '@api/events/dto/add-event-looks.dto';
 import type { CreateEventCheckoutDto } from '@api/events/dto/create-event-checkout.dto';
 import type { FilmCheckoutDto } from '@api/events/dto/event-film.dto';
 import { normalizeEventEmail } from '@api/events/event-email.util';
+import { filmExtras } from '@api/events/event-film-pets';
 import { filmQuote } from '@api/events/event-film-pricing';
 import { DEFAULT_EVENT_LOCALE } from '@api/events/event-locale.util';
 import { findEventLookGeneration } from '@api/events/event-look-generation';
@@ -317,7 +318,7 @@ export class EventCheckoutService {
           film: {
             tier: dto.tier,
             addons,
-            extras: Math.max(0, film.names.length - 2),
+            extras: filmExtras(film),
             isAddition: Boolean(order.paidAt),
           },
           cancelUrl: url,

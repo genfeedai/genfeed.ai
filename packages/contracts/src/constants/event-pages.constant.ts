@@ -124,6 +124,8 @@ export interface EventFilmView {
   filmType: FilmType;
   addons: FilmAddon[];
   extraPeople: number;
+  /** Pet names; absent from an API deployed before pets existed. */
+  pets?: string[];
   hasLetter: boolean;
   files: Partial<Record<'tv' | 'book' | 'radio' | 'song' | 'print', string>>;
 

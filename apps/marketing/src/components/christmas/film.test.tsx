@@ -24,6 +24,29 @@ vi.mock('./christmas-api', async (original) => ({
   updateFilm: (...args: []) => update(...args),
 }));
 
+/** Fills a dog and an `other` pet, checking each gate on the way. */
+function addPets(scope: ReturnType<typeof within>) {
+  const { t } = filmCopy('en');
+  const isBlocked = () =>
+    scope.getByRole('button', { name: t('next') }).hasAttribute('disabled');
+  const type = (field: HTMLElement, value: string) =>
+    fireEvent.change(field, { target: { value } });
+  fireEvent.click(scope.getByText(t('addPet')));
+  expect(isBlocked()).toBe(true);
+  type(scope.getByLabelText(t('petName')), 'Bruno');
+  type(scope.getByLabelText(t('appearance')), 'Brown beagle, white paws');
+  expect(isBlocked()).toBe(false);
+  fireEvent.click(scope.getByText(t('addPet')));
+  expect(scope.queryByText(t('addPet'))).toBeNull();
+  const second = within(scope.getByRole('group', { name: `${t('pet')} 2` }));
+  type(second.getByLabelText(t('petName')), 'Pip');
+  type(second.getByLabelText(t('appearance')), 'Grey, one floppy ear');
+  fireEvent.click(second.getByRole('radio', { name: t('other') }));
+  expect(isBlocked()).toBe(true);
+  type(second.getByLabelText(t('otherSpecies')), 'Rabbit');
+  expect(isBlocked()).toBe(false);
+}
+
 describe('Christmas film', () => {
   it.each(['en', 'fr', 'de', 'es'] as const)(
     'has localized recipient examples, questions and samples in %s',
@@ -61,6 +84,8 @@ describe('Christmas film', () => {
                   field === 'name' ? 'Mia' : field === 'age' ? '33' : 'lead',
               },
             });
+        } else if (q.type === 'pets') {
+          if (mode === 'describe') addPets(scope);
         } else if (q.key === 'photoMode' || q.key === 'tone') {
           const option = q.options?.find(
             (o) => o.value === (q.key === 'tone' ? 'quiet' : mode),
@@ -94,6 +119,22 @@ describe('Christmas film', () => {
             email: 'mia@example.com',
             descriptions: mode === 'describe' ? ['Glasses'] : undefined,
             uploadIds: mode === 'describe' ? undefined : ['file'],
+            pets:
+              mode === 'describe'
+                ? [
+                    {
+                      name: 'Bruno',
+                      species: 'dog',
+                      appearance: 'Brown beagle, white paws',
+                    },
+                    {
+                      name: 'Pip',
+                      species: 'other',
+                      otherSpecies: 'Rabbit',
+                      appearance: 'Grey, one floppy ear',
+                    },
+                  ]
+                : undefined,
           }),
         ),
       );

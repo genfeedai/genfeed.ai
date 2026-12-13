@@ -500,6 +500,62 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     );
   });
 
+  it('stores pets and bills each one as an extra cast member at checkout', async () => {
+    const pet = {
+      name: 'Bruno',
+      species: 'dog' as const,
+      appearance: 'brown beagle',
+    };
+    const { token } = await service.preview({
+      ...dto,
+      email: `pet${email}`,
+      names: ['Lou'],
+      answers: [...dto.answers],
+      descriptions: [...dto.descriptions],
+      pets: [
+        pet,
+        { name: 'Miso', species: 'cat', appearance: 'black, white paws' },
+      ],
+    });
+    expect(await service.view(token)).toMatchObject({
+      extraPeople: 0,
+      pets: ['Bruno', 'Miso'],
+    });
+    await prisma.eventFilm.updateMany({
+      where: { order: { is: { tokenHash: links.hashToken(token) } } },
+      data: { phase: 'preview' },
+    });
+    const create = vi.fn(async (_params: unknown) => ({
+      id: randomUUID(),
+      url: 'https://checkout.test',
+    }));
+    const checkout = new EventCheckoutService(
+      db,
+      {
+        stripe: {
+          products: { retrieve: vi.fn() },
+          customers: { search: async () => ({ data: [{ id: 'buyer' }] }) },
+          checkout: { sessions: { create } },
+        },
+      } as never,
+      { get: () => 'sk_test_local' } as never,
+      links,
+      {} as never,
+      { log: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
+    );
+    await checkout.filmCheckout(
+      token,
+      { tier: 'classic', addons: [] },
+      { granted: true },
+    );
+    expect(create.mock.calls[0][0]).toMatchObject({
+      line_items: [
+        { price_data: { unit_amount: 3990 }, quantity: 1 },
+        { price_data: { unit_amount: 490 }, quantity: 2 },
+      ],
+    });
+  });
+
   it('fulfils only the Stripe-confirmed SKU once and disables the film page after a refund', async () => {
     const { token } = await preview(`payment${email}`);
     const order = await prisma.eventOrder.findFirstOrThrow({
