@@ -31,7 +31,10 @@ describe('provider text', () => {
     it('never splits an emoji into a lone surrogate', () => {
       const result = truncateByCodePoint('ab🔥🔥', 3, '');
       expect(result).toBe('ab🔥');
-      expect(result.isWellFormed()).toBe(true);
+      // No high surrogate without a low one after it, and no stray low one.
+      expect(result).not.toMatch(
+        /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/,
+      );
     });
 
     it('appends the ellipsis only when the text is cut', () => {
