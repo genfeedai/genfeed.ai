@@ -6,11 +6,12 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { filmCopy } from './film-copy';
+import { filmDraftKey } from './film-draft';
 import { FilmOrderPage } from './film-order';
+import FilmQuestionnaire from './film-questionnaire';
 import { questions, sample } from './film-questions';
-import { FilmStart } from './film-start';
 
 const preview = vi.fn();
 const upload = vi.fn(async () => ({ uploadId: 'file' }));
@@ -47,7 +48,20 @@ function addPets(scope: ReturnType<typeof within>) {
   expect(isBlocked()).toBe(false);
 }
 
+const draftKey = filmDraftKey(false);
+const page = <FilmQuestionnaire isStandalone locale="en" />;
+
 describe('Christmas film', () => {
+  beforeEach(() => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    window.localStorage.clear();
+    window.history.replaceState(null, '', '/christmas/start?recipient=partner');
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, '', '/');
+  });
   it.each(['en', 'fr', 'de', 'es'] as const)(
     'has localized recipient examples, questions and samples in %s',
     (locale) => {
@@ -66,13 +80,10 @@ describe('Christmas film', () => {
     'walks the questionnaire and requests a private poster with %s',
     async (mode) => {
       const { t } = filmCopy('en');
-      preview
-        .mockReset()
-        .mockRejectedValue(new Error('stop before navigation'));
+      preview.mockReset().mockResolvedValue({ token: 'poster' });
       upload.mockClear();
-      render(<FilmStart locale="en" />);
-      fireEvent.click(screen.getByText(t('start')));
-      const scope = within(await screen.findByRole('dialog'));
+      render(page);
+      const scope = within(document.body);
       for (const q of questions('couple')) {
         if (q.when && q.when.equals !== mode) continue;
         expect(scope.getByText(q.label.en)).toBeTruthy();
@@ -125,6 +136,12 @@ describe('Christmas film', () => {
       fireEvent.change(scope.getByLabelText(t('email')), {
         target: { value: 'mia@example.com' },
       });
+      // The answers so far are on the device; the photo never is.
+      const saved = window.localStorage.getItem(draftKey) ?? '';
+      expect(saved).toContain('mia@example.com');
+      expect(saved).not.toContain('test.jpg');
+      const assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, assign });
       fireEvent.click(scope.getByText(t('start')));
       await waitFor(() =>
         expect(preview).toHaveBeenCalledWith(
@@ -157,8 +174,72 @@ describe('Christmas film', () => {
         ),
       );
       expect(upload).toHaveBeenCalledTimes(mode === 'describe' ? 0 : 1);
+      await waitFor(() =>
+        expect(assign).toHaveBeenCalledWith('/christmas/film/poster'),
+      );
+      expect(window.localStorage.getItem(draftKey)).toBeNull();
     },
   );
+  it('keeps the step in the address, so Back returns to the previous question', async () => {
+    const { t } = filmCopy('en');
+    const [first, second] = questions('couple');
+    render(page);
+    expect(screen.getByText(first.label.en)).toBeTruthy();
+    expect(window.location.search).toBe('?recipient=partner&step=1');
+    fireEvent.click(screen.getByText(t('next')));
+    expect(screen.getByText(second.label.en)).toBeTruthy();
+    expect(window.location.search).toBe('?recipient=partner&step=2');
+    // The phone's Back button.
+    window.history.back();
+    await screen.findByText(first.label.en);
+    expect(window.location.search).toBe('?recipient=partner&step=1');
+    window.history.forward();
+    await screen.findByText(second.label.en);
+    // The page's own Back button goes through the same history.
+    fireEvent.click(screen.getByText(t('back')));
+    await screen.findByText(first.label.en);
+    // A step past the first unanswered question is not reachable.
+    window.history.replaceState(null, '', '/christmas/start?step=9');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    const people = questions('couple').findIndex((q) => q.key === 'people');
+    await screen.findByText(questions('couple')[people].label.en);
+    expect(window.location.search).toBe(`?step=${people + 1}`);
+  });
+  it('restores the saved answers after a reload, but not the photos', async () => {
+    const { t } = filmCopy('en');
+    const all = questions('couple');
+    const people = all.findIndex((q) => q.key === 'people');
+    const first = render(page);
+    for (let i = 0; i < people; i++)
+      fireEvent.click(screen.getByText(t('next')));
+    for (const [field, value] of [
+      ['name', 'Mia'],
+      ['age', '33'],
+      ['role', 'lead'],
+    ] as const)
+      fireEvent.change(screen.getByLabelText(t(field)), { target: { value } });
+    fireEvent.click(screen.getByText(t('next')));
+    const after = all[people + 1].label.en;
+    expect(screen.getByText(after)).toBeTruthy();
+    first.unmount();
+    // A reload, on the same step.
+    render(page);
+    expect(screen.getByText(after)).toBeTruthy();
+    fireEvent.click(screen.getByText(t('back')));
+    await screen.findByText(all[people].label.en);
+    expect(screen.getByDisplayValue('Mia')).toBeTruthy();
+    expect(screen.getByDisplayValue('33')).toBeTruthy();
+    expect(screen.getByText(t('next')).closest('button')).toBeEnabled();
+  });
+  it('starts over from the gift in the link when the saved answers are unreadable', () => {
+    window.localStorage.setItem(draftKey, '{"version":1,"draft":{"cast":[]}}');
+    window.history.replaceState(null, '', '/christmas/start?recipient=kids');
+    render(page);
+    expect(window.localStorage.getItem(draftKey)).not.toContain('"cast":[]');
+    expect(
+      screen.getByRole('radio', { name: filmCopy('en').gift('kids') }),
+    ).toBeChecked();
+  });
   it('approves the edited narration and disables further changes at the limit', async () => {
     get.mockResolvedValue({
       names: ['Mia'],
