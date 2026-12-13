@@ -11,7 +11,7 @@ import { ToolRegistryService } from '@mcp/services/tool-registry.service';
 function build(brands: { id: string; label: string }[]) {
   const client = {
     createApproval: vi.fn(),
-    executeAgentTool: vi.fn((name: string) =>
+    executeAgentTool: vi.fn((name: string, _args?: unknown) =>
       Promise.resolve(
         name === 'get_brands'
           ? { data: { brands }, success: true }
