@@ -170,7 +170,7 @@ describe('VideoGenerationService', () => {
       generateTextToVideo: vi.fn().mockResolvedValue('replicate-gen'),
     };
     const falService = {
-      submitVideo: vi
+      submitQueuedMedia: vi
         .fn()
         .mockResolvedValue('fal-request:fal-ai/video:request-1'),
     };
@@ -968,7 +968,7 @@ describe('VideoGenerationService', () => {
         buildRequest(),
       );
 
-      expect(falService.submitVideo).toHaveBeenCalledWith(
+      expect(falService.submitQueuedMedia).toHaveBeenCalledWith(
         FAL_ENDPOINT,
         expect.any(Object),
         undefined,
@@ -1791,7 +1791,7 @@ describe('VideoGenerationService', () => {
         expect.objectContaining({ references: [sameTenantUrl] }),
         ORG,
       );
-      expect(JSON.stringify(falService.submitVideo.mock.calls)).toContain(
+      expect(JSON.stringify(falService.submitQueuedMedia.mock.calls)).toContain(
         sameTenantUrl,
       );
     });
@@ -1845,10 +1845,10 @@ describe('VideoGenerationService', () => {
         expect.objectContaining({ references: [] }),
         ORG,
       );
-      expect(falService.submitVideo).toHaveBeenCalled();
-      expect(JSON.stringify(falService.submitVideo.mock.calls)).not.toContain(
-        foreignId,
-      );
+      expect(falService.submitQueuedMedia).toHaveBeenCalled();
+      expect(
+        JSON.stringify(falService.submitQueuedMedia.mock.calls),
+      ).not.toContain(foreignId);
     });
 
     it('does not dispatch a soft-deleted same-tenant reference id', async () => {
@@ -1862,10 +1862,10 @@ describe('VideoGenerationService', () => {
         expect.objectContaining({ references: [] }),
         ORG,
       );
-      expect(falService.submitVideo).toHaveBeenCalled();
-      expect(JSON.stringify(falService.submitVideo.mock.calls)).not.toContain(
-        deletedId,
-      );
+      expect(falService.submitQueuedMedia).toHaveBeenCalled();
+      expect(
+        JSON.stringify(falService.submitQueuedMedia.mock.calls),
+      ).not.toContain(deletedId);
     });
   });
 });

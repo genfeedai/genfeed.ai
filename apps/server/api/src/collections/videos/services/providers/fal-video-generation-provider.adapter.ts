@@ -301,7 +301,7 @@ export class FalVideoGenerationProviderAdapter
   ): Promise<VideoGenerationProviderResult> {
     const dispatch =
       params.preparedFalDispatch ?? prepareFalVideoDispatch(params);
-    const externalId = await this.falService.submitVideo(
+    const externalId = await this.falService.submitQueuedMedia(
       dispatch.endpoint,
       dispatch.input,
       params.apiKeyOverride,

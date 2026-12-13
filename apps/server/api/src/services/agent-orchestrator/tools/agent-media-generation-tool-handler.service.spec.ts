@@ -101,6 +101,7 @@ function createHandler() {
       gateway as never,
       {} as never,
       upscaleGateway as never,
+      {} as never,
     ),
     {
       refusal: vi.fn().mockResolvedValue(null),

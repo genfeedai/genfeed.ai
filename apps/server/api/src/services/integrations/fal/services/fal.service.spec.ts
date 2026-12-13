@@ -648,7 +648,7 @@ describe('FalService durable video requests', () => {
     const { service, post, get, put } = createHarness();
     post.mockReturnValue(of({ data: { request_id: 'req-1' } }));
     await expect(
-      service.submitVideo(
+      service.submitQueuedMedia(
         'fal-ai/kling-video/v3/pro',
         { prompt: 'test' },
         'org-key',
@@ -732,5 +732,28 @@ describe('fal completed result failure proof', () => {
     await expect(
       service.readVideoRequest('fal-request:fal-ai/wan:req-1'),
     ).rejects.toThrow('connection lost');
+  });
+});
+
+describe('fal transform outputs', () => {
+  it.each([
+    ['audio', { audio: [{ url: 'https://cdn.example/out' }] }],
+    ['image', { image: null, masks: [{ url: 'https://cdn.example/out' }] }],
+    ['video', { video: { url: 'https://cdn.example/out' } }],
+  ] as const)('extracts %s media', async (kind, data) => {
+    const { service, get } = createHarness();
+    get
+      .mockReturnValueOnce(of({ data: { status: 'COMPLETED' } }))
+      .mockReturnValueOnce(of({ data }));
+    expect(
+      await service.readQueuedMedia(
+        'fal-request:fal-ai/sam-3/video:req-1',
+        'org-key',
+        kind,
+      ),
+    ).toMatchObject({
+      state: 'completed',
+      asset: { url: 'https://cdn.example/out' },
+    });
   });
 });

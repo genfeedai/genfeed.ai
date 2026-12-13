@@ -11,7 +11,7 @@ const descriptions: Record<string, string> = {
   quote:
     'Quote a visual-code request without spending credits. Show the selected model, inspection uncertainty, output formats and maximum credits before requesting approval.',
   generate:
-    'Create a versioned visual project from a prompt or directly supplied React/Remotion source. Requires a prior quote and approved maximumCredits. Untrusted code runs only in an isolated renderer; completed outputs enter the brand Library.',
+    'Create a versioned visual project from a prompt or directly supplied React/Remotion source including Three.js 3D scenes. Requires a prior quote and approved maximumCredits. Untrusted code runs only in an isolated renderer; completed outputs enter the brand Library.',
   status:
     'Read visual project revision history, diagnostics, costs, previews and completed Library outputs. Source is available through the authenticated source download.',
   revise:
@@ -26,7 +26,7 @@ const descriptions: Record<string, string> = {
 /** Shorter wording MCP `tools/list` shows for the operations that have one. */
 const mcpDescriptions: Partial<Record<string, string>> = {
   generate:
-    'Create a versioned visual project from prompt or React/Remotion source. Requires prior quote and approved maximumCredits. Untrusted code runs in an isolated renderer; completed outputs enter brand Library.',
+    'Create a versioned visual project from prompt or React/Remotion source including Three.js 3D scenes. Requires prior quote and approved maximumCredits. Untrusted code runs in an isolated renderer; completed outputs enter brand Library.',
   retry:
     'Explicitly retry failed/cancelled visual source with new requestId and approved quote. No automatic source repair; inspect prior diagnostics for uncertain provider work.',
 };

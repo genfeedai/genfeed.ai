@@ -23,6 +23,10 @@ describe('media transform operation parsing', () => {
       'merge',
       'digital_twin',
       'digital_twin_consent',
+      'segment_image',
+      'segment_video',
+      'video_sfx',
+      'transform_status',
     ]);
   });
 
@@ -190,6 +194,10 @@ describe('transform_media tool definition', () => {
         'merge',
         'digital_twin',
         'digital_twin_consent',
+        'segment_image',
+        'segment_video',
+        'video_sfx',
+        'transform_status',
       ],
     });
   });
@@ -217,7 +225,7 @@ describe('transform_media tool definition', () => {
         (schema as { description?: string }).description,
       );
       expect(description, key).toMatch(
-        /^(edit|reframe|upscale|upscale_quote|merge|digital_twin|digital_twin_consent)[,.:]/,
+        /^(edit|reframe|upscale|upscale_quote|merge|digital_twin|digital_twin_consent|segment_image|segment_video|video_sfx|transform_status)[,.:]/,
       );
     }
   });

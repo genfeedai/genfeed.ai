@@ -1194,6 +1194,7 @@ describe('AgentToolExecutorService', () => {
         generationGateway as never,
         {} as never,
         {} as never,
+        {} as never,
       ),
       {
         refusal: vi.fn().mockResolvedValue(null),

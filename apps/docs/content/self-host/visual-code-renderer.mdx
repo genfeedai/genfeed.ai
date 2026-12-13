@@ -32,7 +32,7 @@ Run the API and workflow workers with the same configuration. Apply the additive
 
 ## Isolation and capacity
 
-Each job starts a fresh runsc container with no network, host mounts or application secrets, a read-only root filesystem, UID/GID 65532, dropped capabilities, no-new-privileges, two CPUs, 2 GiB memory, 256 PIDs, bounded temporary storage and a 120-second deadline. React, Remotion 4.0.530, Chromium, fonts and FFmpeg are installed at image build time. Jobs cannot install packages.
+Each job starts a fresh runsc container with no network, host mounts or application secrets, a read-only root filesystem, UID/GID 65532, dropped capabilities, no-new-privileges, two CPUs, 2 GiB memory, 256 PIDs, bounded temporary storage and a 120-second deadline. React, Remotion 4.0.530, Three.js 0.187.0 with SVGRenderer, Chromium, fonts and FFmpeg are installed at image build time. Jobs cannot install packages.
 
 The coordinator permits at most two active jobs and has no private unbounded queue. Busy admission returns 503 before a job starts. The application waits at most 120 seconds for admission with the same identity. Trusted readiness, cleanup and media probes have 10-second command deadlines. Encoded media dimensions, frame rate, duration and codecs are validated before results are accepted.
 

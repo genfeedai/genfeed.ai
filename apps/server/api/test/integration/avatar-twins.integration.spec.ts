@@ -664,6 +664,7 @@ describe('Avatar twin enrollment (real Postgres)', () => {
         {} as never,
         twinTools,
         {} as never,
+        {} as never,
       );
       settings = new AgentGenerationSettingsToolHandler(
         {} as never,

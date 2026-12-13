@@ -61,6 +61,7 @@ function createService() {
     gateway as never,
     {} as never,
     upscaleGateway as never,
+    {} as never,
   );
   return { assetGeneration, gateway, service, upscaleGateway };
 }

@@ -172,6 +172,7 @@ import { AgentSpawnModule } from '@api/services/agent-spawn/agent-spawn.module';
 import { AgentThreadingCoreModule } from '@api/services/agent-threading/agent-threading-core.module';
 import { AutonomousPublishingModule } from '@api/services/autonomous-publishing/autonomous-publishing.module';
 import { BrandCopyCheckModule } from '@api/services/brand-copy-check/brand-copy-check.module';
+import { ByokModule } from '@api/services/byok/byok.module';
 import { CacheService } from '@api/services/cache/cache.service';
 import { CollaborationAlertsModule } from '@api/services/collaboration-alerts/collaboration-alerts.module';
 import { ContentQualityModule } from '@api/services/content-quality/content-quality.module';
@@ -179,6 +180,7 @@ import { FilesClientModule } from '@api/services/files-microservice/client/files
 import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { MediaPromptEnhancementModule } from '@api/services/harness/media-prompt-enhancement.module';
 import { InstagramInspirationModule } from '@api/services/instagram-inspiration/instagram-inspiration.module';
+import { FalModule } from '@api/services/integrations/fal/fal.module';
 import { GoogleSearchConsoleModule } from '@api/services/integrations/google-search-console/google-search-console.module';
 import { LlmDispatcherModule } from '@api/services/integrations/llm/llm-dispatcher.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
@@ -198,6 +200,7 @@ import { ConfigModule } from '@libs/config/config.module';
 import { LoggerModule } from '@libs/logger/logger.module';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Module } from '@nestjs/common';
+import { AgentFalTransformService } from './tools/agent-fal-transform.service';
 
 @Module({
   controllers: [
@@ -267,6 +270,8 @@ import { Module } from '@nestjs/common';
     FoldersModule,
     ImagesCoreModule,
     IngredientsModule,
+    ByokModule,
+    FalModule,
     UploadsModule,
     InstagramInspirationModule,
     LoggerModule,
@@ -326,6 +331,7 @@ import { Module } from '@nestjs/common';
     AgentMediaTextGenerationService,
     ScriptGenerationService,
     AgentMediaTransformService,
+    AgentFalTransformService,
     AgentBrandContextAskService,
     AgentOnboardingBrandSetupToolHandler,
     AgentOnboardingToolHandler,

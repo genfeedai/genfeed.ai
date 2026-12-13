@@ -115,17 +115,70 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
         operation: {
           type: 'string',
           enum: [...MEDIA_TRANSFORM_OPERATIONS],
-          description: 'Which transform to run.',
+          description:
+            'SAM 3 segment_image (imageId) or segment_video (videoId) tracks a prompt, pointPrompts or boxPrompts. Mirelo video_sfx generates frame-synchronized sound effects from videoId. These send Library media to fal and bill the organization’s fal key directly. Poll check_job action job with jobId. transform_status only reads a job.',
         },
         brandId: {
           type: 'string',
           description:
             'All operations. Brand scope; must match the thread brand.',
         },
+        pointPrompts: {
+          type: 'array',
+          maxItems: 32,
+          description:
+            'segment_image, segment_video. SAM 3 source pixels, including video. Label 1 selects, 0 excludes. Same objectId refines one object.',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['x', 'y'],
+            properties: {
+              x: { type: 'integer', minimum: 0 },
+              y: { type: 'integer', minimum: 0 },
+              label: { type: 'integer', minimum: 0, maximum: 1 },
+              objectId: { type: 'integer', minimum: 0 },
+            },
+          },
+        },
+        boxPrompts: {
+          type: 'array',
+          maxItems: 32,
+          description:
+            'segment_image, segment_video. SAM 3 source pixel boxes from top left to bottom right.',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['xMin', 'yMin', 'xMax', 'yMax'],
+            properties: {
+              xMin: { type: 'integer', minimum: 0 },
+              yMin: { type: 'integer', minimum: 0 },
+              xMax: { type: 'integer', minimum: 1 },
+              yMax: { type: 'integer', minimum: 1 },
+              objectId: { type: 'integer', minimum: 0 },
+            },
+          },
+        },
+        applyMask: {
+          type: 'boolean',
+          description:
+            'segment_image, segment_video. SAM 3 true (default) for cutout, false for mask.',
+        },
+        soundDuration: {
+          type: 'number',
+          minimum: 1,
+          maximum: 600,
+          description:
+            'video_sfx. Seconds, default 10, capped at video length.',
+        },
+        jobId: {
+          type: 'string',
+          description:
+            'transform_status.  Use check_job with the returned jobId.',
+        },
         imageId: {
           type: 'string',
           description:
-            'edit, reframe. ID of the existing Library image to transform.',
+            'segment_image, edit, reframe. ID of the existing Library image to transform.',
         },
         imageUrl: {
           type: 'string',
@@ -149,7 +202,8 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
           type: 'string',
           minLength: 1,
           maxLength: 20000,
-          description: 'edit. Exact editing instruction. Required for edit.',
+          description:
+            'edit, segment_image, segment_video, video_sfx. Required instruction for edit. Optional SAM 3 subject or video_sfx direction.',
         },
         model: {
           type: 'string',
@@ -274,7 +328,7 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
         videoId: {
           type: 'string',
           description:
-            "digital_twin. Library video id of the caller's own recording of themselves (from get_assets type video). Required for digital_twin. upscale (instead of imageUrl) and upscale_quote: Library video id of a finished video to upscale (from get_assets type video). Required for upscale_quote.",
+            "segment_video, video_sfx require a Library video id. digital_twin. Library video id of the caller's own recording of themselves (from get_assets type video). Required for digital_twin. upscale (instead of imageUrl) and upscale_quote: Library video id of a finished video to upscale (from get_assets type video). Required for upscale_quote.",
         },
         name: {
           type: 'string',
