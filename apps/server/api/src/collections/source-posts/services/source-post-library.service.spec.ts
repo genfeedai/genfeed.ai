@@ -320,23 +320,30 @@ describe('SourcePostLibraryService', () => {
       mediaSet(2, false),
     ],
     ['fewer files than items', ['https://cdn.example.com/1.jpg'], mediaSet(3)],
-    [
-      'no stored completeness (synced before this fix)',
-      ['https://cdn.example.com/1.jpg'],
-      {},
-    ],
   ])(
-    'refuses a carousel with %s instead of saving part of it',
+    'refuses a carousel with %s and points to uploading, since syncing again returns the same set',
     async (_case, urls, raw) => {
       sourcePosts = [ownCarousel(urls, raw)];
 
-      await expect(service.saveAsPost('sp-1', context)).rejects.toThrow(
-        /Sync the account again/,
-      );
+      const saving = service.saveAsPost('sp-1', context);
+      await expect(saving).rejects.toThrow(/Upload the post's media/);
+      await expect(saving).rejects.not.toThrow(/sync/i);
       expect(fetchedUrls).toEqual([]);
       expect(posts).toEqual([]);
     },
   );
+
+  it('refuses a post of unknown completeness and points to the Instagram connection, which reads every item', async () => {
+    // A public-profile read (or a sync from before completeness was stored)
+    // carries no media set.
+    sourcePosts = [ownCarousel(['https://cdn.example.com/1.jpg'], {})];
+
+    const saving = service.saveAsPost('sp-1', context);
+    await expect(saving).rejects.toThrow(/Instagram connection/);
+    await expect(saving).rejects.not.toThrow(/synced before/);
+    expect(fetchedUrls).toEqual([]);
+    expect(posts).toEqual([]);
+  });
 
   it('completes a post saved earlier from a partial sync', async () => {
     sourcePosts = [ownCarousel(['https://cdn.example.com/1.jpg'])];

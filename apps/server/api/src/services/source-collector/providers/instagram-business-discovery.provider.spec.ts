@@ -115,6 +115,81 @@ describe('InstagramBusinessDiscoveryProvider', () => {
     );
   });
 
+  function singleNodeResponse(node: Record<string, unknown>) {
+    return of({
+      data: {
+        business_discovery: {
+          id: 'competitor-ig-user',
+          media: {
+            data: [
+              {
+                id: 'm1',
+                permalink: 'https://www.instagram.com/p/m1/',
+                timestamp: '2026-09-01T10:00:00+0000',
+                ...node,
+              },
+            ],
+          },
+          username: 'competitor',
+        },
+      },
+    });
+  }
+
+  async function collectOne(node: Record<string, unknown>) {
+    httpService.get.mockReturnValueOnce(singleNodeResponse(node));
+    const result = await provider.collectTimeline(
+      SocialSourcePlatform.INSTAGRAM,
+      'competitor',
+      { brandId: 'brand-1', organizationId: 'org-1' },
+    );
+    return result.posts[0];
+  }
+
+  it('marks a reel with its video file as a complete single item', async () => {
+    const post = await collectOne({
+      media_product_type: 'REELS',
+      media_type: 'VIDEO',
+      media_url: 'https://cdn/m1.mp4',
+    });
+
+    expect(post.mediaUrls).toEqual(['https://cdn/m1.mp4']);
+    expect(post.mediaSet).toEqual({ isComplete: true, itemCount: 1 });
+  });
+
+  it('marks a photo whose file Graph withholds as incomplete', async () => {
+    const post = await collectOne({ media_type: 'IMAGE' });
+
+    expect(post.mediaUrls).toEqual([]);
+    expect(post.mediaSet).toEqual({ isComplete: false, itemCount: 1 });
+  });
+
+  it('leaves a carousel without a media set, because its items are not listed', async () => {
+    const post = await collectOne({
+      media_type: 'CAROUSEL_ALBUM',
+      media_url: 'https://cdn/cover.jpg',
+    });
+
+    expect(post.mediaUrls).toEqual(['https://cdn/cover.jpg']);
+    expect(post.mediaSet).toBeUndefined();
+  });
+
+  it.each([
+    ['a missing', {}],
+    ['an unrecognised', { media_type: 'STORY_SET' }],
+  ])(
+    'leaves a node with %s media type without a media set, because it could hold several items',
+    async (_label, mediaType) => {
+      const post = await collectOne({
+        ...mediaType,
+        media_url: 'https://cdn/m1.jpg',
+      });
+
+      expect(post.mediaUrls).toEqual(['https://cdn/m1.jpg']);
+      expect(post.mediaSet).toBeUndefined();
+    },
+  );
+
   it('requests view_count for every media node', async () => {
     httpService.get.mockReturnValueOnce(discoveryResponse(['m1']));
 

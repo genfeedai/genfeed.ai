@@ -189,6 +189,12 @@ export class SourcePostLibraryService {
    * The post's media, refused unless the sync read all of it: saving the
    * cover of a ten-item carousel as if it were the post would lose the rest
    * silently. A post with no media at all (a text post) saves as text.
+   *
+   * The refusals name a way forward that works. Unknown completeness (a post
+   * read from the public profile, or synced before completeness was stored)
+   * clears with a sync through the account's Instagram connection. Items
+   * Instagram withholds stay withheld on every sync, so that refusal points
+   * to uploading the media instead of syncing again.
    */
   private readCompleteMedia(
     sourcePost: { mediaUrls: string[]; raw: Prisma.JsonValue },
@@ -198,14 +204,14 @@ export class SourcePostLibraryService {
     const mediaSet = readMediaSet(sourcePost.raw);
     if (!mediaSet && MEDIA_SET_REQUIRED_PLATFORMS.has(platform))
       throw new BadRequestException(
-        `This post was synced before Genfeed read every item of a post, so its media may be incomplete. ${RETRY_HINT}`,
+        "Genfeed can't confirm it has every item of this post. Only a sync through the account's Instagram connection lists every item: check that the connection is active, sync the account, then save again.",
       );
     if (
       mediaSet &&
       (!mediaSet.isComplete || urls.length !== mediaSet.itemCount)
     )
       throw new BadRequestException(
-        `${platform === 'instagram' ? 'Instagram' : 'The platform'} didn't share every item of this post, so saving it now would leave some out. ${RETRY_HINT}`,
+        `${platform === 'instagram' ? 'Instagram' : 'The platform'} didn't share every item of this post, so saving it would leave some out. Upload the post's media to the Library and create the post from it instead.`,
       );
     if (urls.length > MAX_MEDIA_PER_POST)
       throw new BadRequestException(
