@@ -214,6 +214,23 @@ describe('AgentPlanCard docked collapse', () => {
     expect(screen.getByLabelText('revisePlaceholder')).toBeInTheDocument();
   });
 
+  it('keeps the plan open while a change note is being written', () => {
+    render(
+      <AgentPlanCard decision={buildDecision()} placement="dock" plan={plan} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'requestChanges' }));
+
+    const toggle = screen.getByTestId('agent-plan-toggle');
+    expect(toggle).toBeDisabled();
+    fireEvent.click(toggle);
+    expect(screen.getByTestId('agent-plan-card')).toHaveAttribute(
+      'data-collapsed',
+      'false',
+    );
+    expect(screen.getByLabelText('revisePlaceholder')).toBeInTheDocument();
+  });
+
   it('offers no collapse toggle in the transcript', () => {
     render(<AgentPlanCard decision={buildDecision()} plan={plan} />);
 

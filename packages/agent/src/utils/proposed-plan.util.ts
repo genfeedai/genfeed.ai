@@ -19,6 +19,16 @@ export function getProposedPlanSteps(
   });
 }
 
+/** Whether the plan waits on a review; a plan with no status still does. */
+export function isProposedPlanAwaitingApproval(
+  plan: AgentProposedPlan | null | undefined,
+): boolean {
+  return (
+    Boolean(plan) &&
+    (plan?.status ?? 'awaiting_approval') === 'awaiting_approval'
+  );
+}
+
 /** Whether the plan carries anything a reviewer can read. */
 export function hasProposedPlanBody(plan: AgentProposedPlan): boolean {
   return (

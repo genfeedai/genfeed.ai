@@ -1,5 +1,8 @@
 import type { AgentProposedPlan } from '@genfeedai/agent/models/agent-chat.model';
-import { getProposedPlanSummary } from '@genfeedai/agent/utils/proposed-plan.util';
+import {
+  getProposedPlanSummary,
+  isProposedPlanAwaitingApproval,
+} from '@genfeedai/agent/utils/proposed-plan.util';
 import { describe, expect, it } from 'vitest';
 
 function makePlan(overrides: Partial<AgentProposedPlan>): AgentProposedPlan {
@@ -49,5 +52,18 @@ describe('getProposedPlanSummary', () => {
 
   it('is empty for an empty plan', () => {
     expect(getProposedPlanSummary(makePlan({ content: ' \n ' }))).toBe('');
+  });
+});
+
+describe('isProposedPlanAwaitingApproval', () => {
+  it('waits on a review unless the plan is settled', () => {
+    expect(isProposedPlanAwaitingApproval(makePlan({}))).toBe(true);
+    expect(
+      isProposedPlanAwaitingApproval(makePlan({ status: undefined })),
+    ).toBe(true);
+    expect(
+      isProposedPlanAwaitingApproval(makePlan({ status: 'approved' })),
+    ).toBe(false);
+    expect(isProposedPlanAwaitingApproval(null)).toBe(false);
   });
 });

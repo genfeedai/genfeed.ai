@@ -5,6 +5,7 @@ import {
   getProposedPlanSteps,
   getProposedPlanSummary,
   hasProposedPlanBody,
+  isProposedPlanAwaitingApproval,
 } from '@genfeedai/agent/utils/proposed-plan.util';
 import { ButtonSize, ButtonVariant, CardVariant } from '@genfeedai/contracts';
 import type { AgentUiActionOutcome } from '@genfeedai/contracts/interfaces';
@@ -50,10 +51,7 @@ export function isPlanAwaitingDecision(
   plan: AgentProposedPlan | null | undefined,
   decision: AgentPlanDecision | undefined,
 ): boolean {
-  return (
-    Boolean(plan && decision) &&
-    (plan?.status ?? 'awaiting_approval') === 'awaiting_approval'
-  );
+  return Boolean(decision) && isProposedPlanAwaitingApproval(plan);
 }
 
 /** What the agent is told when an empty plan is sent back for a new draft. */
@@ -319,6 +317,8 @@ export function AgentPlanCard({
                   )}
                 />
               }
+              // The note field needs the open card; folding waits for it.
+              isDisabled={isRevising}
               onClick={() => setIsCollapsed((current) => !current)}
               size={ButtonSize.MICRO}
               data-testid="agent-plan-toggle"
