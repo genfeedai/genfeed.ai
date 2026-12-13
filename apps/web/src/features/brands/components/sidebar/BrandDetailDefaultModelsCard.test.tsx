@@ -75,14 +75,17 @@ describe('BrandDetailDefaultModelsCard', () => {
     expect(container.firstChild).toBeInTheDocument();
   });
 
-  it('lists the models as a titled section without a card surface', () => {
+  it('lists the models as rows of a titled section, not inside a card', () => {
     const { container } = render(
       <BrandDetailDefaultModelsCard brand={brand} />,
     );
     expect(
       screen.getByRole('region', { name: 'Default Models' }),
     ).toBeInTheDocument();
-    expect(container.querySelector('.rounded-card')).not.toBeInTheDocument();
+    // The only surface is the section's own row group.
+    const surfaces = container.querySelectorAll('.rounded-card');
+    expect(surfaces).toHaveLength(1);
+    expect(surfaces[0]).toHaveAttribute('data-settings-surface');
   });
 
   it('renders organization fallbacks when brand overrides are empty', () => {
