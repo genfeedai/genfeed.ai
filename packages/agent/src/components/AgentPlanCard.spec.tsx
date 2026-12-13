@@ -170,6 +170,57 @@ describe('AgentPlanCard placement', () => {
   });
 });
 
+describe('AgentPlanCard docked collapse', () => {
+  it('hides the plan body behind the chevron and keeps the decision in the header', () => {
+    const decision = buildDecision();
+    render(<AgentPlanCard decision={decision} placement="dock" plan={plan} />);
+
+    const card = screen.getByTestId('agent-plan-card');
+    const toggle = screen.getByTestId('agent-plan-toggle');
+    expect(card).toHaveAttribute('data-collapsed', 'false');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAccessibleName('hidePlan');
+    expect(screen.getByTestId('agent-plan-summary')).toBeEmptyDOMElement();
+
+    fireEvent.click(toggle);
+
+    expect(card).toHaveAttribute('data-collapsed', 'true');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAccessibleName('showPlan');
+    expect(screen.queryByText('1. Draft the tweets')).toBeNull();
+    expect(screen.getByTestId('agent-plan-summary')).toHaveTextContent(
+      'Draft the tweets',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'approve' }));
+    expect(decision.onApprove).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(toggle);
+    expect(card).toHaveAttribute('data-collapsed', 'false');
+    expect(screen.getByText('1. Draft the tweets')).toBeInTheDocument();
+  });
+
+  it('opens the plan when changes are requested from the collapsed header', () => {
+    render(
+      <AgentPlanCard decision={buildDecision()} placement="dock" plan={plan} />,
+    );
+
+    fireEvent.click(screen.getByTestId('agent-plan-toggle'));
+    fireEvent.click(screen.getByRole('button', { name: 'requestChanges' }));
+
+    expect(screen.getByTestId('agent-plan-card')).toHaveAttribute(
+      'data-collapsed',
+      'false',
+    );
+    expect(screen.getByLabelText('revisePlaceholder')).toBeInTheDocument();
+  });
+
+  it('offers no collapse toggle in the transcript', () => {
+    render(<AgentPlanCard decision={buildDecision()} plan={plan} />);
+
+    expect(screen.queryByTestId('agent-plan-toggle')).toBeNull();
+  });
+});
+
 describe('isPlanAwaitingDecision', () => {
   it('is true only for a plan awaiting review with a decision to make', () => {
     const decision = buildDecision();

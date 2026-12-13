@@ -592,6 +592,8 @@
     "sendChanges": "Envoyer les modifications",
     "cancel": "Annuler",
     "revisePlaceholder": "Décrivez ce qu’il faut changer dans le plan",
+    "showPlan": "Afficher le plan",
+    "hidePlan": "Masquer le plan",
     "createFollowUpTasks": "Créer des tâches de suivi",
     "creatingFollowUpTasks": "Création des tâches…"
   },

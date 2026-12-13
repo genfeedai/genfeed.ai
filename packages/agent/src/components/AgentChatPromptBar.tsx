@@ -195,6 +195,11 @@ export function AgentChatPromptBar({
     showSuggestedActionsWhenNotEmpty &&
     Boolean(promptBarSuggestions) &&
     !hasComposerStatusPanel;
+  // A plan awaiting review tucks under the prompt and scrolls its own body, so
+  // the dock's capped scroller would clip the seam and nest a second scroll.
+  const isPlanDocked =
+    latestProposedPlan?.status === 'awaiting_approval' &&
+    Boolean(reviewDock.dockElement);
   const topContent = (
     <>
       {composerBanner ? <div className="pb-3">{composerBanner}</div> : null}
@@ -237,7 +242,7 @@ export function AgentChatPromptBar({
       // Elevation belongs to the input. A stack-wide fade darkens the
       // transcript above warnings and errors instead of lifting the prompt.
       topContent={
-        isDockComposer && !pendingInputRequest ? (
+        isDockComposer && !pendingInputRequest && !isPlanDocked ? (
           <div className="max-h-[min(30dvh,12rem)] overflow-y-auto overscroll-contain">
             {topContent}
           </div>

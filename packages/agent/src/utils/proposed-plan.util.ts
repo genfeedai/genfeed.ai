@@ -1,5 +1,8 @@
 import type { AgentProposedPlan } from '@genfeedai/agent/models/agent-chat.model';
 
+/** Heading, quote, bullet and ordered-list markers that open a line. */
+const LEADING_MARKDOWN_MARKERS = /^(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+[.)]\s+)+/;
+
 export interface ProposedPlanStep {
   /** Stable within the plan: its position among all steps, blanks included. */
   id: string;
@@ -23,4 +26,30 @@ export function hasProposedPlanBody(plan: AgentProposedPlan): boolean {
     Boolean(plan.explanation?.trim()) ||
     getProposedPlanSteps(plan).length > 0
   );
+}
+
+/**
+ * One line that stands for the plan while its body is hidden: the
+ * explanation, else the first step, else the first line of its text.
+ */
+export function getProposedPlanSummary(plan: AgentProposedPlan): string {
+  const explanation = plan.explanation?.trim();
+  if (explanation) {
+    return explanation;
+  }
+  const [firstStep] = getProposedPlanSteps(plan);
+  if (firstStep) {
+    return firstStep.label;
+  }
+  const firstLine = (plan.content ?? '')
+    .split('\n')
+    .map((line) =>
+      line
+        .trim()
+        .replace(LEADING_MARKDOWN_MARKERS, '')
+        .replaceAll('**', '')
+        .trim(),
+    )
+    .find(Boolean);
+  return firstLine ?? '';
 }
