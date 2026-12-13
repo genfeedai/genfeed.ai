@@ -20,7 +20,6 @@ import { ReactFlowProvider } from '@xyflow/react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { WorkflowSeed } from '@/features/automation/props/workflow-new-page.props';
 import '@xyflow/react/dist/style.css';
 import '@genfeedai/workflows/ui/styles';
 import '@/features/workflows/styles/workflow-scope.css';
@@ -39,6 +38,7 @@ import { cloudNodeTypes } from '@/features/workflows/nodes/merged-node-types';
 import type { WorkflowNewTopbarProps } from '@/features/workflows/props/workflow-page-topbar.props';
 import { createWorkflowApiService } from '@/features/workflows/services/workflow-api';
 import { useCloudWorkflowStore } from '@/features/workflows/stores/cloud-workflow-store';
+import { buildMessagesAutomationSeed } from '@/features/workflows/utils/messages-automation-seed';
 import { requestMissingWorkflowInputs } from '@/features/workflows/utils/request-missing-inputs';
 import {
   formatWorkflowEstimateLabel,
@@ -97,52 +97,6 @@ function WorkflowNewTopbar({
       title={title}
     />
   );
-}
-
-function buildMessagesAutomationSeed(
-  searchParams: URLSearchParams,
-): WorkflowSeed | null {
-  if (searchParams.get('source') !== 'messages') {
-    return null;
-  }
-
-  const conversationId = searchParams.get('conversationId');
-  if (!conversationId) {
-    return null;
-  }
-
-  const credentialId = searchParams.get('credentialId') ?? '';
-  const platform = searchParams.get('platform') ?? 'youtube';
-  const sourceContentId = searchParams.get('sourceContentId') ?? '';
-
-  const nodes: WorkflowSeed['nodes'] = [
-    {
-      data: {
-        config: {
-          conversationId,
-          credentialId,
-          platform,
-          sourceContentId,
-        },
-        conversationId,
-        credentialId,
-        label: 'Comment Trigger',
-        platform,
-        sourceContentId,
-        status: 'idle',
-        type: 'commentTrigger',
-      },
-      id: 'messages-comment-trigger',
-      position: { x: 120, y: 160 },
-      type: 'commentTrigger',
-    },
-  ];
-
-  return {
-    edges: [],
-    nodes,
-    workflowName: 'Social Comment Automation',
-  };
 }
 
 /**

@@ -124,7 +124,7 @@ export interface SocialWorkflowReplyInput {
   hasMemberConsent: boolean;
 }
 
-export type SocialWorkflowReplyStatus = 'drafted' | 'sent' | 'skipped';
+type SocialWorkflowReplyStatus = 'drafted' | 'sent' | 'skipped';
 
 export type SocialWorkflowReplyReason =
   | 'already_replied'

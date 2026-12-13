@@ -9,6 +9,11 @@
     "minScorePlaceholder": "Hold below this score",
     "model": "Model",
     "noStrategy": "No strategy",
+    "notices": {
+      "namePlaceholder": "Write {placeholder} to greet the commenter by name.",
+      "youtubeLinkHeld": "YouTube can hold a reply with a link for review in YouTube Studio, so it may not show until you approve it there.",
+      "instagramLinkNotClickable": "Instagram never makes links in comments clickable. Put the link in a Send DM step: Instagram delivers it as a private reply."
+    },
     "promptFromRecent": "Use a recent prompt",
     "selectAccount": "Select an account",
     "selectAccounts": "Select connected accounts",

@@ -19,7 +19,6 @@ import type {
   SocialConversationPatch,
   SocialInboxScope,
   SocialWorkflowReplyInput,
-  SocialWorkflowReplyReason,
   SocialWorkflowReplyResult,
 } from '@api/collections/social-inbox/services/social-inbox.types';
 import {
@@ -31,6 +30,11 @@ import {
   toOutboundScope,
   toSocialActionInput,
 } from '@api/collections/social-inbox/services/social-inbox-action-state.util';
+import {
+  fillCommenterName,
+  hasCommenterNamePlaceholder,
+  readCommenterName,
+} from '@api/collections/social-inbox/services/social-inbox-commenter-name.util';
 import { SocialInboxDmSenderService } from '@api/collections/social-inbox/services/social-inbox-dm-sender.service';
 import {
   buildSocialInboxOutboundWorkflowDefinition,
@@ -39,6 +43,11 @@ import {
 import { SocialInboxQueryService } from '@api/collections/social-inbox/services/social-inbox-query.service';
 import { SocialInboxReadStateService } from '@api/collections/social-inbox/services/social-inbox-read-state.service';
 import { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
+import { SocialInboxReplySenderService } from '@api/collections/social-inbox/services/social-inbox-reply-sender.service';
+import {
+  buildAnsweredCommenterWhere,
+  readWorkflowDraftReason,
+} from '@api/collections/social-inbox/services/social-inbox-workflow-reply.util';
 import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
@@ -46,13 +55,6 @@ import {
 import { scopedWhere } from '@api/index';
 import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
 import { CacheService } from '@api/services/cache/cache.service';
-import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
-import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
-import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
-import { ThreadsReplyService } from '@api/services/integrations/threads/services/threads-reply.service';
-import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
-import { mapTwitterApiError } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
-import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util';
 import { Platform, WorkflowExecutionTrigger } from '@genfeedai/contracts';
@@ -70,9 +72,6 @@ import {
 /** Long enough to cover one provider call; released as soon as the reply settles. */
 const WORKFLOW_REPLY_CLAIM_TTL_SECONDS = 120;
 
-/** Automated reply rows that already answer a commenter (failed ones do not). */
-const ANSWERING_REPLY_STATUSES = ['approved', 'draft', 'pending', 'sent'];
-
 export type { SocialInboxOutboundWorkflowState } from '@api/collections/social-inbox/services/social-inbox-action-state.util';
 
 @Traced()
@@ -80,17 +79,12 @@ export type { SocialInboxOutboundWorkflowState } from '@api/collections/social-i
 export class SocialInboxActionService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly youtubeService: YoutubeService,
-    private readonly instagramService: InstagramService,
-    private readonly facebookService: FacebookService,
-    private readonly threadsReplyService: ThreadsReplyService,
-    private readonly twitterService: TwitterService,
-    private readonly linkedInService: LinkedInService,
     private readonly queryService: SocialInboxQueryService,
     private readonly readStateService: SocialInboxReadStateService,
     private readonly realtimeService: SocialInboxRealtimeService,
     private readonly systemWorkflowRunner: SystemWorkflowRunnerService,
     private readonly dmSender: SocialInboxDmSenderService,
+    private readonly replySender: SocialInboxReplySenderService,
     private readonly cacheService: CacheService,
   ) {}
 
@@ -302,7 +296,17 @@ export class SocialInboxActionService implements OnModuleInit {
     conversationId: string,
     input: SocialActionInput,
   ): Promise<SocialMessageDocument> {
-    return this.runOutboundWorkflow('dm', scope, conversationId, input);
+    if (!hasCommenterNamePlaceholder(input.text)) {
+      return this.runOutboundWorkflow('dm', scope, conversationId, input);
+    }
+    const conversation = await this.queryService.getConversation(
+      scope,
+      conversationId,
+    );
+    return this.runOutboundWorkflow('dm', scope, conversationId, {
+      ...input,
+      text: fillCommenterName(input.text, readCommenterName(conversation)),
+    });
   }
 
   /**
@@ -347,13 +351,13 @@ export class SocialInboxActionService implements OnModuleInit {
 
       const actionInput: SocialActionInput = {
         messageType: 'reply',
-        text: input.text,
+        text: fillCommenterName(input.text, readCommenterName(conversation)),
         ...(input.idempotencyKey
           ? { idempotencyKey: input.idempotencyKey }
           : {}),
         ...(input.workflowRunId ? { workflowRunId: input.workflowRunId } : {}),
       };
-      const draftReason = this.readWorkflowDraftReason(conversation, input);
+      const draftReason = readWorkflowDraftReason(conversation, input);
       if (draftReason) {
         const draft = await this.createDraft(
           scope,
@@ -413,56 +417,21 @@ export class SocialInboxActionService implements OnModuleInit {
     return updated;
   }
 
-  private readWorkflowDraftReason(
-    conversation: SocialConversationDocument,
-    input: SocialWorkflowReplyInput,
-  ): SocialWorkflowReplyReason | undefined {
-    if (!input.isAutoSendEnabled) return 'auto_send_off';
-    if (conversation.platform === Platform.YOUTUBE && !input.hasMemberConsent)
-      return 'youtube_needs_member_version';
-    return undefined;
-  }
-
   /**
-   * Whether a workflow already answered this commenter on this post, in any
-   * of their conversations there. A retry of the same step (same idempotency
-   * key) does not count, so it can finish what it started.
+   * Whether a workflow already answered this commenter on this post. A retry
+   * of the same step (same idempotency key) does not count, so it can finish
+   * what it started.
    */
   private async hasAnsweredCommenter(
     conversation: SocialConversationDocument,
     idempotencyKey: string | undefined,
   ): Promise<boolean> {
-    // Without both a commenter and a post to scope by, only this thread counts.
-    const conversationIds =
-      conversation.participantExternalId && conversation.sourceContentId
-        ? (
-            await this.prisma.socialConversation.findMany({
-              select: { id: true },
-              where: scopedWhere(conversation.organizationId, {
-                credentialId: conversation.credentialId,
-                participantExternalId: conversation.participantExternalId,
-                platform: conversation.platform,
-                sourceContentId: conversation.sourceContentId,
-              }),
-            })
-          ).map((item) => item.id)
-        : [conversation.id];
-    if (!conversationIds.includes(conversation.id)) {
-      conversationIds.push(conversation.id);
-    }
-
     // A step's own row is the only one that can share its key, so two rows
     // settle it.
     const replies = await this.prisma.socialMessage.findMany({
       select: { idempotencyKey: true },
       take: 2,
-      where: scopedWhere(conversation.organizationId, {
-        conversationId: { in: conversationIds },
-        direction: 'outbound',
-        messageType: 'reply',
-        status: { in: ANSWERING_REPLY_STATUSES },
-        workflowRunId: { not: null },
-      }),
+      where: buildAnsweredCommenterWhere(conversation),
     });
     return replies.some(
       (reply) => !idempotencyKey || reply.idempotencyKey !== idempotencyKey,
@@ -670,179 +639,12 @@ export class SocialInboxActionService implements OnModuleInit {
   private async executeProviderReplyAction(
     input: SocialInboxOutboundWorkflowState,
   ): Promise<OutboundPublishResult> {
-    const organizationId = input.organizationId;
     const conversation = await this.queryService.getConversation(
-      { organizationId },
+      { organizationId: input.organizationId },
       input.conversationId,
     );
-    const text = input.body;
 
-    if (!conversation.brandId) {
-      throw new BadRequestException('A brand is required to publish replies');
-    }
-
-    if (conversation.platform === Platform.YOUTUBE) {
-      const parentCommentId = conversation.externalParentId;
-      if (!parentCommentId) {
-        throw new BadRequestException(
-          'YouTube reply requires a parent comment id',
-        );
-      }
-
-      const result = await this.youtubeService.postCommentReply(
-        conversation.organizationId,
-        conversation.brandId,
-        parentCommentId,
-        text,
-        conversation.credentialId ?? undefined,
-      );
-
-      return {
-        messageId: result.commentId,
-        ...(conversation.sourceContentUrl
-          ? { url: conversation.sourceContentUrl }
-          : {}),
-      };
-    }
-
-    if (
-      conversation.platform === Platform.FACEBOOK ||
-      conversation.platform === Platform.INSTAGRAM
-    ) {
-      const isFacebook = conversation.platform === Platform.FACEBOOK;
-      const parentCommentId =
-        conversation.externalParentId ?? conversation.externalConversationId;
-      if (!parentCommentId) {
-        throw new BadRequestException(
-          `${isFacebook ? 'Facebook' : 'Instagram'} reply requires a comment id`,
-        );
-      }
-
-      // Both answer a comment with a comment on it, posted as the connected
-      // Page or professional account.
-      const reply = isFacebook
-        ? this.facebookService.postComment.bind(this.facebookService)
-        : this.instagramService.replyToComment.bind(this.instagramService);
-      const result = await reply(
-        conversation.organizationId,
-        conversation.brandId,
-        parentCommentId,
-        text,
-        conversation.credentialId ?? undefined,
-      );
-
-      return {
-        messageId: result.commentId,
-        ...(conversation.sourceContentUrl
-          ? { url: conversation.sourceContentUrl }
-          : {}),
-      };
-    }
-
-    if (conversation.platform === Platform.THREADS) {
-      const replyToId =
-        conversation.externalParentId ?? conversation.externalConversationId;
-      if (!replyToId) {
-        throw new BadRequestException('Threads reply requires a reply id');
-      }
-
-      const result = await this.threadsReplyService.replyTo(
-        conversation.organizationId,
-        conversation.brandId,
-        replyToId,
-        text,
-        conversation.credentialId ?? undefined,
-      );
-
-      return { messageId: result.replyId, inReplyToId: replyToId };
-    }
-
-    if (conversation.platform === Platform.TWITTER) {
-      return this.postTwitterReply(conversation, conversation.brandId, text);
-    }
-
-    if (conversation.platform === Platform.LINKEDIN) {
-      const commentUrn = conversation.externalParentId;
-      // Threads synced before replies shipped hold a bare comment id, which
-      // LinkedIn cannot answer: the next sync opens a thread that can.
-      if (!commentUrn?.startsWith('urn:li:comment:')) {
-        throw new BadRequestException(
-          'LinkedIn reply requires the full comment URN: sync the inbox again',
-        );
-      }
-
-      const result = await this.linkedInService.replyToComment(
-        conversation.organizationId,
-        conversation.brandId,
-        commentUrn,
-        text,
-        conversation.credentialId ?? undefined,
-      );
-
-      return {
-        messageId: result.commentId,
-        ...(conversation.sourceContentUrl
-          ? { url: conversation.sourceContentUrl }
-          : {}),
-      };
-    }
-
-    throw new BadRequestException(
-      `${conversation.platform} replies are not supported`,
-    );
-  }
-
-  /**
-   * Reply on X to the latest inbound tweet in the thread, falling back to the
-   * tweet that opened the conversation. Posts through `TwitterService.postTweet`
-   * (the same call the author reply loop uses), which resolves the
-   * conversation's X credential and refreshes its OAuth token.
-   */
-  private async postTwitterReply(
-    conversation: SocialConversationDocument,
-    brandId: string,
-    text: string,
-  ): Promise<OutboundPublishResult> {
-    const latestInbound = await this.prisma.socialMessage.findFirst({
-      orderBy: { createdAt: 'desc' },
-      select: { externalMessageId: true },
-      where: scopedWhere(conversation.organizationId, {
-        conversationId: conversation.id,
-        direction: 'inbound',
-        externalMessageId: { not: null },
-      }),
-    });
-    const inReplyToId =
-      latestInbound?.externalMessageId ?? conversation.externalParentId;
-    if (!inReplyToId) {
-      throw new BadRequestException('X reply requires a tweet id');
-    }
-
-    let tweetId: string | undefined;
-    try {
-      tweetId = await this.twitterService.postTweet(
-        conversation.organizationId,
-        brandId,
-        text,
-        inReplyToId,
-        {},
-        conversation.credentialId ?? undefined,
-      );
-    } catch (error: unknown) {
-      throw new BadGatewayException(mapTwitterApiError(error));
-    }
-
-    if (!tweetId) {
-      throw new BadGatewayException('X did not return the posted reply id');
-    }
-
-    return {
-      inReplyToId,
-      messageId: tweetId,
-      url: conversation.accountHandle
-        ? this.twitterService.buildTweetUrl(tweetId, conversation.accountHandle)
-        : `https://x.com/i/status/${tweetId}`,
-    };
+    return this.replySender.send(conversation, input.body);
   }
 
   private async executeProviderDmAction(

@@ -1,5 +1,6 @@
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { SocialInboxService } from '@api/collections/social-inbox/services/social-inbox.service';
+import { fillCommenterName } from '@api/collections/social-inbox/services/social-inbox-commenter-name.util';
 import { SocialAdapterFactory } from '@api/collections/workflows/services/adapters/social-adapter.factory';
 import { YoutubeSocialAdapter } from '@api/collections/workflows/services/adapters/youtube-social.adapter';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
@@ -334,63 +335,8 @@ export class WorkflowSocialExecutorRegistrarService {
     const socialAdapterFactory = this.socialAdapterFactory;
     const youtubeSocialAdapter = this.youtubeSocialAdapter;
 
-    input.postReplyExecutor.setPublisher(async (params) => {
-      if (params.conversationId) {
-        return this.publishSocialInboxReply(params, params.conversationId);
-      }
-
-      // YouTube replies go through the inbox, which answers each commenter
-      // once. The channel poller names only the comment, so find the
-      // conversation the inbox sweep filed it in; until the sweep has seen it,
-      // the sweep's own trigger answers it instead.
-      if (params.platform === Platform.YOUTUBE) {
-        const conversationId =
-          await this.requireSocialInbox().findCommentConversationId(
-            {
-              brandId: params.brandId,
-              organizationId: params.organizationId,
-              userId: params.userId,
-            },
-            Platform.YOUTUBE,
-            params.postId,
-          );
-        if (!conversationId) {
-          return {
-            reason: 'comment_not_in_inbox',
-            replyId: '',
-            replyUrl: '',
-            status: 'skipped' as const,
-          };
-        }
-        return this.publishSocialInboxReply(params, conversationId);
-      }
-
-      if (!socialAdapterFactory) {
-        throw new Error(
-          `${params.platform} social adapter factory is not available`,
-        );
-      }
-
-      return socialAdapterFactory
-        .getAdapter(params.platform)
-        .createReplyPublisher()(params);
-    });
-
-    input.sendDmExecutor.setSender((params) => {
-      if (params.conversationId) {
-        return this.sendSocialInboxDm(params);
-      }
-
-      if (!socialAdapterFactory) {
-        throw new Error(
-          `${params.platform} social adapter factory is not available`,
-        );
-      }
-
-      return socialAdapterFactory.getAdapter(params.platform).createDmSender()(
-        params,
-      );
-    });
+    input.postReplyExecutor.setPublisher((params) => this.publishReply(params));
+    input.sendDmExecutor.setSender((params) => this.sendDm(params));
 
     input.followerTriggerExecutor.setChecker((params) => {
       const adapter = requireSocialAdapter(
@@ -483,6 +429,60 @@ export class WorkflowSocialExecutorRegistrarService {
       }
       return adapter.createCommentChecker()(params);
     });
+  }
+
+  private async publishReply(
+    params: Parameters<ReplyPublisher>[0],
+  ): ReturnType<ReplyPublisher> {
+    if (params.conversationId) {
+      return this.publishSocialInboxReply(params, params.conversationId);
+    }
+
+    // YouTube replies go through the inbox, which answers each commenter
+    // once. The channel poller names only the comment, so find the
+    // conversation the inbox sweep filed it in; until the sweep has seen it,
+    // the sweep's own trigger answers it instead.
+    if (params.platform === Platform.YOUTUBE) {
+      const conversationId =
+        await this.requireSocialInbox().findCommentConversationId(
+          {
+            brandId: params.brandId,
+            organizationId: params.organizationId,
+            userId: params.userId,
+          },
+          Platform.YOUTUBE,
+          params.postId,
+        );
+      if (!conversationId) {
+        return {
+          reason: 'comment_not_in_inbox',
+          replyId: '',
+          replyUrl: '',
+          status: 'skipped' as const,
+        };
+      }
+      return this.publishSocialInboxReply(params, conversationId);
+    }
+
+    // Outside the Inbox no commenter is known, so {{name}} is left out.
+    return requireSocialAdapter(
+      this.socialAdapterFactory,
+      params.platform,
+    ).createReplyPublisher()({
+      ...params,
+      text: fillCommenterName(params.text),
+    });
+  }
+
+  private sendDm(params: Parameters<DmSender>[0]): ReturnType<DmSender> {
+    if (params.conversationId) {
+      return this.sendSocialInboxDm(params);
+    }
+
+    return requireSocialAdapter(
+      this.socialAdapterFactory,
+      params.platform,
+    ).createDmSender()({ ...params, text: fillCommenterName(params.text) });
   }
 
   private requireSocialInbox(): SocialInboxService {

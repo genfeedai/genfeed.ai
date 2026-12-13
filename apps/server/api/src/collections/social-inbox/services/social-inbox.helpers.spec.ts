@@ -73,6 +73,28 @@ describe('getAvailability', () => {
     );
   });
 
+  it('allows an Instagram comment DM only when the comment id is known', () => {
+    expect(
+      getAvailability({
+        conversationType: SocialConversationType.COMMENT,
+        externalParentId: 'ig-comment-1',
+        participantExternalId: 'ig-participant-1',
+        platform: Platform.INSTAGRAM,
+      }),
+    ).toMatchObject({ canSendDm: true, sendDmReason: undefined });
+
+    expect(
+      getAvailability({
+        conversationType: SocialConversationType.COMMENT,
+        participantExternalId: 'ig-participant-1',
+        platform: Platform.INSTAGRAM,
+      }),
+    ).toMatchObject({
+      canSendDm: false,
+      sendDmReason: 'Instagram private reply requires a comment id',
+    });
+  });
+
   it('allows a DM send only when the participant external id is known', () => {
     expect(
       getAvailability({

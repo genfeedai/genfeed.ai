@@ -15,6 +15,7 @@ import { SocialInboxIngestionService } from '@api/collections/social-inbox/servi
 import { SocialInboxQueryService } from '@api/collections/social-inbox/services/social-inbox-query.service';
 import { SocialInboxReadStateService } from '@api/collections/social-inbox/services/social-inbox-read-state.service';
 import { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
+import { SocialInboxReplySenderService } from '@api/collections/social-inbox/services/social-inbox-reply-sender.service';
 import { SocialInboxSuggestedReplyService } from '@api/collections/social-inbox/services/social-inbox-suggested-reply.service';
 import { SocialInboxSyncWorkflowService } from '@api/collections/social-inbox/services/social-inbox-sync-workflow.service';
 import { SocialInboxThreadsIngestionService } from '@api/collections/social-inbox/services/social-inbox-threads-ingestion.service';
@@ -63,6 +64,7 @@ import { Module } from '@nestjs/common';
     SuggestedReplyCreditsGuard,
     SocialInboxActionService,
     SocialInboxDmSenderService,
+    SocialInboxReplySenderService,
     SocialInboxFacebookIngestionService,
     SocialInboxIngestionService,
     SocialInboxQueryService,

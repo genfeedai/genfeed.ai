@@ -9,6 +9,11 @@
     "minScorePlaceholder": "Retenir en dessous de ce score",
     "model": "Modèle",
     "noStrategy": "Aucune stratégie",
+    "notices": {
+      "namePlaceholder": "Écrivez {placeholder} pour saluer l'auteur du commentaire par son nom.",
+      "youtubeLinkHeld": "YouTube peut retenir une réponse contenant un lien pour examen dans YouTube Studio : elle n'apparaîtra peut-être qu'après votre approbation.",
+      "instagramLinkNotClickable": "Instagram ne rend jamais cliquables les liens dans les commentaires. Mettez le lien dans une étape Envoyer un DM : Instagram le remet en réponse privée."
+    },
     "promptFromRecent": "Utiliser un prompt récent",
     "selectAccount": "Sélectionner un compte",
     "selectAccounts": "Sélectionner des comptes connectés",

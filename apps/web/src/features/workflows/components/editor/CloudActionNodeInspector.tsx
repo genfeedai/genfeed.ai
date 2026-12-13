@@ -9,6 +9,7 @@ import { TIMEZONES } from '@helpers/formatting/timezone/timezone.helper';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import { getConnectedAccountText } from '@ui/display/connected-account/connected-account.util';
+import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Label } from '@ui/primitives/label';
 import {
@@ -29,7 +30,11 @@ import {
   useWorkflowActionDefaults,
   useWorkflowActionScope,
 } from '@/features/workflows/hooks/useWorkflowActionDefaults';
+import { getSocialReplyNotices } from '@/features/workflows/utils/social-reply-notices';
 import { getWorkflowActionModelCategories } from '@/features/workflows/utils/workflow-model-categories';
+
+/** The commenter-name token the reply senders fill in. */
+const COMMENTER_NAME_PLACEHOLDER = '{{name}}';
 
 const SCOPED_FIELDS = new Set([
   'agentStrategyId',
@@ -168,6 +173,7 @@ export function CloudActionNodeInspector() {
     typeof parameters.credentialId === 'string' ? parameters.credentialId : '';
   const minScore =
     typeof parameters.minScore === 'number' ? String(parameters.minScore) : '';
+  const replyNotices = getSocialReplyNotices(action.id, parameters);
   const topicsValue = Array.isArray(parameters.topics)
     ? parameters.topics.filter(
         (value): value is string => typeof value === 'string',
@@ -435,6 +441,16 @@ export function CloudActionNodeInspector() {
             values={parameters}
           />
         ) : null}
+
+        {replyNotices.map((notice) => (
+          <Alert key={notice.key} size="sm" variant={notice.variant}>
+            <AlertDescription>
+              {translate(`notices.${notice.key}`, {
+                placeholder: COMMENTER_NAME_PLACEHOLDER,
+              })}
+            </AlertDescription>
+          </Alert>
+        ))}
       </div>
     </PanelContainer>
   );
