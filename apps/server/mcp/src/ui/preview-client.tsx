@@ -41,6 +41,7 @@ import { scheduleApproveLabel } from '@mcp/ui/card-fields';
 import {
   FollowUpButtons,
   OrganizationSwitcher,
+  PendingPreview,
   presentStatus,
   ReloadPreviewButton,
   StatusText,
@@ -84,7 +85,6 @@ import {
   DialogTitle,
 } from '@ui/primitives/dialog';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { Progress } from '@ui/primitives/progress';
 import { Skeleton } from '@ui/primitives/skeleton';
 import Spinner from '@ui/primitives/spinner';
 import { Heading } from '@ui/typography/heading';
@@ -782,35 +782,11 @@ function CardPreview({
         headerAction={headerControls}
       >
         {current.isPending ? (
-          <div className="pending flex flex-col gap-3">
-            <Text
-              as="p"
-              role="status"
-              aria-live="polite"
-              size="xs"
-              color="muted"
-            >
-              {current.stage || 'Generating'}
-              {current.progress !== undefined && (
-                <span className="ml-2 tabular-nums">{current.progress}%</span>
-              )}
-            </Text>
-            {(!isUntrackable || current.progress !== undefined) && (
-              <Progress
-                isIndeterminate={
-                  current.progress === undefined && !isUntrackable
-                }
-                value={current.progress}
-                aria-label="Generation progress"
-                className={`bar ${current.progress === undefined && !isUntrackable ? 'indeterminate' : ''}`}
-              />
-            )}
-            <Text as="p" size="sm" color="muted" className="notice">
-              {isUntrackable
-                ? 'Status unavailable. Ask your assistant to check this job.'
-                : 'This preview updates when the job finishes.'}
-            </Text>
-          </div>
+          <PendingPreview
+            current={current}
+            isUntrackable={isUntrackable}
+            waitingNotice="This preview updates when the job finishes."
+          />
         ) : isMedia && !failed && !isJobFailed ? (
           <div className="media-preview overflow-hidden rounded-lg bg-muted/40">
             {current.kind === 'media' ? (

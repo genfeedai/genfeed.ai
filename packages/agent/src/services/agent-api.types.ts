@@ -86,9 +86,15 @@ export interface AgentGeneratedAsset {
   generationHarness?: GenerationHarnessReceipt;
   category?: string;
   cdnUrl?: string;
+  createdAt?: string;
+  /** Provider-reported 0-100, when the generation path writes it. */
+  generationProgress?: number;
+  height?: number;
   id: string;
+  model?: string;
   status: string;
   url?: string;
+  width?: number;
 }
 
 export interface AgentClonedVoice {
