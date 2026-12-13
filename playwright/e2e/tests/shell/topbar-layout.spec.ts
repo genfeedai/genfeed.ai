@@ -1,8 +1,21 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { expectEmptyProjectLayout } from '../../utils/agent-output-layout';
 import { brandPath } from '../../utils/app-chrome';
 import { assertRouteRenders } from '../../utils/route-assertions';
+
+// Client-side navigation, so Next keeps the previous route mounted in a
+// hidden React Activity (cacheComponents) the way a user's click does.
+async function pushRoute(page: Page, route: string): Promise<void> {
+  await page.evaluate((href) => {
+    const { next } = window as unknown as {
+      next: { router: { push: (href: string) => void } };
+    };
+    next.router.push(href);
+  }, route);
+  await page.waitForURL(`**${route}`);
+}
 
 /**
  * The top bar keeps one layout on every page: the organization and brand
@@ -72,5 +85,37 @@ test.describe('Shell — top bar layout', () => {
     await expect(
       authenticatedPage.getByTestId('page-header-title'),
     ).toHaveCount(0);
+  });
+
+  test('drops the last page title band when leaving for a page without one', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.setViewportSize({ height: 900, width: 1440 });
+    const replies = brandPath(APP_ROUTES.MESSAGES.REPLIES);
+    await assertRouteRenders(authenticatedPage, replies);
+
+    const pageHeader = authenticatedPage.getByTestId('page-header');
+    await expect(
+      pageHeader
+        .getByTestId('page-header-title')
+        .filter({ hasText: 'Replies' }),
+    ).toBeVisible({ timeout: 15_000 });
+
+    // The hidden Replies title and search stay in the header slot; they must
+    // not keep an empty band above the next page's panes.
+    for (const route of [
+      brandPath('/turbo'),
+      brandPath(APP_ROUTES.MESSAGES.ROOT),
+    ]) {
+      await pushRoute(authenticatedPage, route);
+      await expect(pageHeader).toBeHidden();
+
+      await pushRoute(authenticatedPage, replies);
+      await expect(
+        pageHeader
+          .getByTestId('page-header-title')
+          .filter({ hasText: 'Replies' }),
+      ).toBeVisible();
+    }
   });
 });
