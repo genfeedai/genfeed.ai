@@ -233,7 +233,15 @@ describe('PostsService reported publication capture', () => {
       'read',
       'create',
     ]);
-    expect(f.cache.invalidateByTags).toHaveBeenCalledOnce();
+    // The organization's own cached post lists are cleared, not just the
+    // shared tags: reads scoped to an organization cache under these.
+    expect(f.cache.invalidateByTags).toHaveBeenCalledExactlyOnceWith(
+      expect.arrayContaining([
+        'collection:post:org:org-1',
+        'query:post:org:org-1',
+        'query:paginated:post:org:org-1',
+      ]),
+    );
     expect(f.approvals.createForCurrentPost).not.toHaveBeenCalled();
     expect(f.approvals.assertPostMutable).not.toHaveBeenCalled();
     expect(f.credits.completeMissions).not.toHaveBeenCalled();

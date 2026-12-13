@@ -1230,6 +1230,9 @@ describe('PostsService batchSchedule', () => {
       'collection:post',
       'query:post',
       'query:paginated:post',
+      'collection:post:org:org-1',
+      'query:post:org:org-1',
+      'query:paginated:post:org:org-1',
     ]);
   });
 
@@ -2160,6 +2163,19 @@ describe('PostsService child creation authority', () => {
       tags: { connect: [] },
       parentId: 'parent',
     });
+  });
+  it("clears the organization's cached post lists after a child is created", async () => {
+    const value = fixture();
+    await value.service.create(value.dto, []);
+    expect(value.cache.invalidateByTags).toHaveBeenCalledExactlyOnceWith([
+      'post',
+      'collection:post',
+      'query:post',
+      'query:paginated:post',
+      'collection:post:org:org',
+      'query:post:org:org',
+      'query:paginated:post:org:org',
+    ]);
   });
   it('guards an executing parent approval despite a null post pointer before inserting or emitting anything', async () => {
     const value = fixture();
