@@ -2,7 +2,11 @@ import type { AgentProposedPlan } from '@genfeedai/agent/models/agent-chat.model
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { AgentPlanCard, EMPTY_PLAN_REVISION_NOTE } from './AgentPlanCard';
+import {
+  AgentPlanCard,
+  EMPTY_PLAN_REVISION_NOTE,
+  isPlanAwaitingDecision,
+} from './AgentPlanCard';
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
@@ -140,5 +144,44 @@ describe('AgentPlanCard empty plan', () => {
     );
 
     expect(screen.queryByRole('button', { name: 'draftAgain' })).toBeNull();
+  });
+});
+
+describe('AgentPlanCard placement', () => {
+  it('renders in the transcript by default', () => {
+    render(<AgentPlanCard decision={buildDecision()} plan={plan} />);
+
+    expect(screen.getByTestId('agent-plan-card')).toHaveAttribute(
+      'data-placement',
+      'thread',
+    );
+    expect(screen.queryByTestId('agent-plan-dock')).toBeNull();
+  });
+
+  it('keeps the decision reachable when docked on the prompt bar', () => {
+    const decision = buildDecision();
+    render(<AgentPlanCard decision={decision} placement="dock" plan={plan} />);
+
+    const card = screen.getByTestId('agent-plan-card');
+    expect(screen.getByTestId('agent-plan-dock')).toContainElement(card);
+    expect(card).toHaveAttribute('data-placement', 'dock');
+    fireEvent.click(screen.getByRole('button', { name: 'approve' }));
+    expect(decision.onApprove).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('isPlanAwaitingDecision', () => {
+  it('is true only for a plan awaiting review with a decision to make', () => {
+    const decision = buildDecision();
+
+    expect(isPlanAwaitingDecision(plan, decision)).toBe(true);
+    expect(isPlanAwaitingDecision(plan, undefined)).toBe(false);
+    expect(isPlanAwaitingDecision(null, decision)).toBe(false);
+    expect(
+      isPlanAwaitingDecision({ ...plan, status: 'approved' }, decision),
+    ).toBe(false);
+    expect(
+      isPlanAwaitingDecision({ ...plan, status: undefined }, decision),
+    ).toBe(true);
   });
 });

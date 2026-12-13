@@ -2,9 +2,11 @@ import {
   AgentChatMessage,
   UiActionRenderer,
 } from '@genfeedai/agent/components/AgentChatMessage';
+import { useAgentGenerationReviewDock } from '@genfeedai/agent/components/AgentGenerationReviewDockContext';
 import {
   AgentPlanCard,
   type AgentPlanDecision,
+  isPlanAwaitingDecision,
 } from '@genfeedai/agent/components/AgentPlanCard';
 import { AgentRunFailureCard } from '@genfeedai/agent/components/AgentRunFailureCard';
 import { AnimatedStatusText } from '@genfeedai/agent/components/AnimatedStatusText';
@@ -41,6 +43,7 @@ import {
   type RefObject,
   useMemo,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 type AgentChatTimelineProps = {
   timeline: TimelineEntry[];
@@ -158,16 +161,28 @@ export function AgentChatTimeline({
     () => resolvePlanAnchors(timeline, latestProposedPlan),
     [latestProposedPlan, timeline],
   );
+  const { dockElement } = useAgentGenerationReviewDock();
   const renderPlanCard = (plan: AgentProposedPlan): ReactElement => {
     const isCurrentPlan = plan.id === latestProposedPlan?.id;
-    return (
+    const decision = isCurrentPlan && !isReadOnly ? planDecision : undefined;
+    // A plan waiting on a decision docks on the prompt bar (as a generation
+    // review does); deciding it moves it back into the conversation.
+    const isDocked =
+      Boolean(dockElement) && isPlanAwaitingDecision(plan, decision);
+    const card = (
       <AgentPlanCard
         key={plan.id}
         actions={isCurrentPlan ? planActions : undefined}
-        decision={isCurrentPlan && !isReadOnly ? planDecision : undefined}
+        decision={decision}
         footerMessage={isCurrentPlan ? planFooterMessage : null}
+        placement={isDocked ? 'dock' : 'thread'}
         plan={plan}
       />
+    );
+    return isDocked && dockElement ? (
+      <Fragment key={plan.id}>{createPortal(card, dockElement)}</Fragment>
+    ) : (
+      card
     );
   };
 

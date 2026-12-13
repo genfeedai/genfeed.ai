@@ -884,19 +884,20 @@ test.describe('Agent master thread and Threads panel', () => {
     ).toContainText('Can view');
     await expect(lightView.getByTestId('agent-thread-view-only')).toBeVisible();
     await expect(lightView.getByRole('textbox')).toHaveCount(0);
-    await expect(
-      lightView.getByTestId('agent-thread-share-button'),
-    ).toHaveCount(0);
+    await expect(lightView.getByTestId('agent-thread-more')).toHaveCount(0);
 
-    // Your own thread: the scope button opens Share, and picking a teammate
-    // saves a "can prompt" share.
+    // Your own thread: Share sits in the More menu beside the confirmed scope,
+    // and picking a teammate saves a "can prompt" share.
     await lightView.getByRole('button', { name: 'Threads' }).click();
     await chooseFilterOption(page, 'Owner', /^All/, output);
     await page.keyboard.press('Escape');
     await ownRow.click();
-    const shareButton = lightView.getByTestId('agent-thread-share-button');
-    await expect(shareButton).toHaveText('Private');
-    await shareButton.click();
+    const moreButton = lightView.getByTestId('agent-thread-more');
+    const shareItem = page.getByTestId('agent-thread-share-item');
+    const shareScope = page.getByTestId('agent-thread-share-scope');
+    await moreButton.click();
+    await expect(shareScope).toHaveText('Private');
+    await shareItem.click();
     const dialog = page.getByRole('dialog', { name: 'Share this thread' });
     await dialog.getByRole('radio', { name: /Specific people/ }).click();
     await dialog
@@ -913,9 +914,10 @@ test.describe('Agent master thread and Threads panel', () => {
         }),
       ]);
     await dialog.getByRole('button', { name: 'Done' }).click();
-    await expect(shareButton).toHaveText('1 person');
+    await moreButton.click();
+    await expect(shareScope).toHaveText('1 person');
     // Reopening shows the access the server confirmed, not a leftover pick.
-    await shareButton.click();
+    await shareItem.click();
     await expect(
       dialog.getByRole('radio', { name: /Specific people/ }),
     ).toBeChecked();
