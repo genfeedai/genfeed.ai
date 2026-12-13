@@ -21,6 +21,7 @@ export * from './content/prompt-command.helper';
 export * from './content/schema-org.helper';
 export * from './content/skill-runs-on.helper';
 export * from './content/skill-surface.helper';
+export * from './content/source-post-publication.helper';
 export * from './crun-input-contract.helper';
 export * from './crun-video-input.helper';
 export * from './deserializer.helper';

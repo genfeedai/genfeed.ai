@@ -13,6 +13,11 @@ import type {
   OutlierObservation,
   OutlierResolvedAccount,
 } from '@genfeedai/contracts/interfaces';
+import {
+  classifySourcePostPublication,
+  isReplyPost,
+  isReplyPublication,
+} from '@genfeedai/helpers';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -136,6 +141,7 @@ export class OutlierInputsService {
           publishedAt: true,
           metrics: true,
           raw: true,
+          text: true,
           collectedAt: true,
           updatedAt: true,
         },
@@ -153,6 +159,13 @@ export class OutlierInputsService {
           publishedAtMs: row.publishedAt?.getTime() ?? NaN,
           views: readOutlierViews(row.metrics),
           isDeleted: false,
+          isReply: isReplyPublication(
+            classifySourcePostPublication({
+              platform,
+              raw: row.raw,
+              text: row.text,
+            }),
+          ),
           isPinned: readOutlierFlag(row.raw, [
             'isPinned',
             'is_pinned',
@@ -177,7 +190,20 @@ export class OutlierInputsService {
       observations.push(
         ...(await this.readAnalytics(scope, observations.length)),
       );
-    return this.selectLatest(observations).slice(0, 10_000);
+    // One logical post can be read from an import and from analytics; it is a
+    // reply when either source says so.
+    const replyIds = new Set(
+      observations.flatMap((observation) =>
+        observation.isReply ? [observation.id] : [],
+      ),
+    );
+    return this.selectLatest(observations)
+      .slice(0, 10_000)
+      .map((observation) =>
+        replyIds.has(observation.id)
+          ? { ...observation, isReply: true }
+          : observation,
+      );
   }
   private async readAnalytics(
     scope: OutlierResolvedAccount,
@@ -215,6 +241,8 @@ export class OutlierInputsService {
               category: true,
               publishedAt: true,
               publicationDate: true,
+              parentId: true,
+              targetSettings: true,
             },
           },
         },
@@ -246,6 +274,7 @@ export class OutlierInputsService {
             NaN,
           views: availability.views === 'observed' ? row.totalViews : null,
           isDeleted: false,
+          isReply: isReplyPost(row.post),
           isPinned: row.isPinned,
           isPromoted: row.isPromoted,
           postId: row.post.id,

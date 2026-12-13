@@ -12,6 +12,7 @@ import { buildWriteCacheTags } from '@api/shared/services/base/base-cache-tags.u
 import { SocialSourceType } from '@genfeedai/contracts';
 import type { SourcePostSaveResult } from '@genfeedai/contracts/interfaces';
 import type { ExtensionPublicationPlatform } from '@genfeedai/contracts/interfaces/content/extension-publication.interface';
+import { classifySourcePostPublication } from '@genfeedai/helpers';
 import {
   IngredientCategory,
   PostCategory,
@@ -104,6 +105,16 @@ export class SourcePostLibraryService {
     context: { organizationId: string; brandId: string; userId: string },
   ): Promise<SourcePostSaveResult> {
     const sourcePost = await this.findOwnPost(sourcePostId, context);
+    // Replies are comments, not posts: the Library holds posts only.
+    const publication = classifySourcePostPublication(sourcePost);
+    if (publication === 'reply')
+      throw new BadRequestException(
+        "This is a reply to another post, and replies are comments, not posts, so it can't be saved to the Library. To reuse its words, start a new post with them.",
+      );
+    if (publication === 'thread_segment')
+      throw new BadRequestException(
+        "This is part of a thread, not a post on its own. Save the thread's first post instead.",
+      );
     const platform = sourcePost.platform as ExtensionPublicationPlatform;
     if (platform === 'tiktok')
       throw new BadRequestException(

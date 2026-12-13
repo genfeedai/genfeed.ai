@@ -11,6 +11,7 @@ import type {
   IBrandVoiceCorpus,
   IBrandVoiceCorpusCandidate,
 } from '@genfeedai/contracts/interfaces';
+import { classifySourcePostPublication } from '@genfeedai/helpers';
 import {
   readRecord,
   readTrimmedStringOrNull,
@@ -103,10 +104,12 @@ export function classifyOwnAccountPost(
     return null;
   }
 
-  const inReplyTo = readTrimmedStringOrNull(raw.inReplyToId);
-  const authorId = readTrimmedStringOrNull(raw.authorId);
-  const isSelfReply = Boolean(inReplyTo && authorId && inReplyTo === authorId);
-  if ((inReplyTo && !isSelfReply) || text.startsWith('@')) {
+  const publication = classifySourcePostPublication({
+    platform: row.platform,
+    raw: row.raw,
+    text,
+  });
+  if (publication === 'reply' || text.startsWith('@')) {
     return 'reply';
   }
   return 'original';

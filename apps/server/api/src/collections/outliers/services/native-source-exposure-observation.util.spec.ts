@@ -56,7 +56,12 @@ function fixture() {
     text: evidence.text,
     contentType: evidence.contentType,
     mediaUrls: [] as string[],
-    raw: { nativeFormat: 'text', attachmentMediaKeys: [] as string[] },
+    raw: {
+      authorId: evidence.authorId as string,
+      inReplyToId: null as string | null,
+      nativeFormat: 'text',
+      attachmentMediaKeys: [] as string[],
+    } as Record<string, unknown>,
   };
   const attempt: BreakoutOwnedProviderAttempt = {
     organizationId: reference.organizationId,
@@ -315,6 +320,23 @@ describe('native own-account immutable exposure binding', () => {
       await loadNativeSourceExposurePublication(h.tx, reference),
     ).toBeNull();
     h.findOrganization.mockResolvedValueOnce(null);
+    expect(
+      await loadNativeSourceExposurePublication(h.tx, reference),
+    ).toBeNull();
+  });
+
+  it('never binds a reply, a thread segment or an X item with no reply state as breakout evidence', async () => {
+    const h = fixture();
+    expect(
+      await loadNativeSourceExposurePublication(h.tx, reference),
+    ).not.toBeNull();
+    for (const inReplyToId of ['someone-else', 'author-a']) {
+      h.post.raw.inReplyToId = inReplyToId;
+      expect(
+        await loadNativeSourceExposurePublication(h.tx, reference),
+      ).toBeNull();
+    }
+    delete h.post.raw.inReplyToId;
     expect(
       await loadNativeSourceExposurePublication(h.tx, reference),
     ).toBeNull();

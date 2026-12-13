@@ -269,6 +269,28 @@ describe('WhatWorkedService', () => {
       });
     });
 
+    it('never ranks a reply or a thread segment as a reference', async () => {
+      aggregation.getTopPerformingContent.mockResolvedValueOnce([]);
+      const tweet = (id: string, views: number, raw: unknown, text = 'Hi') =>
+        imported(id, views, {
+          contentType: 'tweet',
+          mediaUrls: [],
+          platform: 'twitter',
+          raw,
+          text,
+        });
+      prisma.sourcePost.findMany.mockResolvedValueOnce([
+        tweet('sp-reply', 90_000, { authorId: 'me', inReplyToId: 'them' }),
+        tweet('sp-segment', 80_000, { authorId: 'me', inReplyToId: 'me' }),
+        tweet('sp-legacy-reply', 70_000, {}, '@them agreed'),
+        tweet('sp-post', 500, { authorId: 'me', inReplyToId: null }),
+      ]);
+
+      const items = await service.readOwn(base);
+
+      expect(items.map((item) => item.id)).toEqual(['sp-post']);
+    });
+
     it('lists an import even when Genfeed has no post in the period', async () => {
       aggregation.getTopPerformingContent.mockResolvedValueOnce([]);
       prisma.sourcePost.findMany.mockResolvedValueOnce([
