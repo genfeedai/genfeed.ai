@@ -152,6 +152,23 @@ describe('IngredientsMediaGrid', () => {
     expect(caption).not.toHaveClass('opacity-0');
   });
 
+  it('drops the origin label where the page already names the origin', () => {
+    render(
+      <IngredientsMediaGrid
+        {...baseProps}
+        isOriginBadgeHidden
+        items={[
+          { ...items[0], origin: IngredientOrigin.UPLOADED },
+          { ...items[1], origin: IngredientOrigin.IMPORTED },
+        ]}
+      />,
+    );
+
+    expect(screen.getByTestId('image-tile-image-1')).toBeInTheDocument();
+    expect(screen.queryByText('Uploaded')).not.toBeInTheDocument();
+    expect(screen.queryByText('Imported')).not.toBeInTheDocument();
+  });
+
   it('shows each card’s tags above its origin, never intercepting a click', () => {
     render(
       <IngredientsMediaGrid

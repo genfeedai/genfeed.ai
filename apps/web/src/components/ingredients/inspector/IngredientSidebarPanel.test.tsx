@@ -35,10 +35,12 @@ vi.mock('@/components/ingredients/inspector/IngredientInspectorRail', () => ({
   default: ({
     detailHref,
     ingredient,
+    onDeleted,
     onOpenPreview,
   }: {
     detailHref?: string;
     ingredient: { metadataLabel: string };
+    onDeleted?: () => void;
     onOpenPreview?: () => void;
   }) => (
     <div>
@@ -48,6 +50,12 @@ vi.mock('@/components/ingredients/inspector/IngredientInspectorRail', () => ({
         aria-label="open-preview"
         disabled={!onOpenPreview}
         onClick={onOpenPreview}
+        type="checkbox"
+      />
+      <input
+        aria-label="asset-deleted"
+        disabled={!onDeleted}
+        onClick={onDeleted}
         type="checkbox"
       />
     </div>
@@ -111,6 +119,18 @@ describe('IngredientSidebarPanel', () => {
     expect(await screen.findByText('Rail: Launch still')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Close sidebar' }));
+    expect(mocks.setSelectedAsset).toHaveBeenCalledWith(null);
+  });
+
+  it('closes once the inspected asset is moved to Trash', async () => {
+    mocks.selectedIngredient = ingredient;
+    renderPanel();
+
+    const deleted = await screen.findByRole('checkbox', {
+      name: 'asset-deleted',
+    });
+    expect(deleted).toBeEnabled();
+    fireEvent.click(deleted);
     expect(mocks.setSelectedAsset).toHaveBeenCalledWith(null);
   });
 
