@@ -5,6 +5,7 @@ import {
   ActivityKey,
   ButtonSize,
   ButtonVariant,
+  formatPlatformLabel,
   getActivityMessageDescriptor,
   parseActivityKey,
 } from '@genfeedai/contracts';
@@ -18,6 +19,7 @@ import {
   CircleCheck,
   Info,
   MessageCircleReply,
+  Repeat2,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -287,22 +289,42 @@ export default function NotificationInboxPanel({
                     </Button>
                   ) : null}
                 </div>
-                {href ? (
-                  <Link
-                    href={href}
-                    onClick={() => {
-                      if (!item.readAt) read.mutate([item.id]);
-                      onNavigate?.();
-                    }}
-                    className="flex min-w-0 flex-1 items-start gap-2.5 py-3 pr-3 outline-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  >
-                    {body}
-                  </Link>
-                ) : (
-                  <div className="flex min-w-0 flex-1 items-start gap-2.5 py-3 pr-3">
-                    {body}
-                  </div>
-                )}
+                <div className="flex min-w-0 flex-1 flex-col">
+                  {href ? (
+                    <Link
+                      href={href}
+                      onClick={() => {
+                        if (!item.readAt) read.mutate([item.id]);
+                        onNavigate?.();
+                      }}
+                      className="flex min-w-0 flex-1 items-start gap-2.5 py-3 pr-3 outline-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
+                      {body}
+                    </Link>
+                  ) : (
+                    <div className="flex min-w-0 flex-1 items-start gap-2.5 py-3 pr-3">
+                      {body}
+                    </div>
+                  )}
+                  {item.action ? (
+                    // A sibling of the row link: links never nest.
+                    <Link
+                      href={item.action.href}
+                      onClick={() => {
+                        if (!item.readAt) read.mutate([item.id]);
+                        onNavigate?.();
+                      }}
+                      className="-mt-1.5 mb-3 ml-6.5 inline-flex items-center gap-1.5 self-start rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Repeat2 aria-hidden="true" className="size-3.5" />
+                      {translate('actions.repurpose', {
+                        platform:
+                          formatPlatformLabel(item.action.platform) ??
+                          item.action.platform,
+                      })}
+                    </Link>
+                  ) : null}
+                </div>
               </li>
             );
           })}

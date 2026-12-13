@@ -3759,6 +3759,9 @@
     "openDetails": "Voir les détails",
     "unavailable": "Source indisponible",
     "loadMore": "Charger les notifications plus anciennes",
+    "actions": {
+      "repurpose": "Réutiliser sur {platform}"
+    },
     "socialReply": {
       "title": "{count, plural, one {# nouvelle réponse} other {# nouvelles réponses}} à vos publications",
       "titleWithHandle": "{count, plural, one {# nouvelle réponse} other {# nouvelles réponses}} sur @{handle}",

@@ -8,6 +8,8 @@ export interface PostRepurposeSource {
   id: string;
   label?: string | null;
   platform?: string | null;
+  /** Channel to preselect, e.g. when a breakout notice suggests one. */
+  initialPlatform?: Platform | null;
 }
 
 export interface ModalPostRepurposeProps {

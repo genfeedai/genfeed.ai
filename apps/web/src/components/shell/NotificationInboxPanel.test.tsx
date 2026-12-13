@@ -381,4 +381,48 @@ describe('NotificationInboxPanel', () => {
     await user.click(screen.getByRole('link', { name: /My task/ }));
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
+  it('offers a breakout repurpose as its own link beside the row link', async () => {
+    const onNavigate = vi.fn();
+    current.history.data.pages[0].items = [
+      {
+        ...item,
+        topic: 'analytics.breakout',
+        outcome: 'completed',
+        severity: 'info',
+        sourceHref: '/acme/brand/analytics/posts?remixPostId=post-1',
+        sourceLabel: 'Launch reel',
+        action: {
+          href: '/acme/brand/analytics/outliers?repurposePostId=post-1&repurposeFrom=instagram&repurposeTo=linkedin',
+          kind: 'repurpose',
+          platform: 'linkedin',
+        },
+      },
+    ];
+    const user = userEvent.setup();
+    render(<NotificationInboxPanel isActive onNavigate={onNavigate} />);
+
+    const action = screen.getByRole('link', { name: 'Repurpose to LinkedIn' });
+    expect(action).toHaveAttribute(
+      'href',
+      '/acme/brand/analytics/outliers?repurposePostId=post-1&repurposeFrom=instagram&repurposeTo=linkedin',
+    );
+    // The row link still opens the source, and no link holds the other.
+    const row = screen.getByRole('link', { name: /Launch reel/ });
+    expect(row).toHaveAttribute(
+      'href',
+      '/acme/brand/analytics/posts?remixPostId=post-1',
+    );
+    expect(row).not.toContainElement(action);
+
+    action.addEventListener('click', (event) => event.preventDefault());
+    await user.click(action);
+    expect(current.read.mutate).toHaveBeenCalledWith(['item-1']);
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+  });
+  it('shows no repurpose link for a notification without an action', () => {
+    open();
+    expect(
+      screen.queryByRole('link', { name: /Repurpose to/ }),
+    ).not.toBeInTheDocument();
+  });
 });

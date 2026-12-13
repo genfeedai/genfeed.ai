@@ -82,7 +82,13 @@ export default function ModalPostRepurpose({
     [source.platform],
   );
 
-  const [platform, setPlatform] = useState<Platform | null>(null);
+  // Keyed by its trigger, so the modal remounts per open and the initial
+  // value is read fresh each time.
+  const [platform, setPlatform] = useState<Platform | null>(() =>
+    platformOptions.some((option) => option.platform === source.initialPlatform)
+      ? (source.initialPlatform ?? null)
+      : null,
+  );
   const [mode, setMode] = useState<PostRepurposeMode>(
     PostRepurposeMode.DETERMINISTIC,
   );

@@ -1,6 +1,10 @@
 import { summarizeMcpApproval } from '@api/collections/mcp-approvals/utils/mcp-approval-summary.util';
 import { readAvatarTwinPayload } from '@api/services/notifications/inbox/inbox-avatar-twin.util';
 import {
+  breakoutRepurposeAction,
+  readBreakoutRemixPayload,
+} from '@api/services/notifications/inbox/inbox-breakout.util';
+import {
   collaborationInboxItem,
   inboxSourceHref,
   readCollaborationPayload,
@@ -15,7 +19,6 @@ import {
   createPublishingApprovalsRoute,
 } from '@genfeedai/contracts/constants';
 import {
-  BREAKOUT_REMIX_NOTIFICATION_TOPIC,
   buildReviewInboxItemId,
   getActivityAlertPolicy,
   type INotificationInboxActivity,
@@ -189,38 +192,6 @@ function readSocialReplyPayload(
     newestConversationId: payload.newestConversationId,
     replyCount: payload.replyCount,
   };
-}
-
-type BreakoutRemixInboxPayload = {
-  brandId: string;
-  /** Query that opens the remix for the post the offer is about. */
-  remixQuery: string;
-};
-
-function readBreakoutRemixPayload(
-  topic: string,
-  payload: Prisma.JsonValue,
-): BreakoutRemixInboxPayload | null {
-  if (
-    topic !== BREAKOUT_REMIX_NOTIFICATION_TOPIC ||
-    !payload ||
-    typeof payload !== 'object' ||
-    Array.isArray(payload) ||
-    payload.kind !== 'breakout_remix_offer' ||
-    payload.version !== 1 ||
-    typeof payload.brandId !== 'string'
-  ) {
-    return null;
-  }
-  const postId = typeof payload.postId === 'string' ? payload.postId : null;
-  const sourcePostId =
-    typeof payload.sourcePostId === 'string' ? payload.sourcePostId : null;
-  const remixQuery = postId
-    ? `remixPostId=${encodeURIComponent(postId.slice(0, 200))}`
-    : sourcePostId
-      ? `remixSourcePostId=${encodeURIComponent(sourcePostId.slice(0, 200))}`
-      : null;
-  return remixQuery ? { brandId: payload.brandId, remixQuery } : null;
 }
 
 /** An item that links into one brand, or lists without a link outside it. */
@@ -513,9 +484,10 @@ function payloadInboxItem<
   const twin = readAvatarTwinPayload(row.topic, row.event.payload);
   const brandId = remix?.brandId ?? twin?.brandId;
   if (!brandId) return null;
-  return brandLinkInboxItem({
+  const brandSlug = brandSlugs.get(brandId);
+  const item = brandLinkInboxItem({
     activity,
-    brandSlug: brandSlugs.get(brandId),
+    brandSlug,
     orgSlug,
     outcome: remix ? 'completed' : readInboxOutcome(row.event.eventKey),
     path: remix
@@ -523,6 +495,9 @@ function payloadInboxItem<
       : APP_ROUTES.LIBRARY.AVATAR_TWIN,
     row,
   });
+  return remix
+    ? { ...item, action: breakoutRepurposeAction(remix, orgSlug, brandSlug) }
+    : item;
 }
 
 @Traced()

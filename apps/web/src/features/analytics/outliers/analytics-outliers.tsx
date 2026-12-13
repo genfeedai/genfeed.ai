@@ -2,20 +2,14 @@
 
 import { useOptionalAnalyticsContext } from '@genfeedai/contexts/analytics/analytics-context';
 import { usePostRepurposeModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
-import { PostRepurposeMode } from '@genfeedai/contracts';
-import {
-  APP_ROUTES,
-  createPublishingApprovalsRoute,
-} from '@genfeedai/contracts/constants';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { OutlierPerformanceResponse } from '@genfeedai/contracts/interfaces';
-import { getApiErrorMessage } from '@genfeedai/utils/error/error-handler.util';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import {
   formatCompactNumber,
   formatOutlierMultiple,
 } from '@helpers/formatting/format/format.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
-import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import {
   isCollectionFetchReady,
   toBrandListParams,
@@ -28,22 +22,20 @@ import type {
   TableRowSidebar,
 } from '@props/ui/display/table.props';
 import { OutlierBaselinesService } from '@services/analytics/outlier-baselines.service';
-import { PostsService } from '@services/content/posts.service';
 import { logger } from '@services/core/logger.service';
-import { NotificationsService } from '@services/core/notifications.service';
-import { SourcePostsService } from '@services/social/source-posts.service';
 import { AnalyticsMetricLabel } from '@ui/analytics/metric-definition/AnalyticsMetricInfo';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import Table from '@ui/display/table/Table';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
 import { Repeat2, ScanSearch, Sparkles } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
+import { useOutlierRepurpose } from '@/features/analytics/hooks/use-outlier-repurpose/use-outlier-repurpose';
 import type { AnalyticsOutliersProps } from '@/features/analytics/props/analytics-outliers.props';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
 import OutlierBaselinePanel from './outlier-baseline-panel';
+import OutlierRepurposeLink from './outlier-repurpose-link';
 
 const PAGE_SIZE = 20;
 
@@ -56,18 +48,7 @@ export default function AnalyticsOutliers({
   const brandId = propBrandId || scope.brandId;
   const { href } = useOrgUrl();
   const remix = useOptionalDiscoveryRemix();
-  const router = useRouter();
   const { openPostRepurposeModal } = usePostRepurposeModal();
-  const getPostsService = useAuthedService((token: string) =>
-    PostsService.getInstance(token),
-  );
-  const getSourcePostsService = useAuthedService((token: string) =>
-    SourcePostsService.getInstance(token),
-  );
-  const notificationsService = useMemo(
-    () => NotificationsService.getInstance(),
-    [],
-  );
   const translate = useTranslations('pages.analytics.outliers');
   const refreshTrigger = useOptionalAnalyticsContext()?.refreshTrigger ?? 0;
   const filterKey = [brandId, platform, tier].join('|');
@@ -199,8 +180,8 @@ export default function AnalyticsOutliers({
     [translate],
   );
 
-  // A post imported from the brand's own account is saved as a Genfeed post
-  // (media copied to the Library) only once a target platform is picked.
+  const submitRepurpose = useOutlierRepurpose();
+
   const handleRepurpose = useCallback(
     (post: OutlierPerformanceResponse) => {
       const sourceId = post.postId ?? post.sourcePostId;
@@ -209,51 +190,19 @@ export default function AnalyticsOutliers({
       }
       openPostRepurposeModal(
         { id: sourceId, label: post.logicalPostId, platform: post.platform },
-        async (platform, mode) => {
-          try {
-            const postId =
-              post.postId ??
-              (
-                await (
-                  await getSourcePostsService()
-                ).saveAsPost(sourceId, { brandId: post.brandId })
-              ).postId;
-            const draft = await (await getPostsService()).repurpose(postId, {
-              mode,
-              platform,
-            });
-            if (mode === PostRepurposeMode.AGENT) {
-              notificationsService.success(translate('repurposeQueued'));
-              router.push(
-                href(
-                  createPublishingApprovalsRoute({
-                    filter: draft.reviewTurboRunId ? 'ready' : undefined,
-                    run: draft.reviewTurboRunId,
-                  }),
-                ),
-              );
-            } else {
-              notificationsService.success(translate('repurposeCreated'));
-              router.push(href(getPublishingPostHref(draft.id)));
-            }
-          } catch (error) {
-            notificationsService.error(
-              getApiErrorMessage(error, translate('repurposeFailed')),
-            );
-            throw error;
-          }
-        },
+        (platform, mode) =>
+          submitRepurpose(
+            {
+              brandId: post.brandId,
+              postId: post.postId,
+              sourcePostId: post.sourcePostId,
+            },
+            platform,
+            mode,
+          ),
       );
     },
-    [
-      getPostsService,
-      getSourcePostsService,
-      href,
-      notificationsService,
-      openPostRepurposeModal,
-      router,
-      translate,
-    ],
+    [openPostRepurposeModal, submitRepurpose],
   );
 
   const actions = useMemo<TableAction<OutlierPerformanceResponse>[]>(
@@ -326,6 +275,7 @@ export default function AnalyticsOutliers({
         }}
         rowSidebar={rowSidebar}
       />
+      <OutlierRepurposeLink brandId={brandId} />
       <Pagination
         currentPage={page}
         onPageChange={(nextPage) => setPageState({ filterKey, page: nextPage })}

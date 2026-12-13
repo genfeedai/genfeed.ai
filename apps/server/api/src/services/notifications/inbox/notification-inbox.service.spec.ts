@@ -558,8 +558,45 @@ describe('NotificationInboxService', () => {
         sourceHref: '/acme/acme-brand/analytics/posts?remixPostId=post%2F1',
         sourceLabel: null,
         failure: null,
+        action: {
+          href: '/acme/acme-brand/analytics/outliers?repurposePostId=post%2F1&repurposeFrom=twitter&repurposeTo=linkedin',
+          kind: 'repurpose',
+          platform: 'linkedin',
+        },
       }),
     );
+  });
+  it('offers no LinkedIn repurpose for a breakout that is already on LinkedIn', async () => {
+    const { service, prisma } = await setup();
+    prisma.notificationInboxItem.findMany.mockResolvedValue([
+      fixture(1, {
+        topic: 'breakout.remix',
+        event: {
+          sourceId: 'response-3',
+          sourceType: 'breakout_response',
+          eventKey: 'breakout-remix-offered',
+          payload: {
+            version: 1,
+            kind: 'breakout_remix_offer',
+            brandId: 'brand-1',
+            platform: 'linkedin',
+            responseId: 'response-3',
+            postId: 'post-3',
+            sourcePostId: null,
+          },
+        },
+      }),
+    ]);
+    prisma.brand.findMany.mockResolvedValue([
+      { id: 'brand-1', slug: 'acme-brand' },
+    ]);
+
+    const [item] = (await service.list('org', 'recipient')).docs;
+
+    expect(item.sourceHref).toBe(
+      '/acme/acme-brand/analytics/posts?remixPostId=post-3',
+    );
+    expect(item).toHaveProperty('action', null);
   });
   it('links a settled digital twin to the twin page on an accessible brand', async () => {
     const { service, prisma } = await setup();
@@ -622,17 +659,23 @@ describe('NotificationInboxService', () => {
     ]);
     prisma.brand.findMany.mockResolvedValue([]);
 
-    expect((await service.list('org', 'recipient')).docs[0].sourceHref).toBe(
-      null,
-    );
+    const [hidden] = (await service.list('org', 'recipient')).docs;
+    expect(hidden.sourceHref).toBe(null);
+    expect(hidden).toHaveProperty('action', null);
 
     prisma.brand.findMany.mockResolvedValue([
       { id: 'brand-2', slug: 'second' },
     ]);
 
-    expect((await service.list('org', 'recipient')).docs[0].sourceHref).toBe(
+    const [linked] = (await service.list('org', 'recipient')).docs;
+    expect(linked.sourceHref).toBe(
       '/acme/second/analytics/posts?remixSourcePostId=source-1',
     );
+    expect(linked).toHaveProperty('action', {
+      href: '/acme/second/analytics/outliers?repurposeSourcePostId=source-1&repurposeFrom=twitter&repurposeTo=linkedin',
+      kind: 'repurpose',
+      platform: 'linkedin',
+    });
   });
   it('does not render a payload without the social reply shape as a reply', async () => {
     const { service, prisma } = await setup();
