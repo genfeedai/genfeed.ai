@@ -160,6 +160,7 @@ const ADDON_ICONS: Record<FilmAddon, LucideIcon> = {
 const FAQ: { answer: FilmPhrase; question: FilmPhrase }[] = [
   { answer: 'freeA', question: 'freeQ' },
   { answer: 'photoA', question: 'photoQ' },
+  { answer: 'petA', question: 'petQ' },
   { answer: 'editA', question: 'editQ' },
   { answer: 'timeA', question: 'timeQ' },
   { answer: 'deliverA', question: 'deliverQ' },

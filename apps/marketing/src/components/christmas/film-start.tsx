@@ -6,6 +6,7 @@ import {
   FILM_TYPES,
   type FilmRecipient,
   type FilmType,
+  filmPetSchema,
   getEventCurrency,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers';
@@ -36,6 +37,7 @@ import {
 } from './christmas-format';
 import { trackChristmas, WEBSITE_ANALYTICS_EVENTS } from './christmas-track';
 import { filmCopy } from './film-copy';
+import { type FilmPetDraft, FilmPetFields, filmPet } from './film-pet-fields';
 import { questions } from './film-questions';
 import { useEventTurnstile } from './use-event-turnstile';
 
@@ -85,6 +87,7 @@ export function FilmStart({
   const type = FILM_TYPES.find((key) => key === answers.filmType) ?? 'couple';
   const [cast, setCast] = useState<Person[]>([person('lead')]);
   const [extras, setExtras] = useState<Person[]>([]);
+  const [pets, setPets] = useState<FilmPetDraft[]>([]);
   const [photos, setPhotos] = useState<Record<number, File>>({});
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -135,6 +138,8 @@ export function FilmStart({
     if (current.type === 'descriptions')
       return people.every((p) => p.description.trim());
     if (current.type === 'photos') return subjects.every((_, i) => photos[i]);
+    if (current.type === 'pets')
+      return pets.every((p) => filmPetSchema.safeParse(filmPet(p)).success);
     return !current.required || !!value.trim();
   }
   async function next() {
@@ -173,6 +178,9 @@ export function FilmStart({
         filmType: type,
         tier: 'keepsake',
         names: people.map((p) => p.name.trim()),
+        pets: pets.length
+          ? pets.map((p) => filmPetSchema.parse(filmPet(p)))
+          : undefined,
         answers: all.map((q) => fields[q.key] ?? ''),
         letter: (type !== 'kids' && answers.letter?.trim()) || undefined,
         email: photoOrderToken ? undefined : email.trim(),
@@ -366,7 +374,10 @@ export function FilmStart({
                 />
               </label>
             ))}
-          {(current?.type === 'text' || current?.type === 'pets') && (
+          {current?.type === 'pets' && (
+            <FilmPetFields locale={locale} pets={pets} onChange={setPets} />
+          )}
+          {current?.type === 'text' && (
             <>
               {key === 'letter' && (
                 <MetaLine

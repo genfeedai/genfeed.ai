@@ -4,6 +4,7 @@ import {
   type EventPageConfig,
   type EventSlug,
   type FilmAddon,
+  type FilmPet,
   type FilmRecipient,
   type FilmTier,
   type FilmType,
@@ -225,6 +226,7 @@ export function previewFilm(input: {
   tier: FilmTier;
   names: string[];
   answers: string[];
+  pets?: FilmPet[];
   descriptions?: string[];
   letter?: string;
   email?: string;

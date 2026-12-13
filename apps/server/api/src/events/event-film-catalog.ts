@@ -1,5 +1,11 @@
 import { eventEmailLocale } from '@api/events/event-email.copy';
 import type { FilmOrder } from '@api/events/event-film-media.service';
+import {
+  filmPets,
+  PET_ART_RULE,
+  PET_SCRIPT_RULE,
+  petCast,
+} from '@api/events/event-film-pets';
 import { CHRISTMAS_FILM, filmTier } from '@genfeedai/contracts/constants';
 import * as presets from '@genfeedai/contracts/constants/preset-catalog.generated';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
@@ -44,19 +50,26 @@ export function filmInputs(
     .parse(preset(String(seasonal.values.questionsKey)).values.questions);
   const data = readRecord(film.answers);
   const answers = z.array(z.string()).parse(data.answers);
-  const storyAnswers = Object.fromEntries(
-    questions.flatMap((q, i) =>
-      [
-        'letter',
-        'groupPhoto',
-        'portraits',
-        'descriptions',
-        'photoMode',
-      ].includes(q.key)
-        ? []
-        : [[q.key, answers[i] ?? '']],
+  const pets = filmPets(film.answers);
+  const withPetRule = (prompt: string, rule: string) =>
+    pets.length ? `${prompt} ${rule}` : prompt;
+  const storyAnswers: Record<string, unknown> = {
+    ...Object.fromEntries(
+      questions.flatMap((q, i) =>
+        [
+          'letter',
+          'groupPhoto',
+          'portraits',
+          'descriptions',
+          'photoMode',
+        ].includes(q.key)
+          ? []
+          : [[q.key, answers[i] ?? '']],
+      ),
     ),
-  );
+    // Typed pets are the answer to the catalog's `pets` question; older orders keep their text.
+    ...(pets.length ? { pets: petCast(pets) } : {}),
+  };
   const names = film.names.join(' & ');
   const cast = JSON.stringify({
     names: film.names,
@@ -77,12 +90,15 @@ export function filmInputs(
       names: film.names,
       recipient: film.recipient,
     }),
-    sceneTemplate: preset(String(seasonal.values.scenesKey)).prompt,
+    sceneTemplate: withPetRule(
+      preset(String(seasonal.values.scenesKey)).prompt,
+      PET_SCRIPT_RULE,
+    ),
     occasion: seasonal.prompt,
     imagePrompt: seasonal.prompt,
     art: {
       brandId: 'event',
-      style: style.prompt,
+      style: withPetRule(style.prompt, PET_ART_RULE),
       characters: cast,
       ...(referenceImage ? { referenceImage } : {}),
     },
