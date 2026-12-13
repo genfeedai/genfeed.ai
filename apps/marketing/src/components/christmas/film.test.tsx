@@ -185,7 +185,7 @@ describe('Christmas film', () => {
     const [first, second] = questions('couple');
     render(page);
     expect(screen.getByText(first.label.en)).toBeTruthy();
-    expect(window.location.search).toBe('?recipient=partner&step=1');
+    expect(window.location.search).toBe('?recipient=partner');
     fireEvent.click(screen.getByText(t('next')));
     expect(screen.getByText(second.label.en)).toBeTruthy();
     expect(window.location.search).toBe('?recipient=partner&step=2');
@@ -198,12 +198,16 @@ describe('Christmas film', () => {
     // The page's own Back button goes through the same history.
     fireEvent.click(screen.getByText(t('back')));
     await screen.findByText(first.label.en);
-    // A step past the first unanswered question is not reachable.
+    // A step past the first unanswered question is not reachable, and Back
+    // from there goes to the question before the one shown.
     window.history.replaceState(null, '', '/christmas/start?step=9');
     window.dispatchEvent(new PopStateEvent('popstate'));
-    const people = questions('couple').findIndex((q) => q.key === 'people');
-    await screen.findByText(questions('couple')[people].label.en);
-    expect(window.location.search).toBe(`?step=${people + 1}`);
+    const all = questions('couple');
+    const people = all.findIndex((q) => q.key === 'people');
+    await screen.findByText(all[people].label.en);
+    fireEvent.click(screen.getByText(t('back')));
+    await screen.findByText(all[people - 1].label.en);
+    expect(window.location.search).toBe(`?step=${people}`);
   });
   it('restores the saved answers after a reload, but not the photos', async () => {
     const { t } = filmCopy('en');
@@ -235,7 +239,7 @@ describe('Christmas film', () => {
     window.localStorage.setItem(draftKey, '{"version":1,"draft":{"cast":[]}}');
     window.history.replaceState(null, '', '/christmas/start?recipient=kids');
     render(page);
-    expect(window.localStorage.getItem(draftKey)).not.toContain('"cast":[]');
+    expect(window.localStorage.getItem(draftKey)).toBeNull();
     expect(
       screen.getByRole('radio', { name: filmCopy('en').gift('kids') }),
     ).toBeChecked();

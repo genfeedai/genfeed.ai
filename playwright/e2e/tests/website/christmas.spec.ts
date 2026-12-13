@@ -122,7 +122,7 @@ test.describe('Website Christmas page', () => {
         .getByRole('link', { name: start })
         .click();
       await expect(page).toHaveURL(
-        new RegExp(`${locale}/christmas/start\\?recipient=partner&step=1$`),
+        new RegExp(`${locale}/christmas/start\\?recipient=partner$`),
       );
       await expect(page.getByRole('radiogroup')).toBeVisible();
     });
@@ -325,9 +325,7 @@ test.describe('Website Christmas page', () => {
       .click();
     const recipients = page.getByRole('radiogroup');
     await expect(recipients).toBeVisible();
-    await expect(page).toHaveURL(
-      /\/christmas\/start\?recipient=partner&step=1$/,
-    );
+    await expect(page).toHaveURL(/\/christmas\/start\?recipient=partner$/);
 
     // Each question is a step in the address: Back returns to the last one,
     // and a reload keeps the answers.

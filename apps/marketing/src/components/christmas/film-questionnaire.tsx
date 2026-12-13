@@ -19,7 +19,7 @@ import { MetaLine } from '@ui/typography/meta-line';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { localizedPath } from '@website-src/i18n/locale-pages';
 import dynamic from 'next/dynamic';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { EventApiError, previewFilm, uploadEventPhoto } from './christmas-api';
 import { readEventAttribution } from './christmas-attribution';
 import {
@@ -44,7 +44,6 @@ import {
   backFilmStep,
   pushFilmStep,
   readFilmStep,
-  replaceFilmStep,
   subscribeFilmStep,
   withoutFilmStep,
 } from './film-step';
@@ -119,8 +118,6 @@ export default function FilmQuestionnaire({
   const draftKey = filmDraftKey(Boolean(photoOrderToken));
   const [draft, setDraft] = useState(() => startingDraft(locale, draftKey));
   const { answers, cast, extras, pets, narrator, email } = draft;
-  const change = (next: Partial<FilmDraft>) =>
-    setDraft((previous) => ({ ...previous, ...next }));
   const [photos, setPhotos] = useState<Record<number, File>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -160,12 +157,13 @@ export default function FilmQuestionnaire({
     urlStep ?? draft.step,
     firstOpen === -1 ? visible.length : firstOpen,
   );
-  useEffect(() => {
-    if (urlStep !== step) replaceFilmStep(step);
-  }, [urlStep, step]);
-  useEffect(() => {
-    saveFilmDraft(draftKey, { ...draft, step });
-  }, [draftKey, draft, step]);
+  // Every answer and every move is saved as it happens, so a reload or a
+  // return from the ad picks up where the buyer left off.
+  function change(next: Partial<FilmDraft>) {
+    const saved = { ...draft, step, ...next };
+    setDraft(saved);
+    saveFilmDraft(draftKey, saved);
+  }
 
   const current = visible[step];
   const key = current?.key;
@@ -207,6 +205,7 @@ export default function FilmQuestionnaire({
   }
   function back() {
     setError('');
+    change({ step: step - 1 });
     backFilmStep(step);
     window.scrollTo({ top: 0 });
   }
@@ -214,6 +213,7 @@ export default function FilmQuestionnaire({
     if (!isValid || busy) return;
     setError('');
     if (current) {
+      change({ step: step + 1 });
       pushFilmStep(step + 1);
       window.scrollTo({ top: 0 });
       return;

@@ -43,6 +43,11 @@ function stepUrl(step: number): string {
  * router state onto it, so its router keeps track of the new address.
  */
 export function pushFilmStep(step: number): void {
+  // The address can name a step the buyer is not on: none at all, or one past
+  // a question a reload emptied. It is corrected here, so Back returns to the
+  // question the buyer actually left.
+  if (readFilmStep() !== step - 1)
+    window.history.replaceState({}, '', stepUrl(step - 1));
   window.history.pushState({ [PUSHED]: true }, '', stepUrl(step));
   notify();
 }
@@ -54,11 +59,12 @@ export function replaceFilmStep(step: number): void {
 
 /**
  * The page's Back button: through history when Continue led here, so the
- * phone's Forward still works; otherwise, after a reload on a later step or a
- * shared link, it rewrites the address instead of leaving the page.
+ * phone's Forward still works; otherwise, after a reload on a later step, a
+ * shared link or an address past the first open question, it rewrites the
+ * address instead of leaving the page.
  */
 export function backFilmStep(step: number): void {
-  if (window.history.state?.[PUSHED] === true) {
+  if (readFilmStep() === step && window.history.state?.[PUSHED] === true) {
     window.history.back();
     return;
   }
