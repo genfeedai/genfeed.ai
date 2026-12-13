@@ -976,7 +976,7 @@
     },
     "packages/helpers": {
       "name": "@genfeedai/helpers",
-      "version": "2.4.0",
+      "version": "2.4.1",
       "dependencies": {
         "@genfeedai/contracts": "workspace:*",
         "clsx": "2.1.1",

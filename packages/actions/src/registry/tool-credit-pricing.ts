@@ -28,6 +28,7 @@ import {
 } from './media-generation';
 import {
   getMediaTransformOperation,
+  isFalTransform,
   isFreeMediaTransformOperation,
   MEDIA_TRANSFORM_TOOL_NAME,
 } from './media-transform';
@@ -207,7 +208,8 @@ export function estimateToolCreditCost(
   if (name === MEDIA_TRANSFORM_TOOL_NAME) {
     const operation = getMediaTransformOperation(name, args);
     if (!operation) return null;
-    if (isFreeMediaTransformOperation(operation)) return 0;
+    if (isFalTransform(operation) || isFreeMediaTransformOperation(operation))
+      return 0;
     // A video upscale is billed per second of the stored source at the target
     // resolution and frame rate, so only upscale_quote can name the amount.
     if (operation === 'upscale' && typeof args.videoId === 'string')

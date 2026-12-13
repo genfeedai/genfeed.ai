@@ -166,14 +166,8 @@ export class FalService {
     }
   }
 
-  /**
-   * Generate a video using a fal.ai model (e.g. Kling)
-   *
-   * @param modelId - fal.ai model ID (e.g. 'fal-ai/kling-video')
-   * @param input - Model input params
-   * @returns Video result with URL
-   */
-  async submitVideo(
+  /** Submit once and return the endpoint and request id needed for polling. */
+  async submitQueuedMedia(
     modelId: string,
     input: Record<string, unknown>,
     apiKeyOverride?: string,
@@ -202,6 +196,32 @@ export class FalService {
     externalId: string,
     apiKeyOverride?: string,
   ): Promise<VideoProviderRequestState> {
+    const result = await this.readQueuedMedia(externalId, apiKeyOverride);
+    if (result.state !== 'completed') return result;
+    const { asset: output } = result;
+    const quantities = z
+      .object({
+        width: z.number().int().positive(),
+        height: z.number().int().positive(),
+        duration: z.number().positive(),
+      })
+      .safeParse(output);
+    return {
+      state: 'completed',
+      videoUrl: output.url,
+      ...(quantities.success ? { quantities: quantities.data } : {}),
+    };
+  }
+
+  async readQueuedMedia(
+    externalId: string,
+    apiKeyOverride?: string,
+    kind: 'image' | 'video' | 'audio' = 'video',
+  ): Promise<
+    | { state: 'pending' }
+    | { state: 'failed'; reason: string }
+    | { state: 'completed'; asset: { url: string } }
+  > {
     const ref = parseFalRequestRef(externalId);
     if (!ref) throw new Error('Invalid fal video request reference');
     const apiKey =
@@ -249,25 +269,23 @@ export class FalService {
       .passthrough();
     const body = z
       .object({
+        image: asset.nullish(),
+        masks: z.array(asset).optional(),
+        audio: z.array(asset).optional(),
         video: asset.optional(),
         videos: z.array(asset).optional(),
-        url: z.string().optional(),
       })
       .passthrough()
       .parse(result.data);
-    const output = body.video ?? body.videos?.[0] ?? asset.parse(body);
-    const quantities = z
-      .object({
-        width: z.number().int().positive(),
-        height: z.number().int().positive(),
-        duration: z.number().positive(),
-      })
-      .safeParse(output);
-    return {
-      state: 'completed',
-      videoUrl: output.url,
-      ...(quantities.success ? { quantities: quantities.data } : {}),
-    };
+    const output =
+      kind === 'image'
+        ? (body.image ?? body.masks?.[0])
+        : kind === 'audio'
+          ? body.audio?.[0]
+          : (body.video ?? body.videos?.[0] ?? asset.safeParse(body).data);
+    return output
+      ? { state: 'completed', asset: output }
+      : { state: 'failed', reason: 'Missing media output' };
   }
 
   async generateVideo(

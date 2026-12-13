@@ -295,6 +295,25 @@ nothing falls back to a platform account.
   for a saved voice, or `externalVoiceId` to first save a voice from the
   connected account) makes the voice the brand default.
 
+## Segment media and generate synchronized effects
+
+Use `find_tools(name=generate_media)` and choose `action=transform`. These operations send an owned Library asset to fal and bill the organization's connected fal key directly. Obtain approval for the external charge before starting. There is no Genfeed credit charge or platform key fallback.
+
+- `segment_image` takes `imageId`. SAM 3 returns a PNG cutout by default. Use `applyMask: false` for a mask.
+- `segment_video` takes `videoId` and tracks the selection through the video. Request a WebM cutout with `applyMask: true` or an MP4 mask with `false`.
+- Both take a text `prompt`, `pointPrompts`, `boxPrompts` or a combination. Coordinates use original source pixels from the top left. Label 0 excludes a point and 1 includes it. Share an `objectId` to refine one object.
+- `video_sfx` takes `videoId` and optional sound direction in `prompt`. Mirelo SFX 2.0 generates one WAV timed to the video. Set `soundDuration` in seconds (1–600, default 10, capped at clip length).
+
+```json
+{"action":"transform","input":{"operation":"segment_image","brandId":"BRAND","imageId":"IMAGE","pointPrompts":[{"x":94,"y":110,"label":1}],"boxPrompts":[{"xMin":40,"yMin":50,"xMax":160,"yMax":210}],"applyMask":false}}
+```
+
+Poll `check_job(action=job, input={jobId})` with the returned receipt as the same user and organization. On completion, download the temporary URL promptly. Use `upload_media` to retain the result in the Library. A changed fal key invalidates the receipt. If submission times out, check fal before submitting again.
+
+## Custom motion graphics and 3D scenes
+
+Check `get_generation_catalog(action=visual_code_catalog)` for availability. Quote the [Motion composition](/guides/visual-code) with `visual_code_quote` and approve its maximum credits before calling `generate_media(action=visual_code)`. Poll `check_job(action=visual_code_project)` for previews, diagnostics and Library outputs. Use `visual_code_revise` and `visual_code_export` with a fresh quote and the expected revision. The separate `model_3d` action creates a model from an image.
+
 ## Video upscale
 
 `generate_media(action=transform)` upscales a finished Library video the same way the

@@ -177,3 +177,41 @@ test('a brand font whose file is unusable shows the fallback the engine used', {
       'the engine must not claim the brand font drew the text',
     );
 });
+
+test('renders distinct frames of a lit Three.js scene without a GPU', {
+  skip: !browser,
+  timeout: 240_000,
+}, async () => {
+  const input = await evidenceInput([
+    { format: 'png', frame: 0 },
+    { format: 'png', frame: 5 },
+  ]);
+  input.assets = [];
+  input.sourceCode = `
+import React, { useLayoutEffect, useRef } from 'react';
+import { useCurrentFrame } from 'remotion';
+import * as THREE from 'three';
+import { SVGRenderer } from 'three/addons/renderers/SVGRenderer.js';
+export function VisualComposition() {
+  const mount = useRef(null);
+  const frame = useCurrentFrame();
+  useLayoutEffect(() => {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, 320/256, 0.1, 100);
+    camera.position.z = 5;
+    const light = new THREE.DirectionalLight(0xffffff, 2);
+    light.position.set(1,2,3);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(2,1,1), new THREE.MeshLambertMaterial({color:0xff7040}));
+    mesh.rotation.set(0.3,frame/5,0);
+    scene.add(mesh,light);
+    const renderer = new SVGRenderer();
+    renderer.setSize(320,256);
+    renderer.render(scene,camera);
+    mount.current.replaceChildren(renderer.domElement);
+    return () => { mesh.geometry.dispose(); mesh.material.dispose(); };
+  },[frame]);
+  return <div ref={mount}/>;
+}`;
+  const [first, last] = await render(input.outputs, input);
+  assert.notEqual(first.bytes, last.bytes);
+});

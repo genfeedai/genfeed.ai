@@ -141,7 +141,19 @@ export function handleAccountManagementTool(
   > = {
     get_orgs: () => describeOrganizations(client),
     get_job_status: async (a) => {
-      const status = await client.getJobStatus(a.jobId as string);
+      const jobId = String(a.jobId);
+      let status: Record<string, unknown>;
+      if (jobId.startsWith('fal1.')) {
+        const brandId = jobId.split('.')[1];
+        const result = await client.executeAgentTool(
+          'transform_media',
+          { operation: 'transform_status', brandId, jobId },
+          { brandId },
+        );
+        if (!result.success || !result.data || typeof result.data !== 'object')
+          throw new Error(result.error || 'Transform job unavailable.');
+        status = { ...result.data };
+      } else status = await client.getJobStatus(jobId);
       const artifact = await toNativeMcpMediaResult(
         status,
         mediaOrigins,

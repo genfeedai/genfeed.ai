@@ -1,0 +1,188 @@
+import { describe, expect, it, vi } from 'vitest';
+import { AgentFalTransformService } from './agent-fal-transform.service';
+
+const ctx = { organizationId: 'org', brandId: 'brand', userId: 'actor' };
+function harness() {
+  const findFirst = vi.fn().mockResolvedValue({
+    s3Key: 'owned/source',
+    metadata: { width: 640, height: 480 },
+  });
+  const lookupApiKeyWithIdentity = vi
+    .fn()
+    .mockResolvedValue({ apiKey: 'tenant-key', credentialId: 'v1' });
+  const submitQueuedMedia = vi.fn(
+    async (endpoint: string) => `fal-request:${endpoint}:req-1`,
+  );
+  const readQueuedMedia = vi.fn().mockResolvedValue({
+    state: 'completed',
+    asset: { url: 'https://output.example/result' },
+  });
+  const service = new AgentFalTransformService(
+    { ingredient: { findFirst } } as never,
+    { lookupApiKeyWithIdentity } as never,
+    { submitQueuedMedia, readQueuedMedia } as never,
+    {
+      tokenEncryptionKey: 'test-only',
+      mediaUrlConfig: { cdnUrl: 'https://cdn.example' },
+    } as never,
+  );
+  return {
+    service,
+    findFirst,
+    lookupApiKeyWithIdentity,
+    submitQueuedMedia,
+    readQueuedMedia,
+  };
+}
+describe('Library fal transforms', () => {
+  it.each([
+    [
+      'segment_image',
+      {
+        imageId: 'source',
+        pointPrompts: [{ x: 2, y: 4, objectId: 1, label: 0 }],
+        boxPrompts: [{ xMin: 0, yMin: 0, xMax: 64, yMax: 64, objectId: 1 }],
+        applyMask: false,
+      },
+      'fal-ai/sam-3/image',
+      {
+        image_url: 'https://cdn.example/owned/source',
+        point_prompts: [{ x: 2, y: 4, label: 0, object_id: 1 }],
+        box_prompts: [
+          { x_min: 0, y_min: 0, x_max: 64, y_max: 64, object_id: 1 },
+        ],
+        apply_mask: false,
+        prompt: '',
+      },
+      'image',
+    ],
+    [
+      'segment_video',
+      { videoId: 'source', prompt: 'wheel' },
+      'fal-ai/sam-3/video',
+      {
+        video_url: 'https://cdn.example/owned/source',
+        prompt: 'wheel',
+        apply_mask: true,
+        video_output_type: 'VP9 (.webm)',
+      },
+      'video',
+    ],
+    [
+      'video_sfx',
+      { videoId: 'source', prompt: 'rain', soundDuration: 12 },
+      'mirelo-ai/sfx2.0/video-to-audio',
+      {
+        video_url: 'https://cdn.example/owned/source',
+        duration: 12,
+        text_prompt: 'rain',
+        num_samples: 1,
+        preserve_speech: false,
+      },
+      'audio',
+    ],
+  ] as const)(
+    'submits %s on the tenant key and returns a scoped result',
+    async (operation, params, endpoint, input, kind) => {
+      const { service, submitQueuedMedia, findFirst } = harness();
+      const start = await service.run(operation, params, ctx);
+      expect(findFirst.mock.calls[0][0].where).toMatchObject({
+        organizationId: 'org',
+        brandId: 'brand',
+        id: 'source',
+        isDeleted: false,
+      });
+      expect(submitQueuedMedia).toHaveBeenCalledWith(
+        endpoint,
+        expect.objectContaining(input),
+        'tenant-key',
+      );
+      expect(start).toMatchObject({
+        creditsUsed: 0,
+        success: true,
+        data: { kind, billingMode: 'byok', status: 'PROCESSING' },
+      });
+      const jobId = (start.data as { jobId: string }).jobId;
+      expect(
+        await service.run('transform_status', { jobId }, ctx),
+      ).toMatchObject({
+        success: true,
+        data: {
+          kind,
+          status: 'COMPLETED',
+          url: 'https://output.example/result',
+        },
+      });
+    },
+  );
+  it('rejects forged, cross-scope and rotated-key receipts before provider lookup', async () => {
+    const { service, readQueuedMedia, lookupApiKeyWithIdentity } = harness();
+    const start = await service.run('video_sfx', { videoId: 'source' }, ctx);
+    const jobId = (start.data as { jobId: string }).jobId;
+    for (const other of [
+      { userId: 'other' },
+      { brandId: 'other' },
+      { organizationId: 'other' },
+    ]) {
+      expect(
+        (await service.run('transform_status', { jobId }, { ...ctx, ...other }))
+          .success,
+      ).toBe(false);
+    }
+    expect(
+      (
+        await service.run(
+          'transform_status',
+          { jobId: jobId.replace('req-1', 'req-2') },
+          ctx,
+        )
+      ).success,
+    ).toBe(false);
+    lookupApiKeyWithIdentity.mockResolvedValue({
+      apiKey: 'new-key',
+      credentialId: 'v2',
+    });
+    expect(
+      (await service.run('transform_status', { jobId }, ctx)).success,
+    ).toBe(false);
+    expect(readQueuedMedia).not.toHaveBeenCalled();
+  });
+  it('never submits invalid prompts, missing assets or missing credentials', async () => {
+    const { service, findFirst, lookupApiKeyWithIdentity, submitQueuedMedia } =
+      harness();
+    for (const input of [
+      {},
+      { prompt: ' ' },
+      { pointPrompts: [{ x: 640, y: 0 }] },
+      { boxPrompts: [{ xMin: 1, xMax: 0, yMin: 1, yMax: 3 }] },
+    ]) {
+      expect(
+        (
+          await service.run(
+            'segment_image',
+            { imageId: 'source', ...input },
+            ctx,
+          )
+        ).success,
+      ).toBe(false);
+    }
+    expect(
+      (
+        await service.run(
+          'video_sfx',
+          { videoId: 'source', soundDuration: 601 },
+          ctx,
+        )
+      ).success,
+    ).toBe(false);
+    findFirst.mockResolvedValueOnce(null);
+    expect(
+      (await service.run('video_sfx', { videoId: 'missing' }, ctx)).success,
+    ).toBe(false);
+    lookupApiKeyWithIdentity.mockResolvedValue(undefined);
+    expect(
+      (await service.run('video_sfx', { videoId: 'source' }, ctx)).success,
+    ).toBe(false);
+    expect(submitQueuedMedia).not.toHaveBeenCalled();
+  });
+});

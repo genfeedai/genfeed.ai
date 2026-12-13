@@ -140,9 +140,11 @@ export {
 export {
   DIGITAL_TWIN_TRANSFORM_OPERATIONS,
   type DigitalTwinTransformOperation,
+  type FalTransform,
   findInapplicableMediaTransformParameters,
   getMediaTransformOperation,
   isDigitalTwinTransformOperation,
+  isFalTransform,
   isFreeMediaTransformOperation,
   isMediaTransformOperation,
   MEDIA_MERGE_TRANSITION_EASE_UNSUPPORTED,
