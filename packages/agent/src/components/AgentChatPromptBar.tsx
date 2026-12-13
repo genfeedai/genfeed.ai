@@ -20,6 +20,7 @@ import type { ConversationComposerSendOptions } from '@genfeedai/agent/models/co
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import type { AgentSocketConnectionState } from '@genfeedai/agent/stores/agent-chat.store';
 import type { ComposerFollowUp } from '@genfeedai/agent/utils/composer-follow-up-queue.util';
+import { isProposedPlanAwaitingApproval } from '@genfeedai/agent/utils/proposed-plan.util';
 import type { KnowledgeSelection } from '@genfeedai/contracts/interfaces';
 import type {
   AttachmentItem,
@@ -31,6 +32,9 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import PromptBarContainer from '@ui/layout/prompt-bar-container/PromptBarContainer';
 import type { ReactElement, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+
+const TOP_CONTENT_CAP =
+  'max-h-[min(30dvh,12rem)] overflow-y-auto overscroll-contain';
 
 type AgentChatPromptBarProps = {
   apiService: AgentApiService;
@@ -187,7 +191,7 @@ export function AgentChatPromptBar({
   // wedge between that panel and the prompt it attaches to.
   const hasComposerStatusPanel =
     hasRunningTasks ||
-    latestProposedPlan?.status === 'awaiting_approval' ||
+    isProposedPlanAwaitingApproval(latestProposedPlan) ||
     (isTurnStalled && isRunActive) ||
     Boolean(pendingInputRequest) ||
     Boolean(reviewDock.activeActionId && reviewDock.dockElement);
@@ -195,24 +199,46 @@ export function AgentChatPromptBar({
     showSuggestedActionsWhenNotEmpty &&
     Boolean(promptBarSuggestions) &&
     !hasComposerStatusPanel;
+  // The dock composer caps what sits above the prompt so the transcript keeps
+  // its room. A plan awaiting review tucks under the prompt and scrolls its own
+  // body, so then only the rows above the plan keep the cap: capping the plan
+  // too would clip its seam and nest a second scroll.
+  const isTopContentCapped = isDockComposer && !pendingInputRequest;
+  const isPlanDocked =
+    isProposedPlanAwaitingApproval(latestProposedPlan) &&
+    Boolean(reviewDock.dockElement);
+  // Both wrappers stay mounted whichever one holds the cap, so the queue
+  // keeps its open or folded state when a plan docks.
   const topContent = (
-    <>
-      {composerBanner ? <div className="pb-3">{composerBanner}</div> : null}
-      {followUps.length > 0 &&
-      onMoveFollowUp &&
-      onRemoveFollowUp &&
-      onSendFollowUpNow ? (
-        <ComposerFollowUpQueue
-          isBusy={isBusy}
-          isInterrupting={isInterruptingFollowUps}
-          onMove={onMoveFollowUp}
-          onRemove={onRemoveFollowUp}
-          onRetry={onRetryFollowUp}
-          onSendNow={onSendFollowUpNow}
-          queue={followUps}
-        />
-      ) : null}
-      {statusStack}
+    <div
+      className={cn(isTopContentCapped && !isPlanDocked && TOP_CONTENT_CAP)}
+      data-composer-top-scroll={
+        isTopContentCapped && !isPlanDocked ? '' : undefined
+      }
+    >
+      <div
+        className={cn(isTopContentCapped && isPlanDocked && TOP_CONTENT_CAP)}
+        data-composer-top-scroll={
+          isTopContentCapped && isPlanDocked ? '' : undefined
+        }
+      >
+        {composerBanner ? <div className="pb-3">{composerBanner}</div> : null}
+        {followUps.length > 0 &&
+        onMoveFollowUp &&
+        onRemoveFollowUp &&
+        onSendFollowUpNow ? (
+          <ComposerFollowUpQueue
+            isBusy={isBusy}
+            isInterrupting={isInterruptingFollowUps}
+            onMove={onMoveFollowUp}
+            onRemove={onRemoveFollowUp}
+            onRetry={onRetryFollowUp}
+            onSendNow={onSendFollowUpNow}
+            queue={followUps}
+          />
+        ) : null}
+        {statusStack}
+      </div>
       {/* A waiting generation review renders here (see GenerationActionCard). */}
       <div
         className="empty:hidden"
@@ -226,7 +252,7 @@ export function AgentChatPromptBar({
           {promptBarSuggestions}
         </div>
       ) : null}
-    </>
+    </div>
   );
   // A portal already owns the track width. The surface column matches the
   // transcript's max-w-3xl itself. Never re-center with a second max-w.
@@ -236,15 +262,7 @@ export function AgentChatPromptBar({
       maxWidth={isPortaled || isSurfaceColumn ? 'full' : '4xl'}
       // Elevation belongs to the input. A stack-wide fade darkens the
       // transcript above warnings and errors instead of lifting the prompt.
-      topContent={
-        isDockComposer && !pendingInputRequest ? (
-          <div className="max-h-[min(30dvh,12rem)] overflow-y-auto overscroll-contain">
-            {topContent}
-          </div>
-        ) : (
-          topContent
-        )
-      }
+      topContent={topContent}
       zIndex={40}
       containerRef={onOverlayElement}
       className={cn(
