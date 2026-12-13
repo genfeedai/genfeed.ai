@@ -443,7 +443,7 @@ function buildCapturedPostData(
     description: capture.description,
     label:
       capture.description.slice(0, 80) ||
-      (options?.origin === 'link' ? 'Imported post' : 'Captured publication'),
+      (options ? 'Imported post' : 'Captured publication'),
     category: PostCategory.TEXT,
     source: 'extension',
     externalId: normalized.externalId,
@@ -473,11 +473,13 @@ function buildCapturedPostData(
         author: capture.author ? { ...capture.author } : null,
         ...(options?.thread ? { thread: { ...options.thread } } : {}),
         evidence:
-          options?.origin === 'link'
-            ? capture.platform === 'linkedin'
-              ? 'url-reported-publication'
-              : 'provider-read'
-            : 'client-reported-publication',
+          options?.origin === 'source-post'
+            ? 'provider-read'
+            : options?.origin === 'link'
+              ? capture.platform === 'linkedin'
+                ? 'url-reported-publication'
+                : 'provider-read'
+              : 'client-reported-publication',
         observedVisibility,
       },
     },

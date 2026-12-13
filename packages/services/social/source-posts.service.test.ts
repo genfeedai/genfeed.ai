@@ -41,6 +41,25 @@ describe('SourcePostsService canonical identity contract', () => {
     );
   });
 
+  it('saves an imported post under its brand', async () => {
+    mockInstance.post.mockResolvedValue({
+      data: { ingredientIds: ['i1'], isCreated: true, postId: 'post-1' },
+    });
+
+    await expect(
+      service.saveAsPost('source-post-1', { brandId: 'brand-1' }),
+    ).resolves.toEqual({
+      ingredientIds: ['i1'],
+      isCreated: true,
+      postId: 'post-1',
+    });
+    expect(mockInstance.post).toHaveBeenCalledWith(
+      '/source-post-1/actions/save',
+      {},
+      { params: { brandId: 'brand-1' } },
+    );
+  });
+
   it('does not expose a native twitter action client (#2665)', () => {
     expect(service).not.toHaveProperty('publishTwitterAction');
   });

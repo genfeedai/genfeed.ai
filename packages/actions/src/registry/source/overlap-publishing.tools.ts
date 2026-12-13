@@ -28,11 +28,17 @@ export const OVERLAP_PUBLISHING_TOOLS: SourceTool[] = [
           type: 'string',
         },
         postId: {
-          description: 'ID of the existing post to repurpose.',
+          description:
+            'ID of the existing post to repurpose. Give this or sourcePostId.',
+          type: 'string',
+        },
+        sourcePostId: {
+          description:
+            "ID of a post the brand's own connected account published outside Genfeed (an imported own-account post). It is saved as a Genfeed post, with its media copied into the Library, then repurposed. Give this or postId.",
           type: 'string',
         },
       },
-      required: ['postId', 'platform', 'mode'],
+      required: ['platform', 'mode'],
       type: 'object',
     },
     requiredRole: 'user',

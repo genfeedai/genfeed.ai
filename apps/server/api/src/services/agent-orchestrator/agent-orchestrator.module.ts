@@ -48,6 +48,7 @@ import { PostsModule } from '@api/collections/posts/posts.module';
 import { ReviewInboxCoreModule } from '@api/collections/review-inbox/review-inbox-core.module';
 import { SettingsModule } from '@api/collections/settings/settings.module';
 import { SocialInboxModule } from '@api/collections/social-inbox/social-inbox.module';
+import { SourcePostsModule } from '@api/collections/source-posts/source-posts.module';
 import { TrendsModule } from '@api/collections/trends/trends.module';
 import { UsersModule } from '@api/collections/users/users.module';
 import { VideosCoreModule } from '@api/collections/videos/videos-core.module';
@@ -283,6 +284,7 @@ import { Module } from '@nestjs/common';
     PostGroupsModule,
     PostsModule,
     QueuesModule,
+    SourcePostsModule,
     ReviewInboxCoreModule,
     SettingsModule,
     SocialInboxModule,

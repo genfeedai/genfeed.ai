@@ -1,6 +1,7 @@
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
+import { SourcePostMediaPendingError } from '@api/collections/source-posts/services/source-post-library.service';
 import { runWithActionOrigin, SERVER_TOKENS } from '@api/index';
 import { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/agent-publish-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
@@ -55,7 +56,21 @@ interface RepurposeServiceFake {
   }>;
 }
 
-function createHandler(postRepurposeService?: RepurposeServiceFake) {
+interface SourcePostLibraryFake {
+  findBrandId(
+    sourcePostId: string,
+    organizationId: string,
+  ): Promise<string | null>;
+  saveAsPost(
+    sourcePostId: string,
+    context: { brandId: string; organizationId: string; userId: string },
+  ): Promise<{ ingredientIds: string[]; isCreated: boolean; postId: string }>;
+}
+
+function createHandler(
+  postRepurposeService?: RepurposeServiceFake,
+  sourcePostLibraryService?: SourcePostLibraryFake,
+) {
   const postGroupsService = {
     create: vi
       .fn()
@@ -179,6 +194,8 @@ function createHandler(postRepurposeService?: RepurposeServiceFake) {
     mediaReadinessService as never,
     autonomousPolicy as never,
     turboRunService as never,
+    undefined,
+    sourcePostLibraryService as never,
   );
 
   return {
@@ -1070,6 +1087,125 @@ describe('repurpose_post through the MCP (#10583)', () => {
     const result = await f.handler.repurposePost(repurposeParams, mcpContext());
 
     expect(result.success).toBe(false);
+  });
+});
+
+describe('repurpose_post from an imported own-account post', () => {
+  const mcpContext = (): ToolExecutionContext => ({
+    organizationId: 'org-1',
+    userId: 'user-1',
+  });
+  const importParams = {
+    mode: PostRepurposeMode.DETERMINISTIC,
+    platform: 'linkedin',
+    sourcePostId: 'sp-1',
+  };
+
+  function repurposeImport(library: Partial<SourcePostLibraryFake> = {}) {
+    const sourcePostLibrary = {
+      findBrandId: vi.fn().mockResolvedValue('brand-1'),
+      saveAsPost: vi.fn().mockResolvedValue({
+        ingredientIds: ['ing-1'],
+        isCreated: true,
+        postId: 'saved-post',
+      }),
+      ...library,
+    };
+    const f = createHandler(
+      {
+        repurpose: async ({ platform, postId }) => ({
+          adjustments: [],
+          draft: { id: `${postId}-${platform}-draft` },
+        }),
+      },
+      sourcePostLibrary,
+    );
+    f.postsService.findOneSelect.mockResolvedValue({ brandId: 'brand-1' });
+    return { ...f, sourcePostLibrary };
+  }
+
+  it('saves the imported post, then repurposes the saved post', async () => {
+    const f = repurposeImport();
+
+    const result = await runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+      f.handler.repurposePost(importParams, mcpContext()),
+    );
+
+    expect(f.sourcePostLibrary.findBrandId).toHaveBeenCalledWith(
+      'sp-1',
+      'org-1',
+    );
+    expect(f.sourcePostLibrary.saveAsPost).toHaveBeenCalledWith('sp-1', {
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    });
+    expect(result).toMatchObject({
+      data: { id: 'saved-post-linkedin-draft', status: 'draft' },
+      success: true,
+    });
+  });
+
+  it('checks the brand before copying any media', async () => {
+    const f = repurposeImport();
+    f.agentScopeContextService.assertBrandAuthorized.mockRejectedValueOnce(
+      new ForbiddenException('Brand access denied'),
+    );
+
+    const result = await runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+      f.handler.repurposePost(importParams, mcpContext()),
+    );
+
+    expect(result).toMatchObject({
+      error: 'Brand access denied',
+      success: false,
+    });
+    expect(f.sourcePostLibrary.saveAsPost).not.toHaveBeenCalled();
+  });
+
+  it('reports an imported post outside the organization as not found', async () => {
+    const f = repurposeImport({ findBrandId: vi.fn().mockResolvedValue(null) });
+
+    const result = await runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+      f.handler.repurposePost(importParams, mcpContext()),
+    );
+
+    expect(result).toMatchObject({
+      error: 'Source post sp-1 not found',
+      success: false,
+    });
+    expect(f.sourcePostLibrary.saveAsPost).not.toHaveBeenCalled();
+  });
+
+  it('asks to retry while the video is still being copied', async () => {
+    const f = repurposeImport({
+      saveAsPost: vi
+        .fn()
+        .mockRejectedValue(
+          new SourcePostMediaPendingError('The video is still being copied.'),
+        ),
+    });
+
+    const result = await runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+      f.handler.repurposePost(importParams, mcpContext()),
+    );
+
+    expect(result).toMatchObject({
+      error: 'The video is still being copied.',
+      success: false,
+    });
+  });
+
+  it('needs either a post or an imported post', async () => {
+    const f = repurposeImport();
+
+    const result = await f.handler.repurposePost(
+      { mode: PostRepurposeMode.DETERMINISTIC, platform: 'linkedin' },
+      mcpContext(),
+    );
+
+    expect(result.success).toBe(false);
+    expect(f.sourcePostLibrary.findBrandId).not.toHaveBeenCalled();
   });
 });
 
