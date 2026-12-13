@@ -69,12 +69,15 @@ export class EventFilmRemindersService
       for (const row of rows) {
         const { orderId, reminderAt, reminderCount } = row;
         const lease = new Date(now.getTime() + 300_000);
+        // A later cutoff can find every reminder already sent: only the deadline email is left.
+        const spent =
+          reminderCount >= delays.length && now.getTime() < deadline;
         // sql-risk-audit: ignore bulk-write-tenant-review -- Claim a single due guest preview using its persisted send slot.
         const claim = await this.db.eventFilm.updateMany({
           where: { ...eligible, orderId, reminderAt, reminderCount },
-          data: { reminderAt: lease },
+          data: { reminderAt: spent ? new Date(deadline) : lease },
         });
-        if (!claim.count) continue;
+        if (!claim.count || spent) continue;
         const film = await this.db.eventFilm.findFirst({
           where: { ...eligible, orderId, reminderAt: lease },
           include: { order: true },

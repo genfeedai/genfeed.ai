@@ -83,7 +83,7 @@ export const CHRISTMAS_FILM: EventFilmConfig = {
     song: { eur: 2390, usd: 2399 },
   },
   sampleUrl: null,
-  cutoff: '2026-12-22T22:59:59Z',
+  cutoff: '2026-12-23T11:00:00Z',
 };
 
 export function filmTier(value: string): FilmTier {
