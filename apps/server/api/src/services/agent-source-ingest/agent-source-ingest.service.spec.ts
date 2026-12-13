@@ -376,7 +376,13 @@ describe('AgentSourceIngestService', () => {
           rows.find((row) => matches(row, where)) ?? null,
       );
       prisma.ingredient.updateMany.mockImplementation(
-        async ({ where, data }: { where: Partial<Row>; data: Partial<Row> }) => {
+        async ({
+          where,
+          data,
+        }: {
+          where: Partial<Row>;
+          data: Partial<Row>;
+        }) => {
           const hit = rows.filter((row) => matches(row, where));
           for (const row of hit) Object.assign(row, data);
           return { count: hit.length };
