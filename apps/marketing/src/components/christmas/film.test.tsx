@@ -48,7 +48,7 @@ function addPets(scope: ReturnType<typeof within>) {
   expect(isBlocked()).toBe(false);
 }
 
-const draftKey = filmDraftKey(false);
+const draftKey = filmDraftKey('partner');
 const page = <FilmQuestionnaire isStandalone locale="en" />;
 
 describe('Christmas film', () => {
@@ -142,7 +142,17 @@ describe('Christmas film', () => {
       expect(saved).not.toContain('test.jpg');
       const assign = vi.fn();
       vi.stubGlobal('location', { ...window.location, assign });
+      let finish = (_: { token: string }) => {};
+      preview.mockReturnValue(new Promise((done) => (finish = done)));
       fireEvent.click(scope.getByText(t('start')));
+      await waitFor(() => expect(preview).toHaveBeenCalled());
+      // While the preview is on its way the answers cannot change.
+      fireEvent.change(scope.getByLabelText(t('email')), {
+        target: { value: 'late@example.com' },
+      });
+      expect(scope.getByDisplayValue('mia@example.com')).toBeTruthy();
+      expect(window.localStorage.getItem(draftKey)).not.toContain('late@');
+      finish({ token: 'poster' });
       await waitFor(() =>
         expect(preview).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -235,11 +245,25 @@ describe('Christmas film', () => {
     expect(screen.getByDisplayValue('33')).toBeTruthy();
     expect(screen.getByText(t('next')).closest('button')).toBeEnabled();
   });
+  it('keeps each gift link’s answers apart', () => {
+    const { gift } = filmCopy('en');
+    const first = render(page);
+    fireEvent.click(screen.getByRole('radio', { name: gift('mum') }));
+    first.unmount();
+    window.history.replaceState(null, '', '/christmas/start?recipient=kids');
+    const second = render(page);
+    expect(screen.getByRole('radio', { name: gift('kids') })).toBeChecked();
+    second.unmount();
+    window.history.replaceState(null, '', '/christmas/start?recipient=partner');
+    render(page);
+    expect(screen.getByRole('radio', { name: gift('mum') })).toBeChecked();
+  });
   it('starts over from the gift in the link when the saved answers are unreadable', () => {
-    window.localStorage.setItem(draftKey, '{"version":1,"draft":{"cast":[]}}');
+    const kidsKey = filmDraftKey('kids');
+    window.localStorage.setItem(kidsKey, '{"version":1,"draft":{"cast":[]}}');
     window.history.replaceState(null, '', '/christmas/start?recipient=kids');
     render(page);
-    expect(window.localStorage.getItem(draftKey)).toBeNull();
+    expect(window.localStorage.getItem(kidsKey)).toBeNull();
     expect(
       screen.getByRole('radio', { name: filmCopy('en').gift('kids') }),
     ).toBeChecked();

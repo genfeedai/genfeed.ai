@@ -74,7 +74,11 @@ const readNoStep = () => null;
  * the landing page named. Runs in the browser only: the page renders the
  * questionnaire on the client, so there is nothing to hydrate against.
  */
-function startingDraft(locale: MarketingLocale, key: string): FilmDraft {
+function startingDraft(
+  locale: MarketingLocale,
+  recipient: FilmRecipient,
+  key: string,
+): FilmDraft {
   const voices = narrators(locale);
   const saved = readFilmDraft(key);
   if (saved) {
@@ -83,10 +87,6 @@ function startingDraft(locale: MarketingLocale, key: string): FilmDraft {
       ? saved
       : { ...saved, narrator: voices[0].id };
   }
-  const recipient =
-    FILM_RECIPIENTS.find(
-      (r) => r === new URLSearchParams(window.location.search).get('recipient'),
-    ) ?? 'partner';
   return {
     answers: { recipient, filmType: suggest(recipient) },
     cast: [person('lead')],
@@ -115,8 +115,18 @@ export default function FilmQuestionnaire({
 }) {
   const { t, gift } = filmCopy(locale);
   const turnstile = useEventTurnstile();
-  const draftKey = filmDraftKey(Boolean(photoOrderToken));
-  const [draft, setDraft] = useState(() => startingDraft(locale, draftKey));
+  // The gift in the link the buyer came from; their answers may change it.
+  const [linkRecipient] = useState(
+    () =>
+      FILM_RECIPIENTS.find(
+        (r) =>
+          r === new URLSearchParams(window.location.search).get('recipient'),
+      ) ?? 'partner',
+  );
+  const draftKey = filmDraftKey(linkRecipient, photoOrderToken);
+  const [draft, setDraft] = useState(() =>
+    startingDraft(locale, linkRecipient, draftKey),
+  );
   const { answers, cast, extras, pets, narrator, email } = draft;
   const [photos, setPhotos] = useState<Record<number, File>>({});
   const [busy, setBusy] = useState(false);
@@ -160,6 +170,8 @@ export default function FilmQuestionnaire({
   // Every answer and every move is saved as it happens, so a reload or a
   // return from the ad picks up where the buyer left off.
   function change(next: Partial<FilmDraft>) {
+    // The preview is on its way with these answers; a late edit would be lost.
+    if (busy) return;
     const saved = { ...draft, step, ...next };
     setDraft(saved);
     saveFilmDraft(draftKey, saved);
@@ -218,6 +230,9 @@ export default function FilmQuestionnaire({
       window.scrollTo({ top: 0 });
       return;
     }
+    // These exact answers are cleared once the preview exists.
+    const submitted = { ...draft, step };
+    saveFilmDraft(draftKey, submitted);
     setBusy(true);
     try {
       const uploadIds: string[] = [];
@@ -264,7 +279,7 @@ export default function FilmQuestionnaire({
           : readEventAttribution(withoutFilmStep(window.location)),
         turnstileToken: await turnstile(),
       });
-      clearFilmDraft(draftKey);
+      clearFilmDraft(draftKey, submitted);
       window.location.assign(localizedPath(`/christmas/film/${token}`, locale));
     } catch (e) {
       setError(
@@ -477,6 +492,7 @@ export default function FilmQuestionnaire({
           aria-label={t('email')}
           placeholder="name@example.com"
           value={email}
+          disabled={busy}
           onChange={(e) => change({ email: e.target.value })}
         />
       )}

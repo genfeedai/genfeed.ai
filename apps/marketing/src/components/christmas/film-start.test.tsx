@@ -1,7 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { filmCopy } from './film-copy';
-import { type FilmDraft, readFilmDraft, saveFilmDraft } from './film-draft';
+import {
+  clearFilmDraft,
+  type FilmDraft,
+  filmDraftKey,
+  readFilmDraft,
+  saveFilmDraft,
+} from './film-draft';
 import { FilmStart } from './film-start';
 
 const draft: FilmDraft = {
@@ -48,5 +54,31 @@ describe('starting the Christmas film', () => {
     expect(readFilmDraft('test', now)).toEqual(draft);
     expect(readFilmDraft('test', now + 8 * 24 * 60 * 60 * 1000)).toBeNull();
     expect(window.localStorage.getItem('test')).toBeNull();
+  });
+
+  it('forgets saved answers dated in the future', () => {
+    saveFilmDraft('test', draft);
+    expect(readFilmDraft('test', Date.now() - 60_000)).toBeNull();
+    expect(window.localStorage.getItem('test')).toBeNull();
+  });
+
+  it('clears only the answers that were submitted', () => {
+    saveFilmDraft('test', draft);
+    clearFilmDraft('test', { ...draft, email: 'other@example.com' });
+    expect(readFilmDraft('test')).toEqual(draft);
+    clearFilmDraft('test', draft);
+    expect(window.localStorage.getItem('test')).toBeNull();
+  });
+
+  it('keeps answers per gift and per photos order, never storing the order link', () => {
+    const keys = [
+      filmDraftKey('partner'),
+      filmDraftKey('kids'),
+      filmDraftKey('partner', 'secret-a'),
+      filmDraftKey('partner', 'secret-b'),
+    ];
+    expect(new Set(keys).size).toBe(4);
+    expect(keys.join()).not.toContain('secret');
+    expect(filmDraftKey('kids', 'secret-a')).toBe(keys[2]);
   });
 });

@@ -34,15 +34,33 @@ export interface FilmDraft {
  * comes back from the ad a day later should find their answers.
  */
 const KEY = 'genfeed.christmas-film';
-/** A photos order adds a film from its own page, so it keeps its own answers. */
-const UPSELL_KEY = 'genfeed.christmas-film.upsell';
 const VERSION = 1;
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_CAST = 2;
 const MAX_EXTRAS = 6;
 
-export function filmDraftKey(isUpsell: boolean): string {
-  return isUpsell ? UPSELL_KEY : KEY;
+/** FNV-1a: the order token is a private link, so only its hash is stored. */
+function hash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+/**
+ * Each gift link keeps its own answers, so a buyer who opens the kids' film
+ * after the partner's starts fresh, and each photos order adding a film keeps
+ * its own.
+ */
+export function filmDraftKey(
+  recipient: string,
+  photoOrderToken?: string,
+): string {
+  return photoOrderToken
+    ? `${KEY}.order-${hash(photoOrderToken)}`
+    : `${KEY}.${recipient}`;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -110,11 +128,14 @@ export function readFilmDraft(key: string, now = Date.now()): FilmDraft | null {
     const raw = window.localStorage.getItem(key);
     if (raw === null) return null;
     const stored: unknown = JSON.parse(raw);
+    // A save from the future means a wrong clock: it cannot be aged, so drop it.
+    const age = isObject(stored) ? now - Number(stored.savedAt) : Number.NaN;
     if (
       isObject(stored) &&
       stored.version === VERSION &&
-      typeof stored.savedAt === 'number' &&
-      now - stored.savedAt < MAX_AGE_MS &&
+      Number.isFinite(age) &&
+      age >= 0 &&
+      age < MAX_AGE_MS &&
       isDraft(stored.draft)
     ) {
       return stored.draft;
@@ -138,9 +159,20 @@ export function saveFilmDraft(key: string, draft: FilmDraft): void {
   }
 }
 
-/** Forgets the answers once the poster is requested. */
-export function clearFilmDraft(key: string): void {
+/**
+ * Forgets the answers once the preview is requested, unless another tab has
+ * changed them since: those are a different film, still being written.
+ */
+export function clearFilmDraft(key: string, submitted: FilmDraft): void {
   try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === null) return;
+    const stored: unknown = JSON.parse(raw);
+    if (
+      isObject(stored) &&
+      JSON.stringify(stored.draft) !== JSON.stringify(submitted)
+    )
+      return;
     window.localStorage.removeItem(key);
   } catch {
     // Blocked storage held nothing to clear.
