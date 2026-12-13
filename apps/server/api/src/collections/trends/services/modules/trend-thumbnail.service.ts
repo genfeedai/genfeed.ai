@@ -16,7 +16,7 @@ const THUMBNAIL_UPLOAD_TYPE = 'trend-thumbnails';
 const EXTERNAL_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** The stored cover of a trend row, or null when it still points at the platform. */
-export function readStoredThumbnail(
+function readStoredThumbnail(
   data: unknown,
 ): StoredTrendThumbnail | null {
   if (typeof data !== 'object' || data === null) {
