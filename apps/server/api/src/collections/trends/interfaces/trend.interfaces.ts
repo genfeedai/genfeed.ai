@@ -352,3 +352,9 @@ export interface TrendCorpusFreshnessResult {
   segments: TrendCorpusFreshnessSegment[];
   providerFailures: TrendProviderFailureSummary[];
 }
+
+/** A trend cover copied to Genfeed storage, kept on the trend row. */
+export interface StoredTrendThumbnail {
+  thumbnailStorageKey: string;
+  thumbnailUrl: string;
+}
