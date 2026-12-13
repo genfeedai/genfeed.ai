@@ -196,15 +196,18 @@ export default function IngredientInspectorRail({
   // run the same handlers the asset cards do. Without them the quick actions
   // render as locked placeholders or drop out of the menu.
   const { openPostBatchModal } = usePostModal();
-  const handleDeleted = useCallback(() => {
-    // The rail lives in the shell, outside the Library list's tree: the list
-    // refetches on this event, and the panel closes on the trashed asset.
-    dispatchLibraryAssetsRefresh({ isListRefresh: true });
-    onDeleted?.();
-  }, [onDeleted]);
+  const handleDeleted = useCallback(
+    (deleted: IIngredient) => {
+      // The rail lives in the shell, outside the Library list's tree: the list
+      // refetches on this event, and the panel closes on the trashed asset.
+      dispatchLibraryAssetsRefresh({ isListRefresh: true });
+      onDeleted?.(deleted);
+    },
+    [onDeleted],
+  );
   const { handlers, loadingStates } = useIngredientActions({
+    onDeleted: handleDeleted,
     onPublishIngredient: openPostBatchModal,
-    onRefresh: handleDeleted,
   });
   const handleSeeDetails = useCallback(() => {
     if (detailHref) {

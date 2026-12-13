@@ -19,6 +19,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { claimPendingLibraryAssetRename } from '@/components/ingredients/inspector/library-asset-metadata-event';
 import IngredientsListContent from '@/features/ingredients/components/list/content/IngredientsListContent';
+import type { IngredientsListContentProps } from '@/features/ingredients/props/ingredients-list.props';
 
 const previewVisibility = vi.hoisted(() => ({ visible: false }));
 const library = vi.hoisted(() => ({
@@ -472,12 +473,12 @@ describe('IngredientsListContent', () => {
   });
 
   it('tells the grid to drop origin badges only when the page names the origin', () => {
-    const gridProps = {
+    const gridProps: Partial<IngredientsListContentProps> = {
       filteredIngredients: [videoIngredient],
       singularType: IngredientCategory.INGREDIENT,
       type: 'ingredients',
       viewMode: 'grid',
-    } as const;
+    };
     const { unmount } = renderContent({
       ...gridProps,
       isOriginBadgeHidden: true,

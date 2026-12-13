@@ -122,7 +122,7 @@ export interface IngredientInspectorRailProps {
   /** The ingredient's own page, when it has one; "See details" links there. */
   detailHref?: string;
   /** Runs once the asset is moved to Trash, so the host can close the rail. */
-  onDeleted?: () => void;
+  onDeleted?: (ingredient: IIngredient) => void;
   /** Opens the full-size lightbox; the preview is not interactive without it. */
   onOpenPreview?: () => void;
 }

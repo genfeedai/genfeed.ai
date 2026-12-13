@@ -28,7 +28,7 @@ const openPostBatchModal = vi.fn();
 const handleDownload = vi.fn();
 const handleShare = vi.fn();
 const handleDelete = vi.fn();
-let refreshAfterAction: (() => void) | undefined;
+let finishDelete: ((ingredient: IIngredient) => void) | undefined;
 const push = vi.fn();
 
 vi.mock(
@@ -50,13 +50,13 @@ vi.mock(
   '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions',
   () => ({
     useIngredientActions: ({
+      onDeleted,
       onPublishIngredient,
-      onRefresh,
     }: {
+      onDeleted?: (ingredient: IIngredient) => void;
       onPublishIngredient: (ingredient: IIngredient) => void;
-      onRefresh?: () => void;
     }) => {
-      refreshAfterAction = onRefresh;
+      finishDelete = onDeleted;
       return {
         handlers: {
           handleDelete,
@@ -705,10 +705,10 @@ describe('IngredientInspectorRail', () => {
     expect(handleDelete).toHaveBeenCalledWith(ingredient);
     expect(onDeleted).not.toHaveBeenCalled();
 
-    // The shared delete handler runs onRefresh once the asset is trashed.
-    refreshAfterAction?.();
+    // The shared delete handler names the asset once it is trashed.
+    finishDelete?.(ingredient);
     expect(refreshed).toHaveBeenCalledTimes(1);
-    expect(onDeleted).toHaveBeenCalledTimes(1);
+    expect(onDeleted).toHaveBeenCalledWith(ingredient);
     window.removeEventListener(LIBRARY_ASSETS_REFRESH_EVENT, refreshed);
   });
 

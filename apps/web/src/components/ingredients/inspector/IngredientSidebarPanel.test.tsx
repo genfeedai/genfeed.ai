@@ -39,8 +39,8 @@ vi.mock('@/components/ingredients/inspector/IngredientInspectorRail', () => ({
     onOpenPreview,
   }: {
     detailHref?: string;
-    ingredient: { metadataLabel: string };
-    onDeleted?: () => void;
+    ingredient: { id: string; metadataLabel: string };
+    onDeleted?: (ingredient: { id: string }) => void;
     onOpenPreview?: () => void;
   }) => (
     <div>
@@ -55,7 +55,13 @@ vi.mock('@/components/ingredients/inspector/IngredientInspectorRail', () => ({
       <input
         aria-label="asset-deleted"
         disabled={!onDeleted}
-        onClick={onDeleted}
+        onClick={() => onDeleted?.(ingredient)}
+        type="checkbox"
+      />
+      <input
+        aria-label="earlier-asset-deleted"
+        disabled={!onDeleted}
+        onClick={() => onDeleted?.({ id: 'asset-0' })}
         type="checkbox"
       />
     </div>
@@ -132,6 +138,16 @@ describe('IngredientSidebarPanel', () => {
     expect(deleted).toBeEnabled();
     fireEvent.click(deleted);
     expect(mocks.setSelectedAsset).toHaveBeenCalledWith(null);
+  });
+
+  it('stays open when a delete finishes after another asset was selected', async () => {
+    mocks.selectedIngredient = ingredient;
+    renderPanel();
+
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: 'earlier-asset-deleted' }),
+    );
+    expect(mocks.setSelectedAsset).not.toHaveBeenCalled();
   });
 
   it('offers the full-size preview only where a list answers the request', async () => {

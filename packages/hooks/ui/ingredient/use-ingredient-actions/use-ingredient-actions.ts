@@ -61,6 +61,8 @@ type AssetStatusSocketPayload = {
 export interface UseIngredientActionsOptions {
   scopeKey?: string;
   onArchived?: (ingredient: IIngredient) => void;
+  /** Runs, in place of onRefresh, once this hook has trashed the asset. */
+  onDeleted?: (ingredient: IIngredient) => void;
   onDeleteIngredient?: (ingredient: IIngredient) => void | Promise<void>;
   onPublishIngredient?: (ingredient: IIngredient) => void;
   onRefresh?: () => void | Promise<void>;
@@ -114,6 +116,7 @@ export interface VideoExtendConfirmData {
 export function useIngredientActions({
   scopeKey,
   onArchived,
+  onDeleted,
   onDeleteIngredient,
   onPublishIngredient,
   onRefresh,
@@ -608,7 +611,9 @@ export function useIngredientActions({
 
             logger.info(`${url} success`);
 
-            if (onRefresh) {
+            if (onDeleted) {
+              onDeleted(ingredient);
+            } else if (onRefresh) {
               await onRefresh();
             }
 
@@ -648,6 +653,7 @@ export function useIngredientActions({
       }
     },
     [
+      onDeleted,
       onDeleteIngredient,
       getCharacterReferenceWarning,
       getIngredientsService,
