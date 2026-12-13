@@ -192,6 +192,9 @@ describe('PostVariationService', () => {
       'collection:post',
       'query:post',
       'query:paginated:post',
+      'collection:post:org:org-1',
+      'query:post:org:org-1',
+      'query:paginated:post:org:org-1',
       'posts',
     ]);
     expect(
