@@ -43,6 +43,8 @@ export interface LibraryBrowserProps {
   /** Header copy for a page that seeds a filter. Ignored on a shelf. */
   preset?: LibraryBrowserPreset;
   scope?: PageScope.BRAND | PageScope.ORGANIZATION | PageScope.SUPERADMIN;
+  /** A page's own header actions, beside the view switch (Imported's Auto-sort). */
+  actions?: ReactNode;
   children?: ReactNode;
 }
 

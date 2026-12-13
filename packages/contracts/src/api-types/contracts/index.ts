@@ -53,6 +53,7 @@ export * from './ingredients.contract';
 export * from './instagram-authorized-signals.contract';
 export * from './instagram-publishing.contract';
 export * from './lenient-items';
+export * from './library-auto-sort.contract';
 export * from './linkedin-authorized-signals.contract';
 export * from './media-assessment.contract';
 export * from './media-moderation.contract';
