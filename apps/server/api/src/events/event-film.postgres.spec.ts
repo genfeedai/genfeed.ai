@@ -608,6 +608,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       { granted: true },
     );
     expect(create.mock.calls[0][0]).toMatchObject({
+      locale: 'de',
       line_items: [
         { price_data: { unit_amount: 5990, currency: 'eur' } },
         { price_data: { unit_amount: 1490, currency: 'eur' } },

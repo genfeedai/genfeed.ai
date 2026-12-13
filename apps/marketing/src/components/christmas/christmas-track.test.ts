@@ -56,6 +56,35 @@ describe('Christmas ad funnel events', () => {
     ]);
   });
 
+  it('names the page language on every ad event, so results split by fr, de and es', () => {
+    trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_PHOTO_UPLOADED, {
+      locale: 'fr',
+      surface: 'flow',
+    });
+    trackChristmasPurchase({
+      currency: 'eur',
+      locale: 'de',
+      photos: 3,
+      value: 4.99,
+    });
+
+    expect(window.dataLayer).toEqual([
+      { event: 'event_photo_uploaded', locale: 'fr', slug: 'christmas' },
+      {
+        currency: 'EUR',
+        event: CHRISTMAS_PURCHASE_EVENT,
+        locale: 'de',
+        photos: 3,
+        slug: 'christmas',
+        value: 4.99,
+      },
+    ]);
+    expect(captureWebsiteAnalyticsEvent).toHaveBeenCalledWith(
+      WEBSITE_ANALYTICS_EVENTS.EVENT_PHOTO_UPLOADED,
+      { locale: 'fr', slug: 'christmas', surface: 'flow' },
+    );
+  });
+
   it('keeps every other Christmas event out of the data layer', () => {
     trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_PAGE_VIEWED, {
       surface: 'landing',

@@ -1,3 +1,5 @@
+import type { MarketingLocale } from '@website-src/i18n/locale-codes';
+
 /**
  * PostHog product-analytics event taxonomy for the marketing website.
  *
@@ -70,6 +72,8 @@ export interface EventPageAnalyticsProperties {
   readonly addons?: string[];
   /** ISO 4217 code of `value`, lowercase as the events API names it. */
   readonly currency?: 'eur' | 'usd';
+  /** The language of the page the event happened on. */
+  readonly locale?: MarketingLocale;
   readonly lookCount?: number;
   readonly photos?: number;
   readonly surface?: 'flow' | 'landing' | 'photos' | 'thanks';

@@ -31,7 +31,7 @@ export default function ChristmasPurchaseTracked({
       createOnceStore(() => {
         const pack = packValue(config, photoCount, locale);
         if (pack) {
-          trackChristmasPurchase({ ...pack, photos: photoCount });
+          trackChristmasPurchase({ ...pack, locale, photos: photoCount });
         }
       }),
     [config, locale, photoCount],

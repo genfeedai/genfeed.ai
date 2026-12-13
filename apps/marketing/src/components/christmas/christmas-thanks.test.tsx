@@ -69,6 +69,7 @@ describe('Christmas thanks page', () => {
     expect(trackChristmasPurchase).toHaveBeenCalledTimes(1);
     expect(trackChristmasPurchase).toHaveBeenCalledWith({
       currency: 'usd',
+      locale: 'en',
       photos: 3,
       value: 4.99,
     });
