@@ -55,6 +55,18 @@ function libraryCalls(client: ReturnType<typeof build>['client']) {
 }
 
 describe('Library actions brand', () => {
+  it('tells callers to name the brand', () => {
+    const { registry } = build(TWO_BRANDS);
+
+    const uploadMedia = registry
+      .getTools()
+      .find((tool) => tool.name === 'upload_media');
+
+    expect(uploadMedia?.description).toContain(
+      'Library actions name the brand with input.brandId',
+    );
+  });
+
   it('asks a caller with several brands to name one', async () => {
     const { client, registry } = build(TWO_BRANDS);
 
