@@ -22,10 +22,7 @@ export function moveUndeclaredBrandArgument(
   invocation: AgentToolInvocation,
 ): AgentToolInvocation {
   const { brandId, ...rest } = invocation.parameters;
-  const isDeclared = Boolean(
-    getToolByName(toolName)?.parameters.properties.brandId,
-  );
-  if (isDeclared || typeof brandId !== 'string') return invocation;
+  if (declaresBrand(toolName) || typeof brandId !== 'string') return invocation;
 
   const trimmed = brandId.trim();
   return {
@@ -34,4 +31,33 @@ export function moveUndeclaredBrandArgument(
       : invocation.context,
     parameters: rest,
   };
+}
+
+/**
+ * An approval keeps the arguments the caller sent, `brandId` included, but by
+ * the time it is redeemed {@link moveUndeclaredBrandArgument} has moved that
+ * brand into the call's brand scope. Put the approved brand back when the
+ * scope is that brand, so the call matches its approval; any other brand
+ * still differs from it.
+ */
+export function withApprovedBrandArgument(
+  toolName: string,
+  parameters: Record<string, unknown>,
+  context: ToolExecutionContext,
+  approvedArguments: Record<string, unknown>,
+): Record<string, unknown> {
+  const approvedBrandId = approvedArguments.brandId;
+  if (
+    declaresBrand(toolName) ||
+    'brandId' in parameters ||
+    typeof approvedBrandId !== 'string' ||
+    approvedBrandId.trim() !== context.brandId
+  ) {
+    return parameters;
+  }
+  return { ...parameters, brandId: approvedBrandId };
+}
+
+function declaresBrand(toolName: string): boolean {
+  return Boolean(getToolByName(toolName)?.parameters.properties.brandId);
 }

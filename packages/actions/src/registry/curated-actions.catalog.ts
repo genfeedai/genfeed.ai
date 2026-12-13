@@ -386,6 +386,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     annotationHint: 'non-destructive-write',
     category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'create_library_folder',
     surfaces: ['agent', 'mcp'],
@@ -490,6 +491,7 @@ export const CURATED_ACTION_CATALOG = [
     annotationHint: 'destructive',
     category: 'content',
     mcpApproval: 'removal',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'approval-required',
     name: 'delete_library_folder',
     surfaces: ['agent', 'mcp'],
@@ -1071,6 +1073,7 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
     name: 'get_library_folders',
     surfaces: ['agent', 'mcp'],
     toolset: 'content',
@@ -1574,6 +1577,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     annotationHint: 'non-destructive-write',
     category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'move_assets_to_folder',
     surfaces: ['agent', 'mcp'],
@@ -1776,6 +1780,7 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'rename_assets',
     surfaces: ['agent', 'mcp'],
@@ -1792,6 +1797,7 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'rename_library_folder',
     surfaces: ['agent', 'mcp'],
@@ -1881,6 +1887,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     annotationHint: 'non-destructive-write',
     category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'restore_assets',
     surfaces: ['agent', 'mcp'],
@@ -2267,6 +2274,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     annotationHint: 'non-destructive-write',
     category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'tag_assets',
     surfaces: ['agent', 'mcp'],
@@ -2310,6 +2318,7 @@ export const CURATED_ACTION_CATALOG = [
     annotationHint: 'destructive',
     category: 'content',
     mcpApproval: 'removal',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'approval-required',
     name: 'trash_assets',
     surfaces: ['agent', 'mcp'],

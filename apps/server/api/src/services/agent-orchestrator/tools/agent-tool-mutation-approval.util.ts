@@ -1,3 +1,4 @@
+import { withApprovedBrandArgument } from '@api/services/agent-orchestrator/tools/agent-tool-brand-argument.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import { type CuratedActionName } from '@genfeedai/actions';
@@ -57,13 +58,21 @@ export function hasTrustedMutationApproval(
       threadId: context.threadId,
       scope: context.validatedScope,
     };
+    const invokedKey = buildLogicalWriteKey({
+      ...invocation,
+      arguments: withApprovedBrandArgument(
+        toolName,
+        parameters,
+        context,
+        claimed.arguments as Record<string, unknown>,
+      ),
+    });
     if (
       buildLogicalWriteKey({
         ...invocation,
         arguments: claimed.arguments,
-      }) !== buildLogicalWriteKey({ ...invocation, arguments: parameters }) ||
-      claimed.idempotencyKey !==
-        buildLogicalWriteKey({ ...invocation, arguments: parameters })
+      }) !== invokedKey ||
+      claimed.idempotencyKey !== invokedKey
     ) {
       throw new Error('Approval does not authorize this exact tool invocation');
     }
