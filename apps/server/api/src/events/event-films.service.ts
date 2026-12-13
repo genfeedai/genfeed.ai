@@ -129,6 +129,7 @@ export class EventFilmsService {
                 answers: dto.answers,
                 descriptions: dto.descriptions ?? [],
                 pets: filmPetsSchema.parse(dto.pets),
+                narrator: dto.narrator,
               }),
             },
           },

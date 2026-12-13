@@ -4,6 +4,7 @@ import type {
   CollectedSourcePost,
   SourceCollectContext,
   SourceCollectResult,
+  SourcePostMediaSet,
 } from '@api/services/source-collector/source-collector.types';
 import { normalizeSourcePostFlags } from '@api/services/source-collector/source-post-flags';
 import { SocialSourcePlatform } from '@genfeedai/contracts';
@@ -22,11 +23,22 @@ const MAX_LIMIT = 500;
 const REQUEST_TIMEOUT_MS = 15_000;
 
 const MEDIA_FIELDS =
-  'id,caption,media_type,media_product_type,media_url,thumbnail_url,timestamp,permalink,like_count,comments_count,shortcode';
+  'id,caption,media_type,media_product_type,media_url,thumbnail_url,timestamp,permalink,like_count,comments_count,shortcode,children{id,media_type,media_url,thumbnail_url}';
 const MEDIA_INSIGHTS_FIELDS = `${MEDIA_FIELDS},insights.metric(views,reach,saved,shares,total_interactions)`;
+
+interface InstagramGraphChildNode {
+  id?: unknown;
+  media_type?: unknown;
+  media_url?: unknown;
+  thumbnail_url?: unknown;
+}
 
 interface InstagramGraphMediaNode {
   caption?: unknown;
+  children?: {
+    data?: InstagramGraphChildNode[];
+    paging?: { next?: unknown };
+  };
   comments_count?: unknown;
   id?: unknown;
   insights?: {
@@ -75,6 +87,39 @@ function toContentType(node: InstagramGraphMediaNode): string {
   return 'post';
 }
 
+/**
+ * The post's media files in order. A carousel's parent `media_url` is only its
+ * first item, so each child's file is read instead; a child without one (a
+ * removed or restricted item), or a list Graph split across pages, marks the
+ * set incomplete rather than dropping items silently.
+ */
+function readMedia(node: InstagramGraphMediaNode): {
+  mediaSet: SourcePostMediaSet;
+  mediaUrls: string[];
+} {
+  const mediaType = readNonEmptyString(node.media_type)?.toUpperCase();
+  if (mediaType !== 'CAROUSEL_ALBUM') {
+    const mediaUrl = readNonEmptyString(node.media_url);
+    return {
+      mediaSet: { isComplete: Boolean(mediaUrl), itemCount: 1 },
+      mediaUrls: mediaUrl ? [mediaUrl] : [],
+    };
+  }
+  const children = Array.isArray(node.children?.data) ? node.children.data : [];
+  const mediaUrls = children
+    .map((child) => readNonEmptyString(child.media_url))
+    .filter((url): url is string => Boolean(url));
+  const isPaged = Boolean(readNonEmptyString(node.children?.paging?.next));
+  return {
+    mediaSet: {
+      isComplete:
+        children.length > 0 && mediaUrls.length === children.length && !isPaged,
+      itemCount: children.length,
+    },
+    mediaUrls,
+  };
+}
+
 function mapMediaNode(
   node: InstagramGraphMediaNode,
   handle: string,
@@ -85,8 +130,11 @@ function mapMediaNode(
     return undefined;
   }
   const timestamp = readNonEmptyString(node.timestamp);
-  const mediaUrl = readNonEmptyString(node.media_url);
-  const thumbnailUrl = readNonEmptyString(node.thumbnail_url) ?? mediaUrl;
+  const { mediaSet, mediaUrls } = readMedia(node);
+  const thumbnailUrl =
+    readNonEmptyString(node.thumbnail_url) ??
+    readNonEmptyString(node.media_url) ??
+    mediaUrls[0];
   const shortcode = readNonEmptyString(node.shortcode);
 
   return {
@@ -99,7 +147,8 @@ function mapMediaNode(
       (shortcode ? `https://www.instagram.com/p/${shortcode}/` : undefined),
     createdAt: timestamp ? new Date(timestamp) : undefined,
     id,
-    mediaUrls: mediaUrl ? [mediaUrl] : [],
+    mediaSet,
+    mediaUrls,
     metrics: {
       comments: readCount(node.comments_count),
       impressions: readInsight(node, 'impressions'),

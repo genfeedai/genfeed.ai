@@ -81,6 +81,7 @@ vi.mock('./AnimatedStatusText', () => ({
 }));
 
 import { AgentChatTimeline } from './AgentChatTimeline';
+import { AgentGenerationReviewDockContext } from './AgentGenerationReviewDockContext';
 
 function buildFailedWorkGroup(
   id: string,
@@ -598,5 +599,70 @@ describe('proposed plan placement', () => {
     );
 
     expect(screen.getByTestId('agent-plan-card')).toBeVisible();
+  });
+
+  function renderWithDock(
+    props: Partial<Parameters<typeof AgentChatTimeline>[0]>,
+  ) {
+    const dockElement = document.createElement('div');
+    dockElement.setAttribute('data-testid', 'prompt-bar-dock');
+    document.body.appendChild(dockElement);
+    render(
+      <AgentGenerationReviewDockContext.Provider
+        value={{ activeActionId: null, dockElement }}
+      >
+        <div data-testid="conversation">
+          <AgentChatTimeline
+            {...baseProps}
+            timeline={[buildUserMessage('prompt', 'Plan my tweets')]}
+            {...props}
+          />
+        </div>
+      </AgentGenerationReviewDockContext.Provider>,
+    );
+    return dockElement;
+  }
+
+  const planDecision = {
+    isBusy: false,
+    onApprove: vi.fn(),
+    onRequestChanges: vi.fn(),
+  };
+
+  it('docks the plan waiting on a decision on the prompt bar', () => {
+    const dockElement = renderWithDock({
+      latestProposedPlan: plan,
+      planDecision,
+    });
+
+    const card = screen.getByTestId('agent-plan-card');
+    expect(dockElement).toContainElement(card);
+    expect(screen.getByTestId('conversation')).not.toContainElement(card);
+    expect(card).toHaveAttribute('data-placement', 'dock');
+  });
+
+  it('keeps a decided plan in the transcript', () => {
+    const approved = { ...plan, status: 'approved' as const };
+    const dockElement = renderWithDock({
+      latestProposedPlan: approved,
+      planDecision,
+    });
+
+    const card = screen.getByTestId('agent-plan-card');
+    expect(screen.getByTestId('conversation')).toContainElement(card);
+    expect(dockElement).toBeEmptyDOMElement();
+  });
+
+  it('keeps a plan with no decision to make in the transcript', () => {
+    const dockElement = renderWithDock({
+      isReadOnly: true,
+      latestProposedPlan: plan,
+      planDecision,
+    });
+
+    expect(screen.getByTestId('conversation')).toContainElement(
+      screen.getByTestId('agent-plan-card'),
+    );
+    expect(dockElement).toBeEmptyDOMElement();
   });
 });

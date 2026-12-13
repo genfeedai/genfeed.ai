@@ -1,0 +1,316 @@
+import { createHash } from 'node:crypto';
+import { replacePostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
+import { recordExternalPublicationWrite } from '@api/collections/posts/services/post-publication-capture.write';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { scopedWhere } from '@api/index';
+import { AgentSourceImportPendingError } from '@api/services/agent-source-ingest/agent-source-download.service';
+import { AgentSourceIngestService } from '@api/services/agent-source-ingest/agent-source-ingest.service';
+import { CacheService } from '@api/services/cache/cache.service';
+import type { SourcePostMediaSet } from '@api/services/source-collector/source-collector.types';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { buildWriteCacheTags } from '@api/shared/services/base/base-cache-tags.util';
+import { SocialSourceType } from '@genfeedai/contracts';
+import type { SourcePostSaveResult } from '@genfeedai/contracts/interfaces';
+import type { ExtensionPublicationPlatform } from '@genfeedai/contracts/interfaces/content/extension-publication.interface';
+import {
+  IngredientCategory,
+  PostCategory,
+  type Prisma,
+} from '@genfeedai/prisma';
+import { Traced } from '@libs/tracing/traced';
+import {
+  BadRequestException,
+  Injectable,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+
+/** Platforms whose own-account sync stores downloadable media. */
+const SAVABLE_PLATFORMS: ReadonlySet<ExtensionPublicationPlatform> = new Set([
+  'instagram',
+  'linkedin',
+  'twitter',
+  'youtube',
+  'facebook',
+]);
+
+/** Instagram carousels are the largest multi-media posts (20 items). */
+const MAX_MEDIA_PER_POST = 20;
+
+const RETRY_HINT = 'Sync the account again, then save the post again.';
+
+/**
+ * Platforms whose sync must say how complete a post's media is before it can
+ * be saved: an Instagram carousel synced without its items holds only a cover.
+ */
+const MEDIA_SET_REQUIRED_PLATFORMS: ReadonlySet<ExtensionPublicationPlatform> =
+  new Set(['instagram']);
+
+/** The media completeness the sync stored with the post, if it stored one. */
+function readMediaSet(raw: Prisma.JsonValue): SourcePostMediaSet | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const mediaSet = raw.mediaSet;
+  if (!mediaSet || typeof mediaSet !== 'object' || Array.isArray(mediaSet))
+    return undefined;
+  const { isComplete, itemCount } = mediaSet;
+  if (
+    typeof isComplete !== 'boolean' ||
+    typeof itemCount !== 'number' ||
+    !Number.isInteger(itemCount) ||
+    itemCount < 0
+  )
+    return undefined;
+  return { isComplete, itemCount };
+}
+
+/** A video still being copied: safe to show, and worth retrying shortly. */
+export class SourcePostMediaPendingError extends ServiceUnavailableException {}
+
+/**
+ * Saves a post the brand's own connected account published as a Genfeed post:
+ * its media is copied into the Library, so it survives the original post being
+ * deleted, and the post can then be repurposed to other channels.
+ *
+ * Every step is idempotent: media lands on one ingredient per post and
+ * position, and the post is matched by its permalink and provider id, so
+ * saving twice, or saving a post Genfeed itself published, reuses what exists.
+ */
+@Traced()
+@Injectable()
+export class SourcePostLibraryService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sourceIngest: AgentSourceIngestService,
+    @Optional() private readonly cacheService?: CacheService,
+  ) {}
+
+  /**
+   * The brand a source post belongs to, read inside the caller's organization,
+   * so a caller without a brand in context can authorize it before saving.
+   */
+  async findBrandId(
+    sourcePostId: string,
+    organizationId: string,
+  ): Promise<string | null> {
+    const sourcePost = await this.prisma.sourcePost.findFirst({
+      where: scopedWhere(organizationId, { id: sourcePostId }),
+      select: { brandId: true },
+    });
+    return sourcePost?.brandId ?? null;
+  }
+
+  async saveAsPost(
+    sourcePostId: string,
+    context: { organizationId: string; brandId: string; userId: string },
+  ): Promise<SourcePostSaveResult> {
+    const sourcePost = await this.findOwnPost(sourcePostId, context);
+    const platform = sourcePost.platform as ExtensionPublicationPlatform;
+    if (platform === 'tiktok')
+      throw new BadRequestException(
+        "TikTok doesn't share the video file of synced posts, so this post can't be saved with its media. Upload the video to the Library instead.",
+      );
+    if (!SAVABLE_PLATFORMS.has(platform))
+      throw new BadRequestException(
+        `Posts from ${sourcePost.platform} can't be saved to the Library yet.`,
+      );
+    if (!sourcePost.sourceUrl)
+      throw new BadRequestException(
+        `This post has no link to the original. ${RETRY_HINT}`,
+      );
+
+    const mediaUrls = this.readCompleteMedia(sourcePost, platform);
+    const ingredientIds = await this.copyMedia(
+      { ...sourcePost, mediaUrls },
+      context,
+    );
+    const capture = await recordExternalPublicationWrite(
+      this.prisma,
+      {
+        brandId: context.brandId,
+        platform,
+        publicationKind: 'post',
+        url: sourcePost.sourceUrl,
+        externalId: sourcePost.externalId,
+        description: sourcePost.text ?? '',
+        publicationDate: (
+          sourcePost.publishedAt ?? sourcePost.collectedAt
+        ).toISOString(),
+        ...(sourcePost.authorId || sourcePost.authorHandle
+          ? {
+              author: {
+                ...(sourcePost.authorId
+                  ? { externalId: sourcePost.authorId }
+                  : {}),
+                ...(sourcePost.authorHandle
+                  ? { handle: sourcePost.authorHandle }
+                  : {}),
+              },
+            }
+          : {}),
+      },
+      context,
+      { origin: 'source-post' },
+    );
+    await this.attachMedia(capture.postId, ingredientIds, context);
+    // The post list caches per organization: without this a post saved here
+    // (new, or one that just got its media) stays hidden behind a cached page.
+    await this.cacheService?.invalidateByTags(
+      buildWriteCacheTags('post', context.organizationId),
+    );
+    return {
+      postId: capture.postId,
+      ingredientIds,
+      isCreated: capture.created,
+    };
+  }
+
+  private async findOwnPost(
+    sourcePostId: string,
+    context: { organizationId: string; brandId: string },
+  ) {
+    const sourcePost = await this.prisma.sourcePost.findFirst({
+      where: scopedWhere(context.organizationId, {
+        brandId: context.brandId,
+        id: sourcePostId,
+        source: { isDeleted: false },
+      }),
+      include: { source: { select: { sourceType: true } } },
+    });
+    if (!sourcePost)
+      throw new NotFoundException({ message: 'Source post not found' });
+    if (sourcePost.source.sourceType !== SocialSourceType.OWN_ACCOUNT)
+      throw new BadRequestException(
+        "Only your own accounts' posts can be saved as posts. Use Remix to make new content inspired by this one.",
+      );
+    return sourcePost;
+  }
+
+  /**
+   * The post's media, refused unless the sync read all of it: saving the
+   * cover of a ten-item carousel as if it were the post would lose the rest
+   * silently. A post with no media at all (a text post) saves as text.
+   */
+  private readCompleteMedia(
+    sourcePost: { mediaUrls: string[]; raw: Prisma.JsonValue },
+    platform: ExtensionPublicationPlatform,
+  ): string[] {
+    const urls = sourcePost.mediaUrls.map((url) => url.trim()).filter(Boolean);
+    const mediaSet = readMediaSet(sourcePost.raw);
+    if (!mediaSet && MEDIA_SET_REQUIRED_PLATFORMS.has(platform))
+      throw new BadRequestException(
+        `This post was synced before Genfeed read every item of a post, so its media may be incomplete. ${RETRY_HINT}`,
+      );
+    if (
+      mediaSet &&
+      (!mediaSet.isComplete || urls.length !== mediaSet.itemCount)
+    )
+      throw new BadRequestException(
+        `${platform === 'instagram' ? 'Instagram' : 'The platform'} didn't share every item of this post, so saving it now would leave some out. ${RETRY_HINT}`,
+      );
+    if (urls.length > MAX_MEDIA_PER_POST)
+      throw new BadRequestException(
+        `This post has ${urls.length} media items; a post can be saved with at most ${MAX_MEDIA_PER_POST}.`,
+      );
+    return urls;
+  }
+
+  private async copyMedia(
+    sourcePost: { id: string; mediaUrls: string[]; text: string | null },
+    context: { organizationId: string; brandId: string; userId: string },
+  ): Promise<string[]> {
+    const urls = sourcePost.mediaUrls;
+    const label = sourcePost.text?.trim().slice(0, 200) || 'Saved post media';
+    const ingredientIds: string[] = [];
+    for (const [position, url] of urls.entries()) {
+      const digest = createHash('sha256')
+        .update(
+          JSON.stringify({
+            organizationId: context.organizationId,
+            brandId: context.brandId,
+            sourcePostId: sourcePost.id,
+            position,
+          }),
+        )
+        .digest('hex');
+      try {
+        const { ingredientId } = await this.sourceIngest.importUrl(
+          {
+            url,
+            ingredientId: `c${digest.slice(0, 48)}`,
+            sourceActionId: `source-post:${digest}`,
+            label,
+            retryHint: RETRY_HINT,
+          },
+          context,
+          () => this.findOwnPost(sourcePost.id, context).then(() => undefined),
+        );
+        ingredientIds.push(ingredientId);
+      } catch (error) {
+        if (error instanceof AgentSourceImportPendingError)
+          throw new SourcePostMediaPendingError(
+            'The video is still being copied to your Library. Save the post again in a minute.',
+            { cause: error },
+          );
+        if (error instanceof BadRequestException)
+          throw new BadRequestException(
+            `Couldn't copy this post's media: its links may have expired. ${RETRY_HINT}`,
+            { cause: error },
+          );
+        throw error;
+      }
+    }
+    return ingredientIds;
+  }
+
+  /**
+   * Gives a post its saved media unless it already has its own: a post Genfeed
+   * published keeps its media. A post whose media all came from an earlier save
+   * of this same source post (ids are per post and position, so an earlier
+   * partial save is a prefix of this one) gets the full set.
+   */
+  private async attachMedia(
+    postId: string,
+    ingredientIds: string[],
+    context: { organizationId: string; brandId: string },
+  ): Promise<void> {
+    if (ingredientIds.length === 0) return;
+    const postWhere = scopedWhere(context.organizationId, {
+      brandId: context.brandId,
+      id: postId,
+    });
+    const savedIds = new Set(ingredientIds);
+    const [post, media] = await Promise.all([
+      this.prisma.post.findFirst({
+        where: {
+          ...postWhere,
+          ingredientLinks: { every: { ingredientId: { in: ingredientIds } } },
+        },
+        select: { ingredientLinks: { select: { ingredientId: true } } },
+      }),
+      this.prisma.ingredient.findMany({
+        where: scopedWhere(context.organizationId, {
+          brandId: context.brandId,
+          id: { in: ingredientIds },
+        }),
+        select: { category: true },
+      }),
+    ]);
+    if (
+      !post ||
+      (post.ingredientLinks.length === savedIds.size &&
+        post.ingredientLinks.every((link) => savedIds.has(link.ingredientId)))
+    )
+      return;
+    await this.prisma.post.update({
+      where: postWhere,
+      data: {
+        category: media.some(
+          (item) => item.category === IngredientCategory.VIDEO,
+        )
+          ? PostCategory.VIDEO
+          : PostCategory.IMAGE,
+        ingredientLinks: replacePostIngredientLinks(ingredientIds),
+      },
+    });
+  }
+}

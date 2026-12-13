@@ -23,6 +23,10 @@ import type { AgentMasterWorkspaceProps } from '@/features/agents/props/agent-ma
 import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
 import { AgentWorkspacePageShell } from './AgentWorkspacePageShell';
 import { useAgentWorkspace } from './agent-workspace-context';
+import {
+  storeAgentLayoutPreference,
+  useAgentLayoutPreference,
+} from './use-agent-layout-preference';
 import { useAgentThreadLinks } from './use-agent-thread-links';
 import { useMasterThread } from './use-master-thread';
 import { useThreadResolution } from './use-thread-resolution';
@@ -42,7 +46,8 @@ const CLOSED_TAB_ID = 'closed';
  * the full width, and the icon beside it expands the column to the full page.
  * There is no view switch: closing the column is the focused view. The
  * thread open on the right is the one in the URL (`/agent/[id]`), so a reload
- * or a shared link opens it; the list is `/agent/threads`.
+ * or a shared link opens it; the list is `/agent/threads`. Bare `/agent` opens
+ * focused or split the way the operator last left it with the panel icon.
  */
 export default function AgentMasterWorkspace({
   openThreadId,
@@ -60,6 +65,11 @@ export default function AgentMasterWorkspace({
   const contextSidebar = useContextSidebar();
   const threads = useAgentChatStore((state) => state.threads);
   const [isColumnExpanded, setIsColumnExpanded] = useState(false);
+  const layoutPreference = useAgentLayoutPreference();
+  // A thread or the list in the URL opens the column; bare `/agent` follows
+  // the layout the operator last chose.
+  const isDrawerOpenByDefault =
+    Boolean(openThreadId) || isThreadsRoute || layoutPreference === 'split';
   const [drawerOverride, setDrawerOverride] = useState<{
     open: boolean;
     pathname: string;
@@ -67,19 +77,17 @@ export default function AgentMasterWorkspace({
   const isThreadsDrawerOpen =
     drawerOverride?.pathname === pathname
       ? drawerOverride.open
-      : Boolean(openThreadId) || isThreadsRoute;
+      : isDrawerOpenByDefault;
   const setIsThreadsDrawerOpen = useCallback(
     (next: boolean | ((open: boolean) => boolean)) => {
       setDrawerOverride((prev) => {
         const current =
-          prev?.pathname === pathname
-            ? prev.open
-            : Boolean(openThreadId) || isThreadsRoute;
+          prev?.pathname === pathname ? prev.open : isDrawerOpenByDefault;
         const resolved = typeof next === 'function' ? next(current) : next;
         return { open: resolved, pathname };
       });
     },
-    [isThreadsRoute, openThreadId, pathname],
+    [isDrawerOpenByDefault, pathname],
   );
   const { hasFailed, isLoading, masterThreadId } = useMasterThread(
     agentApiService,
@@ -154,9 +162,10 @@ export default function AgentMasterWorkspace({
 
   // The top bar's panel icon: closes the right column whatever it shows
   // (Threads or Context), and opens it again on Context when a record is
-  // picked, else on Threads.
+  // picked, else on Threads. The choice is remembered for the next visit.
   const isRightColumnOpen = isThreadsDrawerOpen || Boolean(host?.isContextOpen);
   const toggleRightColumn = useCallback(() => {
+    storeAgentLayoutPreference(isRightColumnOpen ? 'focused' : 'split');
     if (isRightColumnOpen) {
       host?.onCloseContext();
       setIsThreadsDrawerOpen(false);

@@ -479,6 +479,29 @@ describe('AgentThreadsPanel', () => {
       expect(within(plan).queryByText('Awaiting review')).toBeNull();
     });
 
+    it('docks the waiting plan on the prompt bar, then returns it to the transcript once approved', async () => {
+      getMessages
+        .mockResolvedValueOnce([planMessage])
+        .mockResolvedValueOnce([planMessage]);
+      const user = userEvent.setup();
+      renderPanel({ openThreadId: 'needs' });
+
+      const dock = await screen.findByTestId('agent-plan-dock');
+      expect(dock).toContainElement(screen.getByTestId('agent-plan-card'));
+      const composer = dock.closest('[data-composer-stack]');
+      expect(composer).toContainElement(screen.getByLabelText('Message'));
+
+      await user.click(within(dock).getByRole('button', { name: 'Approve' }));
+
+      await waitFor(() =>
+        expect(screen.queryByTestId('agent-plan-dock')).toBeNull(),
+      );
+      expect(screen.getByTestId('agent-plan-card')).toHaveAttribute(
+        'data-placement',
+        'thread',
+      );
+    });
+
     it('sends a plan back with the changes asked for', async () => {
       getMessages.mockResolvedValueOnce([planMessage]);
       const user = userEvent.setup();

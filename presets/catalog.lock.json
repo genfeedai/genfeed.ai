@@ -86,19 +86,19 @@
     },
     {
       "path": "story-film/story-film-narrator-de/preset.json",
-      "sha256": "9adfc154b3692850c14ec4bec1b1c2ec504a912eca715f8bcb6ea0d3c83e66fe"
+      "sha256": "04a4c98e47454c065ceabb08d92262840c5a5eb32274f714faf8b898f011d06d"
     },
     {
       "path": "story-film/story-film-narrator-en/preset.json",
-      "sha256": "d9f49a579bbdcd235afa6d49125df2f3a414b99a9fd6ecd78b68064571377fab"
+      "sha256": "2d863a4bacbc38763fba77f8843f0d4f8ada81b2df1cc95296f7e5314b6c093e"
     },
     {
       "path": "story-film/story-film-narrator-es/preset.json",
-      "sha256": "794d6ff594b0d35f43a9aff654d3ee912e0e0b85e1f26f122ac29034b9370d25"
+      "sha256": "eddfea5493518bbfa0ab95f807486108138ab4f0567333c371215a95e1e0fb55"
     },
     {
       "path": "story-film/story-film-narrator-fr/preset.json",
-      "sha256": "0b012daa19bbb94e2b0b12158587f44d3597e7bf4bef71cf76438e46b2b4b39c"
+      "sha256": "fc7af050c9787ec9ef301e8abad38b9b1f5bb0c337e24097c70b60c7d3f66a71"
     },
     {
       "path": "story-film/story-film-questions-couple/preset.json",
@@ -178,7 +178,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "a071b0bd88ac2e32e1c3516d5ad6faa3eceee482",
-  "sourceCommittedAt": "2026-12-13T09:04:28.000Z",
+  "sourceCommit": "c93dd41a67c9dfea33e8cf8c44d39bb1a1365c75",
+  "sourceCommittedAt": "2026-12-13T10:18:38.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

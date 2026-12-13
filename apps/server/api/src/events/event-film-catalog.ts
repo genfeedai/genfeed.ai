@@ -30,12 +30,16 @@ export function filmStyleKey(filmType: string) {
   return z.string().parse(preset(`christmas-film-${filmType}`).values.styleKey);
 }
 
-const NARRATORS = {
-  en: 'JBFqnCBsd6RMkjVDRZzb',
-  de: 'onwK4e9ZLuTAKqWW03F9',
-  es: 'Xb7hH8MSUJpSbSDYk0k2',
-  fr: 'Xb7hH8MSUJpSbSDYk0k2',
-};
+const voicesSchema = z.tuple(
+  [z.object({ id: z.string().min(1) })],
+  z.object({ id: z.string().min(1) }),
+);
+
+/** The buyer's narrator if this language offers it, else the first voice listed. */
+function narratorVoiceId(voices: unknown, chosen: unknown) {
+  const list = voicesSchema.parse(voices);
+  return (list.find((voice) => voice.id === chosen) ?? list[0]).id;
+}
 
 /** Story answers by question key, without the photo and letter fields. */
 function storyAnswers(film: FilmOrder['film']): Record<string, string> {
@@ -142,7 +146,7 @@ export function filmInputs(
     },
     voice: {
       brandId: 'event',
-      voiceId: NARRATORS[locale],
+      voiceId: narratorVoiceId(narrator.values.voices, data.narrator),
       language: locale,
       speed: narrator.values.speed,
       settings: narrator.values.settings,

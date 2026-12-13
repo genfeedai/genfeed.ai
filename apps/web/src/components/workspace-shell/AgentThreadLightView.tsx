@@ -10,6 +10,7 @@ import { AgentMediaArtifactPreview } from '@genfeedai/agent/components/AgentMedi
 import {
   AgentPlanCard,
   type AgentPlanDecision,
+  isPlanAwaitingDecision,
 } from '@genfeedai/agent/components/AgentPlanCard';
 import { getThreadStatusMeta } from '@genfeedai/agent/components/agent-thread-list.helpers';
 import {
@@ -52,6 +53,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
 import Spinner from '@ui/primitives/spinner';
@@ -435,6 +437,34 @@ export default function AgentThreadLightView({
     latestPlan.status === 'awaiting_approval'
       ? { ...latestPlan, status: 'approved' as const }
       : latestPlan;
+  // A plan waiting on a decision docks on the prompt bar; once decided it
+  // reads in the transcript.
+  const isPlanDocked = isPlanAwaitingDecision(displayedPlan, planDecision);
+  const planDecisionError = hasDecisionFailed ? (
+    <p className="text-sm text-destructive" role="alert">
+      {translate('planDecisionFailed')}
+    </p>
+  ) : null;
+  const steerNotice =
+    isResolved || hasSteerFailed || localCliBlockedReason ? (
+      <p
+        className={cn(
+          'mb-2 text-xs',
+          hasSteerFailed
+            ? 'text-destructive'
+            : localCliBlockedReason
+              ? 'text-warning'
+              : 'text-muted-foreground',
+        )}
+        role={hasSteerFailed ? 'alert' : 'status'}
+      >
+        {hasSteerFailed
+          ? (steerErrorMessage ?? translate('steerFailed'))
+          : localCliBlockedReason
+            ? localCliBlockedReason
+            : translate('reopenToSteer')}
+      </p>
+    ) : undefined;
 
   // A thread with one author names no one; once a second member has written
   // in it (or it is shared), each member's turn names its
@@ -478,16 +508,16 @@ export default function AgentThreadLightView({
   })();
 
   // Private is only claimed once the server has confirmed it.
-  const shareButtonLabel = isConfirmed
+  const shareScopeStatus = isConfirmed
     ? shareScopeLabel
     : translate(
         access.status === 'loading'
           ? 'share.checkingAccess'
           : 'share.accessUnverified',
       );
-  const shareButtonIcon =
+  const shareScopeIcon =
     access.status === 'loading' ? (
-      <Spinner ariaLabel={shareButtonLabel} size={ComponentSize.XS} />
+      <Spinner ariaLabel={shareScopeStatus} size={ComponentSize.XS} />
     ) : !isConfirmed ? (
       <TriangleAlert className="size-4" />
     ) : isShared ? (
@@ -564,33 +594,21 @@ export default function AgentThreadLightView({
           </Dialog>
         ) : null}
         {canManageShares ? (
-          <>
-            {isShared && participants.length > 1 ? (
-              <div
-                className="flex items-center gap-1"
-                data-testid="agent-thread-participants"
-              >
-                {participants.map((member) => (
-                  <Avatar
-                    key={member.userId}
-                    name={member.name}
-                    size="sm"
-                    src={member.avatarUrl}
-                  />
-                ))}
-              </div>
-            ) : null}
-            <Button
-              data-testid="agent-thread-share-button"
-              onClick={() => setIsShareOpen(true)}
-              size={ButtonSize.SM}
-              textTransform="none"
-              variant={ButtonVariant.SECONDARY}
+          isShared && participants.length > 1 ? (
+            <div
+              className="flex items-center gap-1"
+              data-testid="agent-thread-participants"
             >
-              {shareButtonIcon}
-              {shareButtonLabel}
-            </Button>
-          </>
+              {participants.map((member) => (
+                <Avatar
+                  key={member.userId}
+                  name={member.name}
+                  size="sm"
+                  src={member.avatarUrl}
+                />
+              ))}
+            </div>
+          ) : null
         ) : !isOwnThread ? (
           <Badge data-testid="agent-thread-access-badge" variant="secondary">
             {ownerName
@@ -603,7 +621,7 @@ export default function AgentThreadLightView({
               : translate(canPrompt ? 'share.canPrompt' : 'share.canView')}
           </Badge>
         ) : null}
-        {isOwnThread ? (
+        {isOwnThread || canManageShares ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -616,10 +634,27 @@ export default function AgentThreadLightView({
               />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-48">
-              <DropdownMenuItem onSelect={() => setIsHandoffOpen(true)}>
-                <Forward className="size-4" />
-                {translate('handoff.action')}
-              </DropdownMenuItem>
+              {canManageShares ? (
+                <DropdownMenuItem
+                  data-testid="agent-thread-share-item"
+                  onSelect={() => setIsShareOpen(true)}
+                >
+                  {shareScopeIcon}
+                  {translate('share.action')}
+                  <DropdownMenuShortcut
+                    className="normal-case tracking-normal"
+                    data-testid="agent-thread-share-scope"
+                  >
+                    {shareScopeStatus}
+                  </DropdownMenuShortcut>
+                </DropdownMenuItem>
+              ) : null}
+              {isOwnThread ? (
+                <DropdownMenuItem onSelect={() => setIsHandoffOpen(true)}>
+                  <Forward className="size-4" />
+                  {translate('handoff.action')}
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
@@ -695,14 +730,10 @@ export default function AgentThreadLightView({
                 />
               ))
             )}
-            {displayedPlan ? (
+            {displayedPlan && !isPlanDocked ? (
               <AgentPlanCard decision={planDecision} plan={displayedPlan} />
             ) : null}
-            {hasDecisionFailed ? (
-              <p className="text-sm text-destructive" role="alert">
-                {translate('planDecisionFailed')}
-              </p>
-            ) : null}
+            {isPlanDocked ? null : planDecisionError}
             {handoffTo ? (
               <p
                 className="text-center text-xs text-muted-foreground"
@@ -732,25 +763,22 @@ export default function AgentThreadLightView({
             layoutMode="inflow"
             maxWidth="full"
             topContent={
-              isResolved || hasSteerFailed || localCliBlockedReason ? (
-                <p
-                  className={cn(
-                    'mb-2 text-xs',
-                    hasSteerFailed
-                      ? 'text-destructive'
-                      : localCliBlockedReason
-                        ? 'text-warning'
-                        : 'text-muted-foreground',
-                  )}
-                  role={hasSteerFailed ? 'alert' : 'status'}
-                >
-                  {hasSteerFailed
-                    ? (steerErrorMessage ?? translate('steerFailed'))
-                    : localCliBlockedReason
-                      ? localCliBlockedReason
-                      : translate('reopenToSteer')}
-                </p>
-              ) : undefined
+              isPlanDocked && displayedPlan ? (
+                <>
+                  <AgentPlanCard
+                    key={displayedPlan.id}
+                    decision={planDecision}
+                    placement="dock"
+                    plan={displayedPlan}
+                  />
+                  {planDecisionError ? (
+                    <div className="pb-2">{planDecisionError}</div>
+                  ) : null}
+                  {steerNotice}
+                </>
+              ) : (
+                steerNotice
+              )
             }
           >
             <AgentChatInput

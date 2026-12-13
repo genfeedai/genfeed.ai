@@ -1,8 +1,10 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { SourcePostDraftActionDto } from '@api/collections/source-posts/dto/source-post-action.dto';
 import { SourcePostsQueryDto } from '@api/collections/source-posts/dto/source-posts-query.dto';
+import { SourcePostLibraryService } from '@api/collections/source-posts/services/source-post-library.service';
 import { SourcePostsService } from '@api/collections/source-posts/services/source-posts.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BrandScopeQueryDto } from '@api/helpers/dto/brand-scope-query.dto';
@@ -12,7 +14,7 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
-import { ApiKeyScope } from '@genfeedai/contracts';
+import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { SourcePostSerializer } from '@genfeedai/serializers';
 import {
   Body,
@@ -34,7 +36,10 @@ import type { Request } from 'express';
 @UseGuards(RolesGuard)
 @OrganizationModule('discovery')
 export class SourcePostsController {
-  constructor(private readonly sourcePostsService: SourcePostsService) {}
+  constructor(
+    private readonly sourcePostsService: SourcePostsService,
+    private readonly sourcePostLibraryService: SourcePostLibraryService,
+  ) {}
 
   @Get()
   async findAll(
@@ -74,5 +79,28 @@ export class SourcePostsController {
   ) {
     const context = resolveRequiredBrandRequestContext(user, query);
     return this.sourcePostsService.createDraftFromPost(id, context, body);
+  }
+
+  /**
+   * Saves one of the brand's own synced posts as a Genfeed post, its media
+   * copied into the Library, so it can be repurposed to other channels.
+   */
+  @Post(':id/actions/save')
+  // It writes a post and Library media, so read-only members (analytics, support) are refused.
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  saveAsPost(
+    @CurrentUser() user: User,
+    @Query() query: BrandScopeQueryDto,
+    @Param('id') id: string,
+  ) {
+    const context = resolveRequiredBrandRequestContext(user, query);
+    return this.sourcePostLibraryService.saveAsPost(id, context);
   }
 }

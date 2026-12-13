@@ -23,6 +23,15 @@ export function questions(type: FilmType): readonly FilmQuestion[] {
     throw new Error('Missing questionnaire');
   return preset.values.questions;
 }
+/** The voices a buyer can pick for this language; the first is the default. */
+export function narrators(locale: MarketingLocale) {
+  const preset = STORY_FILM_PRESET_DATA.find(
+    (p) => p.key === `story-film-narrator-${locale}`,
+  );
+  if (!preset || !('voices' in preset.values))
+    throw new Error('Missing narrators');
+  return preset.values.voices;
+}
 export function sample(
   type: FilmType,
   locale: MarketingLocale,
