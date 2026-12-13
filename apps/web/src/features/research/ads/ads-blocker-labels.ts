@@ -8,6 +8,8 @@ const BLOCKER_LABELS: Record<string, string> = {
     'Google publishes no ad API. Ingestion stays off until its contract is verified against reviewed fixtures.',
   paid_creative_apify_token_missing:
     'The archive scraper credential is not configured on this deployment.',
+  paid_creative_platform_unsupported:
+    'Ads from this platform cannot be collected. Watch this competitor on a supported ad archive instead.',
   paid_creative_snapshot_write_failed:
     'The archive responded but the result could not be saved. Try again.',
   paid_creative_source_unavailable:

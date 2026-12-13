@@ -94,6 +94,23 @@ describe('TrendingTopicsSection', () => {
     expect(within(sidebar).getByText('Sample post body')).toBeVisible();
   });
 
+  it('keeps the column header in the flow so it cannot float over the rows mid-page', () => {
+    renderSection({
+      trendingTopics: Array.from({ length: 15 }, (_, index) => ({
+        ...trend,
+        id: `trend-${index}`,
+        topic: `Topic ${index}`,
+      })),
+    });
+
+    const head = screen
+      .getByRole('columnheader', { name: /topic/i })
+      .closest('thead');
+    // Pinned to the page it carries the topbar offset; in the flow it has none.
+    expect(head?.getAttribute('style')).toBeNull();
+    expect(head).not.toHaveClass('z-20');
+  });
+
   it('tells a brand with nothing matched where the match comes from, not to check collection', () => {
     renderSection({ relevance: 'brand', trendingTopics: [] });
 

@@ -157,7 +157,11 @@ export default function SocialMediaPlayer({
                 onError={() => setFailedThumbnail(thumbnail)}
               />
             ) : platform ? (
-              <div className="flex size-full items-center justify-center text-muted-foreground">
+              <div
+                aria-label={title}
+                className="flex size-full items-center justify-center text-muted-foreground"
+                role="img"
+              >
                 {getPlatformIcon(platform, 'size-8')}
               </div>
             ) : null}

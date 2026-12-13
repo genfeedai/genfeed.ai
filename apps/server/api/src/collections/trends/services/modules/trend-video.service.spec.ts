@@ -174,6 +174,30 @@ describe('TrendVideoService', () => {
     expect(videos.map((video) => video.id)).toEqual(['db-a', 'db-b']);
   });
 
+  it('heals escaped emoji stored before provider text was normalized', async () => {
+    mockPrisma.trendingVideo.findMany.mockResolvedValue([
+      makeVideoDoc({
+        description: 'Morning routine \\ud83d\\udd25 #fyp',
+        externalId: 'tiktok-escaped',
+        hook: 'Morning routine \\ud83d\\udd25',
+        platform: 'tiktok',
+        title: 'Morning routine \\ud83d\\udd25 #fyp',
+      }),
+    ]);
+
+    const [viral] = await service.getViralVideos({ limit: 10 });
+    const [leader] = await service.getViralLeaderboard({ limit: 10 });
+
+    for (const video of [viral, leader]) {
+      expect(video).toMatchObject({
+        description: 'Morning routine 🔥 #fyp',
+        hook: 'Morning routine 🔥',
+        id: 'video-1',
+        title: 'Morning routine 🔥 #fyp',
+      });
+    }
+  });
+
   it('uses actual publication time and independent cache keys for each window', async () => {
     mockPrisma.trendingVideo.findMany.mockResolvedValue([
       makeVideoDoc({
