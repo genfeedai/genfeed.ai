@@ -72,6 +72,8 @@ export interface IngredientsListSidebarProps {
 
 export interface IngredientsListContentProps {
   excludesValidatedAssets?: boolean;
+  /** Every row shares the origin the page names, so tiles skip its badge. */
+  isOriginBadgeHidden?: boolean;
   recovery?: Omit<
     FailedIngredientsRecoveryProps,
     | 'ingredients'

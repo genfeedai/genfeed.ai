@@ -6,6 +6,7 @@ export const AssetSelectionContext = createContext<IAssetSelectionContextType>({
   addToGenerationQueue: () => {},
   clearAll: () => {},
   currentFormat: null,
+  deselectAsset: () => {},
   generatedAssetId: null,
   generationQueue: [],
   isGenerating: false,

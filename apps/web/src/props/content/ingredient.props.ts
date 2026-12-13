@@ -47,6 +47,8 @@ interface IngredientMediaTileOptions {
   /** Tile action menus and the review overlay. Off for read-only grids. */
   isActionsEnabled?: boolean;
   isDragEnabled?: boolean;
+  /** The surface already names the origin, so tiles skip its badge. */
+  isOriginBadgeHidden?: boolean;
   onDeleteIngredient?: (ingredient: IIngredient) => void;
   onMarkArchived?: (ingredient: IIngredient) => Promise<void> | void;
   onConvertToPortrait?: (ingredient: IIngredient) => Promise<void> | void;
@@ -101,6 +103,7 @@ export interface IngredientReviewActionsProps {
 /** Hover layer every media grid tile shares: tags, review and provenance. */
 export interface IngredientTileOverlaysProps {
   ingredient: IIngredient;
+  isOriginBadgeHidden?: boolean;
   /** Review (validate / reject) needs a persisted, actionable asset. */
   isReviewEnabled: boolean;
   onReviewUpdated: (ingredient: IIngredient) => void;
@@ -118,6 +121,8 @@ export interface IngredientInspectorRailProps {
   className?: string;
   /** The ingredient's own page, when it has one; "See details" links there. */
   detailHref?: string;
+  /** Runs once the asset is moved to Trash, so the host can close the rail. */
+  onDeleted?: (ingredient: IIngredient) => void;
   /** Opens the full-size lightbox; the preview is not interactive without it. */
   onOpenPreview?: () => void;
 }

@@ -3,6 +3,7 @@ import { AssetSelectionProvider } from '@genfeedai/contexts/ui/asset-selection-c
 import {
   FleetReviewStatus,
   IngredientCategory,
+  IngredientOrigin,
   LibraryShelf,
   PageScope,
   TagBulkAction,
@@ -22,7 +23,10 @@ const {
   mockUseIngredientsList,
 } = vi.hoisted(() => ({
   mockHeaderContext: vi.fn(),
-  mockLibraryQuery: {} as { shelf?: LibraryShelf },
+  mockLibraryQuery: {} as {
+    origins?: IngredientOrigin[];
+    shelf?: LibraryShelf;
+  },
   mockOpenPostBatchModal: vi.fn(),
   mockUseBrand: vi.fn(),
   mockUseIngredientsList: vi.fn(),
@@ -115,16 +119,19 @@ vi.mock(
       filteredIngredients,
       hasFilteredEmptyState,
       excludesValidatedAssets,
+      isOriginBadgeHidden,
       viewMode,
     }: {
       filteredIngredients: unknown[];
       hasFilteredEmptyState: boolean;
       excludesValidatedAssets?: boolean;
+      isOriginBadgeHidden?: boolean;
       viewMode?: string;
     }) => (
       <div
         data-filtered-empty={hasFilteredEmptyState}
         data-excludes-validated={excludesValidatedAssets}
+        data-origin-badge-hidden={String(Boolean(isOriginBadgeHidden))}
         data-testid="ingredients-content"
         data-view-mode={viewMode}
       >
@@ -258,6 +265,7 @@ function buildIngredientsListReturn(overrides: Record<string, unknown> = {}) {
 describe('IngredientsList', () => {
   beforeEach(() => {
     mockHeaderContext.mockReturnValue({});
+    mockLibraryQuery.origins = undefined;
     mockLibraryQuery.shelf = undefined;
   });
 
@@ -364,6 +372,32 @@ describe('IngredientsList', () => {
       String(exclude),
     );
   });
+
+  it.each([
+    [[IngredientOrigin.UPLOADED, IngredientOrigin.IMPORTED], true],
+    [[IngredientOrigin.IMPORTED], true],
+    [[IngredientOrigin.UPLOADED, IngredientOrigin.GENERATED], false],
+    [[], false],
+    [undefined, false],
+  ] as const)(
+    'hides tile origin badges for the %s origins only when all are references',
+    (origins, isHidden) => {
+      mockLibraryQuery.origins = origins ? [...origins] : undefined;
+      mockUseBrand.mockReturnValue({ selectedBrand: undefined });
+      mockUseIngredientsList.mockReturnValue(
+        buildIngredientsListReturn({
+          filteredIngredients: [{ id: 'image-1' }],
+        }),
+      );
+
+      render(<IngredientsList type="images" />);
+
+      expect(screen.getByTestId('ingredients-content')).toHaveAttribute(
+        'data-origin-badge-hidden',
+        String(isHidden),
+      );
+    },
+  );
 
   it('streams older assets through an infinite-scroll sentinel after the grid', () => {
     const loadMoreIngredients = vi.fn();

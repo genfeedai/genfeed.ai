@@ -31,6 +31,8 @@ export interface IAssetSelectionContextType {
   requestedLightboxIngredient: IIngredient | null;
 
   setSelectedAsset: (ingredient: IIngredient | null) => void;
+  /** Clears the selection only while it still holds this asset. */
+  deselectAsset: (ingredientId: string) => void;
   setIsGenerating: (generating: boolean) => void;
   setCurrentFormat: (format: IFormat | null) => void;
   setGeneratedAssetId: (id: string | null) => void;
