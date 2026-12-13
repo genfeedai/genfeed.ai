@@ -348,6 +348,7 @@ function IngredientLedgerAssetCell({
 export default function IngredientsListContent({
   recovery,
   excludesValidatedAssets,
+  isOriginBadgeHidden,
   type,
   activeTypeLabel,
   scope,
@@ -807,6 +808,7 @@ export default function IngredientsListContent({
                 ) : undefined
               }
               items={mediaItems}
+              isOriginBadgeHidden={isOriginBadgeHidden}
               onDeleteIngredient={onDeleteIngredient}
               onMarkArchived={onArchiveIngredient}
               onConvertToPortrait={onConvertToPortrait}
@@ -890,6 +892,7 @@ export default function IngredientsListContent({
     handleReviewUpdated,
     isActionsEnabled,
     isDragEnabled,
+    isOriginBadgeHidden,
     isAudioCategory,
     isGeneratingCaptions,
     isLoading,

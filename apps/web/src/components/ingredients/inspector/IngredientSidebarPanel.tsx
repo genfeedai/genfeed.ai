@@ -56,12 +56,14 @@ export default function IngredientSidebarPanel() {
       : undefined;
   const canOpenPreview = LIGHTBOX_ROUTE_PATTERN.test(pathname);
 
+  const closePanel = () => {
+    setSelectedAsset(null);
+    writeSelectedIdParam(null);
+  };
+
   return (
     <ContextSidebarPanel
-      onClose={() => {
-        setSelectedAsset(null);
-        writeSelectedIdParam(null);
-      }}
+      onClose={closePanel}
       selection={
         selectedIngredient
           ? {
@@ -78,6 +80,7 @@ export default function IngredientSidebarPanel() {
         <IngredientInspectorRail
           detailHref={detailHref}
           ingredient={selectedIngredient}
+          onDeleted={closePanel}
           onOpenPreview={
             canOpenPreview
               ? () => requestLightbox(selectedIngredient)
