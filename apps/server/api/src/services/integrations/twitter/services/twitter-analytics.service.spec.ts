@@ -69,6 +69,22 @@ describe('TwitterAnalyticsService', () => {
     );
   });
 
+  it('passes a 401 to the refresh handler without logging a terminal failure', async () => {
+    const rejection = Object.assign(new Error('Unauthorized'), { code: 401 });
+    mockUserGet.mockRejectedValueOnce(rejection);
+
+    await expect(service.getMediaAnalyticsBatch(['t1'], 'token')).rejects.toBe(
+      rejection,
+    );
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('rejected the access token'),
+    );
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(mockUserGet).toHaveBeenCalledTimes(1);
+    expect(resolveDefaultClient).not.toHaveBeenCalled();
+  });
+
   it('uses an OAuth2 user client and requests the private metrics', async () => {
     mockUserClient([
       {
