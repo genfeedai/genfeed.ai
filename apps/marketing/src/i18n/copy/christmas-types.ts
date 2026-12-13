@@ -10,7 +10,6 @@ export interface ChristmasLookCopy {
  * and similar markers are filled in by `fillCopy`.
  */
 export interface ChristmasCopy {
-  band: { cta: string; titleLines: readonly [string, string] };
   checkout: {
     emailLabel: string;
     emailPlaceholder: string;

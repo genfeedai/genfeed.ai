@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 /**
- * The Christmas film offer, photo upload flow, thank-you page and private
+ * The Christmas film offer, the photos page and its upload flow, thank-you page and private
  * photos page. The events API is mocked: this checks the pages, not Stripe or
  * the image generation behind them.
  */
@@ -64,52 +64,112 @@ async function mockEventsApi(
 }
 
 test.describe('Website Christmas page', () => {
-  for (const [path, film, photos, action] of [
+  for (const [locale, film, start, photos, photosLink] of [
     [
-      '/christmas',
+      '',
       'Your own Christmas film, starring you',
+      'Create my free poster',
       'Your photo, Christmas ready',
-      'Make my photos',
+      'See Christmas photos',
     ],
     [
-      '/fr/christmas',
+      '/fr',
       'Votre film de Noël, avec vous dans le premier rôle',
+      'Créer mon affiche gratuite',
       'Votre photo, prête pour Noël',
-      'Créer mes photos',
+      'Voir les photos de Noël',
     ],
     [
-      '/de/christmas',
+      '/de',
       'Euer eigener Weihnachtsfilm mit euch in den Hauptrollen',
+      'Mein kostenloses Plakat gestalten',
       'Dein Foto, bereit für Weihnachten',
-      'Meine Fotos erstellen',
+      'Weihnachtsfotos ansehen',
     ],
     [
-      '/es/christmas',
+      '/es',
       'Tu película de Navidad, contigo en el papel protagonista',
+      'Crear mi cartel gratis',
       'Tu foto, lista para Navidad',
-      'Crear mis fotos',
+      'Ver las fotos de Navidad',
     ],
   ] as const) {
-    test(`offers the film and photo packs on ${path} without overflowing a phone`, async ({
+    test(`sells the film first on ${locale}/christmas and links to the photos page`, async ({
       page,
     }) => {
       await page.setViewportSize({ height: 844, width: 390 });
-      await page.goto(path, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${locale}/christmas`, { waitUntil: 'domcontentloaded' });
       const heading = page.getByRole('heading', { level: 1 });
       await expect(heading).toHaveText(film);
       await expect(heading).toBeVisible();
+
+      // Photos are one upsell card that leads to their own page.
       await expect(
         page.getByRole('heading', { level: 2, name: photos, exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('link', { name: photosLink }),
+      ).toHaveAttribute('href', `${locale}/christmas/photos`);
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+
+      // Use the hero's own button, even when the sticky bar is visible.
+      const cta = page
+        .locator('[data-landing-hero-cta]')
+        .getByRole('button', { name: start });
+      await expect(async () => {
+        await cta.click();
+        await expect(
+          page.getByRole('dialog').getByRole('radiogroup'),
+        ).toBeVisible({ timeout: 1500 });
+      }).toPass({ timeout: 10000 });
+    });
+  }
+
+  for (const [locale, photos, how, action] of [
+    [
+      '',
+      'Your photo, Christmas ready',
+      'Turn your photo into Christmas in one tap',
+      'Make my photos',
+    ],
+    [
+      '/fr',
+      'Votre photo, prête pour Noël',
+      'Transformez votre photo en Noël d’un seul geste',
+      'Créer mes photos',
+    ],
+    [
+      '/de',
+      'Dein Foto, bereit für Weihnachten',
+      'Mach aus deinem Foto Weihnachten, mit einem Fingertipp',
+      'Meine Fotos erstellen',
+    ],
+    [
+      '/es',
+      'Tu foto, lista para Navidad',
+      'Convierte tu foto en Navidad con un toque',
+      'Crear mis fotos',
+    ],
+  ] as const) {
+    test(`offers the photo packs on ${locale}/christmas/photos without overflowing a phone`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ height: 844, width: 390 });
+      await page.goto(`${locale}/christmas/photos`, {
+        waitUntil: 'domcontentloaded',
+      });
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(photos);
+      await expect(
+        page.getByRole('heading', { level: 2, name: how }),
       ).toBeVisible();
       const pack = page
         .getByRole('listitem')
         .filter({ has: page.getByText(/^3 (photos|fotos)$/i) });
-      if (path === '/christmas') {
-        await expect(
-          page.getByRole('heading', {
-            name: 'Turn your photo into Christmas in one tap',
-          }),
-        ).toBeVisible();
+      if (locale === '') {
         await expect(
           page.getByText('One-time payment. No subscription, no account.'),
         ).toBeVisible();
@@ -118,13 +178,25 @@ test.describe('Website Christmas page', () => {
         await expect(pack.getByText(/^4,99\s€$/)).toBeVisible();
         await expect(page.getByText('$4.99')).toHaveCount(0);
       }
+      // A link leads back to the film page; on English the logo does too
+      // (localized pages share the locale top bar, whose logo goes home).
+      await expect(
+        page
+          .locator(`[data-christmas-page] a[href="${locale}/christmas"]`)
+          .first(),
+      ).toBeAttached();
+      if (locale === '') {
+        await expect(page.getByRole('link', { name: /home$/ })).toHaveAttribute(
+          'href',
+          '/christmas',
+        );
+      }
 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       );
       expect(overflow).toBeLessThanOrEqual(0);
 
-      // Use the photo section's own button, even when the sticky bar is visible.
       const start = page.locator('[data-landing-hero-cta]');
       await expect(start).toHaveAccessibleName(action);
       await expect(async () => {
@@ -138,19 +210,26 @@ test.describe('Website Christmas page', () => {
     });
   }
 
-  test('leads from the film hero to the versions, their contents and the guarantee', async ({
+  test('leads from the film hero to the examples, the versions and the guarantee', async ({
     page,
   }) => {
     await page.setViewportSize({ height: 844, width: 390 });
     await page.goto('/de/christmas', { waitUntil: 'domcontentloaded' });
 
-    await page.getByRole('link', { name: 'Filme und Preise' }).click();
-    await expect(page).toHaveURL(/#film-versions$/);
-    await expect(
-      page.getByRole('heading', { level: 2, name: 'Wähle deinen Film' }),
-    ).toBeInViewport();
-    const keepsake = page
-      .locator('#film-versions')
+    await page
+      .locator('[data-landing-hero-cta]')
+      .getByRole('link', { name: 'Beispiel ansehen' })
+      .click();
+    await expect(page).toHaveURL(/#film-examples$/);
+
+    const versions = page.locator('#film-versions');
+    const versionsHeading = versions.getByRole('heading', {
+      level: 2,
+      name: 'Wähle deinen Film',
+    });
+    await versionsHeading.scrollIntoViewIfNeeded();
+    await expect(versionsHeading).toBeInViewport();
+    const keepsake = versions
       .getByRole('listitem')
       .filter({ hasText: '3:00' })
       .first();
@@ -221,7 +300,9 @@ test.describe('Website Christmas page', () => {
   }) => {
     await page.goto('/christmas', { waitUntil: 'domcontentloaded' });
 
-    await expect(page.locator('[data-christmas-lights]').first()).toBeVisible();
+    await expect(
+      page.locator('[data-christmas-backdrop]').first(),
+    ).toBeAttached();
     // No promo block: the old "From brief to feed" card is gone.
     await expect(
       page.getByRole('heading', { name: 'From brief to feed' }),
@@ -278,7 +359,7 @@ test.describe('Website Christmas page', () => {
   test('opens an example photo full size and lets a visitor zoom in', async ({
     page,
   }) => {
-    await page.goto('/christmas', { waitUntil: 'domcontentloaded' });
+    await page.goto('/christmas/photos', { waitUntil: 'domcontentloaded' });
 
     // The click can land before the page has hydrated: retry until it opens.
     await expect(async () => {
@@ -296,7 +377,7 @@ test.describe('Website Christmas page', () => {
   test('offers a camera and a library choice that take photos only', async ({
     page,
   }) => {
-    await page.goto('/christmas', { waitUntil: 'domcontentloaded' });
+    await page.goto('/christmas/photos', { waitUntil: 'domcontentloaded' });
 
     await expect(async () => {
       await page
@@ -325,7 +406,7 @@ test.describe('Website Christmas page', () => {
     page,
   }) => {
     await mockEventsApi(page);
-    await page.goto('/christmas', { waitUntil: 'domcontentloaded' });
+    await page.goto('/christmas/photos', { waitUntil: 'domcontentloaded' });
 
     await expect(async () => {
       await page

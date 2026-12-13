@@ -104,6 +104,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
     {
       changeFrequency: 'weekly',
+      priority: 0.6,
+      url: 'https://genfeed.ai/christmas/photos',
+    },
+    {
+      changeFrequency: 'weekly',
       priority: 0.7,
       url: 'https://genfeed.ai/founder-content',
     },

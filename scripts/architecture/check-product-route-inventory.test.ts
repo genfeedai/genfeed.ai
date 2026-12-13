@@ -256,13 +256,14 @@ describe('runCheckProductRouteInventory', () => {
     // page with its thank-you and private photos routes. The website added the MCP
     // scheduling guide, the alternative page under /vs and the fashion camera loop.
     // The lead invite page left: a prepared profile is claimed from its public page.
+    // The Christmas photo offer moved to its own /christmas/photos page.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
       protectedPageCount: 246,
       protectedRouteCount: 275,
-      publicRouteCount: 148,
-      websitePublicRouteCount: 123,
+      publicRouteCount: 150,
+      websitePublicRouteCount: 125,
     });
   });
 });
