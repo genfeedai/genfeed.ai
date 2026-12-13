@@ -27,10 +27,10 @@ const phrases = {
     'Vista previa del cartel gratis, sin datos de pago',
   ],
   deadline: [
-    'Order by 22 December for Christmas Eve',
-    'Bis 22. Dezember bestellen und an Heiligabend verschenken',
-    'Commandez avant la fin du 22 décembre pour le réveillon',
-    'Haz tu pedido hasta el 22 de diciembre para Nochebuena',
+    'Order by 23 December, 12:00 CET, for Christmas Eve',
+    'Bis 23. Dezember, 12:00 Uhr MEZ, bestellen und an Heiligabend verschenken',
+    'Commandez avant le 23 décembre à 12 h (CET) pour le réveillon',
+    'Haz tu pedido antes del 23 de diciembre a las 12:00 (CET) para Nochebuena',
   ],
   late: [
     'A printable poster to give while we finish your film',
@@ -125,10 +125,10 @@ const phrases = {
     '¿Cuándo podemos verla?',
   ],
   timeA: [
-    'Look for your story within an hour. You have 12 hours to edit it before automatic approval. Within 24 hours of approval we’ll email your MP4 for mobile and TV.',
-    'Deine Geschichte ist in etwa einer Stunde fertig. Du hast 12 Stunden Zeit, sie anzupassen, danach wird sie automatisch freigegeben. Innerhalb von 24 Stunden nach Freigabe schicken wir dir den MP4-Link für Handy und TV per E-Mail.',
-    'Votre histoire arrive en une heure environ. Vous avez 12 heures pour la modifier avant validation automatique. Sous 24 heures après validation, vous recevrez le lien du MP4 pour mobile et télévision.',
-    'Recibirás tu historia en aproximadamente una hora. Tienes 12 horas para editarla antes de la aprobación automática. En las 24 horas siguientes te enviaremos el enlace al MP4 para móvil y televisión.',
+    'Look for your story within an hour. You have 12 hours to edit it before automatic approval; late orders get a shorter edit window. Within 24 hours of approval we’ll email your MP4 for mobile and TV.',
+    'Deine Geschichte ist in etwa einer Stunde fertig. Du hast 12 Stunden Zeit, sie anzupassen, danach wird sie automatisch freigegeben; bei späten Bestellungen ist die Frist kürzer. Innerhalb von 24 Stunden nach Freigabe schicken wir dir den MP4-Link für Handy und TV per E-Mail.',
+    'Votre histoire arrive en une heure environ. Vous avez 12 heures pour la modifier avant validation automatique ; les commandes tardives ont un délai plus court. Sous 24 heures après validation, vous recevrez le lien du MP4 pour mobile et télévision.',
+    'Recibirás tu historia en aproximadamente una hora. Tienes 12 horas para editarla antes de la aprobación automática; los pedidos de última hora tienen un plazo más corto. En las 24 horas siguientes te enviaremos el enlace al MP4 para móvil y televisión.',
   ],
   freeQ: [
     'Is the poster really free?',
@@ -149,10 +149,10 @@ const phrases = {
     '¿Puedo cambiar la historia?',
   ],
   editA: [
-    'Yes. After checkout you review the scenes and edit the words. We only record once you approve, or after 12 hours.',
-    'Ja. Nach dem Kauf prüfst du die Szenen und änderst den Text. Wir vertonen erst nach deiner Freigabe oder nach 12 Stunden.',
-    'Oui. Après l’achat, vous vérifiez les scènes et modifiez le texte. Nous enregistrons seulement après votre validation, ou au bout de 12 heures.',
-    'Sí. Tras la compra revisas las escenas y editas el texto. Solo grabamos cuando lo apruebas o pasadas 12 horas.',
+    'Yes. After checkout you review the scenes and edit the words. We only record once you approve, or after 12 hours; late orders get a shorter edit window.',
+    'Ja. Nach dem Kauf prüfst du die Szenen und änderst den Text. Wir vertonen erst nach deiner Freigabe oder nach 12 Stunden; bei späten Bestellungen ist die Frist kürzer.',
+    'Oui. Après l’achat, vous vérifiez les scènes et modifiez le texte. Nous enregistrons seulement après votre validation, ou au bout de 12 heures ; les commandes tardives ont un délai plus court.',
+    'Sí. Tras la compra revisas las escenas y editas el texto. Solo grabamos cuando lo apruebas o pasadas 12 horas; los pedidos de última hora tienen un plazo más corto.',
   ],
   deliverQ: [
     'What do I receive?',

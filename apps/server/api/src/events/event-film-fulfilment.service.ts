@@ -5,6 +5,7 @@ import {
   type FilmOrder,
 } from '@api/events/event-film-media.service';
 import { nextFilmReminder } from '@api/events/event-film-reminders.service';
+import { filmReviewUntil } from '@api/events/event-film-review-window';
 import { storySchema } from '@api/events/event-film-story';
 import { runFilmWorkflow } from '@api/events/event-film-workflow';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -19,7 +20,6 @@ import {
 } from '@nestjs/common';
 
 const LEASE = 120_000;
-const REVIEW_MS = 12 * 3600_000;
 
 @Traced()
 @Injectable()
@@ -163,7 +163,8 @@ export class EventFilmFulfilmentService
       }
       const reviewUntil =
         phase === 'review'
-          ? (film.reviewUntil ?? new Date(Date.now() + REVIEW_MS))
+          ? (film.reviewUntil ??
+            filmReviewUntil(order.paidAt ?? new Date(), new Date()))
           : film.reviewUntil;
       const finished = phase === 'ready' || phase === 'failed';
       await this.prisma.eventFilm.update({

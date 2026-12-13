@@ -319,7 +319,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         where: { id },
         data: {
           paidAt: new Date(
-            Date.parse(CHRISTMAS_FILM.cutoff) + (kids ? 1000 : -1000),
+            Date.parse(CHRISTMAS_FILM.cutoff) + (kids ? 1000 : -13 * 3600_000),
           ),
           status: 'generating',
           film: { update: { addons, phase: 'script', nextRunAt: new Date() } },
@@ -329,6 +329,9 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       await advance();
       await advance();
       const review = await service.view(token);
+      const editHours =
+        (Date.parse(review.reviewUntil ?? '') - Date.now()) / 3600_000;
+      expect(Math.round(editHours)).toBe(kids ? 6 : 12);
       if (kids) expect(review.files.print).toContain('.jpg');
       else expect(review.files.print).toBeUndefined();
       expect(review.scenes).toHaveLength(count);
@@ -416,6 +419,34 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     const next = await preview(address);
     expect((await service.view(next.token)).unsubscribed).toBe(true);
     expect(nextFilmReminder(new Date(cutoff), 0)).toBeNull();
+  });
+  it('waits for a later deadline once the three reminders are spent', async () => {
+    const { token } = await preview(`moved${email}`);
+    const order = await prisma.eventOrder.findFirstOrThrow({
+      where: { tokenHash: links.hashToken(token) },
+    });
+    const cutoff = Date.parse(CHRISTMAS_FILM.cutoff);
+    // Scheduled against an earlier cutoff, so it falls due before this deadline.
+    const due = new Date(cutoff - 36 * 3600_000);
+    await prisma.eventFilm.update({
+      where: { orderId: order.id },
+      data: { phase: 'preview', reminderAt: due, reminderCount: 3 },
+    });
+    const send = vi.fn();
+    await new EventFilmRemindersService(
+      db,
+      { send } as never,
+      {} as never,
+      { error: vi.fn() } as never,
+    ).sweep(due);
+    expect(
+      send.mock.calls.filter(([sent]) => sent.id === order.id),
+    ).toHaveLength(0);
+    const film = await prisma.eventFilm.findUniqueOrThrow({
+      where: { orderId: order.id },
+    });
+    expect(film.reminderCount).toBe(3);
+    expect(film.reminderAt?.getTime()).toBe(cutoff - 86400_000);
   });
   it('purges expired unpaid art and answers while retaining a shared original', async () => {
     const { token } = await preview(`expire${email}`);
