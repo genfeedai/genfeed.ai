@@ -1652,6 +1652,48 @@ describe('AdsResearchPageClient', () => {
     expect(screen.queryByTestId('ads-first-visit')).not.toBeInTheDocument();
   });
 
+  it('asks to review watched competitors whose coverage failed', () => {
+    useQueryStates[0].data = {
+      ...resultsState,
+      connectedAds: [],
+      publicAds: [],
+      summary: { ...resultsState.summary, connectedCount: 0, publicCount: 0 },
+    };
+    watchlistHook.advertisers = [
+      {
+        advertiserHandle: 'argil.ai',
+        advertiserName: 'argil.ai',
+        freshnessState: 'unavailable',
+        id: 'adv-argil',
+        lastIngestionErrorCode: 'paid_creative_source_unavailable',
+        lastIngestionStatus: 'error',
+        platform: 'meta',
+      },
+    ];
+
+    render(<AdsResearchPageClient />);
+
+    const coverage = screen.getByRole('region', {
+      name: 'Competitor coverage',
+    });
+    expect(coverage).toHaveTextContent(
+      'The archive could not be reached on the last poll. Try again shortly.',
+    );
+    expect(coverage).not.toHaveTextContent('paid_creative_source_unavailable');
+    expect(
+      screen.getByText(
+        'The last scan of these competitors failed. Review them to see why and rescan; a rescan uses one scan.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Choose competitors' }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review competitors' }));
+
+    expect(screen.getByText('Watched competitors')).toBeInTheDocument();
+  });
+
   it('keeps the first-visit offer for a watchlist that is still empty only', () => {
     watchlistHook.scanStatus = { remaining: 5 };
     watchlistHook.suggestions = ['Gymshark'];

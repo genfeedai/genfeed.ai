@@ -193,6 +193,7 @@ export function toDeskItemFromViralVideo(
     matchedTrends: video.topic ? [video.topic] : [],
     mediaUrl: video.playbackUrl || video.playUrl || video.videoUrl,
     metrics,
+    observedAt: video.lastSeenAt,
     platform: video.platform,
     playbackUrl: video.playbackUrl,
     publishedAt: video.publishedAt,

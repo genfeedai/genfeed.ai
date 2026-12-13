@@ -39,6 +39,8 @@ export interface SocialMediaPlayerProps {
   thumbnailUrl?: string | null;
   title?: string;
   className?: string;
+  /** Shows the platform's icon when the thumbnail is missing or fails to load. */
+  platform?: string;
   /** The trend video's id; lets the player ask for a saved TikTok or Instagram copy. */
   trendVideoId?: string | null;
   /** A Discovery feed tile's source reference id; the same ask when it has no trend video id. */

@@ -88,6 +88,9 @@ export default function TrendingTopicsSection({
       ) : (
         <Table<TrendItem>
           items={trendingTopics.slice(0, 20)}
+          // The topics table sits mid-page under summary text; an auto-pinned
+          // header floated over its rows while the page scrolled.
+          isHeaderPinned={false}
           getRowKey={(item) => item.id}
           getRowLink={getRowLink}
           rowSidebar={{

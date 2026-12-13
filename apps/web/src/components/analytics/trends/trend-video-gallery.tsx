@@ -85,6 +85,7 @@ export default function TrendVideoGallery({
                 contentType="video"
                 mediaUrl={video.playUrl || video.videoUrl}
                 playbackUrl={video.playbackUrl}
+                platform={video.platform}
                 sourceUrl={video.videoUrl}
                 thumbnailUrl={video.thumbnailUrl}
                 title={video.title || video.hook || 'Trending video'}

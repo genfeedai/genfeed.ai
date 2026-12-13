@@ -137,6 +137,35 @@ describe('TikTok and Instagram playback in the app', () => {
     expect(container.querySelector('iframe')).toBeNull();
   });
 
+  it('shows the platform mark when an expired cover fails to load', () => {
+    const { container } = render(
+      <SocialMediaPlayer {...tiktok} platform="tiktok" />,
+    );
+
+    const cover = screen.getByRole('img', { name: 'Dance' });
+    expect(cover.tagName).toBe('IMG');
+    fireEvent.error(cover);
+
+    const fallback = screen.getByRole('img', { name: 'Dance' });
+    expect(fallback.tagName).not.toBe('IMG');
+    expect(fallback.querySelector('svg')).not.toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('shows the platform mark when the trend has no cover at all', () => {
+    render(
+      <SocialMediaPlayer
+        {...tiktok}
+        platform="tiktok"
+        thumbnailUrl={undefined}
+      />,
+    );
+
+    expect(
+      screen.getByRole('img', { name: 'Dance' }).querySelector('svg'),
+    ).not.toBeNull();
+  });
+
   it('skips the request when the trend data already carries a saved copy', () => {
     prepareVideo.mockClear();
     render(
