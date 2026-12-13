@@ -82,3 +82,21 @@ describe('generation result recovery and navigation', () => {
     );
   });
 });
+
+describe('generation in progress', () => {
+  it('holds the media shape with an estimated percentage', () => {
+    renderPanel({
+      aspectRatio: '9:16',
+      estimatedDurationMs: 90_000,
+      generationType: 'video',
+      startedAt: Date.now(),
+      status: 'generating',
+    });
+    const progress = screen.getByRole('progressbar');
+    expect(progress).toHaveAttribute('aria-valuenow', '0');
+    expect(
+      progress.closest('[data-slot="generation-placeholder"]'),
+    ).toHaveStyle({ aspectRatio: '9 / 16' });
+    expect(screen.getByRole('status')).toBeInTheDocument();
+  });
+});

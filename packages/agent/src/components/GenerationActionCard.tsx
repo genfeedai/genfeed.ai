@@ -7,6 +7,7 @@ import type { AgentApiService } from '@genfeedai/agent/services/agent-api.servic
 import type { ThreadAsset } from '@genfeedai/agent/utils/extract-thread-assets';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
+import { buildGenerationEtaSnapshot } from '@helpers/generation-eta.helper';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import GenerationHarnessReceipt from '@ui/ingredients/tabs/prompts/GenerationHarnessReceipt';
 import { Button } from '@ui/primitives/button';
@@ -219,6 +220,13 @@ export function GenerationActionCard({
   }, [handleUseResultAsReference]);
 
   const isImage = generationType === 'image';
+  const estimatedDurationMs = buildGenerationEtaSnapshot({
+    type: isImage ? 'image' : 'video',
+    model: resolvedModelKey ?? undefined,
+    resolution: resolution || undefined,
+    durationSeconds: isImage ? undefined : duration,
+    outputCount: isImage ? (outputs ?? undefined) : undefined,
+  })?.estimatedDurationMs;
   const Icon = isImage ? Image : Video;
 
   const controlProps = {
@@ -434,6 +442,8 @@ export function GenerationActionCard({
             <GenerationActionCardStatusPanel
               status={status}
               startedAt={generationStartedAt}
+              aspectRatio={aspectRatio}
+              estimatedDurationMs={estimatedDurationMs}
               isImage={isImage}
               resultUrl={resultUrl}
               resultId={resultId}
@@ -467,6 +477,8 @@ export function GenerationActionCard({
             <GenerationActionCardStatusPanel
               status={status}
               startedAt={generationStartedAt}
+              aspectRatio={aspectRatio}
+              estimatedDurationMs={estimatedDurationMs}
               isImage={isImage}
               resultUrl={resultUrl}
               resultId={resultId}
@@ -491,6 +503,8 @@ export function GenerationActionCard({
             <GenerationActionCardStatusPanel
               status={status}
               startedAt={generationStartedAt}
+              aspectRatio={aspectRatio}
+              estimatedDurationMs={estimatedDurationMs}
               isImage={isImage}
               resultUrl={resultUrl}
               resultId={resultId}

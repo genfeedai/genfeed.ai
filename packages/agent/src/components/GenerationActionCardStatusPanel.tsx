@@ -10,6 +10,7 @@ import {
   createLibraryAssetRoute,
 } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import GenerationPlaceholder from '@ui/feedback/generation-placeholder/GenerationPlaceholder';
 import GenerationStatus from '@ui/feedback/generation-status/GenerationStatus';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -31,6 +32,10 @@ import { GenerationActionCardQualityBadge } from './GenerationActionCardQualityB
 type GenerationActionCardStatusPanelProps = {
   status: GenerationActionCardStatus;
   startedAt?: number;
+  /** Selected ratio as `W:H`; the pending tile takes the media's shape. */
+  aspectRatio?: string;
+  /** Estimated run time for the selected model and settings. */
+  estimatedDurationMs?: number;
   isImage: boolean;
   resultUrl: string | null;
   resultId: string | null;
@@ -54,6 +59,8 @@ type GenerationActionCardStatusPanelProps = {
 export function GenerationActionCardStatusPanel({
   status,
   startedAt,
+  aspectRatio,
+  estimatedDurationMs,
   isImage,
   resultUrl,
   resultId,
@@ -72,18 +79,27 @@ export function GenerationActionCardStatusPanel({
   paidRejectedCount,
 }: GenerationActionCardStatusPanelProps): ReactElement | null {
   const translate = useTranslations('agent.generationActionCard');
+  const translateStatus = useTranslations('ui.generationStatus');
   const { href } = useOrgUrl();
 
   if (status === 'idle') return null;
 
   if (status === 'generating') {
     return (
-      <GenerationStatus
-        status="generating"
+      <GenerationPlaceholder
+        label={translateStatus('generating', { asset: generationType })}
         startedAt={startedAt}
-        assetLabel={generationType}
-        className="rounded-lg border border-border"
-      />
+        estimatedDurationMs={estimatedDurationMs}
+        aspectRatio={aspectRatio?.replace(':', ' / ')}
+      >
+        <GenerationStatus
+          status="generating"
+          startedAt={startedAt}
+          assetLabel={generationType}
+          compact
+          isStacked
+        />
+      </GenerationPlaceholder>
     );
   }
 
