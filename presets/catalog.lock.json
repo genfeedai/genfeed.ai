@@ -82,7 +82,7 @@
     },
     {
       "path": "story-film/story-film-music/preset.json",
-      "sha256": "9e80983225c10f2b51f058749c5f76a366a985c69c2e7711f35e9abf22b8956b"
+      "sha256": "72b6ff51893737996f4d6c60fee46a6d55c02abad36352d0001626c8021af3b2"
     },
     {
       "path": "story-film/story-film-narrator-de/preset.json",
@@ -178,7 +178,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "83f0b29150899b1e97db69b915c20cf3966e8b3c",
-  "sourceCommittedAt": "2026-12-12T22:49:44.000Z",
+  "sourceCommit": "a071b0bd88ac2e32e1c3516d5ad6faa3eceee482",
+  "sourceCommittedAt": "2026-12-13T09:04:28.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }
