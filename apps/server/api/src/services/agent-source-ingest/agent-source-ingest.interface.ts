@@ -20,6 +20,22 @@ export interface AgentSourceIngestContext {
   userId: string;
   threadId: string;
 }
+/** One media URL to copy into a Library ingredient (`AgentSourceIngestService.importUrl`). */
+export interface SourceUrlImport {
+  url: string;
+  /** Deterministic id: the same source always lands on the same ingredient. */
+  ingredientId: string;
+  sourceActionId: string;
+  label: string;
+  kind?: 'video' | 'image' | 'audio';
+  /** Ends the failure message the ingredient keeps, e.g. where to retry. */
+  retryHint: string;
+}
+export interface SourceUrlImportScope {
+  organizationId: string;
+  brandId?: string | null;
+  userId: string;
+}
 export interface AgentSourceArtifact {
   publicUrl: string;
   storageKey: string;

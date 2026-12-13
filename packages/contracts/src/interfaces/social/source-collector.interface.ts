@@ -198,6 +198,17 @@ export interface SourcePostDraftActionResult {
   post: unknown;
 }
 
+/**
+ * An own-account import saved as a Genfeed post, its media copied into the
+ * Library so it outlives the original post.
+ */
+export interface SourcePostSaveResult {
+  postId: string;
+  ingredientIds: string[];
+  /** False when the post was already in Genfeed: published from it or saved before. */
+  isCreated: boolean;
+}
+
 export type NativeSocialAction =
   | 'like'
   | 'reply'

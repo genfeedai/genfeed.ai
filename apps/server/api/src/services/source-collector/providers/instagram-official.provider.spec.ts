@@ -209,4 +209,102 @@ describe('InstagramOfficialProvider', () => {
       ),
     ).rejects.toThrow('professional account id');
   });
+  function carouselNode(
+    children: Array<Record<string, unknown>>,
+    paging: Record<string, unknown> = {},
+  ) {
+    return {
+      caption: 'Launch day',
+      id: 'c1',
+      media_product_type: 'FEED',
+      media_type: 'CAROUSEL_ALBUM',
+      media_url: 'https://cdn/c1-cover.jpg',
+      permalink: 'https://www.instagram.com/p/c1/',
+      timestamp: '2026-09-01T10:00:00+0000',
+      children: { data: children, paging },
+    };
+  }
+
+  async function collectOne(node: Record<string, unknown>) {
+    httpService.get.mockReturnValueOnce(of({ data: { data: [node] } }));
+    const result = await provider.collectTimeline(
+      SocialSourcePlatform.INSTAGRAM,
+      'brand',
+      context,
+    );
+    return result.posts[0];
+  }
+
+  it('reads every carousel item in order, videos included', async () => {
+    const post = await collectOne(
+      carouselNode([
+        { id: 'k1', media_type: 'IMAGE', media_url: 'https://cdn/k1.jpg' },
+        {
+          id: 'k2',
+          media_type: 'VIDEO',
+          media_url: 'https://cdn/k2.mp4',
+          thumbnail_url: 'https://cdn/k2.jpg',
+        },
+        { id: 'k3', media_type: 'IMAGE', media_url: 'https://cdn/k3.jpg' },
+      ]),
+    );
+
+    expect(post).toMatchObject({
+      mediaSet: { isComplete: true, itemCount: 3 },
+      mediaUrls: [
+        'https://cdn/k1.jpg',
+        'https://cdn/k2.mp4',
+        'https://cdn/k3.jpg',
+      ],
+      thumbnailUrl: 'https://cdn/c1-cover.jpg',
+    });
+  });
+
+  it('marks a carousel incomplete when an item has no file', async () => {
+    const post = await collectOne(
+      carouselNode([
+        { id: 'k1', media_type: 'IMAGE', media_url: 'https://cdn/k1.jpg' },
+        { id: 'k2', media_type: 'VIDEO' },
+      ]),
+    );
+
+    expect(post).toMatchObject({
+      mediaSet: { isComplete: false, itemCount: 2 },
+      mediaUrls: ['https://cdn/k1.jpg'],
+    });
+  });
+
+  it('marks a carousel incomplete when its items span pages', async () => {
+    const post = await collectOne(
+      carouselNode(
+        [{ id: 'k1', media_type: 'IMAGE', media_url: 'https://cdn/k1.jpg' }],
+        { next: 'https://graph/children?after=x' },
+      ),
+    );
+
+    expect(post?.mediaSet).toEqual({ isComplete: false, itemCount: 1 });
+  });
+
+  it('marks a carousel with no readable items incomplete', async () => {
+    const post = await collectOne(carouselNode([]));
+
+    expect(post).toMatchObject({
+      mediaSet: { isComplete: false, itemCount: 0 },
+      mediaUrls: [],
+    });
+  });
+
+  it('requests carousel items and marks a single reel complete', async () => {
+    const post = await collectOne({
+      id: 'r1',
+      media_product_type: 'REELS',
+      media_type: 'VIDEO',
+      media_url: 'https://cdn/r1.mp4',
+    });
+
+    expect(post?.mediaSet).toEqual({ isComplete: true, itemCount: 1 });
+    expect(httpService.get.mock.calls[0]?.[1]?.params?.fields).toContain(
+      'children{id,media_type,media_url,thumbnail_url}',
+    );
+  });
 });
