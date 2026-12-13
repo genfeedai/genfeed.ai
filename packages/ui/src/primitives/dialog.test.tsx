@@ -83,6 +83,24 @@ describe('Dialog scrolling', () => {
     expect(screen.getByRole('dialog')).toHaveClass('max-w-4xl');
   });
 
+  it('fixes the window size and lets its body own the scroll', () => {
+    render(
+      <Dialog defaultOpen>
+        <DialogContent size="window">
+          <DialogTitle>Settings</DialogTitle>
+          <DialogBody scrollable={false}>Window body</DialogBody>
+        </DialogContent>
+      </Dialog>,
+    );
+    expect(screen.getByRole('dialog')).toHaveClass(
+      'h-[min(760px,88dvh)]',
+      'max-w-[min(1120px,calc(100vw-2rem))]',
+    );
+    expect(
+      screen.getByText('Window body').closest('[data-modal-scroll-region]'),
+    ).not.toBeNull();
+  });
+
   it('docks a left panel to the viewport edge without a size cap', () => {
     render(
       <Dialog defaultOpen>
