@@ -1,12 +1,15 @@
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { SocialInboxService } from '@api/collections/social-inbox/services/social-inbox.service';
+import { fillCommenterName } from '@api/collections/social-inbox/services/social-inbox-commenter-name.util';
 import { SocialAdapterFactory } from '@api/collections/workflows/services/adapters/social-adapter.factory';
 import { YoutubeSocialAdapter } from '@api/collections/workflows/services/adapters/youtube-social.adapter';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { buildTwitterStatusUrl } from '@api/services/integrations/twitter/utils/twitter-post-id.util';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  ActionOrigin,
   ActivityKey,
   ActivitySource,
   CredentialPlatform,
@@ -49,6 +52,7 @@ export class WorkflowSocialExecutorRegistrarService {
     @Optional() private readonly twitterService?: TwitterService,
     @Optional() private readonly credentialsService?: CredentialsService,
     @Optional() private readonly activityRecorder?: ActivityRecorderService,
+    @Optional() private readonly prisma?: PrismaService,
   ) {}
 
   register(engine: WorkflowEngine): void {
@@ -331,44 +335,8 @@ export class WorkflowSocialExecutorRegistrarService {
     const socialAdapterFactory = this.socialAdapterFactory;
     const youtubeSocialAdapter = this.youtubeSocialAdapter;
 
-    input.postReplyExecutor.setPublisher((params) => {
-      if (params.conversationId) {
-        return this.publishSocialInboxReply(params);
-      }
-
-      if (params.platform === Platform.YOUTUBE) {
-        if (!youtubeSocialAdapter) {
-          throw new Error('YouTube social adapter is not available');
-        }
-        return youtubeSocialAdapter.createReplyPublisher()(params);
-      }
-
-      if (!socialAdapterFactory) {
-        throw new Error(
-          `${params.platform} social adapter factory is not available`,
-        );
-      }
-
-      return socialAdapterFactory
-        .getAdapter(params.platform)
-        .createReplyPublisher()(params);
-    });
-
-    input.sendDmExecutor.setSender((params) => {
-      if (params.conversationId) {
-        return this.sendSocialInboxDm(params);
-      }
-
-      if (!socialAdapterFactory) {
-        throw new Error(
-          `${params.platform} social adapter factory is not available`,
-        );
-      }
-
-      return socialAdapterFactory.getAdapter(params.platform).createDmSender()(
-        params,
-      );
-    });
+    input.postReplyExecutor.setPublisher((params) => this.publishReply(params));
+    input.sendDmExecutor.setSender((params) => this.sendDm(params));
 
     input.followerTriggerExecutor.setChecker((params) => {
       const adapter = requireSocialAdapter(
@@ -463,34 +431,116 @@ export class WorkflowSocialExecutorRegistrarService {
     });
   }
 
-  private async publishSocialInboxReply(
+  private async publishReply(
     params: Parameters<ReplyPublisher>[0],
-  ): Promise<{ replyId: string; replyUrl: string }> {
+  ): ReturnType<ReplyPublisher> {
+    if (params.conversationId) {
+      return this.publishSocialInboxReply(params, params.conversationId);
+    }
+
+    // YouTube replies go through the inbox, which answers each commenter
+    // once. The channel poller names only the comment, so find the
+    // conversation the inbox sweep filed it in; until the sweep has seen it,
+    // the sweep's own trigger answers it instead.
+    if (params.platform === Platform.YOUTUBE) {
+      const conversationId =
+        await this.requireSocialInbox().findCommentConversationId(
+          {
+            brandId: params.brandId,
+            organizationId: params.organizationId,
+            userId: params.userId,
+          },
+          Platform.YOUTUBE,
+          params.postId,
+        );
+      if (!conversationId) {
+        return {
+          reason: 'comment_not_in_inbox',
+          replyId: '',
+          replyUrl: '',
+          status: 'skipped' as const,
+        };
+      }
+      return this.publishSocialInboxReply(params, conversationId);
+    }
+
+    // Outside the Inbox no commenter is known, so {{name}} is left out.
+    return requireSocialAdapter(
+      this.socialAdapterFactory,
+      params.platform,
+    ).createReplyPublisher()({
+      ...params,
+      text: fillCommenterName(params.text),
+    });
+  }
+
+  private sendDm(params: Parameters<DmSender>[0]): ReturnType<DmSender> {
+    if (params.conversationId) {
+      return this.sendSocialInboxDm(params);
+    }
+
+    return requireSocialAdapter(
+      this.socialAdapterFactory,
+      params.platform,
+    ).createDmSender()({ ...params, text: fillCommenterName(params.text) });
+  }
+
+  private requireSocialInbox(): SocialInboxService {
     if (!this.socialInboxService) {
       throw new Error('Social inbox action service is not available');
     }
-    if (!params.conversationId) {
-      throw new Error('conversationId is required for social inbox replies');
-    }
+    return this.socialInboxService;
+  }
 
-    const message = await this.socialInboxService.postReply(
+  private async publishSocialInboxReply(
+    params: Parameters<ReplyPublisher>[0],
+    conversationId: string,
+  ): ReturnType<ReplyPublisher> {
+    const result = await this.requireSocialInbox().postWorkflowReply(
       {
         brandId: params.brandId,
         organizationId: params.organizationId,
         userId: params.userId,
       },
-      params.conversationId,
+      conversationId,
       {
+        hasMemberConsent: await this.isMemberSavedVersion(params),
         idempotencyKey: params.idempotencyKey,
+        isAutoSendEnabled: params.isAutoSendEnabled,
         text: params.text,
         workflowRunId: params.workflowRunId,
       },
     );
 
+    const message = result.message;
     return {
-      replyId: message.externalMessageId ?? message.id,
-      replyUrl: message.sourceUrl ?? '',
+      ...(result.reason ? { reason: result.reason } : {}),
+      replyId: message ? (message.externalMessageId ?? message.id) : '',
+      replyUrl: message?.sourceUrl ?? '',
+      status: result.status,
     };
+  }
+
+  /**
+   * A member who saves a workflow in the app has asked it to act for them,
+   * the same yes a reply typed in the Inbox gives. A version saved by an
+   * agent, MCP, the API or the system carries no such request.
+   */
+  private async isMemberSavedVersion(
+    params: Parameters<ReplyPublisher>[0],
+  ): Promise<boolean> {
+    if (params.platform !== Platform.YOUTUBE || !this.prisma) {
+      return false;
+    }
+    const version = await this.prisma.workflowVersion.findFirst({
+      select: { createdOrigin: true },
+      where: {
+        id: params.workflowVersionId,
+        organizationId: params.organizationId,
+        workflowId: params.workflowId,
+      },
+    });
+    return version?.createdOrigin === ActionOrigin.UI;
   }
 
   private async sendSocialInboxDm(

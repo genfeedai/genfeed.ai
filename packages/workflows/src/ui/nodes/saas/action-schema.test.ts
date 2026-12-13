@@ -199,6 +199,49 @@ describe('action schema visual adapter', () => {
     ]);
   });
 
+  it('keeps the ids a comment trigger hands to reply and DM steps connectable', () => {
+    const reply = createActionVisualDefinition({
+      ...action,
+      inputSchema: {
+        properties: {
+          brandId: { type: 'string' },
+          conversationId: { type: 'string' },
+          credentialId: { type: 'string' },
+          isAutoSendEnabled: { type: 'boolean' },
+          platform: { type: 'string' },
+          postId: { type: 'string' },
+          text: { type: 'string' },
+        },
+        type: 'object',
+      },
+    });
+    const dm = createActionVisualDefinition({
+      ...action,
+      inputSchema: {
+        properties: {
+          conversationId: { type: 'string' },
+          platform: { type: 'string' },
+          recipientId: { type: 'string' },
+          text: { type: 'string' },
+        },
+        type: 'object',
+      },
+    });
+
+    expect(reply.inputs.map((handle) => handle.id)).toEqual([
+      'conversationId',
+      'platform',
+      'postId',
+      'text',
+    ]);
+    expect(dm.inputs.map((handle) => handle.id)).toEqual([
+      'conversationId',
+      'platform',
+      'recipientId',
+      'text',
+    ]);
+  });
+
   it('picks a compact set of on-node fields and skips identity or media', () => {
     expect(
       Object.keys(

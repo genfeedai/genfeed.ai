@@ -9,6 +9,11 @@
     "minScorePlaceholder": "Unterhalb dieses Scores zurückhalten",
     "model": "Modell",
     "noStrategy": "Keine Strategie",
+    "notices": {
+      "namePlaceholder": "Schreibe {placeholder}, um die kommentierende Person mit Namen zu begrüßen.",
+      "youtubeLinkHeld": "YouTube kann eine Antwort mit Link in YouTube Studio zur Prüfung zurückhalten. Sie erscheint dann womöglich erst nach deiner Freigabe.",
+      "instagramLinkNotClickable": "Instagram macht Links in Kommentaren nie anklickbar. Setze den Link in einen DM-senden-Schritt: Instagram stellt ihn als private Antwort zu."
+    },
     "promptFromRecent": "Einen letzten Prompt verwenden",
     "selectAccount": "Konto auswählen",
     "selectAccounts": "Verbundene Konten auswählen",

@@ -237,10 +237,10 @@ export const PRODUCT_WORKFLOW_BOUNDARY_EXCEPTIONS: ProductWorkflowBoundaryExcept
     },
     {
       classification: 'workflow-adapter',
-      file: 'apps/server/api/src/collections/social-inbox/services/social-inbox-action.service.ts',
+      file: 'apps/server/api/src/collections/social-inbox/services/social-inbox-reply-sender.service.ts',
       id: 'social-inbox-manual-actions',
       reason:
-        'Low-level provider adapters are registered once and invoked by the immutable social inbox outbound reply and DM workflows.',
+        'Low-level reply provider adapters run only from the outbound provider action that the immutable social inbox reply and DM workflows invoke.',
       systemWorkflowIds: [
         'social.inbox.outbound.post-reply',
         'social.inbox.outbound.send-dm',

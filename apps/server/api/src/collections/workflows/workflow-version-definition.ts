@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { getActionOriginContext } from '@api/action-origin/action-origin.context';
 import type {
   WorkflowDocument,
   WorkflowEdge,
@@ -173,6 +174,7 @@ export async function createVersionedWorkflow(
   await transaction.workflowVersion.create({
     data: {
       contentHash: definition.contentHash,
+      createdOrigin: getActionOriginContext().origin,
       graph: toPrismaJson(definition.graph),
       id: versionId,
       inputSchema: toPrismaJson(definition.inputSchema),
@@ -206,6 +208,7 @@ export async function appendWorkflowVersion(
   const version = await transaction.workflowVersion.create({
     data: {
       contentHash: definition.contentHash,
+      createdOrigin: getActionOriginContext().origin,
       graph: toPrismaJson(definition.graph),
       inputSchema: toPrismaJson(definition.inputSchema),
       organizationId: existing.organizationId,

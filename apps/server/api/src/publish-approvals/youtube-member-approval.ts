@@ -13,6 +13,10 @@ import { ConflictException } from '@nestjs/common';
  * Developer Policies (III.E.3.d, III.I.2, III.I.15) do not let an MCP server, API
  * or agent act on YouTube for a user without that user's prior, express consent
  * to each action, so the approval has to be a member's own in the Genfeed app.
+ * A comment reply workflow counts as that consent once a member saves it in
+ * the app with Auto-send on: they set what triggers it and what it says, so
+ * each reply it sends is the one they asked for. A version an agent, MCP or
+ * the API saved, or Auto-send off, leaves the reply as an Inbox draft.
  */
 export type YoutubeMemberAction = 'edit' | 'reply' | 'upload';
 

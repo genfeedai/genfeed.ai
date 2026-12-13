@@ -4,6 +4,9 @@ export type CommentTriggerPlatform =
   | 'youtube'
   | 'instagram'
   | 'twitter'
+  | 'facebook'
+  | 'threads'
+  | 'linkedin'
   | 'tiktok'
   | 'reddit';
 

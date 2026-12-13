@@ -29,6 +29,7 @@ type InputField =
   | 'textCase'
   | 'identityReferences'
   | 'easeToHold'
+  | 'isAutoSendEnabled'
   | 'isEndCardEnabled'
   | 'sourceLanguage'
   | 'targetLanguage'
@@ -315,6 +316,18 @@ function inputFieldSchema(field: InputField): ActionJsonSchema {
     case 'skipped':
     case 'auto':
     case 'easeToHold':
+    case 'seamlessLoop':
+    case 'useIdentityDefaults':
+    case 'useLlm':
+      return BOOLEAN_SCHEMA;
+    case 'isAutoSendEnabled':
+      return {
+        ...BOOLEAN_SCHEMA,
+        default: true,
+        description:
+          'Post the reply as soon as a comment matches. Turn off to queue it as an Inbox draft for review.',
+        title: 'Auto-send',
+      };
     case 'isEndCardEnabled':
       return {
         ...BOOLEAN_SCHEMA,
@@ -323,10 +336,6 @@ function inputFieldSchema(field: InputField): ActionJsonSchema {
           'Append the brand end card to this output. Turn off when a later node joins it.',
         title: 'Brand end card',
       };
-    case 'seamlessLoop':
-    case 'useIdentityDefaults':
-    case 'useLlm':
-      return BOOLEAN_SCHEMA;
     case 'autoAnalyzeAfterHours':
     case 'hashtagCount':
     case 'maxLength':
@@ -978,6 +987,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         'conversationId',
         'credentialId',
         'idempotencyKey',
+        'isAutoSendEnabled',
         'mediaUrl',
         'platform',
         'postId',
@@ -988,8 +998,10 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
           error: STRING_SCHEMA,
           originalPostId: STRING_SCHEMA,
           platform: STRING_SCHEMA,
+          reason: STRING_SCHEMA,
           replyId: STRING_SCHEMA,
           replyUrl: STRING_SCHEMA,
+          status: enumSchema(['drafted', 'sent', 'skipped'] as const),
           success: BOOLEAN_SCHEMA,
         },
         ['originalPostId', 'platform', 'success'],
@@ -1322,7 +1334,6 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
             to: STRING_SCHEMA,
           }),
           objectOutput({
-            reason: STRING_SCHEMA,
             skipped: { const: true, type: 'boolean' },
           }),
         ],

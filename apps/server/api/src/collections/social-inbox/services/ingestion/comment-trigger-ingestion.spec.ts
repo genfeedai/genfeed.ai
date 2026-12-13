@@ -1,5 +1,6 @@
 import {
   type CommentTriggerIngestPorts,
+  isAccountOwnComment,
   queueSocialCommentTrigger,
 } from '@api/collections/social-inbox/services/ingestion/comment-trigger-ingestion';
 import type { InboundSocialMessageInput } from '@api/collections/social-inbox/services/social-inbox.types';
@@ -77,6 +78,36 @@ describe('queueSocialCommentTrigger', () => {
     );
     expect(ports.prisma.socialMessage.updateMany).not.toHaveBeenCalled();
     expect(ports.queueService.queueTriggerEvent).not.toHaveBeenCalled();
+  });
+
+  it("never triggers on the account's own comment", async () => {
+    const ports = createPorts();
+    await queueSocialCommentTrigger(
+      { ...input, accountExternalId: 'author-1' },
+      message,
+      conversation,
+      ports,
+    );
+    expect(ports.prisma.socialMessage.updateMany).not.toHaveBeenCalled();
+    expect(ports.queueService.queueTriggerEvent).not.toHaveBeenCalled();
+  });
+
+  it('sends the comment time with the trigger event', async () => {
+    const ports = createPorts();
+    await queueSocialCommentTrigger(
+      { ...input, createdAt: new Date('2026-09-30T08:00:00Z') },
+      message,
+      conversation,
+      ports,
+    );
+    expect(ports.queueService.queueTriggerEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          commentedAt: '2026-09-30T08:00:00.000Z',
+        }),
+      }),
+      expect.anything(),
+    );
   });
 
   it('does not enqueue when a concurrent worker already owns the claim', async () => {
@@ -303,4 +334,23 @@ describe('queueSocialCommentTrigger', () => {
     expect(ports.prisma.$transaction).toHaveBeenCalledOnce();
     expect(ports.queueService.queueTriggerEvent).toHaveBeenCalledOnce();
   });
+});
+
+describe('isAccountOwnComment', () => {
+  it.each([
+    ['UC-channel', 'UC-channel', true],
+    ['urn:li:person:abc', 'abc', true],
+    ['urn:li:organization:42', '42', true],
+    ['fan-1', 'UC-channel', false],
+    ['urn:li:person:abcd', 'bcd', false],
+    ['fan-1', undefined, false],
+    [undefined, 'UC-channel', false],
+  ])(
+    'author %s, account %s → %s',
+    (participantExternalId, accountExternalId, isOwn) => {
+      expect(
+        isAccountOwnComment({ accountExternalId, participantExternalId }),
+      ).toBe(isOwn);
+    },
+  );
 });

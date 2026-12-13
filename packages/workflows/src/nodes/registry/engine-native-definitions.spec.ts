@@ -20,6 +20,7 @@ describe('ENGINE_NATIVE_NODE_DEFINITIONS', () => {
       ),
     ).toEqual([
       'commentId',
+      'conversationId',
       'contentId',
       'contentUrl',
       'text',

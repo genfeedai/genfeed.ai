@@ -5,7 +5,7 @@ import {
 } from '@api/collections/social-inbox/services/social-inbox.helpers';
 import { FacebookInboxService } from '@api/services/integrations/facebook/services/facebook-inbox.service';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
-import { Platform } from '@genfeedai/contracts';
+import { Platform, SocialConversationType } from '@genfeedai/contracts';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -40,6 +40,19 @@ export class SocialInboxDmSenderService {
       );
     }
 
+    // Instagram only delivers to a user id once that user has messaged the
+    // account. A commenter is reached by a private reply to their comment.
+    if (
+      conversation.platform === Platform.INSTAGRAM &&
+      conversation.conversationType !== SocialConversationType.DM
+    ) {
+      return this.sendInstagramPrivateReply(
+        conversation,
+        conversation.brandId,
+        body,
+      );
+    }
+
     const recipient =
       (typeof recipientId === 'string' ? recipientId : undefined) ??
       conversation.participantExternalId;
@@ -62,6 +75,28 @@ export class SocialInboxDmSenderService {
       conversation.organizationId,
       conversation.brandId,
       recipient,
+      body,
+      conversation.credentialId ?? undefined,
+    );
+    if (!messageId) throw new Error('Instagram did not return a message_id.');
+    return { messageId };
+  }
+
+  private async sendInstagramPrivateReply(
+    conversation: SocialConversationDocument,
+    brandId: string,
+    body: string,
+  ): Promise<{ messageId: string }> {
+    if (!conversation.externalParentId) {
+      throw new BadRequestException(
+        'Instagram private reply requires a comment id',
+      );
+    }
+
+    const messageId = await this.instagramService.sendPrivateReply(
+      conversation.organizationId,
+      brandId,
+      conversation.externalParentId,
       body,
       conversation.credentialId ?? undefined,
     );

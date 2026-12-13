@@ -1,12 +1,15 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import { CreateWorkflowDto } from '@api/collections/workflows/dto/create-workflow.dto';
 import { buildWorkflowCreatePayload } from '@api/collections/workflows/services/workflow-create-payload.util';
 import {
+  appendWorkflowVersion,
   buildWorkflowVersionDefinition,
   createVersionedWorkflow,
   hydrateWorkflowDefinition,
   splitWorkflowDefinition,
 } from '@api/collections/workflows/workflow-version-definition';
 import { createGenfeedActionNode } from '@genfeedai/actions';
+import { ActionOrigin } from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('buildWorkflowVersionDefinition', () => {
@@ -217,6 +220,66 @@ describe('createVersionedWorkflow', () => {
         isDeleted: false,
         organizationId: 'organization-1',
       },
+    });
+  });
+
+  it('records the surface the first version was saved from', async () => {
+    const versionCreate = vi.fn().mockResolvedValue({ id: 'version-1' });
+    const transaction = {
+      workflow: {
+        create: vi.fn().mockResolvedValue({
+          id: 'workflow-1',
+          organizationId: 'organization-1',
+          userId: 'user-1',
+        }),
+        findFirstOrThrow: vi.fn().mockResolvedValue({ id: 'workflow-1' }),
+      },
+      workflowVersion: { create: versionCreate },
+    };
+
+    await runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+      createVersionedWorkflow(
+        transaction as never,
+        { organizationId: 'organization-1', userId: 'user-1' },
+        {},
+      ),
+    );
+
+    expect(versionCreate.mock.calls[0]?.[0].data.createdOrigin).toBe(
+      ActionOrigin.UI,
+    );
+  });
+});
+
+describe('appendWorkflowVersion', () => {
+  it('records the surface each later version was saved from', async () => {
+    const versionCreate = vi.fn().mockResolvedValue({ id: 'version-2' });
+    const transaction = {
+      workflow: {
+        findFirstOrThrow: vi.fn().mockResolvedValue({ id: 'workflow-1' }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      workflowVersion: { create: versionCreate },
+    };
+
+    await runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+      appendWorkflowVersion(
+        transaction as never,
+        {
+          id: 'workflow-1',
+          organizationId: 'organization-1',
+          userId: 'user-1',
+          version: 1,
+          versionId: 'version-1',
+        },
+        buildWorkflowVersionDefinition({}),
+        {},
+      ),
+    );
+
+    expect(versionCreate.mock.calls[0]?.[0].data).toMatchObject({
+      createdOrigin: ActionOrigin.MCP,
+      version: 2,
     });
   });
 });

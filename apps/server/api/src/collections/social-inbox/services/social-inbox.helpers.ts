@@ -269,15 +269,17 @@ export function getAvailability(params: {
     };
   }
 
+  // A commenter who never messaged the account can only be reached by a
+  // private reply addressed to their comment, so the DM needs the comment id.
   return {
     canPostReply: Boolean(params.externalParentId),
-    canSendDm: Boolean(params.participantExternalId),
+    canSendDm: Boolean(params.externalParentId),
     postReplyReason: params.externalParentId
       ? undefined
       : 'Instagram reply requires a comment id',
-    sendDmReason: params.participantExternalId
+    sendDmReason: params.externalParentId
       ? undefined
-      : 'Instagram DM requires the commenter recipient id',
+      : 'Instagram private reply requires a comment id',
   };
 }
 

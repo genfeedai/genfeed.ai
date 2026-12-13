@@ -115,6 +115,16 @@ const CONTENT_LOOP_INPUT_FIELDS = new Set([
   'schedule',
 ]);
 
+/**
+ * Ids a comment or message trigger hands to the step that answers it: reply
+ * and DM actions read them from inputs, so they must stay connectable.
+ */
+const SOCIAL_THREAD_INPUT_FIELDS = new Set([
+  'conversationId',
+  'postId',
+  'recipientId',
+]);
+
 const CONTENT_LOOP_OUTPUT_FIELDS = new Set([
   'brandId',
   'text',
@@ -279,6 +289,7 @@ function schemaToHandles(
         MEDIA_HANDLE_TYPES.has(handle.type) ||
         PIPELINE_FIELDS.has(handle.id) ||
         CONTENT_LOOP_INPUT_FIELDS.has(handle.id) ||
+        SOCIAL_THREAD_INPUT_FIELDS.has(handle.id) ||
         handle.type === 'brand',
     );
     if (preferred.length > 0) {

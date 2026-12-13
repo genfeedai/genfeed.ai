@@ -4,7 +4,13 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CloudActionNodeInspector } from './CloudActionNodeInspector';
 
+const DAILY_PUBLISHING_NODE_DATA = {
+  actionId: 'daily-publishing.resolve',
+  parameters: {},
+};
+
 const mocks = vi.hoisted(() => ({
+  nodeData: {} as Record<string, unknown>,
   selectNode: vi.fn(),
   updateNodeData: vi.fn(),
 }));
@@ -75,10 +81,7 @@ vi.mock('@genfeedai/workflows/ui/stores', () => ({
     selector({
       nodes: [
         {
-          data: {
-            actionId: 'daily-publishing.resolve',
-            parameters: {},
-          },
+          data: mocks.nodeData,
           id: 'node-1',
           type: 'genfeedAction',
         },
@@ -91,6 +94,7 @@ describe('CloudActionNodeInspector', () => {
   beforeEach(() => {
     mocks.selectNode.mockClear();
     mocks.updateNodeData.mockClear();
+    mocks.nodeData = DAILY_PUBLISHING_NODE_DATA;
   });
 
   it('shows a brand dropdown and account picker instead of id text fields', () => {
@@ -106,5 +110,32 @@ describe('CloudActionNodeInspector', () => {
     expect(
       screen.getByRole('button', { name: /Select connected accounts/i }),
     ).toBeTruthy();
+  });
+
+  it('warns that YouTube may hold a reply with a link and offers {{name}}', () => {
+    mocks.nodeData = {
+      actionId: 'postReply',
+      parameters: {
+        isAutoSendEnabled: true,
+        platform: 'youtube',
+        text: 'Thanks {{name}}! Grab it here: https://genfeed.ai/guide',
+      },
+    };
+
+    render(<CloudActionNodeInspector />);
+
+    expect(
+      screen.getByText('Write {{name}} to greet the commenter by name.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/YouTube can hold a reply with a link/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Instagram never makes links/)).toBeNull();
+  });
+
+  it('shows no reply notices on steps that do not reply', () => {
+    render(<CloudActionNodeInspector />);
+
+    expect(screen.queryByText(/to greet the commenter by name/)).toBeNull();
   });
 });

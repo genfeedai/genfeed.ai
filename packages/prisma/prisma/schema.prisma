@@ -6304,6 +6304,10 @@ model WorkflowVersion {
   graph          Json
   inputSchema    Json         @default("[]")
   contentHash    String
+  /// Surface the version was saved from: an `ActionOrigin` value (`ui` when a
+  /// member saved it in the app). A YouTube comment reply a workflow sends on
+  /// its own needs a version a member saved in the app.
+  createdOrigin  String?
   createdAt      DateTime     @default(now())
 
   currentFor        Workflow?                  @relation("workflow_current_version")

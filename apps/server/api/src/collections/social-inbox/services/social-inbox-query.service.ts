@@ -152,6 +152,24 @@ export class SocialInboxQueryService {
     return withEffectiveAvailability(conversation);
   }
 
+  /** The conversation holding an inbound comment, found by its provider id. */
+  async findCommentConversationId(
+    scope: SocialInboxScope,
+    platform: string,
+    externalMessageId: string,
+  ): Promise<string | null> {
+    const message = await this.prisma.socialMessage.findFirst({
+      select: { conversationId: true },
+      where: scopedWhere(scope.organizationId, {
+        ...(scope.brandId ? { brandId: scope.brandId } : {}),
+        direction: 'inbound',
+        externalMessageId,
+        platform,
+      }),
+    });
+    return message?.conversationId ?? null;
+  }
+
   async listMessages(
     scope: SocialInboxScope,
     conversationId: string,

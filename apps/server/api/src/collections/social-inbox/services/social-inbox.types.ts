@@ -110,6 +110,41 @@ export interface SocialActionInput {
   messageType?: 'dm' | 'reply';
 }
 
+/** A comment reply a workflow's Post Reply step hands to the inbox. */
+export interface SocialWorkflowReplyInput {
+  text: string;
+  idempotencyKey?: string;
+  workflowRunId?: string;
+  /** Post the reply now. Off leaves an Inbox draft for a member to approve. */
+  isAutoSendEnabled: boolean;
+  /**
+   * A member saved the running workflow version in the app, which is their
+   * request to answer YouTube comments with it.
+   */
+  hasMemberConsent: boolean;
+}
+
+type SocialWorkflowReplyStatus = 'drafted' | 'sent' | 'skipped';
+
+export type SocialWorkflowReplyReason =
+  | 'already_replied'
+  | 'auto_send_off'
+  | 'reply_in_progress'
+  | 'youtube_needs_member_version';
+
+export interface SocialWorkflowReplyResult {
+  /** The sent reply or the draft; absent when the reply was skipped. */
+  message?: SocialMessageDocument;
+  reason?: SocialWorkflowReplyReason;
+  status: SocialWorkflowReplyStatus;
+}
+
+/** Internal send options a member request cannot set. */
+export interface OutboundWorkflowOptions {
+  /** The caller already holds a member's consent to reply on YouTube. */
+  hasYoutubeMemberConsent?: boolean;
+}
+
 export interface SocialConversationPatch {
   status?: string;
   tags?: string[];

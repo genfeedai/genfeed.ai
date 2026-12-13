@@ -9,6 +9,9 @@ export type CommentTriggerPlatform =
   | 'youtube'
   | 'instagram'
   | 'twitter'
+  | 'facebook'
+  | 'threads'
+  | 'linkedin'
   | 'tiktok'
   | 'reddit';
 
@@ -58,6 +61,9 @@ export class CommentTriggerExecutor extends BaseExecutor {
       'youtube',
       'instagram',
       'twitter',
+      'facebook',
+      'threads',
+      'linkedin',
       'tiktok',
       'reddit',
     ];

@@ -1,17 +1,17 @@
 import type { BaseNodeData } from './base';
 
+/**
+ * A Comment Trigger fires for every matching comment on the listed posts (all
+ * of the account's posts when `contentIds` is empty), never for one
+ * conversation.
+ */
 export interface CommentTriggerNodeData extends BaseNodeData {
   type: 'commentTrigger';
-  conversationId: string;
+  contentIds: string[];
   credentialId: string;
+  excludeKeywords: string[];
+  keywords: string[];
   platform: string;
-  sourceContentId: string;
-  config: {
-    conversationId: string;
-    credentialId: string;
-    platform: string;
-    sourceContentId: string;
-  };
 }
 
 export interface ImageInputNodeData extends BaseNodeData {

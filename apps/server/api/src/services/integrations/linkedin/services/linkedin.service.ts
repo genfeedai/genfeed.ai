@@ -7,6 +7,7 @@ import type {
   ServerLinkedInTrend,
   ServerLinkedInTrendResolver,
 } from '@api/services/integrations/linkedin/linkedin-trends.port';
+import { LinkedInCommentsService } from '@api/services/integrations/linkedin/services/linkedin-comments.service';
 import { createLinkedInDocumentPost } from '@api/services/integrations/linkedin/services/linkedin-document-upload.util';
 import {
   createLinkedInLinkCardPost,
@@ -21,7 +22,6 @@ import {
   LINKEDIN_DM_UNAVAILABLE_REASON,
 } from '@api/services/integrations/linkedin/services/linkedin-inbox.constants';
 import type {
-  LinkedInCommentsResponse,
   LinkedInDirectMessageListing,
   LinkedInInboxComment,
 } from '@api/services/integrations/linkedin/services/linkedin-inbox.types';
@@ -97,6 +97,7 @@ export class LinkedInService {
     LINKEDIN_PROVIDER?.endpoints.apiBaseUrl ?? 'https://api.linkedin.com/v2';
   private authClient: AuthClient;
   private readonly analyticsService: LinkedInAnalyticsService;
+  private readonly commentsService: LinkedInCommentsService;
   private readonly integrationHttpClient: IntegrationHttpClient;
 
   constructor(
@@ -123,6 +124,14 @@ export class LinkedInService {
       this.loggerService,
       (organizationId, brandId, credentialId) =>
         this.refreshToken(organizationId, brandId, credentialId),
+    );
+    this.commentsService = new LinkedInCommentsService(
+      this.httpService,
+      this.loggerService,
+      (organizationId, brandId, credentialId) =>
+        this.resolveAccessToken(organizationId, brandId, credentialId),
+      (organizationId, brandId, credentialId) =>
+        this.resolveMemberAuth(organizationId, brandId, credentialId),
     );
   }
 
@@ -480,12 +489,12 @@ export class LinkedInService {
     return { id };
   }
 
-  /** The decrypted access token and member URN of the account a call runs as. */
-  private async resolveMemberAuth(
+  /** The decrypted access token of the account a call runs as. */
+  private async resolveAccessToken(
     organizationId: string,
     brandId: string,
     credentialId?: string,
-  ): Promise<{ accessToken: string; authorUrn: string }> {
+  ): Promise<string> {
     const credential = await this.refreshToken(
       organizationId,
       brandId,
@@ -494,7 +503,20 @@ export class LinkedInService {
     if (!credential?.accessToken) {
       throw new Error('LinkedIn credential not found or invalid');
     }
-    const accessToken = EncryptionUtil.decrypt(credential.accessToken);
+    return EncryptionUtil.decrypt(credential.accessToken);
+  }
+
+  /** The decrypted access token and member URN of the account a call runs as. */
+  private async resolveMemberAuth(
+    organizationId: string,
+    brandId: string,
+    credentialId?: string,
+  ): Promise<{ accessToken: string; authorUrn: string }> {
+    const accessToken = await this.resolveAccessToken(
+      organizationId,
+      brandId,
+      credentialId,
+    );
     const userInfo = await this.getUserProfile(accessToken);
     return { accessToken, authorUrn: `urn:li:person:${userInfo.id}` };
   }
@@ -755,85 +777,45 @@ export class LinkedInService {
 
   /**
    * List comments on one published LinkedIn share/UGC post.
-   * Replies keep the top-level comment id as their thread id.
    * @param credentialId - which connected LinkedIn account this runs as. A brand
    *   may hold several; without an id this falls back to its oldest one.
    */
-  public async listPostComments(
+  public listPostComments(
     organizationId: string,
     brandId: string,
     postUrn: string,
     options: { limit?: number; start?: number } = {},
     credentialId?: string,
   ): Promise<LinkedInInboxComment[]> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    return this.commentsService.listPostComments(
+      organizationId,
+      brandId,
+      postUrn,
+      options,
+      credentialId,
+    );
+  }
 
-    try {
-      const credential = await this.refreshToken(
-        organizationId,
-        brandId,
-        credentialId,
-      );
-      if (!credential?.accessToken) {
-        throw new Error('LinkedIn credential not found or invalid');
-      }
-
-      const decryptedAccessToken = EncryptionUtil.decrypt(
-        credential.accessToken,
-      );
-      const count = Math.min(Math.max(options.limit ?? 25, 1), 100);
-      const start = Math.max(options.start ?? 0, 0);
-
-      const response = await firstValueFrom(
-        this.httpService.get<LinkedInCommentsResponse>(
-          `https://api.linkedin.com/v2/socialActions/${encodeURIComponent(postUrn)}/comments`,
-          {
-            headers: {
-              Authorization: `Bearer ${decryptedAccessToken}`,
-              'X-Restli-Protocol-Version': '2.0.0',
-            },
-            params: { count, start },
-            timeout: 30000,
-          },
-        ),
-      );
-
-      const comments = (response.data.elements ?? []).flatMap((element) => {
-        const commentId = element.id ?? element.$URN;
-        const text = element.message?.text;
-        if (!commentId || !text) {
-          return [];
-        }
-
-        const createdAt =
-          typeof element.created?.time === 'number'
-            ? new Date(element.created.time)
-            : new Date();
-
-        return [
-          {
-            authorExternalId: element.actor,
-            commentId,
-            createdAt: Number.isNaN(createdAt.getTime())
-              ? new Date()
-              : createdAt,
-            text,
-            threadId: element.parentComment ?? commentId,
-          } satisfies LinkedInInboxComment,
-        ];
-      });
-
-      this.loggerService.log(`${url} succeeded`, {
-        count: comments.length,
-        postUrn,
-        start,
-      });
-
-      return comments;
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
-    }
+  /**
+   * Reply to a comment on a LinkedIn post, as the connected member.
+   * @param commentUrn - the parent comment, `urn:li:comment:(<activity>,<id>)`.
+   * @param credentialId - which connected LinkedIn account this runs as. A brand
+   *   may hold several; without an id this falls back to its oldest one.
+   */
+  public replyToComment(
+    organizationId: string,
+    brandId: string,
+    commentUrn: string,
+    text: string,
+    credentialId?: string,
+  ): Promise<{ commentId: string }> {
+    return this.commentsService.replyToComment(
+      organizationId,
+      brandId,
+      commentUrn,
+      text,
+      credentialId,
+    );
   }
 
   /**

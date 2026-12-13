@@ -52,6 +52,13 @@ function register(
       findOne?: ReturnType<typeof vi.fn>;
       resolveBrandAccount?: ReturnType<typeof vi.fn>;
     };
+    socialInboxService?: {
+      findCommentConversationId?: ReturnType<typeof vi.fn>;
+      postWorkflowReply?: ReturnType<typeof vi.fn>;
+    };
+    prisma?: {
+      workflowVersion: { findFirst: ReturnType<typeof vi.fn> };
+    };
   } = {},
 ) {
   const engine = new WorkflowEngine();
@@ -60,10 +67,11 @@ function register(
     createLogger() as never,
     undefined,
     undefined,
-    undefined,
+    overrides.socialInboxService as never,
     overrides.twitterService as never,
     overrides.credentialsService as never,
     overrides.activityRecorder as never,
+    overrides.prisma as never,
   ).register(engine);
   return engine;
 }
@@ -252,5 +260,162 @@ describe('WorkflowSocialExecutorRegistrarService (#2664)', () => {
         new Map([['content', 'Digest']]),
       ),
     ).rejects.toThrow('reportDelivery notification failed: bus down');
+  });
+});
+
+describe('WorkflowSocialExecutorRegistrarService workflow comment replies', () => {
+  function executeReply(
+    engine: WorkflowEngine,
+    parameters: Record<string, unknown>,
+  ) {
+    return engine.getExecutor('genfeedAction')?.(
+      createExecutableActionNode({
+        actionId: 'postReply',
+        id: 'reply-node',
+        parameters,
+      }),
+      new Map(),
+      { ...digestContext, executionId: 'execution-1' },
+    );
+  }
+
+  function createReplyHarness(createdOrigin: string | null) {
+    const socialInboxService = {
+      findCommentConversationId: vi.fn().mockResolvedValue('conversation-1'),
+      postWorkflowReply: vi.fn().mockResolvedValue({
+        message: {
+          externalMessageId: 'reply-1',
+          id: 'message-1',
+          sourceUrl: 'https://youtube.com/watch?v=video-1',
+        },
+        status: 'sent',
+      }),
+    };
+    const prisma = {
+      workflowVersion: {
+        findFirst: vi
+          .fn()
+          .mockResolvedValue(createdOrigin === null ? null : { createdOrigin }),
+      },
+    };
+    const engine = register({ prisma, socialInboxService });
+    return { engine, prisma, socialInboxService };
+  }
+
+  it.each([
+    ['ui', true],
+    ['mcp', false],
+    ['agent', false],
+    [null, false],
+  ])(
+    'treats a YouTube reply from a version saved via %s as member consent: %s',
+    async (createdOrigin, hasMemberConsent) => {
+      const { engine, prisma, socialInboxService } =
+        createReplyHarness(createdOrigin);
+
+      await executeReply(engine, {
+        brandId: 'brand-1',
+        conversationId: 'conversation-1',
+        platform: 'youtube',
+        postId: 'comment-1',
+        text: 'Guide: https://genfeed.ai/gtm',
+      });
+
+      expect(prisma.workflowVersion.findFirst).toHaveBeenCalledWith({
+        select: { createdOrigin: true },
+        where: {
+          id: 'version-1',
+          organizationId: 'org-1',
+          workflowId: 'wf-digest',
+        },
+      });
+      expect(socialInboxService.postWorkflowReply).toHaveBeenCalledWith(
+        expect.objectContaining({ organizationId: 'org-1' }),
+        'conversation-1',
+        expect.objectContaining({
+          hasMemberConsent,
+          isAutoSendEnabled: true,
+        }),
+      );
+    },
+  );
+
+  it('does not look up consent outside YouTube', async () => {
+    const { engine, prisma, socialInboxService } = createReplyHarness('mcp');
+
+    await executeReply(engine, {
+      brandId: 'brand-1',
+      conversationId: 'conversation-1',
+      platform: 'instagram',
+      postId: 'comment-1',
+      text: 'Guide',
+    });
+
+    expect(prisma.workflowVersion.findFirst).not.toHaveBeenCalled();
+    expect(socialInboxService.postWorkflowReply).toHaveBeenCalledWith(
+      expect.anything(),
+      'conversation-1',
+      expect.objectContaining({ hasMemberConsent: false }),
+    );
+  });
+
+  it('passes Auto-send off through to the inbox', async () => {
+    const { engine, socialInboxService } = createReplyHarness('ui');
+
+    await executeReply(engine, {
+      brandId: 'brand-1',
+      conversationId: 'conversation-1',
+      isAutoSendEnabled: false,
+      platform: 'youtube',
+      postId: 'comment-1',
+      text: 'Guide',
+    });
+
+    expect(socialInboxService.postWorkflowReply).toHaveBeenCalledWith(
+      expect.anything(),
+      'conversation-1',
+      expect.objectContaining({ isAutoSendEnabled: false }),
+    );
+  });
+
+  it('answers a polled YouTube comment through the inbox conversation it was filed in', async () => {
+    const { engine, socialInboxService } = createReplyHarness('ui');
+
+    const result = await executeReply(engine, {
+      brandId: 'brand-1',
+      platform: 'youtube',
+      postId: 'comment-1',
+      text: 'Guide',
+    });
+
+    expect(socialInboxService.findCommentConversationId).toHaveBeenCalledWith(
+      { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
+      'youtube',
+      'comment-1',
+    );
+    expect(socialInboxService.postWorkflowReply).toHaveBeenCalledWith(
+      expect.anything(),
+      'conversation-1',
+      expect.anything(),
+    );
+    expect(result).toMatchObject({ replyId: 'reply-1', status: 'sent' });
+  });
+
+  it('skips a polled YouTube comment the inbox has not filed yet', async () => {
+    const { engine, socialInboxService } = createReplyHarness('ui');
+    socialInboxService.findCommentConversationId.mockResolvedValueOnce(null);
+
+    const result = await executeReply(engine, {
+      brandId: 'brand-1',
+      platform: 'youtube',
+      postId: 'comment-1',
+      text: 'Guide',
+    });
+
+    expect(socialInboxService.postWorkflowReply).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      reason: 'comment_not_in_inbox',
+      status: 'skipped',
+    });
   });
 });

@@ -115,6 +115,25 @@ describe('WorkflowExecutorDocumentService', () => {
     expect(matches.map((workflow) => workflow.id)).toEqual(['wf-visual-alias']);
   });
 
+  it('matches keywords as whole words, so GTM answers "GTM!" but not "GTMs"', async () => {
+    prisma.workflow.findMany.mockResolvedValue([
+      workflowRow('wf-gtm', { keywords: ['gtm'], platform: 'youtube' }),
+    ]);
+    const event = commentEvent();
+
+    const wordMatches = await service.findMatchingWorkflows({
+      ...event,
+      data: { ...event.data, text: 'GTM!' },
+    });
+    const partMatches = await service.findMatchingWorkflows({
+      ...event,
+      data: { ...event.data, text: 'all the GTMs' },
+    });
+
+    expect(wordMatches.map((workflow) => workflow.id)).toEqual(['wf-gtm']);
+    expect(partMatches).toEqual([]);
+  });
+
   it('loads an ordinary pinned version only for its owning tenant', async () => {
     prisma.workflowVersion.findFirst.mockResolvedValue(
       pinnedVersionRow('org-1', 'user-1'),
