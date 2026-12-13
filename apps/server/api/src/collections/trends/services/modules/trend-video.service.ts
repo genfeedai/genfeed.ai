@@ -6,6 +6,10 @@ import {
   TREND_ITEM_TTL_MS,
   TrendRefreshHealthService,
 } from '@api/collections/trends/services/modules/trend-refresh-health.service';
+import {
+  indexStoredThumbnails,
+  TrendThumbnailService,
+} from '@api/collections/trends/services/modules/trend-thumbnail.service';
 import { isWithinTimeframe } from '@api/collections/trends/utils/brand-niche.util';
 import { logTrendProviderFailure } from '@api/collections/trends/utils/trend-provider-failure-log.util';
 import {
@@ -54,6 +58,7 @@ export class TrendVideoService {
     private readonly youtubeService: YoutubeService,
     private readonly refreshHealth: TrendRefreshHealthService,
     private readonly playback: TrendPlaybackService,
+    private readonly thumbnails: TrendThumbnailService,
   ) {}
 
   /**
@@ -243,6 +248,7 @@ export class TrendVideoService {
             );
 
             const existingPlayback = indexSavedCopies(existingVideoDocs);
+            const storedThumbnails = indexStoredThumbnails(existingVideoDocs);
 
             let cachedCount = 0;
             let lastPersistError: unknown;
@@ -251,7 +257,11 @@ export class TrendVideoService {
                 await persistViralVideo(
                   this.prisma,
                   platform,
-                  video,
+                  await this.thumbnails.storeThumbnail(
+                    platform,
+                    video,
+                    storedThumbnails,
+                  ),
                   expiresAt,
                   existingVideoIds,
                   existingPlayback,
