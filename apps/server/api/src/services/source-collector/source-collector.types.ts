@@ -10,7 +10,20 @@ import type { LearningFormat } from '@genfeedai/contracts/interfaces/analytics/c
  * Provider-agnostic post collected for Following / social sources.
  * Maps cleanly into SocialMonitor SocialContentData / sourcePost rows.
  */
+/**
+ * How much of a post's media a provider could read. Stored with the post, so
+ * saving it to the Library can refuse a post whose media came back partial
+ * (a carousel item without a file, or more items than one response held).
+ */
+export type SourcePostMediaSet = {
+  /** Every item the post has, in the post's own order. */
+  itemCount: number;
+  /** True when `mediaUrls` holds a file for every one of those items. */
+  isComplete: boolean;
+};
+
 export type CollectedSourcePost = {
+  mediaSet?: SourcePostMediaSet;
   nativeAuthorVerified?: boolean;
   nativeFormat?: LearningFormat;
   attachmentMediaKeys?: string[];

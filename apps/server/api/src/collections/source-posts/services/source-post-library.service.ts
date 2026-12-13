@@ -5,15 +5,23 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { AgentSourceImportPendingError } from '@api/services/agent-source-ingest/agent-source-download.service';
 import { AgentSourceIngestService } from '@api/services/agent-source-ingest/agent-source-ingest.service';
+import { CacheService } from '@api/services/cache/cache.service';
+import type { SourcePostMediaSet } from '@api/services/source-collector/source-collector.types';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { buildWriteCacheTags } from '@api/shared/services/base/base-cache-tags.util';
 import { SocialSourceType } from '@genfeedai/contracts';
 import type { SourcePostSaveResult } from '@genfeedai/contracts/interfaces';
 import type { ExtensionPublicationPlatform } from '@genfeedai/contracts/interfaces/content/extension-publication.interface';
-import { IngredientCategory, PostCategory } from '@genfeedai/prisma';
+import {
+  IngredientCategory,
+  PostCategory,
+  type Prisma,
+} from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
   Injectable,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 
@@ -30,6 +38,30 @@ const SAVABLE_PLATFORMS: ReadonlySet<ExtensionPublicationPlatform> = new Set([
 const MAX_MEDIA_PER_POST = 20;
 
 const RETRY_HINT = 'Sync the account again, then save the post again.';
+
+/**
+ * Platforms whose sync must say how complete a post's media is before it can
+ * be saved: an Instagram carousel synced without its items holds only a cover.
+ */
+const MEDIA_SET_REQUIRED_PLATFORMS: ReadonlySet<ExtensionPublicationPlatform> =
+  new Set(['instagram']);
+
+/** The media completeness the sync stored with the post, if it stored one. */
+function readMediaSet(raw: Prisma.JsonValue): SourcePostMediaSet | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const mediaSet = raw.mediaSet;
+  if (!mediaSet || typeof mediaSet !== 'object' || Array.isArray(mediaSet))
+    return undefined;
+  const { isComplete, itemCount } = mediaSet;
+  if (
+    typeof isComplete !== 'boolean' ||
+    typeof itemCount !== 'number' ||
+    !Number.isInteger(itemCount) ||
+    itemCount < 0
+  )
+    return undefined;
+  return { isComplete, itemCount };
+}
 
 /** A video still being copied: safe to show, and worth retrying shortly. */
 export class SourcePostMediaPendingError extends ServiceUnavailableException {}
@@ -49,6 +81,7 @@ export class SourcePostLibraryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sourceIngest: AgentSourceIngestService,
+    @Optional() private readonly cacheService?: CacheService,
   ) {}
 
   /**
@@ -85,7 +118,11 @@ export class SourcePostLibraryService {
         `This post has no link to the original. ${RETRY_HINT}`,
       );
 
-    const ingredientIds = await this.copyMedia(sourcePost, context);
+    const mediaUrls = this.readCompleteMedia(sourcePost, platform);
+    const ingredientIds = await this.copyMedia(
+      { ...sourcePost, mediaUrls },
+      context,
+    );
     const capture = await recordExternalPublicationWrite(
       this.prisma,
       {
@@ -115,6 +152,11 @@ export class SourcePostLibraryService {
       { origin: 'source-post' },
     );
     await this.attachMedia(capture.postId, ingredientIds, context);
+    // The post list caches per organization: without this a post saved here
+    // (new, or one that just got its media) stays hidden behind a cached page.
+    await this.cacheService?.invalidateByTags(
+      buildWriteCacheTags('post', context.organizationId),
+    );
     return {
       postId: capture.postId,
       ingredientIds,
@@ -143,14 +185,40 @@ export class SourcePostLibraryService {
     return sourcePost;
   }
 
+  /**
+   * The post's media, refused unless the sync read all of it: saving the
+   * cover of a ten-item carousel as if it were the post would lose the rest
+   * silently. A post with no media at all (a text post) saves as text.
+   */
+  private readCompleteMedia(
+    sourcePost: { mediaUrls: string[]; raw: Prisma.JsonValue },
+    platform: ExtensionPublicationPlatform,
+  ): string[] {
+    const urls = sourcePost.mediaUrls.map((url) => url.trim()).filter(Boolean);
+    const mediaSet = readMediaSet(sourcePost.raw);
+    if (!mediaSet && MEDIA_SET_REQUIRED_PLATFORMS.has(platform))
+      throw new BadRequestException(
+        `This post was synced before Genfeed read every item of a post, so its media may be incomplete. ${RETRY_HINT}`,
+      );
+    if (
+      mediaSet &&
+      (!mediaSet.isComplete || urls.length !== mediaSet.itemCount)
+    )
+      throw new BadRequestException(
+        `${platform === 'instagram' ? 'Instagram' : 'The platform'} didn't share every item of this post, so saving it now would leave some out. ${RETRY_HINT}`,
+      );
+    if (urls.length > MAX_MEDIA_PER_POST)
+      throw new BadRequestException(
+        `This post has ${urls.length} media items; a post can be saved with at most ${MAX_MEDIA_PER_POST}.`,
+      );
+    return urls;
+  }
+
   private async copyMedia(
     sourcePost: { id: string; mediaUrls: string[]; text: string | null },
     context: { organizationId: string; brandId: string; userId: string },
   ): Promise<string[]> {
-    const urls = sourcePost.mediaUrls
-      .map((url) => url.trim())
-      .filter(Boolean)
-      .slice(0, MAX_MEDIA_PER_POST);
+    const urls = sourcePost.mediaUrls;
     const label = sourcePost.text?.trim().slice(0, 200) || 'Saved post media';
     const ingredientIds: string[] = [];
     for (const [position, url] of urls.entries()) {
@@ -195,8 +263,10 @@ export class SourcePostLibraryService {
   }
 
   /**
-   * Gives a post its saved media unless it already has some: a post Genfeed
-   * published, or one saved before, keeps its own.
+   * Gives a post its saved media unless it already has its own: a post Genfeed
+   * published keeps its media. A post whose media all came from an earlier save
+   * of this same source post (ids are per post and position, so an earlier
+   * partial save is a prefix of this one) gets the full set.
    */
   private async attachMedia(
     postId: string,
@@ -208,10 +278,14 @@ export class SourcePostLibraryService {
       brandId: context.brandId,
       id: postId,
     });
+    const savedIds = new Set(ingredientIds);
     const [post, media] = await Promise.all([
       this.prisma.post.findFirst({
-        where: { ...postWhere, ingredientLinks: { none: {} } },
-        select: { id: true },
+        where: {
+          ...postWhere,
+          ingredientLinks: { every: { ingredientId: { in: ingredientIds } } },
+        },
+        select: { ingredientLinks: { select: { ingredientId: true } } },
       }),
       this.prisma.ingredient.findMany({
         where: scopedWhere(context.organizationId, {
@@ -221,7 +295,12 @@ export class SourcePostLibraryService {
         select: { category: true },
       }),
     ]);
-    if (!post) return;
+    if (
+      !post ||
+      (post.ingredientLinks.length === savedIds.size &&
+        post.ingredientLinks.every((link) => savedIds.has(link.ingredientId)))
+    )
+      return;
     await this.prisma.post.update({
       where: postWhere,
       data: {

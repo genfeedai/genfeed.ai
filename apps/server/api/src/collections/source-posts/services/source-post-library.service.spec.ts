@@ -16,7 +16,9 @@ import { SourcePostLibraryService } from '@api/collections/source-posts/services
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AgentSourceImportPendingError } from '@api/services/agent-source-ingest/agent-source-download.service';
 import type { AgentSourceIngestService } from '@api/services/agent-source-ingest/agent-source-ingest.service';
+import type { CacheService } from '@api/services/cache/cache.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { buildReadCacheTags } from '@api/shared/services/base/base-cache-tags.util';
 import { SocialSourceType } from '@genfeedai/contracts';
 import { IngredientCategory, PostCategory } from '@genfeedai/prisma';
 import {
@@ -38,13 +40,19 @@ type CaptureResult = Awaited<ReturnType<typeof recordExternalPublicationWrite>>;
 /**
  * Matches a row against the subset of Prisma `where` syntax the service uses:
  * equality, `{ in: [...] }`, nested relation filters and
- * `ingredientLinks: { none: {} }`.
+ * `ingredientLinks: { every: { ingredientId: { in: [...] } } }`.
  */
 function matches(row: Row, where: Row): boolean {
   return Object.entries(where).every(([key, expected]) => {
     const actual = row[key];
-    if (key === 'ingredientLinks')
-      return (row.ingredientIds as string[]).length === 0;
+    if (key === 'ingredientLinks') {
+      const allowed = (
+        expected as { every: { ingredientId: { in: string[] } } }
+      ).every.ingredientId.in;
+      return (row.ingredientIds as string[]).every((id) =>
+        allowed.includes(id),
+      );
+    }
     if (expected && typeof expected === 'object') {
       if ('in' in expected) return (expected.in as unknown[]).includes(actual);
       return (
@@ -59,6 +67,36 @@ function matches(row: Row, where: Row): boolean {
 
 const context = { organizationId: 'org-1', brandId: 'brand-1', userId: 'u-1' };
 
+/** A tag-invalidated cache, as the Posts list uses it. */
+class FakeCache {
+  private readonly entries = new Map<
+    string,
+    { value: unknown; tags: string[] }
+  >();
+
+  get<T>(key: string): T | undefined {
+    return this.entries.get(key)?.value as T | undefined;
+  }
+
+  set(key: string, value: unknown, tags: string[]): void {
+    this.entries.set(key, { value, tags });
+  }
+
+  async invalidateByTags(tags: string[]): Promise<number> {
+    let removed = 0;
+    for (const [key, entry] of this.entries)
+      if (entry.tags.some((tag) => tags.includes(tag))) {
+        this.entries.delete(key);
+        removed++;
+      }
+    return removed;
+  }
+}
+
+function mediaSet(itemCount: number, isComplete = true) {
+  return { mediaSet: { isComplete, itemCount } };
+}
+
 function ownReel(overrides: Row = {}): Row {
   return {
     id: 'sp-1',
@@ -68,10 +106,8 @@ function ownReel(overrides: Row = {}): Row {
     platform: 'instagram',
     externalId: '1789',
     sourceUrl: 'https://www.instagram.com/reel/abc/',
-    mediaUrls: [
-      'https://cdn.example.com/reel.mp4',
-      ' https://cdn.example.com/cover.jpg ',
-    ],
+    mediaUrls: [' https://cdn.example.com/reel.mp4 '],
+    raw: mediaSet(1),
     text: 'Behind the scenes of our launch',
     publishedAt: new Date('2026-12-01T10:00:00.000Z'),
     collectedAt: new Date('2026-12-02T10:00:00.000Z'),
@@ -98,8 +134,17 @@ describe('SourcePostLibraryService', () => {
         sourcePosts.find((row) => matches(row, where)) ?? null,
     },
     post: {
-      findFirst: async ({ where }: { where: Row }) =>
-        posts.find((row) => matches(row, where)) ?? null,
+      findFirst: async ({ where }: { where: Row }) => {
+        const post = posts.find((row) => matches(row, where));
+        return post
+          ? {
+              ...post,
+              ingredientLinks: post.ingredientIds.map((ingredientId) => ({
+                ingredientId,
+              })),
+            }
+          : null;
+      },
       update: async ({
         where,
         data,
@@ -129,10 +174,34 @@ describe('SourcePostLibraryService', () => {
   const sourceIngest = {
     importUrl: (input: { url: string; ingredientId: string }) => ingest(input),
   };
+  let cache: FakeCache;
   const service = new SourcePostLibraryService(
     prisma as unknown as PrismaService,
     sourceIngest as unknown as AgentSourceIngestService,
+    {
+      invalidateByTags: (tags: string[]) => cache.invalidateByTags(tags),
+    } as unknown as CacheService,
   );
+
+  /** The organization's post list, cached under its read tags. */
+  function listPosts(organizationId: string) {
+    const key = `posts:${organizationId}`;
+    const cached = cache.get<{ id: string; ingredientIds: string[] }[]>(key);
+    if (cached) return cached;
+    const page = posts
+      .filter((row) => row.organizationId === organizationId)
+      .map((row) => ({ id: row.id, ingredientIds: [...row.ingredientIds] }));
+    cache.set(key, page, buildReadCacheTags('post', organizationId));
+    return page;
+  }
+
+  function ownCarousel(urls: string[], set: Row = mediaSet(urls.length)): Row {
+    return ownReel({
+      sourceUrl: 'https://www.instagram.com/p/carousel/',
+      mediaUrls: urls,
+      raw: set,
+    });
+  }
 
   /** Stores media as Library ingredients, reusing an id already stored. */
   function storeMedia(input: { url: string; ingredientId: string }) {
@@ -155,11 +224,14 @@ describe('SourcePostLibraryService', () => {
     posts = [];
     ingredients = [];
     fetchedUrls = [];
+    cache = new FakeCache();
     ingest = storeMedia;
     // Records the post by its permalink, as the real write does.
     vi.mocked(recordExternalPublicationWrite).mockImplementation(
       async (_prisma, input, scope) => {
-        const existing = posts.find((row) => row.url === input.url);
+        const { url } = input;
+        if (!url) throw new Error('A captured post needs its permalink');
+        const existing = posts.find((row) => row.url === url);
         if (existing)
           return { postId: existing.id, created: false } as CaptureResult;
         const post: PostRow = {
@@ -167,7 +239,7 @@ describe('SourcePostLibraryService', () => {
           organizationId: scope.organizationId,
           brandId: input.brandId,
           isDeleted: false,
-          url: input.url,
+          url,
           externalId: input.externalId,
           description: input.description,
           publicationDate: input.publicationDate,
@@ -185,10 +257,7 @@ describe('SourcePostLibraryService', () => {
     const result = await service.saveAsPost('sp-1', context);
     const libraryIds = ingredients.map((row) => row.id);
 
-    expect(fetchedUrls).toEqual([
-      'https://cdn.example.com/reel.mp4',
-      'https://cdn.example.com/cover.jpg',
-    ]);
+    expect(fetchedUrls).toEqual(['https://cdn.example.com/reel.mp4']);
     expect(posts).toEqual([
       expect.objectContaining({
         id: 'post-1',
@@ -216,7 +285,135 @@ describe('SourcePostLibraryService', () => {
 
     expect(second).toEqual({ ...first, isCreated: false });
     expect(posts).toHaveLength(1);
+    expect(ingredients).toHaveLength(1);
+  });
+
+  it('saves every carousel item in order, videos included', async () => {
+    sourcePosts = [
+      ownCarousel([
+        'https://cdn.example.com/1.jpg',
+        'https://cdn.example.com/2.mp4',
+        'https://cdn.example.com/3.jpg',
+      ]),
+    ];
+
+    const result = await service.saveAsPost('sp-1', context);
+
+    expect(fetchedUrls).toEqual([
+      'https://cdn.example.com/1.jpg',
+      'https://cdn.example.com/2.mp4',
+      'https://cdn.example.com/3.jpg',
+    ]);
+    expect(posts[0]).toEqual(
+      expect.objectContaining({
+        category: PostCategory.VIDEO,
+        ingredientIds: result.ingredientIds,
+      }),
+    );
+    expect(result.ingredientIds).toHaveLength(3);
+  });
+
+  it.each([
+    [
+      'an item without a file',
+      ['https://cdn.example.com/1.jpg'],
+      mediaSet(2, false),
+    ],
+    ['fewer files than items', ['https://cdn.example.com/1.jpg'], mediaSet(3)],
+    [
+      'no stored completeness (synced before this fix)',
+      ['https://cdn.example.com/1.jpg'],
+      {},
+    ],
+  ])(
+    'refuses a carousel with %s instead of saving part of it',
+    async (_case, urls, raw) => {
+      sourcePosts = [ownCarousel(urls, raw)];
+
+      await expect(service.saveAsPost('sp-1', context)).rejects.toThrow(
+        /Sync the account again/,
+      );
+      expect(fetchedUrls).toEqual([]);
+      expect(posts).toEqual([]);
+    },
+  );
+
+  it('completes a post saved earlier from a partial sync', async () => {
+    sourcePosts = [ownCarousel(['https://cdn.example.com/1.jpg'])];
+    const first = await service.saveAsPost('sp-1', context);
+    sourcePosts = [
+      ownCarousel([
+        'https://cdn.example.com/1.jpg',
+        'https://cdn.example.com/2.jpg',
+      ]),
+    ];
+
+    const second = await service.saveAsPost('sp-1', context);
+    const third = await service.saveAsPost('sp-1', context);
+
+    expect(second.ingredientIds[0]).toBe(first.ingredientIds[0]);
+    expect(posts).toEqual([
+      expect.objectContaining({ ingredientIds: second.ingredientIds }),
+    ]);
+    expect(third).toEqual(second);
     expect(ingredients).toHaveLength(2);
+  });
+
+  it('saves a text-only post without media', async () => {
+    sourcePosts = [
+      ownReel({
+        platform: 'linkedin',
+        sourceUrl: 'https://www.linkedin.com/feed/update/urn:li:share:1/',
+        mediaUrls: [],
+        raw: {},
+      }),
+    ];
+
+    const result = await service.saveAsPost('sp-1', context);
+
+    expect(result).toEqual({
+      postId: 'post-1',
+      ingredientIds: [],
+      isCreated: true,
+    });
+    expect(posts[0]).toEqual(
+      expect.objectContaining({
+        category: PostCategory.TEXT,
+        ingredientIds: [],
+      }),
+    );
+  });
+
+  it('shows a newly saved post in an already cached post list', async () => {
+    expect(listPosts('org-1')).toEqual([]);
+
+    const result = await service.saveAsPost('sp-1', context);
+
+    expect(listPosts('org-1')).toEqual([
+      { id: result.postId, ingredientIds: result.ingredientIds },
+    ]);
+  });
+
+  it('shows media added to an existing post in an already cached post list', async () => {
+    posts.push({
+      id: 'post-captured',
+      organizationId: 'org-1',
+      brandId: 'brand-1',
+      isDeleted: false,
+      url: 'https://www.instagram.com/reel/abc/',
+      category: PostCategory.TEXT,
+      ingredientIds: [],
+    });
+    expect(listPosts('org-1')).toEqual([
+      { id: 'post-captured', ingredientIds: [] },
+    ]);
+
+    const result = await service.saveAsPost('sp-1', context);
+
+    expect(result.isCreated).toBe(false);
+    expect(listPosts('org-1')).toEqual([
+      { id: 'post-captured', ingredientIds: result.ingredientIds },
+    ]);
   });
 
   it('keeps the media a post already has', async () => {
