@@ -333,4 +333,75 @@ describe('AgentSourceIngestService', () => {
     await expect(service.ingest(input, context)).rejects.toThrow('exactly one');
     expect(downloader.download).not.toHaveBeenCalled();
   });
+
+  describe('another organization holding the same deterministic id', () => {
+    type Row = {
+      id: string;
+      organizationId: string;
+      brandId: string | null;
+      isDeleted: boolean;
+      status: IngredientStatus;
+      generationStage: string | null;
+    };
+    let rows: Row[];
+    const matches = (row: Row, where: Partial<Row>) =>
+      Object.entries(where).every(
+        ([key, value]) => row[key as keyof Row] === value,
+      );
+    const foreign = (status: IngredientStatus): Row => ({
+      id: 'cshared',
+      organizationId: 'org-2',
+      brandId: 'brand-2',
+      isDeleted: false,
+      status,
+      generationStage: null,
+    });
+    const importFor = () =>
+      service.importUrl(
+        {
+          url: 'https://media.example/video.mp4',
+          ingredientId: 'cshared',
+          sourceActionId: 'source-post-save:shared',
+          label: 'Saved post',
+          kind: 'video',
+          retryHint: 'Save the post again.',
+        },
+        { organizationId: 'org-1', brandId: 'brand-1', userId: 'user-1' },
+      );
+
+    beforeEach(() => {
+      rows = [];
+      prisma.ingredient.findFirst.mockImplementation(
+        async ({ where }: { where: Partial<Row> }) =>
+          rows.find((row) => matches(row, where)) ?? null,
+      );
+      prisma.ingredient.updateMany.mockImplementation(
+        async ({ where, data }: { where: Partial<Row>; data: Partial<Row> }) => {
+          const hit = rows.filter((row) => matches(row, where));
+          for (const row of hit) Object.assign(row, data);
+          return { count: hit.length };
+        },
+      );
+      prisma.ingredient.create.mockImplementation(
+        async ({ data }: { data: { id: string } }) => {
+          if (rows.some((row) => row.id === data.id))
+            throw new Prisma.PrismaClientKnownRequestError('duplicate', {
+              clientVersion: 'fixture',
+              code: 'P2002',
+            });
+          return data;
+        },
+      );
+    });
+
+    it.each([IngredientStatus.FAILED, IngredientStatus.PROCESSING])(
+      'refuses to claim, fetch into or fail the other organization’s %s ingredient',
+      async (status) => {
+        rows.push(foreign(status));
+        await expect(importFor()).rejects.toThrow('already exists');
+        expect(rows).toEqual([foreign(status)]);
+        expect(downloader.download).not.toHaveBeenCalled();
+      },
+    );
+  });
 });

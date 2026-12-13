@@ -4,6 +4,7 @@ import { PostsService } from '@api/collections/posts/services/posts.service';
 import { SourcePostMediaPendingError } from '@api/collections/source-posts/services/source-post-library.service';
 import { runWithActionOrigin, SERVER_TOKENS } from '@api/index';
 import { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/agent-publish-tool-handler.service';
+import { AgentRepurposeToolHandler } from '@api/services/agent-orchestrator/tools/agent-repurpose-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { requireUiAction } from '@api-test/helpers/agent-ui-action';
 import {
@@ -179,15 +180,22 @@ function createHandler(
   const turboRunService = {
     createManualReviewTurboRun: vi.fn().mockResolvedValue({ id: 'review' }),
   };
+  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
   const handler = new AgentPublishToolHandler(
     postGroupsService as never,
     postsService as never,
-    { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as never,
+    logger as never,
     ingredientsService,
     credentialsService,
     agentScopeContextService as never,
-    postRepurposeService as never,
-    undefined,
+    new AgentRepurposeToolHandler(
+      postsService as never,
+      logger as never,
+      agentScopeContextService as never,
+      postRepurposeService as never,
+      undefined,
+      sourcePostLibraryService as never,
+    ),
     agentStrategiesService as never,
     agentPublishAuditsService as never,
     cacheService as never,
@@ -195,7 +203,6 @@ function createHandler(
     autonomousPolicy as never,
     turboRunService as never,
     undefined,
-    sourcePostLibraryService as never,
   );
 
   return {

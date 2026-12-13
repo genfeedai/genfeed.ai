@@ -86,14 +86,13 @@ export class AgentSourceIngestService {
   ): Promise<{ ingredientId: string }> {
     const { ingredientId } = input;
     const url = await this.downloader.normalizeUrl(input.url);
-    const where = {
-      organizationId: scope.organizationId,
-      brandId: scope.brandId ?? null,
-      isDeleted: false,
-      id: ingredientId,
-    };
     const existing = await this.prisma.ingredient.findFirst({
-      where,
+      where: {
+        id: ingredientId,
+        organizationId: scope.organizationId,
+        brandId: scope.brandId ?? null,
+        isDeleted: false,
+      },
       select: { id: true, status: true, generationStage: true },
     });
     if (existing?.status === IngredientStatus.UPLOADED) return { ingredientId };
@@ -104,7 +103,13 @@ export class AgentSourceIngestService {
         : undefined;
     if (existing && !pendingJobId) {
       const claim = await this.prisma.ingredient.updateMany({
-        where: { ...where, status: IngredientStatus.FAILED },
+        where: {
+          id: ingredientId,
+          organizationId: scope.organizationId,
+          brandId: scope.brandId ?? null,
+          isDeleted: false,
+          status: IngredientStatus.FAILED,
+        },
         data: {
           status: IngredientStatus.PROCESSING,
           generationError: null,
@@ -127,7 +132,13 @@ export class AgentSourceIngestService {
         pendingJobId,
         async (jobId) => {
           const persisted = await this.prisma.ingredient.updateMany({
-            where: { ...where, status: IngredientStatus.PROCESSING },
+            where: {
+              id: ingredientId,
+              organizationId: scope.organizationId,
+              brandId: scope.brandId ?? null,
+              isDeleted: false,
+              status: IngredientStatus.PROCESSING,
+            },
             data: { generationStage: `source-job:${jobId}` },
           });
           if (persisted.count !== 1)
@@ -157,7 +168,13 @@ export class AgentSourceIngestService {
     } catch (error) {
       if (error instanceof AgentSourceImportPendingError) throw error;
       await this.prisma.ingredient.updateMany({
-        where: { ...where, status: IngredientStatus.PROCESSING },
+        where: {
+          id: ingredientId,
+          organizationId: scope.organizationId,
+          brandId: scope.brandId ?? null,
+          isDeleted: false,
+          status: IngredientStatus.PROCESSING,
+        },
         data: {
           status: IngredientStatus.FAILED,
           generationError: `Source import failed. ${input.retryHint}`,

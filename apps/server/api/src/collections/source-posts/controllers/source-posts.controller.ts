@@ -4,6 +4,7 @@ import { SourcePostsQueryDto } from '@api/collections/source-posts/dto/source-po
 import { SourcePostLibraryService } from '@api/collections/source-posts/services/source-post-library.service';
 import { SourcePostsService } from '@api/collections/source-posts/services/source-posts.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BrandScopeQueryDto } from '@api/helpers/dto/brand-scope-query.dto';
@@ -13,7 +14,7 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
-import { ApiKeyScope } from '@genfeedai/contracts';
+import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { SourcePostSerializer } from '@genfeedai/serializers';
 import {
   Body,
@@ -85,6 +86,13 @@ export class SourcePostsController {
    * copied into the Library, so it can be repurposed to other channels.
    */
   @Post(':id/actions/save')
+  // It writes a post and Library media, so read-only members (analytics, support) are refused.
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(HttpStatus.OK)
   saveAsPost(

@@ -142,6 +142,7 @@ import { AgentPrepareToolHandler } from '@api/services/agent-orchestrator/tools/
 import { AgentProactiveToolHandler } from '@api/services/agent-orchestrator/tools/agent-proactive-tool-handler.service';
 import { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/agent-publish-tool-handler.service';
 import { AgentQualityToolHandler } from '@api/services/agent-orchestrator/tools/agent-quality-tool-handler.service';
+import { AgentRepurposeToolHandler } from '@api/services/agent-orchestrator/tools/agent-repurpose-tool-handler.service';
 import { AgentReviewToolHandler } from '@api/services/agent-orchestrator/tools/agent-review-tool-handler.service';
 import { AgentRouteRewriteService } from '@api/services/agent-orchestrator/tools/agent-route-rewrite.service';
 import { AgentSpawnToolHandler } from '@api/services/agent-orchestrator/tools/agent-spawn-tool-handler.service';
@@ -360,6 +361,7 @@ import { Module } from '@nestjs/common';
     AgentLibraryToolHandler,
     AgentProactiveToolHandler,
     AgentPublishToolHandler,
+    AgentRepurposeToolHandler,
     AgentQualityToolHandler,
     AgentReviewToolHandler,
     AgentStoryboardToolHandler,
