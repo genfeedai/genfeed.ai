@@ -937,6 +937,8 @@ export class AgentPublishToolHandler {
       visibility,
       this.ingredientsService,
       this.brandCopyCheckService,
+      this.turboRunService,
+      this.loggerService,
     );
   }
 

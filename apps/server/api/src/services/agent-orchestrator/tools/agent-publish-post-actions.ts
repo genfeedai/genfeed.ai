@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { CreatePostDto } from '@api/collections/posts/dto/create-post.dto';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
+import { handoffDraftToApprovals } from '@api/services/agent-orchestrator/tools/agent-draft-approvals-handoff.util';
 import {
   checkSavedDraftCopy,
   type DraftCopyChecker,
@@ -613,6 +614,8 @@ export async function createAgentTextDraft(
   visibility: PostVisibility,
   ingredientsService?: DraftMediaLookup,
   copyChecker?: DraftCopyChecker,
+  turboRunService?: TurboRunService,
+  logger?: LoggerService,
 ): Promise<AgentToolResult> {
   if (Object.hasOwn(params, 'postId')) {
     return updateAgentDraft(
@@ -688,10 +691,23 @@ export async function createAgentTextDraft(
   });
   const href = `${APP_ROUTES.PUBLISHING.POSTS}/${encodeURIComponent(postId)}`;
   const savedTitle = typeof post.label === 'string' ? post.label : title;
+  const reviewTurboRunId = await handoffDraftToApprovals({
+    brandId,
+    caption: text,
+    ctx,
+    idempotencyKey: `agent-draft-review:${postId}`,
+    ingredientId: media.ingredientIds[0],
+    label: savedTitle,
+    logger,
+    platform: readOptionalString(params.platform),
+    postId,
+    turboRunService,
+  });
   return {
     creditsUsed: 0,
     data: {
       id: postId,
+      ...(reviewTurboRunId ? { reviewTurboRunId } : {}),
       ...(brandCheck ? { brandCheck } : {}),
       ...(firstCommentId
         ? { firstComment: { id: firstCommentId, text: firstComment?.text } }
