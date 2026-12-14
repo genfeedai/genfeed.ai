@@ -3046,8 +3046,8 @@
     },
     "followModal": {
       "byAuthor": "par @{author}",
-      "description": "Recherchez un identifiant pour suivre des comptes sur X, Instagram et TikTok, collez le lien d'une liste X publique pour suivre tous ses membres, ou collez un lien de publication pour importer exactement cette publication.",
-      "emptyHint": "Essayez un identifiant public pour suivre des comptes, le lien d'une liste X publique pour suivre tous ses membres, ou un lien de publication (X, Instagram ou TikTok) pour importer exactement cette publication.",
+      "description": "Recherchez un identifiant pour suivre des comptes sur X, Instagram et TikTok, saisissez quelques mots pour suivre une recherche par mots-clés sur Threads, collez le lien d'une liste X publique pour suivre tous ses membres, ou collez un lien de publication pour importer exactement cette publication.",
+      "emptyHint": "Essayez un identifiant public pour suivre des comptes, quelques mots pour suivre une recherche par mots-clés sur Threads, le lien d'une liste X publique pour suivre tous ses membres, ou un lien de publication (X, Instagram ou TikTok) pour importer exactement cette publication.",
       "following": "Suivi",
       "lookingUp": "Recherche de comptes sur les plateformes…",
       "noAccounts": "Aucun compte trouvé pour cet identifiant.",
@@ -3064,7 +3064,9 @@
         "youtube": "YouTube"
       },
       "list": "Liste",
-      "listHint": "Suivre une liste collecte les dernières publications de tous ses membres."
+      "listHint": "Suivre une liste collecte les dernières publications de tous ses membres.",
+      "search": "Recherche",
+      "searchHint": "Suivre une recherche collecte les dernières publications publiques de Threads qui contiennent ces mots."
     },
     "manage": {
       "empty": "Aucune source suivie pour l'instant.",
@@ -3446,7 +3448,8 @@
         "syncAll": "Tout synchroniser",
         "manageSourcesDescription": "{count, plural, one {# source suivie pour cette marque.} other {# sources suivies pour cette marque.}}",
         "noSourcesFollowed": "Aucune source suivie pour l'instant.",
-        "list": "Liste"
+        "list": "Liste",
+        "search": "Recherche"
       },
       "tableHeaders": {
         "select": "Sélectionner",

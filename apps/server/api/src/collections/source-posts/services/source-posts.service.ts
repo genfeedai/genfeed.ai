@@ -874,6 +874,8 @@ function normalizeCredentialPlatform(platform: string): CredentialPlatform {
       return CredentialPlatform.YOUTUBE;
     case SocialSourcePlatform.LINKEDIN:
       return CredentialPlatform.LINKEDIN;
+    case SocialSourcePlatform.THREADS:
+      return CredentialPlatform.THREADS;
     default:
       return CredentialPlatform.TWITTER;
   }

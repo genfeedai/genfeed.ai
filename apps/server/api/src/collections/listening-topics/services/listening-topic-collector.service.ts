@@ -164,11 +164,13 @@ export class ListeningTopicCollectorService {
       const collected =
         sourceType === SocialSourceType.LIST
           ? await this.sourceCollector.collectList(handle, collectContext)
-          : await this.sourceCollector.collectTimeline(
-              platform,
-              handle,
-              collectContext,
-            );
+          : sourceType === SocialSourceType.SEARCH
+            ? await this.sourceCollector.collectSearch(handle, collectContext)
+            : await this.sourceCollector.collectTimeline(
+                platform,
+                handle,
+                collectContext,
+              );
       const cursor = findNewestPostId(collected.posts);
       const matchingPosts = collected.posts.filter((post) =>
         matchesTopic(post, topic),

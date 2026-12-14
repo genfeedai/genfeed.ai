@@ -3046,8 +3046,8 @@
     },
     "followModal": {
       "byAuthor": "von @{author}",
-      "description": "Suchen Sie ein Handle, um Konten auf X, Instagram und TikTok zu folgen, fügen Sie den Link einer öffentlichen X-Liste ein, um allen Mitgliedern zu folgen, oder fügen Sie einen Beitragslink ein, um genau diesen Beitrag zu importieren.",
-      "emptyHint": "Probieren Sie ein öffentliches Handle, um Konten zu folgen, den Link einer öffentlichen X-Liste, um allen Mitgliedern zu folgen, oder einen Beitragslink (X, Instagram oder TikTok), um genau diesen Beitrag zu importieren.",
+      "description": "Suchen Sie ein Handle, um Konten auf X, Instagram und TikTok zu folgen, geben Sie einige Wörter ein, um einer Threads-Stichwortsuche zu folgen, fügen Sie den Link einer öffentlichen X-Liste ein, um allen Mitgliedern zu folgen, oder fügen Sie einen Beitragslink ein, um genau diesen Beitrag zu importieren.",
+      "emptyHint": "Probieren Sie ein öffentliches Handle, um Konten zu folgen, einige Wörter, um einer Threads-Stichwortsuche zu folgen, den Link einer öffentlichen X-Liste, um allen Mitgliedern zu folgen, oder einen Beitragslink (X, Instagram oder TikTok), um genau diesen Beitrag zu importieren.",
       "following": "Gefolgt",
       "lookingUp": "Konten werden plattformübergreifend gesucht…",
       "noAccounts": "Für dieses Handle wurden keine Konten gefunden.",
@@ -3064,7 +3064,9 @@
         "youtube": "YouTube"
       },
       "list": "Liste",
-      "listHint": "Wenn Sie einer Liste folgen, werden die neuesten Beiträge aller Mitglieder gesammelt."
+      "listHint": "Wenn Sie einer Liste folgen, werden die neuesten Beiträge aller Mitglieder gesammelt.",
+      "search": "Suche",
+      "searchHint": "Wenn Sie einer Suche folgen, werden die neuesten öffentlichen Threads-Beiträge mit diesen Wörtern gesammelt."
     },
     "manage": {
       "empty": "Noch keine gefolgten Quellen.",
@@ -3446,7 +3448,8 @@
         "syncAll": "Alle synchronisieren",
         "manageSourcesDescription": "{count, plural, one {# Quelle für diese Marke gefolgt.} other {# Quellen für diese Marke gefolgt.}}",
         "noSourcesFollowed": "Noch keine Quellen gefolgt.",
-        "list": "Liste"
+        "list": "Liste",
+        "search": "Suche"
       },
       "tableHeaders": {
         "select": "Auswählen",

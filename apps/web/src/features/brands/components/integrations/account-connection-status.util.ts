@@ -1,7 +1,7 @@
 import {
   CredentialPlatform,
   formatPlatformLabel,
-  SocialSourcePlatform,
+  SOCIAL_HISTORY_IMPORT_PLATFORMS,
 } from '@genfeedai/contracts';
 import { getCurrentSocialWarmupBlueprint } from '@genfeedai/contracts/api-types/contracts/social-warmup-blueprint.contract';
 import type { AccountHealthSummary } from '@genfeedai/contracts/interfaces';
@@ -62,15 +62,11 @@ export function getReconnectReason(
   return undefined;
 }
 
-const HISTORY_IMPORT_PLATFORMS = new Set<string>(
-  Object.values(SocialSourcePlatform),
-);
-
 /** Platforms whose existing posts can be imported after they connect. */
 export function hasHistoryImport(
   platform: BrandDetailSocialConnection['platform'],
 ): boolean {
-  return HISTORY_IMPORT_PLATFORMS.has(platform);
+  return SOCIAL_HISTORY_IMPORT_PLATFORMS.has(platform);
 }
 
 export function hasWarmupBlueprint(

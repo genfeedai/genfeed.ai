@@ -118,6 +118,11 @@ export function buildXListUrl(listId: string): string {
   return `https://x.com/i/lists/${listId}`;
 }
 
+/** The public Threads page that shows the posts found for a phrase. */
+export function buildThreadsSearchUrl(phrase: string): string {
+  return `https://www.threads.com/search?q=${encodeURIComponent(phrase)}`;
+}
+
 /**
  * Parse a pasted URL into a single-post reference, or return null when the
  * input is not a recognizable X / Instagram / TikTok post URL.

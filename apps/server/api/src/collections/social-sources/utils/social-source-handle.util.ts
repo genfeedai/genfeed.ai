@@ -1,4 +1,5 @@
 import {
+  buildThreadsSearchUrl,
   buildXListUrl,
   parseSocialPostUrl,
   parseXListId,
@@ -11,6 +12,7 @@ const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
 const WWW_PREFIX_PATTERN = /^www\./;
 const LEADING_AT_SIGN_PATTERN = /^@/;
 const LEADING_SLASHES_PATTERN = /^\/+/;
+const WHITESPACE_PATTERN = /\s+/g;
 
 const YOUTUBE_CHANNEL_ID = /^UC[A-Za-z0-9_-]{22}$/;
 
@@ -73,7 +75,47 @@ export function resolveXListId(
   return null;
 }
 
+/**
+ * The type a source is stored with. A Threads source is always a keyword
+ * search, because Threads shows no account timeline but the connected one's.
+ */
+export function resolveSourceType(
+  platform: SocialSourcePlatform,
+  sourceType?: SocialSourceType,
+): SocialSourceType {
+  const isSearch = sourceType === SocialSourceType.SEARCH;
+  if (platform !== SocialSourcePlatform.THREADS) {
+    if (isSearch) {
+      throw new BadRequestException('Only Threads can be followed by keyword');
+    }
+    return sourceType ?? SocialSourceType.ACCOUNT;
+  }
+  if (sourceType && !isSearch) {
+    throw new BadRequestException(
+      'Threads is followed by keyword, not by account',
+    );
+  }
+  return SocialSourceType.SEARCH;
+}
+
+/** One spelling per phrase, so the same search is never followed twice. */
+function normalizeSearchPhrase(input: string): string {
+  const phrase = input.trim().replace(WHITESPACE_PATTERN, ' ').toLowerCase();
+  if (!phrase) {
+    throw new BadRequestException('A search phrase is required');
+  }
+  if (HTTP_PROTOCOL_PREFIX_PATTERN.test(phrase)) {
+    throw new BadRequestException(
+      'Enter the words to search Threads for, not a link',
+    );
+  }
+  return phrase;
+}
+
 export function normalizeHandle(platform: string, input: string): string {
+  if (platform === SocialSourcePlatform.THREADS) {
+    return normalizeSearchPhrase(input);
+  }
   const trimmed = input.trim();
   try {
     if (HTTP_PROTOCOL_PREFIX_PATTERN.test(trimmed)) {
@@ -188,6 +230,8 @@ export function buildProfileUrl(platform: string, handle: string): string {
       return `https://www.linkedin.com/in/${cleanHandle}`;
     case SocialSourcePlatform.TWITTER:
       return `https://x.com/${cleanHandle}`;
+    case SocialSourcePlatform.THREADS:
+      return buildThreadsSearchUrl(cleanHandle);
     default:
       throw new BadRequestException(`Unsupported source platform: ${platform}`);
   }
