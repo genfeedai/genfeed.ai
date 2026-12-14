@@ -122,7 +122,7 @@ export function prepareFalModelContract(
  * once this contract is approved, read from what approval stores on the model
  * row: the inlined input schema and the capability flags it implies.
  */
-export function falContractPricingSelectors(
+function falContractPricingSelectors(
   candidate: Pick<FalCandidateContract, 'inputSchema' | 'openapi'>,
 ): string[] {
   const schema = inlineOpenapiInputSchema(
