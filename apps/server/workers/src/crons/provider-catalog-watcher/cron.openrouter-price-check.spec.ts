@@ -97,10 +97,10 @@ function harness(rows: Row[]) {
     },
   };
   Object.assign(prisma, {
-    $transaction: async (run: (client: typeof prisma) => Promise<void>) => {
+    $transaction: async <T>(run: (client: typeof prisma) => Promise<T>) => {
       const snapshot = structuredClone({ rows, contracts, observations });
       try {
-        await run(prisma);
+        return await run(prisma);
       } catch (error) {
         rows.splice(0, rows.length, ...snapshot.rows);
         contracts.splice(0, contracts.length, ...snapshot.contracts);
@@ -222,6 +222,21 @@ describe('OpenRouter watcher price check on known rows', () => {
     const retry = await h.service.discoverOpenRouterModels();
     expect(retry.report.priceChanges).toHaveLength(1);
     expect(h.observations).toHaveLength(1);
+  });
+
+  it('does not reopen a price already approved during the scan', async () => {
+    respondWith({ data: [listed('acme/known', '0.000002', '0.000004')] });
+    const h = harness([row()]);
+    const snapshot = await h.prisma.model.findMany();
+    vi.spyOn(h.prisma.model, 'findMany').mockResolvedValue(snapshot);
+    Object.assign(h.rows[0] ?? {}, { inputCostPerMillionTokens: 2 });
+    const summary = await h.service.discoverOpenRouterModels();
+
+    expect(h.rows[0]?.pendingProviderContractVersion).toBeNull();
+    expect(h.contracts).toEqual([]);
+    expect(h.observations).toEqual([]);
+    expect(summary.report.priceChanges).toEqual([]);
+    expect(summary.errors).toBe(0);
   });
 
   it('keeps a newer pending rate when the scan read an older one', async () => {

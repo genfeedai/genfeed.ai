@@ -20,7 +20,7 @@ import type { IModelDiscoveryRunSummary } from '@workers/interfaces/model-discov
 import { recordObservedPriceChange } from '@workers/services/model-price-observation.util';
 import {
   assessRateChangeUrgency,
-  markRateReview,
+  rateReviewData,
 } from '@workers/services/provider-rate-sync.util';
 
 /** The same code the other watchers record for a model their provider delisted. */
@@ -93,13 +93,23 @@ async function clearDelisted(
   });
 }
 
+// Only change review state while the approved and pending rates still match the scan.
+function comparedRateState(row: KnownRow) {
+  return {
+    id: row.id,
+    pendingProviderContractVersion: row.pendingProviderContractVersion,
+    inputCostPerMillionTokens: row.inputCostPerMillionTokens,
+    outputCostPerMillionTokens: row.outputCostPerMillionTokens,
+    lifecycle: row.lifecycle,
+  };
+}
+
 /** The listed price is the approved one again: nothing is left to approve. */
 async function dropPendingRate(
   { now, prisma }: PriceCheckContext,
   row: KnownRow,
 ): Promise<void> {
   if (!isOpenRouterTokenRateVersion(row.pendingProviderContractVersion)) return;
-  // tenant-scope-ignore: platform catalog row matched by the id just read in this scan
   await prisma.model.updateMany({
     data: {
       pendingProviderContractVersion: null,
@@ -107,13 +117,9 @@ async function dropPendingRate(
       providerSyncStatus: 'fresh',
     },
     where: {
-      id: row.id,
+      ...comparedRateState(row),
       organizationId: null,
       isDeleted: false,
-      pendingProviderContractVersion: row.pendingProviderContractVersion,
-      inputCostPerMillionTokens: row.inputCostPerMillionTokens,
-      outputCostPerMillionTokens: row.outputCostPerMillionTokens,
-      lifecycle: row.lifecycle,
     },
   });
 }
@@ -148,7 +154,16 @@ async function reconcileTokenRate(
   const endpoint = row.endpoint ?? row.key;
   const sourceUrl = sourceUrlOf(listingId);
   const observedRates = openRouterProviderRates(observed);
-  await prisma.$transaction(async (transaction) => {
+  const staged = await prisma.$transaction(async (transaction) => {
+    const result = await transaction.model.updateMany({
+      data: rateReviewData(version, now),
+      where: {
+        ...comparedRateState(row),
+        organizationId: null,
+        isDeleted: false,
+      },
+    });
+    if (result.count !== 1) return false;
     await transaction.modelProviderContract.upsert({
       create: {
         currency: 'USD',
@@ -177,7 +192,6 @@ async function reconcileTokenRate(
         },
       },
     });
-    await markRateReview(transaction, row.id, version, now);
     await recordObservedPriceChange(transaction, {
       contractVersion: version,
       endpoint,
@@ -188,7 +202,9 @@ async function reconcileTokenRate(
       reviewedRates: openRouterProviderRates(approved),
       sourceUrl,
     });
+    return true;
   });
+  if (!staged) return;
   summary.providerContractsDrifted =
     (summary.providerContractsDrifted ?? 0) + 1;
   summary.report.priceChanges.push({
