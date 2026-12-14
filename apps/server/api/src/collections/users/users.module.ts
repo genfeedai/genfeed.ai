@@ -21,12 +21,10 @@ import { ServerFunnelCaptureModule } from '@api/services/analytics/server-funnel
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
 import { StripeCoreModule } from '@api/services/integrations/stripe/stripe-core.module';
 import { NotificationsModule } from '@api/services/notifications/notifications.module';
-import { PushDevicesController } from '@api/services/notifications/push-devices/push-devices.controller';
 import { Module } from '@nestjs/common';
 
 @Module({
   controllers: [
-    PushDevicesController,
     UsersNotificationInboxController,
     UsersRelationshipsController,
     UsersSignupNetworkController,

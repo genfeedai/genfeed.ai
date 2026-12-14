@@ -61,6 +61,8 @@ describe('PushDevicesService', () => {
         platform: 'ios',
       }),
       where: {
+        isDeleted: false,
+        organizationId: 'org_1',
         organizationId_userId_token: {
           organizationId: 'org_1',
           token: 'ExponentPushToken[abc123]',

@@ -22,6 +22,20 @@ export class PushDevicesService {
   ): Promise<NotificationDevice> {
     const token = dto.token.trim();
     const now = new Date();
+    // Revive a previously soft-deleted token for this tenant and user before upserting.
+    await this.prisma.notificationDevice.updateMany({
+      data: {
+        isDeleted: false,
+        lastSeenAt: now,
+        platform: dto.platform,
+      },
+      where: {
+        isDeleted: true,
+        organizationId,
+        token,
+        userId,
+      },
+    });
     return this.prisma.notificationDevice.upsert({
       create: {
         isDeleted: false,
@@ -36,13 +50,13 @@ export class PushDevicesService {
         lastSeenAt: now,
         platform: dto.platform,
       },
-      where: {
+      where: scopedWhere(organizationId, {
         organizationId_userId_token: {
           organizationId,
           token,
           userId,
         },
-      },
+      }),
     });
   }
 
