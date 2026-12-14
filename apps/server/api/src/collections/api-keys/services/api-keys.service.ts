@@ -52,6 +52,7 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { RedisService } from '@libs/redis/redis.service';
+import { SLIDING_WINDOW_LUA } from '@libs/redis/sliding-window';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -100,29 +101,6 @@ export class ApiKeysService extends BaseService<
   private static readonly RATE_LIMIT_WINDOW_MS = 60_000; // 1 minute sliding window
 
   private readonly localLastUsedThrottle: LocalLastUsedThrottle = new Map();
-
-  /**
-   * Atomic sliding-window rate-limit check, ported from the MCP transport's
-   * proven `RateLimitService.CONSUME_LUA` (apps/server/mcp/src/services/rate-limit.service.ts).
-   * Prune expired entries → count → conditionally add the new member if under
-   * the limit → refresh TTL, all in one round trip so concurrent requests for
-   * the same key can never all observe the same under-limit count and burst
-   * past it. Returns `[allowed(1|0), count, referenceScoreMs]` where
-   * `referenceScoreMs` is the current time (allowed) or the oldest in-window
-   * entry's score (blocked, used to compute Retry-After).
-   */
-  private static readonly RATE_LIMIT_LUA = `
-    redis.call('ZREMRANGEBYSCORE', KEYS[1], 0, ARGV[2])
-    local count = redis.call('ZCARD', KEYS[1])
-    if count >= tonumber(ARGV[3]) then
-      local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
-      local ref = oldest[2] or ARGV[1]
-      return {0, count, ref}
-    end
-    redis.call('ZADD', KEYS[1], ARGV[1], ARGV[4])
-    redis.call('EXPIRE', KEYS[1], tonumber(ARGV[5]))
-    return {1, count + 1, ARGV[1]}
-  `;
 
   constructor(
     public readonly prisma: PrismaService,
@@ -966,7 +944,7 @@ export class ApiKeysService extends BaseService<
 
     try {
       const raw = (await client.eval(
-        ApiKeysService.RATE_LIMIT_LUA,
+        SLIDING_WINDOW_LUA,
         1,
         key,
         String(now),

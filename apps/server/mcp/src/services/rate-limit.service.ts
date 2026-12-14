@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
+import { SLIDING_WINDOW_LUA } from '@libs/redis/sliding-window';
 import { ConfigService } from '@mcp/config/config.service';
 import { Injectable } from '@nestjs/common';
 
@@ -108,23 +109,7 @@ export class RateLimitService {
    * under-limit count and burst over the limit, and a blocked or allowed key is
    * never left without a TTL. On any Redis problem the request is counted in
    * the in-process window instead (see {@link consumeLocally}).
-   *
-   * Returns `[allowed(1|0), count, referenceScoreMs]` where `referenceScoreMs`
-   * is the current time (allowed) or the oldest in-window entry (blocked).
    */
-  private static readonly CONSUME_LUA = `
-    redis.call('ZREMRANGEBYSCORE', KEYS[1], 0, ARGV[2])
-    local count = redis.call('ZCARD', KEYS[1])
-    if count >= tonumber(ARGV[3]) then
-      local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
-      local ref = oldest[2] or ARGV[1]
-      return {0, count, ref}
-    end
-    redis.call('ZADD', KEYS[1], ARGV[1], ARGV[4])
-    redis.call('EXPIRE', KEYS[1], tonumber(ARGV[5]))
-    return {1, count + 1, ARGV[1]}
-  `;
-
   async consume(
     caller: string,
     budget: 'standard' | 'challenge' | 'startup' = 'standard',
@@ -149,7 +134,7 @@ export class RateLimitService {
 
     try {
       const raw = (await client.eval(
-        RateLimitService.CONSUME_LUA,
+        SLIDING_WINDOW_LUA,
         1,
         key,
         String(now),
