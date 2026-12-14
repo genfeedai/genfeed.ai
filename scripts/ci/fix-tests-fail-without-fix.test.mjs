@@ -150,10 +150,7 @@ describe('fix-tests-fail-without-fix', () => {
     // An optional parameter of a callback type is a type: no `?:` in a literal.
     assert.equal(
       isDeclarationOnlyDiff(
-        [
-          '+++ b/apps/x.ts',
-          '+    usage?: ReportedTextUsage,',
-        ].join('\n'),
+        ['+++ b/apps/x.ts', '+    usage?: ReportedTextUsage,'].join('\n'),
       ),
       true,
     );
