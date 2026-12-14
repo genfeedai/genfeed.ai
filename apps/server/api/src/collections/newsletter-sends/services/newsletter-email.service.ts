@@ -26,7 +26,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { NEWSLETTER_ATTRIBUTION_SOURCE } from '@genfeedai/contracts/constants';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 
 const TRAILING_SLASHES_PATTERN = /\/+$/;
 
@@ -185,8 +185,24 @@ export class NewsletterEmailService {
     );
   }
 
+  assertSender(look: NewsletterBrandLook, text?: string): void {
+    const sender = look.footer.senderName?.trim();
+    const address = look.footer.postalAddress?.trim();
+    if (
+      !sender ||
+      !address ||
+      (text !== undefined &&
+        (!text.includes(sender) || !text.includes(address)))
+    ) {
+      throw new BadRequestException(
+        'Set a sender name and postal address in newsletter settings before sending.',
+      );
+    }
+  }
+
   /** Send one rendered email; returns the provider message id. */
   async deliver(input: NewsletterDeliveryInput): Promise<string> {
+    this.assertSender(input.look, input.text);
     const replyTo = input.look.settings.replyTo?.trim();
     return this.notifications.deliverEmail({
       fromName: input.look.fromName,
