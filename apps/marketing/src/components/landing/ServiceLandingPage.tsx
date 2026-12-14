@@ -20,6 +20,7 @@ import {
   WebSection,
 } from '@web-components/content/NeuralGrid';
 import RelatedLinks from '@web-components/content/RelatedLinks';
+import { EventCountdownLink } from '@web-components/events/event-countdown-link';
 import BookingSection from '@web-components/landing/BookingSection';
 import DoneWithYouScope from '@web-components/landing/DoneWithYouScope';
 import LandingFooter from '@web-components/landing/LandingFooter';
@@ -165,7 +166,9 @@ export default function ServiceLandingPage({
                   {config.priceNote}
                 </Text>
               </div>
-            ) : undefined
+            ) : (
+              <EventCountdownLink />
+            )
           }
           showFooter={false}
         >
