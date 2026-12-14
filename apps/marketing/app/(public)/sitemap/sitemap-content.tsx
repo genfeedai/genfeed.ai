@@ -1,3 +1,4 @@
+import { publicGifts } from '@data/gifts.server';
 import { hasPresetPages } from '@data/presets.data';
 import { Text } from '@ui/typography/text';
 import PageLayout from '@web-components/PageLayout';
@@ -83,6 +84,9 @@ export const SITE_DIRECTORY: readonly DirectorySection[] = [
       { href: '/experts', label: 'For experts' },
       { href: '/vs', label: 'Genfeed vs alternatives' },
       { href: '/best', label: 'Best AI content tools' },
+      ...Array.from(publicGifts.values())
+        .filter((page) => page.locale === 'en')
+        .map((page) => ({ href: page.path, label: page.title })),
       { href: '/christmas', label: 'Christmas films' },
       { href: '/christmas/photos', label: 'Christmas photos' },
       { href: '/tools', label: 'Free tools' },
@@ -137,16 +141,20 @@ export default function SitemapContent(): React.ReactElement {
                 {section.title}
               </Text>
               <ul className="mt-5 space-y-3">
-                {section.links.map((link) => (
-                  <li key={link.href}>
-                    <Link
-                      className="text-sm text-foreground transition-colors hover:text-primary"
-                      href={link.href}
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
+                {section.links.map((link) => {
+                  // Leave the document containing public analytics behind.
+                  const Destination = publicGifts.has(link.href) ? 'a' : Link;
+                  return (
+                    <li key={link.href}>
+                      <Destination
+                        className="text-sm text-foreground transition-colors hover:text-primary"
+                        href={link.href}
+                      >
+                        {link.label}
+                      </Destination>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}

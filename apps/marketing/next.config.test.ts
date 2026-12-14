@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import config from './next.config';
+import { readGiftContent } from './src/data/gift-content';
+import { giftRoutes } from './src/data/gift-routes';
 
 describe('website next.config', () => {
   it('prevents private Christmas links from travelling in the Referer header', async () => {
@@ -92,6 +94,7 @@ describe('website next.config', () => {
           destination: '/creator-profile/:handle/:path*',
           source: '/@:handle([a-z0-9]+(?:-[a-z0-9]+)*)/:path*',
         },
+        ...giftRoutes(readGiftContent(import.meta.dirname)).rewrites,
         {
           destination: '/locales/:locale',
           source: '/:locale(fr|de|es)',

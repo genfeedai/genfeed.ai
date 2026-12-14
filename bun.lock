@@ -239,6 +239,7 @@
         "sharp": "0.35.6",
         "sonner": "2.0.8",
         "turndown": "7.2.5",
+        "zod": "4.6.7",
       },
       "devDependencies": {
         "@genfeedai/tsconfig": "workspace:*",

@@ -182,7 +182,30 @@ test('validates Genfeed against master without private Marketplace access', () =
 test('maps only declared hosted SaaS secrets across each workflow boundary', () => {
   assert.deepEqual(workflowCallSecrets(publicDeployWorkflow), ENTRY_SECRETS);
   assert.deepEqual(workflowCallSecrets(publicDeployCore), ENGINE_SECRETS);
-  assert.deepEqual(workflowCallSecrets(publicDeployVercel), FRONTEND_SECRETS);
+  // Display credentials are local to the production environment. Keep the
+  // caller boundary identical, including rollback and dry-run entry points.
+  const displayInputs = [
+    'MARKETING_CONTENT_REPOSITORY',
+    'MARKETING_CONTENT_COMMIT',
+    'MARKETING_CONTENT_DIGEST',
+    'GENFEED_BOT_CLIENT_ID',
+    'GENFEED_BOT_PRIVATE_KEY',
+  ];
+  assert.deepEqual(workflowCallSecrets(publicDeployVercel), [
+    ...displayInputs,
+    ...FRONTEND_SECRETS,
+  ]);
+  assert.match(
+    publicDeployVercel,
+    /deploy:\n(?: {4}.*\n)*? {4}environment: production/,
+  );
+  for (const name of displayInputs) {
+    assert.ok(
+      publicDeployVercel.includes(`      ${name}:\n        required: false`),
+    );
+    assert.ok(!publicDeployCore.includes(`secrets.${name}`));
+    assert.ok(!publicDeployWorkflow.includes(`secrets.${name}`));
+  }
 
   assert.deepEqual(
     jobSecretMapping(
