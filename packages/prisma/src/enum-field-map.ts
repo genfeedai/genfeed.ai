@@ -6056,6 +6056,27 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       user: 'userId',
     },
   },
+  NotificationDevice: {
+    allFields: [
+      'createdAt',
+      'id',
+      'isDeleted',
+      'lastSeenAt',
+      'organization',
+      'organizationId',
+      'platform',
+      'token',
+      'updatedAt',
+      'user',
+      'userId',
+    ],
+    listFields: [],
+    enumFields: {},
+    relationIdFields: {
+      organization: 'organizationId',
+      user: 'userId',
+    },
+  },
   NotificationEvent: {
     allFields: [
       'activity',
@@ -6346,6 +6367,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'moodBoards',
       'newsletters',
       'notificationDeliveries',
+      'notificationDevices',
       'notificationEvents',
       'notificationInboxItems',
       'optimizations',
@@ -9673,6 +9695,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'newsletterPublishes',
       'newsletters',
       'notificationDeliveries',
+      'notificationDevices',
       'notificationInboxItems',
       'notificationPreferences',
       'onboardingStepsCompleted',
