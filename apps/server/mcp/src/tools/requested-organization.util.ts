@@ -60,7 +60,7 @@ export function mcpToolFailureResult(error: unknown) {
         ...(error instanceof McpGenerationTimeoutError
           ? {
               reason: AgentFailureReason.TIMEOUT,
-              isRetryable: false,
+              isRetryable: error.isStatusRead,
               recovery: error.message,
             }
           : {}),

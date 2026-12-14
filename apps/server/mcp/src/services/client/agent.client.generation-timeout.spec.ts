@@ -91,6 +91,25 @@ describe('an agent tool that waits on a model', () => {
     );
   });
 
+  it('allows another status read for the same transform job after a timeout', async () => {
+    const failure = await build(NEVER)
+      .executeAgentTool('transform_media', {
+        operation: 'transform_status',
+        jobId: 'fal1.brand.job',
+      })
+      .catch((error: unknown) => error);
+    expect(mcpToolFailureResult(failure)).toMatchObject({
+      isError: true,
+      structuredContent: {
+        failure: {
+          reason: 'TIMEOUT',
+          isRetryable: true,
+          recovery: expect.stringContaining('same job ID'),
+        },
+      },
+    });
+  });
+
   it('still cuts a call with no budget of its own at 30 s', async () => {
     const client = build(40_000);
 

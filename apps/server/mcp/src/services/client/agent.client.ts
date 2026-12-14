@@ -44,8 +44,17 @@ export class AgentClient {
         if (
           recovery &&
           (this.base.isTimeout(error) || error.response?.status === 408)
-        )
-          throw new McpGenerationTimeoutError(recovery);
+        ) {
+          const isStatusRead =
+            name === 'transform_media' &&
+            parameters.operation === 'transform_status';
+          throw new McpGenerationTimeoutError(
+            isStatusRead
+              ? 'The status check timed out. Repeat check_job with the same job ID. Do not start a new transform.'
+              : recovery,
+            isStatusRead,
+          );
+        }
         return this.base.failWithDetail(`Failed to execute ${name}`)(error);
       },
     );

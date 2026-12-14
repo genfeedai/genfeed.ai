@@ -169,9 +169,12 @@ export class McpUpstreamError extends Error {
   }
 }
 
-/** The API may still complete this write even after the caller stops waiting. */
+/** Status reads can be repeated safely. A submitted generation may still complete. */
 export class McpGenerationTimeoutError extends McpUpstreamError {
-  constructor(recovery: string) {
+  constructor(
+    recovery: string,
+    readonly isStatusRead: boolean,
+  ) {
     super(recovery, { status: 408 });
   }
 }
