@@ -1,3 +1,4 @@
+import { assertPublishRetry } from '@api/collections/posts/services/assert-publish-retry';
 import {
   assertValidChannelTargetSchedule,
   correctedCategoryForLinkedMedia,
@@ -300,6 +301,11 @@ export class PostLifecycleService {
       return this.stale(input, currentState, 'prior_state_mismatch');
     }
 
+    if (
+      currentState === TargetExecutionState.FAILED &&
+      input.nextState === TargetExecutionState.SCHEDULED
+    )
+      assertPublishRetry(target.targetError);
     if (!isAllowedTransition(target, currentState, input.nextState)) {
       this.logger.warn('Rejected invalid Post lifecycle transition', {
         currentState,

@@ -185,6 +185,10 @@ describe('PostDetailNeedsYou', () => {
     );
 
     expect(
+      screen.queryByRole('button', { name: 'Retry publish' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('fixDuplicate')).toBeVisible();
+    expect(
       within(screen.getByTestId('post-needs-you-row-failed')).getByText(
         'Request failed with code 403 - You are not allowed to create a Tweet with duplicate content.',
       ),

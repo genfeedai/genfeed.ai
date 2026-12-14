@@ -10,6 +10,7 @@ import type {
   IChannelTarget,
   IReleaseGroup,
 } from '@genfeedai/contracts/interfaces';
+import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import type {
   CalendarEventBadge,
   CalendarEventBadgeTone,
@@ -241,7 +242,10 @@ export function isReleaseDraggable(release: IReleaseGroup): boolean {
   const targets = releaseTargets(release);
   if (
     targets.some(
-      (target) => target.executionState === TargetExecutionState.PUBLISHING,
+      (target) =>
+        target.executionState === TargetExecutionState.PUBLISHING ||
+        (target.executionState === TargetExecutionState.FAILED &&
+          Boolean(publishRecovery(target.error))),
     )
   ) {
     return false;
@@ -260,7 +264,13 @@ export function isReleaseDraggable(release: IReleaseGroup): boolean {
 }
 
 export function isTargetReschedulable(target: IChannelTarget): boolean {
-  return !IMMOVABLE_TARGET_STATES.has(target.executionState);
+  return (
+    !IMMOVABLE_TARGET_STATES.has(target.executionState) &&
+    !(
+      target.executionState === TargetExecutionState.FAILED &&
+      publishRecovery(target.error)
+    )
+  );
 }
 
 /**

@@ -19,6 +19,7 @@ import {
   getPublishingReleaseHref,
   normalizePostsPlatform,
 } from '@helpers/content/posts.helper';
+import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import {
   isCollectionFetchReady,
@@ -463,7 +464,8 @@ export default function PublishingContentLibrary() {
             .filter(
               (target) =>
                 target.executionState === TargetExecutionState.FAILED &&
-                !isTargetBlockedByReadiness(target),
+                !isTargetBlockedByReadiness(target) &&
+                !publishRecovery(target.error),
             )
             .map((target) =>
               service.updateTarget(item.id, target.id, {
@@ -531,9 +533,10 @@ export default function PublishingContentLibrary() {
         ? item.release.targets?.some(
             (target) =>
               target.executionState === TargetExecutionState.FAILED &&
-              !isTargetBlockedByReadiness(target),
+              !isTargetBlockedByReadiness(target) &&
+              !publishRecovery(target.error),
           )
-        : item.status === 'failed',
+        : item.status === 'failed' && !publishRecovery(item.targetError),
     );
   // The posts behind a row, which the one delete flow works on. A release is
   // its channel posts; articles and newsletters are not posts and have none.

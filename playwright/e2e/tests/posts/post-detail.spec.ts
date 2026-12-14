@@ -740,28 +740,9 @@ test.describe('Post Detail — a failed channel of the same release', () => {
     );
   });
 
-  test('shows the failed X channel with its error and retries it from the published post', async ({
+  test('explains the X spend cap without retrying the failed channel', async ({
     authenticatedPage,
   }) => {
-    const retried: string[] = [];
-    await authenticatedPage.route(
-      `**/api.genfeed.ai/**/posts/${xPostId}/retry`,
-      async (route) => {
-        retried.push(route.request().method());
-        await route.fulfill({
-          body: JSON.stringify({
-            data: {
-              attributes: { status: 'scheduled' },
-              id: xPostId,
-              type: 'posts',
-            },
-          }),
-          contentType: 'application/json',
-          status: 200,
-        });
-      },
-    );
-
     const postsPage = new PostsPage(authenticatedPage);
     await postsPage.gotoPostDetail(linkedinPostId);
 
@@ -773,9 +754,10 @@ test.describe('Post Detail — a failed channel of the same release', () => {
     await expect(row).toHaveAttribute('role', 'alert');
     await expect(row).toHaveClass(/text-destructive/);
 
-    await row.getByRole('button', { name: 'Retry publish' }).click();
-
-    await expect.poll(() => retried).toEqual(['POST']);
+    await expect(row).toContainText('Check the provider quota');
+    await expect(
+      row.getByRole('button', { name: 'Retry publish' }),
+    ).toHaveCount(0);
   });
 });
 

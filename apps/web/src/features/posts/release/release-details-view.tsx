@@ -9,6 +9,7 @@ import {
 } from '@genfeedai/contracts';
 import { isXPostingBillingErrorCode } from '@genfeedai/contracts/api-types/contracts/x-posting-billing.contract';
 import { parseXQuotedPostId } from '@genfeedai/contracts/api-types/contracts/x-quote-post.contract';
+import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import {
   Alert,
@@ -85,6 +86,7 @@ export default function ReleaseDetailsView({
   seriesControls,
 }: ReleaseDetailsViewProps): React.JSX.Element {
   const translate = useTranslations('pages.publishing.release');
+  const recoveryText = useTranslations('pages.posts.detail.needsYou');
   const followUpBrandId = release.brandId ?? brandId;
   const targets = releaseTargets(release);
   const isPending = pendingAction !== null;
@@ -205,6 +207,10 @@ export default function ReleaseDetailsView({
             const isBlocked =
               !isPublished && isTargetBlockedByReadiness(target);
             const canReschedule = isTargetReschedulable(target) && !isBlocked;
+            const recovery =
+              target.executionState === TargetExecutionState.FAILED
+                ? publishRecovery(target.error)
+                : null;
             const canRetry =
               target.executionState === TargetExecutionState.FAILED &&
               !isBlocked;
@@ -230,9 +236,11 @@ export default function ReleaseDetailsView({
                     executionState={target.executionState}
                     isInboxDelivery={target.isInboxDelivery}
                   />
-                  <Badge variant={badgeVariantForTone(validation.tone)}>
-                    {validation.label}
-                  </Badge>
+                  {target.executionState !== TargetExecutionState.FAILED && (
+                    <Badge variant={badgeVariantForTone(validation.tone)}>
+                      {validation.label}
+                    </Badge>
+                  )}
                   <Badge variant="secondary">{target.source}</Badge>
                 </div>
 
@@ -294,6 +302,9 @@ export default function ReleaseDetailsView({
                 ) : target.error ? (
                   <InlineMessage role="none" size="xs" tone="error">
                     {target.error.message}
+                    {recovery && (
+                      <span className="block">{recoveryText(recovery)}</span>
+                    )}
                   </InlineMessage>
                 ) : null}
 
@@ -373,7 +384,8 @@ export default function ReleaseDetailsView({
                     timezone={target.timezone || release.timezone}
                   />
                 ) : null}
-                {target.executionState === TargetExecutionState.FAILED ? (
+                {target.executionState === TargetExecutionState.FAILED &&
+                !recovery ? (
                   <Button
                     ariaLabel={translate('retryAriaLabel', { platform })}
                     className="w-full"

@@ -10,6 +10,7 @@ import type { PostGroupPersistenceService } from '@api/collections/post-groups/s
 import type { PostGroupReadinessService } from '@api/collections/post-groups/services/post-group-readiness.service';
 import { reapproveAndRecordPause } from '@api/collections/post-groups/services/post-group-release-transition.util';
 import { tikTokDeliverySettings } from '@api/collections/post-groups/services/post-group-tiktok-delivery.util';
+import { assertPublishRetry } from '@api/collections/posts/services/assert-publish-retry';
 import {
   categoryAfterMediaRewrite,
   InvalidChannelTargetScheduleException,
@@ -722,6 +723,7 @@ async function resolveManualRetry(
     params.existing.targetExecutionState === TargetExecutionState.FAILED &&
     params.input.executionState === TargetExecutionState.SCHEDULED;
   if (isManualRetry) {
+    assertPublishRetry(params.existing.targetError);
     const approval =
       await dependencies.publishApprovalsService.createForCurrentPost({
         actorUserId: params.userId,

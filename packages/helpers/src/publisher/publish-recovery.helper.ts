@@ -1,0 +1,41 @@
+const LEGACY_X_DUPLICATE =
+  /not allowed to create a Tweet with duplicate content/i;
+
+/**
+ * A provider's automatic retry budget can be exhausted even when a manual
+ * attempt is safe. Only known blockers require a fix before resubmission.
+ */
+export function publishRecovery(error: unknown) {
+  if (!error || typeof error !== 'object' || !('code' in error)) return null;
+  switch (error.code) {
+    case '403':
+      // Older X targets stored the HTTP status instead of the provider code.
+      if (
+        'message' in error &&
+        typeof error.message === 'string' &&
+        LEGACY_X_DUPLICATE.test(error.message)
+      )
+        return 'fixDuplicate';
+      return null;
+    case 'duplicate_content':
+      return 'fixDuplicate';
+    case 'content_rejected':
+    case 'media_rejected':
+    case 'x_quoted_post_unavailable':
+      return 'fixContent';
+    case 'channel_disconnected':
+    case 'token_must_refresh':
+      return 'fixConnection';
+    case 'x_posting_insufficient_credits':
+      return 'fixCredits';
+    case 'provider_credits_depleted':
+    case 'quota_exceeded':
+      return 'fixQuota';
+    case 'x_quote_refused':
+      return 'fixManual';
+    case 'parent_failed':
+      return 'fixParent';
+    default:
+      return null;
+  }
+}
