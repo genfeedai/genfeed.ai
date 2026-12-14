@@ -11,6 +11,7 @@ import {
   type PlatformTaskHandler,
 } from '@workers/scheduling/platform-schedules.constants';
 import { PlatformSearchSchedulesService } from '@workers/scheduling/platform-search-schedules.service';
+import { ChannelHistoryService } from './channel-history.service';
 
 /** Billing, credential, email, admin recap, notification-retention and queue-metrics tasks. */
 @Injectable()
@@ -24,6 +25,7 @@ export class PlatformAccountTaskHandlers {
     private readonly queueMetrics: QueueMetricsService,
     private readonly adminRecap: AdminRecapService,
     private readonly search: PlatformSearchSchedulesService,
+    private readonly history: ChannelHistoryService,
   ) {}
 
   createHandlers() {
@@ -34,6 +36,7 @@ export class PlatformAccountTaskHandlers {
         this.lifecycleEmails.processLifecycleEmails(),
       [PLATFORM_SCHEDULED_TASKS.CREATOR_SUBSCRIPTION_RENEWAL]: () =>
         this.credits.renewCreatorSubscriptions(),
+      [PLATFORM_SCHEDULED_TASKS.CHANNEL_HISTORY]: () => this.history.capture(),
       [PLATFORM_SCHEDULED_TASKS.ORGANIC_SEARCH_SYNC]: () =>
         this.search.syncOrganicSearch(),
       [PLATFORM_SCHEDULED_TASKS.CREDENTIAL_TOKEN_REFRESH]: () =>

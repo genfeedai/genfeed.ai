@@ -8,6 +8,7 @@ import { PlatformSettingsModule } from '@api/collections/platform-settings/platf
 import { WorkflowExecutionsModule } from '@api/collections/workflow-executions/workflow-executions.module';
 import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
+import { AccountAnalyticsSnapshotService } from '@api/endpoints/analytics/account-analytics-snapshot.service';
 import { WebhooksCoreModule } from '@api/endpoints/webhooks/webhooks-core.module';
 import { AdDialogueVerificationModule } from '@api/services/ad-dialogue-verification/ad-dialogue-verification.module';
 import { AdminRecapModule } from '@api/services/admin-recap/admin-recap.module';
@@ -78,6 +79,7 @@ import { ProviderModelFetchService } from '@workers/scheduling/provider-model-fe
 import { PublishSweepsProcessor } from '@workers/scheduling/publish-sweeps.processor';
 import { WorkflowContinuationReconcileService } from '@workers/scheduling/workflow-continuation-reconcile.service';
 import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
+import { ChannelHistoryService } from './channel-history.service';
 
 @Module({
   imports: [
@@ -165,6 +167,8 @@ import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
     ReplicateService,
     CrunReconcileService,
     PlatformMediaSchedulesService,
+    ChannelHistoryService,
+    AccountAnalyticsSnapshotService,
     PlatformSearchSchedulesService,
     PlatformScheduleRegistryService,
     PlatformMediaTaskHandlers,
