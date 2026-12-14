@@ -335,6 +335,14 @@ export function isTargetBlockedByReadiness(target: IChannelTarget): boolean {
   return target.readiness?.canSchedule === false;
 }
 
+export function canRetryTarget(target: IChannelTarget): boolean {
+  return (
+    target.executionState === TargetExecutionState.FAILED &&
+    !isTargetBlockedByReadiness(target) &&
+    !publishRecovery(target.error)
+  );
+}
+
 export function releaseSources(release: IReleaseGroup): ReleaseTargetSource[] {
   const seen = new Set<ReleaseTargetSource>();
   for (const target of releaseTargets(release)) {

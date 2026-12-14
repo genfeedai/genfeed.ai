@@ -10,7 +10,7 @@ import type { PostGroupPersistenceService } from '@api/collections/post-groups/s
 import type { PostGroupReadinessService } from '@api/collections/post-groups/services/post-group-readiness.service';
 import { reapproveAndRecordPause } from '@api/collections/post-groups/services/post-group-release-transition.util';
 import { tikTokDeliverySettings } from '@api/collections/post-groups/services/post-group-tiktok-delivery.util';
-import { assertPublishRetry } from '@api/collections/posts/services/assert-publish-retry';
+import { resolvePublishRetry } from '@api/collections/posts/services/assert-publish-retry';
 import {
   categoryAfterMediaRewrite,
   InvalidChannelTargetScheduleException,
@@ -719,11 +719,9 @@ async function resolveManualRetry(
   params: ResolveManualRetryParams,
   dependencies: PostGroupTargetOperationDependencies,
 ): Promise<ManualRetryResolution> {
-  const isManualRetry =
-    params.existing.targetExecutionState === TargetExecutionState.FAILED &&
-    params.input.executionState === TargetExecutionState.SCHEDULED;
+  const { existing, input } = params;
+  const isManualRetry = resolvePublishRetry(existing, input.executionState);
   if (isManualRetry) {
-    assertPublishRetry(params.existing.targetError);
     const approval =
       await dependencies.publishApprovalsService.createForCurrentPost({
         actorUserId: params.userId,
@@ -755,10 +753,10 @@ async function resolveManualRetry(
     };
   }
 
-  const approvalId = params.existing.publishApprovalId;
+  const approvalId = existing.publishApprovalId;
   const canReplay =
-    params.existing.targetExecutionState === TargetExecutionState.SCHEDULED &&
-    params.input.executionState === TargetExecutionState.SCHEDULED &&
+    existing.targetExecutionState === TargetExecutionState.SCHEDULED &&
+    input.executionState === TargetExecutionState.SCHEDULED &&
     approvalId;
   if (!canReplay) {
     return { isManualRetry };
