@@ -421,6 +421,41 @@ describe('ToolRegistryService — scheduling review card (#13003)', () => {
     expect(client.createScheduledRelease).not.toHaveBeenCalled();
   });
 
+  it('offers no Approve when the posts to review cannot be read', async () => {
+    const { client, registry } = build(proofs());
+    client.scheduler.previewScheduledReleaseBatch.mockRejectedValue(
+      new Error('network down'),
+    );
+
+    const card = await schedule(registry, { release: linkedinRelease });
+
+    // An Approve would sign no posts and always fail as stale: the review
+    // inbox answers this one instead.
+    expect(card.structuredContent?.code).toBe('approval_pending');
+    expect(card.structuredContent?.canApproveInCard).toBeUndefined();
+    expect(card._meta?.[PROOF_KEY]).toBeUndefined();
+  });
+
+  it('tells an expired card apart from a refused one', async () => {
+    let now = 1_000_000;
+    const clocked = createCardApprovalProofs(
+      'service-key',
+      { userId: 'user-1' },
+      () => now,
+    );
+    const { client, registry } = build(clocked ?? undefined);
+    const card = await schedule(registry, { release: linkedinRelease });
+    now += 10 * 60 * 1000 + 1;
+
+    const result = await answer(registry, card, 'approve');
+
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent?.code).toBe('approval_card_expired');
+    expect(result.content[0].text).toContain('expired');
+    expect(client.confirmApproval).not.toHaveBeenCalled();
+    expect(client.createScheduledRelease).not.toHaveBeenCalled();
+  });
+
   it('reports an answer it could not read as an error, not as done', async () => {
     const { client, registry } = build(proofs());
     const card = await schedule(registry, { release: linkedinRelease });

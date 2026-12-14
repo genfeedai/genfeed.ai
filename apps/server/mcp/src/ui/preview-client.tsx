@@ -132,20 +132,83 @@ function restoreFollowUps(): Map<string, FollowUpState> {
   );
 }
 
-function persistFollowUps(states: Map<string, FollowUpState>) {
+/** Merges into the host's saved widget state, where the host keeps one. */
+function writeWidgetState(patch: Record<string, unknown>) {
   const host = record(Reflect.get(window, 'openai'));
   if (typeof host.setWidgetState !== 'function') return;
   try {
-    host.setWidgetState({
-      ...record(host.widgetState),
-      genfeedFollowUps: [...states]
-        .filter(([, state]) => state.status !== 'failed')
-        .slice(-24)
-        .map(([cardId, state]) => ({ cardId, ...state })),
-    });
+    host.setWidgetState({ ...record(host.widgetState), ...patch });
   } catch {
     // Widget persistence is optional; the live card still keeps its lock.
   }
+}
+
+function persistFollowUps(states: Map<string, FollowUpState>) {
+  writeWidgetState({
+    genfeedFollowUps: [...states]
+      .filter(([, state]) => state.status !== 'failed')
+      .slice(-24)
+      .map(([cardId, state]) => ({ cardId, ...state })),
+  });
+}
+
+const persistedApprovals = z
+  .record(
+    z.string().max(200),
+    z.enum(['approve', 'decline', 'request_changes']),
+  )
+  .refine((answers) => Object.keys(answers).length <= 24);
+
+/**
+ * Approvals this card already answered, so a reopened conversation shows the
+ * outcome instead of live buttons. Only hosts that keep widget state remember.
+ */
+function restoreResolvedApprovals(): Record<string, McpApprovalDecision> {
+  const parsed = persistedApprovals.safeParse(
+    record(record(Reflect.get(window, 'openai')).widgetState)
+      .genfeedResolvedApprovals,
+  );
+  return parsed.success ? parsed.data : {};
+}
+
+function persistResolvedApprovals(
+  answers: Record<string, McpApprovalDecision>,
+) {
+  writeWidgetState({
+    genfeedResolvedApprovals: Object.fromEntries(
+      Object.entries(answers).slice(-24),
+    ),
+  });
+}
+
+/** How long the card waits on an answer before it says the outcome is unknown. */
+const APPROVAL_ANSWER_TIMEOUT_MS = 10 * 60 * 1000;
+/** Marks an answer Genfeed refused, as opposed to one the host never confirmed. */
+const APPROVAL_REFUSED = 'ApprovalRefused';
+
+/**
+ * What the card says when an answer did not go through. Only a refusal from
+ * Genfeed proves nothing ran; a cancelled, failed or unanswered host call
+ * could have reached Genfeed, so the card sends the person to check.
+ */
+function approvalFailureNotice(
+  error: unknown,
+  action: Extract<McpCardAction, { kind: 'resolve_approval' }>,
+  isScheduleReview: boolean,
+): string {
+  if (!(error instanceof Error) || error.name !== APPROVAL_REFUSED)
+    return 'This client did not confirm the answer, so Genfeed may not have it. Check the review in Genfeed before answering again.';
+  if (error.message === 'approval_card_expired')
+    return 'This card expired, so nothing was run. Ask to see it again, or review it in Genfeed.';
+  if (error.message === 'approval_stale')
+    return 'These posts changed after this card was shown, so nothing was scheduled. Ask to review them again.';
+  if (error.message === 'scheduling_failed')
+    return 'Genfeed could not schedule any of these posts, so nothing was scheduled. Ask why to see the reason for each post.';
+  if (action.decision !== 'approve')
+    return 'This client could not answer the review. Review it in Genfeed instead.';
+  return isScheduleReview
+    ? 'Genfeed did not schedule these posts. Nothing was scheduled; they are still waiting for review in Genfeed.'
+    : 'Genfeed did not approve the action. Only the member who asked for it, as an owner or admin, can approve it here. It is still waiting in Genfeed.';
 }
 
 /**
@@ -927,9 +990,9 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   const [switchError, setSwitchError] = useState('');
   const [selectedBrandId, setSelectedBrandId] = useState('');
   const [pendingBrandId, setPendingBrandId] = useState('');
-  const [resolvedApprovals, setResolvedApprovals] = useState<
-    Record<string, McpApprovalDecision>
-  >({});
+  const [resolvedApprovals, setResolvedApprovals] = useState(
+    restoreResolvedApprovals,
+  );
   const [leftOutPosts, setLeftOutPosts] = useState<Record<string, number[]>>(
     {},
   );
@@ -949,7 +1012,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     setSwitched(undefined);
     setSwitchError('');
     setSelectedBrandId('');
-    setResolvedApprovals({});
+    setResolvedApprovals(restoreResolvedApprovals());
     setLeftOutPosts({});
     bridge.resize();
   }, [result, bridge]);
@@ -1044,24 +1107,37 @@ function Preview({ result, notice, bridge }: PreviewProps) {
       record(record(result)._meta)[CARD_APPROVAL_PROOF_META_KEY],
     );
     bridge
-      .request('tools/call', {
-        name: proof ? 'answer_approval' : 'resolve_approval',
-        arguments: {
-          approvalId: action.approvalId,
-          decision: action.decision,
-          organization: action.organization,
-          ...(excludedIndexes.length ? { excludedIndexes } : {}),
-          ...(proof ? { [CARD_APPROVAL_PROOF_ARGUMENT]: proof } : {}),
+      .request(
+        'tools/call',
+        {
+          name: proof ? 'answer_approval' : 'resolve_approval',
+          arguments: {
+            approvalId: action.approvalId,
+            decision: action.decision,
+            organization: action.organization,
+            ...(excludedIndexes.length ? { excludedIndexes } : {}),
+            ...(proof ? { [CARD_APPROVAL_PROOF_ARGUMENT]: proof } : {}),
+          },
         },
-      })
+        // The host may hold the call on its own confirm dialog, and an approved
+        // batch takes a while to schedule: a short wait would report a refusal
+        // for an answer that went through.
+        { timeoutMs: APPROVAL_ANSWER_TIMEOUT_MS },
+      )
       .then((outcome) => {
         const answer = record(outcome);
-        if (answer.isError)
-          throw new Error(text(record(answer.structuredContent).code));
-        setResolvedApprovals((current) => ({
-          ...current,
-          [action.approvalId]: action.decision,
-        }));
+        if (answer.isError) {
+          const refusal = new Error(
+            text(record(answer.structuredContent).code),
+          );
+          refusal.name = APPROVAL_REFUSED;
+          throw refusal;
+        }
+        setResolvedApprovals((current) => {
+          const next = { ...current, [action.approvalId]: action.decision };
+          persistResolvedApprovals(next);
+          return next;
+        });
         // An approved action returns its own result: show it in place.
         const fresh =
           action.decision === 'approve' ? readView(outcome) : undefined;
@@ -1082,17 +1158,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
             .catch(() => undefined);
       })
       .catch((error: unknown) =>
-        bridge.notify(
-          error instanceof Error && error.message === 'approval_stale'
-            ? 'These posts changed after this card was shown, so nothing was scheduled. Ask to review them again.'
-            : error instanceof Error && error.message === 'scheduling_failed'
-              ? 'Genfeed could not schedule any of these posts, so nothing was scheduled. Ask why to see the reason for each post.'
-              : action.decision === 'approve'
-                ? isScheduleReview
-                  ? 'Genfeed did not schedule these posts. Nothing was scheduled; they are still waiting for review in Genfeed.'
-                  : 'Genfeed did not approve the action. Only the member who asked for it, as an owner or admin, can approve it here. It is still waiting in Genfeed.'
-                : 'This client could not answer the review. Review it in Genfeed instead.',
-        ),
+        bridge.notify(approvalFailureNotice(error, action, isScheduleReview)),
       )
       .finally(() => {
         isSelectingRef.current = false;
@@ -1497,7 +1563,7 @@ export function mount(origins: readonly string[]) {
     origins,
     displayModes: [],
     resize,
-    request(method, params) {
+    request(method, params, options) {
       return new Promise((resolve, reject) => {
         const id = nextId++;
         const timer = setTimeout(() => {
@@ -1505,7 +1571,7 @@ export function mount(origins: readonly string[]) {
           const error = new Error('The host did not respond.');
           error.name = 'HostResponseTimeout';
           reject(error);
-        }, 10000);
+        }, options?.timeoutMs ?? 10000);
         pending.set(id, { resolve, reject, timer });
         send({ id, method, params });
       });
