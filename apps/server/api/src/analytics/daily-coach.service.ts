@@ -77,14 +77,10 @@ export class DailyCoachService {
           });
           if (!result.count) return;
         } else {
-          const previous = await tx.analyticsDailyCoach.findUnique({
-            where: { userId },
-            select: { brandId: true, organizationId: true },
+          const current = await tx.analyticsDailyCoach.findFirst({
+            where: { userId, organizationId, brandId },
+            select: { userId: true },
           });
-          const switching =
-            previous &&
-            (previous.brandId !== brandId ||
-              previous.organizationId !== organizationId);
           const data = {
             brandId,
             organizationId,
@@ -92,14 +88,27 @@ export class DailyCoachService {
             timezone,
             isEnabled,
           };
-          await tx.analyticsDailyCoach.upsert({
-            where: { userId },
-            create: { ...data, userId },
-            update: {
-              ...data,
-              ...(switching
-                ? { hit: null, flop: null, nextPost: null, queuedAt: null }
-                : {}),
+          // A person has a single schedule, even if they belong to multiple
+          // organizations. Switching clears the previous report without reading it.
+          await tx.user.update({
+            where: { id: userId, isDeleted: false },
+            data: {
+              dailyCoach: {
+                upsert: {
+                  create: data,
+                  update: {
+                    ...data,
+                    ...(!current
+                      ? {
+                          hit: null,
+                          flop: null,
+                          nextPost: null,
+                          queuedAt: null,
+                        }
+                      : {}),
+                  },
+                },
+              },
             },
           });
         }

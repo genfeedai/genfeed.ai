@@ -27,23 +27,29 @@ export class DailyBriefScheduleService {
   async sweep(now = new Date()) {
     let cursor: string | undefined;
     for (;;) {
-      const rows = await this.prisma.analyticsDailyCoach.findMany({
+      const rows = await this.prisma.user.findMany({
         where: {
-          isEnabled: true,
-          user: { is: { isDeleted: false } },
-          brand: {
+          isDeleted: false,
+          ...(cursor ? { id: { gt: cursor } } : {}),
+          dailyCoach: {
             is: {
-              isDeleted: false,
-              isActive: true,
-              organization: { is: { isDeleted: false } },
+              isEnabled: true,
+              brand: {
+                is: {
+                  isDeleted: false,
+                  isActive: true,
+                  organization: { is: { isDeleted: false } },
+                },
+              },
             },
           },
-          ...(cursor ? { userId: { gt: cursor } } : {}),
         },
+        select: { id: true, dailyCoach: true },
+        orderBy: { id: 'asc' },
         take: PAGE_SIZE,
-        orderBy: { userId: 'asc' },
       });
-      for (const row of rows) {
+      for (const { dailyCoach: row } of rows) {
+        if (!row) continue;
         try {
           await this.deliver(row, now);
         } catch {
@@ -51,7 +57,7 @@ export class DailyBriefScheduleService {
         }
       }
       if (rows.length < PAGE_SIZE) break;
-      cursor = rows.at(-1)?.userId;
+      cursor = rows.at(-1)?.id;
     }
   }
   async deliver(row: AnalyticsDailyCoach, now: Date) {
