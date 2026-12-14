@@ -1,6 +1,12 @@
 {
   "title": "Escritorio",
   "unavailable": "Las carpetas del espacio de trabajo y las herramientas de edición forman parte de la aplicación Genfeed Desktop.",
+  "startup": {
+    "title": "Inicio",
+    "openAtLoginLabel": "Abrir al iniciar sesión",
+    "openAtLoginDescription": "Iniciar Genfeed Desktop automáticamente al iniciar sesión en este ordenador.",
+    "saveError": "No se pudo actualizar la opción de inicio automático. Inténtalo de nuevo."
+  },
   "workspace": {
     "title": "Espacio de trabajo",
     "description": "La carpeta en la que Desktop trabaja en este ordenador. Los archivos terminados van a la Biblioteca de la marca con la que está vinculado; todo lo demás se queda en el disco.",

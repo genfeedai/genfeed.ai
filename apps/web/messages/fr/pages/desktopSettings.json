@@ -1,6 +1,12 @@
 {
   "title": "Bureau",
   "unavailable": "Les dossiers d’espace de travail et les outils d’édition font partie de l’application Genfeed Desktop.",
+  "startup": {
+    "title": "Démarrage",
+    "openAtLoginLabel": "Ouvrir à la connexion",
+    "openAtLoginDescription": "Démarrer Genfeed Desktop automatiquement lorsque vous ouvrez une session sur cet ordinateur.",
+    "saveError": "Impossible de mettre à jour le réglage d’ouverture à la connexion. Réessayez."
+  },
   "workspace": {
     "title": "Espace de travail",
     "description": "Le dossier dans lequel Desktop travaille sur cet ordinateur. Les fichiers terminés vont dans la Bibliothèque de la marque associée ; tout le reste reste sur le disque.",
