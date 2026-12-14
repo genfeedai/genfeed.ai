@@ -194,6 +194,60 @@ describe('createMcpAuthMiddleware mounted HTTP boundary', () => {
     expect(keyFor).toHaveBeenCalledTimes(limiterCalls);
   }
 
+  it('lets concurrent callers match each throttle to its own pending tools/call', async () => {
+    result = { valid: false, isRateLimited: true, retryAfterSeconds: 30 };
+    const ids = [0, 17, '17', '', 'carousel-4'];
+    const pending = new Set(ids);
+    await Promise.all(
+      ids.map(async (id) => {
+        const response = await fetch(`${baseUrl}/mcp`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id,
+            method: 'tools/call',
+            params: { name: 'upload_media', arguments: { action: 'complete' } },
+          }),
+        });
+        expect(response.status).toBe(429);
+        expect(response.headers.get('retry-after')).toBe('30');
+        const reply = await response.json();
+        expect(reply.error.data).toMatchObject({
+          code: 'rate_limited',
+          retryAfterSeconds: 30,
+        });
+        expect(reply.id).toBe(id);
+        pending.delete(reply.id);
+      }),
+    );
+    expect(pending.size).toBe(0);
+  });
+
+  it.each(
+    [
+      { jsonrpc: '2.0', method: 'notifications/initialized' },
+      { jsonrpc: '2.0', method: 'tools/call', id: { nested: 'invalid' } },
+      { jsonrpc: '2.0', method: 'tools/call', id: false },
+      { jsonrpc: '2.0', method: 'tools/call', id: 1.5 },
+      { jsonrpc: '2.0', method: 'tools/call', id: Number.MAX_SAFE_INTEGER + 1 },
+      { id: 123 },
+      [{ jsonrpc: '2.0', method: 'tools/call', id: 123 }],
+    ].map((body) => ({ body })),
+  )('does not invent a correlation ID for $body', async ({ body }) => {
+    rateLimit = { ...allowed, allowed: false, retryAfterSeconds: 5 };
+    const response = await fetch(`${baseUrl}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toMatchObject({ id: null });
+  });
+
   it.each(cases)(
     'preserves upstream throttle on %s %s',
     async (route, method) => {
@@ -217,7 +271,7 @@ describe('createMcpAuthMiddleware mounted HTTP boundary', () => {
           },
           message: 'Too many requests',
         },
-        id: null,
+        id: method === 'POST' ? 1 : null,
         jsonrpc: '2.0',
       });
       expect(authenticateRequest).toHaveBeenCalledWith(token);
@@ -273,7 +327,7 @@ describe('createMcpAuthMiddleware mounted HTTP boundary', () => {
       expect(response.headers.get('www-authenticate')).toBeNull();
       if (!classified) throw new Error('Expected classifier output');
       await expect(response.json()).resolves.toEqual(
-        mcpJsonRpcError(null, -32029, classified),
+        mcpJsonRpcError(1, -32029, classified),
       );
       rejected();
     },
@@ -330,7 +384,7 @@ describe('createMcpAuthMiddleware mounted HTTP boundary', () => {
                     message:
                       'Genfeed could not verify your connection. Retry shortly.',
                   },
-                  id: null,
+                  id: method === 'POST' ? 1 : null,
                   jsonrpc: '2.0',
                 });
               } else {
@@ -341,7 +395,7 @@ describe('createMcpAuthMiddleware mounted HTTP boundary', () => {
                       code: status === 429 ? 'rate_limited' : 'unauthorized',
                     },
                   },
-                  id: null,
+                  id: method === 'POST' ? 1 : null,
                   jsonrpc: '2.0',
                 });
               }
@@ -495,7 +549,7 @@ describe('createMcpAuthMiddleware mounted HTTP boundary', () => {
         code: -32001,
         message: 'API credentials must be sent in the Authorization header',
       },
-      id: null,
+      id: 1,
       jsonrpc: '2.0',
     });
     rejected(0, 0);
@@ -530,7 +584,7 @@ describe('createMcpAuthMiddleware mounted HTTP boundary', () => {
           },
           message: 'Rate limit exceeded. Retry after 19s.',
         },
-        id: null,
+        id: method === 'POST' ? 1 : null,
         jsonrpc: '2.0',
       });
       rejected(0);

@@ -153,7 +153,7 @@ export const MODEL_PROVIDER_ASSOCIATIONS = [
     endpoint: 'fal-ai/flux/schnell',
   },
   // FLUX.2 Klein 4B on fal: reviewed against fal's live OpenAPI and
-  // fal.ai/models/fal-ai/flux-2/klein/4b ($0.009/MP, 2026-12-09).
+  // fal.ai/models/fal-ai/flux-2/klein/4b ($0.005/MP, 2026-12-14).
   {
     modelKey: 'black-forest-labs/flux-2-klein-4b',
     executionModelKey: 'fal-ai/flux-2/klein/4b',

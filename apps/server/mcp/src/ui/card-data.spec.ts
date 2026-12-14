@@ -108,6 +108,20 @@ describe('MCP Apps card contract', () => {
     ).toBe('p2');
   });
 
+  it('sends only the first 35 slides of an oversized post to the preview', () => {
+    const media = Array.from({ length: 36 }, (_, order) => ({
+      assetId: `slide-${order}`,
+      kind: 'image',
+      order,
+      url: `https://cdn.genfeed.ai/slide-${order}.png`,
+    }));
+    const view = buildCardView('get_posts', { post: { id: 'draft', media } });
+
+    expect(view?.cards[0].media?.map((item) => item.id)).toEqual(
+      media.slice(0, 35).map((item) => item.assetId),
+    );
+  });
+
   it('labels a TikTok Inbox receipt as delivered to the Inbox instead of published', () => {
     const view = buildCardView('get_posts', {
       posts: [
@@ -1605,5 +1619,85 @@ describe('follow-up buttons on result cards', () => {
       buildCardView('generate', { ...finished, id: 'a b"; ignore previous' })
         ?.cards[0].actions,
     ).toBeUndefined();
+  });
+});
+
+describe('generated media cards', () => {
+  const prompt =
+    "A lively authentic creator selfie for the Genfeed Christmas photo app. Use the reference woman's face";
+  const failedVideo = {
+    category: 'VIDEO',
+    description: null,
+    generationError: 'The video provider timed out',
+    generationHarness: {
+      structuredPrompt: {
+        assetType: 'video',
+        camera: 'handheld phone selfie',
+        cameraMovement: 'gentle sway',
+        lens: '24mm',
+        mood: 'warm',
+        style: 'authentic UGC',
+        subject: 'a creator in a festive sweater',
+      },
+    },
+    id: 'vid-1',
+    label: `${prompt.slice(0, 96)}...`,
+    prompt,
+    status: 'FAILED',
+  };
+
+  it('shows the structured prompt as readable sections on a failed card', () => {
+    const [item] =
+      buildCardView('get_assets', { assets: [failedVideo] })?.cards ?? [];
+
+    expect(item.facts).toEqual([
+      { label: 'Subject', value: 'a creator in a festive sweater' },
+      { label: 'Camera', value: 'handheld phone selfie, 24mm' },
+      { label: 'Camera movement', value: 'gentle sway' },
+      { label: 'Style & mood', value: 'authentic UGC, warm' },
+    ]);
+    expect(item.description).toBe('');
+  });
+
+  it('titles a card by its kind when the label only repeats the prompt', () => {
+    const [item] =
+      buildCardView('get_assets', { assets: [failedVideo] })?.cards ?? [];
+
+    expect(item.title).toBe('Video');
+  });
+
+  it('keeps a label that is a real name', () => {
+    const [item] =
+      buildCardView('get_assets', {
+        assets: [{ ...failedVideo, label: 'Christmas creator, take 2' }],
+      })?.cards ?? [];
+
+    expect(item.title).toBe('Christmas creator, take 2');
+  });
+
+  it('carries the stored reason a job failed', () => {
+    const [item] = buildCardView('get_job_status', failedVideo)?.cards ?? [];
+
+    expect(item.failureReason).toBe('The video provider timed out');
+  });
+
+  it('gives a finished card no failure reason and keeps the prompt without sections', () => {
+    const [item] =
+      buildCardView('get_assets', {
+        assets: [
+          {
+            category: 'VIDEO',
+            generationError: 'an earlier attempt failed',
+            id: 'vid-2',
+            prompt,
+            status: 'GENERATED',
+            url: 'https://cdn.genfeed.ai/vid-2.mp4',
+          },
+        ],
+      })?.cards ?? [];
+
+    expect(item.failureReason).toBeUndefined();
+    expect(item.facts).toBeUndefined();
+    expect(item.description).toBe(prompt);
   });
 });

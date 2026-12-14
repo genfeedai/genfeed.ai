@@ -172,6 +172,9 @@ describe('buildModelBenchmarkSummary + ModelBenchmarkComparisonSection', () => {
         'Founder explains a product launch inside a sunlit espresso bar with clinking cups.',
       ),
     ).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Play video' })).toHaveLength(
+      2,
+    );
     expect(screen.getByText('Judge pick')).toBeTruthy();
     expect(screen.getByText(/2-1 votes/)).toBeTruthy();
     const opponentLink = screen.getByRole('link', { name: 'Kling 3.0 Pro' });

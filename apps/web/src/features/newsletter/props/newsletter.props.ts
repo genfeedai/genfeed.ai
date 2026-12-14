@@ -1,5 +1,18 @@
-import type { IBrandSubscriberImportSummary } from '@genfeedai/contracts/interfaces';
+import type {
+  IBrandSubscriberImportSummary,
+  INewsletterEmailPreview,
+} from '@genfeedai/contracts/interfaces';
 import type { Newsletter } from '@genfeedai/models/content/newsletter.model';
+
+export type NewsletterPreviewFormat = 'html' | 'text';
+export type NewsletterPreviewTheme = 'light' | 'dark';
+export type NewsletterPreviewViewport = 'desktop' | 'mobile';
+
+export interface NewsletterEmailPreviewDialogProps {
+  isDirty?: boolean;
+  onClose: () => void;
+  preview: INewsletterEmailPreview;
+}
 
 export interface NewsletterSubscribersFilter {
   page: number;

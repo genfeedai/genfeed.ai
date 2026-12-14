@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
@@ -6,6 +6,10 @@ import type { BrandAccessService } from '@api/authorization/brand-access/brand-a
 import type { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import type { CreatorDirectoryService } from '@api/collections/creator-payments/services/creator-directory.service';
 import type { CreatorSubscriptionsService } from '@api/collections/creator-payments/services/creator-subscriptions.service';
+import { NewsletterAnalyticsController } from '@api/collections/newsletter-analytics/controllers/newsletter-analytics.controller';
+import { NewsletterAnalyticsService } from '@api/collections/newsletter-analytics/services/newsletter-analytics.service';
+import { PublicNewsletterController } from '@api/collections/newsletter-sends/controllers/public-newsletter.controller';
+import { NewsletterDeliveryLinksService } from '@api/collections/newsletter-sends/services/newsletter-delivery-links.service';
 import {
   type NewsletterBrandLook,
   NewsletterEmailService,
@@ -16,9 +20,13 @@ import { NewsletterRecipientAccessService } from '@api/collections/newsletter-se
 import { NewsletterSendsService } from '@api/collections/newsletter-sends/services/newsletter-sends.service';
 import type { NewsletterSettingsService } from '@api/collections/newsletter-sends/services/newsletter-settings.service';
 import type { NewsletterUsageService } from '@api/collections/newsletter-sends/services/newsletter-usage.service';
-import { subscriberEmailHash } from '@api/collections/newsletter-sends/utils/newsletter-token.util';
+import {
+  createNewsletterToken,
+  subscriberEmailHash,
+} from '@api/collections/newsletter-sends/utils/newsletter-token.util';
 import { BrandSubscribersService } from '@api/collections/newsletter-subscribers/services/brand-subscribers.service';
 import type { NewslettersService } from '@api/collections/newsletters/services/newsletters.service';
+import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { IEmailDeliveryRequest } from '@genfeedai/contracts/interfaces';
@@ -26,6 +34,7 @@ import { PrismaClient } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { PrismaPg } from '@prisma/adapter-pg';
+import type { Request } from 'express';
 import { Pool } from 'pg';
 import {
   afterAll,
@@ -64,6 +73,10 @@ describe.skipIf(!connectionString)(
     let prisma: PrismaClient;
     let subscribers: BrandSubscribersService;
     let sends: NewsletterSendsService;
+    let analytics: NewsletterAnalyticsController;
+    let webhook: EmailPerformanceService;
+    let postalAddress: string | null;
+    let privateCdn = true;
     let publicNewsletter: NewsletterPublicService;
     /** Every email handed to the notifications app, in order. */
     let outbox: IEmailDeliveryRequest[];
@@ -72,6 +85,8 @@ describe.skipIf(!connectionString)(
     const checkCapacity = vi.fn(async () => hasSubscriberCapacity);
     /** Emails left this month; null is a plan without a cap. */
     let remainingEmails: number | null = null;
+
+    const capacity = vi.fn(async () => remainingEmails);
 
     beforeAll(async () => {
       if (!connectionString)
@@ -108,8 +123,16 @@ describe.skipIf(!connectionString)(
         await client.query(
           `CREATE TABLE "email_provider_events" ("id" text PRIMARY KEY, "providerMessageId" text NOT NULL, "eventType" text NOT NULL, "occurredAt" timestamp(3) NOT NULL, "processedAt" timestamp(3), "lastAttemptAt" timestamp(3), "createdAt" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
         );
+        await client.query(`
+          CREATE TABLE articles (id text, label text, "organizationId" text, "brandId" text, "isDeleted" boolean);
+          CREATE TABLE posts (LIKE articles);
+          CREATE TABLE creator_subscriptions ("payerUserId" text, "organizationId" text, "brandId" text, "createdAt" timestamp, "isDeleted" boolean);
+        `);
         // The real migration builds every newsletter table under test.
         await client.query(MIGRATION_SQL);
+        await client.query(
+          'CREATE TABLE "email_messages" ("id" text, "organizationId" text, "providerMessageId" text, "recipientHash" text, "isDeleted" boolean)',
+        );
       } finally {
         client.release();
       }
@@ -130,6 +153,20 @@ describe.skipIf(!connectionString)(
       } as unknown as NotificationsService;
       const config = {
         apiUrl: 'https://api.genfeed.test',
+        get isAuthorizedMediaDeliveryEnabled() {
+          return privateCdn;
+        },
+        mediaUrlConfig: {
+          cdnUrl: 'https://cdn.genfeed.test',
+          signing: {
+            privateKey: generateKeyPairSync('rsa', {
+              modulusLength: 2048,
+              privateKeyEncoding: { format: 'pem', type: 'pkcs1' },
+            }).privateKey,
+            keyPairId: 'TEST',
+            ttlSeconds: 300,
+          },
+        },
         get: (key: string) =>
           key === 'TOKEN_ENCRYPTION_KEY' ? 'k'.repeat(32) : undefined,
       } as unknown as ConfigService;
@@ -146,7 +183,7 @@ describe.skipIf(!connectionString)(
               backgroundColor: null,
               bannerUrl: null,
               label: 'Field Notes',
-              logoUrl: null,
+              logoUrl: emails.brandAssetUrl(brandId, 'logo'),
               primaryColor: null,
             },
             brandId,
@@ -154,7 +191,7 @@ describe.skipIf(!connectionString)(
               attributionUrl: 'https://genfeed.ai',
               footerText: null,
               isAttributionEnabled: true,
-              postalAddress: null,
+              postalAddress,
               senderName: 'Field Notes',
             },
             fromName: 'Field Notes',
@@ -172,7 +209,7 @@ describe.skipIf(!connectionString)(
         assertSendCapacity: async () => undefined,
         assertSubscriberCapacity: async () => undefined,
         hasSubscriberCapacity: checkCapacity,
-        remainingEmails: async () => remainingEmails,
+        remainingEmails: capacity,
       } as unknown as NewsletterUsageService;
       const logger = { warn: () => undefined } as unknown as LoggerService;
       const brandAccess = {
@@ -196,6 +233,7 @@ describe.skipIf(!connectionString)(
           return creator;
         },
       } as unknown as CreatorDirectoryService;
+      const deliveryLinks = new NewsletterDeliveryLinksService(emails, config);
       subscribers = new BrandSubscribersService(
         db,
         brandAccess,
@@ -203,11 +241,35 @@ describe.skipIf(!connectionString)(
         usage,
         creators,
         logger,
+        deliveryLinks,
       );
       publicNewsletter = new NewsletterPublicService(
         db,
         emails,
-        {} as BrandKitAssetsService,
+        {
+          resolveBrandKitAssets: async (brand: string, org: string) => ({
+            logo: { url: `https://cdn.genfeed.test/${org}/${brand}/logo.png` },
+            banner: {
+              url: `https://cdn.genfeed.test/${org}/${brand}/banner.png`,
+            },
+          }),
+        } as unknown as BrandKitAssetsService,
+        config,
+      );
+      analytics = new NewsletterAnalyticsController(
+        new NewsletterAnalyticsService(db, brandAccess),
+      );
+      webhook = new EmailPerformanceService(
+        db,
+        notifications,
+        {} as never,
+        {} as never,
+        {} as never,
+        {
+          get: () => `whsec_${Buffer.from('local-test').toString('base64')}`,
+        } as unknown as ConfigService,
+        logger,
+        new NewsletterProviderEventsService(db),
       );
       sends = new NewsletterSendsService(
         db,
@@ -221,6 +283,7 @@ describe.skipIf(!connectionString)(
         ),
         new NewsletterProviderEventsService(db),
         logger,
+        deliveryLinks,
       );
     });
 
@@ -233,6 +296,8 @@ describe.skipIf(!connectionString)(
     });
 
     beforeEach(() => {
+      privateCdn = true;
+      postalAddress = '1 Test Street';
       hasSubscriberCapacity = true;
       remainingEmails = null;
       outbox = [];
@@ -300,7 +365,7 @@ describe.skipIf(!connectionString)(
         [newsletterId, organizationId, brandId],
       );
       await pool.query(
-        `INSERT INTO "${schema}"."newsletter_sends" ("id","organizationId","brandId","newsletterId","userId","idempotencyKey","scheduledFor","subject","html","text","links","updatedAt") VALUES ($1,$2,$3,$4,'user-owner',$5,now() - interval '1 minute','Issue 1','<p>Hi</p><a href="{{link:0}}">Read</a><a href="{{unsubscribeUrl}}">Unsubscribe</a>','Hi {{unsubscribeUrl}}','["https://example.com/post"]'::jsonb,now())`,
+        `INSERT INTO "${schema}"."newsletter_sends" ("id","organizationId","brandId","newsletterId","userId","idempotencyKey","scheduledFor","subject","html","text","links","updatedAt") VALUES ($1,$2,$3,$4,'user-owner',$5,(now() AT TIME ZONE 'UTC') - interval '1 minute','Issue 1','<p>Hi</p><a href="{{link:0}}">Read</a><a href="{{unsubscribeUrl}}">Unsubscribe</a>','Hi Field Notes 1 Test Street {{unsubscribeUrl}}','["https://example.com/post"]'::jsonb,now())`,
         [
           sendId,
           organizationId,
@@ -311,6 +376,106 @@ describe.skipIf(!connectionString)(
       );
       return sendId;
     }
+
+    it('rechecks suppression after a pause and never processes canceled sends', async () => {
+      const brandId = await seedBrand();
+      const email = 'held@example.com';
+      await seedSubscriber(brandId, email, 'active');
+      const paused = await seedSend(brandId);
+      const canceled = await seedSend(brandId);
+      await sends.control(user, paused, 'pause');
+      await sends.control(user, canceled, 'cancel');
+      await sends.processSend(paused);
+      await sends.processSend(canceled);
+      expect(outbox).toEqual([]);
+
+      await prisma.emailSuppression.create({
+        data: {
+          recipientHash: subscriberEmailHash(email),
+          reason: 'email.bounced',
+        },
+      });
+      await sends.control(user, paused, 'resume');
+      await sends.processSend(paused);
+      expect(outbox).toEqual([]);
+      expect(
+        await prisma.newsletterSend.findUnique({ where: { id: paused } }),
+      ).toMatchObject({
+        skippedCount: 1,
+        sentCount: 0,
+        status: 'completed',
+      });
+    });
+
+    it('honors old opt-out links without assigning a recent issue or overriding suppression', async () => {
+      const brandId = await seedBrand();
+      const email = 'legacy@example.com';
+      const reader = await seedSubscriber(brandId, email, 'active');
+      const bounced = await seedSubscriber(
+        brandId,
+        'suppressed@example.com',
+        'bounced',
+      );
+      const sendId = await seedSend(brandId);
+      await sends.processSend(sendId);
+      const token = (id: string) =>
+        createNewsletterToken('k'.repeat(32), 'unsubscribe', id);
+      expect(await publicNewsletter.unsubscribe(token(reader))).toBe(
+        'Field Notes',
+      );
+      expect(await publicNewsletter.unsubscribe(token(bounced))).toBe(
+        'Field Notes',
+      );
+      expect(await statusesOf(brandId)).toEqual({
+        [email]: 'unsubscribed',
+        'suppressed@example.com': 'bounced',
+      });
+      const copy = await prisma.newsletterSendRecipient.findFirstOrThrow({
+        where: { sendId },
+      });
+      expect(copy.unsubscribedAt).toBeNull();
+    });
+
+    it('attributes the footer to the issue and a later opt-out to the clicked send', async () => {
+      const brandId = await seedBrand();
+      const email = 'older@example.com';
+      await seedSubscriber(brandId, email, 'active');
+      const issueId = randomUUID();
+      await pool.query(
+        `INSERT INTO "${schema}"."newsletters" ("id","organizationId","brandId","label","content","status") VALUES ($1,$2,$3,'First','Hello','published')`,
+        [issueId, organizationId, brandId],
+      );
+      const first = await sends.create(user, issueId, {
+        scheduledFor: '2099-01-01T00:00:00Z',
+      });
+      await sends.processSend(first.id);
+      expect(outbox).toEqual([]);
+      await prisma.newsletterSend.update({
+        where: { id: first.id },
+        data: { scheduledFor: new Date(0) },
+      });
+      await sends.processSend(first.id);
+      const second = await seedSend(brandId);
+      await sends.processSend(second);
+      expect(outbox).toHaveLength(2);
+      const token =
+        /unsubscribe\/([^>]+)/.exec(
+          outbox[0]?.headers?.['List-Unsubscribe'] ?? '',
+        )?.[1] ?? '';
+      expect(await publicNewsletter.unsubscribe(token)).toBe('Field Notes');
+      expect(await publicNewsletter.unsubscribe(token)).toBe('Field Notes');
+      expect(await statusesOf(brandId)).toEqual({ [email]: 'unsubscribed' });
+      const rows = await prisma.newsletterSendRecipient.findMany({
+        where: {
+          sendId: { in: [first.id, second] },
+          unsubscribedAt: { not: null },
+        },
+        select: { sendId: true },
+      });
+      expect(rows).toEqual([{ sendId: first.id }]);
+      expect(outbox[0]?.html).toContain(`utm_content=${issueId}`);
+      expect(outbox[0]?.html).not.toContain(email);
+    });
 
     it('imports only new, valid, unsuppressed addresses', async () => {
       const brandId = await seedBrand();
@@ -394,6 +559,20 @@ describe.skipIf(!connectionString)(
       expect(outbox.map((message) => message.to)).toEqual([
         'unverified@example.com',
       ]);
+      const mail = outbox[0];
+      const logo = /brands\/([^/"]+)\/logo/.exec(mail?.html ?? '')?.[1] ?? '';
+      expect(logo).toContain(`${brandId}.`);
+      const token =
+        /unsubscribe\/([^>]+)/.exec(
+          mail?.headers?.['List-Unsubscribe'] ?? '',
+        )?.[1] ?? '';
+      const controller = new PublicNewsletterController(publicNewsletter);
+      expect(await controller.unsubscribe(token)).toContain(
+        'You are unsubscribed',
+      );
+      expect(await statusesOf(brandId)).toEqual({
+        'unverified@example.com': 'unsubscribed',
+      });
     });
 
     it('lets an unverified reader retry a failed confirmation delivery immediately', async () => {
@@ -567,6 +746,27 @@ describe.skipIf(!connectionString)(
       });
     });
 
+    it('reserves the final monthly place for just one concurrent send', async () => {
+      const brandId = await seedBrand();
+      await seedSubscriber(brandId, 'cap@example.test', 'active');
+      const ids = [await seedSend(brandId), await seedSend(brandId)];
+      const available = async () =>
+        1 -
+        (await prisma.newsletterSendRecipient.count({
+          where: { sendId: { in: ids } },
+        }));
+      capacity
+        .mockImplementationOnce(available)
+        .mockImplementationOnce(available);
+      await Promise.all(ids.map((id) => sends.processSend(id)));
+      expect(outbox).toHaveLength(1);
+      expect(
+        (await prisma.newsletterSend.findMany({ where: { brandId } }))
+          .map((s) => s.status)
+          .sort(),
+      ).toEqual(['completed', 'failed']);
+    });
+
     it('fails a send that no longer fits the monthly email cap when it starts', async () => {
       const brandId = await seedBrand();
       await seedSubscriber(brandId, 'a@example.com', 'active');
@@ -641,6 +841,199 @@ describe.skipIf(!connectionString)(
       await expect(publicNewsletter.getArchiveIssue(issueId)).rejects.toThrow();
     });
 
+    async function draft(brandId: string) {
+      const id = randomUUID();
+      await pool.query(
+        `INSERT INTO "${schema}"."newsletters" ("id","organizationId","brandId","label","content") VALUES ($1,$2,$3,'Draft','Hello')`,
+        [id, organizationId, brandId],
+      );
+      return id;
+    }
+
+    it('serves scoped public artwork before the first subscriber and signs the actual CDN redirect', async () => {
+      const brandId = await seedBrand();
+      for (const role of ['logo', 'banner'] as const) {
+        const url = new URL(
+          await publicNewsletter.brandAssetUrl(brandId, role),
+        );
+        expect(url.pathname).toBe(`/${organizationId}/${brandId}/${role}.png`);
+        expect(url.searchParams.get('Key-Pair-Id')).toBe('TEST');
+        expect(url.searchParams.get('Signature')).toBeTruthy();
+        expect(Number(url.searchParams.get('Expires'))).toBeGreaterThan(
+          Date.now() / 1000,
+        );
+      }
+    });
+
+    it('leaves public CDN URLs unsigned when authorization is disabled', async () => {
+      privateCdn = false;
+      const brandId = await seedBrand();
+      expect(await publicNewsletter.brandAssetUrl(brandId, 'banner')).toBe(
+        `https://cdn.genfeed.test/${organizationId}/${brandId}/banner.png`,
+      );
+    });
+
+    it('limits private artwork to the signed brand and role in the authorized preview and test', async () => {
+      const brandId = await seedBrand();
+      const id = await draft(brandId);
+      await pool.query(
+        `UPDATE "${schema}"."brands" SET "scope"='USER' WHERE "id"=$1`,
+        [brandId],
+      );
+      const member = {
+        ...(await seedAccount('preview@example.test', true)),
+        organizationId,
+      };
+      const preview = await sends.preview(member, id);
+      await sends.sendTest(member, id);
+      const token = /brands\/([^/"]+)\/logo/.exec(preview.html)?.[1] ?? '';
+      expect(token).not.toBe(brandId);
+      const other = await seedBrand();
+      await expect(
+        publicNewsletter.brandAssetUrl(token.replace(brandId, other), 'logo'),
+      ).rejects.toThrow();
+      expect(outbox[0]?.html).toContain(`/brands/${token}/logo`);
+      await expect(
+        publicNewsletter.brandAssetUrl(token, 'logo'),
+      ).resolves.toContain(`/${brandId}/logo.png`);
+      await expect(
+        publicNewsletter.brandAssetUrl(token, 'banner'),
+      ).rejects.toThrow();
+      await seedSubscriber(brandId, 'present@example.test', 'active');
+      await expect(
+        publicNewsletter.brandAssetUrl(brandId, 'logo'),
+      ).rejects.toThrow();
+      await pool.query(
+        `UPDATE "${schema}"."brands" SET "isDeleted"=true WHERE "id"=$1`,
+        [brandId],
+      );
+      await expect(
+        publicNewsletter.brandAssetUrl(token, 'logo'),
+      ).rejects.toThrow();
+    });
+
+    it('exercises the unsubscribe form and one-click header on test mail without opting out the sender', async () => {
+      const brandId = await seedBrand();
+      const email = 'owner@example.test';
+      const member = { ...(await seedAccount(email, true)), organizationId };
+      await seedSubscriber(brandId, email, 'active');
+      await sends.sendTest(member, await draft(brandId));
+      expect(outbox).toHaveLength(1);
+      const mail = outbox[0];
+      expect(mail?.to).toBe(email);
+      expect(mail?.headers?.['List-Unsubscribe-Post']).toBe(
+        'List-Unsubscribe=One-Click',
+      );
+      const url = mail?.headers?.['List-Unsubscribe']?.slice(1, -1) ?? '';
+      expect(url).toMatch(
+        /^https:\/\/api\.genfeed\.test\/v1\/public\/newsletter\/unsubscribe\//,
+      );
+      expect(mail?.html).toContain(url);
+      expect(mail?.text).toContain(url);
+      const token = url.split('/').at(-1) ?? '';
+      const controller = new PublicNewsletterController(publicNewsletter);
+      const request = { originalUrl: new URL(url).pathname } as Request;
+      expect(controller.unsubscribePage(request, token)).toContain(
+        'method="post"',
+      );
+      expect(await controller.unsubscribe(token)).toContain(
+        'No subscriptions were changed',
+      );
+      expect(await controller.unsubscribe(token)).toContain(
+        'No subscriptions were changed',
+      );
+      expect(await controller.unsubscribe(`bad${token}`)).toContain(
+        'Link not valid',
+      );
+      expect(await statusesOf(brandId)).toEqual({ [email]: 'active' });
+      expect(await prisma.newsletterSend.count({ where: { brandId } })).toBe(0);
+    });
+
+    async function receipt(
+      providerMessageId: string,
+      type: string,
+      id = randomUUID(),
+    ) {
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      const body = Buffer.from(
+        JSON.stringify({
+          type,
+          created_at: new Date().toISOString(),
+          data: { email_id: providerMessageId },
+        }),
+      );
+      const signature = `v1,${createHmac('sha256', 'local-test').update(`${id}.${timestamp}.`).update(body).digest('base64')}`;
+      await webhook.receiveWebhook(body, { id, timestamp, signature });
+    }
+
+    it('refuses to queue an issue without a postal address', async () => {
+      const brandId = await seedBrand();
+      await seedSubscriber(brandId, 'compliance@example.test', 'active');
+      const id = randomUUID();
+      await pool.query(
+        `INSERT INTO "${schema}"."newsletters" ("id","organizationId","brandId","label","content","status") VALUES ($1,$2,$3,'Issue','Body','published')`,
+        [id, organizationId, brandId],
+      );
+      postalAddress = '   ';
+      await expect(
+        sends.create(user, id, { scheduledFor: '2099-01-01T00:00:00Z' }),
+      ).rejects.toThrow(/postal address/i);
+      expect(await prisma.newsletterSend.count({ where: { brandId } })).toBe(0);
+    });
+
+    it('withholds paid content when the scheduled snapshot has no preview', async () => {
+      const brandId = await seedBrand();
+      await seedSubscriber(brandId, 'free@example.test', 'active');
+      const id = await seedSend(brandId);
+      await pool.query(
+        `UPDATE "${schema}"."newsletters" SET "accessLevel"='paid' WHERE "brandId"=$1`,
+        [brandId],
+      );
+      await sends.processSend(id);
+      expect(outbox).toEqual([]);
+    });
+
+    it('counts one open and one redirect even when reconciliation overlaps', async () => {
+      const brandId = await seedBrand();
+      await seedSubscriber(brandId, 'click@example.test', 'active');
+      const sendId = await seedSend(brandId);
+      await sends.processSend(sendId);
+      const { providerMessageId } =
+        await prisma.newsletterSendRecipient.findFirstOrThrow({
+          where: { sendId },
+        });
+      if (!providerMessageId) throw new Error('Missing receipt id');
+      const token =
+        /newsletter\/c\/([^"]+)/.exec(outbox[0]?.html ?? '')?.[1] ?? '';
+      expect(await publicNewsletter.trackClick(token)).toBe(
+        'https://example.com/post',
+      );
+      const id = randomUUID();
+      await Promise.all(
+        Array.from({ length: 5 }, () =>
+          receipt(providerMessageId, 'email.opened', id),
+        ),
+      );
+      const { data } = await analytics.get(user, brandId, {});
+      expect(data.totals).toMatchObject({ uniqueOpens: 1, uniqueClicks: 1 });
+      expect(data.sends).toMatchObject([
+        { uniqueOpens: 1, totalOpens: 1, uniqueClicks: 1, totalClicks: 1 },
+      ]);
+      expect(data.topLinks).toMatchObject([
+        { url: 'https://example.com/post', uniqueClicks: 1, totalClicks: 1 },
+      ]);
+      expect(JSON.stringify(data)).not.toContain('click@example.test');
+      await receipt(providerMessageId, 'email.complained');
+      expect(await statusesOf(brandId)).toEqual({
+        'click@example.test': 'complained',
+      });
+      expect(
+        await prisma.emailSuppression.findUnique({
+          where: { recipientHash: subscriberEmailHash('click@example.test') },
+        }),
+      ).toMatchObject({ reason: 'email.complained' });
+    });
+
     it('sends each active subscriber exactly once and applies a bounce', async () => {
       const brandId = await seedBrand();
       await seedSubscriber(brandId, 'a@example.com', 'active');
@@ -678,13 +1071,7 @@ describe.skipIf(!connectionString)(
         `SELECT r."providerMessageId" FROM "${schema}"."newsletter_send_recipients" r JOIN "${schema}"."brand_subscribers" s ON s."id" = r."subscriberId" WHERE s."email"='b@example.com'`,
       );
       const providerMessageId = bounced.rows[0]?.providerMessageId ?? '';
-      await pool.query(
-        `INSERT INTO "${schema}"."email_provider_events" ("id","providerMessageId","eventType","occurredAt") VALUES ($1,$2,'email.bounced',now())`,
-        [randomUUID(), providerMessageId],
-      );
-      await new NewsletterProviderEventsService(
-        prisma as unknown as PrismaService,
-      ).reconcile(providerMessageId);
+      await receipt(providerMessageId, 'email.bounced');
 
       expect(await statusesOf(brandId)).toEqual({
         'a@example.com': 'active',

@@ -92,7 +92,7 @@ function ConnectorsModalSidebar(): ReactElement | null {
   return (
     <aside
       className={cn(
-        'hidden w-80 shrink-0 flex-col overflow-hidden border-l border-border bg-background',
+        'hidden w-80 shrink-0 flex-col overflow-hidden border-l border-border',
         contextSidebar.isOpen && 'md:flex',
       )}
       data-testid="connectors-modal-sidebar"

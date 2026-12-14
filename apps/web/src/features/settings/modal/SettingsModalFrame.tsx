@@ -175,8 +175,10 @@ function ModalContext({
 
 /**
  * The window of the Settings and Connectors modals, shaped like a desktop
- * app's settings: a titled bar, a left column with the scope's name, a search
- * field and the menu, and a quiet page area. Pages keep their own width and
+ * app's settings: one fixed-size window (`size="window"`) whose left column
+ * holds the scope's name, a search field and the menu at full height, and
+ * whose page area carries the title bar. The window is a raised surface over a
+ * light scrim, the menu a lifted column on it. Pages keep their own width and
  * padding, so a list is as wide here as on any other page of the app.
  */
 export default function SettingsModalFrame({
@@ -205,15 +207,20 @@ export default function SettingsModalFrame({
       }}
       open
     >
+      {/* One grid in DOM order header, menu, page. From md up the menu takes
+          the left column at full height and the header sits over the page
+          only; below md the three stack, so a phone keeps the close button at
+          the top and the menu keeps to the upper part of the window. Only
+          classes change, so the open page stays open across a resize. */}
       <DialogContent
         aria-describedby={undefined}
-        className="gap-0 overflow-hidden border border-border bg-background p-0 shadow-ambient-lg"
+        className="grid grid-rows-[auto_auto_minmax(0,1fr)] gap-0 overflow-hidden bg-muted p-0 md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]"
         data-testid={ids.root}
         showCloseButton={false}
-        size="full"
+        size="window"
       >
         <DialogHeader
-          className="min-h-12 flex-row flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 pl-5 pr-2 md:h-12 md:flex-nowrap md:py-0"
+          className="min-h-12 min-w-0 flex-row flex-wrap items-center gap-x-3 gap-y-1 py-2 pl-5 pr-2 md:col-start-2 md:row-start-1 md:h-12 md:flex-nowrap md:py-0"
           data-testid={ids.headerId}
         >
           <DialogTitle
@@ -237,34 +244,31 @@ export default function SettingsModalFrame({
             />
           </DialogClose>
         </DialogHeader>
-        {/* Below md the menu stacks over the page and keeps to the upper part
-            of the window, so a phone shows the page's fields at full width.
-            Only classes change, so the open page stays open across a resize. */}
+        <aside
+          className="flex min-h-0 min-w-0 flex-col overflow-hidden border-y border-border bg-gray-alpha-100 max-md:max-h-[35dvh] md:col-start-1 md:row-span-2 md:row-start-1 md:border-y-0 md:border-r"
+          data-testid={ids.menu}
+        >
+          <div className="flex flex-col gap-2 p-2">
+            <ModalContext {...context} />
+            <SearchField
+              ariaLabel={translate('searchSettings')}
+              className="w-full"
+              onChange={(event) => onQueryChange(event.target.value)}
+              placeholder={translate('searchSettings')}
+              value={query}
+            />
+          </div>
+          <nav
+            aria-label={title}
+            className="min-h-0 flex-1 overflow-y-auto px-2 pb-3"
+          >
+            {menu}
+          </nav>
+        </aside>
         <DialogBody
-          className="flex flex-col overflow-hidden md:flex-row"
+          className="flex min-w-0 overflow-hidden md:col-start-2 md:row-start-2"
           scrollable={false}
         >
-          <aside
-            className="flex max-h-[40%] w-full shrink-0 flex-col border-b border-border bg-menu md:max-h-none md:w-64 md:border-r md:border-b-0"
-            data-testid={ids.menu}
-          >
-            <div className="flex flex-col gap-2 p-2">
-              <ModalContext {...context} />
-              <SearchField
-                ariaLabel={translate('searchSettings')}
-                className="w-full"
-                onChange={(event) => onQueryChange(event.target.value)}
-                placeholder={translate('searchSettings')}
-                value={query}
-              />
-            </div>
-            <nav
-              aria-label={title}
-              className="min-h-0 flex-1 overflow-y-auto px-2 pb-3"
-            >
-              {menu}
-            </nav>
-          </aside>
           <PageHeaderSlotContext.Provider value={slot}>
             <div
               className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"

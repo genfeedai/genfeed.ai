@@ -17,6 +17,7 @@ import {
 import { cn } from '@genfeedai/helpers';
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import Card from '@ui/card/Card';
+import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -184,16 +185,11 @@ function FilmCard({
       <figure className="relative rotate-1 rounded-3xl border border-border bg-card p-3 shadow-lg md:p-4">
         <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-muted">
           {CHRISTMAS_FILM.sampleUrl ? (
-            <video
-              className="size-full object-cover"
-              controls
-              playsInline
-              poster={scene('hero-tv')}
-              preload="metadata"
+            <VideoPlayer
               src={CHRISTMAS_FILM.sampleUrl}
-            >
-              <track kind="captions" />
-            </video>
+              mediaProps={{ poster: scene('hero-tv'), preload: 'metadata' }}
+              mediaClassName="object-cover"
+            />
           ) : (
             <>
               <Image

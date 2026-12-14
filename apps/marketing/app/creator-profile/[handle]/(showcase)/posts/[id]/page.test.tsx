@@ -90,6 +90,19 @@ describe('CreatorPostPage', () => {
         .map((heading) => heading.textContent?.replace(/#$/, '')),
     ).toEqual(['The loop I wanted', 'Try it']);
 
+    within(body).getByText('On this page', { selector: 'summary' }).click();
+    const mobile = within(body).getByRole('navigation', {
+      name: 'Post sections',
+    });
+    expect(
+      within(mobile)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['#the-loop-i-wanted', '#try-it']);
+    expect(
+      within(body).queryByRole('link', { name: /apply this guide/i }),
+    ).toBeNull();
+
     const outline = screen.getByRole('navigation', { name: 'On this page' });
     expect(
       within(outline)

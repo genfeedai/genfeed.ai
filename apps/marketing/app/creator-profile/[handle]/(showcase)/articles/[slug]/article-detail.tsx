@@ -1,5 +1,5 @@
 import { getArticleResource } from '@data/article-resources.data';
-import { CardPadding } from '@genfeedai/contracts';
+import { ArticleCategory, CardPadding } from '@genfeedai/contracts';
 import {
   creatorArticlePath,
   creatorArticlesPath,
@@ -223,6 +223,12 @@ export default function ArticleDetail({
     !isPreview && handle === GENFEED_BRAND_HANDLE
       ? getArticleResource(article.slug)
       : null;
+  const applyHref =
+    !resource &&
+    (article.category === ArticleCategory.GUIDE ||
+      article.category === ArticleCategory.TUTORIAL)
+      ? buildArticleApplyHref(article.label)
+      : undefined;
   const authorLabel = resolvePublicArticleAuthor(article);
   const brandLabel = brand?.label?.trim() || 'Genfeed';
   const articleUrl = `${EnvironmentService.apps.website}${creatorArticlePath(handle, article.slug || article.id)}`;
@@ -366,7 +372,7 @@ export default function ArticleDetail({
       <div>
         {isGated ? (
           <GatedArticleBody
-            applyHref={buildArticleApplyHref(article.label)}
+            applyHref={applyHref}
             articleId={article.id}
             generations={generations}
             handle={handle}
@@ -376,12 +382,11 @@ export default function ArticleDetail({
           />
         ) : (
           <ArticleContent
-            applyHref={buildArticleApplyHref(article.label)}
+            applyHref={applyHref}
             generations={generations}
             sanitizedHtml={html}
             sections={sections}
             slug={article.slug}
-            resource={resource}
           />
         )}
         {resource ? (

@@ -61,7 +61,8 @@ export class EventFulfilmentService {
   /** Seconds-long in production; a spec shortens it. */
   static throttleWaitMs = 15_000;
 
-  private readonly inFlight = new Set<string>();
+  private readonly generationInFlight = new Set<string>();
+  private readonly readyEmailsInFlight = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -155,15 +156,15 @@ export class EventFulfilmentService {
 
   /** Starts generation without waiting for it; one run per order per process. */
   advanceInBackground(orderId: string): void {
-    if (this.inFlight.has(orderId)) {
+    if (this.generationInFlight.has(orderId)) {
       return;
     }
-    this.inFlight.add(orderId);
+    this.generationInFlight.add(orderId);
     void this.advance(orderId)
       .catch((error: unknown) => {
         this.loggerService.error('Event order generation failed', error);
       })
-      .finally(() => this.inFlight.delete(orderId));
+      .finally(() => this.generationInFlight.delete(orderId));
   }
 
   /**
@@ -172,15 +173,9 @@ export class EventFulfilmentService {
    * key keeps a duplicate send from reaching the buyer twice.
    */
   retryReadyEmailInBackground(orderId: string): void {
-    if (this.inFlight.has(orderId)) {
-      return;
-    }
-    this.inFlight.add(orderId);
-    void this.sendReadyEmail(orderId)
-      .catch((error: unknown) => {
-        this.loggerService.error('Event ready email retry failed', error);
-      })
-      .finally(() => this.inFlight.delete(orderId));
+    void this.sendReadyEmail(orderId, 'retry').catch((error: unknown) => {
+      this.loggerService.error('Event ready email retry failed', error);
+    });
   }
 
   async revokeFilm(charge: StripeCharge) {
@@ -577,7 +572,7 @@ export class EventFulfilmentService {
         ready,
       });
     }
-    await this.sendReadyEmail(orderId);
+    await this.sendReadyEmail(orderId, 'initial');
     await this.attachToExistingAccount(orderId);
   }
 
@@ -642,11 +637,36 @@ export class EventFulfilmentService {
     }
   }
 
-  private async sendReadyEmail(orderId: string): Promise<void> {
+  private async sendReadyEmail(
+    orderId: string,
+    attempt: 'initial' | 'retry',
+  ): Promise<void> {
+    // Library attachment can outlive a failed send. Only an active send blocks a retry.
+    if (this.readyEmailsInFlight.has(orderId)) {
+      return;
+    }
+    this.readyEmailsInFlight.add(orderId);
+    try {
+      await this.deliverReadyEmail(orderId, attempt);
+    } finally {
+      this.readyEmailsInFlight.delete(orderId);
+    }
+  }
+
+  private async deliverReadyEmail(
+    orderId: string,
+    attempt: 'initial' | 'retry',
+  ): Promise<void> {
     // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
     const order = await this.prisma.eventOrder.findUniqueOrThrow({
       where: { id: orderId },
     });
+    if (
+      order.status !== 'ready' ||
+      (attempt === 'retry' && order.deliveryEmailSentAt !== null)
+    ) {
+      return;
+    }
     const paidCheckouts = await this.prisma.eventOrderCheckout.count({
       where: { orderId, status: 'paid' },
     });

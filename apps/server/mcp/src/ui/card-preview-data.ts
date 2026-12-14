@@ -16,7 +16,7 @@ import { record, safeUrl, text } from '@mcp/ui/card-urls';
  */
 const CARDS_MAX = SCHEDULED_RELEASE_BATCH_PREVIEW_MAX + 1;
 /** Slides drawn on one card: the longest carousel a platform takes. */
-const CARD_MEDIA_MAX = 35;
+export const CARD_MEDIA_MAX = 35;
 /** Settings and holds listed on one reviewed post, so none is hidden. */
 const REVIEW_LINES_MAX = 200;
 

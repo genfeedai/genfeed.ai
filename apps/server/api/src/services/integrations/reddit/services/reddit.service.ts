@@ -22,6 +22,7 @@ import { HttpService } from '@nestjs/axios';
 import { Inject, Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 
+const SUBMISSION_ID_PATTERN = /^[a-z0-9]+$/i;
 const SUBREDDIT_PREFIX_PATTERN = /^r\//i;
 const SUBREDDIT_NAME_PATTERN = /^[a-z0-9_]{2,21}$/i;
 
@@ -217,6 +218,37 @@ export class RedditService {
     return candidate && SUBREDDIT_NAME_PATTERN.test(candidate)
       ? candidate
       : null;
+  }
+
+  /** Read public counters with the same application OAuth grant as listings. */
+  async getPostAnalytics(
+    externalId: string,
+  ): Promise<{ score: number; comments: number }> {
+    const id = externalId.startsWith('t3_') ? externalId.slice(3) : externalId;
+    if (!SUBMISSION_ID_PATTERN.test(id))
+      throw new Error('Invalid Reddit submission id');
+    const token = await this.getAppAccessToken();
+    const response = await firstValueFrom(
+      this.httpService.get<RedditListingResponse>(`${this.apiUrl}/api/info`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'User-Agent': this.getUserAgent(),
+        },
+        params: { id: `t3_${id}` },
+      }),
+    );
+    const post = response.data.data?.children?.find(
+      (child) => child.data?.id === id,
+    )?.data;
+    if (
+      typeof post?.score !== 'number' ||
+      !Number.isSafeInteger(post.score) ||
+      typeof post.num_comments !== 'number' ||
+      !Number.isSafeInteger(post.num_comments) ||
+      post.num_comments < 0
+    )
+      throw new Error('Reddit post analytics unavailable');
+    return { score: post.score, comments: post.num_comments };
   }
 
   private async getListing(

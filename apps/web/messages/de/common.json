@@ -1007,6 +1007,7 @@
     "webhooks": "Webhooks",
     "ads": "Anzeigen",
     "feed": "Feed",
+    "news": "News",
     "trends": "Trends",
     "assets": "Assets",
     "imported": "Importiert",
@@ -1620,6 +1621,9 @@
     },
     "breakout": {
       "remix_offered": "Ein Beitrag legt stark zu. Remixen Sie ihn"
+    },
+    "publishing": {
+      "drafts_ready": "Entwürfe zur Freigabe bereit"
     },
     "approval": {
       "requested": "Tool-Freigabe erforderlich"

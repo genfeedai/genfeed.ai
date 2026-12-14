@@ -261,17 +261,41 @@ describe('SettingsModal', () => {
     expect(modal.select).toHaveBeenCalledWith('organization/members');
   });
 
+  it('opens as the fixed content window, raised over the page behind it', () => {
+    render(<SettingsModal />);
+
+    const frame = screen.getByTestId('settings-modal');
+    expect(frame).toHaveClass(
+      'h-[min(760px,88dvh)]',
+      'max-w-[min(1120px,calc(100vw-2rem))]',
+      'bg-muted',
+    );
+    expect(frame).not.toHaveClass('bg-background', 'h-[90vh]');
+  });
+
   it('stacks the menu over the page on a phone and keeps the column on a desktop', () => {
     render(<SettingsModal />);
 
     // jsdom lays nothing out, so the layout is read from the breakpoint
     // classes. The page stays the same element at every width, which is what
     // keeps the open page selected across a resize.
+    const frame = screen.getByTestId('settings-modal');
+    const header = screen.getByTestId('settings-modal-header');
     const aside = screen.getByTestId('settings-modal-menu');
-    const body = aside.parentElement;
-    expect(body).toHaveClass('flex-col', 'md:flex-row');
-    expect(aside).toHaveClass('w-full', 'max-h-[40%]', 'md:w-64');
-    expect(aside).not.toHaveClass('w-64');
+    // DOM order keeps the close button above the menu on a phone.
+    expect([...frame.children].slice(0, 2)).toEqual([header, aside]);
+    expect(frame).toHaveClass(
+      'grid',
+      'grid-rows-[auto_auto_minmax(0,1fr)]',
+      'md:grid-cols-[16rem_minmax(0,1fr)]',
+    );
+    // From md up the menu runs the full height; the header sits over the page.
+    expect(aside).toHaveClass(
+      'max-md:max-h-[35dvh]',
+      'md:col-start-1',
+      'md:row-span-2',
+    );
+    expect(header).toHaveClass('md:col-start-2', 'md:row-start-1');
     expect(screen.getByTestId('settings-modal-page')).toHaveClass(
       'min-h-0',
       'min-w-0',

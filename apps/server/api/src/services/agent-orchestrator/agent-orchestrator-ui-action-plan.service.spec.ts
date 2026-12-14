@@ -58,7 +58,7 @@ describe('AgentOrchestratorUiActionPlanService', () => {
 
     service = new AgentOrchestratorUiActionPlanService(
       {
-        getRoundCredits: async (model: string) => {
+        getMaximumRoundCredits: async (model: string) => {
           chargedRounds.push(model);
           return 1;
         },

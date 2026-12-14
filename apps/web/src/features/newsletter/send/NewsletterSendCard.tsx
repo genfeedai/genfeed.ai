@@ -32,13 +32,6 @@ import { type Query, useQuery, useQueryClient } from '@tanstack/react-query';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@ui/primitives/dialog';
 import Field from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
 import {
@@ -59,6 +52,7 @@ import {
   useNewsletterSubscriberStats,
 } from '@/features/newsletter/hooks/use-newsletter-module';
 import type { NewsletterSendCardProps } from '@/features/newsletter/props/newsletter.props';
+import NewsletterEmailPreviewDialog from '@/features/newsletter/send/NewsletterEmailPreviewDialog';
 
 const SENDABLE_STATUSES = new Set(['approved', 'published']);
 const LIVE_SEND_STATUSES = new Set(['scheduled', 'sending', 'paused']);
@@ -392,23 +386,11 @@ export default function NewsletterSendCard({
       )}
 
       {preview ? (
-        <Dialog open onOpenChange={(open) => !open && setPreview(null)}>
-          <DialogContent className="sm:max-w-3xl">
-            <DialogHeader>
-              <DialogTitle>{preview.subject}</DialogTitle>
-            </DialogHeader>
-            <DialogBody className="flex flex-col gap-4">
-              <iframe
-                className={
-                  'h-[70dvh] w-full rounded-md border border-border bg-white' /* design-system-allow-content-color -- emails render on a white page */
-                }
-                sandbox=""
-                srcDoc={preview.html}
-                title={translate('previewTitle')}
-              />
-            </DialogBody>
-          </DialogContent>
-        </Dialog>
+        <NewsletterEmailPreviewDialog
+          isDirty={isDirty}
+          onClose={() => setPreview(null)}
+          preview={preview}
+        />
       ) : null}
     </Card>
   );

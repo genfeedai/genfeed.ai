@@ -5000,20 +5000,54 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-12-08T08:50:00.000Z',
   },
   {
+    // The model page (2026-12-14) states $0.005 per megapixel, down from $0.009.
     endpoint: 'fal-ai/flux-2/klein/4b',
     provider: 'fal',
     rates: [
       {
         component: 'output',
         unit: 'megapixel',
-        unitPriceUsd: 0.009,
+        unitPriceUsd: 0.005,
         when: {},
         isPerOutput: true,
         roundUnitsTo: 1,
       },
     ],
     sourceUrl: 'https://fal.ai/models/fal-ai/flux-2/klein/4b',
-    verifiedAt: '2026-12-09T00:00:00.000Z',
+    verifiedAt: '2026-12-14T00:00:00.000Z',
+  },
+  {
+    // The model page (2026-12-14) states a flat $0.007 per image at every
+    // size, so the size the request picks does not change the price.
+    endpoint: 'recraft/v4.1/flash/v2/text-to-image',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.007,
+        when: {},
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/recraft/v4.1/flash/v2/text-to-image',
+    verifiedAt: '2026-12-14T00:00:00.000Z',
+  },
+  {
+    // The model page (2026-12-14) states $0.10 per requested second; it renders
+    // 1080p only and audio does not change the price.
+    endpoint: 'sand-ai/magi-2/text-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.1,
+        when: {},
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/sand-ai/magi-2/text-to-video',
+    verifiedAt: '2026-12-14T00:00:00.000Z',
   },
   {
     endpoint: 'fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video',

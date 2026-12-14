@@ -101,6 +101,8 @@ export interface IPost extends IBaseEntity {
   seoScore?: number | null;
   seoBreakdown?: SeoScorecardSnapshot | null;
   parent?: string;
+  /** Set on a thread reply or first comment: the post it belongs to. */
+  parentId?: string | null;
   children?: IPost[];
   order?: number;
   isShareToFeedSelected?: boolean;

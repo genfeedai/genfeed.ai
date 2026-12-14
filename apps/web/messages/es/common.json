@@ -1007,6 +1007,7 @@
     "webhooks": "Webhooks",
     "ads": "Anuncios",
     "feed": "Feed",
+    "news": "Noticias",
     "trends": "Tendencias",
     "assets": "Recursos",
     "imported": "Importados",
@@ -1620,6 +1621,9 @@
     },
     "breakout": {
       "remix_offered": "Una publicación está despegando. Remézclala"
+    },
+    "publishing": {
+      "drafts_ready": "Borradores listos para revisar"
     },
     "approval": {
       "requested": "Se necesita aprobación de una herramienta"

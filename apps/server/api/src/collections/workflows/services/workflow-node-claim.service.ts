@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import {
   WORKFLOW_NODE_CLAIM_HEARTBEAT_MS,
   WORKFLOW_NODE_CLAIM_LEASE_MS,
@@ -38,6 +39,7 @@ type ClaimClient = {
   workflowNodeClaim: PrismaService['workflowNodeClaim'];
 };
 
+/** Only transactional writes belong here. A confirmed rollback replays admission with a fresh lease. */
 export type DurableNodeClaimedHandler = (
   tx: Prisma.TransactionClient,
   lease: WorkflowNodeClaimLease,
@@ -86,14 +88,16 @@ export class WorkflowNodeClaimService {
     if (!onClaimed) {
       return this.tryClaimWithClient(this.prisma, params);
     }
-    return retryTransactionStart(() =>
-      this.prisma.$transaction(async (tx) => {
-        const outcome = await this.tryClaimWithClient(tx, params);
-        if (outcome.action === 'claimed') {
-          await onClaimed(tx, outcome.lease);
-        }
-        return outcome;
-      }),
+    return retryOnCreditConflict(() =>
+      retryTransactionStart(() =>
+        this.prisma.$transaction(async (tx) => {
+          const outcome = await this.tryClaimWithClient(tx, params);
+          if (outcome.action === 'claimed') {
+            await onClaimed(tx, outcome.lease);
+          }
+          return outcome;
+        }),
+      ),
     );
   }
 

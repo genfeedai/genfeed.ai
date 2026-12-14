@@ -1,6 +1,7 @@
 import { ModelsService } from '@api/collections/models/services/models.service';
 import { OptimizersService } from '@api/collections/optimizers/services/optimizers.service';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
+import type { ReportedTextUsage } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -133,6 +134,7 @@ describe('OptimizersService structured output', () => {
 
   let service: OptimizersService;
   let completion: Mock<TextCompletion>;
+  let reportedUsage: ReportedTextUsage | undefined;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -154,9 +156,10 @@ describe('OptimizersService structured output', () => {
           provide: ModelsService,
           useValue: {
             findOne: vi.fn().mockResolvedValue({
+              inputCostPerMillionTokens: 3,
               key: 'anthropic/claude-4.5-sonnet',
-              outputPricePerMillionTokens: 15,
-              pricePerMillionTokens: 3,
+              outputCostPerMillionTokens: 15,
+              pricingType: 'per-token',
             }),
           },
         },
@@ -169,8 +172,13 @@ describe('OptimizersService structured output', () => {
 
     service = module.get<OptimizersService>(OptimizersService);
     completion = vi.fn<TextCompletion>();
-    module.get<ReplicateService>(ReplicateService).generateTextCompletionSync =
-      completion;
+    reportedUsage = undefined;
+    module.get<ReplicateService>(
+      ReplicateService,
+    ).generateTextCompletionWithUsage = async (...args) => ({
+      text: await completion(...args),
+      usage: reportedUsage,
+    });
   });
 
   it('returns validated hashtag suggestions and bills the call', async () => {
@@ -198,6 +206,22 @@ describe('OptimizersService structured output', () => {
     });
     expect(completion).toHaveBeenCalledTimes(1);
     expect(billed).toHaveLength(1);
+  });
+
+  it('bills the charge the provider reported, not the token estimate', async () => {
+    completion.mockResolvedValue(
+      JSON.stringify({ optimal: [], score: 50, suggested: [], trending: [] }),
+    );
+    // $0.05 at the 2x text margin is 10 credits; the Sonnet token estimate for
+    // this short prompt is a fraction of one.
+    reportedUsage = { completion_tokens: 40, cost: 0.05, prompt_tokens: 900 };
+    const billed: number[] = [];
+
+    await service.suggestHashtags(hashtagDto, 'org-1', (amount) =>
+      billed.push(amount),
+    );
+
+    expect(billed).toEqual([10]);
   });
 
   it('carries the JSON schema in the prompt instead of a hand-written shape', async () => {

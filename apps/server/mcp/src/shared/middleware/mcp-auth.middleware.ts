@@ -3,6 +3,7 @@ import { rejectMcpRequestIfApiKeyInUrl } from '@libs/auth/url-credentials';
 import {
   isPublicMcpRequest,
   mcpRequestBudget,
+  mcpRequestId,
 } from '@mcp/mcp/public-discovery';
 import { getMcpWwwAuthenticateHeader } from '@mcp/mcp/setup-page';
 import { AUTH_UNAVAILABLE_RETRY_AFTER_SECONDS } from '@mcp/services/auth.service';
@@ -40,16 +41,35 @@ function connectorMismatchMessage(route: McpAccessMode | undefined): string {
       : 'This token belongs to the admin connector. Use it on the admin endpoint, or authorize the standard connector separately.';
 }
 
+function authError(
+  id: string | number | null,
+  status: 401 | 429,
+  message: string,
+  retryAfterSeconds?: number,
+) {
+  const code = status === 429 ? -32029 : -32001;
+  const failure = classifyMcpToolFailure({
+    message,
+    status,
+    retryAfterSeconds,
+  });
+  return failure
+    ? mcpJsonRpcError(id, code, failure)
+    : { jsonrpc: '2.0', id, error: { code, message } };
+}
+
 export function createMcpAuthMiddleware({
   authService,
   rateLimitService,
 }: McpAuthMiddlewareDependencies) {
   return async (req: McpRequest, res: Response, next: NextFunction) => {
+    const id = mcpRequestId(req.body);
     if (
       rejectMcpRequestIfApiKeyInUrl(
         req,
         res,
         getMcpWwwAuthenticateHeader(req.routeAccessMode),
+        id,
       )
     ) {
       return;
@@ -67,20 +87,9 @@ export function createMcpAuthMiddleware({
     applyRateLimitHeaders(res, rateLimit);
     if (!rateLimit.allowed) {
       const message = `Rate limit exceeded. Retry after ${rateLimit.retryAfterSeconds}s.`;
-      const rateLimited = classifyMcpToolFailure({
-        message,
-        retryAfterSeconds: rateLimit.retryAfterSeconds,
-        status: 429,
-      });
-      res.status(429).json(
-        rateLimited
-          ? mcpJsonRpcError(null, -32029, rateLimited)
-          : {
-              error: { code: -32029, message },
-              id: null,
-              jsonrpc: '2.0',
-            },
-      );
+      res
+        .status(429)
+        .json(authError(id, 429, message, rateLimit.retryAfterSeconds));
       return;
     }
 
@@ -96,16 +105,7 @@ export function createMcpAuthMiddleware({
       );
       const message =
         'Unauthorized. Authorize this client with Genfeed OAuth, or send a Genfeed API key as a bearer token.';
-      const unauthorized = classifyMcpToolFailure({ message, status: 401 });
-      res.status(401).json(
-        unauthorized
-          ? mcpJsonRpcError(null, -32001, unauthorized)
-          : {
-              error: { code: -32001, message },
-              id: null,
-              jsonrpc: '2.0',
-            },
-      );
+      res.status(401).json(authError(id, 401, message));
       return;
     }
 
@@ -116,20 +116,7 @@ export function createMcpAuthMiddleware({
         authResult.retryAfterSeconds ?? AUTH_UNAVAILABLE_RETRY_AFTER_SECONDS;
       const message = authResult.error || 'Rate limited by the Genfeed API';
       res.setHeader('Retry-After', String(retryAfterSeconds));
-      const rateLimited = classifyMcpToolFailure({
-        message,
-        retryAfterSeconds,
-        status: 429,
-      });
-      res.status(429).json(
-        rateLimited
-          ? mcpJsonRpcError(null, -32029, rateLimited)
-          : {
-              error: { code: -32029, message },
-              id: null,
-              jsonrpc: '2.0',
-            },
-      );
+      res.status(429).json(authError(id, 429, message, retryAfterSeconds));
       return;
     }
 
@@ -145,7 +132,7 @@ export function createMcpAuthMiddleware({
           code: -32002,
           message: 'Genfeed could not verify your connection. Retry shortly.',
         },
-        id: null,
+        id,
         jsonrpc: '2.0',
       });
       return;
@@ -162,16 +149,7 @@ export function createMcpAuthMiddleware({
       const message = authResult.valid
         ? connectorMismatchMessage(req.routeAccessMode)
         : authResult.error || 'Invalid token';
-      const unauthorized = classifyMcpToolFailure({ message, status: 401 });
-      res.status(401).json(
-        unauthorized
-          ? mcpJsonRpcError(null, -32001, unauthorized)
-          : {
-              error: { code: -32001, message },
-              id: null,
-              jsonrpc: '2.0',
-            },
-      );
+      res.status(401).json(authError(id, 401, message));
       return;
     }
 

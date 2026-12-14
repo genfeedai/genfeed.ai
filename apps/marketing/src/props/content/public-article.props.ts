@@ -59,16 +59,14 @@ export interface ArticleResourceProps {
 }
 
 export interface ArticleContentProps {
-  applyHref: string;
-  /** The "Explore this article / Apply this guide" bar; posts leave it out. */
-  hasGuideBar?: boolean;
+  applyHref?: string;
   /** The article's generation blocks, keyed by asset id. */
   generations?: Record<string, ArticleGenerationBlockData>;
   sanitizedHtml: string;
   /** The body's outline, built on the server with the heading anchors. */
   sections?: ArticleSection[];
+  sectionsLabel?: string;
   slug?: string;
-  resource?: ArticleResource | null;
 }
 
 export interface ArticleOutlineProps {
@@ -131,7 +129,7 @@ export interface ArticleAccessView
 }
 
 export interface GatedArticleBodyProps {
-  applyHref: string;
+  applyHref?: string;
   articleId: string;
   /** Generations embedded in the body, keyed by ingredient id. */
   generations?: Record<string, ArticleGenerationBlockData>;

@@ -65,6 +65,7 @@ const CONTEXT_ONLY_COMPLETION_TOOLS = new Set<string>([
   'get_outlier_posts',
   'analyze_performance',
   'get_outreach_sequence_analytics',
+  'get_news',
   'get_trends',
 ]);
 

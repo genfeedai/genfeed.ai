@@ -340,7 +340,7 @@ describe('UNIFIED_MODEL_CATALOG', () => {
     );
   });
 
-  it('seeds Kling 4.0 and Kling 4.0 Flash active, public and priced', () => {
+  it('keeps Kling 4.0 and Flash priced and available outside automatic routing', () => {
     const rows = [
       MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
       MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
@@ -351,6 +351,8 @@ describe('UNIFIED_MODEL_CATALOG', () => {
         category: ModelCategory.VIDEO,
         isActive: true,
         isPublic: true,
+        isHighlighted: false,
+        lifecycle: ModelLifecycle.AVAILABLE,
         pricingType: PricingType.PER_SECOND,
       });
       expect(row?.cost).toBeGreaterThan(0);

@@ -105,6 +105,26 @@ export interface IEmailDeliveryErrorResponse {
   retryable: boolean;
 }
 
+/** Single Expo push message with privacy-safe title, body and opaque routing data (#6313). */
+export interface IPushDeliveryMessage {
+  to: string;
+  title: string;
+  body: string;
+  data?: Record<string, string>;
+  sound?: 'default';
+}
+
+export interface IPushDeliveryRequest {
+  idempotencyKey?: string;
+  messages: IPushDeliveryMessage[];
+}
+
+export interface IPushDeliveryResponse {
+  deliveredCount: number;
+  invalidTokens: string[];
+  ticketIds: string[];
+}
+
 export interface IReviewGatePendingEmailPayload {
   to: string;
   workflowId: string;

@@ -178,6 +178,12 @@ export interface ServerPostAnalytics {
     context: AnalyticsPersistenceContext,
     authorization?: AnalyticsCollectionAuthorization,
   ): Promise<void>;
+  processRedditAnalytics(
+    postId: string,
+    analytics: { score: number; comments: number },
+    context: AnalyticsPersistenceContext,
+    authorization?: AnalyticsCollectionAuthorization,
+  ): Promise<void>;
   processTikTokAnalytics(
     postId: string,
     analytics: unknown,

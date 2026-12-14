@@ -31,6 +31,7 @@ import {
   readAgentLibraryFilters,
   readCharacterFilterMisuse,
 } from '@api/services/agent-orchestrator/tools/agent-library-filters.util';
+import { toListedAsset } from '@api/services/agent-orchestrator/tools/agent-listed-asset.util';
 import {
   type AgentMembersServiceLike,
   resolveOrganizationRole,
@@ -57,7 +58,6 @@ import {
   serializeAgentBrand,
   serializeAgentBrands,
 } from '@genfeedai/serializers';
-import { readIngredientMediaUrlWithFallback } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
 import { HttpException, Inject, Injectable, Optional } from '@nestjs/common';
 
@@ -794,45 +794,6 @@ function clampInteger(
     return fallback;
   }
   return Math.min(Math.max(Math.trunc(value), min), max);
-}
-
-function toListedAsset(asset: IngredientDocument): Record<string, unknown> {
-  const url = readIngredientMediaUrlWithFallback(asset) ?? null;
-  return {
-    category: asset.category,
-    // The media projection recognises an ingredient by its `cdnUrl` key or a
-    // string `url`. On a cloud deployment the computed `cdnUrl` is null, and an
-    // upload has no external link to fall back to, so `url` alone left every
-    // uploaded image unrecognised, unsigned and without a URL.
-    cdnUrl: url,
-    createdAt: asset.createdAt ?? null,
-    description: asset.metadata?.description ?? null,
-    folderId: asset.folderId ?? null,
-    id: String(asset.id),
-    label: asset.metadata?.label ?? null,
-    origin: asset.origin ?? null,
-    prompt: asset.generationPrompt ?? null,
-    status: asset.status,
-    tags: toListedTags(asset.tags),
-    url,
-  };
-}
-
-/** The id and label of each tag an asset carries, so an agent can filter by them. */
-function toListedTags(value: unknown): Array<{ id: string; label: string }> {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  return value.flatMap((tag: unknown) => {
-    if (typeof tag !== 'object' || tag === null) {
-      return [];
-    }
-    const { id, label } = tag as { id?: unknown; label?: unknown };
-    return typeof id === 'string' && typeof label === 'string'
-      ? [{ id, label }]
-      : [];
-  });
 }
 
 function studioHandoffCategory(type: string): IngredientCategory {

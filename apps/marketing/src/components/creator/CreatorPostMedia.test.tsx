@@ -54,6 +54,9 @@ describe('CreatorPostMedia', () => {
     expect(
       screen.getByRole('img', { name: 'Launch day (1)' }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Play video' }),
+    ).toBeInTheDocument();
     expect(container.querySelector('video')).toHaveAttribute(
       'aria-label',
       'Launch day (video 2)',

@@ -205,6 +205,36 @@ describe('CronFalModelWatcherService', () => {
       ]);
     });
 
+    it("links a draft to the provider's own page, not to its registry key", async () => {
+      modelDiscoveryService.createDraftModel.mockImplementation(
+        async (input: { endpoint: string }) => ({
+          id: `draft-${input.endpoint}`,
+          key: `fal/${input.endpoint}`,
+        }),
+      );
+      falPlatformClient.listActiveByCategory.mockImplementation(
+        async (category: string) =>
+          category === 'text-to-image'
+            ? [
+                listed('recraft/v4.1/flash/v2/text-to-image', {
+                  model_url:
+                    'https://fal.ai/models/recraft/v4.1/flash/v2/text-to-image',
+                }),
+              ]
+            : [],
+      );
+
+      const summary = await service.refreshRegistryModels();
+
+      expect(summary.report.newDrafts).toEqual([
+        expect.objectContaining({
+          modelKey: 'fal/recraft/v4.1/flash/v2/text-to-image',
+          sourceUrl:
+            'https://fal.ai/models/recraft/v4.1/flash/v2/text-to-image',
+        }),
+      ]);
+    });
+
     it('leaves out endpoints that are old, deprecated or in a category it cannot run', async () => {
       falPlatformClient.listActiveByCategory.mockResolvedValue([
         listed('fal-ai/old', {

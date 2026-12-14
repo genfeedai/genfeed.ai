@@ -1110,6 +1110,47 @@ describe('CronModelWatcherService', () => {
       ]);
     });
 
+    it.each([
+      ['google', 'gemini-4-carbon', GEMINI_4_CARBON_TIERS],
+      ['qwen', 'qwen3-7-plus', QWEN3_7_PLUS_TIERS],
+    ])(
+      'does not draft a new model Replicate bills per token (%s/%s)',
+      async (owner, name, tiers) => {
+        listModels(listed(owner, name));
+        rows();
+        modelDiscoveryService.fetchReplicateBilling.mockResolvedValueOnce({
+          sourceUrl: `https://replicate.com/${owner}/${name}`,
+          status: 'ok',
+          tiers,
+        });
+
+        const { report } = await service.discoverNewModels();
+
+        expect(modelDiscoveryService.classifyCategory).not.toHaveBeenCalled();
+        expect(modelDiscoveryService.createDraftModel).not.toHaveBeenCalled();
+        expect(
+          replicateContractSyncService.synchronizeModel,
+        ).not.toHaveBeenCalled();
+        expect(report.newDrafts).toEqual([]);
+      },
+    );
+
+    it('keeps syncing a registry row Replicate bills per token', async () => {
+      listModels(listed('qwen', 'qwen3-7-plus'));
+      rows(registryRow('qwen/qwen3-7-plus', { category: ModelCategory.TEXT }));
+      modelDiscoveryService.fetchReplicateBilling.mockResolvedValueOnce({
+        sourceUrl: 'https://replicate.com/qwen/qwen3-7-plus',
+        status: 'ok',
+        tiers: QWEN3_7_PLUS_TIERS,
+      });
+
+      await service.discoverNewModels();
+
+      expect(
+        replicateContractSyncService.synchronizeModel,
+      ).toHaveBeenCalledTimes(1);
+    });
+
     it('does not draft a new model whose price page does not exist yet', async () => {
       listModels(listed('acme', 'no-page'));
       rows();
@@ -1379,7 +1420,6 @@ describe('CronModelWatcherService', () => {
           'image',
           0.3,
         ],
-        ['google', 'gemini-4-carbon', GEMINI_4_CARBON_TIERS, 'text', 0.00001],
         [
           'xai',
           'grok-text-to-speech',
@@ -1418,7 +1458,6 @@ describe('CronModelWatcherService', () => {
       it.each([
         ['minimax', 'video-01', MINIMAX_VIDEO_01_TIERS],
         ['wan-video', 'wan-2.5-t2v', WAN_2_5_T2V_TIERS],
-        ['qwen', 'qwen3-7-plus', QWEN3_7_PLUS_TIERS],
       ])(
         'drafts a model unpriced, with the reason, instead of a guessed price (%#)',
         async (owner, name, tiers) => {

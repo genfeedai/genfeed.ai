@@ -209,6 +209,21 @@ describe('activity alert policy map (#5197)', () => {
         getActivityMessageDescriptor(ActivityKey.AVATAR_TWIN_TRAINING_FAILED),
       ),
     ).toBe('Digital twin training failed');
+    expect(getActivityAlertPolicy(ActivityKey.DRAFTS_READY_FOR_REVIEW)).toEqual(
+      {
+        recipients: [
+          { channels: ['in_app', 'push'], recipient: 'actor' },
+          { channels: ['in_app', 'push'], recipient: 'organization-owner' },
+        ],
+        severity: 'info',
+        topic: 'publishing.drafts_ready',
+      },
+    );
+    expect(
+      formatActivityMessage(
+        getActivityMessageDescriptor(ActivityKey.DRAFTS_READY_FOR_REVIEW),
+      ),
+    ).toBe('Drafts ready for review');
     expect(getActivityLifecycleStatus(ActivityKey.AGENT_RUN_FAILED)).toBe(
       'failed',
     );

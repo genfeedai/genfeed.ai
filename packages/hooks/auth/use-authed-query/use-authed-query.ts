@@ -1,5 +1,6 @@
 'use client';
 
+import { requestOrganizationGate } from '@genfeedai/services/core/interceptor.service';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import {
@@ -105,6 +106,7 @@ export function useAuthedQuery<TService, TData>({
   const getService = useAuthedService(service);
   const isEnabled = enabled && isReady && Boolean(userId);
   const viewerKey = viewerKeyPart(userId, orgId);
+  const scope = requestOrganizationGate.getPhase();
 
   const query = useScopedQuery<TData>({
     ...options,
@@ -118,7 +120,36 @@ export function useAuthedQuery<TService, TData>({
             ? previous
             : undefined
       : undefined,
-    queryFn: async ({ signal }) => queryFn(await getService(), signal),
+    queryFn: async ({ client, queryKey: activeKey, signal }) => {
+      // Another tab can clear the confirmed route while we await a token.
+      // Cancel this exact read before it can pair the old token with new headers.
+      const cancelIfSuperseded = () => {
+        const current = requestOrganizationGate.getPhase();
+        if (signal.aborted || current === scope) return;
+        if (scope.kind === 'unscoped' && current.kind === 'unscoped') return;
+        if (
+          scope.kind !== 'unscoped' &&
+          current.kind === 'confirmed' &&
+          current.organizationId === scope.organizationId
+        )
+          return;
+        void client.cancelQueries({ exact: true, queryKey: activeKey });
+      };
+      const unsubscribe = requestOrganizationGate.subscribe(cancelIfSuperseded);
+      try {
+        cancelIfSuperseded();
+        signal.throwIfAborted();
+        const authedService = await getService();
+        signal.throwIfAborted();
+        const confirmed = requestOrganizationGate.getConfirmedOrganizationId();
+        if (confirmed && orgId && confirmed !== orgId) {
+          throw new Error('Organization context mismatch');
+        }
+        return await queryFn(authedService, signal);
+      } finally {
+        unsubscribe();
+      }
+    },
     queryKey: [...queryKey, viewerKey],
   });
 

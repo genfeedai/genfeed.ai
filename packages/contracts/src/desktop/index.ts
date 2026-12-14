@@ -70,8 +70,10 @@ export const DESKTOP_IPC_CHANNELS = {
   appDetectEditingTools: 'desktop:app:detectEditingTools',
   appDetectLocalTools: 'desktop:app:detectLocalTools',
   appGetDiagnostics: 'desktop:app:getDiagnostics',
+  appGetLoginItemSettings: 'desktop:app:getLoginItemSettings',
   appOpenExternalPath: 'desktop:app:openExternalPath',
   appRevealLogs: 'desktop:app:revealLogs',
+  appSetLoginItemSettings: 'desktop:app:setLoginItemSettings',
   authChanged: 'desktop:auth:changed',
   authCompleteWithCode: 'desktop:auth:completeWithCode',
   authGetSession: 'desktop:auth:getSession',
@@ -91,7 +93,9 @@ export const DESKTOP_IPC_CHANNELS = {
   cloudRunWorkflow: 'desktop:cloud:runWorkflow',
   getPlatform: 'desktop:getPlatform',
   notify: 'desktop:notify',
+  openRoute: 'desktop:navigation:openRoute',
   quickGenerate: 'desktop:quickGenerate',
+  trayUpdateStatus: 'desktop:tray:updateStatus',
   serverGetState: 'desktop:server:getState',
   serverSelect: 'desktop:server:select',
   serverValidate: 'desktop:server:validate',
@@ -153,6 +157,22 @@ export interface IDesktopEnvironment {
 /** Native window state the renderer needs to lay out its own titlebar. */
 export interface IDesktopWindowChromeState {
   isFullScreen: boolean;
+}
+
+export type DesktopTraySyncStatus = 'connected' | 'reconnecting' | 'offline';
+
+export interface IDesktopTrayStatus {
+  approvalsHref?: string | null;
+  pendingApprovalsCount: number;
+  syncStatus: DesktopTraySyncStatus;
+}
+
+export interface IDesktopNotificationOptions {
+  href?: string | null;
+}
+
+export interface IDesktopLoginItemSettings {
+  openAtLogin: boolean;
 }
 
 /** Nonsecret, authoritative selected-server and generation execution context. */
@@ -1056,11 +1076,15 @@ export interface IGenfeedDesktopBridge {
     ) => () => void;
     onToggleSidebar: (callback: () => void) => () => void;
     getWindowChrome: () => Promise<IDesktopWindowChromeState>;
+    getLoginItemSettings?: () => Promise<IDesktopLoginItemSettings>;
     onDidChangeWindowChrome: (
       callback: (state: IDesktopWindowChromeState) => void,
     ) => () => void;
     openExternalPath: (pathname: string) => Promise<void>;
     revealLogs: () => Promise<void>;
+    setLoginItemSettings?: (
+      settings: IDesktopLoginItemSettings,
+    ) => Promise<IDesktopLoginItemSettings>;
   };
   auth: {
     completeWithCode: (code: string) => Promise<void>;
@@ -1102,7 +1126,13 @@ export interface IGenfeedDesktopBridge {
     }) => Promise<IDesktopWorkflowRunResult>;
   };
   notifications: {
-    notify: (title: string, body: string) => Promise<void>;
+    notify: (
+      title: string,
+      body: string,
+      options?: IDesktopNotificationOptions,
+    ) => Promise<void>;
+    onOpenRoute?: (callback: (href: string) => void) => () => void;
+    updateTrayStatus?: (status: IDesktopTrayStatus) => Promise<void>;
   };
   platform: string;
   server: {

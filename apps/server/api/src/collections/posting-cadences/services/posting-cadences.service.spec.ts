@@ -567,6 +567,44 @@ describe('PostingCadencesService', () => {
     );
   });
 
+  it('settles campaign copy on the charge the provider reported, not the token estimate', async () => {
+    slotReservation.findFirst.mockResolvedValue(null);
+    findFirst.mockResolvedValue(cadenceRow());
+    slotReservation.upsert.mockResolvedValue(missingReservation());
+    prisma.brand.findFirst.mockResolvedValue({
+      agentConfig: { voice: { style: 'direct', tone: 'operator-to-operator' } },
+      description: 'Open-source AI OS for content creation',
+      label: 'Genfeed',
+      text: null,
+    });
+    prisma.post.findMany.mockResolvedValue([]);
+    modelsService.findOne.mockResolvedValue({
+      minCost: 1,
+      pricingType: 'per-token',
+      inputCostPerMillionTokens: 10,
+      outputCostPerMillionTokens: 40,
+    });
+    creditsUtilsService.checkOrganizationCreditsAvailable.mockResolvedValue(
+      true,
+    );
+    llmDispatcherService.chatCompletion.mockResolvedValue({
+      choices: [
+        { message: { content: 'Hook: Generate just filled the 10am hole.' } },
+      ],
+      usage: { completion_tokens: 40, cost: 0.003, prompt_tokens: 900 },
+    });
+    postGroupsService.create.mockResolvedValue({
+      id: 'release-3',
+      targets: [{ id: 'post-3' }],
+    });
+
+    await service.generate(ORG_ID, USER_ID, IDENTITY_KEY);
+
+    expect(creditsUtilsService.settleReservation).toHaveBeenCalledWith(
+      expect.objectContaining({ actualAmount: 0.6 }),
+    );
+  });
+
   it('holds back and marks a slot written from the default packs because the brand rules could not be read', async () => {
     slotReservation.findFirst.mockResolvedValue(null);
     findFirst.mockResolvedValue(cadenceRow({ generateLanding: 'scheduled' }));

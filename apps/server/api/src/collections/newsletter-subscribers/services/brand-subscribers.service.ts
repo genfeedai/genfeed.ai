@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { CreatorDirectoryService } from '@api/collections/creator-payments/services/creator-directory.service';
+import { NewsletterDeliveryLinksService } from '@api/collections/newsletter-sends/services/newsletter-delivery-links.service';
 import { NewsletterEmailService } from '@api/collections/newsletter-sends/services/newsletter-email.service';
 import { NewsletterUsageService } from '@api/collections/newsletter-sends/services/newsletter-usage.service';
 import { subscriberEmailHash } from '@api/collections/newsletter-sends/utils/newsletter-token.util';
@@ -86,6 +87,7 @@ export class BrandSubscribersService {
     private readonly usage: NewsletterUsageService,
     private readonly creators: CreatorDirectoryService,
     private readonly logger: LoggerService,
+    private readonly links: NewsletterDeliveryLinksService,
   ) {}
 
   async list(
@@ -756,7 +758,7 @@ export class BrandSubscribersService {
 
     const token = randomBytes(32).toString('base64url');
     const tokenHash = confirmTokenHash(token);
-    const look = await this.emails.getBrandLook(
+    const look = await this.links.getDeliveryLook(
       subscriber.organizationId,
       subscriber.brandId,
     );
@@ -793,6 +795,7 @@ export class BrandSubscribersService {
         subject: `Confirm your subscription to ${name}`,
         text: filled.text,
         to: subscriber.email,
+        unsubscribeUrl: filled.unsubscribeUrl,
       });
     } catch (error) {
       // Restore the previous link only while this failed delivery owns the token.
@@ -813,7 +816,7 @@ export class BrandSubscribersService {
   }
 
   private async sendWelcome(subscriber: BrandSubscriber): Promise<void> {
-    const look = await this.emails.getBrandLook(
+    const look = await this.links.getDeliveryLook(
       subscriber.organizationId,
       subscriber.brandId,
     );

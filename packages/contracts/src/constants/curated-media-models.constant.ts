@@ -520,7 +520,7 @@ export const CURATED_MEDIA_MODELS = [
     description:
       'Kling 4.0 — 3 to 30 second video at 720p or 1080p from text, a first and last frame, middle keyframes, or up to ten reference images.',
     isDefault: false,
-    isHighlighted: true,
+    isHighlighted: false,
     key: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
     label: 'Kling 4.0',
     minCost: 157,

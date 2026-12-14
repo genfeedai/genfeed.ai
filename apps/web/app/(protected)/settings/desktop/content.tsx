@@ -4,6 +4,7 @@ import { getClientSurface } from '@genfeedai/config/deployment';
 import { useTranslations } from 'next-intl';
 import { useSyncExternalStore } from 'react';
 import DesktopEditingToolsSettings from '@/components/desktop/DesktopEditingToolsSettings';
+import DesktopStartupSettings from '@/components/desktop/DesktopStartupSettings';
 import DesktopWorkspaceSettings from '@/components/desktop/DesktopWorkspaceSettings';
 
 const subscribeToClientSurface = () => () => {};
@@ -22,6 +23,7 @@ export default function DesktopContent() {
       <h1 className="sr-only">{translate('title')}</h1>
       {surface === 'desktop' ? (
         <>
+          <DesktopStartupSettings />
           <DesktopWorkspaceSettings />
           <DesktopEditingToolsSettings />
         </>

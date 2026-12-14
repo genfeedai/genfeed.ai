@@ -287,7 +287,8 @@ export class CronFalModelWatcherService {
           category: draft.category,
           modelKey: draft.modelKey,
           providerCostUsd: null,
-          sourceUrl: `https://fal.ai/models/${draft.modelKey}`,
+          // The registry key can carry a fal/ namespace the provider page lacks.
+          sourceUrl: draft.providerUrl,
           unpricedReason: FAL_DRAFT_UNPRICED_REASON,
         });
       if (outcome.deferred > 0)

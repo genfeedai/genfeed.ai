@@ -10,7 +10,10 @@ import type {
 } from '@genfeedai/props/components/platform-preview.props';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { PreviewPresentation } from '@ui/posts/platform-preview/PlatformPreview.context';
-import { resolvePreviewPlatform } from '@ui/posts/platform-preview/PlatformPreview.data';
+import {
+  resolvePreviewPlatform,
+  UNASSIGNED_PREVIEW_PLATFORM,
+} from '@ui/posts/platform-preview/PlatformPreview.data';
 import { Button } from '@ui/primitives/button';
 import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
 import Image from 'next/image';
@@ -447,7 +450,10 @@ export default function MediaGrid({
 
   // A carousel keeps its slides in publishing order, one per view, swipeable,
   // so a five-slide post reads like the feed shows it.
-  if (variant === 'square' && visibleMedia.length > 1) {
+  if (
+    (variant === 'square' || target.platform === UNASSIGNED_PREVIEW_PLATFORM) &&
+    visibleMedia.length > 1
+  ) {
     return (
       <div
         data-testid="preview-media"

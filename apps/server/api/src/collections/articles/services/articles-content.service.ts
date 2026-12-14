@@ -59,6 +59,7 @@ import {
   SystemPromptKey,
 } from '@genfeedai/contracts';
 import {
+  ARTICLE_SECTION_GUIDANCE,
   creatorArticlePath,
   LLM_DEFAULTS,
   normalizeArticleSlug,
@@ -266,7 +267,7 @@ export class ArticlesContentService {
         ? 'Failed to parse X Article generation JSON'
         : 'Failed to parse article generation JSON',
       prompt: this.appendAccountPublishingContextToPrompt(
-        prompt,
+        `${prompt}\n${ARTICLE_SECTION_GUIDANCE} ${isXArticle ? 'Put the plain text titles in sections[].heading.' : 'Use <h2> elements in the HTML body.'}`,
         accountPublishingContext,
       ),
       systemPromptTemplate: isXArticle

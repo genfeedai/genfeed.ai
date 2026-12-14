@@ -57,7 +57,7 @@ async function persistenceDependencies() {
     ),
   };
 }
-async function createHarness(post: unknown) {
+async function createHarness(post: unknown, platform = 'TWITTER') {
   const dependencies = await persistenceDependencies();
   const accountRead = vi.fn().mockResolvedValue({
     id: 'account',
@@ -79,7 +79,7 @@ async function createHarness(post: unknown) {
       postAnalytics: { findFirst, upsert },
       contentLearningAccount: { findFirst: accountRead },
       credential: {
-        findFirst: vi.fn().mockResolvedValue({ platform: 'TWITTER' }),
+        findFirst: vi.fn().mockResolvedValue({ platform }),
       },
     } as unknown as PrismaService,
     logger,
@@ -119,6 +119,36 @@ const metrics = {
 };
 
 describe('PostAnalyticsService.updateTodayAnalytics', () => {
+  it('stores net Reddit score and comments with unavailable exposure metrics', async () => {
+    const context = {
+      organizationId: 'org_1',
+      brandId: 'brand_1',
+      credentialId: 'credential_1',
+    };
+    const { service, upsert } = await createHarness(
+      { ...context, id: 'post_1', userId: 'user_1' },
+      'REDDIT',
+    );
+    await service.processRedditAnalytics(
+      'post_1',
+      { score: -2, comments: 0 },
+      context,
+      analyticsCollectionAuthorizationFixture,
+    );
+    const { create, update } = upsert.mock.calls[0][0];
+    for (const data of [create, update])
+      expect(data).toMatchObject({
+        totalLikes: -2,
+        totalComments: 0,
+        metricAvailability: {
+          views: 'unavailable',
+          shares: 'unavailable',
+          saves: 'unavailable',
+          likes: 'observed',
+          comments: 'observed',
+        },
+      });
+  });
   it('writes scalar foreign keys when the post carries populated relations', async () => {
     // Populated Prisma relations retain their canonical scalar foreign keys.
     const { service, upsert } = await createHarness({

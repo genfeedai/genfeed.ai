@@ -1,7 +1,11 @@
 import { toMcpToolErrorResult } from '@mcp/tools/mcp-tool-error';
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BaseApiClient } from './base-api-client';
-import { WorkspaceClient } from './workspace.client';
+import {
+  JOB_STATUS_TIMEOUT_MESSAGE,
+  WorkspaceClient,
+} from './workspace.client';
 
 describe('approval-waiting job status (#6595)', () => {
   const get = vi.fn();
@@ -77,6 +81,59 @@ describe('approval-waiting job status (#6595)', () => {
       progress: 42,
     });
     expect(get).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a job status read that runs out of time', () => {
+  function clientAnswering(
+    answer: (config: InternalAxiosRequestConfig) => never,
+  ): WorkspaceClient {
+    const base = new BaseApiClient(
+      { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
+      {
+        axiosRef: {
+          create: (config: object) =>
+            axios.create({ ...config, adapter: async (c) => answer(c) }),
+        },
+      } as never,
+      { get: () => undefined } as never,
+    );
+    return new WorkspaceClient(base);
+  }
+
+  it('says the job is still on record and is not to be started again', async () => {
+    const client = clientAnswering((config) => {
+      throw new AxiosError(
+        'timeout of 30000ms exceeded',
+        AxiosError.ECONNABORTED,
+        config,
+      );
+    });
+
+    const failure = await client
+      .getJobStatus('video-1')
+      .catch((error: unknown) => error);
+
+    expect((failure as Error).message).toBe(JOB_STATUS_TIMEOUT_MESSAGE);
+    expect(toMcpToolErrorResult(failure)).toBeNull();
+  });
+
+  it('keeps the API detail when the status read is refused', async () => {
+    const client = clientAnswering((config) => {
+      throw new AxiosError('Bad Gateway', 'ERR_BAD_RESPONSE', config, null, {
+        config,
+        data: { errors: [{ detail: 'Upstream unavailable' }] },
+        headers: {},
+        status: 502,
+        statusText: 'Bad Gateway',
+      });
+    });
+
+    const failure = await client
+      .getJobStatus('video-1')
+      .catch((error: unknown) => error);
+
+    expect((failure as Error).message).toBe('Upstream unavailable');
   });
 });
 

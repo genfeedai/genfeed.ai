@@ -611,10 +611,9 @@ export class EmailPerformanceService {
     if (!Number.isFinite(occurredAt.getTime()))
       throw new BadRequestException('Invalid webhook timestamp');
     // tenant-scope-ignore: verified provider receipts have a global event ID; no raw payload/recipient is retained.
-    await this.prisma.emailProviderEvent.upsert({
-      where: { id: headers.id as string },
-      update: {},
-      create: {
+    await this.prisma.emailProviderEvent.createMany({
+      skipDuplicates: true,
+      data: {
         id: headers.id as string,
         providerMessageId: data.email_id,
         eventType: event.type,

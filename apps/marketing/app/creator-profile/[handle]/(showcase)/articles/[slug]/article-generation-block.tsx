@@ -5,6 +5,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { buildUntrustedAgentPromptHref } from '@genfeedai/utils/url/desktop-loop-url.util';
 import type { ArticleGenerationBlockProps } from '@props/content/public-article.props';
 import { EnvironmentService } from '@services/core/environment.service';
+import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Button } from '@ui/primitives/button';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
@@ -124,17 +125,16 @@ export default function ArticleGenerationBlock({
         ) : null}
       </div>
       {generation.kind === 'video' ? (
-        <video
-          className="w-full"
-          controls
-          height={generation.height}
-          playsInline
-          preload="metadata"
+        <VideoPlayer
           src={generation.url}
-          width={generation.width}
-        >
-          <track kind="captions" />
-        </video>
+          mediaProps={{
+            width: generation.width,
+            height: generation.height,
+            preload: 'metadata',
+          }}
+          className="h-auto"
+          mediaClassName="h-auto"
+        />
       ) : (
         // biome-ignore lint/performance/noImgElement: generated media is served from signed URLs that next/image cannot optimize.
         <img

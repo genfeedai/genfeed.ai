@@ -139,3 +139,23 @@ describe('assertArticleIsReaderCopy and retired article links', () => {
     ).not.toThrow();
   });
 });
+
+describe('long article navigation', () => {
+  const prose = `<p>${'word '.repeat(401)}</p>`;
+  it('leaves short posts alone and requires distinct section labels for long prose', () => {
+    expect(() => assertArticleIsReaderCopy('word '.repeat(400))).not.toThrow();
+    for (const prefix of [
+      '',
+      '<h2> </h2><h2>Costs</h2>',
+      '<h2>Costs</h2><h2><b>costs</b></h2>',
+      '<h3>One</h3><h3>Two</h3>',
+    ]) {
+      expect(() => assertArticleIsReaderCopy(prefix + prose)).toThrow(/H2/);
+    }
+    expect(() =>
+      assertArticleIsReaderCopy(
+        `<h2 id="costs">Costs</h2><h2>Demand</h2>${prose}`,
+      ),
+    ).not.toThrow();
+  });
+});
