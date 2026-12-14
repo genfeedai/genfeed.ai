@@ -22,6 +22,7 @@ const ACTIVITY_LIMIT = 20;
 
 interface SendAggregateRow {
   sendId: string;
+  paidConversions: bigint;
   sent: bigint;
   delivered: bigint;
   uniqueOpens: bigint;
@@ -130,13 +131,19 @@ export class NewsletterAnalyticsService {
 
     const reports: INewsletterSendReport[] = sends.map((send) => {
       const row = aggregates.get(send.id);
+      const delivered = toNumber(row?.delivered);
+      const uniqueOpens = toNumber(row?.uniqueOpens);
+      const uniqueClicks = toNumber(row?.uniqueClicks);
       return {
         bounced: toNumber(row?.bounced),
         completedAt: send.completedAt?.toISOString() ?? null,
         complained: toNumber(row?.complained),
-        delivered: toNumber(row?.delivered),
+        clickRate: ratio(uniqueClicks, delivered),
+        delivered,
+        openRate: ratio(uniqueOpens, delivered),
         id: send.id,
         newsletterId: send.newsletterId,
+        paidConversions: toNumber(row?.paidConversions),
         recipientCount: send.recipientCount,
         scheduledFor: send.scheduledFor.toISOString(),
         sent: toNumber(row?.sent),
@@ -145,8 +152,8 @@ export class NewsletterAnalyticsService {
         subject: send.subject,
         totalClicks: toNumber(row?.totalClicks),
         totalOpens: toNumber(row?.totalOpens),
-        uniqueClicks: toNumber(row?.uniqueClicks),
-        uniqueOpens: toNumber(row?.uniqueOpens),
+        uniqueClicks,
+        uniqueOpens,
         unsubscribed: toNumber(row?.unsubscribed),
       };
     });
@@ -211,7 +218,27 @@ export class NewsletterAnalyticsService {
     sendIds: string[],
   ): Promise<Map<string, SendAggregateRow>> {
     if (sendIds.length === 0) return new Map();
+    // Credit the last first-party click before subscription, even if a newer
+    // issue outside the report cohort wins. Count each paid reader once per send.
+    // Scoped send ids and organization, matching brand on every acquisition, seven-day click window.
     const rows = await this.prisma.$queryRaw<SendAggregateRow[]>`
+      WITH last_click AS (
+        SELECT DISTINCT ON (cs."payerUserId", cs."brandId", cs."createdAt") c."recipientId"
+        FROM creator_subscriptions cs
+        JOIN brand_subscribers b ON b."organizationId" = cs."organizationId" AND b."brandId" = cs."brandId"
+          AND b."userId" = cs."payerUserId" AND NOT b."isDeleted"
+        JOIN newsletter_send_recipients copy ON copy."subscriberId" = b.id
+          AND copy."organizationId" = b."organizationId" AND NOT copy."isDeleted"
+        JOIN newsletter_link_clicks c ON c."recipientId" = copy.id AND c."sendId" = copy."sendId"
+          AND c."organizationId" = b."organizationId" AND NOT c."isDeleted"
+        JOIN newsletter_sends s ON s.id = c."sendId" AND s."brandId" = b."brandId"
+          AND s."organizationId" = b."organizationId" AND NOT s."isDeleted"
+        WHERE cs."organizationId" = ${orgId} AND NOT cs."isDeleted"
+          AND cs."brandId" IN (SELECT "brandId" FROM newsletter_sends WHERE "organizationId" = ${orgId}
+            AND id IN (${Prisma.join(sendIds)}) AND NOT "isDeleted")
+          AND c."occurredAt" BETWEEN cs."createdAt" - INTERVAL '7 days' AND cs."createdAt"
+        ORDER BY cs."payerUserId", cs."brandId", cs."createdAt", c."occurredAt" DESC, c.id DESC
+      )
       SELECT
         r."sendId",
         COUNT(*) FILTER (WHERE r."status" = 'sent') AS "sent",
@@ -219,11 +246,13 @@ export class NewsletterAnalyticsService {
         COUNT(r."openedAt") AS "uniqueOpens",
         SUM(r."openCount") AS "totalOpens",
         COUNT(r."clickedAt") AS "uniqueClicks",
-        SUM(r."clickCount") AS "totalClicks",
+        SUM(GREATEST(r."clickCount", (r."clickedAt" IS NOT NULL)::int)) AS "totalClicks",
+        COUNT(conversions."recipientId") AS "paidConversions",
         COUNT(r."bouncedAt") AS "bounced",
         COUNT(r."complainedAt") AS "complained",
         COUNT(r."unsubscribedAt") AS "unsubscribed"
       FROM "newsletter_send_recipients" AS r
+      LEFT JOIN (SELECT DISTINCT "recipientId" FROM last_click) conversions ON conversions."recipientId" = r.id
       WHERE r."organizationId" = ${orgId}
         AND r."isDeleted" = false
         AND r."sendId" IN (${Prisma.join(sendIds)})

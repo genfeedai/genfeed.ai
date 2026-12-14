@@ -18,7 +18,10 @@ import { NewsletterRecipientAccessService } from '@api/collections/newsletter-se
 import { NewsletterSendsService } from '@api/collections/newsletter-sends/services/newsletter-sends.service';
 import type { NewsletterSettingsService } from '@api/collections/newsletter-sends/services/newsletter-settings.service';
 import type { NewsletterUsageService } from '@api/collections/newsletter-sends/services/newsletter-usage.service';
-import { subscriberEmailHash } from '@api/collections/newsletter-sends/utils/newsletter-token.util';
+import {
+  createNewsletterToken,
+  subscriberEmailHash,
+} from '@api/collections/newsletter-sends/utils/newsletter-token.util';
 import { BrandSubscribersService } from '@api/collections/newsletter-subscribers/services/brand-subscribers.service';
 import type { NewslettersService } from '@api/collections/newsletters/services/newsletters.service';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
@@ -129,6 +132,9 @@ describe.skipIf(!connectionString)(
       } finally {
         client.release();
       }
+      await pool.query(
+        `CREATE TABLE IF NOT EXISTS "${schema}".creator_subscriptions ("payerUserId" text, "organizationId" text, "brandId" text, "createdAt" timestamp, "isDeleted" boolean)`,
+      );
       url.searchParams.set('options', `-c search_path=${schema}`);
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
@@ -343,6 +349,106 @@ describe.skipIf(!connectionString)(
       );
       return sendId;
     }
+
+    it('rechecks suppression after a pause and never processes canceled sends', async () => {
+      const brandId = await seedBrand();
+      const email = 'held@example.com';
+      await seedSubscriber(brandId, email, 'active');
+      const paused = await seedSend(brandId);
+      const canceled = await seedSend(brandId);
+      await sends.control(user, paused, 'pause');
+      await sends.control(user, canceled, 'cancel');
+      await sends.processSend(paused);
+      await sends.processSend(canceled);
+      expect(outbox).toEqual([]);
+
+      await prisma.emailSuppression.create({
+        data: {
+          recipientHash: subscriberEmailHash(email),
+          reason: 'email.bounced',
+        },
+      });
+      await sends.control(user, paused, 'resume');
+      await sends.processSend(paused);
+      expect(outbox).toEqual([]);
+      expect(
+        await prisma.newsletterSend.findUnique({ where: { id: paused } }),
+      ).toMatchObject({
+        skippedCount: 1,
+        sentCount: 0,
+        status: 'completed',
+      });
+    });
+
+    it('honors old opt-out links without assigning a recent issue or overriding suppression', async () => {
+      const brandId = await seedBrand();
+      const email = 'legacy@example.com';
+      const reader = await seedSubscriber(brandId, email, 'active');
+      const bounced = await seedSubscriber(
+        brandId,
+        'suppressed@example.com',
+        'bounced',
+      );
+      const sendId = await seedSend(brandId);
+      await sends.processSend(sendId);
+      const token = (id: string) =>
+        createNewsletterToken('k'.repeat(32), 'unsubscribe', id);
+      expect(await publicNewsletter.unsubscribe(token(reader))).toBe(
+        'Field Notes',
+      );
+      expect(await publicNewsletter.unsubscribe(token(bounced))).toBe(
+        'Field Notes',
+      );
+      expect(await statusesOf(brandId)).toEqual({
+        [email]: 'unsubscribed',
+        'suppressed@example.com': 'bounced',
+      });
+      const copy = await prisma.newsletterSendRecipient.findFirstOrThrow({
+        where: { sendId },
+      });
+      expect(copy.unsubscribedAt).toBeNull();
+    });
+
+    it('attributes the footer to the issue and a later opt-out to the clicked send', async () => {
+      const brandId = await seedBrand();
+      const email = 'older@example.com';
+      await seedSubscriber(brandId, email, 'active');
+      const issueId = randomUUID();
+      await pool.query(
+        `INSERT INTO "${schema}"."newsletters" ("id","organizationId","brandId","label","content","status") VALUES ($1,$2,$3,'First','Hello','published')`,
+        [issueId, organizationId, brandId],
+      );
+      const first = await sends.create(user, issueId, {
+        scheduledFor: '2099-01-01T00:00:00Z',
+      });
+      await sends.processSend(first.id);
+      expect(outbox).toEqual([]);
+      await prisma.newsletterSend.update({
+        where: { id: first.id },
+        data: { scheduledFor: new Date(0) },
+      });
+      await sends.processSend(first.id);
+      const second = await seedSend(brandId);
+      await sends.processSend(second);
+      expect(outbox).toHaveLength(2);
+      const token =
+        /unsubscribe\/([^>]+)/.exec(
+          outbox[0]?.headers?.['List-Unsubscribe'] ?? '',
+        )?.[1] ?? '';
+      expect(await publicNewsletter.unsubscribe(token)).toBe('Field Notes');
+      expect(await publicNewsletter.unsubscribe(token)).toBe('Field Notes');
+      expect(await statusesOf(brandId)).toEqual({ [email]: 'unsubscribed' });
+      const rows = await prisma.newsletterSendRecipient.findMany({
+        where: {
+          sendId: { in: [first.id, second] },
+          unsubscribedAt: { not: null },
+        },
+        select: { sendId: true },
+      });
+      expect(rows).toEqual([{ sendId: first.id }]);
+      expect(outbox[0]?.html).toContain(`utm_content=${issueId}`);
+      expect(outbox[0]?.html).not.toContain(email);
+    });
 
     it('imports only new, valid, unsuppressed addresses', async () => {
       const brandId = await seedBrand();

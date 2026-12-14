@@ -107,6 +107,10 @@ export class NewsletterSendsService {
     }
 
     const accessLevel = this.readAccessLevel(issue.accessLevel);
+    look.footer.attributionUrl = this.emails.attributionUrl(
+      look.slug,
+      issue.id,
+    );
     const full = this.emails.renderIssue(look, issue);
     const preview =
       accessLevel === 'public'
@@ -503,7 +507,10 @@ export class NewsletterSendsService {
       });
       return;
     }
-    const unsubscribeUrl = this.emails.unsubscribeUrl(subscriber.id);
+    const unsubscribeUrl = this.emails.unsubscribeUrl(
+      recipient.id,
+      'issue-unsubscribe',
+    );
     const filled = personalizeNewsletterEmail(
       { html, text },
       {
