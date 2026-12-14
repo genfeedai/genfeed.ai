@@ -1,6 +1,7 @@
 import { PRICING_ATTENTION_SELECT } from '@api/collections/models/services/public-model-catalog.types';
 import { projectModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import { loadCurrentPricingContracts } from '@api/collections/models/utils/model-pricing-contracts.util';
+import { findPendingOpenRouterTokenRate } from '@api/collections/models/utils/openrouter-token-rate.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelLifecycle } from '@genfeedai/contracts';
 import type {
@@ -87,7 +88,11 @@ export function classifyModelRowPricingAttention(
     isFree: model.isFree,
     margin,
     now,
-    profile,
+    // A pending OpenRouter list price is no billing contract, so the profile
+    // (built from reviewed contracts) does not know about it.
+    profile: findPendingOpenRouterTokenRate(model, contracts)
+      ? { ...profile, hasPendingRate: true }
+      : profile,
     provider: model.provider,
     providerPricingSyncedAt: model.providerPricingSyncedAt,
     providerSyncFailureCode: model.providerSyncFailureCode,

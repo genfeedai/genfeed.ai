@@ -4,6 +4,7 @@ import { CreatorPaymentsModule } from '@api/collections/creator-payments/creator
 import { NewsletterSendsController } from '@api/collections/newsletter-sends/controllers/newsletter-sends.controller';
 import { NewsletterSettingsController } from '@api/collections/newsletter-sends/controllers/newsletter-settings.controller';
 import { PublicNewsletterController } from '@api/collections/newsletter-sends/controllers/public-newsletter.controller';
+import { NewsletterDeliveryLinksService } from '@api/collections/newsletter-sends/services/newsletter-delivery-links.service';
 import { NewsletterEmailService } from '@api/collections/newsletter-sends/services/newsletter-email.service';
 import { NewsletterProviderEventsService } from '@api/collections/newsletter-sends/services/newsletter-provider-events.service';
 import { NewsletterPublicService } from '@api/collections/newsletter-sends/services/newsletter-public.service';
@@ -30,6 +31,7 @@ import { Module } from '@nestjs/common';
   ],
   exports: [
     NewsletterEmailService,
+    NewsletterDeliveryLinksService,
     NewsletterSendsService,
     NewsletterSettingsService,
     NewsletterUsageService,
@@ -46,6 +48,7 @@ import { Module } from '@nestjs/common';
   ],
   providers: [
     NewsletterEmailService,
+    NewsletterDeliveryLinksService,
     NewsletterProviderEventsService,
     NewsletterPublicService,
     NewsletterRecipientAccessService,

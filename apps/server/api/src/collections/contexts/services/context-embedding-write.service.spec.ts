@@ -45,12 +45,29 @@ function fixture() {
       create: vi
         .fn()
         .mockImplementation(async ({ data }) => ({ ...data, id: 'entry' })),
+      // Reversed on purpose: RETURNING order is not part of the contract.
+      createManyAndReturn: vi.fn().mockImplementation(async ({ data }) =>
+        data
+          .map((row: { knowledgeChunkIndex: number }) => ({
+            id: `entry-${row.knowledgeChunkIndex}`,
+            knowledgeChunkIndex: row.knowledgeChunkIndex,
+          }))
+          .reverse(),
+      ),
     },
     contextEmbeddingJob: {
       findFirst: vi.fn().mockResolvedValue(null),
       create: vi
         .fn()
         .mockImplementation(async ({ data }) => ({ ...data, id: 'intent' })),
+      createManyAndReturn: vi.fn().mockImplementation(async ({ data }) =>
+        data
+          .map((row: { contextEntryId: string }) => ({
+            ...row,
+            id: `job-for-${row.contextEntryId}`,
+          }))
+          .reverse(),
+      ),
     },
     $queryRaw: vi
       .fn()
@@ -185,6 +202,81 @@ describe('transactional context embedding admission', () => {
       ),
     ).rejects.toThrow('Context access denied');
     expect(f.queue.enqueue).not.toHaveBeenCalled();
+  });
+});
+
+describe('bulk Knowledge chunk admission', () => {
+  const admission = (f: ReturnType<typeof fixture>, contents: string[]) => ({
+    actor: f.actor,
+    chunks: contents.map((content) => ({ content, metadata: { content } })),
+    contextBaseId: 'base',
+    generation: 3,
+    manifestId: 'manifest',
+    modelIdentifier: 'existing-model',
+    organizationId: 'org',
+    sourceId: 'source',
+    versionId: 'version',
+  });
+
+  it('binds every job to its own chunk and returns them in chunk order', async () => {
+    const f = fixture();
+    const contents = Array.from(
+      { length: 200 },
+      (_, index) => `chunk ${index}`,
+    );
+    const jobs = await f.service.writeKnowledgeChunksInTransaction(
+      f.tx as unknown as Prisma.TransactionClient,
+      admission(f, contents),
+    );
+    expect(
+      jobs.map(({ contextEntryId, contentHash, generation }) => ({
+        contextEntryId,
+        contentHash,
+        generation,
+      })),
+    ).toEqual(
+      contents.map((content, index) => ({
+        contextEntryId: `entry-${index}`,
+        contentHash: f.service.contentHash(content),
+        generation: 3,
+      })),
+    );
+    expect(
+      f.tx.contextEntry.createManyAndReturn.mock.calls[0][0].data[7],
+    ).toMatchObject({
+      organizationId: 'org',
+      knowledgeSourceId: 'source',
+      knowledgeSourceVersionId: 'version',
+      knowledgeEmbeddingManifestId: 'manifest',
+      knowledgeChunkIndex: 7,
+      embeddingGeneration: 3,
+      embeddingStoredGeneration: 0,
+      data: { content: 'chunk 7', metadata: { content: 'chunk 7' } },
+    });
+    // Authority, inserts and the counter do not scale with the chunk count.
+    expect(f.tx.user.findFirst).toHaveBeenCalledOnce();
+    expect(f.tx.contextBase.findFirst).toHaveBeenCalledOnce();
+    expect(f.tx.contextEntry.createManyAndReturn).toHaveBeenCalledOnce();
+    expect(f.tx.contextEmbeddingJob.createManyAndReturn).toHaveBeenCalledOnce();
+    expect(f.tx.$executeRaw).toHaveBeenCalledOnce();
+    expect(f.tx.$executeRaw.mock.calls[0][0].values).toContain(200);
+  });
+  it('writes nothing when the actor has lost authority or a chunk is blank', async () => {
+    const f = fixture();
+    const tx = f.tx as unknown as Prisma.TransactionClient;
+    await expect(
+      f.service.writeKnowledgeChunksInTransaction(
+        tx,
+        admission(f, ['kept', ' ']),
+      ),
+    ).rejects.toThrow('content and provenance');
+    f.tx.user.findFirst.mockResolvedValue(null);
+    await expect(
+      f.service.writeKnowledgeChunksInTransaction(tx, admission(f, ['kept'])),
+    ).rejects.toThrow('Context access denied');
+    expect(f.tx.contextEntry.createManyAndReturn).not.toHaveBeenCalled();
+    expect(f.tx.contextEmbeddingJob.createManyAndReturn).not.toHaveBeenCalled();
+    expect(f.tx.$executeRaw).not.toHaveBeenCalled();
   });
 });
 

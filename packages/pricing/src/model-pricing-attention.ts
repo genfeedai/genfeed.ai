@@ -243,7 +243,9 @@ export function classifyModelPricingAttention(
       code: 'provider_delisted',
       level: 'orange',
       reason:
-        'No public price: the provider took the price page down but still serves the model',
+        input.provider === 'openrouter'
+          ? 'OpenRouter no longer lists this model; the approved rate keeps charging until an operator retires it'
+          : 'No public price: the provider took the price page down but still serves the model',
     });
 
   if (profile.hasPendingRate)

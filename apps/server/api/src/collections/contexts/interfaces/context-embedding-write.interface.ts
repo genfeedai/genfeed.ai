@@ -45,6 +45,18 @@ export interface KnowledgeEmbeddingChunk {
   metadata: Record<string, unknown>;
 }
 
+export interface KnowledgeChunkAdmissionInput {
+  actor: WorkflowInitiatingActor;
+  chunks: KnowledgeEmbeddingChunk[];
+  contextBaseId: string;
+  generation: number;
+  manifestId: string;
+  modelIdentifier: string;
+  organizationId: string;
+  sourceId: string;
+  versionId: string;
+}
+
 export interface KnowledgeEmbeddingStageInput {
   organizationId: string;
   sourceId: string;

@@ -16,11 +16,22 @@ export class ContextEmbeddingQueueService {
   ) {}
 
   async enqueue(data: ContextEmbeddingJobData): Promise<void> {
-    await this.queue.add('embed', data, {
+    await this.queue.add('embed', data, this.options(data));
+  }
+
+  /** One transport round trip for a committed batch, in the given order. */
+  async enqueueMany(jobs: ContextEmbeddingJobData[]): Promise<void> {
+    await this.queue.addBulk(
+      jobs.map((data) => ({ name: 'embed', data, opts: this.options(data) })),
+    );
+  }
+
+  private options(data: ContextEmbeddingJobData) {
+    return {
       attempts: 1,
       jobId: `context-embedding-${data.jobId}-${data.generation}`,
       removeOnComplete: true,
       removeOnFail: true,
-    });
+    };
   }
 }

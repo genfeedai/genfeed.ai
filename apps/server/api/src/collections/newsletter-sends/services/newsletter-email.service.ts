@@ -1,3 +1,4 @@
+import { ASSET_ORIGIN_GENERATION_PENDING } from '@api/collections/assets/constants/asset-origin.constant';
 import type {
   NewsletterEmailBrand,
   NewsletterEmailContent,
@@ -33,10 +34,12 @@ const TRAILING_SLASHES_PATTERN = /\/+$/;
 /** Brand row columns the email layout reads. */
 const BRAND_LOOK_SELECT = {
   backgroundColor: true,
+  fontFamily: true,
   id: true,
   label: true,
   organizationId: true,
   primaryColor: true,
+  secondaryColor: true,
   slug: true,
 } as const;
 
@@ -99,6 +102,10 @@ export class NewsletterEmailService {
         orderBy: { updatedAt: 'desc' },
         select: { category: true },
         where: {
+          OR: [
+            { origin: null },
+            { origin: { not: ASSET_ORIGIN_GENERATION_PENDING } },
+          ],
           category: { in: ['LOGO', 'BANNER'] },
           isDeleted: false,
           parentBrandId: brandId,
@@ -114,11 +121,13 @@ export class NewsletterEmailService {
         bannerUrl: categories.has('BANNER')
           ? this.brandAssetUrl(brandId, 'banner')
           : null,
+        fontFamily: brand.fontFamily,
         label: brand.label,
         logoUrl: categories.has('LOGO')
           ? this.brandAssetUrl(brandId, 'logo')
           : null,
         primaryColor: brand.primaryColor,
+        secondaryColor: brand.secondaryColor,
       },
       brandId,
       footer: {

@@ -132,6 +132,17 @@ export function assessRateChangeUrgency(
   };
 }
 
+export function rateReviewData(version: string, now: Date) {
+  return {
+    pendingProviderContractVersion: version,
+    providerPricingSyncedAt: now,
+    providerSchemaSyncedAt: now,
+    providerSyncFailedAt: null,
+    providerSyncFailureCode: null,
+    providerSyncStatus: 'review_required',
+  };
+}
+
 /** Keep approved rates live while an observed rate change awaits review. */
 export async function markRateReview(
   prisma: PrismaService,
@@ -141,14 +152,7 @@ export async function markRateReview(
 ): Promise<void> {
   // tenant-scope-ignore: provider model rows are platform catalog data matched by the id just read in this sync, not tenant data
   await prisma.model.update({
-    data: {
-      pendingProviderContractVersion: version,
-      providerPricingSyncedAt: now,
-      providerSchemaSyncedAt: now,
-      providerSyncFailedAt: null,
-      providerSyncFailureCode: null,
-      providerSyncStatus: 'review_required',
-    },
+    data: rateReviewData(version, now),
     where: { id: modelId },
   });
 }

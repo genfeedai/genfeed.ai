@@ -216,7 +216,10 @@ describePostgres('Knowledge collection with PostgreSQL', () => {
           ),
       } as never,
     );
-    const queue = { enqueue: vi.fn().mockResolvedValue(undefined) };
+    const queue = {
+      enqueue: vi.fn().mockResolvedValue(undefined),
+      enqueueMany: vi.fn().mockResolvedValue(undefined),
+    };
     const writer = new ContextEmbeddingWriteService(
       db,
       policy,

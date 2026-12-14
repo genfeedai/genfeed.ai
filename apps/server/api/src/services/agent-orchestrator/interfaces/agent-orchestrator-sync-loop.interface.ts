@@ -25,6 +25,8 @@ export interface SyncChatLoopParams {
 
 export interface SyncLoopState {
   actualModels: Set<string>;
+  /** Thread title the model wrote in any round of this turn. */
+  generatedTitle: string | null;
   hasPreviousRoundUsedTools: boolean;
   latestAutoRouting: AgentAutoRoutingResolution | undefined;
   latestProviderUsage: OpenRouterChatCompletionResponse['usage'];
