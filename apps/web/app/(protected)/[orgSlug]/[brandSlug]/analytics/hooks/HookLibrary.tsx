@@ -2,10 +2,6 @@
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { ButtonSize, ButtonVariant, ModalEnum } from '@genfeedai/contracts';
-import type {
-  IViralHookEffectiveness,
-  IViralHookVideo,
-} from '@genfeedai/contracts/interfaces';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Badge } from '@ui/primitives/badge';
@@ -15,6 +11,7 @@ import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { LazyModalPost } from '@/components/lazy/modal/LazyModal';
+import type { HookLibraryProps } from '@/features/analytics/props/hook-analysis-section.props';
 
 const PATTERNS = [
   [
@@ -39,12 +36,7 @@ function leverFor(text: string): Lever {
   return PATTERNS.find(([, pattern]) => pattern.test(text))?.[0] ?? 'other';
 }
 
-interface LibraryProps {
-  hooks: IViralHookEffectiveness[];
-  videos: IViralHookVideo[];
-}
-
-export default function HookLibrary({ hooks, videos }: LibraryProps) {
+export default function HookLibrary({ hooks, videos }: HookLibraryProps) {
   const t = useTranslations('pages.analytics.hookLibrary');
   const { credentials } = useBrand();
   const [selected, setSelected] = useState<Lever | 'all'>('all');
