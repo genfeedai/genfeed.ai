@@ -81,7 +81,7 @@ export default function GatedArticleBody({
   return (
     <>
       <ArticleContent
-        applyHref={applyHref}
+        applyHref={full ? applyHref : undefined}
         generations={generations}
         sanitizedHtml={(full ?? preview).html}
         sections={(full ?? preview).sections}

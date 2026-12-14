@@ -65,6 +65,7 @@ export interface ArticleContentProps {
   sanitizedHtml: string;
   /** The body's outline, built on the server with the heading anchors. */
   sections?: ArticleSection[];
+  sectionsLabel?: string;
   slug?: string;
 }
 

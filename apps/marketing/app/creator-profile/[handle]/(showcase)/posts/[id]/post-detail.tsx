@@ -242,7 +242,7 @@ export default function PostDetail({
             <ArticleContent
               sanitizedHtml={html}
               sections={sections}
-              slug={post.id}
+              sectionsLabel="Post sections"
             />
           </div>
         ) : null}

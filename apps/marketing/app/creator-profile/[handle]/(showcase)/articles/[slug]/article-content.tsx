@@ -117,6 +117,7 @@ export default function ArticleContent({
   generations = {},
   sanitizedHtml,
   sections = [],
+  sectionsLabel = 'Article sections',
   slug,
 }: ArticleContentProps): React.ReactElement {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -194,7 +195,7 @@ export default function ArticleContent({
             On this page
           </summary>
           <nav
-            aria-label="Article sections"
+            aria-label={sectionsLabel}
             className="mt-3 flex flex-col gap-2 text-sm"
           >
             {sections.map(({ id, label, level }) => (
