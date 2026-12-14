@@ -1,6 +1,5 @@
 const TITLE_OPEN_TAG = '<thread_title>';
 const TITLE_CLOSE_TAG = '</thread_title>';
-const TITLE_TAGS = [TITLE_OPEN_TAG, TITLE_CLOSE_TAG];
 // A title is a few words. Past this the tag was never closed, and what follows
 // it is reply text that must reach the reader.
 const MAX_TITLE_LENGTH = 120;
@@ -20,23 +19,31 @@ export interface ThreadTitleFilter {
   readTitle: () => string | null;
 }
 
-/** Length of the longest tail of `text` that could still grow into a tag. */
-function countPartialTagTail(text: string): number {
-  const tagStart = text.lastIndexOf('<');
-  if (tagStart === -1) return 0;
-  const tail = text.slice(tagStart);
-  return TITLE_TAGS.some((tag) => tag.startsWith(tail)) ? tail.length : 0;
+/** Length of the longest tail of `text` that could still grow into `tag`. */
+function countPartialTagTail(text: string, tag: string): number {
+  for (
+    let length = Math.min(tag.length - 1, text.length);
+    length > 0;
+    length--
+  ) {
+    if (tag.startsWith(text.slice(-length))) return length;
+  }
+  return 0;
 }
 
 /**
- * Takes the title tag out of a reply that arrives in arbitrary pieces. Only
- * text that could be part of a tag is held back; everything else passes
- * straight through.
+ * Takes the title tag off the front of a reply that arrives in arbitrary
+ * pieces. Only a tag that opens the reply is a title; one further down is the
+ * reply's own text and passes through untouched. Only text that could still be
+ * the opening tag is held back.
  */
 export function createThreadTitleFilter(): ThreadTitleFilter {
   let buffer = '';
   let hasVisibleText = false;
-  let isInsideTitle = false;
+  let phase: 'body' | 'header' | 'title' = 'header';
+  // A title that ran past its length was reply text; its stray closing tag
+  // must not reach the reader either.
+  let isDroppingCloseTag = false;
   let title: string | null = null;
 
   const release = (text: string): string => {
@@ -46,58 +53,67 @@ export function createThreadTitleFilter(): ThreadTitleFilter {
     return visible;
   };
 
-  const captureTitle = (text: string): void => {
-    title ??= text.trim() || null;
-    isInsideTitle = false;
-  };
-
-  /** Consumes one step of the buffer; null means it needs more text. */
-  const step = (): string | null => {
-    if (isInsideTitle) {
+  /** Advances through the header and title; false means it needs more text. */
+  const step = (): boolean => {
+    if (phase === 'header') {
+      const lead = buffer.trimStart();
+      if (lead.startsWith(TITLE_OPEN_TAG)) {
+        buffer = lead.slice(TITLE_OPEN_TAG.length);
+        phase = 'title';
+        return true;
+      }
+      if (TITLE_OPEN_TAG.startsWith(lead)) return false;
+      phase = 'body';
+      return true;
+    }
+    if (phase === 'title') {
       const end = TITLE_END_PATTERN.exec(buffer);
       if (end && end.index <= MAX_TITLE_LENGTH) {
-        captureTitle(buffer.slice(0, end.index));
+        title = buffer.slice(0, end.index).trim() || null;
         buffer = buffer.slice(end.index + end[0].length);
-        return '';
+        phase = 'body';
+        return true;
       }
       if (buffer.length > MAX_TITLE_LENGTH + TITLE_CLOSE_TAG.length) {
-        isInsideTitle = false;
-        return '';
+        isDroppingCloseTag = true;
+        phase = 'body';
+        return true;
       }
-      return null;
+      return false;
     }
+    return false;
+  };
 
-    const next = TITLE_TAGS.map((tag) => ({ index: buffer.indexOf(tag), tag }))
-      .filter(({ index }) => index !== -1)
-      .sort((left, right) => left.index - right.index)[0];
-    if (!next) return null;
-
-    const before = buffer.slice(0, next.index);
-    buffer = buffer.slice(next.index + next.tag.length);
-    isInsideTitle = next.tag === TITLE_OPEN_TAG;
-    return release(before);
+  const releaseBody = (): string => {
+    if (isDroppingCloseTag) {
+      const at = buffer.indexOf(TITLE_CLOSE_TAG);
+      if (at !== -1) {
+        buffer =
+          buffer.slice(0, at) + buffer.slice(at + TITLE_CLOSE_TAG.length);
+        isDroppingCloseTag = false;
+      }
+    }
+    const held = isDroppingCloseTag
+      ? countPartialTagTail(buffer, TITLE_CLOSE_TAG)
+      : 0;
+    const text = buffer.slice(0, buffer.length - held);
+    buffer = buffer.slice(text.length);
+    return release(text);
   };
 
   return {
     flush: () => {
+      // An unclosed title at the end was the reply itself, not a name for it.
+      isDroppingCloseTag = false;
       const rest = buffer;
       buffer = '';
-      if (isInsideTitle) {
-        captureTitle(rest);
-        return '';
-      }
       return release(rest);
     },
     push: (delta) => {
       buffer += delta;
-      let visible = '';
-      for (let text = step(); text !== null; text = step()) visible += text;
-      if (isInsideTitle) return visible;
-
-      const releasable = buffer.length - countPartialTagTail(buffer);
-      visible += release(buffer.slice(0, releasable));
-      buffer = buffer.slice(releasable);
-      return visible;
+      let isMoving = step();
+      while (isMoving) isMoving = step();
+      return phase === 'body' ? releaseBody() : '';
     },
     readTitle: () => title,
   };
