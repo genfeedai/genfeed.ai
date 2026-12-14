@@ -290,6 +290,34 @@ describe('PostFollowUpsService', () => {
   });
 
   describe('approve', () => {
+    it('requires access to both brands and leaves an approved delay pending publication', async () => {
+      const stored = row({ destinationBrandId: 'brand-2', delayMinutes: 5 });
+      const { prisma, service } = setup({
+        row: stored,
+        source: source({
+          externalId: null,
+          publishedAt: null,
+          targetExecutionState: TargetExecutionState.SCHEDULED,
+        }),
+      });
+      const reviewed = computePostFollowUpFingerprint(stored);
+      await expect(
+        service.approve('org-1', 'user-2', stored.id, reviewed, ['brand-1']),
+      ).rejects.toThrow(/both follow-up brands/);
+      expect(prisma.postFollowUp.updateMany).not.toHaveBeenCalled();
+      await service.approve('org-1', 'user-2', stored.id, reviewed, [
+        'brand-1',
+        'brand-2',
+      ]);
+      expect(
+        prisma.postFollowUp.updateMany.mock.calls[0][0].data,
+      ).toMatchObject({
+        approvalFingerprint: reviewed,
+        dueAt: null,
+        status: PostFollowUpStatus.SCHEDULED,
+      });
+    });
+
     it('approves exactly what was reviewed and counts the delay from the source going live', async () => {
       const stored = row();
       const { prisma, service } = setup({ row: stored });
