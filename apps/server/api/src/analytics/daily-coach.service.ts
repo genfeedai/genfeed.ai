@@ -3,7 +3,7 @@ import {
   BrandAccessService,
 } from '@api/authorization/brand-access/brand-access.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { PRODUCT_EMAIL_TOPICS } from '@genfeedai/contracts/interfaces/notifications/notification-preference.interface';
+import { ANALYTICS_DAILY_BRIEF_NOTIFICATION_TOPIC } from '@genfeedai/contracts/interfaces';
 import {
   BadRequestException,
   ForbiddenException,
@@ -11,10 +11,6 @@ import {
 } from '@nestjs/common';
 import { buildDailyBrief, localClock } from './daily-brief';
 
-export const DAILY_TOPIC = 'analytics.daily_brief';
-export const emailAvailable = PRODUCT_EMAIL_TOPICS.some(
-  (topic) => String(topic) === DAILY_TOPIC,
-);
 const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 type Settings = { localTime: string; timezone: string; isEnabled: boolean };
 type Scope = { organizationId: string; brandId: string };
@@ -40,7 +36,6 @@ export class DailyCoachService {
         localTime: pref?.localTime ?? '22:00',
         timezone: pref?.timezone ?? null,
         brief: null,
-        emailAvailable,
       };
     const { day } = localClock(now, pref.timezone);
     const brief =
@@ -52,7 +47,6 @@ export class DailyCoachService {
       localTime: pref.localTime,
       timezone: pref.timezone,
       brief,
-      emailAvailable,
     };
   }
   async save(actor: BrandAccessActor, brandId: string, settings: Settings) {
@@ -74,14 +68,15 @@ export class DailyCoachService {
       throw new BadRequestException('Invalid time zone');
     }
     const { organizationId, userId } = actor;
-    if (!isEnabled) {
-      await this.prisma.analyticsDailyCoach.updateMany({
-        where: { userId, organizationId, brandId },
-        data: { isEnabled: false },
-      });
-    } else {
-      await this.prisma.$transaction(
-        async (tx) => {
+    await this.prisma.$transaction(
+      async (tx) => {
+        if (!isEnabled) {
+          const result = await tx.analyticsDailyCoach.updateMany({
+            where: { userId, organizationId, brandId },
+            data: { isEnabled: false },
+          });
+          if (!result.count) return;
+        } else {
           const previous = await tx.analyticsDailyCoach.findUnique({
             where: { userId },
             select: { brandId: true, organizationId: true },
@@ -107,10 +102,21 @@ export class DailyCoachService {
                 : {}),
             },
           });
-        },
-        { isolationLevel: 'Serializable' },
-      );
-    }
+        }
+        // The email dispatcher independently checks this exact recipient and topic.
+        const preference = {
+          userId,
+          topic: ANALYTICS_DAILY_BRIEF_NOTIFICATION_TOPIC,
+          channel: 'email',
+        };
+        await tx.notificationPreference.upsert({
+          where: { userId_topic_channel: preference },
+          create: { ...preference, isEnabled },
+          update: { isDeleted: false, isEnabled },
+        });
+      },
+      { isolationLevel: 'Serializable' },
+    );
     return this.read(actor, brandId);
   }
   async summarize({ organizationId, brandId }: Scope, now: Date) {

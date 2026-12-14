@@ -176,7 +176,6 @@ export interface DailyBriefData {
   isEnabled: boolean;
   localTime: string;
   timezone: string | null;
-  emailAvailable: boolean;
   brief: { hit: string; flop: string; nextPost: string } | null;
 }
 export class AnalyticsService extends HTTPBaseService {

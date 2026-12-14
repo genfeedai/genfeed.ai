@@ -57,7 +57,7 @@ function BriefCard({
       await client.saveDailyBrief({
         brandId,
         isEnabled: enabled,
-        localTime,
+        localTime: enabled ? localTime : '22:00',
         timezone,
       });
       await query.refetch();
@@ -118,9 +118,7 @@ function BriefCard({
             {t(isEnabled ? 'disable' : 'enable')}
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">
-          {t(data.emailAvailable ? 'email' : 'inApp')}
-        </p>
+        <p className="text-xs text-muted-foreground">{t('email')}</p>
         {failed && <p role="alert">{t('failed')}</p>}
       </section>
     </Card>

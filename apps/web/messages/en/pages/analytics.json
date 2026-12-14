@@ -12,7 +12,6 @@
     "enable": "Enable daily brief",
     "disable": "Turn off",
     "email": "Delivery by email and here in Analytics.",
-    "inApp": "Available here in Analytics. Email delivery is not available yet.",
     "failed": "Could not save your schedule. Try again."
   },
   "topVideos": {

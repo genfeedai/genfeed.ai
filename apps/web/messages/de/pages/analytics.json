@@ -12,7 +12,6 @@
     "enable": "Tagesbericht aktivieren",
     "disable": "Deaktivieren",
     "email": "Per E-Mail und hier in Analytics.",
-    "inApp": "Hier in Analytics verfügbar. E-Mail ist noch nicht verfügbar.",
     "failed": "Speichern fehlgeschlagen. Bitte erneut versuchen."
   },
   "topVideos": {

@@ -30,7 +30,6 @@ export const dailyCoachAttributes = createEntityAttributes([
   'localTime',
   'timezone',
   'brief',
-  'emailAvailable',
 ]);
 export const fleetEvaluationPolicyAttributes = createEntityAttributes([
   'brandOverrides',

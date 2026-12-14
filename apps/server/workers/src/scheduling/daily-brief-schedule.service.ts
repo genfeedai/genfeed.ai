@@ -1,9 +1,5 @@
 import { dailyBriefEmail, localClock } from '@api/analytics/daily-brief';
-import {
-  DAILY_TOPIC,
-  DailyCoachService,
-  emailAvailable,
-} from '@api/analytics/daily-coach.service';
+import { DailyCoachService } from '@api/analytics/daily-coach.service';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -11,6 +7,7 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
 } from '@genfeedai/contracts/constants';
+import { ANALYTICS_DAILY_BRIEF_NOTIFICATION_TOPIC } from '@genfeedai/contracts/interfaces';
 import type { AnalyticsDailyCoach } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -63,8 +60,7 @@ export class DailyBriefScheduleService {
       (row.lastDay && row.lastDay > day)
     )
       return;
-    if (row.lastDay === day && (row.queuedAt || !emailAvailable || !row.hit))
-      return;
+    if (row.lastDay === day && (row.queuedAt || !row.hit)) return;
     const { brandId, organizationId, userId } = row;
     const where = { brandId, organizationId, userId, isEnabled: true };
     await this.access.assert({ userId, organizationId }, brandId);
@@ -76,7 +72,7 @@ export class DailyBriefScheduleService {
       });
       if (!written.count) return;
     }
-    if (!emailAvailable) return;
+
     const saved = await this.prisma.analyticsDailyCoach.findFirst({
       where: { ...where, lastDay: day, queuedAt: null },
       include: {
@@ -99,13 +95,13 @@ export class DailyBriefScheduleService {
     await this.email.queueEmail({
       organizationId,
       userId,
-      topic: DAILY_TOPIC,
+      topic: ANALYTICS_DAILY_BRIEF_NOTIFICATION_TOPIC,
       subject: "Today's brief",
       templateKey: 'analytics-daily-brief',
       destinationUrl,
       html: dailyBriefEmail({ hit, flop, nextPost }, destinationUrl),
       policyData: { brandId },
-      idempotencyKey: 'analytics-daily-brief/' + day,
+      idempotencyKey: `analytics-daily-brief/${day}`,
     });
     await this.prisma.analyticsDailyCoach.updateMany({
       where: { ...where, lastDay: day, queuedAt: null },

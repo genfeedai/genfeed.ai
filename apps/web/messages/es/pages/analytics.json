@@ -12,7 +12,6 @@
     "enable": "Activar resumen diario",
     "disable": "Desactivar",
     "email": "Por correo y aquí en Analíticas.",
-    "inApp": "Disponible aquí. El envío por correo aún no está disponible.",
     "failed": "No se pudo guardar el horario. Inténtalo de nuevo."
   },
   "topVideos": {

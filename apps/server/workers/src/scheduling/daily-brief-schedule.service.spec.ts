@@ -4,8 +4,6 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
 
 vi.mock('@api/analytics/daily-coach.service', () => ({
   DailyCoachService: class {},
-  DAILY_TOPIC: 'analytics.daily_brief',
-  emailAvailable: true,
 }));
 
 it('stores and queues the same brief only once during a repeated local hour', async () => {
