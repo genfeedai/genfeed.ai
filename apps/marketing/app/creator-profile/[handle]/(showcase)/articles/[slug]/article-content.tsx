@@ -3,17 +3,13 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { ArticleContentProps } from '@props/content/public-article.props';
 import { Button } from '@ui/primitives/button';
-import { Text } from '@ui/typography/text';
 import { copyText } from '@web-components/creator/copy-text';
-import { WEBSITE_ANALYTICS_EVENTS } from '@website-src/analytics/analytics-events';
-import { captureWebsiteAnalyticsEvent } from '@website-src/analytics/posthog-client';
 import {
   ArrowUpRight,
   Check,
   ChevronsDownUp,
   ChevronsUpDown,
   Copy,
-  ListTree,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -119,15 +115,12 @@ function CodeBlockActions({
 export default function ArticleContent({
   applyHref,
   generations = {},
-  hasGuideBar = true,
   sanitizedHtml,
   sections = [],
   slug,
-  resource,
 }: ArticleContentProps): React.ReactElement {
   const containerRef = useRef<HTMLDivElement>(null);
   const [actions, setActions] = useState<CodeBlockAction[]>([]);
-  const headings = sections.filter((section) => section.level === 2);
 
   // Prose between generation blocks stays author HTML; each block becomes a
   // component, so its buttons are real React controls.
@@ -195,77 +188,37 @@ export default function ArticleContent({
 
   return (
     <div>
-      {hasGuideBar ? (
-        <div className="mb-8 border-y border-border py-4">
-          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-            <div className="min-w-0">
-              <Text
-                as="div"
-                className="mb-2 flex items-center gap-2"
-                variant="eyebrow"
-                color="gray-800"
-              >
-                <ListTree className="size-3.5" aria-hidden="true" />
-                Explore this article
-              </Text>
-              {headings.length > 0 ? (
-                <nav
-                  aria-label="Article sections"
-                  className="flex flex-wrap gap-x-3 gap-y-1 lg:hidden"
-                >
-                  {headings.map((heading) => (
-                    <Link
-                      className="text-left text-sm text-muted-foreground hover:text-foreground"
-                      href={`#${heading.id}`}
-                      key={heading.id}
-                    >
-                      {heading.label}
-                    </Link>
-                  ))}
-                </nav>
-              ) : null}
-              <Text
-                as="p"
-                className={headings.length > 0 ? 'hidden lg:block' : undefined}
-                color="muted"
-                size="sm"
-              >
-                Read the guide, then turn it into a concrete plan for your
-                brand.
-              </Text>
-            </div>
-
-            <Button
-              asChild
-              variant={ButtonVariant.SECONDARY}
-              withWrapper={false}
-            >
-              <a
-                className="shrink-0"
-                href={
-                  resource
-                    ? `https://github.com/genfeedai/skills/tree/master/${resource.module}/${resource.skill}`
-                    : applyHref
+      {sections.length > 0 ? (
+        <details className="mb-8 border-y border-border py-4 lg:hidden">
+          <summary className="cursor-pointer text-sm font-medium">
+            On this page
+          </summary>
+          <nav
+            aria-label="Article sections"
+            className="mt-3 flex flex-col gap-2 text-sm"
+          >
+            {sections.map(({ id, label, level }) => (
+              <Link
+                key={id}
+                href={`#${id}`}
+                className={
+                  level === 3 ? 'pl-4 text-muted-foreground' : 'text-foreground'
                 }
-                onClick={() => {
-                  if (resource && slug)
-                    captureWebsiteAnalyticsEvent(
-                      WEBSITE_ANALYTICS_EVENTS.ARTICLE_CTA_CLICKED,
-                      {
-                        articleSlug: slug,
-                        skillSlug: resource.skill,
-                        action: 'skill',
-                      },
-                    );
-                }}
-                rel="noopener noreferrer"
-                target="_blank"
               >
-                {resource ? 'Get the free skill' : 'Apply this guide'}
-                <ArrowUpRight className="size-4" aria-hidden="true" />
-              </a>
-            </Button>
-          </div>
+                {label}
+              </Link>
+            ))}
+          </nav>
+        </details>
+      ) : null}
+      {applyHref ? (
+        <div className="mb-8">
+          <Button asChild variant={ButtonVariant.SECONDARY} withWrapper={false}>
+            <a href={applyHref} rel="noopener noreferrer" target="_blank">
+              Apply this guide{' '}
+              <ArrowUpRight className="size-4" aria-hidden="true" />
+            </a>
+          </Button>
         </div>
       ) : null}
 

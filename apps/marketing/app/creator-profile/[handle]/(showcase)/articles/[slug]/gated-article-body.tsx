@@ -86,7 +86,6 @@ export default function GatedArticleBody({
         sanitizedHtml={(full ?? preview).html}
         sections={(full ?? preview).sections}
         slug={slug}
-        resource={null}
       />
       {full ? null : (
         <Card

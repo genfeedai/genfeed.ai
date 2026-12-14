@@ -273,6 +273,26 @@ describe('ArticleDetail', () => {
     ).toMatch(/\/@shayla\/articles\/launch-notes$/);
   });
 
+  it('explains missing headings before a long draft can go live', () => {
+    vi.mocked(useParams).mockReturnValue({
+      brandSlug: 'genfeedai',
+      orgSlug: 'genfeedai',
+    });
+    const draft = savedArticleState('draft');
+    draft.form.content = 'word '.repeat(401);
+    useArticleDetailMock.mockReturnValue(draft);
+    render(<ArticleDetail articleId="article-1" />);
+    expect(
+      screen.getByText(/two distinct, descriptive H2/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Publish to genfeed.ai' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Preview link' }),
+    ).toBeInTheDocument();
+  });
+
   it('offers a preview link before a Genfeed article is published', () => {
     vi.mocked(useParams).mockReturnValue({
       brandSlug: 'genfeedai',
