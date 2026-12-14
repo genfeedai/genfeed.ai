@@ -1,3 +1,4 @@
+import { PostFollowUpsController } from '@api/collections/post-follow-ups/controllers/post-follow-ups.controller';
 import { computePostFollowUpFingerprint } from '@api/collections/post-follow-ups/services/post-follow-up.util';
 import { PostFollowUpsService } from '@api/collections/post-follow-ups/services/post-follow-ups.service';
 import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
@@ -7,6 +8,7 @@ import {
   PostFollowUpStatus,
   PostFollowUpSupport,
 } from '@genfeedai/contracts/api-types/contracts/post-follow-up.contract';
+import type { Request } from 'express';
 
 const PUBLISHED_AT = new Date('2026-12-12T10:00:00.000Z');
 
@@ -526,5 +528,39 @@ describe('PostFollowUpsService', () => {
     const { service } = setup({ row: null });
 
     await expect(service.get('org-1', 'missing')).rejects.toThrow(/not found/);
+  });
+});
+
+describe('PostFollowUpsController', () => {
+  const request = { originalUrl: '/post-follow-ups/follow-up-1' } as Request;
+  const caller = {
+    id: 'user-1',
+    userId: 'user-1',
+    organizationId: 'org-1',
+    brandId: 'brand-1',
+    isApiKey: true,
+  };
+
+  it('protects the destination on direct reads and exposes both brands to authorized reviewers', async () => {
+    const { service } = setup({ row: row({ destinationBrandId: 'brand-2' }) });
+    const controller = new PostFollowUpsController(service);
+    await expect(
+      controller.get(
+        request,
+        { ...caller, allowedBrandIds: ['brand-1'] },
+        'follow-up-1',
+      ),
+    ).rejects.toThrow(/both follow-up brands/);
+    const response = await controller.get(
+      request,
+      { ...caller, allowedBrandIds: ['brand-1', 'brand-2'] },
+      'follow-up-1',
+    );
+    expect(response.data).toMatchObject({
+      attributes: {
+        destinationBrandId: 'brand-2',
+        destinationCredentialId: 'cred-1',
+      },
+    });
   });
 });
