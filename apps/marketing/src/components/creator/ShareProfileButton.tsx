@@ -13,6 +13,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@ui/primitives/dialog';
+import { InlineMessage } from '@ui/primitives/inline-message';
+import { Skeleton } from '@ui/primitives/skeleton';
 import { Download, Share2 } from 'lucide-react';
 import { lazy, Suspense, useRef, useState } from 'react';
 import CopyLinkButton from './CopyLinkButton';
@@ -40,7 +42,6 @@ export default function ShareProfileButton({
       <DialogTrigger asChild>
         <Button
           aria-label="Share profile"
-          className="rounded-full"
           size={ButtonSize.ICON}
           tooltip="Share profile"
           variant={ButtonVariant.SECONDARY}
@@ -63,9 +64,7 @@ export default function ShareProfileButton({
             <CopyLinkButton url={profileUrl} />
           </div>
           <Suspense
-            fallback={
-              <div className="aspect-square w-56 max-w-full animate-pulse rounded-xl bg-muted" />
-            }
+            fallback={<Skeleton className="aspect-square w-56 max-w-full" />}
           >
             <ProfileQR
               aria-label={`QR code for @${handle}`}
@@ -87,7 +86,9 @@ export default function ShareProfileButton({
               Download QR code
             </Button>
             {failed ? (
-              <p role="alert">Couldn’t save the QR code. Try again.</p>
+              <InlineMessage tone="error">
+                Couldn’t save the QR code. Try again.
+              </InlineMessage>
             ) : null}
           </Suspense>
         </DialogBody>

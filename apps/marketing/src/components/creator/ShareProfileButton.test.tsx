@@ -1,5 +1,6 @@
 import { saveDownloadBlob } from '@genfeedai/helpers/media/download/download.helper';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { preloadButtonTooltip } from '@ui/primitives/button-tooltip';
 import { afterEach, expect, it, vi } from 'vitest';
 import { copyText } from './copy-text';
 import ShareProfileButton from './ShareProfileButton';
@@ -12,6 +13,7 @@ vi.mock('@genfeedai/helpers/media/download/download.helper', () => ({
 afterEach(() => vi.restoreAllMocks());
 
 it('shares the public URL and downloads the displayed QR as a PNG', async () => {
+  await preloadButtonTooltip();
   const url = 'https://genfeed.ai/@shayla';
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   render(<ShareProfileButton handle="shayla" profileUrl={url} />);
