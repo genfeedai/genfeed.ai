@@ -4,6 +4,7 @@ import {
   type McpRole,
   parseMcpAccessMode,
 } from '@genfeedai/mcp-kit';
+import type { ConfigService } from '@mcp/config/config.service';
 import type {
   CardDirectAnswerGrant,
   CardDirectAnswerRequest,
@@ -195,4 +196,11 @@ export function readCardDirectAnswerRequest(
       : {}),
     ...(organization ? { organization } : {}),
   };
+}
+
+/** Whether approval cards answer over HTTPS first (#13248). */
+export function isCardDirectAnswerEnabled(
+  config: Pick<ConfigService, 'get'> | undefined,
+): boolean {
+  return String(config?.get('MCP_CARD_DIRECT_ANSWER') ?? '') === 'true';
 }

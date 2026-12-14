@@ -55,10 +55,10 @@ function makeService(isEnabled = true) {
   const config: Record<string, string> = {
     GENFEEDAI_API_KEY: SERVICE_KEY,
     GENFEEDAI_API_URL: 'http://api.test',
+    MCP_CARD_DIRECT_ANSWER: String(isEnabled),
   };
   const configService = {
     get: (name: string) => config[name],
-    isCardDirectAnswerEnabled: isEnabled,
   };
   const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
   const service = new StreamableHttpService(

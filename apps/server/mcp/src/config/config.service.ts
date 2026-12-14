@@ -38,9 +38,4 @@ export class ConfigService extends createServiceConfig<IEnvConfig>({
     MCP_RATE_LIMIT_PER_MINUTE: Joi.number().min(1).default(60),
     MCP_RATE_LIMIT_WINDOW_MS: Joi.number().min(1000).default(60000),
   },
-}) {
-  /** Whether approval cards answer over HTTPS first (#13248). */
-  get isCardDirectAnswerEnabled(): boolean {
-    return String(this.get('MCP_CARD_DIRECT_ANSWER') ?? '') === 'true';
-  }
-}
+}) {}

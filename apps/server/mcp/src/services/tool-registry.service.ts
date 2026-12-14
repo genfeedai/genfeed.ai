@@ -51,6 +51,7 @@ import {
 import { nameBrands } from '@mcp/services/mcp-brand-named-result.util';
 import { listCallerBrands } from '@mcp/services/mcp-caller-brands.util';
 import type { CardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
+import { isCardDirectAnswerEnabled } from '@mcp/services/mcp-card-direct-answer.util';
 import {
   resolveAuthorizedMcpCatalogCall,
   validateMcpCatalogDispatchCoverage,
@@ -758,7 +759,7 @@ export class ToolRegistryService implements OnModuleInit {
                 ],
                 `${new URL(SATOSHI_FONT_RESOURCE_PATH, getPublicMcpUrl()).href}?v=${MCP_CARD_RESOURCE_HASH}`,
                 // The card POSTs its answer to this server (#13248).
-                this.configService?.isCardDirectAnswerEnabled === true
+                isCardDirectAnswerEnabled(this.configService)
                   ? [new URL(getPublicMcpUrl()).origin]
                   : [],
               ),

@@ -28,6 +28,7 @@ import {
 import { createCardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
 import {
   createCardDirectAnswers,
+  isCardDirectAnswerEnabled,
   readCardDirectAnswerRequest,
   verifyCardDirectAnswer,
 } from '@mcp/services/mcp-card-direct-answer.util';
@@ -299,7 +300,7 @@ export class StreamableHttpService {
     localTurn?: McpLocalTurn,
   ): ToolRegistryService {
     const serviceKey = this.configService.get('GENFEEDAI_API_KEY');
-    const cardDirectAnswers = this.configService.isCardDirectAnswerEnabled
+    const cardDirectAnswers = isCardDirectAnswerEnabled(this.configService)
       ? createCardDirectAnswers(
           serviceKey,
           new URL(CARD_DIRECT_ANSWER_PATH, getPublicMcpUrl()).href,
@@ -330,7 +331,7 @@ export class StreamableHttpService {
    */
   async handleCardAnswer(body: unknown): Promise<CardDirectAnswerReply> {
     const refused = { body: { error: 'card_answer_refused' }, status: 401 };
-    if (!this.configService.isCardDirectAnswerEnabled) {
+    if (!isCardDirectAnswerEnabled(this.configService)) {
       return { body: { error: 'not_found' }, status: 404 };
     }
     const serviceKey = this.configService.get('GENFEEDAI_API_KEY');
