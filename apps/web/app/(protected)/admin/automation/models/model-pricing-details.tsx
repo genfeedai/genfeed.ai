@@ -19,6 +19,8 @@ import { MetaLine } from '@ui/typography/meta-line';
 import { ClipboardCopy, Download } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import TokenRatesLine from '@/features/models/components/models/TokenRatesLine';
+import { formatProviderUsd } from '@/features/models/helpers/format-provider-usd.helper';
 import type {
   ModelPricingDetailsProps,
   ModelPricingToolbarProps,
@@ -41,12 +43,6 @@ function credits(
   return value === 0
     ? t('explicitlyFree')
     : t('credits', { value: formatCreditCost(value) });
-}
-
-function usd(value: number | null, t: PricingTranslate): string {
-  return value === null
-    ? t('unresolved')
-    : `$${value.toLocaleString('en-US', { maximumFractionDigits: 8 })} USD`;
 }
 
 function dimensions(row: AdminModelPricingRow, t: PricingTranslate): string[] {
@@ -273,14 +269,22 @@ function pricingColumns(
             {row.configuredProviderCostUsd === null &&
             row.reviewed?.rates?.length
               ? t('reviewedBands')
-              : usd(row.configuredProviderCostUsd, t)}
+              : formatProviderUsd(
+                  row.configuredProviderCostUsd,
+                  t('unresolved'),
+                )}
           </p>
           <p>{row.pricingType ?? t('flatFallback')}</p>
           {row.category === 'text' ? (
-            <p>
-              {t('inputOutput')} {usd(row.inputCostPerMillionTokens, t)} /{' '}
-              {usd(row.outputCostPerMillionTokens, t)} {t('perMillionTokens')}
-            </p>
+            <TokenRatesLine
+              inputCostPerMillionTokens={row.inputCostPerMillionTokens}
+              labels={{
+                inputOutput: t('inputOutput'),
+                perMillionTokens: t('perMillionTokens'),
+                unresolved: t('unresolved'),
+              }}
+              outputCostPerMillionTokens={row.outputCostPerMillionTokens}
+            />
           ) : null}
         </div>
       ),
