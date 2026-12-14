@@ -898,8 +898,11 @@ export class AgentToolExecutorService implements OnModuleInit {
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
-    if (toolName === 'get_generation_options') {
-      return this.dispatchGenerationOptions(toolName, params, ctx);
+    switch (toolName) {
+      case 'get_generation_options':
+        return this.generationOptionsHandler.execute(params, ctx);
+      default:
+        break;
     }
     if (isAgentStoryboardTool(toolName)) {
       return this.storyboardHandler.execute(toolName, params, ctx);
@@ -914,19 +917,6 @@ export class AgentToolExecutorService implements OnModuleInit {
     return Object.hasOwn(VISUAL_CODE_ACTION_ALIASES, toolName)
       ? this.dispatchVisualCode(toolName, params, ctx)
       : this.dispatch(toolName, params, ctx);
-  }
-
-  private dispatchGenerationOptions(
-    toolName: CuratedActionName,
-    params: Record<string, unknown>,
-    ctx: ToolExecutionContext,
-  ): Promise<AgentToolResult> {
-    switch (toolName) {
-      case 'get_generation_options':
-        return this.generationOptionsHandler.execute(params, ctx);
-      default:
-        throw new Error(`Unknown tool: ${toolName}`);
-    }
   }
 
   private async dispatchVisualCode(
