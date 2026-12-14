@@ -136,9 +136,6 @@ describe.skipIf(!connectionString)(
       } finally {
         client.release();
       }
-      await pool.query(
-        `CREATE TABLE IF NOT EXISTS "${schema}".creator_subscriptions ("payerUserId" text, "organizationId" text, "brandId" text, "createdAt" timestamp, "isDeleted" boolean)`,
-      );
       url.searchParams.set('options', `-c search_path=${schema}`);
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
