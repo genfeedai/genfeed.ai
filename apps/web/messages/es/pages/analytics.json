@@ -105,6 +105,16 @@
     "label": "Filtro de atípicos",
     "outliersFirst": "Atípicos primero"
   },
+  "breakdown": {
+    "heading": "Por qué destacó esta publicación",
+    "views": "{delta} vistas por encima de la mediana de {count} publicaciones comparables.",
+    "impressions": "{delta} impresiones por encima de la mediana de {count} publicaciones comparables.",
+    "organic": "El aumento fue orgánico. Compara el inicio con una publicación típica del mismo formato.",
+    "uncertain": "La promoción o la ubicación pudieron influir. El efecto del inicio es una hipótesis.",
+    "videoTest": "Prueba el primer fotograma. Muestra el resultado antes del contexto y compara las vistas con un vídeo similar.",
+    "carouselTest": "Prueba la portada. Muestra primero el beneficio y conserva el orden de las demás diapositivas.",
+    "textTest": "Mantén el tema y cambia solo la primera frase. Compara la exposición durante el mismo periodo."
+  },
   "outliers": {
     "analyzeHook": "Analizar el gancho",
     "baseline": "Línea base",

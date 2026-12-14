@@ -105,6 +105,16 @@
     "label": "Outlier filter",
     "outliersFirst": "Outliers first"
   },
+  "breakdown": {
+    "heading": "Why this post stood out",
+    "views": "{delta} more views than the median across {count} comparable posts.",
+    "impressions": "{delta} more impressions than the median across {count} comparable posts.",
+    "organic": "The lift came from organic distribution. Compare the opening with a typical post in the same format.",
+    "uncertain": "Promotion or placement may have contributed. Treat the opening as a hypothesis.",
+    "videoTest": "Test the first frame. Show the result before the setup and compare views on a similar video.",
+    "carouselTest": "Test the cover. Lead with the payoff and keep the remaining slides in the same order.",
+    "textTest": "Keep the topic and change only the opening line. Compare exposure over the same time window."
+  },
   "outliers": {
     "analyzeHook": "Analyze hook",
     "baseline": "Baseline",

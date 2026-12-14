@@ -13,6 +13,7 @@ import { Badge } from '@ui/primitives/badge';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
+import PostBreakdown from '@/features/analytics/components/PostBreakdown';
 import type { OutlierBaselinePanelProps } from '@/features/analytics/props/analytics-outliers.props';
 
 function formatTimestamp(value: string | undefined): string {
@@ -111,6 +112,22 @@ export default function OutlierBaselinePanel({
           </Text>
         ) : snapshot ? (
           <div className="space-y-6">
+            {post.accountType === 'social_source' &&
+              post.eligibility !== 'excluded' &&
+              snapshot.status === 'ready' && (
+                <PostBreakdown
+                  metric="views"
+                  value={post.views}
+                  median={snapshot.medianViews}
+                  sampleSize={snapshot.sampleSize}
+                  format={post.contentType}
+                  distribution={
+                    post.isPinnedUnknown || post.isPromotedUnknown
+                      ? 'uncertain'
+                      : null
+                  }
+                />
+              )}
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div>
                 <dt className="text-foreground/60">
