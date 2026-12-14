@@ -76,6 +76,7 @@ describe.skipIf(!connectionString)(
     let analytics: NewsletterAnalyticsController;
     let webhook: EmailPerformanceService;
     let postalAddress: string | null;
+    let privateCdn = true;
     let publicNewsletter: NewsletterPublicService;
     /** Every email handed to the notifications app, in order. */
     let outbox: IEmailDeliveryRequest[];
@@ -155,7 +156,9 @@ describe.skipIf(!connectionString)(
       } as unknown as NotificationsService;
       const config = {
         apiUrl: 'https://api.genfeed.test',
-        isAuthorizedMediaDeliveryEnabled: true,
+        get isAuthorizedMediaDeliveryEnabled() {
+          return privateCdn;
+        },
         mediaUrlConfig: {
           cdnUrl: 'https://cdn.genfeed.test',
           signing: {
@@ -296,6 +299,7 @@ describe.skipIf(!connectionString)(
     });
 
     beforeEach(() => {
+      privateCdn = true;
       postalAddress = '1 Test Street';
       hasSubscriberCapacity = true;
       remainingEmails = null;
@@ -558,6 +562,20 @@ describe.skipIf(!connectionString)(
       expect(outbox.map((message) => message.to)).toEqual([
         'unverified@example.com',
       ]);
+      const mail = outbox[0];
+      const logo = /brands\/([^/"]+)\/logo/.exec(mail?.html ?? '')?.[1] ?? '';
+      expect(logo).toContain(`${brandId}.`);
+      const token =
+        /unsubscribe\/([^>]+)/.exec(
+          mail?.headers?.['List-Unsubscribe'] ?? '',
+        )?.[1] ?? '';
+      const controller = new PublicNewsletterController(publicNewsletter);
+      expect(await controller.unsubscribe(token)).toContain(
+        'You are unsubscribed',
+      );
+      expect(await statusesOf(brandId)).toEqual({
+        'unverified@example.com': 'unsubscribed',
+      });
     });
 
     it('lets an unverified reader retry a failed confirmation delivery immediately', async () => {
@@ -850,6 +868,14 @@ describe.skipIf(!connectionString)(
       }
     });
 
+    it('leaves public CDN URLs unsigned when authorization is disabled', async () => {
+      privateCdn = false;
+      const brandId = await seedBrand();
+      expect(await publicNewsletter.brandAssetUrl(brandId, 'banner')).toBe(
+        `https://cdn.genfeed.test/${organizationId}/${brandId}/banner.png`,
+      );
+    });
+
     it('limits private artwork to the signed brand and role in the authorized preview and test', async () => {
       const brandId = await seedBrand();
       const id = await draft(brandId);
@@ -865,6 +891,10 @@ describe.skipIf(!connectionString)(
       await sends.sendTest(member, id);
       const token = /brands\/([^/"]+)\/logo/.exec(preview.html)?.[1] ?? '';
       expect(token).not.toBe(brandId);
+      const other = await seedBrand();
+      await expect(
+        publicNewsletter.brandAssetUrl(token.replace(brandId, other), 'logo'),
+      ).rejects.toThrow();
       expect(outbox[0]?.html).toContain(`/brands/${token}/logo`);
       await expect(
         publicNewsletter.brandAssetUrl(token, 'logo'),
