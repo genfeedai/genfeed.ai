@@ -611,6 +611,98 @@ describe('OpenRouterService', () => {
     });
   });
 
+  describe('prompt caching', () => {
+    const cacheControl = { type: 'ephemeral' };
+    const toolRound: OpenRouterChatCompletionParams = {
+      ...defaultParams,
+      messages: [
+        { content: 'System prompt', role: 'system' },
+        { content: 'Hello', role: 'user' },
+      ],
+      tools: [
+        {
+          function: {
+            description: 'Look something up',
+            name: 'lookup',
+            parameters: { type: 'object' },
+          },
+          type: 'function',
+        },
+      ],
+    };
+    const cachedUsage = {
+      completion_tokens: 5,
+      cost: 0.001,
+      prompt_tokens: 9_000,
+      prompt_tokens_details: {
+        cache_write_tokens: 500,
+        cached_tokens: 8_000,
+      },
+      total_tokens: 9_005,
+    };
+    const sentBody = () =>
+      httpService.post.mock.calls[0]?.[1] as OpenRouterChatCompletionParams;
+
+    it('sends cache breakpoints for an Anthropic tool round', async () => {
+      httpService.post.mockReturnValue(of(axiosResponse(mockResponse)));
+
+      await service.chatCompletion(toolRound);
+
+      expect(sentBody().tools?.[0]).toEqual(
+        expect.objectContaining({ cache_control: cacheControl }),
+      );
+      expect(sentBody().messages).toEqual([
+        {
+          content: [
+            {
+              cache_control: cacheControl,
+              text: 'System prompt',
+              type: 'text',
+            },
+          ],
+          role: 'system',
+        },
+        {
+          content: [
+            { cache_control: cacheControl, text: 'Hello', type: 'text' },
+          ],
+          role: 'user',
+        },
+      ]);
+    });
+
+    it('sends a non-Anthropic tool round as it received it', async () => {
+      httpService.post.mockReturnValue(of(axiosResponse(mockResponse)));
+
+      await service.chatCompletion({
+        ...toolRound,
+        model: 'deepseek/deepseek-v4.1-flash',
+      });
+
+      expect(sentBody().messages).toEqual(toolRound.messages);
+      expect(sentBody().tools).toEqual(toolRound.tools);
+    });
+
+    it('returns the cached token details of a streamed round', async () => {
+      httpService.post.mockReturnValue(
+        of(
+          axiosResponse(
+            Readable.from([
+              `data: ${JSON.stringify({ choices: [], id: 'gen-1', usage: cachedUsage })}\n\n`,
+              'data: [DONE]\n\n',
+            ]),
+          ),
+        ),
+      );
+
+      const result = await service.streamChatCompletionAggregated(toolRound);
+
+      expect(result.usage.prompt_tokens_details).toEqual(
+        cachedUsage.prompt_tokens_details,
+      );
+    });
+  });
+
   describe('embeddings', () => {
     const embeddingResponse = {
       data: [{ embedding: [0.1, 0.2, 0.3], index: 0 }],
