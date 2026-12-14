@@ -56,7 +56,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_insights',
     description:
-      'Read performance: overview (metric daily_brief for today’s coaching brief, organic_search for Google Search Console queries, pages, audits and article briefs), content and video analytics, LinkedIn analytics, performance analysis, trending topics, brand niche news and what worked for the brand. Read-only.',
+      'Read performance: overview (metric daily_brief for today’s coaching brief, organic_search for Google Search Console queries, pages, audits and article briefs), content and video analytics, LinkedIn analytics, performance analysis, trending topics, brand niche news, what worked for the brand, and newsletter subscribers and results. Read-only.',
     claudeActions: [
       'overview',
       'content',
@@ -76,12 +76,17 @@ export const MCP_CATALOG_TOOLS = [
       { action: 'trends', executes: 'get_trends' },
       { action: 'news', executes: 'get_news' },
       { action: 'worked', executes: 'get_what_worked' },
+      {
+        action: 'newsletter_subscribers',
+        executes: 'get_newsletter_subscribers',
+      },
+      { action: 'newsletter_results', executes: 'get_newsletter_results' },
     ],
   },
   {
     name: 'get_content',
     description:
-      'Read posts, scheduled releases, articles and article previews. Read-only.',
+      'Read posts, scheduled releases, articles, article previews and newsletter issues. Read-only.',
     claudeActions: ['posts', 'release', 'articles', 'article_preview'],
     operations: [
       {
@@ -103,6 +108,7 @@ export const MCP_CATALOG_TOOLS = [
         summary:
           'Get an expiring signed preview URL for an owned article; treat it as a bearer credential and never send it to analytics or logs.',
       },
+      { action: 'newsletters', executes: 'get_newsletters' },
     ],
   },
   {
@@ -320,7 +326,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'save_post',
     description:
-      'Save content for review. Never publishes or schedules. post saves a reviewable draft from text or media, and with postId edits that draft’s text, title or media in place instead of saving another; article imports reviewed HTML unchanged as an unpublished article draft in the chosen brand; article_update edits an existing article (label, slug, summary, HTML content with inline images, cover image, publication date) without publishing; campaign manages native content campaigns; track_link tracks an already published X or YouTube post by URL.',
+      'Save content for review. Never publishes or schedules. post saves a reviewable draft from text or media, and with postId edits that draft’s text, title or media in place instead of saving another; article imports reviewed HTML unchanged as an unpublished article draft in the chosen brand; article_update edits an existing article (label, slug, summary, HTML content with inline images, cover image, publication date) without publishing; campaign manages native content campaigns; track_link tracks an already published X or YouTube post by URL; newsletter saves a newsletter issue as a draft on the brand’s Issues page; newsletter_update edits an unapproved issue.',
     claudeActions: ['post', 'article', 'article_update'],
     operations: [
       { action: 'post', executes: 'create_post' },
@@ -328,6 +334,8 @@ export const MCP_CATALOG_TOOLS = [
       { action: 'article_update', executes: 'update_article_draft' },
       { action: 'campaign', executes: 'manage_campaign' },
       { action: 'track_link', executes: 'track_post_link' },
+      { action: 'newsletter', executes: 'create_newsletter_draft' },
+      { action: 'newsletter_update', executes: 'update_newsletter_draft' },
     ],
   },
   {
@@ -344,7 +352,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'control_release',
     description:
-      'Control a release. control requests cancel, reopen (undo a cancel on the same release), pause, resume or publish-now of a scheduled release; publish publishes an owned, reviewed article publicly; remove_post deletes a post from Genfeed, a published one included, with deleteMedia the Library media only it uses, and with deleteOnPlatform the copy on its network first (X and Mastodon only, refused elsewhere; without it the network copy stays live); remove_asset deletes one Library asset by assetId from every post that uses it; move_assets moves up to 100 Library assets by assetIds to targetBrandId, which may be a brand of another organization the person belongs to. Review first with get_content, and check_channel(action=validate) before publish-now. publish-now, resume, publish, remove_post, remove_asset and move_assets change nothing on the first call: show the person what returns, and after they agree in this conversation repeat it with confirmed true in the input. cancel and pause need no confirmation. After a delete or a move read back with get_content(action=posts) and get_assets.',
+      'Control a release. control requests cancel, reopen (undo a cancel on the same release), pause, resume or publish-now of a scheduled release; publish publishes an owned, reviewed article publicly; remove_post deletes a post from Genfeed, a published one included, with deleteMedia the Library media only it uses, and with deleteOnPlatform the copy on its network first (X and Mastodon only, refused elsewhere; without it the network copy stays live); remove_asset deletes one Library asset by assetId from every post that uses it; move_assets moves up to 100 Library assets by assetIds to targetBrandId, which may be a brand of another organization the person belongs to; newsletter_send emails or schedules a newsletter issue to the brand’s subscribers. Review first with get_content, and check_channel(action=validate) before publish-now. publish-now, resume, publish, remove_post, remove_asset and move_assets change nothing on the first call: show the person what returns, and after they agree in this conversation repeat it with confirmed true in the input. cancel and pause need no confirmation. newsletter_send takes no confirmed input: it waits in Genfeed until a person approves it there, and nothing is emailed before that. After a delete or a move read back with get_content(action=posts) and get_assets.',
     claudeActions: ['control', 'publish'],
     operations: [
       { action: 'control', executes: 'control_scheduled_release' },
@@ -352,6 +360,7 @@ export const MCP_CATALOG_TOOLS = [
       { action: 'remove_post', executes: 'delete_post' },
       { action: 'remove_asset', executes: 'delete_asset' },
       { action: 'move_assets', executes: 'move_library_assets' },
+      { action: 'newsletter_send', executes: 'send_newsletter' },
     ],
   },
   {

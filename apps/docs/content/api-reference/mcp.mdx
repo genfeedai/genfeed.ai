@@ -550,10 +550,10 @@ member, so credit-spending calls such as `generate_media(action=media)` run stra
 or admin can turn it on in Settings, Organization, and a member can turn it on
 for themselves in Settings, Personal. A call waits in the approvals queue as soon
 as either switch is on. Credit balance checks and quotes always apply, and
-sending messages, replies and outreach always wait for approval, whatever these
-switches say.
+sending messages, replies, outreach and [newsletters](#newsletters) always wait for
+approval, whatever these switches say.
 
-Publishing never uses the web approvals queue. `schedule_release` (a dated
+Publishing posts and articles never uses the web approvals queue. `schedule_release` (a dated
 release, or an update to one), `control_release` (`publish-now`, `resume`, `reopen` with a
 `scheduledDate`, and `publish`) and article publication are confirmed with the person in the
 conversation. The first call changes nothing and returns `confirmation_required`;
@@ -660,12 +660,12 @@ listed.
 | `generate_media` | `media`, `transform`, `model_3d`, `visual_code*`, `plan_*` and `start_*` for video, slideshow and long form |
 | `check_job` | `job`, `model3d`, `visual_code_project`, `workflow_run`, `workflow_status` |
 | `get_generation_catalog` | `options`, `presets`, `preset`, `storyboard_capabilities`, `visual_code_catalog`, `visual_code_quote` |
-| `get_content` | `posts`, `release`, `articles`, `article_preview` |
-| `save_post` | `post`, `article`, `article_update`, `campaign`, `track_link` |
-| `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `remove_post`, `remove_asset`, `move_assets` |
+| `get_content` | `posts`, `release`, `articles`, `article_preview`, `newsletters` |
+| `save_post` | `post`, `article`, `article_update`, `campaign`, `track_link`, `newsletter`, `newsletter_update` |
+| `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `remove_post`, `remove_asset`, `move_assets`, `newsletter_send` |
 | `check_channel` | `capabilities`, `validate`, `readiness`, `music`, `connection_status`, `linkedin_connection` |
 | `upload_media` | `request`, `complete`, `make_character`; organize the Library: `rename`, `move`, `tag`, `trash`, `restore`, `folders`, `new_folder`, `rename_folder`, `delete_folder` |
-| `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok and Instagram videos that beat their creator's typical post), `news` (recent stories from the brand's RSS feeds and a news search on its niche, ranked), `worked` |
+| `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok and Instagram videos that beat their creator's typical post), `news` (recent stories from the brand's RSS feeds and a news search on its niche, ranked), `worked`, `newsletter_subscribers`, `newsletter_results` |
 | `get_ads` | Meta, Google and TikTok accounts, campaigns, insights, top performers, research |
 | `get_knowledge`, `manage_knowledge` | read and search; capture, assign purpose, archive, retry |
 | `get_workspace`, `manage_workspace` | tasks, activity, inbox, review queue, conversations; new task, task update, chat |
@@ -850,6 +850,25 @@ assets in no folder), `q` matches asset names, and `sort` orders the list by
 `newest` (default), `oldest`, `updated` or `name`. To take an asset off every
 post at once, use `control_release(action=remove_asset)`; to move assets to
 another brand, use `control_release(action=move_assets)`.
+
+## Newsletters
+
+Newsletter actions work on one brand. With several brands, pass `brandId`; a brand
+you cannot use is refused.
+
+| Action | Input | Runs |
+| --- | --- | --- |
+| `get_content(action=newsletters)` | `{ status?, search?, page?, limit? }` lists issues; `{ newsletterId }` reads one with its text | read-only |
+| `get_insights(action=newsletter_subscribers)` | `{ from?, to? }`: subscriber counts and growth, never addresses | read-only |
+| `get_insights(action=newsletter_results)` | `{ from?, to? }` for every send; `{ newsletterId }` for one sent issue | read-only |
+| `save_post(action=newsletter)` | `{ label, topic, angle?, summary?, content? }`: saves a draft on the Newsletter app's Issues page | at once |
+| `save_post(action=newsletter_update)` | `{ newsletterId, label?, topic?, angle?, summary?, content? }`: edits an issue nobody has approved yet | at once |
+| `control_release(action=newsletter_send)` | `{ newsletterId, title, expectedUpdatedAt, scheduledFor? }`: emails the issue to active subscribers now, or at `scheduledFor` | after [approval](#approvals) |
+
+For a send, read the issue first and pass its label as `title` and its `updatedAt` as
+`expectedUpdatedAt`. If the issue changes or the scheduled time passes before a person
+approves, nothing is sent and you ask again. Subscriber import and export stay in
+the app.
 
 ## Interactive content cards
 
