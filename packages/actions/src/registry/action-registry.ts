@@ -2508,6 +2508,16 @@ const INTERNAL_ACTIONS: readonly GenfeedActionDefinition[] = [
     'Persists one bounded set of generated tenant insights.',
   ),
   internalAction(
+    'listening-topic.collection.discover',
+    'Discover Listening Topics',
+    'Discovers listening topics with sources due for a read across every tenant.',
+  ),
+  internalAction(
+    'listening-topic.collection.run',
+    'Collect Listening Topic',
+    "Reads the newest posts of one listening topic's sources and stores those that match it.",
+  ),
+  internalAction(
     'social-source.history-import.run',
     'Import Social Account History',
     "Imports a connected social account's existing posts into its own-account source.",

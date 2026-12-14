@@ -66,6 +66,7 @@ describe('PlatformSchedulesProcessor', () => {
   const reviewGate = { resolveTimedOutReviewGates: handler() };
   const rss = { pollEnabledSources: handler() };
   const socialSourceResync = { resyncDueSources: handler() };
+  const listeningTopics = { collectDueTopics: handler() };
   const adminRecap = { sendWeeklyRecap: handler() };
   const lifecycleEmails = { processLifecycleEmails: handler() };
   const threadComments = { publishDueThreadComments: handler() };
@@ -268,6 +269,10 @@ describe('PlatformSchedulesProcessor', () => {
         PLATFORM_SCHEDULED_TASKS.SOCIAL_SOURCE_OWN_ACCOUNT_RESYNC,
         socialSourceResync.resyncDueSources,
       ],
+      [
+        PLATFORM_SCHEDULED_TASKS.LISTENING_TOPIC_COLLECTION,
+        listeningTopics.collectDueTopics,
+      ],
       [PLATFORM_SCHEDULED_TASKS.STREAK_MAINTENANCE, streaks.processStreaks],
       [
         PLATFORM_SCHEDULED_TASKS.LIFECYCLE_EMAILS,
@@ -389,6 +394,7 @@ describe('PlatformSchedulesProcessor', () => {
         xReplyWatch as never,
         rss as never,
         socialSourceResync as never,
+        listeningTopics as never,
         engagement as never,
         patterns as never,
         trends as never,

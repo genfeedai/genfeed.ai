@@ -7,6 +7,7 @@ const WWW_PREFIX_PATTERN = /^www\./;
 const LEADING_AT_SIGN_PATTERN = /^@/;
 const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
 const DIGITS_ONLY_PATTERN = /^\d+$/;
+const X_LIST_ID_PATTERN = /^\d{1,19}$/;
 const POST_ID_PATTERN = /^[\w-]+$/;
 const LINKEDIN_URN_PATTERN = /^urn:li:(activity|share|ugcPost):\d+$/;
 
@@ -90,6 +91,28 @@ function cleanHandle(segment: string | undefined): string | null {
     .trim()
     .toLowerCase();
   return handle ? handle : null;
+}
+
+/**
+ * Read the list id out of a pasted X List link (`x.com/i/lists/{id}`), or
+ * return null when the input is anything else.
+ */
+export function parseXListId(input: string): string | null {
+  const parsed = extractHostAndPath(input.trim());
+  if (!parsed || !TWITTER_HOSTS.has(parsed.host)) {
+    return null;
+  }
+  const [prefix, kind, listId] = parsed.segments;
+  return prefix === 'i' &&
+    kind === 'lists' &&
+    listId &&
+    X_LIST_ID_PATTERN.test(listId)
+    ? listId
+    : null;
+}
+
+export function buildXListUrl(listId: string): string {
+  return `https://x.com/i/lists/${listId}`;
 }
 
 /**

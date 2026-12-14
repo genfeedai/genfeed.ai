@@ -232,6 +232,13 @@ export const PLATFORM_SCHEDULE_HANDLER_ALLOWLIST: CronBoundaryEntry[] = [
     reason: 'Platform schedule handler invoked by PlatformSchedulesProcessor.',
   },
   {
+    file: 'apps/server/workers/src/crons/listening-topics/cron.listening-topics.service.ts',
+    id: 'listening-topic-collection',
+    methodName: 'collectDueTopics',
+    reason:
+      'Platform schedule discovery handler; every tenant listening topic is read through the listening-topic collection workflow (#13149).',
+  },
+  {
     file: 'apps/server/workers/src/crons/social-sources/cron.social-source-resync.service.ts',
     id: 'social-source-own-account-resync',
     methodName: 'resyncDueSources',
