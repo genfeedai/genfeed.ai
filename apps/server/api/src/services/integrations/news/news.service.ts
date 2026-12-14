@@ -2,6 +2,7 @@ import type {
   NewsSearchArticle,
   NewsSearchOptions,
 } from '@api/services/integrations/news/news.interfaces';
+import { isRecord, readString } from '@genfeedai/utils/data/extract.util';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
@@ -12,26 +13,18 @@ const NEWS_SEARCH_PAGE_SIZE = 20;
 /** The News API keeps withdrawn stories in results under this title. */
 const REMOVED_STORY_TITLE = '[Removed]';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readText(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
-
 function toArticle(value: unknown): NewsSearchArticle | null {
   if (!isRecord(value)) return null;
-  const title = readText(value.title);
-  const url = readText(value.url);
+  const title = readString(value.title);
+  const url = readString(value.url);
   if (!title || !url || title === REMOVED_STORY_TITLE) return null;
   return {
-    imageUrl: readText(value.urlToImage),
-    publishedAt: readText(value.publishedAt),
+    imageUrl: readString(value.urlToImage),
+    publishedAt: readString(value.publishedAt),
     sourceName: isRecord(value.source)
-      ? readText(value.source.name)
+      ? readString(value.source.name)
       : undefined,
-    summary: readText(value.description),
+    summary: readString(value.description),
     title,
     url,
   };

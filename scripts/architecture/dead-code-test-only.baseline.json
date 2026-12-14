@@ -25,8 +25,6 @@
     "apps/server/api/src/services/generation-brief/schnell-live-ablation.ts",
     "apps/server/api/src/services/integrations/giphy/giphy.module.ts",
     "apps/server/api/src/services/integrations/giphy/giphy.service.ts",
-    "apps/server/api/src/services/integrations/news/news.module.ts",
-    "apps/server/api/src/services/integrations/news/news.service.ts",
     "apps/server/api/src/services/moderation/moderation-calibration.util.ts",
     "apps/server/api/src/services/shared/viral-scoring.util.ts",
     "apps/server/api/src/shared/controllers/base-integration/base-integration.controller.ts",

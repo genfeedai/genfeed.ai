@@ -17,14 +17,19 @@ import type { NewsItemCardProps } from '@/features/news/news.types';
 import { getSafeExternalUrl } from '@/features/trends/shared/safe-external-url';
 
 const DRAFT_ACTIONS = [
-  { icon: PenLine, kind: 'post', label: 'draftPost', open: 'openPost' },
+  { icon: PenLine, kind: 'post', labelKey: 'draftPost', openKey: 'openPost' },
   {
     icon: FileText,
     kind: 'article',
-    label: 'draftArticle',
-    open: 'openArticle',
+    labelKey: 'draftArticle',
+    openKey: 'openArticle',
   },
-  { icon: ImageIcon, kind: 'image', label: 'generateImage', open: 'openImage' },
+  {
+    icon: ImageIcon,
+    kind: 'image',
+    labelKey: 'generateImage',
+    openKey: 'openImage',
+  },
 ] as const satisfies readonly { kind: NewsDraftKind; [key: string]: unknown }[];
 
 /** One story, and the three drafts a click can make from it. */
@@ -59,7 +64,7 @@ export default function NewsItemCard({
       }
       actions={
         <div className="flex flex-wrap gap-2">
-          {DRAFT_ACTIONS.map(({ icon: Icon, kind, label, open }) => {
+          {DRAFT_ACTIONS.map(({ icon: Icon, kind, labelKey, openKey }) => {
             const state = draftStateOf(item, kind);
             return state?.status === 'ready' ? (
               <Button
@@ -73,7 +78,7 @@ export default function NewsItemCard({
                     createPublishingApprovalsRoute({ run: state.turboRunId }),
                   )}
                 >
-                  {translate(open)}
+                  {translate(openKey)}
                 </Link>
               </Button>
             ) : (
@@ -85,7 +90,7 @@ export default function NewsItemCard({
                 size={ButtonSize.SM}
                 variant={ButtonVariant.SECONDARY}
               >
-                {translate(label)}
+                {translate(labelKey)}
               </Button>
             );
           })}
