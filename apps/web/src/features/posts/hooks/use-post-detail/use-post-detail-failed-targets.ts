@@ -60,7 +60,7 @@ export function usePostDetailFailedTargets(
         target.id !== postId &&
         target.executionState === TargetExecutionState.FAILED,
     )
-    .map((target) => ({
+    .map<FailedReleaseTarget>((target) => ({
       id: target.id,
       recovery: publishRecovery(target.error),
       message: target.error?.message?.trim() || undefined,

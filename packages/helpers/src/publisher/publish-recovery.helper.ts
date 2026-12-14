@@ -19,13 +19,18 @@ export function publishRecovery(error: unknown) {
       return null;
     case 'duplicate_content':
       return 'fixDuplicate';
+    case 'channel_target_invalid':
     case 'content_rejected':
     case 'media_rejected':
     case 'x_quoted_post_unavailable':
       return 'fixContent';
+    case 'credential_not_found':
+    case 'credential_reconnect_required':
+    case 'credential_missing_permission_scope':
     case 'channel_disconnected':
     case 'token_must_refresh':
       return 'fixConnection';
+    case 'publishing_payment_required':
     case 'x_posting_insufficient_credits':
       return 'fixCredits';
     case 'provider_credits_depleted':

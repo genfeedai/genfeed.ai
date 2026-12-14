@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import type { Page } from '@playwright/test';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
@@ -637,7 +638,10 @@ test.describe('Post Detail — a failed channel of the same release', () => {
   const spendCapMessage =
     'Request failed with code 403 - Forbidden: Your monthly spend cap has been reached.';
 
-  test.beforeEach(async ({ authenticatedPage }) => {
+  async function mockFailedChannel(
+    authenticatedPage: Page,
+    error: { code: string; isRetryable: boolean; message: string },
+  ) {
     await mockActiveSubscription(authenticatedPage, {
       credits: 1000,
       plan: 'pro',
@@ -680,14 +684,7 @@ test.describe('Post Detail — a failed channel of the same release', () => {
       attributes: {
         analytics: { snapshot: null, state: 'unavailable' },
         credentialId: `credential-${id}`,
-        error:
-          state === 'failed'
-            ? {
-                code: 'provider_credits_depleted',
-                isRetryable: false,
-                message: spendCapMessage,
-              }
-            : null,
+        error: state === 'failed' ? error : null,
         executionState: state,
         platform,
         releaseId,
@@ -738,11 +735,16 @@ test.describe('Post Detail — a failed channel of the same release', () => {
         });
       },
     );
-  });
+  }
 
   test('explains the X spend cap without retrying the failed channel', async ({
     authenticatedPage,
   }) => {
+    await mockFailedChannel(authenticatedPage, {
+      code: 'provider_credits_depleted',
+      isRetryable: false,
+      message: spendCapMessage,
+    });
     const postsPage = new PostsPage(authenticatedPage);
     await postsPage.gotoPostDetail(linkedinPostId);
 
@@ -758,6 +760,49 @@ test.describe('Post Detail — a failed channel of the same release', () => {
     await expect(
       row.getByRole('button', { name: 'Retry publish' }),
     ).toHaveCount(0);
+  });
+
+  test('shows the failed X channel with its error and retries it from the published post', async ({
+    authenticatedPage,
+  }) => {
+    await mockFailedChannel(authenticatedPage, {
+      code: 'provider_timeout',
+      isRetryable: true,
+      message: 'Provider timed out.',
+    });
+    const retried: string[] = [];
+    await authenticatedPage.route(
+      `**/api.genfeed.ai/**/posts/${xPostId}/retry`,
+      async (route) => {
+        retried.push(route.request().method());
+        await route.fulfill({
+          body: JSON.stringify({
+            data: {
+              attributes: { status: 'scheduled' },
+              id: xPostId,
+              type: 'posts',
+            },
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(linkedinPostId);
+
+    const row = authenticatedPage.getByTestId(
+      `post-needs-you-row-failed-target-${xPostId}`,
+    );
+    await expect(row).toBeVisible({ timeout: 15000 });
+    await expect(row).toContainText('Provider timed out.');
+    await expect(row).toHaveAttribute('role', 'alert');
+    await expect(row).toHaveClass(/text-destructive/);
+
+    await row.getByRole('button', { name: 'Retry publish' }).click();
+
+    await expect.poll(() => retried).toEqual(['POST']);
   });
 });
 
