@@ -5,6 +5,7 @@ import { createBrandAppRoute } from '@genfeedai/contracts/constants';
 import type { IActivity } from '@genfeedai/contracts/interfaces';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { ListRow } from '@ui/lists/list-row/ListRow';
+import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import DateText from '@ui/time/DateText';
@@ -33,6 +34,13 @@ import {
 } from './workspace-surface-parts';
 
 const ACTIVITY_ROW_LIMIT = 5;
+const ACTIVITY_MODULES = [
+  'all',
+  'library',
+  'publishing',
+  'automation',
+  'discovery',
+] as const;
 export default function WorkspaceActivitySurface({
   activityHref,
   orgSlug,
@@ -73,30 +81,32 @@ export default function WorkspaceActivitySurface({
           {translate('home.activity.title')}
         </SurfaceTitleLink>
       }
-      toolbar={
-        <fieldset
-          className="flex flex-wrap gap-2 px-4 py-2"
-          aria-label={translate('home.activity.modulesLabel')}
-        >
-          {['all', 'library', 'publishing', 'automation', 'discovery'].map(
-            (value) => (
-              <Button
-                key={value}
-                aria-pressed={module === value}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.GHOST}
-                onClick={() => setModule(value)}
-              >
-                {translate(`home.activity.modules.${value}`)}
-              </Button>
-            ),
-          )}
+      actions={
+        <>
+          <FilterMenu
+            align="end"
+            facets={[
+              {
+                defaultValue: 'all',
+                key: 'module',
+                label: translate('home.activity.modulesLabel'),
+                onChange: setModule,
+                options: ACTIVITY_MODULES.map((value) => ({
+                  label: translate(`home.activity.modules.${value}`),
+                  value,
+                })),
+                selection: 'single',
+                value: module,
+              },
+            ]}
+            onClear={() => setModule('all')}
+          />
           <Button asChild size={ButtonSize.SM} variant={ButtonVariant.GHOST}>
             <Link href={activityHref}>
               {translate('home.activity.fullHistory')}
             </Link>
           </Button>
-        </fieldset>
+        </>
       }
     >
       {isError ? (
