@@ -53,6 +53,18 @@ describe('Tailwind theme selector contract', () => {
     expect(sidebar).toContain('data-motion="allow"');
   });
 
+  it('switches theme colors by data-theme, never by color-scheme', () => {
+    // The app sets no color-scheme, so light-dark() never sees the dark theme
+    // and the production CSS build can polyfill it to an invalid value.
+    for (const file of ['globals.css', 'shadcn-theme.css', 'theme.css']) {
+      const source = readFileSync(
+        join(process.cwd(), '../../packages/styles', file),
+        'utf8',
+      );
+      expect(source).not.toContain('light-dark(');
+    }
+  });
+
   it('binds dark variants to the data-theme attribute used by next-themes', () => {
     const source = readFileSync(
       join(process.cwd(), '../../packages/styles/globals.css'),

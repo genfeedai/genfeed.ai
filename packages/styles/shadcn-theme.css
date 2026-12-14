@@ -85,10 +85,21 @@
   [data-theme="light"] {
     --gen-accent: 0 0% 9%;
     --gen-accent-bright: 0 0% 20%;
+    --composer-alpha: 100%;
+    --composer-inset-alpha: 90%;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+      --composer-alpha: 80%;
+      --composer-inset-alpha: 0%;
+    }
   }
 
   [data-theme="dark"] {
     --gen-accent: 0 0% 93%;
     --gen-accent-bright: 0 0% 85%;
+    --composer-alpha: 80%;
+    --composer-inset-alpha: 0%;
   }
 }
