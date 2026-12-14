@@ -218,6 +218,9 @@ async function installBridge(
               };
             },
           } satisfies Pick<IGenfeedDesktopBridge['auth'], 'onDidChangeSession'>,
+          notifications: {
+            notify: async () => undefined,
+          } satisfies IGenfeedDesktopBridge['notifications'],
         },
         configurable: true,
       });
