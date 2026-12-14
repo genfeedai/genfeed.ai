@@ -503,6 +503,12 @@ several clients, stagger retries so they do not all reconnect at once.
 
 ## Tool errors
 
+For a single JSON-RPC request, Genfeed echoes the request ID even when
+authentication or rate limiting stops the call before dispatch. Match errors
+by ID when several calls are in flight. A `429` with `retryAfterSeconds` gives
+the wait before retrying. If a write times out without a response, check its
+state before retrying to avoid duplicate drafts or uploads.
+
 A gating failure is a tool result with `isError: true`. `structuredContent`
 is the contract below, not a generic 500 and not a bare string. The same
 object is `error.data` on the JSON-RPC response when the Streamable HTTP
