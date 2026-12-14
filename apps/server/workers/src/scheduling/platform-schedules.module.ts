@@ -1,3 +1,5 @@
+import { DailyCoachService } from '@api/analytics/daily-coach.service';
+import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 import { AgentTransferRollupModule } from '@api/collections/agent-transfers/agent-transfer-rollup.module';
 import { BrandRelocationJobsModule } from '@api/collections/brands/brand-relocation-jobs.module';
 import { ContextEmbeddingCoreModule } from '@api/collections/contexts/context-embedding-core.module';
@@ -8,6 +10,7 @@ import { PlatformSettingsModule } from '@api/collections/platform-settings/platf
 import { WorkflowExecutionsModule } from '@api/collections/workflow-executions/workflow-executions.module';
 import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
+import { AccountAnalyticsSnapshotService } from '@api/endpoints/analytics/account-analytics-snapshot.service';
 import { WebhooksCoreModule } from '@api/endpoints/webhooks/webhooks-core.module';
 import { AdDialogueVerificationModule } from '@api/services/ad-dialogue-verification/ad-dialogue-verification.module';
 import { AdminRecapModule } from '@api/services/admin-recap/admin-recap.module';
@@ -17,6 +20,7 @@ import { GenerationJudgeModule } from '@api/services/generation-judge/generation
 import { CrunModule } from '@api/services/integrations/crun/crun.module';
 import { GoogleSearchConsoleModule } from '@api/services/integrations/google-search-console/google-search-console.module';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import { NotificationsModule } from '@api/services/notifications/notifications.module';
 import { WorkspaceTaskRollupModule } from '@api/services/task-orchestration/workspace-task-rollup.module';
 import { VideoCompletionCoreModule } from '@api/services/video-completion/video-completion-core.module';
 import {
@@ -64,6 +68,7 @@ import { CronXRepliesModule } from '@workers/crons/x-replies/cron.x-replies.modu
 import { CronYoutubeModule } from '@workers/crons/youtube/cron.youtube.module';
 import { QueueMetricsModule } from '@workers/monitoring/queue-metrics.module';
 import { NotificationDeliveryRecoveryModule } from '@workers/processors/api/queues/notification-delivery/notification-delivery-recovery.module';
+import { ChannelHistoryService } from '@workers/scheduling/channel-history.service';
 import { PendingWorkflowExecutionReconcileService } from '@workers/scheduling/pending-workflow-execution-reconcile.service';
 import { PlatformAccountTaskHandlers } from '@workers/scheduling/platform-account-task-handlers.service';
 import { PlatformMediaSchedulesService } from '@workers/scheduling/platform-media-schedules.service';
@@ -78,6 +83,7 @@ import { ProviderModelFetchService } from '@workers/scheduling/provider-model-fe
 import { PublishSweepsProcessor } from '@workers/scheduling/publish-sweeps.processor';
 import { WorkflowContinuationReconcileService } from '@workers/scheduling/workflow-continuation-reconcile.service';
 import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
+import { DailyBriefScheduleService } from './daily-brief-schedule.service';
 
 @Module({
   imports: [
@@ -97,6 +103,8 @@ import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
     IngredientsModule,
     VideoCompletionCoreModule,
     WebhooksCoreModule,
+    BrandAccessModule,
+    NotificationsModule,
     AdminRecapModule,
     WorkspaceTaskRollupModule,
     AgentTransferRollupModule,
@@ -165,10 +173,14 @@ import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
     ReplicateService,
     CrunReconcileService,
     PlatformMediaSchedulesService,
+    ChannelHistoryService,
+    AccountAnalyticsSnapshotService,
     PlatformSearchSchedulesService,
     PlatformScheduleRegistryService,
     PlatformMediaTaskHandlers,
     PlatformPublishingTaskHandlers,
+    DailyBriefScheduleService,
+    DailyCoachService,
     PlatformAccountTaskHandlers,
     PlatformSchedulesProcessor,
     ProviderModelFetchService,

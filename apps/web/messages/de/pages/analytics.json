@@ -1,4 +1,19 @@
 {
+  "dailyCoach": {
+    "title": "Tagesbericht",
+    "retry": "Erneut versuchen",
+    "hit": "Beste Resonanz",
+    "flop": "Schwächste Resonanz",
+    "nextPost": "Nächster Beitrag",
+    "description": "Vergleiche Kommentare der letzten 24 Stunden. Dieser Bericht ersetzt den Bericht für andere Marken.",
+    "pending": "Dein Bericht erscheint nach {time} ({timezone}).",
+    "time": "Ortszeit",
+    "save": "Zeit speichern",
+    "enable": "Tagesbericht aktivieren",
+    "disable": "Deaktivieren",
+    "email": "Per E-Mail und hier in Analytics.",
+    "failed": "Speichern fehlgeschlagen. Bitte erneut versuchen."
+  },
   "topVideos": {
     "title": "Top-Videos",
     "timeframe": "Zeitraum",
@@ -104,6 +119,16 @@
     "breakoutsOnly": "Nur Durchbrüche",
     "label": "Ausreißer-Filter",
     "outliersFirst": "Ausreißer zuerst"
+  },
+  "breakdown": {
+    "heading": "Warum dieser Beitrag auffällt",
+    "views": "{delta} Aufrufe über dem Median von {count} vergleichbaren Beiträgen.",
+    "impressions": "{delta} Impressionen über dem Median von {count} vergleichbaren Beiträgen.",
+    "organic": "Der Zuwachs ist organisch. Vergleiche den Einstieg mit einem typischen Beitrag im selben Format.",
+    "uncertain": "Werbung oder Platzierung könnten dazu beigetragen haben. Der Einfluss des Einstiegs bleibt eine Vermutung.",
+    "videoTest": "Teste das erste Bild. Zeige zuerst das Ergebnis und vergleiche die Aufrufe mit einem ähnlichen Video.",
+    "carouselTest": "Teste das Titelbild. Zeige den Nutzen zuerst und behalte die Reihenfolge der anderen Folien bei.",
+    "textTest": "Behalte das Thema bei und ändere nur die erste Zeile. Vergleiche die Sichtbarkeit im gleichen Zeitraum."
   },
   "outliers": {
     "analyzeHook": "Hook analysieren",
@@ -608,6 +633,18 @@
   },
   "topPosts": {
     "topPosts": "Top-Beiträge"
+  },
+  "hookLibrary": {
+    "title": "Einstiege nach Wirkung",
+    "all": "Alle",
+    "curiosity": "Neugier",
+    "practical": "Praxistipps",
+    "avoidance": "Fehler vermeiden",
+    "urgency": "Dringlichkeit",
+    "specificity": "Zahlen",
+    "other": "Sonstige",
+    "metrics": "Ø {views} Aufrufe · {count, plural, one {# Beitrag} other {# Beiträge}}",
+    "use": "Einstieg verwenden"
   },
   "hooks": {
     "topPerformingHookPatterns": "Leistungsstärkste Hook-Muster",

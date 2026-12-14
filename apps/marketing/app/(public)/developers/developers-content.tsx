@@ -22,6 +22,7 @@ import { formatNumberWithCommas } from '@helpers/formatting/format/format.helper
 import CommandBlock from '@public/agent-clients/agent-client-command-block';
 import { EnvironmentService } from '@services/core/environment.service';
 import Card from '@ui/card/Card';
+import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Badge } from '@ui/primitives/badge';
 import {
   GridFrame,
@@ -66,19 +67,19 @@ function FinishedOutput(): React.ReactElement | null {
       </Text>
       <div className="grid grid-cols-1 gap-1.5 md:grid-cols-[minmax(0,320px)_1fr]">
         <div className="overflow-hidden rounded-lg bg-card shadow-border-strong">
-          <video
-            aria-label={OUTPUT_ASSET.alt}
-            className="aspect-[9/16] w-full object-cover"
-            controls
-            loop
-            muted
-            playsInline
-            poster={OUTPUT_ASSET.poster}
-            preload="none"
-          >
-            <source src={OUTPUT_ASSET.webm} type="video/webm" />
-            <source src={OUTPUT_ASSET.mp4} type="video/mp4" />
-          </video>
+          <VideoPlayer
+            ariaLabel={OUTPUT_ASSET.alt}
+            webmSrc={OUTPUT_ASSET.webm}
+            src={OUTPUT_ASSET.mp4}
+            mediaProps={{
+              poster: OUTPUT_ASSET.poster,
+              preload: 'none',
+              loop: true,
+              muted: true,
+            }}
+            className="h-auto"
+            mediaClassName="h-auto aspect-[9/16] object-cover"
+          />
         </div>
         <Card padding={CardPadding.LG}>
           <div className="flex flex-col justify-center gap-4">

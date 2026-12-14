@@ -104,8 +104,14 @@ describe('handleAccountManagementTool', () => {
     const result = await call(client, 'get_orgs', {});
 
     const text = textOf(result.content[0]);
-    expect(text).toContain('must name the organization it acts in');
+    expect(text).toContain('names the organization and brand');
     expect(text).not.toContain('reconnect');
+    expect(text).toContain('Acme Main');
+    expect(text).toContain('Beta Studio');
+    for (const routing of ['org-a', 'org-b', 'brand-a', 'brand-b']) {
+      expect(text).not.toContain(routing);
+    }
+    expect(text).not.toMatch(/brandId|structured result|slug/);
     expect(result.structuredContent?.data).toMatchObject({
       canSwitchOrganizations: true,
     });

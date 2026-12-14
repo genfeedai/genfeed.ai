@@ -103,6 +103,7 @@ const ANALYTICS_POST_REFRESH_PLATFORMS = [
   CredentialPlatform.INSTAGRAM,
   CredentialPlatform.LINKEDIN,
   CredentialPlatform.MASTODON,
+  CredentialPlatform.REDDIT,
   CredentialPlatform.PINTEREST,
   CredentialPlatform.THREADS,
   CredentialPlatform.TIKTOK,
@@ -568,6 +569,7 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
           CredentialPlatform.INSTAGRAM,
           CredentialPlatform.LINKEDIN,
           CredentialPlatform.MASTODON,
+          CredentialPlatform.REDDIT,
           CredentialPlatform.PINTEREST,
           CredentialPlatform.TIKTOK,
         ],
@@ -733,6 +735,7 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
       case CredentialPlatform.INSTAGRAM:
       case CredentialPlatform.LINKEDIN:
       case CredentialPlatform.MASTODON:
+      case CredentialPlatform.REDDIT:
       case CredentialPlatform.PINTEREST:
       case CredentialPlatform.TIKTOK:
         return ANALYTICS_COLLECTION_CHILD_WORKFLOW_IDS.SOCIAL;

@@ -10,6 +10,10 @@ describe('scheduler analytics collection capability', () => {
         status: TargetAnalyticsCapability.SUPPORTED,
       },
     );
+    expect(getSchedulerAnalyticsCapability(CredentialPlatform.REDDIT)).toEqual({
+      freshnessWindowMs: 2 * 60 * 60 * 1000,
+      status: TargetAnalyticsCapability.SUPPORTED,
+    });
     expect(getSchedulerAnalyticsCapability(CredentialPlatform.YOUTUBE)).toEqual(
       {
         freshnessWindowMs: 2 * 60 * 60 * 1000,

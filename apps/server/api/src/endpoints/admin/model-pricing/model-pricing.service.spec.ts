@@ -931,6 +931,28 @@ describe('inactive models in the pricing report', () => {
     expect(row.attentionLevel).toBe('red');
   });
 
+  it('does not flag a switched-off row a reviewer rejected: that decision is recorded', () => {
+    const row = projectAdminModelPricing(
+      { ...inactive, reviewStatus: 'rejected' } as Model,
+      [],
+      3.33,
+      retrievedAt,
+    );
+
+    expect(row.attentionLevel).toBeNull();
+  });
+
+  it('still flags a rejected row that is switched on', () => {
+    const row = projectAdminModelPricing(
+      { ...inactive, isActive: true, reviewStatus: 'rejected' } as Model,
+      [],
+      3.33,
+      retrievedAt,
+    );
+
+    expect(row.attentionLevel).toBe('red');
+  });
+
   it('never flags a retired row, which dispatch stops on', () => {
     const row = projectAdminModelPricing(
       { ...inactive, lifecycle: 'RETIRED' } as unknown as Model,

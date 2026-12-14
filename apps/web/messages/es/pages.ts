@@ -47,6 +47,7 @@ const PAGE_LOADERS = {
   organizationSettings: () => import('./pages/organizationSettings.json'),
   outreachCampaign: () => import('./pages/outreachCampaign.json'),
   platformFlags: () => import('./pages/platformFlags.json'),
+  notificationChannels: () => import('./pages/notificationChannels.json'),
   platforms: () => import('./pages/platforms.json'),
   posts: () => import('./pages/posts.json'),
   productEmailPreferences: () => import('./pages/productEmailPreferences.json'),

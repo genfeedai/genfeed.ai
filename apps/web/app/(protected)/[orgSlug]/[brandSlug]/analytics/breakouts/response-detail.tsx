@@ -9,6 +9,7 @@ import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
+import PostBreakdown from '@/features/analytics/components/PostBreakdown';
 import type { BreakoutResponseDetailProps } from '@/features/analytics/props/breakout-response-detail.props';
 
 export default function BreakoutResponseDetail({
@@ -91,6 +92,18 @@ export default function BreakoutResponseDetail({
           </Text>
         )}
       </div>
+      {trigger && source.status === 'current' && (
+        <PostBreakdown
+          metric={trigger.metric}
+          value={trigger.targetValue}
+          median={trigger.median}
+          sampleSize={trigger.sampleSize}
+          format={source.format}
+          distribution={
+            trigger.exposureScope === 'organic' ? 'organic' : 'uncertain'
+          }
+        />
+      )}
       <div className="space-y-3">
         <Heading as="h3" size="md">
           {t('outputsHeading')}

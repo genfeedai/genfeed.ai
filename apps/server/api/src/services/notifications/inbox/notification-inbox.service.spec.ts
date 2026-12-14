@@ -903,4 +903,53 @@ describe('NotificationInboxService', () => {
       expect(prisma.notificationInboxItem.updateMany).not.toHaveBeenCalled();
     });
   });
+
+  describe('drafts ready alerts', () => {
+    const draftsReadyItem = (
+      id: string,
+      payload: Record<string, unknown> = {
+        brandId: 'brand-1',
+        draftCount: 3,
+        kind: 'drafts_ready',
+        turboRunId: 'run-42',
+        version: 1,
+      },
+    ) =>
+      fixture(1, {
+        id,
+        topic: 'publishing.drafts_ready',
+        event: {
+          sourceId: 'brand-1',
+          sourceType: 'brand_drafts_ready',
+          eventKey: 'drafts-ready-for-review',
+          payload,
+        },
+      });
+
+    it('links publishing.drafts_ready items to the brand approvals queue', async () => {
+      const { service, prisma } = await setup();
+      prisma.notificationInboxItem.findMany.mockResolvedValue([
+        draftsReadyItem('item-1'),
+      ]);
+      prisma.brand.findMany.mockResolvedValue([
+        { id: 'brand-1', slug: 'main' },
+      ]);
+
+      const [doc] = (await service.list('org', 'recipient')).docs;
+      expect(doc.topic).toBe('publishing.drafts_ready');
+      expect(doc.outcome).toBe('completed');
+      expect(doc.severity).toBe('info');
+      expect(doc.sourceHref).toBe('/acme/main/publishing/approvals/run-42');
+    });
+
+    it('omits sourceHref when the member cannot access the brand', async () => {
+      const { service, prisma } = await setup();
+      prisma.notificationInboxItem.findMany.mockResolvedValue([
+        draftsReadyItem('item-1'),
+      ]);
+
+      const [doc] = (await service.list('org', 'recipient')).docs;
+      expect(doc.sourceHref).toBeNull();
+    });
+  });
 });

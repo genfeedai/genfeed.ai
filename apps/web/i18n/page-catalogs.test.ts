@@ -67,6 +67,7 @@ const ORIGINAL_NAMES = [
   'library',
   'livestreamBots',
   'models',
+  'notificationChannels',
   'onboarding',
   'organizationLanding',
   'organizationRouting',

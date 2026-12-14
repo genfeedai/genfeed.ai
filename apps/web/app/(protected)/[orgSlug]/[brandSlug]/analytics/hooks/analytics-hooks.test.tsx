@@ -56,6 +56,12 @@ const mocks = vi.hoisted(() => ({
   organizationId: 'org-1' as string | null,
 }));
 
+vi.mock('@/components/lazy/modal/LazyModal', () => ({
+  LazyModalPost: ({ initialDescription }: { initialDescription: string }) => (
+    <div role="dialog">{initialDescription}</div>
+  ),
+}));
+
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
     brandId: 'brand-1',
@@ -322,6 +328,22 @@ describe('AnalyticsHooks', () => {
     mocks.getAnalyticsService.mockResolvedValue({
       getViralHooks: mocks.getViralHooks,
     });
+  });
+
+  it('filters by lever and opens only the original hook in an editable draft', async () => {
+    render(analyticsHooksTree());
+    const library = within(
+      await screen.findByRole('region', { name: 'Hook library by lever' }),
+    );
+    expect(
+      library.getAllByRole('button', { name: 'Use this hook' }),
+    ).toHaveLength(2);
+    fireEvent.click(library.getByRole('button', { name: 'Avoiding mistakes' }));
+    expect(library.queryByText('Open with a pattern interrupt')).toBeNull();
+    fireEvent.click(library.getByRole('button', { name: 'Use this hook' }));
+    expect(screen.getByRole('dialog').textContent).toBe(
+      'Three mistakes I made',
+    );
   });
 
   it('renders hook analytics and refreshes with brand query params', async () => {

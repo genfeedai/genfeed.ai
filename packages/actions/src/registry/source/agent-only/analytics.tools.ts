@@ -4,7 +4,7 @@ export const AGENT_ANALYTICS_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Get organization analytics, a post analytics snapshot, or analytics for the latest published post related to a selected content item. Use metric organic_search for Search Console queries, pages, search opportunities, article briefs, sitemaps and sampled indexing checks.',
+      'Get organization analytics, a post analytics snapshot, or analytics for the latest published post related to a selected content item. Use metric daily_brief for the selected brand’s scheduled coaching brief. Use metric organic_search for Search Console queries, pages, search opportunities, article briefs, sitemaps and sampled indexing checks.',
     name: 'get_analytics',
     parameters: {
       properties: {
@@ -31,6 +31,7 @@ export const AGENT_ANALYTICS_TOOLS: SourceTool[] = [
           description:
             'Specific metric to retrieve for organization summaries.',
           enum: [
+            'daily_brief',
             'organic_search',
             'engagement',
             'reach',

@@ -1,4 +1,19 @@
 {
+  "dailyCoach": {
+    "title": "Today’s brief",
+    "retry": "Retry daily brief",
+    "hit": "What hit",
+    "flop": "What flopped",
+    "nextPost": "What to post next",
+    "description": "Compare comments on posts from the past day. Turning this on replaces any daily brief for another brand.",
+    "pending": "Your brief will appear after {time} ({timezone}).",
+    "time": "Local time",
+    "save": "Save time",
+    "enable": "Enable daily brief",
+    "disable": "Turn off",
+    "email": "Delivery by email and here in Analytics.",
+    "failed": "Could not save your schedule. Try again."
+  },
   "topVideos": {
     "title": "Top videos",
     "timeframe": "Timeframe",
@@ -104,6 +119,16 @@
     "breakoutsOnly": "Breakouts only",
     "label": "Outlier filter",
     "outliersFirst": "Outliers first"
+  },
+  "breakdown": {
+    "heading": "Why this post stood out",
+    "views": "{delta} more views than the median across {count} comparable posts.",
+    "impressions": "{delta} more impressions than the median across {count} comparable posts.",
+    "organic": "The lift came from organic distribution. Compare the opening with a typical post in the same format.",
+    "uncertain": "Promotion or placement may have contributed. Treat the opening as a hypothesis.",
+    "videoTest": "Test the first frame. Show the result before the setup and compare views on a similar video.",
+    "carouselTest": "Test the cover. Lead with the payoff and keep the remaining slides in the same order.",
+    "textTest": "Keep the topic and change only the opening line. Compare exposure over the same time window."
   },
   "outliers": {
     "analyzeHook": "Analyze hook",
@@ -608,6 +633,18 @@
   },
   "topPosts": {
     "topPosts": "Top posts"
+  },
+  "hookLibrary": {
+    "title": "Hook library by lever",
+    "all": "All",
+    "curiosity": "Curiosity",
+    "practical": "Practical advice",
+    "avoidance": "Avoiding mistakes",
+    "urgency": "Urgency",
+    "specificity": "Numbers",
+    "other": "Other",
+    "metrics": "{views} avg views · {count, plural, one {# post} other {# posts}}",
+    "use": "Use this hook"
   },
   "hooks": {
     "topPerformingHookPatterns": "Top Performing Hook Patterns",

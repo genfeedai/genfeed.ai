@@ -1,0 +1,27 @@
+{
+  "channels": {
+    "desktop": "Escritorio",
+    "email": "Correo electrónico",
+    "in_app": "En la app",
+    "push": "Push"
+  },
+  "description": "Elige dónde recibir avisos sobre borradores, noticias y resúmenes diarios.",
+  "loadError": "No se pudieron cargar las preferencias de canales de notificación.",
+  "retry": "Reintentar",
+  "saveError": "No se pudo guardar tu preferencia de canal de notificación. Inténtalo de nuevo.",
+  "title": "Canales de notificación",
+  "topics": {
+    "analyticsDailyBrief": {
+      "description": "Tu resumen diario de rendimiento en los canales conectados.",
+      "label": "Resumen diario de analíticas"
+    },
+    "discoveryNews": {
+      "description": "Noticias del sector y señales relevantes para tus marcas.",
+      "label": "Noticias de descubrimiento"
+    },
+    "publishingDraftsReady": {
+      "description": "Cuando llegan borradores programados o generados a Aprobaciones.",
+      "label": "Borradores listos para revisar"
+    }
+  }
+}

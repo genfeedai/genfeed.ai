@@ -24,6 +24,8 @@ export interface ApiError {
     };
     data?: ApiErrorResponseData;
   };
+  /** The transport's own code, such as `ECONNABORTED` when the budget ran out. */
+  code?: string;
   message?: string;
 }
 

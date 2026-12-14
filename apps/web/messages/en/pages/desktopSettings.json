@@ -1,6 +1,12 @@
 {
   "title": "Desktop",
   "unavailable": "Workspace folders and editing tools are part of the Genfeed Desktop app.",
+  "startup": {
+    "title": "Startup",
+    "openAtLoginLabel": "Open at login",
+    "openAtLoginDescription": "Start Genfeed Desktop automatically when you sign in to this computer.",
+    "saveError": "Could not update the open-at-login setting. Try again."
+  },
   "workspace": {
     "title": "Workspace",
     "description": "The folder Desktop works in on this computer. Finished files go to the Library of the brand it is paired with; everything else stays on disk.",

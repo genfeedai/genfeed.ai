@@ -1,0 +1,27 @@
+{
+  "channels": {
+    "desktop": "Desktop",
+    "email": "Email",
+    "in_app": "In-app",
+    "push": "Push"
+  },
+  "description": "Choose where you receive updates for drafts, news and daily briefs.",
+  "loadError": "Notification channel preferences could not be loaded.",
+  "retry": "Retry",
+  "saveError": "Your notification channel preference could not be saved. Please try again.",
+  "title": "Notification Channels",
+  "topics": {
+    "analyticsDailyBrief": {
+      "description": "Your daily performance brief across connected channels.",
+      "label": "Daily analytics brief"
+    },
+    "discoveryNews": {
+      "description": "Relevant industry news and signals for your brands.",
+      "label": "Discovery news"
+    },
+    "publishingDraftsReady": {
+      "description": "When scheduled or generated drafts arrive in Approvals.",
+      "label": "Drafts ready for review"
+    }
+  }
+}

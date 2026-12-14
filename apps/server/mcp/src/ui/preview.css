@@ -1,6 +1,18 @@
 @import "../../../../../packages/styles/globals.css";
 
 /* A tall image or video in a post stays a feed-sized crop, as on the platform. */
-.post [data-testid^="platform-preview-media-"] {
+.post
+  [data-testid^="platform-preview-media-"]:not(
+    [data-media-layout="carousel"] *
+  ) {
   max-height: 26rem;
+}
+
+.post [data-media-layout="carousel"] {
+  max-width: 20.8rem;
+  margin-inline: auto;
+}
+
+.post [data-testid="preview-carousel-track"] img {
+  object-fit: contain;
 }

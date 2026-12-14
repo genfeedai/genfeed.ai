@@ -9,6 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { filmCopy } from './film-copy';
 import { filmDraftKey } from './film-draft';
+import { FilmHero } from './film-landing';
 import { FilmOrderPage } from './film-order';
 import FilmQuestionnaire from './film-questionnaire';
 import { questions, sample } from './film-questions';
@@ -279,6 +280,32 @@ describe('Christmas film', () => {
       screen.getByRole('radio', { name: filmCopy('en').gift('kids') }),
     ).toBeChecked();
   });
+  it('lets visitors play the sample film', () => {
+    render(<FilmHero locale="en" />);
+    expect(
+      screen.getByRole('button', { name: 'Play video' }),
+    ).toBeInTheDocument();
+  });
+
+  it('offers playback when the finished film arrives', async () => {
+    get.mockResolvedValue({
+      names: ['Mia'],
+      paid: true,
+      tier: 'classic',
+      phase: 'ready',
+      filmType: 'kids',
+      addons: [],
+      files: {},
+      scenes: [],
+      videoUrl: 'https://test.invalid/movie.mp4',
+      regenerations: 0,
+    });
+    render(<FilmOrderPage token="private" locale="en" />);
+    expect(
+      await screen.findByRole('button', { name: 'Play video' }),
+    ).toBeInTheDocument();
+  });
+
   it('approves the edited narration and disables further changes at the limit', async () => {
     get.mockResolvedValue({
       names: ['Mia'],

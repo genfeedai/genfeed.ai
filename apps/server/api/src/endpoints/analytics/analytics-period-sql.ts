@@ -39,16 +39,54 @@ const OBSERVED_VIEWS_SQL = `CASE
   WHEN "totalViews" > 0 THEN "totalViews"
   ELSE NULL END`;
 
-const SNAPSHOT_COLUMNS = Prisma.raw(
-  '"postId", "platform", "date", "totalViews", "impressions", "totalLikes", "totalComments", "totalShares", "totalSaves"',
+const COUNTER_COLUMNS = Prisma.raw(
+  '"totalLikes", "totalComments", "totalShares", "totalSaves"',
 );
 
+const SNAPSHOT_COLUMNS = Prisma.sql`"postId", "platform", "date", "publishedAt", "totalViews", "impressions", ${COUNTER_COLUMNS}`;
+
 /**
- * `history` CTE shared by the period queries: each post and platform's
- * in-window snapshots plus the latest snapshot before the window, with the
- * previous counters attached by LAG. Only that one pre-window row can be the
- * LAG predecessor of an in-window row, so older history is never read; the
- * cost follows the window and the number of posts, not the account's age.
+ * Same tenant on both sides. Written as IS NOT DISTINCT FROM because it is not
+ * indexable: the joins then go through the selective id next to it. With plain
+ * equality the planner can pick a tenant index and read a whole brand per row.
+ */
+export function sameTenant(left: string, right: string): Prisma.Sql {
+  return Prisma.raw(
+    ['organizationId', 'brandId']
+      .map((key) => `${left}."${key}" IS NOT DISTINCT FROM ${right}."${key}"`)
+      .join(' AND '),
+  );
+}
+
+/** Latest pre-window value of a column; a measured-only one skips null rows. */
+function latestBaseline(column: string, isMeasuredOnly = false): Prisma.Sql {
+  return Prisma.raw(
+    `(ARRAY_AGG(o."${column}" ORDER BY o."date" DESC, (o."postId" = d.destination_id) DESC, o."postId")${isMeasuredOnly ? ` FILTER (WHERE o."${column}" IS NOT NULL)` : ''})[1]`,
+  );
+}
+
+/**
+ * Last measured value strictly before the current row. The date leads the
+ * array, so MAX picks the most recent measurement, not the highest value.
+ */
+function previousMeasured(column: string): Prisma.Sql {
+  return Prisma.raw(
+    `((MAX(ARRAY[EXTRACT(EPOCH FROM "date"), "${column}"]) FILTER (WHERE "${column}" IS NOT NULL) OVER (w ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING))[2])::int`,
+  );
+}
+
+/**
+ * `history` CTE shared by the period queries: each destination and platform's
+ * in-window snapshots plus one baseline row from before the window, with the
+ * previous counters attached by window functions. Every step is one set-based
+ * pass, so the cost follows the rows of the posts measured in the window:
+ *
+ * - `destinations` resolves, once per post, the canonical post for a provider
+ *   publication (native before extension import). It includes duplicates with
+ *   no in-window rows, because they can hold the baseline.
+ * - `baseline` is the latest pre-window row per destination. Views and
+ *   impressions each come from their own latest measured row.
+ *
  * Gains are emitted for in-window rows only, counter decreases count as 0.
  * Views and impressions retain their own units and availability. Missing
  * predecessors do not manufacture a baseline for older posts. Across a gap,
@@ -64,84 +102,70 @@ function periodHistoryCte(options: {
   const platformFilter = options.platformFilter ?? Prisma.empty;
   return Prisma.sql`
     WITH scoped_observations AS NOT MATERIALIZED (
-      SELECT * FROM "post_analytics"
+      SELECT "postId", "organizationId", "brandId", "platform", "date",
+        ${Prisma.raw(OBSERVED_VIEWS_SQL)} AS "totalViews", "impressions", ${COUNTER_COLUMNS}
+      FROM "post_analytics"
       WHERE "isDeleted" = false AND "date" <= ${options.endDate}
         ${options.brandFilter} ${platformFilter} ${options.orgFilter}
-    ), destination_observations AS NOT MATERIALIZED (
-      SELECT o.*, COALESCE(identity.id, o."postId") AS destination_id
-      FROM scoped_observations o
-      INNER JOIN posts p ON p.id = o."postId" AND p."organizationId" = o."organizationId"
-        AND p."brandId" = o."brandId" AND p."isDeleted" = false
-      LEFT JOIN LATERAL (
-        SELECT candidate.id FROM posts candidate
-        WHERE p."externalId" IS NOT NULL AND p."credentialId" IS NOT NULL
-          AND candidate."externalId" = p."externalId" AND candidate."credentialId" = p."credentialId"
-          AND candidate.platform = p.platform AND candidate."brandId" = p."brandId"
-          AND candidate."organizationId" = p."organizationId" AND candidate."isDeleted" = false
-        ORDER BY (COALESCE(candidate.source, '') = 'extension'), candidate.id LIMIT 1
-      ) identity ON true
+    ), window_observations AS MATERIALIZED (
+      SELECT * FROM scoped_observations WHERE "date" >= ${options.startDate}
+    ), window_posts AS MATERIALIZED (
+      SELECT p.id, p."organizationId", p."brandId", p."credentialId", p.platform, p."externalId", p."publishedAt"
+      FROM (SELECT DISTINCT "postId", "organizationId", "brandId" FROM window_observations) o
+      INNER JOIN posts p ON p.id = o."postId" AND ${sameTenant('p', 'o')} AND p."isDeleted" = false
+    ), destinations AS MATERIALIZED (
+      SELECT id AS "postId", "organizationId", "brandId", id AS destination_id, "publishedAt"
+      FROM window_posts
+      WHERE "externalId" IS NULL OR "credentialId" IS NULL OR platform IS NULL
+      UNION ALL
+      SELECT member.id, member."organizationId", member."brandId",
+        FIRST_VALUE(member.id) OVER identity, FIRST_VALUE(member."publishedAt") OVER identity
+      FROM (
+        SELECT DISTINCT "externalId", "credentialId", platform, "brandId", "organizationId" FROM window_posts
+        WHERE "externalId" IS NOT NULL AND "credentialId" IS NOT NULL AND platform IS NOT NULL
+      ) k
+      INNER JOIN posts member ON member."externalId" = k."externalId" AND member."isDeleted" = false
+        AND member."credentialId" IS NOT DISTINCT FROM k."credentialId" AND member.platform IS NOT DISTINCT FROM k.platform
+        AND ${sameTenant('member', 'k')}
+      WINDOW identity AS (
+        PARTITION BY member."externalId", member."credentialId", member.platform, member."brandId", member."organizationId"
+        ORDER BY (COALESCE(member.source, '') = 'extension'), member.id
+      )
     ), in_window AS (
-      SELECT DISTINCT ON (destination_id, "platform", "date")
-        destination_id AS "postId", "platform", "date",
-        ${Prisma.raw(OBSERVED_VIEWS_SQL)} AS "totalViews", "impressions",
-        "totalLikes", "totalComments", "totalShares", "totalSaves"
-      FROM destination_observations
-      WHERE "date" >= ${options.startDate} AND "date" <= ${options.endDate}
-      ORDER BY destination_id, "platform", "date", ("postId" = destination_id) DESC
+      SELECT DISTINCT ON (d.destination_id, o."platform", o."date")
+        d.destination_id AS "postId", o."platform", o."date", d."publishedAt",
+        o."totalViews", o."impressions", ${COUNTER_COLUMNS}
+      FROM window_observations o
+      INNER JOIN destinations d ON d."postId" = o."postId"
+        AND d."organizationId" = o."organizationId" AND d."brandId" = o."brandId"
+      ORDER BY d.destination_id, o."platform", o."date", (o."postId" = d.destination_id) DESC, o."postId"
     ), baseline AS (
-      SELECT b.* FROM (SELECT DISTINCT "postId", "platform" FROM in_window) k
-      CROSS JOIN LATERAL (
-        SELECT destination_id AS "postId", "platform", "date",
-          (SELECT ${Prisma.raw(OBSERVED_VIEWS_SQL)} FROM destination_observations v
-            WHERE v.destination_id = k."postId" AND v.platform = k.platform AND v.date < ${options.startDate}
-              AND (${Prisma.raw(OBSERVED_VIEWS_SQL)}) IS NOT NULL
-            ORDER BY v.date DESC, (v."postId" = v.destination_id) DESC LIMIT 1) AS "totalViews",
-          (SELECT v.impressions FROM destination_observations v
-            WHERE v.destination_id = k."postId" AND v.platform = k.platform AND v.date < ${options.startDate}
-              AND v.impressions IS NOT NULL
-            ORDER BY v.date DESC, (v."postId" = v.destination_id) DESC LIMIT 1) AS impressions,
-          "totalLikes", "totalComments", "totalShares", "totalSaves"
-        FROM destination_observations
-        WHERE destination_id = k."postId" AND "platform" = k."platform"
-          AND "date" < ${options.startDate}
-        ORDER BY "date" DESC, ("postId" = destination_id) DESC LIMIT 1
-      ) b
+      SELECT d.destination_id AS "postId", o."platform", MAX(o."date") AS "date", d."publishedAt",
+        ${latestBaseline('totalViews', true)} AS "totalViews",
+        ${latestBaseline('impressions', true)} AS "impressions",
+        ${latestBaseline('totalLikes')} AS "totalLikes",
+        ${latestBaseline('totalComments')} AS "totalComments",
+        ${latestBaseline('totalShares')} AS "totalShares",
+        ${latestBaseline('totalSaves')} AS "totalSaves"
+      FROM scoped_observations o
+      INNER JOIN destinations d ON d."postId" = o."postId" AND ${sameTenant('d', 'o')}
+      WHERE o."date" < ${options.startDate}
+      GROUP BY d.destination_id, d."publishedAt", o."platform"
     ), snapshots AS (
       SELECT ${SNAPSHOT_COLUMNS} FROM baseline
       UNION ALL
       SELECT ${SNAPSHOT_COLUMNS} FROM in_window
     ), history AS (
       SELECT
-        "postId",
-        "platform",
-        "date",
-        "totalViews",
-        "impressions",
-        (SELECT p."publishedAt" FROM posts p WHERE p.id = snapshots."postId" AND p."isDeleted" = false) AS "publishedAt",
+        ${SNAPSHOT_COLUMNS},
         ${options.startDate}::timestamp AS period_start,
-        previous_impressions.observed_impressions AS prev_impressions,
-        "totalLikes",
-        "totalComments",
-        "totalShares",
-        "totalSaves",
-        previous.observed_views AS prev_views,
+        ${previousMeasured('totalViews')} AS prev_views,
+        ${previousMeasured('impressions')} AS prev_impressions,
         LAG("totalLikes") OVER w AS prev_likes,
         LAG("totalComments") OVER w AS prev_comments,
         LAG("totalShares") OVER w AS prev_shares,
         LAG("totalSaves") OVER w AS prev_saves
       FROM snapshots
-      LEFT JOIN LATERAL (
-        SELECT prior."totalViews" AS observed_views FROM snapshots prior
-        WHERE prior."postId" = snapshots."postId" AND prior.platform = snapshots.platform
-          AND prior.date < snapshots.date AND prior."totalViews" IS NOT NULL
-        ORDER BY prior.date DESC LIMIT 1
-      ) previous ON true
-      LEFT JOIN LATERAL (
-        SELECT prior.impressions AS observed_impressions FROM snapshots prior
-        WHERE prior."postId" = snapshots."postId" AND prior.platform = snapshots.platform
-          AND prior.date < snapshots.date AND prior.impressions IS NOT NULL
-        ORDER BY prior.date DESC LIMIT 1
-      ) previous_impressions ON true
       WINDOW w AS (PARTITION BY "postId", "platform" ORDER BY "date")
     )`;
 }

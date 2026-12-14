@@ -22,6 +22,8 @@ import { extensionPublicationAnalyticsDiscoveryFilter } from '@api/collections/p
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { StalePendingSystemExecutionFinderService } from '@api/collections/workflow-executions/services/stale-pending-system-execution-finder.service';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
+import { AccountAnalyticsService } from '@api/endpoints/analytics/account-analytics.service';
+import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { IngredientFilterUtil } from '@api/helpers/utils/ingredient-filter/ingredient-filter.util';
 import { LibraryShelfUtil } from '@api/helpers/utils/library-shelf/library-shelf.util';
@@ -31,6 +33,7 @@ import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
 import { scopedWhere } from '@api/index';
 import { NotificationInboxService } from '@api/services/notifications/inbox/notification-inbox.service';
 import { BaseService } from '@api/shared/services/base/base.service';
+import { AnalyticsMetric } from '@genfeedai/contracts';
 import { postExecutionStateReadFilter } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { LoggerService } from '@libs/logger/logger.service';
 import type { PrismaService } from '@libs/prisma/prisma.service';
@@ -447,6 +450,52 @@ export const CATALOG: QuerySpec[] = [
       source: 'collections/posts/services/analytics-aggregation.service.ts',
     }),
   ),
+  ...(['ranked-content', 'series'] as const).map(
+    (variant): QuerySpec => ({
+      description: {
+        'ranked-content': 'Ranked content by period gain (history CTE)',
+        series: 'Daily gains per platform (history CTE)',
+      }[variant],
+      group: 'analytics',
+      id: `analytics.${variant}`,
+      prepare: ({ prisma, logger }) => {
+        const analytics = new AnalyticsService(prisma, stub(), logger);
+        const day = (offset: number) =>
+          new Date(Date.now() - offset * 864e5).toISOString().slice(0, 10);
+        const start = day(30);
+        const end = day(0);
+        return tenantScoped((t) =>
+          variant === 'series'
+            ? analytics.getTimeSeriesData(start, end, t.orgId)
+            : analytics.getTopContent(
+                start,
+                end,
+                10,
+                AnalyticsMetric.VIEWS,
+                undefined,
+                undefined,
+                t.orgId,
+              ),
+        );
+      },
+      scope: 'tenant',
+      source: 'endpoints/analytics/analytics.service.ts',
+    }),
+  ),
+  {
+    description: 'Accounts with period gains and lifetime counts (history CTE)',
+    group: 'analytics',
+    id: 'analytics.accounts',
+    prepare: ({ prisma }) => {
+      const accounts = new AccountAnalyticsService(prisma);
+      const day = (offset: number) =>
+        new Date(Date.now() - offset * 864e5).toISOString().slice(0, 10);
+      const range = { endDate: day(0), startDate: day(30) };
+      return tenantScoped((t) => accounts.listAccounts(t.orgId, range));
+    },
+    scope: 'tenant',
+    source: 'endpoints/analytics/account-analytics.service.ts',
+  },
   {
     description:
       'Analytics collection discovery: published posts due for a metrics pull (one org)',

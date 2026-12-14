@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MODEL_KEYS } from './model-keys.constant';
 import { WORKFLOW_CATALOG_DATA } from './workflow-catalog.generated';
 import {
   estimateWorkflowTemplateCredits,
@@ -13,6 +14,16 @@ const template = (key: string) => {
 };
 
 describe('summarizeWorkflowTemplate', () => {
+  it('never selects standard Kling 4.0 on a template run', () => {
+    const offenders = WORKFLOW_CATALOG_DATA.filter((workflow) =>
+      summarizeWorkflowTemplate(workflow).mediaNodes.some(
+        (node) => node.model === MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+      ),
+    ).map((workflow) => workflow.key);
+
+    expect(offenders).toEqual([]);
+  });
+
   it('lists the inputs, the output and the priced step of image-to-video', () => {
     const summary = summarizeWorkflowTemplate(template('image-to-video'));
 
@@ -37,7 +48,7 @@ describe('summarizeWorkflowTemplate', () => {
         actionId: 'videoGen',
         aspectRatio: '16:9',
         duration: 8,
-        model: 'kwaivgi/kling-v4.0',
+        model: 'alibaba/happywan',
         nodeId: 'video-gen',
         resolution: '1080p',
       },
