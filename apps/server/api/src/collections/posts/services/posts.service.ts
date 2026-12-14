@@ -351,7 +351,7 @@ export class PostsService extends BaseService<
     if (!dto || typeof dto !== 'object')
       throw new ValidationException('Update data is required');
     const context = this.postLearningContext();
-    const patch = { id, dto, populate, draftScope };
+    const patch = { id, dto, populate, draftScope, actorUserId };
     const result = await withLearningFenceEscalation((fenceScope) =>
       this.prisma.$transaction((tx) =>
         patchPostWithLearning(tx, context, patch, fenceScope),
@@ -367,7 +367,8 @@ export class PostsService extends BaseService<
       currentPost?.targetExecutionState !== TargetExecutionState.PUBLISHED
     )
       await this.completePublishFirstPostMission(updatedPost);
-    await this.bindScheduledPublish(updatedPost, actorUserId ?? dto.userId);
+    if (result.request)
+      await this.scheduledPostWorkflowQueue?.enqueue(result.request);
     return updatedPost;
   }
 
@@ -989,6 +990,7 @@ export class PostsService extends BaseService<
       return null;
     }
     await this.invalidatePostMutationCache(result.deletedPost.organizationId);
+    for (const emit of result.afterCommit) emit();
     this.logger.log('Post soft deleted successfully', {
       childrenDeleted: result.childrenDeleted,
       id,

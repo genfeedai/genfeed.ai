@@ -116,6 +116,12 @@ export function usePostDetailThread({
     [setChildDescription],
   );
 
+  // Reply writes do not return the parent's new approval state.
+  const refreshScheduledParent = useCallback(async () => {
+    if (post?.targetExecutionState === TargetExecutionState.SCHEDULED)
+      await fetchPost();
+  }, [fetchPost, post?.targetExecutionState]);
+
   // Adds replies before a closing @grok post, which stays last. Replies saved
   // before a failure are still reconciled into local state, and the failure is
   // rethrown so callers can keep what the user was adding.
@@ -190,6 +196,7 @@ export function usePostDetailThread({
         for (const reply of created) {
           updateChildDescriptions(reply.id, reply.description ?? '');
         }
+        await refreshScheduledParent();
       }
 
       if (failure) {
@@ -203,6 +210,7 @@ export function usePostDetailThread({
     [
       post,
       canAddThread,
+      refreshScheduledParent,
       getPostsService,
       notificationsService,
       sortedChildren,
@@ -421,6 +429,7 @@ export function usePostDetailThread({
           });
 
           updateChildDescriptions(newPost.id, newPost.description ?? '');
+          await refreshScheduledParent();
 
           notificationsService.success('Grok feedback request tweet added');
         } else {
@@ -441,6 +450,7 @@ export function usePostDetailThread({
 
             // Remove from child descriptions via setter
             setChildDescription(lastChild.id, '');
+            await refreshScheduledParent();
 
             notificationsService.success('Grok feedback request tweet removed');
           }
@@ -457,6 +467,7 @@ export function usePostDetailThread({
       getPostsService,
       notificationsService,
       isLastChildGrokTweet,
+      refreshScheduledParent,
       sortedChildren,
       setPost,
       updateChildDescriptions,
@@ -490,6 +501,7 @@ export function usePostDetailThread({
         );
         updateDescriptionRefs(grokTweet.id, question);
         updateChildDescriptions(grokTweet.id, question);
+        await refreshScheduledParent();
       } catch (err) {
         logger.error('Failed to change the @grok question', err);
         notificationsService.error('Failed to change the @grok question');
@@ -497,6 +509,7 @@ export function usePostDetailThread({
     },
     [
       isLastChildGrokTweet,
+      refreshScheduledParent,
       sortedChildren,
       getPostsService,
       setPost,
@@ -542,6 +555,7 @@ export function usePostDetailThread({
           });
 
           updateChildDescriptions(newPost.id, newPost.description ?? '');
+          await refreshScheduledParent();
 
           notificationsService.success('First comment added');
         } else {
@@ -562,6 +576,7 @@ export function usePostDetailThread({
             });
 
             setChildDescription(firstCommentPost.id, '');
+            await refreshScheduledParent();
 
             notificationsService.success('First comment removed');
           }
@@ -588,6 +603,7 @@ export function usePostDetailThread({
       getPostsService,
       notificationsService,
       firstCommentPost,
+      refreshScheduledParent,
       sortedChildren,
       setPost,
       updateChildDescriptions,
@@ -677,6 +693,7 @@ export function usePostDetailThread({
           };
         });
 
+        await refreshScheduledParent();
         notificationsService.success('Thread order updated');
       } catch (err) {
         logger.error('Failed to reorder thread', err);
@@ -688,6 +705,7 @@ export function usePostDetailThread({
     },
     [
       draggedPostId,
+      refreshScheduledParent,
       post,
       getPostsService,
       notificationsService,
@@ -709,8 +727,9 @@ export function usePostDetailThread({
         };
       });
       setChildDescription(childId, '');
+      void refreshScheduledParent();
     },
-    [setPost, setChildDescription],
+    [setPost, setChildDescription, refreshScheduledParent],
   );
 
   return {

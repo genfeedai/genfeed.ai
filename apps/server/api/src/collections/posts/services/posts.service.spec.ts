@@ -1343,7 +1343,7 @@ describe('PostsService batchSchedule', () => {
     expect(postPublishQueueService.enqueue).not.toHaveBeenCalled();
   });
 
-  it('re-approves an edited scheduled post in the name of the editor, not its author', async () => {
+  it('binds an explicit reschedule to the editor, not its author', async () => {
     const { post, publishApprovalsService, service } = makeService();
     const scheduledPost = {
       _count: { children: 0, ingredientLinks: 0 },
@@ -1368,14 +1368,35 @@ describe('PostsService batchSchedule', () => {
       scheduledPost as unknown as ReturnType<typeof post.update>,
     );
 
-    await service.patch(
+    publishApprovalsService.createForCurrentPost.mockImplementation(
+      async ({ transaction }) => {
+        expect(transaction.post).toBe(post);
+        post.findFirst.mockResolvedValue({
+          ...scheduledPost,
+          publishApprovalId: 'approval-new',
+        });
+        return {
+          id: 'approval-new',
+          artifactVersionPinId: 'pin-new',
+          operationId: 'op-new',
+        };
+      },
+    );
+    const rescheduled = await service.patch(
       'post-1',
-      { description: 'Edited by a teammate' },
+      {
+        description: 'Edited by a teammate',
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+      },
       [],
       undefined,
       'editor-2',
     );
 
+    expect(rescheduled).toMatchObject({
+      publishApprovalId: 'approval-new',
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    });
     expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledWith(
       expect.objectContaining({ actorUserId: 'editor-2', postId: 'post-1' }),
     );
@@ -1695,6 +1716,79 @@ describe('post owner learning mutation protocol', () => {
       revision,
     };
   }
+  it('keeps approval and schedule when autosave repeats the approved content', async () => {
+    const value = await fixture();
+    value.rows[0].targetExecutionState = TargetExecutionState.SCHEDULED;
+    const result = await value.patchPostWithLearning(
+      value.tx as never,
+      value.context as never,
+      { id: 'post', dto: { description: 'original' }, populate: [] },
+      'organization',
+    );
+    expect(result.updatedPost).toMatchObject({
+      publishApprovalId: 'approval',
+      reviewVersionPinId: 'pin',
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    });
+  });
+
+  it.each(['edit', 'remove'])(
+    'holds the scheduled root after a reply %s',
+    async (action) => {
+      const value = await fixture();
+      value.rows[0].targetExecutionState = TargetExecutionState.SCHEDULED;
+      value.rows.push({
+        ...value.rows[0],
+        id: 'reply',
+        parentId: 'post',
+        publishApprovalId: null,
+        reviewVersionPinId: null,
+      });
+      if (action === 'edit') {
+        await value.patchPostWithLearning(
+          value.tx as never,
+          value.context as never,
+          { id: 'reply', dto: { description: 'new reply' }, populate: [] },
+          'organization',
+        );
+      } else {
+        await value.removePostWithLearning(
+          value.tx as never,
+          value.context as never,
+          'reply',
+          'organization',
+        );
+      }
+      expect(value.rows[0]).toMatchObject({
+        publishApprovalId: null,
+        targetExecutionState: TargetExecutionState.PAUSED,
+      });
+    },
+  );
+
+  it('holds a scheduled X edit for approval in the same write as invalidation', async () => {
+    const value = await fixture();
+    const scheduledDate = new Date('2099-01-01T10:00:00Z');
+    Object.assign(value.rows[0], {
+      scheduledDate,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    });
+    const result = await value.patchPostWithLearning(
+      value.tx as never,
+      value.context as never,
+      { id: 'post', dto: { description: 'Edited X post' }, populate: [] },
+      'organization',
+    );
+    expect(result.updatedPost).toMatchObject({
+      description: 'Edited X post',
+      scheduledDate,
+      publishApprovalId: null,
+      targetExecutionState: TargetExecutionState.PAUSED,
+      targetError: { code: 'publish_reapproval_required', isRetryable: false },
+    });
+    expect(value.rows[0]).toMatchObject(result.updatedPost);
+  });
+
   it('same-count ingredient replacement invalidates already-published evidence and clears markers inside the one transaction', async () => {
     const value = await fixture();
     const result = await value.patchPostWithLearning(
@@ -2017,6 +2111,11 @@ describe('PostsService child creation authority', () => {
             .filter((row) => matches(row, where))
             .map((row) => project(row, select)),
         ),
+        update: vi.fn(async ({ where, data }) => {
+          const row = rows.find((row) => matches(row, where));
+          if (!row) throw new Error('stale post');
+          return Object.assign(row, data);
+        }),
         create: vi.fn(async ({ data, include }) => {
           order.push('insert');
           const row = {
@@ -2169,6 +2268,16 @@ describe('PostsService child creation authority', () => {
       bind,
     };
   }
+  it('pauses a scheduled parent when adding a reply invalidates its approval', async () => {
+    const value = fixture();
+    value.parent.targetExecutionState = TargetExecutionState.SCHEDULED;
+    await value.service.create(value.dto, []);
+    expect(value.parent).toMatchObject({
+      publishApprovalId: null,
+      targetExecutionState: TargetExecutionState.PAUSED,
+      targetError: { code: 'publish_reapproval_required' },
+    });
+  });
   it('direct child create fences first and locks parent/prospective accounts before sources, revising only the factual changed parent once', async () => {
     const value = fixture();
     const created = await value.service.create(value.dto, []);

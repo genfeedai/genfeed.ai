@@ -1,6 +1,10 @@
 'use client';
 
-import type { PageScope, Platform } from '@genfeedai/contracts';
+import {
+  type PageScope,
+  type Platform,
+  TargetExecutionState,
+} from '@genfeedai/contracts';
 import type {
   ICredential,
   IIngredient,
@@ -182,6 +186,10 @@ export function usePostDetail({
     scope,
     setPost: state.setPost,
     onSaved: state.invalidateCalendar,
+    onChildSaved:
+      state.post?.targetExecutionState === TargetExecutionState.SCHEDULED
+        ? state.fetchPost
+        : undefined,
     onSaveError: () =>
       state.notificationsService.error(
         'Could not save your edits. Use Save to retry.',

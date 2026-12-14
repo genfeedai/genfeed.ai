@@ -1,6 +1,8 @@
+import type { ScheduledPostWorkflowInput } from '@api/collections/posts/services/scheduled-post-workflow-definition';
 import type { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { TargetExecutionState } from '@genfeedai/contracts';
+import type { Prisma } from '@genfeedai/prisma';
 import { BadRequestException } from '@nestjs/common';
 
 const PUBLISHABLE_EXECUTION_STATES = new Set<string>([
@@ -57,6 +59,15 @@ export function isScheduledPublishDueNow(
 export async function bindScheduledPublishApproval(
   context: ScheduledPublishApprovalContext,
 ): Promise<void> {
+  const request = await prepareScheduledPublishApproval(context);
+  if (request) await context.scheduledPostWorkflowQueue?.enqueue(request);
+}
+
+/** Persist approval alongside the schedule. Dispatch only after commit. */
+export async function prepareScheduledPublishApproval(
+  context: Omit<ScheduledPublishApprovalContext, 'scheduledPostWorkflowQueue'>,
+  transaction?: Prisma.TransactionClient,
+): Promise<ScheduledPostWorkflowInput | undefined> {
   const { post } = context;
   if (post.parentId) {
     return;
@@ -83,6 +94,7 @@ export async function bindScheduledPublishApproval(
 
   const isDueNow = isScheduledPublishDueNow(post.scheduledDate);
   const approval = await context.publishApprovalsService.createForCurrentPost({
+    ...(transaction ? { transaction } : {}),
     actorUserId,
     mode: isDueNow ? 'immediate' : 'scheduled',
     organizationId: post.organizationId,
@@ -96,10 +108,7 @@ export async function bindScheduledPublishApproval(
     return;
   }
 
-  if (!context.scheduledPostWorkflowQueue) {
-    return;
-  }
-  await context.scheduledPostWorkflowQueue.enqueue({
+  return {
     approvalId: approval.id,
     operationId: approval.operationId,
     organizationId: post.organizationId,
@@ -107,5 +116,5 @@ export async function bindScheduledPublishApproval(
     source: 'publish_now',
     userId: actorUserId,
     versionPinId: approval.artifactVersionPinId,
-  });
+  };
 }
