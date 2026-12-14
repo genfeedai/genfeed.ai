@@ -11,6 +11,26 @@ describe('WorkflowTemplateSummaryService', () => {
     quoteByKey.mockReset();
   });
 
+  it('quotes all three thumbnails at the tier used by default dispatch', async () => {
+    quoteByKey.mockImplementation(async (model, dimensions) => {
+      if (
+        model === 'google/nano-banana-3' &&
+        dimensions.providerInput?.resolution === '1K'
+      )
+        return 6;
+      throw new Error('Missing resolution tier');
+    });
+
+    const summary = await service.get('youtube-thumbnail-script', 'org-1');
+
+    expect(summary?.estimate).toEqual({
+      credits: 18,
+      oneVariationCredits: 6,
+      status: 'quoted',
+      unpricedNodeIds: [],
+    });
+  });
+
   it('prices image-to-video with the model tariff of its default model', async () => {
     quoteByKey.mockResolvedValue(48);
 
