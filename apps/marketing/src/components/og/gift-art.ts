@@ -133,10 +133,26 @@ const prints = {
   ],
 } satisfies Record<string, [string, string, string]>;
 
-export function giftArtwork(slug: string, photos: boolean, rtl: boolean) {
-  const [ink, halo, illustration] = Object.hasOwn(prints, slug)
+function valentineIllustration(subject: string | undefined, jewel: string) {
+  if (subject === 'friends') {
+    return `<g transform="translate(-65 -26) rotate(-17) scale(.65)">${jewel}</g><g transform="translate(57 33) rotate(15) scale(.68)">${jewel}</g>${star(56, -93, 19)}${star(-67, 89, 13)}`;
+  }
+  if (subject === 'abroad') {
+    return `<g transform="rotate(-10)"><rect x="-124" y="-75" width="248" height="160" fill="${cream}" rx="10"/><path fill="#f3c492" d="M-122 80L0 -16L122 80Z"/><path fill="${gold}" d="M-123 -71L0 28L123 -71Z"/><g transform="scale(.45)">${jewel}</g></g>${star(67, -112, 17)}${star(-93, 118, 9)}`;
+  }
+  return jewel;
+}
+
+export function giftArtwork(
+  slug: string,
+  subject: string | undefined,
+  rtl: boolean,
+) {
+  const [ink, halo, motif] = Object.hasOwn(prints, slug)
     ? prints[slug as keyof typeof prints]
     : prints.gifts;
+  const illustration =
+    slug === 'valentines-day' ? valentineIllustration(subject, motif) : motif;
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
  <defs><radialGradient id="light"><stop stop-color="${halo}"/><stop offset="1" stop-color="${ink}"/></radialGradient></defs>
  <rect width="1200" height="630" fill="${ink}"/>
@@ -147,7 +163,7 @@ export function giftArtwork(slug: string, photos: boolean, rtl: boolean) {
  <circle r="239" stroke="${gold}" stroke-opacity=".65" fill="none"/>
  <circle r="182" fill="${halo}"/>
  ${repeat(12, (i) => `<g transform="rotate(${30 * i})">${star(0, -240, i % 3 === 0 ? 20 : 8)}</g>`)}
- ${photos ? `<g transform="rotate(-8)"><rect x="-116" y="-130" width="232" height="270" rx="8" fill="${cream}"/><rect x="-104" y="-118" width="208" height="208" fill="${ink}"/><g transform="translate(0 -14) scale(.64)">${illustration}</g>${star(87, 112, 12)}</g>` : illustration}
+ ${subject === 'photos' ? `<g transform="rotate(-8)"><rect x="-116" y="-130" width="232" height="270" rx="8" fill="${cream}"/><rect x="-104" y="-118" width="208" height="208" fill="${ink}"/><g transform="translate(0 -14) scale(.64)">${illustration}</g>${star(87, 112, 12)}</g>` : illustration}
  </g>
  <g transform="translate(${rtl ? 865 : 335} 0)">${star(0, 135, 17)}${star(-41, 135, 7)}${star(41, 135, 7)}
  <path stroke="${gold}" d="M-113 489H113"/>${star(0, 489, 10)}</g></svg>`);

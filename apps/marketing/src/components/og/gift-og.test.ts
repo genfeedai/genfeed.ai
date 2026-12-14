@@ -200,8 +200,19 @@ it('has distinct illustrations for the hub and every supported occasion', () => 
     'thanksgiving',
   ];
   const artwork = slugs.map((slug) =>
-    giftArtwork(slug, false, false).toString(),
+    giftArtwork(slug, undefined, false).toString(),
   );
   expect(new Set(artwork).size).toBe(slugs.length);
   expect(artwork.join('')).not.toMatch(/genfeed|<image|<text/i);
+});
+
+it('distinguishes recipient and photo artwork independently of the caption', () => {
+  const variants = ['partner', 'friends', 'abroad', 'photos'];
+  expect(
+    new Set(
+      variants.map((subject) =>
+        giftArtwork('valentines-day', subject, false).toString(),
+      ),
+    ).size,
+  ).toBe(variants.length);
 });

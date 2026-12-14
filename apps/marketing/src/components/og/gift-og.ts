@@ -58,7 +58,7 @@ async function lettering(card: GiftPreview, headline: boolean) {
     .toBuffer({ resolveWithObject: true });
 }
 
-async function renderGiftOg(card: GiftPreview, slug: string, photos: boolean) {
+async function renderGiftOg(card: GiftPreview, slug: string, subject?: string) {
   const rtl = card.locale === 'he' || card.locale === 'ar';
   const [title, subtitle] = await Promise.all([
     lettering(card, true),
@@ -68,7 +68,7 @@ async function renderGiftOg(card: GiftPreview, slug: string, photos: boolean) {
   const top = Math.round(
     (630 - title.info.height - subtitle.info.height - 38) / 2,
   );
-  return sharp(giftArtwork(slug, photos, rtl))
+  return sharp(giftArtwork(slug, subject, rtl))
     .composite([
       {
         input: title.data,
@@ -105,9 +105,9 @@ export function createGiftOgHandler(
       return new Response('Not found', { status: 404 });
     const card = resolvePublicGift(`/${path.join('/')}`);
     if (!card) return new Response('Not found', { status: 404 });
-    const slug = path[0] === card.locale ? path[1] : path[0];
+    const [slug, subject] = path[0] === card.locale ? path.slice(1) : path;
     if (!slug) return new Response('Not found', { status: 404 });
-    const png = await renderGiftOg(card, slug, path.at(-1) === 'photos');
+    const png = await renderGiftOg(card, slug, subject);
     return new Response(new Uint8Array(png), {
       headers: {
         'Content-Type': 'image/png',
