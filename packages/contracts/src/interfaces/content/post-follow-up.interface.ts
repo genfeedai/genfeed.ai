@@ -18,6 +18,7 @@ export interface IPostFollowUp extends IBaseEntity {
   delayMinutes?: number | null;
   /** How it is delivered at its time, and what the provider may do about it. */
   delivery: PostFollowUpDelivery;
+  destinationBrandId: string;
   destinationCredentialId: string;
   /** When it is due; null while a delay waits for the source to publish. */
   dueAt?: string | null;

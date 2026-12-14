@@ -307,7 +307,7 @@ export const MCP_SCHEDULER_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Manage a follow-up after the source goes live. List by brandId and optional sourcePostId. Plan with a followUp object. Update with followUpId and changes to request a new review. To approve, show the person the source, destination, action, copy and timing, then pass followUpId and the exact reviewFingerprint they accepted. Cancel by followUpId. Confirm writes with the person first.',
+      'Plan a follow-up before or after publication. For an X quote use the source target post ID, not a release ID or X URL, and a connected X destination in any authorized brand of the same organization. delayMinutes starts when the source publishes and its X ID is available. List by brandId and optional sourcePostId. Plan with a followUp object. Update with followUpId and changes to request a new review. To approve, show the person the source, destination, action, copy and timing, then pass followUpId and the exact reviewFingerprint they accepted. Cancel by followUpId. Confirm writes with the person first.',
     name: 'manage_post_follow_up',
     parameters: {
       properties: {

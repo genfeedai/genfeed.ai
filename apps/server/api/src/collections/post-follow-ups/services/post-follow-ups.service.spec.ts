@@ -22,6 +22,7 @@ function row(overrides: Record<string, unknown> = {}) {
     createdAt: new Date('2026-12-12T08:00:00.000Z'),
     createdByUserId: 'user-1',
     delayMinutes: 60 as number | null,
+    destinationBrandId: 'brand-1',
     destinationCredentialId: 'cred-1',
     dueAt: null,
     externalId: null,
@@ -70,12 +71,16 @@ function setup(
   const stored = options.row === undefined ? row() : options.row;
   const prisma = {
     credential: {
-      findFirst: vi
-        .fn()
-        .mockResolvedValue({ id: 'cred-1', platform: 'TWITTER' }),
+      findFirst: vi.fn().mockResolvedValue({
+        brandId: 'brand-1',
+        id: 'cred-1',
+        platform: 'TWITTER',
+      }),
       findMany: vi
         .fn()
-        .mockResolvedValue([{ id: 'cred-1', platform: 'TWITTER' }]),
+        .mockResolvedValue([
+          { brandId: 'brand-1', id: 'cred-1', platform: 'TWITTER' },
+        ]),
     },
     post: {
       findFirst: vi
@@ -105,6 +110,68 @@ function setup(
 
 describe('PostFollowUpsService', () => {
   describe('create', () => {
+    const quote = {
+      action: PostFollowUpAction.QUOTE,
+      commentary: 'A second perspective',
+      delayMinutes: 5,
+      destinationCredentialId: 'cred-2',
+      sourcePostId: 'post-1',
+    };
+    const destination = {
+      isConnected: true,
+      brandId: 'brand-2',
+      id: 'cred-2',
+      platform: 'TWITTER',
+    };
+
+    it('pins both brands before the scheduled X source has a provider id', async () => {
+      const { prisma, service } = setup({
+        row: null,
+        source: source({
+          externalId: null,
+          publishedAt: null,
+          targetExecutionState: TargetExecutionState.SCHEDULED,
+        }),
+      });
+      prisma.credential.findFirst.mockResolvedValue(destination);
+      const view = await service.create('org-1', 'user-1', quote);
+      expect(prisma.postFollowUp.create.mock.calls[0][0].data).toMatchObject({
+        brandId: 'brand-1',
+        destinationBrandId: 'brand-2',
+        dueAt: null,
+        status: PostFollowUpStatus.AWAITING_APPROVAL,
+      });
+      expect(view.destinationBrandId).toBe('brand-2');
+    });
+
+    it('rejects a key limited to either side of the quote', async () => {
+      const { prisma, service } = setup({ row: null });
+      prisma.credential.findFirst.mockResolvedValue(destination);
+      for (const allowed of [['brand-1'], ['brand-2']]) {
+        await expect(
+          service.create('org-1', 'user-1', quote, allowed),
+        ).rejects.toThrow();
+      }
+      expect(prisma.postFollowUp.create).not.toHaveBeenCalled();
+    });
+
+    it('keeps reposts and non-X accounts on the source brand', async () => {
+      const { prisma, service } = setup({ row: null });
+      prisma.credential.findFirst.mockResolvedValue(destination);
+      await expect(
+        service.create('org-1', 'user-1', {
+          ...quote,
+          action: PostFollowUpAction.REPOST,
+          commentary: '',
+        }),
+      ).rejects.toThrow();
+      prisma.credential.findFirst.mockResolvedValue({
+        ...destination,
+        platform: 'LINKEDIN',
+      });
+      await expect(service.create('org-1', 'user-1', quote)).rejects.toThrow();
+    });
+
     it('plans a follow-up that waits for review and sends nothing', async () => {
       const { prisma, service } = setup({ row: null });
 

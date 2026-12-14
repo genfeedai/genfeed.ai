@@ -593,6 +593,13 @@ Use `plan` with a `followUp` containing the source post ID (`sourcePostId`),
 `story_promotion`) and either `delayMinutes` or `scheduledAt`. Quotes and
 reshares need `commentary`. A plan alone cannot publish.
 
+You can plan and approve an X quote while the original is still scheduled.
+Use the original X target’s Genfeed post ID as `sourcePostId`. Choose a connected
+X account from either the source brand or another brand you can access in the
+same organization. The caller needs access to both brands. Set `delayMinutes`
+to 5 to quote five minutes after actual publication. Genfeed waits for the
+original’s X ID and holds the quote if the original fails or is cancelled.
+
 Review the source, account, action, text, timing and missed-time policy with the
 person. Use `approve` with the `followUpId` and the exact `reviewFingerprint`
 returned for that plan. Use `update` with `followUpId` and `changes` to edit,
