@@ -10,9 +10,9 @@ import ProfileSubscribe from '@web-components/profile/ProfileSubscribe';
 import { BarChart3 } from 'lucide-react';
 import Link from 'next/link';
 import ClaimProfileButton from './ClaimProfileButton';
-import CopyLinkButton from './CopyLinkButton';
 import CreatorAccounts from './CreatorAccounts';
 import CreatorReach from './CreatorReach';
+import ShareProfileButton from './ShareProfileButton';
 import SupportCreatorButton from './SupportCreatorButton';
 import ViewTracker from './ViewTracker';
 
@@ -24,8 +24,8 @@ const ACTION_CLASS =
  * picture, the name, the bio and what the posts reached, then the actions:
  * Subscribe first, then Support and Analytics side by side, then the
  * connected accounts as logo buttons, up to three to a row, and "Claim this
- * profile" while the profile waits for the person it was prepared for. Copy
- * link sits in the top corner over the banner.
+ * profile" while the profile waits for the person it was prepared for. Share
+ * profile sits in the top corner over the banner.
  */
 export default function CreatorHeader({
   brand,
@@ -41,7 +41,7 @@ export default function CreatorHeader({
   return (
     <header className="relative flex flex-col items-center gap-3 text-center">
       <div className="absolute -top-2 right-0">
-        <CopyLinkButton className="rounded-full" url={profileUrl} />
+        <ShareProfileButton handle={handle} profileUrl={profileUrl} />
       </div>
 
       <BrandAvatar
