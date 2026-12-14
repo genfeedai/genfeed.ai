@@ -50,8 +50,9 @@ status means the AI request failed.
 The daily job at 09:25 UTC refreshes a rolling 28-day report and saves a weekly
 review in the cache. It also backfills available daily web and AI totals from
 Search Console and keeps them beyond Google's 16-month window. Choose **Download
-daily history (CSV)** for the connected property. The archive keeps the first
-finalized counts received per day and scope. It excludes queries and page URLs.
+daily history (CSV)** for the connected property. Downloads remain available
+when the live Google report fails. The archive keeps the first finalized counts
+received per day and scope. It excludes queries and page URLs.
 Disconnecting stops future reads. Deleting the underlying credential permanently
 also deletes its archive.
 
@@ -68,8 +69,8 @@ the panel or load another file. Use English headings and files up to 2 MB.
   the dashboard counts into Date, Mentions and Website Clicks columns.
   The reader also accepts Share of Authority, Citation Share and Impression Share
   as percentages such as `12.5%`. Use each provider's reported share.
-- The table ranks up to 30 rows by the first count column. Compare reports over
-  matching dates. Providers can cover the same answers, so keep their counts
+- The table ranks up to 30 rows by the first recognized metric column.
+  This can be a count or a percentage. Compare reports over matching dates. Providers can cover the same answers, so keep their counts
   separate. The CSV reader has no automatic account access.
 
 The technical check lists up to 25 submitted sitemaps and examines up to three priority landing pages for

@@ -124,6 +124,15 @@ function fixture(aiFails = false, historyDays = 0) {
   return service;
 }
 describe('Organic search reports', () => {
+  it('lists only the owner’s connected properties without fetching a report', async () => {
+    const service = fixture();
+    expect(await service.read({ ...scope, propertiesOnly: true })).toEqual({
+      properties: [siteUrl],
+    });
+    expect(
+      await service.read({ ...scope, propertiesOnly: true, brandId: 'other' }),
+    ).toEqual({ properties: [] });
+  });
   it('exports both daily scopes across batch boundaries without gaps or duplicates', async () => {
     const { archive } = await fixture(false, 505).read({
       ...scope,

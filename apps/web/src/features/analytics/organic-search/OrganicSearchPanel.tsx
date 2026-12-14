@@ -91,7 +91,22 @@ function Report({
     queryFn: (client, signal) =>
       client.searchReport({ brandId, siteUrl, days }, signal),
   });
-  const { properties = [], report, weeklyReview } = query.data ?? {};
+  // The initial live request can fail before the property picker has any data.
+  const fallback = useAuthedQuery({
+    queryKey: ['organic-search-properties', organizationId, brandId],
+    service,
+    enabled: !onBrief && query.isError && !query.data,
+    queryFn: (client, signal) =>
+      client.searchReport({ brandId, days: 28, propertiesOnly: true }, signal),
+  });
+  const { report, weeklyReview } = query.data ?? {};
+  const properties = query.data?.properties ?? fallback.data?.properties ?? [];
+  const archiveSite =
+    properties.length === 1
+      ? properties[0]
+      : siteUrl && properties.includes(siteUrl)
+        ? siteUrl
+        : undefined;
   const [weekly, setWeekly] = useState(false);
   const items =
     weekly && weeklyReview
@@ -151,6 +166,13 @@ function Report({
           <Button label={t('retry')} onClick={() => void query.refetch()} />
         </div>
       ) : null}
+      {!onBrief && archiveSite ? (
+        <SearchArchive
+          key={`archive-${archiveSite}`}
+          brandId={brandId}
+          siteUrl={archiveSite}
+        />
+      ) : null}
       {report ? (
         <>
           <MetaLine
@@ -170,16 +192,7 @@ function Report({
               </>,
             ]}
           />
-          {!onBrief ? (
-            <>
-              <SearchMetricsTable report={report} />
-              <SearchArchive
-                key={report.siteUrl}
-                brandId={brandId}
-                siteUrl={report.siteUrl}
-              />
-            </>
-          ) : null}
+          {!onBrief ? <SearchMetricsTable report={report} /> : null}
           <h3 className="font-semibold">{t('briefs')}</h3>
           {weeklyReview ? (
             <Button

@@ -36,6 +36,7 @@ interface SearchScope {
   siteUrl?: string;
   days?: number;
   archive?: boolean;
+  propertiesOnly?: boolean;
 }
 @Traced()
 @Injectable()
@@ -82,6 +83,7 @@ export class OrganicSearchService {
     const properties = accounts.flatMap((account) =>
       account.externalId ? [account.externalId] : [],
     );
+    if (scope.propertiesOnly) return { properties };
     const selected =
       siteUrl ?? (properties.length === 1 ? properties[0] : undefined);
     if (!selected) return { properties };
