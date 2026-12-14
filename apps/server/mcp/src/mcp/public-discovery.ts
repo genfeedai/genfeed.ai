@@ -55,3 +55,27 @@ export function isPublicMcpRequest(body: unknown): boolean {
 
   return isPublicMcpResourceUri((body.params as Record<string, unknown>).uri);
 }
+
+// A client initializes, acknowledges, then enumerates the server catalogs.
+// Never grant a batch, resource read or tool invocation the startup allowance.
+const STARTUP_METHODS = new Set([
+  'initialize',
+  'notifications/initialized',
+  'tools/list',
+  'resources/list',
+  'resources/templates/list',
+  'prompts/list',
+]);
+
+export function mcpRequestBudget(
+  method: string,
+  body: unknown,
+  authenticated: boolean,
+) {
+  if (!authenticated && method === 'GET') return 'challenge';
+  if (method === 'POST' && isJsonRpcRequest(body)) {
+    if (!authenticated && body.method === 'initialize') return 'challenge';
+    if (authenticated && STARTUP_METHODS.has(body.method)) return 'startup';
+  }
+  return 'standard';
+}

@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
+import { SLIDING_WINDOW_LUA } from '@libs/redis/sliding-window';
 import { ConfigService } from '@mcp/config/config.service';
 import { Injectable } from '@nestjs/common';
 
@@ -89,12 +90,12 @@ export class RateLimitService {
     return `mcp:ratelimit:ip:${ip ?? 'unknown'}`;
   }
 
-  private allowResult(count: number): RateLimitResult {
+  private allowResult(count: number, limit: number): RateLimitResult {
     const resetAt = Math.floor((Date.now() + this.windowMs) / 1000);
     return {
       allowed: true,
-      limit: this.limit,
-      remaining: Math.max(0, this.limit - count),
+      limit,
+      remaining: Math.max(0, limit - count),
       resetAt,
       retryAfterSeconds: 0,
     };
@@ -108,30 +109,22 @@ export class RateLimitService {
    * under-limit count and burst over the limit, and a blocked or allowed key is
    * never left without a TTL. On any Redis problem the request is counted in
    * the in-process window instead (see {@link consumeLocally}).
-   *
-   * Returns `[allowed(1|0), count, referenceScoreMs]` where `referenceScoreMs`
-   * is the current time (allowed) or the oldest in-window entry (blocked).
    */
-  private static readonly CONSUME_LUA = `
-    redis.call('ZREMRANGEBYSCORE', KEYS[1], 0, ARGV[2])
-    local count = redis.call('ZCARD', KEYS[1])
-    if count >= tonumber(ARGV[3]) then
-      local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
-      local ref = oldest[2] or ARGV[1]
-      return {0, count, ref}
-    end
-    redis.call('ZADD', KEYS[1], ARGV[1], ARGV[4])
-    redis.call('EXPIRE', KEYS[1], tonumber(ARGV[5]))
-    return {1, count + 1, ARGV[1]}
-  `;
-
-  async consume(key: string): Promise<RateLimitResult> {
+  async consume(
+    caller: string,
+    budget: 'standard' | 'challenge' | 'startup' = 'standard',
+  ): Promise<RateLimitResult> {
+    // Preserve existing keys across deploys. Allow a GET and initialize
+    // challenge, then six authenticated startup messages per connection.
+    const key = budget === 'standard' ? caller : `${budget}:${caller}`;
+    const limit =
+      this.limit * (budget === 'challenge' ? 2 : budget === 'startup' ? 6 : 1);
     const client = this.redisService.getPublisher();
     if (!client) {
       this.logger.warn(
         'Redis unavailable for MCP rate limiting, limiting in process',
       );
-      return this.consumeLocally(key);
+      return this.consumeLocally(key, limit);
     }
 
     const now = Date.now();
@@ -141,12 +134,12 @@ export class RateLimitService {
 
     try {
       const raw = (await client.eval(
-        RateLimitService.CONSUME_LUA,
+        SLIDING_WINDOW_LUA,
         1,
         key,
         String(now),
         String(windowStart),
-        String(this.limit),
+        String(limit),
         member,
         String(ttlSeconds),
       )) as [number, number, string];
@@ -154,7 +147,7 @@ export class RateLimitService {
       const [allowedFlag, count, referenceScore] = raw;
 
       if (allowedFlag === 1) {
-        return this.allowResult(count);
+        return this.allowResult(count, limit);
       }
 
       // Blocked: the oldest in-window entry determines when a slot frees up.
@@ -162,16 +155,19 @@ export class RateLimitService {
       const resetAt = Math.floor((oldestScore + this.windowMs) / 1000);
       return {
         allowed: false,
-        limit: this.limit,
+        limit,
         remaining: 0,
         resetAt,
-        retryAfterSeconds: Math.max(1, resetAt - Math.floor(now / 1000)),
+        retryAfterSeconds: Math.max(
+          1,
+          Math.ceil((oldestScore + this.windowMs - now) / 1000),
+        ),
       };
     } catch (error: unknown) {
       this.logger.error('MCP rate limit check failed, limiting in process', {
         error: (error as Error)?.message,
       });
-      return this.consumeLocally(key);
+      return this.consumeLocally(key, limit);
     }
   }
 
@@ -181,22 +177,25 @@ export class RateLimitService {
    * least recently seen caller is dropped, so a flood of distinct tokens cannot
    * grow it without limit.
    */
-  private consumeLocally(key: string): RateLimitResult {
+  private consumeLocally(key: string, limit: number): RateLimitResult {
     const now = Date.now();
     const inWindow = (this.localWindows.get(key) ?? []).filter(
       (at) => at > now - this.windowMs,
     );
     this.localWindows.delete(key);
 
-    if (inWindow.length >= this.limit) {
+    if (inWindow.length >= limit) {
       this.localWindows.set(key, inWindow);
       const resetAt = Math.floor(((inWindow[0] ?? now) + this.windowMs) / 1000);
       return {
         allowed: false,
-        limit: this.limit,
+        limit,
         remaining: 0,
         resetAt,
-        retryAfterSeconds: Math.max(1, resetAt - Math.floor(now / 1000)),
+        retryAfterSeconds: Math.max(
+          1,
+          Math.ceil(((inWindow[0] ?? now) + this.windowMs - now) / 1000),
+        ),
       };
     }
 
@@ -207,6 +206,6 @@ export class RateLimitService {
       if (oldest.done) break;
       this.localWindows.delete(oldest.value);
     }
-    return this.allowResult(inWindow.length);
+    return this.allowResult(inWindow.length, limit);
   }
 }

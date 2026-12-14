@@ -1,6 +1,9 @@
 import type { McpAccessMode } from '@genfeedai/mcp-kit';
 import { rejectMcpRequestIfApiKeyInUrl } from '@libs/auth/url-credentials';
-import { isPublicMcpRequest } from '@mcp/mcp/public-discovery';
+import {
+  isPublicMcpRequest,
+  mcpRequestBudget,
+} from '@mcp/mcp/public-discovery';
 import { getMcpWwwAuthenticateHeader } from '@mcp/mcp/setup-page';
 import { AUTH_UNAVAILABLE_RETRY_AFTER_SECONDS } from '@mcp/services/auth.service';
 import { applyRateLimitHeaders } from '@mcp/services/rate-limit.service';
@@ -59,6 +62,7 @@ export function createMcpAuthMiddleware({
     // rate is bounded even while its identity is being resolved.
     const rateLimit = await rateLimitService.consume(
       rateLimitService.keyFor(token, req.ip),
+      mcpRequestBudget(req.method, req.body, Boolean(token)),
     );
     applyRateLimitHeaders(res, rateLimit);
     if (!rateLimit.allowed) {
