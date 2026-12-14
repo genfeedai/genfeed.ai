@@ -1,4 +1,3 @@
-import type { BrandAccessActor } from '@api/authorization/brand-access/brand-access.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { MembersService } from '@api/collections/members/services/members.service';
@@ -154,21 +153,12 @@ export class AuthBootstrapService {
     });
   }
 
-  private async getAccessibleBrands(
+  /** Self-hosted installs have one operator who sees every brand. */
+  private async getSelfHostedBrands(
     organizationId: string,
     userId: string,
     isSuperAdmin: boolean,
-    actor?: BrandAccessActor,
   ) {
-    if (isCloudDeployment()) {
-      const access = await this.brandsService.brandAccessService.resolve(
-        actor ?? { userId, organizationId },
-      );
-      return this.brandsService.findForOrganization(organizationId, {
-        brandIds: access.brandIds,
-        includeCredentials: true,
-      });
-    }
     if (!isSuperAdmin) {
       await this.membersService.findOne({
         organizationId: organizationId,
@@ -239,12 +229,11 @@ export class AuthBootstrapService {
       isCloudDeployment() && userId && organizationId
         ? await this.brandsService.brandAccessService.resolve(cloudActor)
         : null;
-    const liveCloudBrands = liveCloudAccess
-      ? await this.brandsService.findForOrganization(organizationId, {
-          brandIds: liveCloudAccess.brandIds,
-          includeCredentials: true,
-        })
-      : null;
+    const loadLiveCloudBrands = (brandIds?: string[]) =>
+      this.brandsService.findForOrganization(organizationId, {
+        brandIds,
+        includeCredentials: true,
+      });
 
     if (userId && organizationId) {
       const cached = await this.accessBootstrapCacheService.get(
@@ -254,6 +243,15 @@ export class AuthBootstrapService {
       // A payload cached before `isNeverPaid` existed lacks it: rebuild it, or
       // onboarding would read a never-paid organization as paid.
       if (cached && typeof cached.access.isNeverPaid === 'boolean') {
+        // The cache is shared by every actor of this user, so cloud serves
+        // cached brand rows only as far as the live access scope reaches.
+        const liveCloudBrands = liveCloudAccess
+          ? ((await this.brandsService.reuseBootstrapBrands(
+              organizationId,
+              cached.brands,
+              liveCloudAccess.brandIds,
+            )) ?? (await loadLiveCloudBrands(liveCloudAccess.brandIds)))
+          : null;
         // The cache is keyed by user, but super-admin depends on the client IP.
         const cachedForRequest: AccessBootstrapCachePayload = {
           ...cached,
@@ -312,13 +310,9 @@ export class AuthBootstrapService {
             )
           : 0,
         hasValidUserId && hasValidOrganizationId
-          ? (liveCloudBrands ??
-            this.getAccessibleBrands(
-              organizationId,
-              userId,
-              isSuperAdmin,
-              cloudActor,
-            ))
+          ? liveCloudAccess
+            ? loadLiveCloudBrands(liveCloudAccess.brandIds)
+            : this.getSelfHostedBrands(organizationId, userId, isSuperAdmin)
           : [],
         hasValidUserId && hasValidOrganizationId
           ? liveCloudAccess

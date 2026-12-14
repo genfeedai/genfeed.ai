@@ -4,6 +4,7 @@ import {
 } from '@api/auth/services/auth-bootstrap.service';
 import { organizationIssuerLookup } from '@api/authorization/brand-access/actor-api-key.fixture';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { BrandsService } from '@api/collections/brands/services/brands.service';
 import type { AccessBootstrapCachePayload } from '@api/common/services/access-bootstrap-cache.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
@@ -47,19 +48,49 @@ function fixture() {
     organization: { findFirst: organizationIssuerLookup(findKey, 'org-a') },
     member: { findFirst: findMember },
   } as unknown as PrismaService);
+  const stamp = '2026-01-01T00:00:00.000Z';
   const rows = [
-    { id: 'brand-a', label: 'Visible', slug: 'visible' },
-    { id: 'brand-b', label: 'Hidden', slug: 'hidden' },
+    { id: 'brand-a', label: 'Visible', slug: 'visible', updatedAt: stamp },
+    { id: 'brand-b', label: 'Hidden', slug: 'hidden', updatedAt: stamp },
   ];
+  // Stands in for the database behind the real reuse check: rows come back only
+  // for the organization and ids the query asked for.
+  const findVersions = vi
+    .fn()
+    .mockImplementation(
+      async ({
+        take,
+        where,
+      }: {
+        take: number;
+        where: { organizationId: string; id?: { in: string[] } };
+      }) =>
+        rows
+          .filter(
+            (brand) =>
+              where.organizationId === 'org-a' &&
+              (where.id === undefined || where.id.in.includes(brand.id)),
+          )
+          .slice(0, take)
+          .map(({ id, updatedAt }) => ({ id, updatedAt: new Date(updatedAt) })),
+    );
+  const logos = new Map<string, string>();
+  const attachBrandKitAssetRelations = vi
+    .fn()
+    .mockImplementation(async (brands: Array<{ id: string }>) =>
+      brands.map((brand) => ({ ...brand, logo: logos.get(brand.id) })),
+    );
   const findForOrganization = vi
     .fn()
     .mockImplementation(
       async (_orgId: string, options: { brandIds?: string[] }) =>
-        rows.filter(
-          (brand) =>
-            options.brandIds === undefined ||
-            options.brandIds.includes(brand.id),
-        ),
+        rows
+          .filter(
+            (brand) =>
+              options.brandIds === undefined ||
+              options.brandIds.includes(brand.id),
+          )
+          .map((brand) => ({ ...brand, logo: logos.get(brand.id) })),
     );
   let cache: AccessBootstrapCachePayload | null = null;
   const get = vi.fn().mockImplementation(async () => cache);
@@ -83,12 +114,16 @@ function fixture() {
     rejectedCount: 0,
   });
   type Dependencies = ConstructorParameters<typeof AuthBootstrapService>;
+  const brandsService = {
+    attachBrandKitAssetRelations,
+    brandAccessService: policy,
+    findForOrganization,
+    prisma: { brand: { findMany: findVersions } },
+    reuseBootstrapBrands: BrandsService.prototype.reuseBootstrapBrands,
+  };
   const service = new AuthBootstrapService(
     { get, set } as unknown as Dependencies[0],
-    {
-      brandAccessService: policy,
-      findForOrganization,
-    } as unknown as Dependencies[1],
+    brandsService as unknown as Dependencies[1],
     {
       getOrganizationCreditsBalance: vi.fn().mockResolvedValue(0),
     } as unknown as Dependencies[2],
@@ -120,11 +155,87 @@ function fixture() {
     findMember,
     service,
     findForOrganization,
+    findVersions,
+    logos,
     review,
+    rows,
     get,
     set,
   };
 }
+
+describe('Cloud bootstrap brand reuse on a warm cache', () => {
+  beforeEach(() => {
+    runtime.cloud = true;
+  });
+
+  async function warmedOwner() {
+    const f = fixture();
+    f.member.role.key = MemberRole.OWNER;
+    f.member.brands = [];
+    await f.service.getBootstrap(request);
+    f.findForOrganization.mockClear();
+    return f;
+  }
+
+  it('serves unchanged brands from the cache without loading the rows again', async () => {
+    const f = await warmedOwner();
+    const warm = await f.service.getBootstrap(request);
+    expect(warm.brands.map((brand) => brand.id)).toEqual([
+      'brand-a',
+      'brand-b',
+    ]);
+    expect(f.findForOrganization).not.toHaveBeenCalled();
+  });
+
+  it('keeps kit assets live while reusing cached rows', async () => {
+    const f = await warmedOwner();
+    f.logos.set('brand-a', 'new-logo');
+    const warm = await f.service.getBootstrap(request);
+    expect(warm.brands[0]).toMatchObject({ id: 'brand-a', logo: 'new-logo' });
+    expect(f.findForOrganization).not.toHaveBeenCalled();
+  });
+
+  it('reloads a brand written since it was cached', async () => {
+    const f = await warmedOwner();
+    Object.assign(f.rows[0], {
+      label: 'Renamed',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    });
+    const warm = await f.service.getBootstrap(request);
+    expect(warm.brands[0]).toMatchObject({ id: 'brand-a', label: 'Renamed' });
+  });
+
+  it('drops a deleted brand without loading the rows again', async () => {
+    const f = await warmedOwner();
+    f.rows.splice(0, 1);
+    const warm = await f.service.getBootstrap(request);
+    expect(warm.brands.map((brand) => brand.id)).toEqual(['brand-b']);
+    expect(warm.access.brandId).toBe('brand-b');
+    expect(f.findForOrganization).not.toHaveBeenCalled();
+  });
+
+  it('reloads when the live scope reaches a brand the cache was built without', async () => {
+    const f = fixture();
+    await f.service.getBootstrap(request);
+    f.member.role.key = MemberRole.OWNER;
+    const promoted = await f.service.getBootstrap(request);
+    expect(promoted.brands.map((brand) => brand.id)).toEqual([
+      'brand-a',
+      'brand-b',
+    ]);
+  });
+
+  it('serves a restricted actor only their brands from a wider cache', async () => {
+    const f = await warmedOwner();
+    f.member.role.key = MemberRole.USER;
+    f.member.brands = [{ id: 'brand-b' }];
+    const restricted = await f.service.getBootstrap(request);
+    expect(restricted.brands.map((brand) => brand.id)).toEqual(['brand-b']);
+    expect(restricted.access.brandId).toBe('brand-b');
+    expect(f.findForOrganization).not.toHaveBeenCalled();
+  });
+});
 
 describe('Cloud bootstrap live brand policy across warmed caches', () => {
   beforeEach(() => {
@@ -141,10 +252,11 @@ describe('Cloud bootstrap live brand policy across warmed caches', () => {
     expect(revoked.access.brandId).toBe('');
     expect(JSON.stringify(revoked)).not.toContain('hidden');
     expect(f.findMember).toHaveBeenCalledTimes(2);
-    expect(f.findForOrganization).toHaveBeenLastCalledWith('org-a', {
-      brandIds: [],
-      includeCredentials: true,
-    });
+    expect(f.findVersions).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { id: { in: [] }, isDeleted: false, organizationId: 'org-a' },
+      }),
+    );
   });
   it('rechecks live role downgrade before returning cached owner brand rows', async () => {
     const f = fixture();

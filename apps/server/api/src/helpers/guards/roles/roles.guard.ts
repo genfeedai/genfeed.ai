@@ -7,6 +7,7 @@ import {
   ROLES_KEY,
   SKIP_ROLES_KEY,
 } from '@api/helpers/decorators/roles/roles.decorator';
+import { readRequestMembership } from '@api/helpers/guards/roles/request-membership.util';
 import { resolveApiKeyEffectiveMemberRole } from '@api/helpers/utils/auth/api-key-role.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
@@ -34,6 +35,12 @@ export interface AssertRolesOptions {
    * requiring it to equal `user.organizationId` (#12762).
    */
   allowTargetOrganizationMembership?: boolean;
+  /**
+   * Accept the membership an earlier guard read for this request. Only the
+   * guard adapter sets it: in-process callers can run long after the guards,
+   * so they read again.
+   */
+  canReuseRequestMembership?: boolean;
   /** Explicit target organization id when checking inside a controller handler. */
   targetOrganizationId?: string;
 }
@@ -65,7 +72,7 @@ export class RolesGuard implements CanActivate {
       context.switchToHttp().getRequest<RolesGuardRequest>(),
       requiredRoles,
       skipRoles,
-      { allowTargetOrganizationMembership },
+      { allowTargetOrganizationMembership, canReuseRequestMembership: true },
     );
   }
 
@@ -171,9 +178,14 @@ export class RolesGuard implements CanActivate {
         },
         [PopulateBuilder.withFields('role', ['id', 'key', 'label'])],
       );
-    const member = options?.allowTargetOrganizationMembership
-      ? await runWithTenantContext({ organizationId }, findMember)
-      : await findMember();
+    const readMember = () =>
+      options?.allowTargetOrganizationMembership
+        ? runWithTenantContext({ organizationId }, findMember)
+        : findMember();
+    const recorded = options?.canReuseRequestMembership
+      ? readRequestMembership(req, organizationId, authenticatedUserId)
+      : undefined;
+    const member = recorded === undefined ? await readMember() : recorded;
 
     if (!member) {
       throw new HttpException(

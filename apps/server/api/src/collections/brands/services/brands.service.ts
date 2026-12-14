@@ -35,6 +35,7 @@ import {
   tenantScopedBrandWhere,
 } from '@api/collections/brands/services/brand-tenant-scope.util';
 import { DefaultRecurringContentService } from '@api/collections/brands/services/default-recurring-content.service';
+import { selectCurrentBootstrapBrands } from '@api/collections/brands/utils/bootstrap-brand-reuse.util';
 import { assertValidMergedAgentSchedule } from '@api/collections/brands/utils/brand-agent-schedule-validation.util';
 import {
   BOOTSTRAP_CREDENTIAL_VISIBLE,
@@ -83,6 +84,7 @@ import {
   isReservedAppRootSegment,
 } from '@genfeedai/contracts/constants';
 import type {
+  IBrand,
   IBrandKitApplyResult,
   IBrandKitAssetImportRequest,
   IBrandKitAssetImportResponse,
@@ -302,6 +304,30 @@ export class BrandsService extends BaseService<
     }
 
     return this.attachBrandKitAssetRelations(brands, organizationId);
+  }
+
+  /**
+   * `findForOrganization` for brands an earlier bootstrap already loaded:
+   * null when the cache no longer covers the scope. Kit assets are re-attached
+   * live because uploading one does not write the brand row.
+   */
+  async reuseBootstrapBrands(
+    organizationId: string,
+    cached: readonly IBrand[],
+    brandIds?: string[],
+  ): Promise<BrandDocument[] | null> {
+    const current = await selectCurrentBootstrapBrands(
+      this.prisma,
+      organizationId,
+      cached,
+      brandIds,
+    );
+    return current
+      ? this.attachBrandKitAssetRelations(
+          current as unknown as BrandDocument[],
+          organizationId,
+        )
+      : null;
   }
 
   /**

@@ -248,6 +248,47 @@ export class WorkflowExecutionsService extends BaseService<
     return await super.findAll(input, options, enableCache);
   }
 
+  /** Status of each named execution of the organization that still exists. */
+  async findStatusesByIds(
+    executionIds: readonly string[],
+    organizationId: string,
+  ): Promise<Pick<WorkflowExecutionDocument, 'id' | 'status'>[]> {
+    const rows = await this.prisma.workflowExecution.findMany({
+      select: { id: true, status: true },
+      take: executionIds.length,
+      where: scopedWhere(organizationId, { id: { in: [...executionIds] } }),
+    });
+    return this.normalizeDocuments(rows);
+  }
+
+  /**
+   * What a task rollup reads from its executions, in the order asked for.
+   * Skips node results and the rest of the row.
+   */
+  async findRollupSnapshots(
+    executionIds: readonly string[],
+    organizationId: string,
+  ): Promise<WorkflowExecutionDocument[]> {
+    const rows = await this.prisma.workflowExecution.findMany({
+      select: {
+        id: true,
+        progress: true,
+        result: true,
+        status: true,
+        workflow: { select: { label: true } },
+      },
+      take: executionIds.length,
+      where: scopedWhere(organizationId, { id: { in: [...executionIds] } }),
+    });
+    const executions = new Map(
+      this.normalizeDocuments(rows).map((execution) => [
+        execution.id,
+        execution,
+      ]),
+    );
+    return executionIds.flatMap((id) => executions.get(id) ?? []);
+  }
+
   @HandleErrors('get execution runtime state', 'workflow-executions')
   async getRuntimeState(
     executionId: string,

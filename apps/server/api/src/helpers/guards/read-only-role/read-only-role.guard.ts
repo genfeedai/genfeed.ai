@@ -7,6 +7,7 @@ import {
   SKIP_ROLES_KEY,
 } from '@api/helpers/decorators/roles/roles.decorator';
 import { API_KEY_ROUTE_ACCESS_KEY } from '@api/helpers/guards/api-key/api-key.guard';
+import { recordRequestMembership } from '@api/helpers/guards/roles/request-membership.util';
 import { resolveApiKeyEffectiveMemberRole } from '@api/helpers/utils/auth/api-key-role.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { PopulateBuilder } from '@api/shared/utils/populate/populate.util';
@@ -106,6 +107,7 @@ export class ReadOnlyRoleGuard implements CanActivate {
       },
       [PopulateBuilder.withFields('role', ['id', 'key', 'label'])],
     );
+    recordRequestMembership(request, organizationId, userId, member);
     const roleKey = (member as (typeof member & { role?: RoleEntity }) | null)
       ?.role?.key as MemberRole | undefined;
     if (!roleKey) {

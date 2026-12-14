@@ -21,19 +21,39 @@ export interface ProcessingMediaAsset {
   storageType: string;
 }
 
+async function issueAuthorizedUrls(
+  authorizedMediaUrls: ProcessingMediaUrlDeps['authorizedMediaUrls'],
+  organizationId: string,
+  ingredientIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (!authorizedMediaUrls)
+    throw new Error('Authorized media issuer is unavailable');
+  const urls = await authorizedMediaUrls.issueServerPublish(
+    organizationId,
+    ingredientIds,
+  );
+  if (ingredientIds.some((ingredientId) => !urls.get(ingredientId)))
+    throw new Error('The source has no authorized media URL');
+  return urls;
+}
+
 async function issueAuthorizedUrl(
   authorizedMediaUrls: ProcessingMediaUrlDeps['authorizedMediaUrls'],
   organizationId: string,
   ingredientId: string,
 ): Promise<string> {
-  if (!authorizedMediaUrls)
-    throw new Error('Authorized media issuer is unavailable');
-  const urls = await authorizedMediaUrls.issueServerPublish(organizationId, [
+  const urls = await issueAuthorizedUrls(authorizedMediaUrls, organizationId, [
     ingredientId,
   ]);
-  const url = urls.get(ingredientId);
-  if (!url) throw new Error('The source has no authorized media URL');
-  return url;
+  return urls.get(ingredientId) as string;
+}
+
+function publicIngredientUrl(
+  deps: ProcessingMediaUrlDeps,
+  ingredientId: string,
+  category: string,
+): string {
+  return `${deps.configService?.ingredientsEndpoint}/${category}/${ingredientId}`;
 }
 
 /**
@@ -47,12 +67,34 @@ export async function resolveIngredientProcessingUrl(
   category: string,
 ): Promise<string> {
   if (!deps.configService?.isAuthorizedMediaDeliveryEnabled)
-    return `${deps.configService?.ingredientsEndpoint}/${category}/${ingredientId}`;
+    return publicIngredientUrl(deps, ingredientId, category);
   return issueAuthorizedUrl(
     deps.authorizedMediaUrls,
     organizationId,
     ingredientId,
   );
+}
+
+/**
+ * The same URLs for a list of ingredients, keyed by id, with one grant read for
+ * the whole list. `categories` maps each ingredient id to its plural category.
+ */
+export async function resolveIngredientProcessingUrls(
+  deps: ProcessingMediaUrlDeps,
+  organizationId: string,
+  categories: ReadonlyMap<string, string>,
+): Promise<Map<string, string>> {
+  if (categories.size === 0) return new Map();
+  if (!deps.configService?.isAuthorizedMediaDeliveryEnabled)
+    return new Map(
+      [...categories].map(([ingredientId, category]) => [
+        ingredientId,
+        publicIngredientUrl(deps, ingredientId, category),
+      ]),
+    );
+  return issueAuthorizedUrls(deps.authorizedMediaUrls, organizationId, [
+    ...categories.keys(),
+  ]);
 }
 
 /**
