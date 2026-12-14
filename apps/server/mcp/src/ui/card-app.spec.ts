@@ -1541,6 +1541,14 @@ it('lists only origins a browser iframe can load in the card CSP', () => {
   expect(domains).not.toContain('http://media.example');
 });
 
+it('lets the card reach only the origins it is given, none by default', () => {
+  expect(cardResource()._meta.ui.csp.connectDomains).toEqual([]);
+  expect(
+    cardResource([], undefined, ['https://mcp.genfeed.ai'])._meta.ui.csp
+      .connectDomains,
+  ).toEqual(['https://mcp.genfeed.ai']);
+});
+
 describe('organization switcher', () => {
   const organizations = [
     { id: 'org-a', isActive: true, label: 'Acme' },

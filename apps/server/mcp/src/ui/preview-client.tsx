@@ -29,6 +29,7 @@ import type {
 import {
   CARD_APPROVAL_PROOF_ARGUMENT,
   CARD_APPROVAL_PROOF_META_KEY,
+  CARD_DIRECT_ANSWER_META_KEY,
 } from '@mcp/ui/card-approval-proof';
 import { CardBoundary } from '@mcp/ui/card-boundary';
 import {
@@ -37,6 +38,7 @@ import {
   parseDay,
 } from '@mcp/ui/card-calendar';
 import { CalendarSlot } from '@mcp/ui/card-calendar-slot';
+import { answerDirectly } from '@mcp/ui/card-direct-answer';
 import { scheduleApproveLabel } from '@mcp/ui/card-fields';
 import {
   FollowUpButtons,
@@ -1103,19 +1105,21 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     // With the proof from the pending result's `_meta`, both buttons answer
     // through `answer_approval`, a tool hosts hide from the model (#9754).
     // Without it, only a connection that lists `resolve_approval` can decline.
-    const proof = text(
-      record(record(result)._meta)[CARD_APPROVAL_PROOF_META_KEY],
-    );
-    bridge
-      .request(
+    const meta = record(record(result)._meta);
+    const proof = text(meta[CARD_APPROVAL_PROOF_META_KEY]);
+    const answerArguments = {
+      decision: action.decision,
+      organization: action.organization,
+      ...(excludedIndexes.length ? { excludedIndexes } : {}),
+    };
+    const answerThroughHost = () =>
+      bridge.request(
         'tools/call',
         {
           name: proof ? 'answer_approval' : 'resolve_approval',
           arguments: {
             approvalId: action.approvalId,
-            decision: action.decision,
-            organization: action.organization,
-            ...(excludedIndexes.length ? { excludedIndexes } : {}),
+            ...answerArguments,
             ...(proof ? { [CARD_APPROVAL_PROOF_ARGUMENT]: proof } : {}),
           },
         },
@@ -1123,7 +1127,11 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         // batch takes a while to schedule: a short wait would report a refusal
         // for an answer that went through.
         { timeoutMs: APPROVAL_ANSWER_TIMEOUT_MS },
-      )
+      );
+    // With a direct-answer ticket the card answers the server itself, so the
+    // host asks nothing a second time (#13248); any failure falls back.
+    answerDirectly(meta[CARD_DIRECT_ANSWER_META_KEY], answerArguments)
+      .then((outcome) => outcome ?? answerThroughHost())
       .then((outcome) => {
         const answer = record(outcome);
         if (answer.isError) {

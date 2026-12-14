@@ -12,6 +12,7 @@ describe('internal caller keys', () => {
     const read = reader({
       GENFEEDAI_API_KEY_DISCORD: 'd',
       GENFEEDAI_API_KEY_FILES: 'f',
+      GENFEEDAI_API_KEY_MCP: 'm',
       GENFEEDAI_API_KEY_NOTIFICATIONS: 'n',
       GENFEEDAI_API_KEY_SLACK: 's',
       GENFEEDAI_API_KEY_TELEGRAM: 't',
@@ -19,6 +20,7 @@ describe('internal caller keys', () => {
 
     expect(resolveInternalCallerKey(read, 'discord')).toBe('d');
     expect(resolveInternalCallerKey(read, 'files')).toBe('f');
+    expect(resolveInternalCallerKey(read, 'mcp')).toBe('m');
     expect(resolveInternalCallerKey(read, 'notifications')).toBe('n');
     expect(resolveInternalCallerKey(read, 'slack')).toBe('s');
     expect(resolveInternalCallerKey(read, 'telegram')).toBe('t');

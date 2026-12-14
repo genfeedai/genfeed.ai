@@ -111,6 +111,12 @@ export const internalAuthSchema = {
     .description(
       'Files service key for /v1/internal/* (falls back to GENFEEDAI_API_KEY)',
     ),
+  GENFEEDAI_API_KEY_MCP: Joi.string()
+    .optional()
+    .allow('')
+    .description(
+      'MCP server key for /v1/internal/* (falls back to GENFEEDAI_API_KEY)',
+    ),
   GENFEEDAI_API_KEY_NOTIFICATIONS: Joi.string()
     .optional()
     .allow('')

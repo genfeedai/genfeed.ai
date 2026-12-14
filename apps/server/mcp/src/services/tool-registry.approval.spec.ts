@@ -8,6 +8,7 @@ import {
 import { createEndpointRegistries } from '@mcp/services/tool-registry.endpoints.testing';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
 import type { McpApprovalResource } from '@mcp/shared/interfaces/approval.interface';
+import type { CardDirectAnswers } from '@mcp/shared/interfaces/mcp-card-direct-answer.interface';
 import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 
 /**
@@ -132,7 +133,10 @@ vi.mock('@mcp/guards/mcp-auth.guard', () => ({
   McpAuthGuard: { checkToolRole: vi.fn() },
 }));
 
-function build(cardApprovalProofs?: CardApprovalProofs) {
+function build(
+  cardApprovalProofs?: CardApprovalProofs,
+  cardDirectAnswers?: CardDirectAnswers,
+) {
   const client = {
     importSourcePost: vi.fn().mockResolvedValue({ post: { id: 'source-1' } }),
     startRemixGeneration: vi
@@ -203,6 +207,7 @@ function build(cardApprovalProofs?: CardApprovalProofs) {
     logger as unknown as LoggerService,
     'admin',
     cardApprovalProofs,
+    cardDirectAnswers,
   );
   return { client, registry };
 }
@@ -1111,6 +1116,33 @@ describe('ToolRegistryService — approval queue', () => {
       expect(JSON.stringify(result.structuredContent)).not.toContain(
         result._meta?.['genfeed/cardApprovalProof'],
       );
+    });
+
+    it('hands the card a direct-answer ticket beside its proof when one can be minted', async () => {
+      const mint = vi.fn().mockReturnValue({
+        capability: 'cap-1',
+        url: 'https://mcp.example/card/approval',
+      });
+      const { client, registry } = build(proofs() ?? undefined, { mint });
+      client.createApproval.mockResolvedValue(
+        pending(McpApprovalStatus.PENDING),
+      );
+
+      const result = (await queuedCall(registry)) as unknown as {
+        _meta?: Record<string, unknown>;
+        content: unknown;
+        structuredContent: unknown;
+      };
+
+      expect(mint).toHaveBeenCalledWith('apr-1', undefined);
+      expect(result._meta?.['genfeed/cardDirectAnswer']).toEqual({
+        capability: 'cap-1',
+        url: 'https://mcp.example/card/approval',
+      });
+      expect(typeof result._meta?.['genfeed/cardApprovalProof']).toBe('string');
+      // The ticket stays out of the text and data a model reads.
+      expect(JSON.stringify(result.content)).not.toContain('cap-1');
+      expect(JSON.stringify(result.structuredContent)).not.toContain('cap-1');
     });
 
     it('offers no Approve and no proof when the connection cannot mint one', async () => {
