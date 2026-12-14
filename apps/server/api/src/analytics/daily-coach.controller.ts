@@ -1,11 +1,14 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { resolveOwnedAnalyticsTenantScope } from '@api/endpoints/analytics/analytics-tenant-scope';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
+import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
+import { ApiKeyScope } from '@genfeedai/contracts';
 import { DailyCoachSerializer } from '@genfeedai/serializers';
 import {
   Body,
@@ -52,6 +55,8 @@ export class DailyCoachController {
       id: query.brandId,
     });
   }
+  @AnyMemberWrite()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @Patch('daily-brief')
   async save(
     @CurrentUser() user: AuthenticatedUser,

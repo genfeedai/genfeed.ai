@@ -4,6 +4,7 @@ import {
 } from '@api/authorization/brand-access/brand-access.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ANALYTICS_DAILY_BRIEF_NOTIFICATION_TOPIC } from '@genfeedai/contracts/interfaces';
+import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
   ForbiddenException,
@@ -15,6 +16,7 @@ const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 type Settings = { localTime: string; timezone: string; isEnabled: boolean };
 type Scope = { organizationId: string; brandId: string };
 
+@Traced()
 @Injectable()
 export class DailyCoachService {
   constructor(
@@ -72,7 +74,11 @@ export class DailyCoachService {
       async (tx) => {
         if (!isEnabled) {
           const result = await tx.analyticsDailyCoach.updateMany({
-            where: { userId, organizationId, brandId },
+            where: {
+              userId: actor.userId,
+              organizationId: actor.organizationId,
+              brandId,
+            },
             data: { isEnabled: false },
           });
           if (!result.count) return;
@@ -146,6 +152,7 @@ export class DailyCoachService {
       },
       orderBy: [{ date: 'desc' }, { postId: 'asc' }],
       distinct: ['postId'],
+      take: 250,
       select: {
         postId: true,
         totalComments: true,

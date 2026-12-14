@@ -45,6 +45,53 @@ it('defaults to off and only returns the selected brand and local day', async ()
     }),
   ).rejects.toThrow('Invalid');
 });
+it('saves the personal schedule and daily email topic together', async () => {
+  const update = vi.fn();
+  const upsert = vi.fn();
+  const settings = {
+    localTime: '18:40',
+    timezone: 'Europe/Malta',
+    isEnabled: true,
+  };
+  const tx = {
+    analyticsDailyCoach: { findFirst: async () => null },
+    user: { update },
+    notificationPreference: { upsert },
+  };
+  const coach = new DailyCoachService(
+    {
+      $transaction: (fn: (value: typeof tx) => Promise<void>) => fn(tx),
+      analyticsDailyCoach: { findFirst: async () => settings },
+    } as never,
+    { assert: async () => {} } as never,
+  );
+  await expect(
+    coach.save({ ...actor, isApiKey: true }, 'brand', settings),
+  ).rejects.toThrow();
+  expect(update).not.toHaveBeenCalled();
+  expect(await coach.save(actor, 'brand', settings)).toEqual({
+    ...settings,
+    brief: null,
+  });
+  expect(update.mock.calls[0][0]).toMatchObject({
+    where: { id: actor.userId, isDeleted: false },
+    data: {
+      dailyCoach: {
+        upsert: {
+          create: { ...settings, brandId: 'brand', organizationId: 'org' },
+          update: { brandId: 'brand', hit: null, flop: null, nextPost: null },
+        },
+      },
+    },
+  });
+  expect(upsert.mock.calls[0][0].create).toEqual({
+    channel: 'email',
+    userId: actor.userId,
+    topic: 'analytics.daily_brief',
+    isEnabled: true,
+  });
+});
+
 it('refuses revoked access before reading a saved report', async () => {
   const coach = new DailyCoachService(
     {} as never,

@@ -14,8 +14,7 @@ CREATE TABLE "analytics_daily_coaches" (
     "updatedAt" TIMESTAMP(3) NOT NULL,
     CONSTRAINT "analytics_daily_coaches_brandId_organizationId_fkey"
       FOREIGN KEY ("brandId", "organizationId") REFERENCES "brands"("id", "organizationId")
-      ON DELETE CASCADE ON UPDATE CASCADE
+      ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY IMMEDIATE
 );
 CREATE INDEX "analytics_daily_coaches_organizationId_brandId_idx" ON "analytics_daily_coaches" ("organizationId", "brandId");
 CREATE INDEX "analytics_daily_coaches_isEnabled_userId_idx" ON "analytics_daily_coaches" ("isEnabled", "userId");
-

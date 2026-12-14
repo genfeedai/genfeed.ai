@@ -1,11 +1,14 @@
 'use client';
+import { getBrowserTimezone } from '@genfeedai/helpers/formatting/timezone/timezone.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { AnalyticsService } from '@services/analytics/analytics.service';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
+import { Label } from '@ui/primitives/label';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -45,8 +48,7 @@ function BriefCard({
     return <Button onClick={() => void query.refetch()}>{t('retry')}</Button>;
   if (!data) return null;
   const { brief, isEnabled } = data;
-  const timezone =
-    data.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timezone = data.timezone ?? getBrowserTimezone();
   const localTime = time ?? data.localTime;
   async function save(enabled: boolean) {
     if (saving) return;
@@ -91,7 +93,7 @@ function BriefCard({
           </p>
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm">
+          <Label className="flex items-center gap-2 text-sm">
             {t('time')}
             <Input
               type="time"
@@ -102,7 +104,7 @@ function BriefCard({
               className="w-auto"
             />
             {timezone}
-          </label>
+          </Label>
           {isEnabled && localTime !== data.localTime && (
             <Button
               disabled={saving || !localTime}
@@ -119,7 +121,7 @@ function BriefCard({
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">{t('email')}</p>
-        {failed && <p role="alert">{t('failed')}</p>}
+        {failed && <InlineMessage tone="error">{t('failed')}</InlineMessage>}
       </section>
     </Card>
   );
