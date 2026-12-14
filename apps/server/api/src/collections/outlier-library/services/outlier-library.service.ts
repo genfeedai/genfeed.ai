@@ -1,5 +1,6 @@
 import { outlierBlockKey } from '@api/collections/outlier-library/outlier-creator-block.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { Platform } from '@genfeedai/contracts';
 import {
   OUTLIER_ACCOUNT_SIZE_RANGES,
   OUTLIER_BASELINE_LOOKUP_MAX_HANDLES,
@@ -131,11 +132,19 @@ function creatorWhere(query: OutlierLibraryListQuery) {
   };
 }
 
-/** Likes under this share of views, from 1,000 views, look like bought reach. */
+/**
+ * Likes under this share of views, from 1,000 views, look like bought reach. X
+ * counts an impression whenever a post is on screen, not a started view, so an
+ * honest like rate there is several times lower than on a video feed.
+ */
 const BOUGHT_REACH_MIN_VIEWS = 1_000;
 const BOUGHT_REACH_MAX_LIKE_RATE = 0.005;
+const BOUGHT_REACH_MAX_LIKE_RATE_X = 0.001;
 
-function isBoughtReach(post: OutlierLibraryPostInput): boolean {
+function isBoughtReach(
+  post: OutlierLibraryPostInput,
+  platform: string,
+): boolean {
   if (post.isPromoted === true) {
     return true;
   }
@@ -143,7 +152,10 @@ function isBoughtReach(post: OutlierLibraryPostInput): boolean {
     post.views !== null &&
     post.views >= BOUGHT_REACH_MIN_VIEWS &&
     typeof post.likes === 'number' &&
-    post.likes / post.views < BOUGHT_REACH_MAX_LIKE_RATE
+    post.likes / post.views <
+      (platform === Platform.TWITTER
+        ? BOUGHT_REACH_MAX_LIKE_RATE_X
+        : BOUGHT_REACH_MAX_LIKE_RATE)
   );
 }
 
@@ -484,7 +496,7 @@ export class OutlierLibraryService {
       if (!result?.tier || result.ratio === null || input.views === null) {
         continue;
       }
-      if (isBoughtReach(input) || !isHttpUrl(input.url)) {
+      if (isBoughtReach(input, creator.platform) || !isHttpUrl(input.url)) {
         continue;
       }
       listed.push({ input, ratio: result.ratio, tier: result.tier });

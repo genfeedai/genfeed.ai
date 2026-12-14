@@ -5,6 +5,7 @@ import {
   OUTLIER_WEEKLY_READ_CAPS,
 } from '@api/collections/outlier-library/outlier-library-weekly-read.constants';
 import { OutlierCreatorReaderService } from '@api/collections/outlier-library/readers/outlier-creator-reader.service';
+import { OutlierBrandNicheService } from '@api/collections/outlier-library/services/outlier-brand-niche.service';
 import { OutlierCreatorNicheService } from '@api/collections/outlier-library/services/outlier-creator-niche.service';
 import { OutlierCreatorSeedService } from '@api/collections/outlier-library/services/outlier-creator-seed.service';
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
@@ -12,7 +13,10 @@ import {
   type ClaimedOutlierCreator,
   OutlierReadClaimService,
 } from '@api/collections/outlier-library/services/outlier-read-claim.service';
-import { OUTLIER_LIBRARY_PLATFORMS } from '@genfeedai/contracts/interfaces';
+import {
+  OUTLIER_LIBRARY_PLATFORMS,
+  type OutlierNiche,
+} from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -33,6 +37,9 @@ export interface OutlierPlatformReadTotals {
  * Each run starts with the retention sweep (#11644): counts older than 30 days
  * and creators who could not be read twice in a row leave the list first.
  *
+ * Creators in a niche some brand is in are read first, so a cap too small for
+ * every tracked creator is spent where it is used.
+ *
  * An empty or failed read never wipes the last good numbers: `recordRead`
  * changes nothing on a read too thin to know a typical post, and a failure
  * records no read at all. A run where every read of a platform came back
@@ -47,6 +54,7 @@ export class OutlierWeeklyReadService {
     private readonly readers: OutlierCreatorReaderService,
     private readonly seeds: OutlierCreatorSeedService,
     private readonly niches: OutlierCreatorNicheService,
+    private readonly brandNiches: OutlierBrandNicheService,
     private readonly logger: LoggerService,
   ) {}
 
@@ -60,6 +68,7 @@ export class OutlierWeeklyReadService {
     await this.library.enforceRetention(clock());
     await this.seeds.seedFromNicheList();
     await this.seeds.seedFromTrendingVideos();
+    const preferredNiches = await this.listBrandNiches();
 
     const totals: OutlierPlatformReadTotals[] = [];
     for (const platform of OUTLIER_LIBRARY_PLATFORMS) {
@@ -82,6 +91,7 @@ export class OutlierWeeklyReadService {
           claimId,
           leaseMs: OUTLIER_READ_CLAIM_LEASE_MS,
           now: clock(),
+          preferredNiches,
         });
         if (!creator) {
           break;
@@ -105,6 +115,18 @@ export class OutlierWeeklyReadService {
     }
     await this.logNicheCoverage();
     return totals;
+  }
+
+  /** Without the brand niches the run still reads, oldest attempt first. */
+  private async listBrandNiches(): Promise<OutlierNiche[]> {
+    try {
+      return await this.brandNiches.listNiches();
+    } catch (error: unknown) {
+      this.logger.warn('Outlier brand niches could not be read', {
+        error: error instanceof Error ? error.message : 'unknown',
+      });
+      return [];
+    }
   }
 
   /** True when the read produced posts that were recorded. */

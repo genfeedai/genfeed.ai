@@ -177,6 +177,31 @@ describe('TrendsOutliers', () => {
     });
   });
 
+  it('shows an X post as its text and creator, with no player and a way to the original', () => {
+    mocks.posts = [
+      post('x', {
+        captionExcerpt: 'We deleted half the product and sales went up',
+        platform: Platform.TWITTER,
+        url: 'https://x.com/creator-x/status/1990000000000000000',
+      }),
+    ];
+    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('row', { name: /We deleted half/ }));
+
+    expect(screen.queryByText(/^Player at/)).not.toBeInTheDocument();
+    const quote = screen.getByRole('figure');
+    expect(
+      within(quote).getByText('We deleted half the product and sales went up'),
+    ).toBeInTheDocument();
+    expect(within(quote).getByText('@creator-x')).toBeInTheDocument();
+    expect(screen.getByText(/X posts open on X/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open original' })).toHaveAttribute(
+      'href',
+      'https://x.com/creator-x/status/1990000000000000000',
+    );
+  });
+
   it('asks the server for one platform only when exactly one is chosen', () => {
     mocks.params = { platform: 'instagram', tier: 'outlier,breakout' };
     render(<TrendsOutliers onSourceChange={vi.fn()} />);

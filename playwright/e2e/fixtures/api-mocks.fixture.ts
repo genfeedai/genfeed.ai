@@ -6276,8 +6276,8 @@ export async function mockDiscoveryDeskFollowingFeed(
 
 /**
  * The outlier library list (`GET /outlier-library`, #11643): one TikTok video
- * that beat its creator's typical post, and one whose stored link is not
- * http(s), in the JSON:API shape the serializer returns.
+ * that beat its creator's typical post, one whose stored link is not http(s),
+ * and one X text post, in the JSON:API shape the serializer returns.
  */
 export async function mockOutlierLibrary(
   page: Page,
@@ -6338,8 +6338,34 @@ export async function mockOutlierLibrary(
         id: 'outlier-post-2',
         type: 'outlier-library-post',
       },
+      {
+        attributes: {
+          captionExcerpt: 'We deleted half the product and sales went up',
+          countsReadAt: now,
+          creator: {
+            displayName: null,
+            followersCount: null,
+            handle: 'founderlog',
+            id: 'outlier-creator-3',
+            nicheTags: ['business'],
+          },
+          externalId: '1990000000000000000',
+          format: 'post',
+          hashtags: [],
+          medianViews: 21_000,
+          outlierRatio: 11.4,
+          outlierTier: 'breakout',
+          platform: 'twitter',
+          publishedAt: now,
+          sampleSize: 20,
+          url: 'https://x.com/founderlog/status/1990000000000000000',
+          views: 239_400,
+        },
+        id: 'outlier-post-3',
+        type: 'outlier-library-post',
+      },
     ],
-    links: { pagination: { limit: 100, page: 1, pages: 1, total: 2 } },
+    links: { pagination: { limit: 100, page: 1, pages: 1, total: 3 } },
   };
 
   await routeApiPattern(page, '/outlier-library**', async (route) => {

@@ -13,12 +13,16 @@ import {
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
   OUTLIER_NICHES,
   OUTLIER_POST_TYPES,
+  type OutlierLibraryTier,
+  type OutlierNiche,
 } from '@genfeedai/contracts/interfaces';
+import { classifyOutlierNiche } from '@genfeedai/helpers';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const MAX_TRENDS = 20;
 const MAX_OUTLIERS = 10;
+const OUTLIER_TIERS: readonly OutlierLibraryTier[] = ['outlier', 'breakout'];
 const TIMEFRAME_HOURS = { '24h': 24, '30d': 720, '7d': 168 } as const;
 type TrendsTimeframe = keyof typeof TIMEFRAME_HOURS;
 const TREND_PLATFORMS = TREND_REFRESH_DATASETS.filter(
@@ -80,6 +84,25 @@ function readOutlierPlatform(
   platform: string | undefined,
 ): (typeof OUTLIER_LIBRARY_LISTED_PLATFORMS)[number] | undefined {
   return OUTLIER_LIBRARY_LISTED_PLATFORMS.find((value) => value === platform);
+}
+
+/** The niche asked for, else the brand's own; `all` asks for every niche. */
+function readOutlierNiche(
+  value: unknown,
+  brandTerms: string[],
+): OutlierNiche | undefined {
+  if (value === 'all') return undefined;
+  return (
+    readOneOf(value, OUTLIER_NICHES) ??
+    classifyOutlierNiche(brandTerms, { minMatches: 1 }) ??
+    undefined
+  );
+}
+
+function readPage(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0
+    ? value
+    : 1;
 }
 
 /**
@@ -147,7 +170,11 @@ export class AgentTrendsToolHandler {
         .sort()
         .at(-1) ?? null;
 
-    const outliers = await this.listOutliers(platform, params);
+    const outliers = await this.listOutliers(
+      platform,
+      params,
+      scope.relevance === 'brand' ? scope.read.terms : [],
+    );
     const note = this.describeRelevance(scope, inWindow.length, timeframe);
 
     return {
@@ -159,7 +186,7 @@ export class AgentTrendsToolHandler {
         count: inWindow.length,
         newestUpdatedAt,
         ...(note ? { note } : {}),
-        outliers,
+        ...outliers,
         relevance: scope.relevance,
         timeframe,
         trends,
@@ -252,30 +279,35 @@ export class AgentTrendsToolHandler {
   }
 
   /**
-   * The outlier library: public videos of the last 45 days that beat their
+   * The outlier library: public posts of the last 45 days that beat their
    * creator's typical post, biggest win first. The list is the same for every
-   * organization and is not limited by the timeframe. Numbers and links only,
-   * never the video.
+   * organization and is not limited by the timeframe; with brand relevance it
+   * opens on the brand's own niche, as the Outliers page does. Numbers and
+   * links only, never the media.
    */
   private async listOutliers(
     platform: string | undefined,
     params: Record<string, unknown>,
+    brandTerms: string[],
   ) {
-    if (platform && !readOutlierPlatform(platform)) return [];
-    const niche = readOneOf(params.outlierNiche, OUTLIER_NICHES);
+    if (platform && !readOutlierPlatform(platform)) return { outliers: [] };
+    const niche = readOutlierNiche(params.outlierNiche, brandTerms);
+    const tier = readOneOf(params.outlierTier, OUTLIER_TIERS);
     const type = readOneOf(params.outlierType, OUTLIER_POST_TYPES);
     const accountSize = readOneOf(
       params.outlierAccountSize,
       OUTLIER_ACCOUNT_SIZES,
     );
-    const posts = await this.outlierLibrary.listOutliers({
+    const result = await this.outlierLibrary.listOutlierPage({
       ...(accountSize ? { accountSize: [accountSize] } : {}),
       limit: MAX_OUTLIERS,
       ...(niche ? { niche: [niche] } : {}),
+      page: readPage(params.outlierPage),
       platform: readOutlierPlatform(platform),
+      ...(tier ? { tier } : {}),
       ...(type ? { type: [type] } : {}),
     });
-    return posts.map((post) => ({
+    const outliers = result.docs.map((post) => ({
       caption: post.captionExcerpt,
       countsReadAt: post.countsReadAt.toISOString(),
       creator: post.creator.handle,
@@ -289,6 +321,15 @@ export class AgentTrendsToolHandler {
       url: post.url,
       views: post.views,
     }));
+    return {
+      outlierPaging: {
+        niche: niche ?? null,
+        page: result.page,
+        pageSize: result.limit,
+        total: result.totalDocs,
+      },
+      outliers,
+    };
   }
 
   buildTrendsSummaryCard(

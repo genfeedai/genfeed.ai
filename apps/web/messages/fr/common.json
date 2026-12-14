@@ -3516,22 +3516,24 @@
         "tier": "Ampleur du succès",
         "type": "Type"
       },
-      "footnote": "Le multiple correspond aux vues d'une vidéo divisées par la publication typique de son créateur : la médiane de ses 20 dernières publications datant de plus de 48 heures (le nombre entre parenthèses). Genfeed le calcule à partir des compteurs publics de la plateforme. YouTube s'ajoutera une fois son étape de conformité terminée.",
+      "footnote": "Le multiple correspond aux vues d'une publication divisées par la publication typique de son créateur : la médiane de ses 20 dernières publications datant de plus de 48 heures (le nombre entre parenthèses). Genfeed le calcule à partir des compteurs publics de la plateforme. YouTube s'ajoutera une fois son étape de conformité terminée.",
       "groups": {
         "creator": "Créateur",
         "none": "Aucun regroupement"
       },
-      "intro": "Vidéos récentes qui dépassent la publication typique de leur créateur. Cliquez sur une ligne pour la regarder.",
+      "intro": "Publications récentes qui dépassent la publication typique de leur créateur. Cliquez sur une ligne pour l'ouvrir.",
       "loadError": "Impossible de charger la liste des outliers",
       "openOriginal": "Ouvrir l'original",
       "platforms": {
         "instagram": "Instagram",
         "tiktok": "TikTok",
-        "youtube": "YouTube"
+        "youtube": "YouTube",
+        "twitter": "X"
       },
       "player": {
         "summary": "{multiple} leur niveau habituel : {views} vues contre {median} en temps normal",
-        "terms": "Lue dans le lecteur propre à {platform}, avec sa marque et le nom du créateur. Genfeed conserve le lien et les chiffres, jamais le fichier vidéo. Chiffres relevés le {date}."
+        "terms": "Lue dans le lecteur propre à {platform}, avec sa marque et le nom du créateur. Genfeed conserve le lien et les chiffres, jamais le fichier vidéo. Chiffres relevés le {date}.",
+        "textTerms": "Les publications {platform} s'ouvrent sur {platform}, au nom du créateur. Genfeed conserve le lien, le début du texte et les chiffres. Chiffres relevés le {date}."
       },
       "columns": {
         "multiple": "Multiple",
@@ -3540,19 +3542,19 @@
         "posted": "Publié",
         "tier": "Palier",
         "typical": "Publication typique",
-        "video": "Vidéo",
+        "post": "Publication",
         "views": "Vues"
       },
       "remix": "Remixer pour ma marque",
       "searchLabel": "Rechercher des outliers",
       "searchPlaceholder": "Rechercher des outliers",
-      "tableLabel": "Vidéos outliers",
+      "tableLabel": "Publications outliers",
       "tiers": {
         "breakout": "Breakout, 10x ou plus",
         "outlier": "Outlier, 3x ou plus"
       },
       "totalLabel": "outliers",
-      "videoBy": "Vidéo de {handle}",
+      "postBy": "Publication de {handle}",
       "niches": {
         "ai": "IA",
         "beauty": "Beauté",

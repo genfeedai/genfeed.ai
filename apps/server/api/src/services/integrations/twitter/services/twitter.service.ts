@@ -147,6 +147,11 @@ export class TwitterService {
     );
   }
 
+  /** True when the app's own bearer is set, so public reads can run. */
+  hasAppBearer(): boolean {
+    return Boolean(this.configService.get('TWITTER_BEARER_TOKEN'));
+  }
+
   /**
    * Build a proper Twitter URL with username
    *

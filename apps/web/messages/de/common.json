@@ -3516,22 +3516,24 @@
         "tier": "Größe des Erfolgs",
         "type": "Typ"
       },
-      "footnote": "Der Faktor sind die Aufrufe eines Videos geteilt durch den typischen Beitrag seines Creators: der Median seiner letzten 20 Beiträge, die älter als 48 Stunden sind (die Zahl in Klammern). Genfeed berechnet ihn aus den öffentlichen Zahlen der Plattform. YouTube kommt hinzu, sobald der Richtlinienschritt abgeschlossen ist.",
+      "footnote": "Der Faktor sind die Aufrufe eines Beitrags geteilt durch den typischen Beitrag seines Creators: der Median seiner letzten 20 Beiträge, die älter als 48 Stunden sind (die Zahl in Klammern). Genfeed berechnet ihn aus den öffentlichen Zahlen der Plattform. YouTube kommt hinzu, sobald der Richtlinienschritt abgeschlossen ist.",
       "groups": {
         "creator": "Creator",
         "none": "Keine Gruppierung"
       },
-      "intro": "Aktuelle Videos, die den typischen Beitrag ihres Creators übertreffen. Klicken Sie auf eine Zeile, um es anzusehen.",
+      "intro": "Aktuelle Beiträge, die den typischen Beitrag ihres Creators übertreffen. Klicken Sie auf eine Zeile, um ihn zu öffnen.",
       "loadError": "Die Ausreißer-Liste konnte nicht geladen werden",
       "openOriginal": "Original öffnen",
       "platforms": {
         "instagram": "Instagram",
         "tiktok": "TikTok",
-        "youtube": "YouTube"
+        "youtube": "YouTube",
+        "twitter": "X"
       },
       "player": {
         "summary": "{multiple} des Üblichen: {views} Aufrufe gegenüber typischen {median}",
-        "terms": "Wird im eigenen Player von {platform} abgespielt, mit dessen Branding und dem Namen des Creators. Genfeed speichert den Link und die Zahlen, nie die Videodatei. Zahlen abgelesen am {date}."
+        "terms": "Wird im eigenen Player von {platform} abgespielt, mit dessen Branding und dem Namen des Creators. Genfeed speichert den Link und die Zahlen, nie die Videodatei. Zahlen abgelesen am {date}.",
+        "textTerms": "Beiträge von {platform} öffnen sich auf {platform}, unter dem Namen des Creators. Genfeed speichert den Link, den Textanfang und die Zahlen. Zahlen abgelesen am {date}."
       },
       "columns": {
         "multiple": "Faktor",
@@ -3540,19 +3542,19 @@
         "posted": "Gepostet",
         "tier": "Stufe",
         "typical": "Typischer Beitrag",
-        "video": "Video",
+        "post": "Beitrag",
         "views": "Aufrufe"
       },
       "remix": "Für meine Marke remixen",
       "searchLabel": "Ausreißer durchsuchen",
       "searchPlaceholder": "Ausreißer durchsuchen",
-      "tableLabel": "Ausreißer-Videos",
+      "tableLabel": "Ausreißer-Beiträge",
       "tiers": {
         "breakout": "Breakout, 10x oder mehr",
         "outlier": "Ausreißer, 3x oder mehr"
       },
       "totalLabel": "Ausreißer",
-      "videoBy": "Video von {handle}",
+      "postBy": "Beitrag von {handle}",
       "niches": {
         "ai": "KI",
         "beauty": "Beauty",

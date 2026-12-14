@@ -1028,7 +1028,9 @@ describe('AgentToolExecutorService', () => {
       trendsService as never,
       { listChoices: vi.fn().mockResolvedValue([]) } as never,
       {
-        listOutliers: vi.fn().mockResolvedValue([]),
+        listOutlierPage: vi
+          .fn()
+          .mockResolvedValue({ docs: [], limit: 10, page: 1, totalDocs: 0 }),
       } as never,
     );
     const generationGateway = {
@@ -5294,6 +5296,7 @@ describe('AgentToolExecutorService', () => {
       count: 2,
       newestUpdatedAt: updatedAt.toISOString(),
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
+      outlierPaging: { niche: null, page: 1, pageSize: 10, total: 0 },
       outliers: [],
       relevance: 'market',
       timeframe: '24h',
@@ -5413,6 +5416,7 @@ describe('AgentToolExecutorService', () => {
       count: 0,
       newestUpdatedAt: null,
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
+      outlierPaging: { niche: null, page: 1, pageSize: 10, total: 0 },
       outliers: [],
       relevance: 'market',
       timeframe: '24h',
@@ -6544,7 +6548,11 @@ describe('AgentToolExecutorService', () => {
           getTrends: vi.fn().mockResolvedValue([]),
         } as never,
         { listChoices: vi.fn().mockResolvedValue([]) } as never,
-        { listOutliers: vi.fn().mockResolvedValue([]) } as never,
+        {
+          listOutlierPage: vi
+            .fn()
+            .mockResolvedValue({ docs: [], limit: 10, page: 1, totalDocs: 0 }),
+        } as never,
       ),
       new AgentProactiveToolHandler(
         loggerService,

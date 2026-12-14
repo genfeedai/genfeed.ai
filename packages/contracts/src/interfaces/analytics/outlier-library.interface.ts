@@ -5,6 +5,7 @@ export const OUTLIER_LIBRARY_PLATFORMS = [
   Platform.YOUTUBE,
   Platform.INSTAGRAM,
   Platform.TIKTOK,
+  Platform.TWITTER,
 ] as const;
 
 export type OutlierLibraryPlatform = (typeof OUTLIER_LIBRARY_PLATFORMS)[number];
@@ -17,6 +18,7 @@ export type OutlierLibraryPlatform = (typeof OUTLIER_LIBRARY_PLATFORMS)[number];
 export const OUTLIER_LIBRARY_LISTED_PLATFORMS = [
   Platform.INSTAGRAM,
   Platform.TIKTOK,
+  Platform.TWITTER,
 ] as const satisfies readonly OutlierLibraryPlatform[];
 
 export type OutlierLibraryListedPlatform =
@@ -72,7 +74,7 @@ export const OUTLIER_ACCOUNT_SIZES = ['nano', 'micro', 'mid', 'macro'] as const;
 
 export type OutlierAccountSize = (typeof OUTLIER_ACCOUNT_SIZES)[number];
 
-/** What a source calls a post: a TikTok video, an Instagram reel or post. */
+/** What a source calls a post: a TikTok or X video, an Instagram reel, an Instagram or X post. */
 export const OUTLIER_POST_TYPES = ['video', 'reel', 'post'] as const;
 
 export type OutlierPostType = (typeof OUTLIER_POST_TYPES)[number];

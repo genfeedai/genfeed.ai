@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { getPlatformPlayerUrl } from '@genfeedai/helpers/media/social-media-source.helper';
 import {
   formatCompactNumber,
   formatOutlierMultiple,
@@ -13,9 +14,10 @@ import type { OutlierPostPlayerProps } from '@/features/trends/props/trends-outl
 import { getSafeExternalUrl } from '@/features/trends/shared/safe-external-url';
 
 /**
- * The video plays in its platform's own player, with the platform's branding
- * and the creator's name. Genfeed keeps the link and the numbers, never a copy
- * of the video.
+ * The post plays in its platform's own player, with the platform's branding
+ * and the creator's name. A post with no such player, an X post for example,
+ * shows the start of its text and its creator instead of an empty frame.
+ * Genfeed keeps the link and the numbers, never a copy of the video.
  */
 export default function OutlierPostPlayer({
   isRemixAvailable,
@@ -24,23 +26,35 @@ export default function OutlierPostPlayer({
 }: OutlierPostPlayerProps) {
   const translate = useTranslations('common.trends.outliers');
   const format = useFormatter();
+  const hasPlatformPlayer = getPlatformPlayerUrl(post.url) !== null;
   const originalUrl = getSafeExternalUrl(post.url);
   const title =
     post.captionExcerpt ||
-    translate('videoBy', {
+    translate('postBy', {
       handle: post.creator.handle,
     });
 
   return (
     <div className="flex flex-wrap items-start gap-4">
-      <SocialMediaPlayer
-        className="w-72 max-w-full shrink-0"
-        contentType="video"
-        isPortrait
-        sourceUrl={post.url}
-        title={title}
-        usePlatformPlayer
-      />
+      {hasPlatformPlayer ? (
+        <SocialMediaPlayer
+          className="w-72 max-w-full shrink-0"
+          contentType="video"
+          isPortrait
+          sourceUrl={post.url}
+          title={title}
+          usePlatformPlayer
+        />
+      ) : (
+        <figure className="w-72 max-w-full shrink-0 space-y-2 rounded-lg bg-muted p-4 text-sm">
+          <blockquote className="whitespace-pre-line break-words">
+            {title}
+          </blockquote>
+          <figcaption className="text-muted-foreground">
+            @{post.creator.handle}
+          </figcaption>
+        </figure>
+      )}
       <div className="min-w-56 flex-1 space-y-3">
         <p className="text-sm font-medium">
           {translate('player.summary', {
@@ -50,7 +64,7 @@ export default function OutlierPostPlayer({
           })}
         </p>
         <p className="text-sm text-muted-foreground">
-          {translate('player.terms', {
+          {translate(hasPlatformPlayer ? 'player.terms' : 'player.textTerms', {
             date: format.dateTime(new Date(post.countsReadAt), {
               day: 'numeric',
               month: 'short',
