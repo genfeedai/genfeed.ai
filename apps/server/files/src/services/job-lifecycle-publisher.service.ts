@@ -25,6 +25,8 @@ export class JobLifecyclePublisherService implements OnModuleInit {
     private readonly imageQueue: Queue,
     @InjectQueue(QUEUE_NAMES.FILE_PROCESSING)
     private readonly fileQueue: Queue,
+    @InjectQueue(QUEUE_NAMES.EDITOR_RENDER)
+    private readonly editorRenderQueue: Queue,
   ) {}
 
   onModuleInit() {
@@ -32,6 +34,8 @@ export class JobLifecyclePublisherService implements OnModuleInit {
     this.setupQueueListeners(this.videoQueue, 'video');
     this.setupQueueListeners(this.imageQueue, 'image');
     this.setupQueueListeners(this.fileQueue, 'file');
+    // An editor export is a video job to its subscribers.
+    this.setupQueueListeners(this.editorRenderQueue, 'video');
 
     this.logger.log('Job lifecycle event listeners initialized');
   }

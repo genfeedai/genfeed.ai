@@ -1,3 +1,4 @@
+import { EditorRenderQueueService } from '@files/queues/editor-render-queue.service';
 import { FileQueueService } from '@files/queues/file-queue.service';
 import { ImageQueueService } from '@files/queues/image-queue.service';
 import { TaskQueueService } from '@files/queues/task-queue.service';
@@ -9,6 +10,7 @@ import { Module } from '@nestjs/common';
 
 @Module({
   exports: [
+    EditorRenderQueueService,
     FileQueueService,
     ImageQueueService,
     TaskQueueService,
@@ -17,6 +19,18 @@ import { Module } from '@nestjs/common';
   ],
   imports: [
     BullModule.registerQueue(
+      {
+        defaultJobOptions: {
+          attempts: 3,
+          backoff: {
+            delay: 2000,
+            type: 'exponential',
+          },
+          removeOnComplete: 100,
+          removeOnFail: 50,
+        },
+        name: QUEUE_NAMES.EDITOR_RENDER,
+      },
       {
         defaultJobOptions: {
           attempts: 3,
@@ -80,6 +94,7 @@ import { Module } from '@nestjs/common';
     ),
   ],
   providers: [
+    EditorRenderQueueService,
     FileQueueService,
     ImageQueueService,
     TaskQueueService,

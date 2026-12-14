@@ -1,11 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { SecurityUtil } from '@files/helpers/utils/security/security.util';
 import { parseFrameRate } from '@files/services/ffmpeg/helpers/frame-rate.helper';
+import { canJoinByStreamCopy } from '@files/services/ffmpeg/helpers/stream-copy-join.helper';
 import { buildTransitionFilterGraph } from '@files/services/ffmpeg/helpers/transition-filter-graph.helper';
 import { FFmpegCoreService } from '@files/services/ffmpeg/services/ffmpeg-core.service';
 import {
   FFmpegProgress,
+  FFprobeData,
   FFprobeStream,
   TransitionMergeClip,
 } from '@files/shared/interfaces/ffmpeg.interfaces';
@@ -81,6 +84,8 @@ export class FFmpegMergeService {
       '[a]',
       '-c:v',
       'libx264',
+      '-preset',
+      'fast',
       '-c:a',
       'aac',
       '-movflags',
@@ -138,18 +143,15 @@ export class FFmpegMergeService {
         )
       : validatedInputPaths.map(() => false);
 
-    const videoDurations = await Promise.all(
-      validatedInputPaths.map(async (p) => {
-        try {
-          const probeData = await this.core.probe(p);
-          const duration =
-            probeData.format?.duration || probeData.streams[0]?.duration;
-          return duration ? parseFloat(duration) : 1;
-        } catch {
-          return 1;
-        }
-      }),
+    const probes = await Promise.all(
+      validatedInputPaths.map((p) => this.core.probe(p).catch(() => undefined)),
     );
+    const videoDurations = probes.map((probe) => {
+      const duration = probe?.format?.duration || probe?.streams[0]?.duration;
+      return duration ? parseFloat(duration) : 1;
+    });
+    const { filters: videoFilters, labels: videoStreamLabels } =
+      this.matchConcatInputs(probes);
 
     const hasAnyAudio = audioStreams.some((has) => has);
 
@@ -160,16 +162,13 @@ export class FFmpegMergeService {
 
     const args = SecurityUtil.sanitizeCommandArgs(baseArgs);
 
-    let filterComplex = '';
+    let filterComplex = videoFilters.map((filter) => `${filter};`).join('');
 
     if (hasAnyAudio) {
-      const videoStreamLabels: string[] = [];
       const audioStreamLabels: string[] = [];
       let silentAudioFilters = '';
 
       for (let i = 0; i < validatedInputPaths.length; i++) {
-        videoStreamLabels.push(`[${i}:v]`);
-
         if (audioStreams[i]) {
           audioStreamLabels.push(`[${i}:a]`);
         } else {
@@ -179,9 +178,7 @@ export class FFmpegMergeService {
         }
       }
 
-      if (silentAudioFilters) {
-        filterComplex = silentAudioFilters;
-      }
+      filterComplex += silentAudioFilters;
 
       const videoCount = validatedInputPaths.length;
       const allStreams = [];
@@ -193,10 +190,7 @@ export class FFmpegMergeService {
 
       filterComplex += `${streamList}concat=n=${videoCount}:v=1:a=1[outv][outa]`;
     } else {
-      const videoInputs = validatedInputPaths
-        .map((_, i) => `[${i}:v]`)
-        .join('');
-      filterComplex = `${videoInputs}concat=n=${validatedInputPaths.length}:v=1:a=0[outv]`;
+      filterComplex += `${videoStreamLabels.join('')}concat=n=${validatedInputPaths.length}:v=1:a=0[outv]`;
     }
 
     args.push(
@@ -206,6 +200,8 @@ export class FFmpegMergeService {
       '[outv]',
       '-c:v',
       safeVideoCodec,
+      '-preset',
+      'fast',
     );
 
     if (hasAnyAudio) {
@@ -215,6 +211,113 @@ export class FFmpegMergeService {
     args.push('-movflags', '+faststart', validatedOutputPath);
 
     await this.core.executeFFmpeg(args);
+  }
+
+  /**
+   * `concat` refuses inputs of different sizes, and inputs of different frame
+   * rates leave it without an output rate: FFmpeg 6 then duplicates frames up
+   * to the timebase (1,000,000 fps) and practically never finishes. Mixed
+   * inputs are fitted to the first one's size and rate.
+   */
+  private matchConcatInputs(probes: (FFprobeData | undefined)[]): {
+    filters: string[];
+    labels: string[];
+  } {
+    const formats = probes.map((probe) => {
+      const video = probe?.streams.find(
+        (stream: FFprobeStream) => stream.codec_type === 'video',
+      );
+      return {
+        fps: parseFrameRate(video?.avg_frame_rate),
+        height: video?.height,
+        width: video?.width,
+      };
+    });
+    const [first] = formats;
+    const isSizeMixed = formats.some(
+      ({ height, width }) => height !== first?.height || width !== first?.width,
+    );
+    const isRateMixed = formats.some(({ fps }) => fps !== first?.fps);
+    if (!first || (!isSizeMixed && !isRateMixed)) {
+      return { filters: [], labels: probes.map((_, index) => `[${index}:v]`) };
+    }
+
+    const steps = [`fps=${first.fps}`];
+    if (isSizeMixed && first.width && first.height) {
+      const width = first.width - (first.width % 2);
+      const height = first.height - (first.height % 2);
+      steps.push(
+        `scale=${width}:${height}:force_original_aspect_ratio=decrease`,
+        `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2`,
+      );
+    }
+    steps.push('setsar=1', 'format=yuv420p');
+    return {
+      filters: probes.map(
+        (_, index) => `[${index}:v]${steps.join(',')}[v${index}]`,
+      ),
+      labels: probes.map((_, index) => `[v${index}]`),
+    };
+  }
+
+  /**
+   * Join silent segments back to back. Segments encoded alike are stream-copied;
+   * any difference (source size, frame rate, colour) falls back to a re-encode.
+   */
+  async joinSegments(
+    segmentPaths: string[],
+    outputPath: string,
+    onProgress?: (progress: FFmpegProgress) => void,
+  ): Promise<void> {
+    const probes = await Promise.all(
+      segmentPaths.map((segmentPath) => this.core.probe(segmentPath)),
+    );
+    if (canJoinByStreamCopy(probes)) {
+      await this.joinByStreamCopy(segmentPaths, outputPath, [], onProgress);
+      return;
+    }
+    await this.concatenateVideos(segmentPaths, outputPath, {
+      includeAudio: false,
+    });
+  }
+
+  private async joinByStreamCopy(
+    videoPaths: string[],
+    outputPath: string,
+    outputArgs: string[],
+    onProgress?: (progress: FFmpegProgress) => void,
+  ): Promise<void> {
+    // One list per join: the files worker runs several merges at a time.
+    const listFile = path.join(
+      this.core.getTempPath('merge'),
+      `merge_list_${randomUUID()}.txt`,
+    );
+    const listContent = videoPaths
+      .map((videoPath) => `file '${videoPath.replaceAll("'", "'\\''")}'`)
+      .join('\n');
+
+    await fs.writeFile(listFile, listContent);
+
+    try {
+      await this.core.executeFFmpeg(
+        [
+          '-f',
+          'concat',
+          '-safe',
+          '0',
+          '-i',
+          listFile,
+          '-c',
+          'copy',
+          ...outputArgs,
+          '-y',
+          outputPath,
+        ],
+        onProgress,
+      );
+    } finally {
+      await this.core.cleanupTempFiles(listFile);
+    }
   }
 
   /**
@@ -250,6 +353,8 @@ export class FFmpegMergeService {
           '-an',
           '-c:v',
           'libx264',
+          '-preset',
+          'fast',
           '-movflags',
           '+faststart',
           outputPath,
@@ -258,33 +363,12 @@ export class FFmpegMergeService {
       );
       return;
     }
-    const listFile = path.join(
-      this.core.getTempPath('merge'),
-      'merge_list.txt',
+    await this.joinByStreamCopy(
+      videoPaths,
+      outputPath,
+      options?.muteVideoAudio ? ['-an'] : [],
+      onProgress,
     );
-    const listContent = videoPaths.map((p) => `file '${p}'`).join('\n');
-
-    await fs.writeFile(listFile, listContent);
-
-    try {
-      const args = [
-        '-f',
-        'concat',
-        '-safe',
-        '0',
-        '-i',
-        listFile,
-        '-c',
-        'copy',
-        ...(options?.muteVideoAudio ? ['-an'] : []),
-        '-y',
-        outputPath,
-      ];
-
-      await this.core.executeFFmpeg(args, onProgress);
-    } finally {
-      await this.core.cleanupTempFiles(listFile);
-    }
   }
 
   /**

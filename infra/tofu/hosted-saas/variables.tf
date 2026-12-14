@@ -200,3 +200,9 @@ variable "security_alarm_event_threshold" {
   default     = 100
   description = "security_event log lines in five minutes that raise the alarm."
 }
+
+variable "editor_render_service_enabled" {
+  type        = bool
+  default     = false
+  description = "Run editor exports on their own 4 vCPU service that scales to zero. While false, the files service renders them."
+}

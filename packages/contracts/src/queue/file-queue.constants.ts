@@ -1,4 +1,5 @@
 export const FILE_QUEUE_NAMES = {
+  EDITOR_RENDER: 'editor-render',
   FILE_PROCESSING: 'file-processing',
   IMAGE_PROCESSING: 'image-processing',
   TASK_PROCESSING: 'task-processing',

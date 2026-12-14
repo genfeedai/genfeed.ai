@@ -98,6 +98,19 @@ function streamDuration(metadata: FFprobeData, type: 'audio' | 'video') {
   );
 }
 
+/** One checksum per decoded frame, so a re-encode shows up as a change. */
+function frameChecksums(file: string): string[] {
+  if (!ffmpeg) throw new Error('ffmpeg binary is unavailable');
+  return execFileSync(
+    ffmpeg,
+    ['-v', 'error', '-i', file, '-map', '0:v', '-f', 'framemd5', '-'],
+    { encoding: 'utf8', timeout: 20_000 },
+  )
+    .split('\n')
+    .filter((line) => line && !line.startsWith('#'))
+    .map((line) => line.split(',').at(-1)?.trim() ?? '');
+}
+
 describeRealFFmpeg('real FFmpeg transition merging', () => {
   let directory: string;
   let clips: string[];
@@ -141,6 +154,11 @@ describeRealFFmpeg('real FFmpeg transition merging', () => {
       {
         probe: async (file: string) => probe(file),
         executeFFmpeg: async (args: string[]) => encode(args),
+        ensureOutputDir: async () => undefined,
+        getTempPath: () => directory,
+        cleanupTempFiles: async (...files: string[]) => {
+          await Promise.all(files.map((file) => fs.rm(file, { force: true })));
+        },
       } as unknown as FFmpegCoreService,
       {
         debug: vi.fn(),
@@ -260,5 +278,90 @@ describeRealFFmpeg('real FFmpeg transition merging', () => {
         transitionDuration: 2.5,
       }),
     ).rejects.toThrow('must be shorter than every clip');
+  });
+
+  describe('joinSegments', () => {
+    // Cut the way beat-sync cuts them: mid-GOP, off the frame grid, silent.
+    function cutSegments(sources: string[], seconds: number): string[] {
+      return sources.map((source, index) => {
+        const segment = path.join(directory, `segment_${index}.mp4`);
+        encode([
+          '-ss',
+          '0.333',
+          '-i',
+          source,
+          '-t',
+          seconds.toFixed(3),
+          '-c:v',
+          'libx264',
+          '-preset',
+          'fast',
+          '-crf',
+          '23',
+          '-an',
+          '-y',
+          segment,
+        ]);
+        return segment;
+      });
+    }
+
+    async function movingClip(name: string, size: string, fps: number) {
+      const file = path.join(directory, `${name}.mp4`);
+      encode([
+        '-f',
+        'lavfi',
+        '-i',
+        `testsrc2=s=${size}:r=${fps}:d=2`,
+        '-pix_fmt',
+        'yuv420p',
+        '-y',
+        file,
+      ]);
+      return file;
+    }
+
+    it('keeps every frame of matching segments untouched and in order', async () => {
+      const source = await movingClip('moving', '64x48', 30);
+      const segments = cutSegments([source, source, source], 0.517);
+      const output = path.join(directory, 'joined.mp4');
+
+      await service.joinSegments(segments, output);
+
+      const expected = segments.flatMap(frameChecksums);
+      expect(expected.length).toBeGreaterThan(40);
+      expect(frameChecksums(output)).toEqual(expected);
+      expect(streamDuration(probe(output), 'video')).toBeCloseTo(
+        expected.length / 30,
+        1,
+      );
+      // No join list is left behind.
+      expect(
+        (await fs.readdir(directory)).filter((file) => file.endsWith('.txt')),
+      ).toEqual([]);
+    });
+
+    it.each([
+      { fps: 24, name: 'frame rate', size: '64x48' },
+      { fps: 30, name: 'size', size: '48x64' },
+    ])(
+      're-encodes segments of a different $name, so every one plays',
+      async ({ fps, size }) => {
+        const segments = cutSegments(
+          [
+            await movingClip('first', '64x48', 30),
+            await movingClip('second', size, fps),
+          ],
+          1,
+        );
+        const output = path.join(directory, 'joined.mp4');
+
+        await service.joinSegments(segments, output);
+
+        const metadata = probe(output);
+        expect(streamDuration(metadata, 'video')).toBeCloseTo(2, 1);
+        expect(frameChecksums(output)).toHaveLength(60);
+      },
+    );
   });
 });

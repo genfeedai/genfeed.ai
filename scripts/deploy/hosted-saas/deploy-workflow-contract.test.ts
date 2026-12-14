@@ -690,6 +690,63 @@ describe('hosted SaaS cost hygiene contract', () => {
     expect(filesMemMb).toBeGreaterThanOrEqual(2048);
   });
 
+  test('keeps the editor render service off by default, on demand and scaled between zero and one', async () => {
+    const tofu = (file: string): Promise<string> =>
+      Bun.file(`../../../infra/tofu/hosted-saas/${file}`).text();
+    const locals = await tofu('locals.tf');
+    const scaling = await tofu('editor-render.tf');
+    const core = await workflow('_deploy-hosted-saas-core.yml');
+
+    expect(await tofu('variables.tf')).toMatch(
+      /variable "editor_render_service_enabled" {\s*type\s*= bool\s*default\s*= false/,
+    );
+    expect(core).toContain(
+      "TF_VAR_editor_render_service_enabled: ${{ vars.EDITOR_RENDER_SERVICE_ENABLED || 'false' }}",
+    );
+    expect(locals).toMatch(
+      /"files-render"\s*=\s*\{[^}]*cpu = 4096[^}]*mem = 8192[^}]*capacity_provider = "FARGATE"[^}]*desired = 0/,
+    );
+    expect(scaling).toMatch(/min_capacity\s*= 0\s*max_capacity\s*= 1\s/);
+  });
+
+  test('starts the render service on the metric workers publishes and on scripts files has', async () => {
+    const locals = await Bun.file(
+      '../../../infra/tofu/hosted-saas/locals.tf',
+    ).text();
+    const scaling = await Bun.file(
+      '../../../infra/tofu/hosted-saas/editor-render.tf',
+    ).text();
+    const publisher = await Bun.file(
+      '../../../apps/server/workers/src/monitoring/editor-render-backlog.service.ts',
+    ).text();
+    const filesPackage = await Bun.file(
+      '../../../apps/server/files/package.json',
+    ).json();
+
+    const metric = scaling.match(/metric_name\s*= "(\w+)"/)?.[1];
+    const namespace = scaling.match(/namespace\s*= "(Genfeed\/\w+)"/)?.[1];
+    expect(publisher).toContain(`MetricName: '${metric}'`);
+    expect(publisher).toContain(`Namespace: '${namespace}'`);
+
+    const scripts = [...locals.matchAll(/"(start:prod:[\w-]+)"/g)].map(
+      ([, script]) => script,
+    );
+    expect(scripts).toHaveLength(2);
+    for (const script of scripts) {
+      expect(filesPackage.scripts).toHaveProperty([script]);
+    }
+  });
+
+  test('passes the task memory to the container so a render can read its limit', async () => {
+    const serviceModule = await Bun.file(
+      '../../../infra/tofu/modules/service/main.tf',
+    ).text();
+
+    expect(
+      serviceModule.slice(serviceModule.indexOf('container_definitions')),
+    ).toMatch(/memory\s*= var\.memory/);
+  });
+
   test('enables deletion protection on the shared production ALB', async () => {
     const alb = await Bun.file('../../../infra/tofu/hosted-saas/alb.tf').text();
 
@@ -722,7 +779,7 @@ describe('hosted SaaS cost hygiene contract', () => {
     ).text();
 
     expect(services).toContain(
-      'ephemeral_storage_gib = each.key == "files" ? 30 : null',
+      'ephemeral_storage_gib = contains(["files", "files-render"], each.key) ? 30 : null',
     );
     expect(serviceModule).toContain('dynamic "ephemeral_storage"');
     expect(serviceModule).toContain('ignore_changes = [desired_count]');

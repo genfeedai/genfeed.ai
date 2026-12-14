@@ -145,6 +145,42 @@ describe('FFmpegMergeService', () => {
     });
   });
 
+  describe('encode preset', () => {
+    const videos = ['/tmp/a.mp4', '/tmp/b.mp4'];
+
+    it.each<[string, () => Promise<void>]>([
+      [
+        'mergeNormalizedVideos',
+        () => service.mergeNormalizedVideos(videos, '/tmp/out.mp4', 1080, 1920),
+      ],
+      [
+        'concatenateVideos',
+        () => service.concatenateVideos(videos, '/tmp/out.mp4'),
+      ],
+      [
+        'mergeVideos with easeToHold',
+        () => service.mergeVideos(videos, '/tmp/out.mp4', { easeToHold: true }),
+      ],
+    ])('%s encodes with the fast preset', async (_name, run) => {
+      await run();
+      const [args] = coreService.executeFFmpeg.mock.calls[0] as [string[]];
+      expect(args.join(' ')).toContain('-c:v libx264 -preset fast');
+    });
+  });
+
+  describe('concurrent stream-copy merges', () => {
+    it('gives each merge its own list file', async () => {
+      await Promise.all([
+        service.mergeVideos(['/tmp/a.mp4', '/tmp/b.mp4'], '/tmp/one.mp4'),
+        service.mergeVideos(['/tmp/c.mp4', '/tmp/d.mp4'], '/tmp/two.mp4'),
+      ]);
+      const lists = coreService.executeFFmpeg.mock.calls.map(
+        ([args]) => (args as string[])[(args as string[]).indexOf('-i') + 1],
+      );
+      expect(new Set(lists).size).toBe(2);
+    });
+  });
+
   describe('appendEndCard', () => {
     const probeWith = (hasAudio: boolean, rate = '30000/1001') => ({
       format: { duration: '5' },

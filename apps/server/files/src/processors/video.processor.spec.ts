@@ -153,9 +153,6 @@ const createMockJob = <T = VideoJobData>(
 
 describe('VideoProcessor', () => {
   let processor: VideoProcessor;
-  let remotionRenderJobService: {
-    process: ReturnType<typeof vi.fn>;
-  };
   let clipperReferenceFrameExtractionService: {
     extract: ReturnType<typeof vi.fn>;
   };
@@ -218,9 +215,6 @@ describe('VideoProcessor', () => {
       redisService,
       loggerService as unknown as never,
     );
-    remotionRenderJobService = {
-      process: vi.fn().mockResolvedValue({ success: true }),
-    };
     clipperReferenceFrameExtractionService = {
       extract: vi.fn().mockResolvedValue({
         candidates: [],
@@ -233,7 +227,7 @@ describe('VideoProcessor', () => {
 
     // VideoProcessor constructor order: FFmpegService, HookRemixService,
     // VideoMergeJobService, S3Service, WebSocketService,
-    // VideoCompletionPublisherService, LoggerService, RemotionRenderJobService, reference extraction, YtDlpService
+    // VideoCompletionPublisherService, LoggerService, reference extraction, YtDlpService
     processor = new VideoProcessor(
       ffmpegService as unknown as never,
       hookRemixService as unknown as never,
@@ -242,7 +236,6 @@ describe('VideoProcessor', () => {
       webSocketService as unknown as never,
       completionPublisher as never,
       loggerService as unknown as never,
-      remotionRenderJobService as never,
       clipperReferenceFrameExtractionService as never,
       ytDlpService as never,
     );
@@ -292,17 +285,6 @@ describe('VideoProcessor', () => {
       await processor.process(job);
 
       expect(ffmpegService.resizeVideo).toHaveBeenCalled();
-    });
-
-    it('should route editor compositions to the pinned Remotion renderer', async () => {
-      const job = createMockJob(
-        JOB_TYPES.RENDER_EDITOR_COMPOSITION,
-        createMockJobData(),
-      );
-
-      await processor.process(job);
-
-      expect(remotionRenderJobService.process).toHaveBeenCalledWith(job);
     });
 
     it('should route ADD_CAPTIONS job correctly', async () => {

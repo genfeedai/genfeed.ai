@@ -51,7 +51,7 @@ describe('FFmpegBeatSyncService', () => {
     cleanupTempFiles: ReturnType<typeof vi.fn>;
   };
   let mockMerge: {
-    concatenateVideos: ReturnType<typeof vi.fn>;
+    joinSegments: ReturnType<typeof vi.fn>;
     mergeVideosWithTransitions: ReturnType<typeof vi.fn>;
   };
   let mockLogger: {
@@ -87,7 +87,7 @@ describe('FFmpegBeatSyncService', () => {
     };
 
     mockMerge = {
-      concatenateVideos: vi.fn().mockResolvedValue(undefined),
+      joinSegments: vi.fn().mockResolvedValue(undefined),
       mergeVideosWithTransitions: vi.fn().mockResolvedValue(undefined),
     };
 
@@ -140,7 +140,7 @@ describe('FFmpegBeatSyncService', () => {
       expect(mockCore.executeFFmpeg).toHaveBeenCalled();
     });
 
-    it('uses concatenateVideos for CUT transition type', async () => {
+    it('joins the extracted segments in order for CUT transition type', async () => {
       await service.createBeatSyncedVideo(
         videoPaths,
         musicUrl,
@@ -149,7 +149,15 @@ describe('FFmpegBeatSyncService', () => {
         { ...baseOptions, transitionType: BeatSyncTransitionType.CUT },
       );
 
-      expect(mockMerge.concatenateVideos).toHaveBeenCalled();
+      const extracted = mockCore.executeFFmpeg.mock.calls
+        .map(([args]) => (args as string[]).at(-1))
+        .filter((output) => output?.includes('segment_'));
+      expect(extracted.length).toBeGreaterThan(1);
+      expect(mockMerge.joinSegments).toHaveBeenCalledWith(
+        extracted,
+        expect.any(String),
+        undefined,
+      );
       expect(mockMerge.mergeVideosWithTransitions).not.toHaveBeenCalled();
     });
 
@@ -190,9 +198,7 @@ describe('FFmpegBeatSyncService', () => {
     });
 
     it('cleans up temp files even on failure', async () => {
-      mockMerge.concatenateVideos.mockRejectedValueOnce(
-        new Error('merge fail'),
-      );
+      mockMerge.joinSegments.mockRejectedValueOnce(new Error('merge fail'));
 
       await expect(
         service.createBeatSyncedVideo(
@@ -253,7 +259,7 @@ describe('FFmpegBeatSyncService', () => {
         { ...baseOptions, beatsPerClip: 2 },
       );
 
-      // concatenateVideos should not be called for single segment (copyFile is used)
+      // joinSegments should not be called for single segment (copyFile is used)
       expect(vi.mocked(fs.copyFile)).toHaveBeenCalled();
     });
   });

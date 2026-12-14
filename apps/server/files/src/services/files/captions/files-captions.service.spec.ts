@@ -208,6 +208,7 @@ describe('FilesCaptionsService', () => {
         .calls[0][1] as string[];
       expect(probeArgs.slice(0, 2)).toEqual(['-protocol_whitelist', 'file']);
       const ffmpegArgs = (spawn as Mock).mock.calls[0][1] as string[];
+      expect(ffmpegArgs.join(' ')).toContain('-c:v libx264 -preset fast');
       const inputIndex = ffmpegArgs.indexOf('-i');
       expect(ffmpegArgs.slice(inputIndex - 2, inputIndex)).toEqual([
         '-protocol_whitelist',

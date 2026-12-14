@@ -360,9 +360,7 @@ export class FFmpegBeatSyncService {
 
     if (transitionType === BeatSyncTransitionType.CUT || transitionSec <= 0) {
       // Simple concatenation without transitions
-      await this.merge.concatenateVideos(segmentPaths, outputPath, {
-        includeAudio: false,
-      });
+      await this.merge.joinSegments(segmentPaths, outputPath, onProgress);
       return;
     }
 

@@ -55,6 +55,7 @@ describe('PlatformSchedulesProcessor', () => {
   const patterns = { computeDailyPatterns: handler() };
   const posts = { publishScheduledPosts: handler() };
   const manualPostReminders = { sendDueReminders: handler() };
+  const editorRenderBacklog = { publishBacklog: handler() };
   const queueMetrics = { publishQueueMetrics: handler() };
   const credits = {
     grantLifetimeDealCredits: handler(),
@@ -236,6 +237,10 @@ describe('PlatformSchedulesProcessor', () => {
         manualPostReminders.sendDueReminders,
       ],
       [
+        PLATFORM_SCHEDULED_TASKS.EDITOR_RENDER_BACKLOG_PUBLISH,
+        editorRenderBacklog.publishBacklog,
+      ],
+      [
         PLATFORM_SCHEDULED_TASKS.QUEUE_METRICS_PUBLISH,
         queueMetrics.publishQueueMetrics,
       ],
@@ -399,6 +404,7 @@ describe('PlatformSchedulesProcessor', () => {
         notificationRetention as never,
         oauthClientCleanup as never,
         queueMetrics as never,
+        editorRenderBacklog as never,
         adminRecap as never,
         search as never,
       ),
