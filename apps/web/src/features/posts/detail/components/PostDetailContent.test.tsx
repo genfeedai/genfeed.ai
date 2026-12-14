@@ -93,7 +93,6 @@ function buildProps(
     focusedPostId: null,
     getPostsService: vi.fn(),
     handleAddThreadPosts: vi.fn(),
-    handleAddToThread: vi.fn(),
     handleContentSave: vi.fn(),
     handleDeleteChild: vi.fn(),
     handleDraftThread: vi.fn(),

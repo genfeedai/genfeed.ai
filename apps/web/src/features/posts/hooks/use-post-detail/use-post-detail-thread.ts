@@ -46,7 +46,6 @@ export interface UsePostDetailThreadReturn {
   setDragOverDividerIndex: (index: number | null) => void;
 
   // Handlers
-  handleAddToThread: () => Promise<void>;
   handleAddThreadPosts: (descriptions: string[]) => Promise<void>;
   handleSetGrokQuestion: (question: string) => Promise<void>;
   handleExpandToThread: (count: 2 | 3 | 5) => Promise<void>;
@@ -210,15 +209,6 @@ export function usePostDetailThread({
       updateChildDescriptions,
     ],
   );
-
-  // The add button is fire-and-forget: the failure is already reported.
-  const handleAddToThread = useCallback(async () => {
-    try {
-      await addReplies(["What's happening?"], 'New post added to thread');
-    } catch {
-      // Reported by addReplies.
-    }
-  }, [addReplies]);
 
   const handleAddThreadPosts = useCallback(
     (descriptions: string[]) =>
@@ -716,7 +706,6 @@ export function usePostDetailThread({
     draggedPostId,
     dragOverDividerIndex,
     handleAddThreadPosts,
-    handleAddToThread,
     handleDeleteChild,
     handleDragEnd,
     handleDragStart,

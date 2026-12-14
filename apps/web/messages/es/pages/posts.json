@@ -94,6 +94,8 @@
       "grokTabOn": "@grok · Activado",
       "replyHint": "Las respuestas se publican en orden después de tu primera publicación.",
       "addReply": "Añadir respuesta",
+      "replyAria": "Siguiente publicación del hilo",
+      "replyPlaceholder": "Añade otra publicación al hilo…",
       "grokFeedbackLabel": "Terminar el hilo pidiendo opinión a @grok",
       "grokQuestionAria": "Pregunta para @grok",
       "grokHint": "Se publica como la última respuesta del hilo.",

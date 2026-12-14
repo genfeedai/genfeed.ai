@@ -113,7 +113,7 @@ describe('usePostDetailThread', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockServicePost.mockResolvedValue(
-      createChild('child-new', 1, "What's happening?"),
+      createChild('child-new', 1, 'Reply text'),
     );
     mockServicePatch.mockImplementation(
       (id: string, patch: { order: number }) =>
@@ -130,7 +130,7 @@ describe('usePostDetailThread', () => {
     mockFetchPost.mockResolvedValue(undefined);
   });
 
-  describe('handleAddToThread', () => {
+  describe('handleAddThreadPosts', () => {
     it('adds a draft tweet at the end of the thread', async () => {
       const child = createChild('child-1', 1);
       const { result } = renderHook(() =>
@@ -138,7 +138,7 @@ describe('usePostDetailThread', () => {
       );
 
       await act(async () => {
-        await result.current.handleAddToThread();
+        await result.current.handleAddThreadPosts(['Reply text']);
       });
 
       expect(mockServicePost).toHaveBeenCalledWith(
@@ -159,10 +159,10 @@ describe('usePostDetailThread', () => {
 
       expect(mockSetChildDescription).toHaveBeenCalledWith(
         'child-new',
-        "What's happening?",
+        'Reply text',
       );
       expect(notificationsService.success).toHaveBeenCalledWith(
-        'New post added to thread',
+        'Added 1 post to the thread',
       );
     });
 
@@ -174,7 +174,7 @@ describe('usePostDetailThread', () => {
       );
 
       await act(async () => {
-        await result.current.handleAddToThread();
+        await result.current.handleAddThreadPosts(['Reply text']);
       });
 
       expect(mockServicePost).toHaveBeenCalledWith(
@@ -281,24 +281,13 @@ describe('usePostDetailThread', () => {
       expect(mockServicePost).not.toHaveBeenCalled();
     });
 
-    it('does not reject for the single add button', async () => {
-      mockServicePost.mockRejectedValue(new Error('boom'));
-      const { result } = renderHook(() => usePostDetailThread(buildOptions()));
-
-      await expect(
-        act(async () => {
-          await result.current.handleAddToThread();
-        }),
-      ).resolves.toBeUndefined();
-    });
-
     it('does nothing when adding is not allowed', async () => {
       const { result } = renderHook(() =>
         usePostDetailThread(buildOptions({ canAddThread: false })),
       );
 
       await act(async () => {
-        await result.current.handleAddToThread();
+        await result.current.handleAddThreadPosts(['Reply text']);
       });
 
       expect(mockServicePost).not.toHaveBeenCalled();
@@ -308,9 +297,11 @@ describe('usePostDetailThread', () => {
       mockServicePost.mockRejectedValue(new Error('boom'));
       const { result } = renderHook(() => usePostDetailThread(buildOptions()));
 
-      await act(async () => {
-        await result.current.handleAddToThread();
-      });
+      await expect(
+        act(async () => {
+          await result.current.handleAddThreadPosts(['Reply text']);
+        }),
+      ).rejects.toThrow();
 
       expect(notificationsService.error).toHaveBeenCalledWith(
         'Failed to add to the thread',
@@ -324,9 +315,11 @@ describe('usePostDetailThread', () => {
         ),
       );
 
-      await act(async () => {
-        await result.current.handleAddToThread();
-      });
+      await expect(
+        act(async () => {
+          await result.current.handleAddThreadPosts(['Reply text']);
+        }),
+      ).rejects.toThrow();
 
       expect(mockServicePost).not.toHaveBeenCalled();
       expect(notificationsService.error).toHaveBeenCalledWith(
@@ -347,7 +340,7 @@ describe('usePostDetailThread', () => {
       );
 
       await act(async () => {
-        await result.current.handleAddToThread();
+        await result.current.handleAddThreadPosts(['Reply text']);
       });
 
       expect(mockServicePost).toHaveBeenCalledWith(
@@ -367,9 +360,11 @@ describe('usePostDetailThread', () => {
         ),
       );
 
-      await act(async () => {
-        await result.current.handleAddToThread();
-      });
+      await expect(
+        act(async () => {
+          await result.current.handleAddThreadPosts(['Reply text']);
+        }),
+      ).rejects.toThrow();
 
       expect(mockServicePost).not.toHaveBeenCalled();
       expect(notificationsService.error).toHaveBeenCalledWith(
@@ -386,9 +381,11 @@ describe('usePostDetailThread', () => {
         ),
       );
 
-      await act(async () => {
-        await result.current.handleAddToThread();
-      });
+      await expect(
+        act(async () => {
+          await result.current.handleAddThreadPosts(['Reply text']);
+        }),
+      ).rejects.toThrow();
 
       expect(mockServicePost).not.toHaveBeenCalled();
       expect(notificationsService.error).toHaveBeenCalledWith(

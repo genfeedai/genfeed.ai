@@ -60,7 +60,6 @@ export interface PostDetailContentProps {
   setFocusedPostId: (id: string | null) => void;
   setDragOverDividerIndex: (index: number | null) => void;
   handleContentSave: () => Promise<void>;
-  handleAddToThread: () => Promise<void>;
   handleAddThreadPosts: (descriptions: string[]) => Promise<void>;
   handleDeleteChild: (childId: string) => void;
   handleChangeMedia: (
@@ -159,7 +158,6 @@ export default function PostDetailContent({
   setFocusedPostId,
   setDragOverDividerIndex,
   handleContentSave,
-  handleAddToThread,
   handleAddThreadPosts,
   handleDeleteChild,
   handleChangeMedia,
@@ -305,7 +303,7 @@ export default function PostDetailContent({
           isTogglingFirstComment={isTogglingFirstComment}
           firstCommentPost={firstCommentPost}
           childDescriptions={childDescriptions}
-          handleAddToThread={handleAddToThread}
+          handleAddThreadPosts={handleAddThreadPosts}
           handleToggleGrokFeedback={handleToggleGrokFeedback}
           handleSetGrokQuestion={handleSetGrokQuestion}
           handleToggleFirstComment={handleToggleFirstComment}

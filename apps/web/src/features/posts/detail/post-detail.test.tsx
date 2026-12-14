@@ -184,7 +184,6 @@ function buildHookData(overrides: Record<string, unknown> = {}) {
     focusedPostId: null,
     getPostsService: vi.fn(),
     handleAddThreadPosts: vi.fn(),
-    handleAddToThread: vi.fn(),
     handleDraftThread: vi.fn(),
     handleSetGrokQuestion: vi.fn(),
     handleContentSave: vi.fn(),
