@@ -297,6 +297,18 @@ export class BaseApiClient {
     };
   }
 
+  /**
+   * Whether the call ran out of time before any answer came back. The request
+   * may have reached the API and still be running there, so a write that timed
+   * out is not known to have failed.
+   */
+  isTimeout(error: ApiError): boolean {
+    return (
+      !error.response &&
+      (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT')
+    );
+  }
+
   getErrorMessage(error: ApiError, defaultMessage: string): string {
     return error.response?.data?.errors?.[0]?.detail || defaultMessage;
   }

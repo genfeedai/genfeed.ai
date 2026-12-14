@@ -4,6 +4,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { CreditsUsage } from '@mcp/shared/interfaces/post.interface';
 import type { SharedLookup } from '@mcp/shared/utils/shared-lookup.util';
+import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 import type { AxiosResponse } from 'axios';
 import type { BaseApiClient } from './base-api-client';
 import type {
@@ -13,6 +14,9 @@ import type {
   ListTurboRunsParams,
   PersonaResponse,
 } from './client.types';
+
+export const JOB_STATUS_TIMEOUT_MESSAGE =
+  'The status of this job did not come back in time. The job is still on record and has not been cancelled: check it again in a moment, or find it in the Library. Do not start it again.';
 
 /**
  * Account-scoped reads and content-batch orchestration: credits, personas,
@@ -262,7 +266,14 @@ export class WorkspaceClient {
           ...(url ? { url } : {}),
         };
       },
-      this.base.failWithDetail('Failed to get job status'),
+      (error) => {
+        // A status read that runs out of time says nothing about the job: it
+        // is still on record and keeps running, so the caller checks again
+        // instead of starting the generation over.
+        if (this.base.isTimeout(error))
+          throw new McpUpstreamError(JOB_STATUS_TIMEOUT_MESSAGE, {});
+        return this.base.failWithDetail('Failed to get job status')(error);
+      },
     );
   }
 

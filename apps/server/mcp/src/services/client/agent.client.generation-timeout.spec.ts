@@ -2,6 +2,7 @@ import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import {
   agentToolTimeoutMs,
+  agentToolTimeoutRecovery,
   GENERATION_TOOL_TIMEOUT_MS,
 } from '../agent-tool-timeouts';
 import { AgentClient } from './agent.client';
@@ -105,7 +106,7 @@ describe('an agent tool that waits on a model', () => {
     ).resolves.toMatchObject({ data: { text: 'generated' } });
   });
 
-  it('fails a generation that never answers at its own budget with the upstream error', async () => {
+  it('tells the caller not to resend a draft that ran out of time', async () => {
     const client = build(NEVER);
 
     const failure = await client
@@ -119,8 +120,70 @@ describe('an agent tool that waits on a model', () => {
 
     expect(failure).toBeInstanceOf(McpUpstreamError);
     expect((failure as McpUpstreamError).message).toBe(
-      'Failed to execute generate_content',
+      agentToolTimeoutRecovery('generate_content'),
     );
+    expect((failure as McpUpstreamError).message).toContain(
+      'Do not send it again',
+    );
+  });
+
+  it('tells the caller a timed-out generation may still be running and holding credits', async () => {
+    const client = build(NEVER);
+
+    const failure = await client
+      .executeAgentTool(
+        'generate',
+        { prompt: 'a reel' },
+        undefined,
+        agentToolTimeoutMs('generate'),
+      )
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(McpUpstreamError);
+    const { message } = failure as McpUpstreamError;
+    expect(message).toContain('may already be running');
+    expect(message).toContain('Do not send it again');
+    expect(message).toContain('Generating shelf');
+  });
+
+  it('keeps the upstream error when a generation is refused rather than timed out', async () => {
+    const adapter = async (config: InternalAxiosRequestConfig) => {
+      throw new AxiosError('Bad Gateway', 'ERR_BAD_RESPONSE', config, null, {
+        config,
+        data: {},
+        headers: {},
+        status: 502,
+        statusText: 'Bad Gateway',
+      });
+    };
+    const base = new BaseApiClient(
+      { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
+      {
+        axiosRef: {
+          create: (config: object) => axios.create({ ...config, adapter }),
+        },
+      } as never,
+      { get: () => undefined } as never,
+    );
+
+    const failure = await new AgentClient(base)
+      .executeAgentTool(
+        'generate',
+        {},
+        undefined,
+        agentToolTimeoutMs('generate'),
+      )
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(McpUpstreamError);
+    expect((failure as McpUpstreamError).message).not.toContain(
+      'Do not send it again',
+    );
+  });
+
+  it('suggests no recovery for a tool that spends nothing', () => {
+    expect(agentToolTimeoutRecovery('get_brands')).toBeUndefined();
+    expect(agentToolTimeoutRecovery('constructor')).toBeUndefined();
   });
 
   it('fails a generation just over its budget, and not one just under it', async () => {

@@ -3,15 +3,10 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
 import { mcpToolErrorResult } from '@mcp/tools/mcp-tool-error';
 
-function listBrandLabels(
-  brands: readonly McpBrandOption[],
-  withIds: boolean,
-): string {
+/** Brand names only: the ids a client retries with stay in structuredContent. */
+function listBrandLabels(brands: readonly McpBrandOption[]): string {
   return brands
-    .map((brand) => {
-      if (brand.label === brand.id) return 'Unnamed brand';
-      return withIds ? `${brand.label} (${brand.id})` : brand.label;
-    })
+    .map((brand) => (brand.label === brand.id ? 'Unnamed brand' : brand.label))
     .join(', ');
 }
 
@@ -25,7 +20,7 @@ export function brandRequiredToolResult(brands: McpBrandOption[] | undefined) {
       brands: [],
       code: 'brand_required',
       message:
-        'Choose a brand for this generation. Your brands could not be loaded right now: call get_context(action=brands), then retry with its brandId.',
+        'Choose a brand for this generation. Your brands could not be loaded right now, so try again in a moment.',
     });
   }
   if (brands.length === 0) {
@@ -40,7 +35,7 @@ export function brandRequiredToolResult(brands: McpBrandOption[] | undefined) {
   return mcpToolErrorResult({
     brands,
     code: 'brand_required',
-    message: `Choose a brand for this generation. Available brands: ${listBrandLabels(brands, false)}.`,
+    message: `Choose a brand for this generation. Available brands: ${listBrandLabels(brands)}.`,
   });
 }
 
@@ -49,6 +44,6 @@ export function brandChoiceToolResult(brands: McpBrandOption[]) {
   return mcpToolErrorResult({
     brands,
     code: 'brand_required',
-    message: `Choose a brand for this call: pass its id as brandId. Available brands: ${listBrandLabels(brands, true)}.`,
+    message: `Choose a brand for this call. Available brands: ${listBrandLabels(brands)}.`,
   });
 }

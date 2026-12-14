@@ -80,7 +80,16 @@ describe('connection covering several organizations', () => {
         },
       ],
     });
-    expect(JSON.stringify(result)).toContain('Beta Studio (brand-b)');
+    const text = (result as { content: { text: string }[] }).content
+      .map((part) => part.text)
+      .join('\n');
+    // People read the choices; the routing ids stay in structuredContent.
+    expect(text).toContain('Acme: Acme Main');
+    expect(text).toContain('Beta: Beta Studio');
+    for (const routing of ['org-a', 'org-b', 'brand-a', 'brand-b', '[acme]']) {
+      expect(text).not.toContain(routing);
+    }
+    expect(text).not.toMatch(/brandId|slug|Retry with/);
     expect(client.executeAgentTool).not.toHaveBeenCalled();
   });
 
