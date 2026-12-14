@@ -619,6 +619,18 @@
   "topPosts": {
     "topPosts": "Meilleures publications"
   },
+  "hookLibrary": {
+    "title": "Accroches par levier",
+    "all": "Toutes",
+    "curiosity": "Curiosité",
+    "practical": "Conseils pratiques",
+    "avoidance": "Erreurs à éviter",
+    "urgency": "Urgence",
+    "specificity": "Chiffres",
+    "other": "Autres",
+    "metrics": "{views} vues en moyenne · {count, plural, one {# publication} other {# publications}}",
+    "use": "Utiliser cette accroche"
+  },
   "hooks": {
     "topPerformingHookPatterns": "Modèles d’accroche les plus performants",
     "avgEngagementPosts": "{engagement} d’engagement moy. • {count, plural, one {# publication} other {# publications}}",

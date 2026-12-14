@@ -619,6 +619,18 @@
   "topPosts": {
     "topPosts": "Mejores publicaciones"
   },
+  "hookLibrary": {
+    "title": "Ganchos por recurso",
+    "all": "Todos",
+    "curiosity": "Curiosidad",
+    "practical": "Consejos prácticos",
+    "avoidance": "Evitar errores",
+    "urgency": "Urgencia",
+    "specificity": "Cifras",
+    "other": "Otros",
+    "metrics": "{views} vistas de media · {count, plural, one {# publicación} other {# publicaciones}}",
+    "use": "Usar este gancho"
+  },
   "hooks": {
     "topPerformingHookPatterns": "Patrones de gancho con mejor rendimiento",
     "avgEngagementPosts": "{engagement} de interacción media • {count, plural, one {# publicación} other {# publicaciones}}",

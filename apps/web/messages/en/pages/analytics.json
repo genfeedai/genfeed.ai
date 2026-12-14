@@ -619,6 +619,18 @@
   "topPosts": {
     "topPosts": "Top posts"
   },
+  "hookLibrary": {
+    "title": "Hook library by lever",
+    "all": "All",
+    "curiosity": "Curiosity",
+    "practical": "Practical advice",
+    "avoidance": "Avoiding mistakes",
+    "urgency": "Urgency",
+    "specificity": "Numbers",
+    "other": "Other",
+    "metrics": "{views} avg views · {count, plural, one {# post} other {# posts}}",
+    "use": "Use this hook"
+  },
   "hooks": {
     "topPerformingHookPatterns": "Top Performing Hook Patterns",
     "avgEngagementPosts": "{engagement} avg engagement • {count, plural, one {# post} other {# posts}}",

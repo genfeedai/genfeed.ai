@@ -145,6 +145,7 @@ export interface ModalFolderProps extends ModalCreateProps {
 }
 
 export interface ModalPostProps extends ModalVisibilityProps {
+  initialDescription?: string;
   post?: IPost | null;
   ingredient?: IIngredient | null;
   ingredients?: IIngredient[]; // For carousel support
