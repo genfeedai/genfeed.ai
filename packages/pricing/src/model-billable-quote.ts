@@ -62,7 +62,12 @@ export function allocateBillableCredits(
 }
 
 /** Selector keys whose value is a billable quantity of the same request. */
-const QUANTITY_BACKED_SELECTORS = { duration: 'duration' } as const;
+const QUANTITY_BACKED_SELECTORS = {
+  duration: 'duration',
+  width: 'width',
+  height: 'height',
+  framesPerSecond: 'framesPerSecond',
+} as const;
 
 /** One immutable bill-time result for admission, display, and settlement. */
 export function quoteModelBillablePricing(
@@ -149,8 +154,12 @@ export function quoteModelBillablePricing(
     ]);
     for (const [key, quantity] of Object.entries(QUANTITY_BACKED_SELECTORS)) {
       const amount = input[quantity];
-      if (!declaredSelectorKeys.has(key) || typeof amount !== 'number')
+      if (!declaredSelectorKeys.has(key)) continue;
+      if (typeof amount !== 'number') {
+        if (key !== 'duration' && !invariantSelectors.has(key))
+          return unresolved(`Missing billed ${quantity}`);
         continue;
+      }
       const explicit = selected?.[key];
       if (explicit === undefined) {
         selected = { ...selected, [key]: amount };
@@ -160,6 +169,13 @@ export function quoteModelBillablePricing(
         );
       }
     }
+    if (
+      declaredSelectorKeys.has('hasVideoInput') &&
+      selected?.hasVideoInput !== (input.inputDuration ?? 0) > 0
+    )
+      return unresolved(
+        'Video reference selection disagrees with measured input duration',
+      );
     quantities.selectors = selected ? { ...selected } : undefined;
     if (quantities.selectors === undefined) delete quantities.selectors;
     if (
@@ -369,7 +385,7 @@ export function quoteModelBillableCompletion(
   if (
     supplied !== undefined &&
     // Supplied values must match canonically (`'6'` equals `6`); a
-    // quantity-backed selector (duration) may be left to its quantity.
+    // quantity-backed selector may be left to its quantity.
     (Object.entries(supplied).some(
       ([key, value]) =>
         admittedSelectors[key] === undefined ||
