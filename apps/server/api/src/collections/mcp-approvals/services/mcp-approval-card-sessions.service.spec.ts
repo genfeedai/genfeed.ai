@@ -29,55 +29,99 @@ const parentKey = {
   userId: 'user-1',
 };
 
+interface CreatedKey {
+  dto: Record<string, unknown> & { metadata: Record<string, unknown> };
+  origin: ActionOrigin;
+}
+
+const PENDING_APPROVAL = { id: 'appr-1', organizationId: 'org-1' };
+
+/**
+ * In-memory stand-ins that answer like the real services: the approval is
+ * found only for a pending, undeleted match of its id and member, and the
+ * session may act only in the organizations it is given.
+ */
 function build(
   overrides: {
     parent?: Record<string, unknown> | null;
-    approval?: { id: string; organizationId: string } | null;
+    approval?: { id: string; organizationId: string; userId?: string };
     isMcpSession?: boolean;
+    sessionOrganizations?: string[];
   } = {},
 ) {
   const parent = overrides.parent === undefined ? parentKey : overrides.parent;
+  const approval = {
+    userId: 'user-1',
+    ...(overrides.approval ?? PENDING_APPROVAL),
+  };
+  const sessionOrganizations = overrides.sessionOrganizations ?? ['org-1'];
+  const created: CreatedKey[] = [];
+  const keys = new Map<string, { id: string; metadata: unknown }>([
+    ['key-parent', parentKey],
+  ]);
+  const revoked: string[] = [];
+  const invalidated: string[] = [];
+
   const apiKeys = {
-    createWithKey: vi.fn().mockResolvedValue({
-      apiKey: { id: 'key-child' },
-      plainKey: 'gf_live_child',
+    createWithKey: vi.fn(
+      async (dto: CreatedKey['dto'], origin: ActionOrigin) => {
+        created.push({ dto, origin });
+        return { apiKey: { id: 'key-child' }, plainKey: 'gf_live_child' };
+      },
+    ),
+    findActiveById: vi.fn(async (id: string) =>
+      id === 'key-parent' ? parent : null,
+    ),
+    findUnrevokedById: vi.fn(async (id: string) =>
+      revoked.includes(id) ? null : (keys.get(id) ?? null),
+    ),
+    invalidateVerificationCache: vi.fn(async (id: string) => {
+      invalidated.push(id);
     }),
-    findActiveById: vi.fn().mockResolvedValue(parent),
-    findUnrevokedById: vi.fn(),
-    invalidateVerificationCache: vi.fn().mockResolvedValue(undefined),
-    isMcpOAuthSession: vi.fn().mockReturnValue(overrides.isMcpSession ?? true),
-    resolveEffectiveOrganizationId: vi.fn().mockResolvedValue('org-1'),
-    resolveRotationBrandReach: vi.fn().mockResolvedValue({
+    isMcpOAuthSession: vi.fn(() => overrides.isMcpSession ?? true),
+    resolveEffectiveOrganizationId: vi.fn(
+      async (_key: unknown, organizationId: string) => {
+        if (!sessionOrganizations.includes(organizationId)) {
+          throw new ForbiddenException(
+            'This connection is limited to one organization',
+          );
+        }
+        return organizationId;
+      },
+    ),
+    resolveRotationBrandReach: vi.fn(async () => ({
       allowedBrandIds: ['brand-1'],
       defaultBrandId: 'brand-1',
+    })),
+    revoke: vi.fn(async (id: string) => {
+      revoked.push(id);
     }),
-    revoke: vi.fn().mockResolvedValue(undefined),
   };
   const approvals = {
-    findOne: vi
-      .fn()
-      .mockResolvedValue(
-        overrides.approval === undefined
-          ? { id: 'appr-1', organizationId: 'org-1' }
-          : overrides.approval,
-      ),
+    findOne: vi.fn(async (query: Record<string, unknown>) =>
+      query.id === approval.id &&
+      query.isDeleted === false &&
+      query.status === McpApprovalStatus.PENDING &&
+      query.userId === approval.userId
+        ? approval
+        : null,
+    ),
   };
   const service = new McpApprovalCardSessionsService(
     apiKeys as unknown as ApiKeysService,
     approvals as unknown as McpApprovalsService,
   );
-  return { apiKeys, approvals, service };
+  return { created, invalidated, keys, revoked, service };
 }
 
 const request = {
   approvalId: 'appr-1',
   parentApiKeyId: 'key-parent',
-  userId: 'user-1',
 };
 
 describe('McpApprovalCardSessionsService', () => {
   it('mints a ten-minute child no wider than the parent session', async () => {
-    const { apiKeys, approvals, service } = build();
+    const { created, service } = build();
 
     await expect(service.mint(request, () => NOW)).resolves.toEqual({
       expiresAt: new Date(NOW + MCP_APPROVAL_CARD_SESSION_TTL_MS).toISOString(),
@@ -85,18 +129,8 @@ describe('McpApprovalCardSessionsService', () => {
       keyId: 'key-child',
     });
 
-    expect(approvals.findOne).toHaveBeenCalledWith({
-      id: 'appr-1',
-      isDeleted: false,
-      status: McpApprovalStatus.PENDING,
-      userId: 'user-1',
-    });
-    // The org check uses the approval's own organization.
-    expect(apiKeys.resolveEffectiveOrganizationId).toHaveBeenCalledWith(
-      parentKey,
-      'org-1',
-    );
-    const [dto, origin] = apiKeys.createWithKey.mock.calls[0];
+    expect(created).toHaveLength(1);
+    const [{ dto, origin }] = created;
     expect(origin).toBe(ActionOrigin.MCP);
     expect(dto).toMatchObject({
       allowedBrandIds: ['brand-1'],
@@ -119,58 +153,58 @@ describe('McpApprovalCardSessionsService', () => {
     ['the session key is gone', { parent: null }],
     ['the key is not an MCP session', { isMcpSession: false }],
     [
-      'the key belongs to someone else',
-      { parent: { ...parentKey, userId: 'user-2' } },
+      "the approval is another member's",
+      { approval: { ...PENDING_APPROVAL, userId: 'user-2' } },
     ],
-    ['the approval is no longer pending for that member', { approval: null }],
-  ])('refuses when %s', async (_label, overrides) => {
-    const { apiKeys, service } = build(overrides);
+    [
+      'the approval is not the one asked for',
+      { approval: { ...PENDING_APPROVAL, id: 'appr-2' } },
+    ],
+    [
+      'the approval is in an organization the session may not act in',
+      { approval: { ...PENDING_APPROVAL, organizationId: 'org-2' } },
+    ],
+  ])('refuses, minting nothing, when %s', async (_label, overrides) => {
+    const { created, service } = build(overrides);
 
     await expect(service.mint(request, () => NOW)).rejects.toBeInstanceOf(
       ForbiddenException,
     );
-    expect(apiKeys.createWithKey).not.toHaveBeenCalled();
+    expect(created).toEqual([]);
   });
 
-  it('refuses an approval in an organization the session may not act in', async () => {
-    const { apiKeys, service } = build({
-      approval: { id: 'appr-1', organizationId: 'org-2' },
+  it('mints for an approval in another organization the session may act in', async () => {
+    const { created, service } = build({
+      approval: { ...PENDING_APPROVAL, organizationId: 'org-2' },
+      sessionOrganizations: ['org-1', 'org-2'],
     });
-    apiKeys.resolveEffectiveOrganizationId.mockRejectedValue(
-      new ForbiddenException('This connection is limited to one organization'),
-    );
 
-    await expect(service.mint(request, () => NOW)).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
-    expect(apiKeys.resolveEffectiveOrganizationId).toHaveBeenCalledWith(
-      parentKey,
-      'org-2',
-    );
-    expect(apiKeys.createWithKey).not.toHaveBeenCalled();
+    await expect(service.mint(request, () => NOW)).resolves.toMatchObject({
+      keyId: 'key-child',
+    });
+    expect(created).toHaveLength(1);
   });
 
   it('revokes a card session and drops its cached verification', async () => {
-    const { apiKeys, service } = build();
-    apiKeys.findUnrevokedById.mockResolvedValue({
+    const { invalidated, keys, revoked, service } = build();
+    keys.set('key-child', {
       id: 'key-child',
       metadata: { [MCP_APPROVAL_CARD_SESSION_METADATA_KEY]: 'appr-1' },
     });
 
     await service.revoke('key-child');
 
-    expect(apiKeys.revoke).toHaveBeenCalledWith('key-child');
-    expect(apiKeys.invalidateVerificationCache).toHaveBeenCalledWith(
-      'key-child',
-    );
+    expect(revoked).toEqual(['key-child']);
+    expect(invalidated).toEqual(['key-child']);
   });
 
   it('never revokes a key that is not a card session', async () => {
-    const { apiKeys, service } = build();
-    apiKeys.findUnrevokedById.mockResolvedValue(parentKey);
+    const { invalidated, revoked, service } = build();
 
     await service.revoke('key-parent');
+    await service.revoke('key-unknown');
 
-    expect(apiKeys.revoke).not.toHaveBeenCalled();
+    expect(revoked).toEqual([]);
+    expect(invalidated).toEqual([]);
   });
 });

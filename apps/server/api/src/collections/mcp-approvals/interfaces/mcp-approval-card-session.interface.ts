@@ -1,7 +1,6 @@
 export interface McpApprovalCardSessionRequest {
   approvalId: string;
   parentApiKeyId: string;
-  userId: string;
 }
 
 export interface McpApprovalCardSession {

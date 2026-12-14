@@ -99,7 +99,7 @@ describe('StreamableHttpService.handleCardAnswer', () => {
     expect(reply.status).toBe(200);
     expect(httpService.post).toHaveBeenCalledWith(
       'http://api.test/v1/internal/mcp-approvals/apr-1/card-sessions',
-      { apiKeyId: 'parent-key', userId: 'user-1' },
+      { apiKeyId: 'parent-key' },
       expect.objectContaining({
         headers: { Authorization: `Bearer ${SERVICE_KEY}` },
       }),

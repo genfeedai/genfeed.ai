@@ -410,7 +410,7 @@ export class StreamableHttpService {
       const response = await firstValueFrom(
         this.httpService.post(
           request.url,
-          { apiKeyId: grant.apiKeyId, userId: grant.userId },
+          { apiKeyId: grant.apiKeyId },
           request.config,
         ),
       );

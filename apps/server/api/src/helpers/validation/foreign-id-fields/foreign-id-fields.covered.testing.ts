@@ -16,10 +16,7 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       // approval is looked up for that member and checked against the
       // organizations the session may act in: another member's key or an
       // approval of another organization is refused and no key is minted.
-      fields: [
-        'CreateMcpApprovalCardSessionDto.apiKeyId',
-        'CreateMcpApprovalCardSessionDto.userId',
-      ],
+      fields: ['CreateMcpApprovalCardSessionDto.apiKeyId'],
       spec: 'collections/mcp-approvals/services/mcp-approval-card-sessions.service.spec.ts',
     },
     {

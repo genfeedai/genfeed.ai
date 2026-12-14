@@ -10,6 +10,7 @@ import {
 } from '@api/oauth/mcp-oauth-session-metadata.util';
 import { ActionOrigin, ApiKeyCategory } from '@genfeedai/contracts';
 import { McpApprovalStatus } from '@genfeedai/prisma';
+import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 
 /** How long the MCP server may use a card session: one answer, then revoked. */
@@ -27,6 +28,7 @@ export const MCP_APPROVAL_CARD_SESSION_METADATA_KEY = 'approvalCardFor';
  * scopes and access mode.
  */
 @Injectable()
+@Traced()
 export class McpApprovalCardSessionsService {
   constructor(
     private readonly apiKeysService: ApiKeysService,
@@ -40,18 +42,14 @@ export class McpApprovalCardSessionsService {
     const parent = await this.apiKeysService.findActiveById(
       request.parentApiKeyId,
     );
-    if (
-      !parent ||
-      parent.userId !== request.userId ||
-      !this.apiKeysService.isMcpOAuthSession(parent)
-    ) {
+    if (!parent || !this.apiKeysService.isMcpOAuthSession(parent)) {
       throw new ForbiddenException('This connection can no longer answer.');
     }
     const approval = await this.approvals.findOne({
       id: request.approvalId,
       isDeleted: false,
       status: McpApprovalStatus.PENDING,
-      userId: request.userId,
+      userId: parent.userId,
     });
     if (!approval) {
       throw new ForbiddenException('This approval can no longer be answered.');
