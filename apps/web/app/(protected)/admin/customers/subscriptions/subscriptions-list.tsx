@@ -13,6 +13,7 @@ import type { TableAction, TableColumn } from '@props/ui/display/table.props';
 import { SubscriptionsService } from '@services/billing/subscriptions.service';
 import { ClipboardService } from '@services/core/clipboard.service';
 import { logger } from '@services/core/logger.service';
+import { useQueryClient } from '@tanstack/react-query';
 import SearchField from '@ui/content/search-field/SearchField';
 import { createSummaryRowSidebar } from '@ui/display/table/summary-row-sidebar';
 import AppTable from '@ui/display/table/Table';
@@ -129,8 +130,12 @@ export default function SubscriptionsList() {
       (row) => row.organizationId === linkedHoldsOrganizationId,
     );
 
+  const queryClient = useQueryClient();
+  // The header Refresh also reloads the open credit holds panel, which has no
+  // refresh control of its own.
   const refresh = () => {
     refetch();
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'credit-holds'] });
   };
 
   const handleCopy = async (customerId: string) =>

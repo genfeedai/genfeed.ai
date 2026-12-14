@@ -450,9 +450,12 @@ describe('DiscoveryTrends', () => {
     expect(
       screen.getByText(/Topics and videos matched to this brand/),
     ).toBeInTheDocument();
+    // Brand vs market follows the route; the body has no toggle for it.
     expect(
-      screen.queryByRole('button', { name: 'For this brand' }),
-    ).not.toBeInTheDocument();
+      screen
+        .queryAllByRole('button')
+        .filter((button) => button.hasAttribute('aria-pressed')),
+    ).toHaveLength(0);
     for (const read of [
       mocks.getTrendsDiscovery,
       mocks.getViralVideos,
@@ -577,9 +580,12 @@ describe('DiscoveryTrends', () => {
     expect(
       screen.getByText(/Global market trends across brands/),
     ).toBeInTheDocument();
+    // Brand vs market follows the route; the body has no toggle for it.
     expect(
-      screen.queryByRole('button', { name: 'Market' }),
-    ).not.toBeInTheDocument();
+      screen
+        .queryAllByRole('button')
+        .filter((button) => button.hasAttribute('aria-pressed')),
+    ).toHaveLength(0);
   });
 
   it('filters the content gallery by the selected hashtag', async () => {
