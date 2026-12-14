@@ -3,6 +3,7 @@ import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { calculateEstimatedTextCredits } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import type { Mock } from 'vitest';
 import { TrendContentIdeasService } from './trend-content-ideas.service';
 
 const trend = (platform = 'tiktok') =>
@@ -18,7 +19,11 @@ const idea = {
 const valid = JSON.stringify({ ideas: [idea] });
 describe('TrendContentIdeasService structured adapter', () => {
   let service: TrendContentIdeasService;
-  let completion: ReturnType<typeof vi.fn>;
+  let completion: Mock<
+    (
+      ...args: Parameters<ReplicateService['generateTextCompletionWithUsage']>
+    ) => Promise<string>
+  >;
   let findOne: ReturnType<typeof vi.fn>;
   const pricing = {
     pricingType: 'per-token',
@@ -101,8 +106,8 @@ describe('TrendContentIdeasService structured adapter', () => {
       expect(input.prompt).toContain('brand');
       expect(input.prompt).not.toContain('<brand>');
     }
-    expect(completion.mock.calls[1][1].prompt.length).toBeGreaterThan(
-      completion.mock.calls[0][1].prompt.length,
+    expect(String(completion.mock.calls[1][1].prompt).length).toBeGreaterThan(
+      String(completion.mock.calls[0][1].prompt).length,
     );
     expect(completion.mock.calls[1][1].prompt).toContain('estimatedViews');
   });

@@ -8,6 +8,7 @@ import {
 } from '@api/exceptions/business-logic.exception';
 import { TextGenerationCreditsService } from '@api/services/byok/text-generation-credits.service';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
+import type { ReplicateTextCompletion } from '@api/services/integrations/replicate/dto/replicate-text-completion.dto';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import {
@@ -43,7 +44,9 @@ describe('ReplyGenerationService', () => {
   const mockReplicateService = {
     // Completions answer from textCompletion; usage-aware calls report no usage.
     generateTextCompletionWithUsage: vi.fn(
-      async (...args: Parameters<typeof textCompletion>) => ({
+      async (
+        ...args: Parameters<typeof textCompletion>
+      ): Promise<ReplicateTextCompletion> => ({
         text: await textCompletion(...args),
       }),
     ),
