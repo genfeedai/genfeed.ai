@@ -130,7 +130,15 @@ describe('usePostDetailThread', () => {
     mockFetchPost.mockResolvedValue(undefined);
   });
 
-  describe('handleAddThreadPosts', () => {
+  describe('thread replies', () => {
+    it('does not save a blank reply', async () => {
+      const { result } = renderHook(() => usePostDetailThread(buildOptions()));
+      await act(async () => {
+        await result.current.handleAddToThread('   ');
+      });
+      expect(mockServicePost).not.toHaveBeenCalled();
+    });
+
     it('adds a draft tweet at the end of the thread', async () => {
       const child = createChild('child-1', 1);
       const { result } = renderHook(() =>
@@ -138,12 +146,13 @@ describe('usePostDetailThread', () => {
       );
 
       await act(async () => {
-        await result.current.handleAddThreadPosts(['Reply text']);
+        await result.current.handleAddToThread('  Reply text  ');
       });
 
       expect(mockServicePost).toHaveBeenCalledWith(
         expect.objectContaining({
           credentialId: 'cred-1',
+          description: 'Reply text',
           order: 2,
           parentId: 'post-1',
         }),
@@ -162,7 +171,7 @@ describe('usePostDetailThread', () => {
         'Reply text',
       );
       expect(notificationsService.success).toHaveBeenCalledWith(
-        'Added 1 post to the thread',
+        'New post added to thread',
       );
     });
 
@@ -174,7 +183,7 @@ describe('usePostDetailThread', () => {
       );
 
       await act(async () => {
-        await result.current.handleAddThreadPosts(['Reply text']);
+        await result.current.handleAddToThread('  Reply text  ');
       });
 
       expect(mockServicePost).toHaveBeenCalledWith(
@@ -287,7 +296,7 @@ describe('usePostDetailThread', () => {
       );
 
       await act(async () => {
-        await result.current.handleAddThreadPosts(['Reply text']);
+        await result.current.handleAddToThread('  Reply text  ');
       });
 
       expect(mockServicePost).not.toHaveBeenCalled();
@@ -299,7 +308,7 @@ describe('usePostDetailThread', () => {
 
       await expect(
         act(async () => {
-          await result.current.handleAddThreadPosts(['Reply text']);
+          await result.current.handleAddToThread('  Reply text  ');
         }),
       ).rejects.toThrow();
 
@@ -317,7 +326,7 @@ describe('usePostDetailThread', () => {
 
       await expect(
         act(async () => {
-          await result.current.handleAddThreadPosts(['Reply text']);
+          await result.current.handleAddToThread('  Reply text  ');
         }),
       ).rejects.toThrow();
 
@@ -340,7 +349,7 @@ describe('usePostDetailThread', () => {
       );
 
       await act(async () => {
-        await result.current.handleAddThreadPosts(['Reply text']);
+        await result.current.handleAddToThread('  Reply text  ');
       });
 
       expect(mockServicePost).toHaveBeenCalledWith(
@@ -362,7 +371,7 @@ describe('usePostDetailThread', () => {
 
       await expect(
         act(async () => {
-          await result.current.handleAddThreadPosts(['Reply text']);
+          await result.current.handleAddToThread('  Reply text  ');
         }),
       ).rejects.toThrow();
 
@@ -383,7 +392,7 @@ describe('usePostDetailThread', () => {
 
       await expect(
         act(async () => {
-          await result.current.handleAddThreadPosts(['Reply text']);
+          await result.current.handleAddToThread('  Reply text  ');
         }),
       ).rejects.toThrow();
 

@@ -149,6 +149,7 @@ export default function PostDetail({
     handlePublishNow,
     handleRetryPublish,
     handlePublishViaTikTokApp,
+    handleAddToThread,
     handleAddThreadPosts,
     handleDraftThread,
     handleSetGrokQuestion,
@@ -930,6 +931,7 @@ export default function PostDetail({
                     setFocusedPostId={setFocusedPostId}
                     setDragOverDividerIndex={setDragOverDividerIndex}
                     handleContentSave={handleContentSave}
+                    handleAddToThread={handleAddToThread}
                     handleAddThreadPosts={handleAddThreadPosts}
                     handleDeleteChild={handleDeleteChild}
                     handleChangeMedia={handleChangeMedia}

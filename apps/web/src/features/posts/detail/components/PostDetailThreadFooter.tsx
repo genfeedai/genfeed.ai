@@ -31,7 +31,7 @@ export interface PostDetailThreadFooterProps {
   firstCommentPost: IPost | null;
   childDescriptions: Map<string, string>;
   /** Adds the typed reply; rejects (already reported) when it fails. */
-  handleAddThreadPosts: (descriptions: string[]) => Promise<void>;
+  handleAddToThread: (text: string) => Promise<void>;
   handleToggleGrokFeedback: (
     checked: boolean,
     question?: string,
@@ -61,7 +61,7 @@ export default function PostDetailThreadFooter({
   isTogglingFirstComment,
   firstCommentPost,
   childDescriptions,
-  handleAddThreadPosts,
+  handleAddToThread,
   handleToggleGrokFeedback,
   handleSetGrokQuestion,
   handleToggleFirstComment,
@@ -89,7 +89,7 @@ export default function PostDetailThreadFooter({
     }
     setIsAddingReply(true);
     try {
-      await handleAddThreadPosts([replyText]);
+      await handleAddToThread(replyText);
       setReplyDraft('');
     } catch {
       // Reported by the hook; the draft stays so nothing typed is lost.
