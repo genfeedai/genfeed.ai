@@ -265,13 +265,6 @@
       "trendingSounds": "Sons tendance",
       "subtitle": "Sujets, vidéos, hashtags et sons publics qui font tendance sur toutes les plateformes"
     },
-    "header": {
-      "latestObserved": "Dernière source observée : {date}",
-      "tracking": "Suivi de {videoCount} vidéos remarquables sur {platformCount} plateformes",
-      "highestVolume": "Terme le plus fréquent :",
-      "mentions": "({count} mentions)",
-      "keywords": "{count} mots-clés actifs surveillés"
-    },
     "columns": {
       "platform": "Plateforme",
       "topic": "Sujet",

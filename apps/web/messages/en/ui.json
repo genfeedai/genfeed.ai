@@ -84,8 +84,6 @@
       "stale_source_preview": "Source previews are stale.",
       "refresh_failed": "Collection failed."
     },
-    "brandDescription": "Topics and videos matched to this brand, with hashtags and sounds observed in those videos. Missing or expired evidence stays empty.",
-    "marketDescription": "Global market trends across brands. Hashtags and sounds are observed in videos from the selected period.",
     "noScopedHashtags": "No hashtags observed for these filters. Try another platform, period, or Market.",
     "noScopedSounds": "No TikTok sounds observed for these filters. Try another platform, period, or Market.",
     "platformFilter": "Trend platform",
@@ -95,11 +93,6 @@
     "playbackUpgrade": "Playing TikTok and Instagram videos in Genfeed is on paid plans.",
     "viewPlans": "View plans",
     "playbackUnavailable": "This video can't be played here. Open it on the platform.",
-    "scopeLabel": "Research scope",
-    "forBrand": "For this brand",
-    "marketView": "Market",
-    "popularNow": "Popular now · {window}. Source coverage varies; growth requires measured history.",
-    "coverage": "{fresh} of {total} source segments fresh.",
     "news": {
       "title": "News",
       "description": "Stories from your RSS feeds and a news search, ranked on this brand's niche. A draft waits in Approvals; nothing is published from here.",

@@ -8,6 +8,7 @@ import type {
   ITrendPreferences,
   ITrendSound,
   ITrendVideo,
+  ITrendVideoCover,
   ITrendVideoPlayback,
   IViralVideoOptions,
 } from '@genfeedai/contracts/interfaces';
@@ -41,6 +42,9 @@ function readErrorStatus(error: unknown): number | undefined {
   const raw = response?.status ?? status;
   return typeof raw === 'number' ? raw : undefined;
 }
+
+/** Which stored row a trend media id names. */
+export type TrendMediaKind = 'reference' | 'source_post' | 'video';
 
 export type TrendVideoPlaybackResult =
   | ({ status: 'ready' } & ITrendVideoPlayback)
@@ -145,6 +149,38 @@ export class TrendsService extends BaseService<Trend> {
       `/source-posts/${encodeURIComponent(postId)}/playback`,
       signal,
     );
+  }
+
+  /**
+   * Asks the server to repair a TikTok cover whose signed link expired. The
+   * kind names which row the id belongs to, as for playback. Resolves to null
+   * when the platform has no cover for it.
+   */
+  async repairCover(
+    id: string,
+    kind: TrendMediaKind,
+    signal?: AbortSignal,
+  ): Promise<string | null> {
+    const segment =
+      kind === 'reference'
+        ? 'references'
+        : kind === 'source_post'
+          ? 'source-posts'
+          : 'videos';
+    try {
+      const response = await this.instance.post<ITrendVideoCover>(
+        `/${segment}/${encodeURIComponent(id)}/cover`,
+        undefined,
+        { signal },
+      );
+      return response.data?.thumbnailUrl ?? null;
+    } catch (error: unknown) {
+      const status = readErrorStatus(error);
+      if (typeof status === 'number' && status < 500) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   private async postPlayback(

@@ -84,8 +84,6 @@
       "stale_source_preview": "Die Quellenvorschauen sind veraltet.",
       "refresh_failed": "Erfassung fehlgeschlagen."
     },
-    "brandDescription": "Themen und Videos, die zu dieser Marke passen, mit den in diesen Videos beobachteten Hashtags und Sounds. Fehlende oder abgelaufene Belege bleiben leer.",
-    "marketDescription": "Globale Markttrends über alle Marken hinweg. Hashtags und Sounds stammen aus Videos des gewählten Zeitraums.",
     "noScopedHashtags": "Für diese Filter wurden keine Hashtags beobachtet. Probieren Sie eine andere Plattform, einen anderen Zeitraum oder den Markt.",
     "noScopedSounds": "Für diese Filter wurden keine TikTok-Sounds beobachtet. Probieren Sie eine andere Plattform, einen anderen Zeitraum oder den Markt.",
     "platformFilter": "Trend-Plattform",
@@ -95,11 +93,6 @@
     "playbackUpgrade": "Das Abspielen von TikTok- und Instagram-Videos in Genfeed ist in bezahlten Tarifen enthalten.",
     "viewPlans": "Tarife ansehen",
     "playbackUnavailable": "Dieses Video kann hier nicht abgespielt werden. Öffnen Sie es auf der Plattform.",
-    "scopeLabel": "Rechercheumfang",
-    "forBrand": "Für diese Marke",
-    "marketView": "Markt",
-    "popularNow": "Aktuell beliebt · {window}. Quellenabdeckung variiert; Wachstum erfordert gemessene Verlaufsdaten.",
-    "coverage": "{fresh} von {total} Quellensegmenten aktuell.",
     "news": {
       "title": "News",
       "description": "Meldungen aus Ihren RSS-Feeds und einer Nachrichtensuche, sortiert nach der Nische dieser Marke. Ein Entwurf wartet in den Freigaben; von hier aus wird nichts veröffentlicht.",

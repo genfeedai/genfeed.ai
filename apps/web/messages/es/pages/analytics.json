@@ -265,13 +265,6 @@
       "trendingSounds": "Sonidos en tendencia",
       "subtitle": "Temas, vídeos, hashtags y sonidos públicos en tendencia en todas las plataformas"
     },
-    "header": {
-      "latestObserved": "Última fuente observada {date}",
-      "tracking": "Siguiendo {videoCount} vídeos destacados en {platformCount} plataformas",
-      "highestVolume": "Término con más volumen:",
-      "mentions": "({count} menciones)",
-      "keywords": "{count} palabras clave activas supervisadas"
-    },
     "columns": {
       "platform": "Plataforma",
       "topic": "Tema",

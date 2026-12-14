@@ -87,6 +87,11 @@ export interface ITrendVideoPlayback {
   playbackExpiresAt: string;
 }
 
+/** A TikTok cover copied to Genfeed storage after its signed link expired. */
+export interface ITrendVideoCover {
+  thumbnailUrl: string;
+}
+
 export interface ITrendAccount {
   id: string;
   platform: string;
