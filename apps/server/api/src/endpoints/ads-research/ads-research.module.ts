@@ -4,11 +4,14 @@ import { CreativePatternsModule } from '@api/collections/creative-patterns/creat
 import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
 import { WorkflowsCoreModule } from '@api/collections/workflows/workflows-core.module';
 import { AdsDiscoveryService } from '@api/endpoints/ads-research/ads-discovery.service';
+import { AdsLiveSearchService } from '@api/endpoints/ads-research/ads-live-search.service';
 import { AdsResearchController } from '@api/endpoints/ads-research/ads-research.controller';
 import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
 import { AdsGatewayModule } from '@api/services/ads-gateway/ads-gateway.module';
 import { CacheModule } from '@api/services/cache/cache.module';
 import { PaidCreativeResearchModule } from '@api/services/paid-creative-research/paid-creative-research.module';
+import { ResearchAccessModule } from '@api/services/research-access/research-access.module';
+import { LoggerModule } from '@libs/logger/logger.module';
 import { Module } from '@nestjs/common';
 
 @Module({
@@ -21,9 +24,11 @@ import { Module } from '@nestjs/common';
     CreativePatternsModule,
     CredentialsCoreModule,
     AdsGatewayModule,
+    LoggerModule,
     PaidCreativeResearchModule,
+    ResearchAccessModule,
     WorkflowsCoreModule,
   ],
-  providers: [AdsResearchService, AdsDiscoveryService],
+  providers: [AdsResearchService, AdsDiscoveryService, AdsLiveSearchService],
 })
 export class AdsResearchModule {}

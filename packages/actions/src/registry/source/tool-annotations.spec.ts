@@ -463,6 +463,8 @@ const FROZEN_MCP_PRESENTATIONS = [
   ['get_ad_research_detail', 'Get Ad Research Detail', true, false, true, true],
   ['get_ads_ad_insights', 'Get Ads Ad Insights', true, false, true, true],
   ['get_ads_adset_insights', 'Get Ads Adset Insights', true, false, true, true],
+  ['get_ads_discover', 'Get Ads Discover', true, false, true, false],
+  ['get_ads_search', 'Get Ads Search', true, false, true, true],
   ['get_analytics', 'Get Analytics', true, false, true, false],
   ['get_article_preview', 'Get Article Preview', true, false, true, false],
   ['get_articles', 'Get Articles', true, false, true, true],
@@ -1178,6 +1180,7 @@ describe('MCP tool annotations', () => {
       name === 'fetch_x_account_activity' ||
       name === 'get_ads_ad_insights' ||
       name === 'get_ads_adset_insights' ||
+      name === 'get_ads_search' ||
       name === 'generate' ||
       name.startsWith('generate_') ||
       name === 'transform_media' ||

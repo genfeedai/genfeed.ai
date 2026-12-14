@@ -52,6 +52,24 @@ export interface AdsGatewayInsightsParams {
   loginCustomerId?: string;
 }
 
+export interface AdsDiscoverParams {
+  brandId?: string;
+  countries?: string[];
+  keyword: string;
+  limit?: number;
+  mediaType?: 'visual' | 'image' | 'video';
+  platform?: string;
+}
+
+export interface AdsLiveSearchParams {
+  brandId?: string;
+  countries?: string[];
+  keyword: string;
+  limit?: number;
+  mediaType?: 'visual' | 'image' | 'video';
+  platform?: string;
+}
+
 export interface CreateTurboRunParams {
   brandId: string;
   count: number;

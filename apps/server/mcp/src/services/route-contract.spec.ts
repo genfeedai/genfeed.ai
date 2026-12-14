@@ -228,6 +228,10 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
     file: 'services/ads-gateway/ads-gateway.controller.ts',
     prefix: 'ads',
   },
+  adsResearch: {
+    file: 'endpoints/ads-research/ads-research.controller.ts',
+    prefix: 'ads/research',
+  },
   skillsPro: {
     file: 'skills-pro/controllers/skill-download.controller.ts',
     prefix: 'skills-pro',
@@ -1126,6 +1130,20 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     sub: ':platform/ads/:adId/insights',
     controller: 'adsGateway',
     tools: ['get_ads_ad_insights'],
+  },
+
+  // ── Public ads research (saved discovery + live archive keyword search) ──
+  {
+    method: 'Get',
+    sub: 'discover',
+    controller: 'adsResearch',
+    tools: ['get_ads_discover'],
+  },
+  {
+    method: 'Post',
+    sub: 'search',
+    controller: 'adsResearch',
+    tools: ['get_ads_search'],
   },
 ];
 

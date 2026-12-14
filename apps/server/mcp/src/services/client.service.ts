@@ -153,7 +153,7 @@ export class ClientService {
   private readonly remix: RemixClient;
   private readonly workflows: WorkflowClient;
   private readonly workspace: WorkspaceClient;
-  private readonly ads: AdsClient;
+  readonly ads: AdsClient;
   private readonly socialMessages: SocialMessagesClient;
   private readonly skillsPro: SkillsProClient;
   // False positive below: the 14-char type name "LinkedInClient" next to the

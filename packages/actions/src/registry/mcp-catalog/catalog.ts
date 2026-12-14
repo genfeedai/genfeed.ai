@@ -208,7 +208,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_ads',
     description:
-      'Read ad accounts, campaigns, ad groups, creatives, insights and top performers for Meta, Google and TikTok, and public ad research. Read-only.',
+      'Read ad accounts, campaigns, ad groups, creatives, insights and top performers for Meta, Google and TikTok, plus saved public ad discovery and live Meta/TikTok Ad Library keyword search. Read-only.',
     operations: [
       { action: 'ads_ad_insights', executes: 'get_ads_ad_insights' },
       { action: 'ads_adset_insights', executes: 'get_ads_adset_insights' },
@@ -255,6 +255,8 @@ export const MCP_CATALOG_TOOLS = [
       },
       { action: 'research', executes: 'get_ads_research' },
       { action: 'research_detail', executes: 'get_ad_research_detail' },
+      { action: 'discover', executes: 'get_ads_discover' },
+      { action: 'search', executes: 'get_ads_search' },
     ],
   },
   {

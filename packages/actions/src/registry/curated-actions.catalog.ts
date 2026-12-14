@@ -805,9 +805,23 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'ads',
+    name: 'get_ads_discover',
+    surfaces: ['mcp'],
+    toolset: 'ads',
+  },
+  {
+    category: 'ads',
     dataSource: 'provider',
     name: 'get_ads_research',
     surfaces: ['agent', 'mcp'],
+    toolset: 'ads',
+  },
+  {
+    category: 'ads',
+    dataSource: 'provider',
+    isOpenWorld: true,
+    name: 'get_ads_search',
+    surfaces: ['mcp'],
     toolset: 'ads',
   },
   {

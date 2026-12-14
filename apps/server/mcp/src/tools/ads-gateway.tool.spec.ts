@@ -3,6 +3,24 @@ import { handleAdsGatewayTool } from '@mcp/tools/ads-gateway.tool';
 
 function buildClient() {
   return {
+    ads: {
+      discoverAds: vi.fn().mockResolvedValue({
+        advertisers: [{ id: 'meta:445566', name: 'Glow Skin Co' }],
+        platform: 'meta',
+        query: 'lip balm',
+        sampleCount: 1,
+        status: 'ready',
+      }),
+      searchAds: vi.fn().mockResolvedValue({
+        ads: [
+          { externalAdId: '99887766', id: 'public-ad-1', source: 'public' },
+        ],
+        platform: 'meta',
+        query: 'lip balm',
+        resultCount: 1,
+        status: 'ready',
+      }),
+    },
     getAdsAdInsights: vi
       .fn()
       .mockResolvedValue({ clicks: 30, impressions: 1000, platform: 'meta' }),
@@ -91,6 +109,65 @@ describe('handleAdsGatewayTool', () => {
         platform: 'google',
       }),
     );
+  });
+
+  it('forwards saved discovery queries via get_ads_discover', async () => {
+    const client = buildClient();
+
+    const result = await call(client, 'get_ads_discover', {
+      brandId: 'brand-1',
+      countries: ['US', 'GB'],
+      keyword: 'lip balm',
+      limit: 12,
+      mediaType: 'video',
+      platform: 'meta',
+    });
+
+    expect(client.ads.discoverAds).toHaveBeenCalledWith({
+      brandId: 'brand-1',
+      countries: ['US', 'GB'],
+      keyword: 'lip balm',
+      limit: 12,
+      mediaType: 'video',
+      platform: 'meta',
+    });
+    expect(result.content[0].text).toContain(
+      'Saved Ads Discovery (meta, "lip balm")',
+    );
+    expect(result.structuredContent).toEqual({
+      data: expect.objectContaining({ status: 'ready' }),
+    });
+  });
+
+  it('forwards live ad library search queries via get_ads_search', async () => {
+    const client = buildClient();
+
+    const result = await call(client, 'get_ads_search', {
+      brandId: 'brand-1',
+      countries: ['US'],
+      keyword: 'lip balm',
+      limit: 5,
+      mediaType: 'video',
+      platform: 'meta',
+    });
+
+    expect(client.ads.searchAds).toHaveBeenCalledWith({
+      brandId: 'brand-1',
+      countries: ['US'],
+      keyword: 'lip balm',
+      limit: 5,
+      mediaType: 'video',
+      platform: 'meta',
+    });
+    expect(result.content[0].text).toContain(
+      'Live Ad Library Search (meta, "lip balm")',
+    );
+    expect(result.structuredContent).toEqual({
+      data: expect.objectContaining({
+        ads: [expect.objectContaining({ id: 'public-ad-1', source: 'public' })],
+        status: 'ready',
+      }),
+    });
   });
 
   it('rejects an unknown tool name', () => {
