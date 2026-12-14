@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   CHRISTMAS_EVENT,
   countdownParts,
-  type DatedEvent,
-  nearestOpenCutoff,
   resolveCountdown,
 } from './event-countdown';
 
@@ -73,39 +71,6 @@ describe('resolveCountdown', () => {
     expect(
       resolveCountdown(CHRISTMAS_EVENT, at('2027-02-24T00:00:00Z')).phase,
     ).toBe('open');
-  });
-});
-
-describe('nearestOpenCutoff', () => {
-  const valentines: DatedEvent = {
-    cutoff: '2027-02-12T11:00:00Z',
-    date: { day: 14, month: 2 },
-    href: '/valentines',
-    label: 'Valentine’s Day',
-    slug: 'valentines',
-  };
-
-  it('is the Christmas cutoff in its last 30 days', () => {
-    expect(nearestOpenCutoff(at('2026-12-14T10:00:00Z'))?.event.slug).toBe(
-      'christmas',
-    );
-  });
-
-  it('is nothing more than 30 days before a cutoff', () => {
-    expect(nearestOpenCutoff(at('2026-11-20T00:00:00Z'))).toBeNull();
-  });
-
-  it('is nothing after the cutoff', () => {
-    expect(nearestOpenCutoff(at('2026-12-23T12:00:00Z'))).toBeNull();
-  });
-
-  it('picks the soonest of several events', () => {
-    expect(
-      nearestOpenCutoff(at('2027-01-20T00:00:00Z'), undefined, [
-        CHRISTMAS_EVENT,
-        valentines,
-      ])?.event.slug,
-    ).toBe('valentines');
   });
 });
 

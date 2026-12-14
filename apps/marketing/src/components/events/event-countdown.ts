@@ -15,7 +15,6 @@ const NEXT_EDITION_MS = 60 * DAY_MS;
 export interface DatedEvent {
   cutoff: string;
   date: { day: number; month: number };
-  href: string;
   label: string;
   slug: string;
 }
@@ -23,13 +22,9 @@ export interface DatedEvent {
 export const CHRISTMAS_EVENT: DatedEvent = {
   cutoff: CHRISTMAS_FILM.cutoff,
   date: { day: 25, month: 12 },
-  href: '/christmas',
   label: EVENT_PAGES.christmas.label,
   slug: EVENT_PAGES.christmas.slug,
 };
-
-/** Every event with a date. Each landing page counts to the soonest. */
-export const DATED_EVENTS: readonly DatedEvent[] = [CHRISTMAS_EVENT];
 
 /**
  * open, closing, lastCall: counting to the order cutoff.
@@ -95,26 +90,6 @@ export function resolveCountdown(
     return state('open', cutoff);
   }
   throw new Error('An annual event always falls within two years');
-}
-
-const ORDERING: ReadonlySet<CountdownPhase> = new Set([
-  'closing',
-  'lastCall',
-  'open',
-]);
-
-/** The soonest order cutoff within `withinMs`, for the other landing pages. */
-export function nearestOpenCutoff(
-  now: number,
-  withinMs = 30 * DAY_MS,
-  events: readonly DatedEvent[] = DATED_EVENTS,
-): CountdownState | null {
-  return (
-    events
-      .map((event) => resolveCountdown(event, now))
-      .filter((state) => ORDERING.has(state.phase) && state.msLeft <= withinMs)
-      .sort((a, b) => a.msLeft - b.msLeft)[0] ?? null
-  );
 }
 
 export interface CountdownParts {
