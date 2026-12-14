@@ -260,7 +260,7 @@ export class NewsletterAnalyticsService {
     to: Date,
   ): Promise<SourceReport[]> {
     // Public forms supply sourceRef. Only return references matched to this brand's own content.
-    // sql-risk-audit: ignore raw-sql-review -- one authorized brand and date range, tenant-qualified joins, grouped counts only.
+    // The tenant and date range bound every group, including readers who only opted out.
     const rows = await this.prisma.$queryRaw<
       {
         day: Date;
