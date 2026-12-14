@@ -1,6 +1,11 @@
 'use client';
 
-import { CardGap, Timeframe } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  Timeframe,
+} from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
@@ -9,14 +14,26 @@ import Container from '@ui/layout/container/Container';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
+import {
+  Alert,
+  AlertActions,
+  AlertDescription,
+  AlertTitle,
+} from '@ui/primitives/alert';
+import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Flame } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import {
   TrendingHashtags,
   TrendingSounds,
 } from '@/components/analytics/trends';
 import TrendVideoGallery from '@/components/analytics/trends/trend-video-gallery';
+import ResearchScanBadge from '@/features/research/scans/ResearchScanBadge';
+import ResearchScanButton from '@/features/research/scans/ResearchScanButton';
+import ResearchScanLimitAlert from '@/features/research/scans/ResearchScanLimitAlert';
+import { useNicheScan } from '@/features/trends/desk/use-niche-scan';
 import HookRemixModal from '@/features/trends/list/components/HookRemixModal';
 import CorpusHealthButton from '@/features/trends/shared/corpus-health-button';
 import TrendingTopicsSection from './TrendingTopicsSection';
@@ -32,6 +49,9 @@ export default function DiscoveryTrends() {
     PLATFORM_CONFIG_LOOKUP,
     TRENDS_PLATFORMS,
     corpusHealth,
+    hasNicheKeywords,
+    isPreferencesResolved,
+    isShowingSharedFallback,
     relevance,
     setRelevance,
     selectedHashtag,
@@ -55,6 +75,15 @@ export default function DiscoveryTrends() {
     videoTimeframe,
     viralVideos,
   } = useDiscoveryTrends();
+  const {
+    isScanning,
+    scan: scanNiche,
+    status: trendsScanStatus,
+  } = useNicheScan(async () => {
+    await reload();
+  });
+  const isMissingNicheKeywords = isPreferencesResolved && !hasNicheKeywords;
+  const isScanLimitReached = trendsScanStatus?.remaining === 0;
 
   return (
     <>
@@ -70,6 +99,20 @@ export default function DiscoveryTrends() {
         }
         actions={
           <SubbarControls
+            primaryAction={
+              <>
+                <ResearchScanBadge status={trendsScanStatus} />
+                <ResearchScanButton
+                  isScanning={isScanning}
+                  onScan={() => {
+                    scanNiche().catch(() => {
+                      /* surfaced as a notification */
+                    });
+                  }}
+                  status={trendsScanStatus}
+                />
+              </>
+            }
             secondaryActions={
               <CorpusHealthButton
                 health={corpusHealth}
@@ -150,6 +193,34 @@ export default function DiscoveryTrends() {
           <InlineMessage tone="error">{discovery('loadError')}</InlineMessage>
         ) : null}
 
+        <ResearchScanLimitAlert status={trendsScanStatus} />
+
+        {isShowingSharedFallback ? (
+          <Alert variant="info" data-testid="shared-trends-fallback">
+            <AlertTitle>{translate('sharedFallback.title')}</AlertTitle>
+            <AlertDescription>
+              {isMissingNicheKeywords
+                ? translate('sharedFallback.noKeywordsDescription')
+                : isScanLimitReached
+                  ? translate('sharedFallback.limitReachedDescription')
+                  : translate('sharedFallback.description')}
+            </AlertDescription>
+            {isMissingNicheKeywords ? (
+              <AlertActions>
+                <Button
+                  asChild
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.SECONDARY}
+                >
+                  <Link href={href(APP_ROUTES.SETTINGS.PROFILE)}>
+                    {translate('sharedFallback.setKeywordsAction')}
+                  </Link>
+                </Button>
+              </AlertActions>
+            ) : null}
+          </Alert>
+        ) : null}
+
         <section>
           <Card
             gap={CardGap.LG}
@@ -158,7 +229,7 @@ export default function DiscoveryTrends() {
           >
             <TrendingTopicsSection
               isLoadingTrends={isLoadingTrends}
-              relevance={relevance}
+              relevance={isShowingSharedFallback ? 'market' : relevance}
               trendingTopics={trendingTopics}
               platformConfigLookup={PLATFORM_CONFIG_LOOKUP}
               getRowLink={(item) => ({
