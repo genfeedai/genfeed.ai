@@ -2578,8 +2578,8 @@
     },
     "followModal": {
       "byAuthor": "by @{author}",
-      "description": "Search a handle to follow accounts on X, Instagram, and TikTok — or paste a post link to import that exact post.",
-      "emptyHint": "Try a public handle to follow accounts, or paste a post link (X, Instagram, or TikTok) to import that exact post.",
+      "description": "Search a handle to follow accounts on X, Instagram, and TikTok, paste a public X List link to follow everyone on it, or paste a post link to import that exact post.",
+      "emptyHint": "Try a public handle to follow accounts, a public X List link to follow everyone on it, or a post link (X, Instagram, or TikTok) to import that exact post.",
       "following": "Following",
       "lookingUp": "Looking up accounts across platforms…",
       "noAccounts": "No accounts found for that handle.",
@@ -2594,7 +2594,9 @@
         "tiktok": "TikTok",
         "twitter": "X",
         "youtube": "YouTube"
-      }
+      },
+      "list": "List",
+      "listHint": "Following a list collects the newest posts by all of its members."
     },
     "manage": {
       "empty": "No followed sources yet.",
@@ -2975,7 +2977,8 @@
         "manageSources": "Manage sources",
         "syncAll": "Sync all",
         "manageSourcesDescription": "{count, plural, one {# source followed for this brand.} other {# sources followed for this brand.}}",
-        "noSourcesFollowed": "No sources followed yet."
+        "noSourcesFollowed": "No sources followed yet.",
+        "list": "List"
       },
       "tableHeaders": {
         "select": "Select",

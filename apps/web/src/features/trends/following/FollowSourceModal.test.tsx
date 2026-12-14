@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { SocialSourcePlatform } from '@genfeedai/contracts';
+import { SocialSourcePlatform, SocialSourceType } from '@genfeedai/contracts';
 import {
   fireEvent,
   render,
@@ -36,6 +36,8 @@ vi.mock('next-intl', () => ({
         emptyHint:
           'Try a public handle to follow accounts, or paste a post link (X, Instagram, or TikTok) to import that exact post.',
         following: 'Following',
+        list: 'List',
+        listHint: 'Posts from every member of this list',
         lookingUp: 'Looking up accounts across platforms…',
         noAccounts: 'No accounts found for that handle.',
         notFound: 'Not found',
@@ -337,6 +339,56 @@ describe('FollowSourceModal', () => {
     });
     expect(onFollowed).toHaveBeenCalled();
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('follows a pasted X List as one list source', async () => {
+    const user = userEvent.setup();
+    const listUrl = 'https://x.com/i/lists/1234567890';
+    validateSourceMock.mockResolvedValue({
+      displayName: 'AI founders',
+      handle: '1234567890',
+      platform: SocialSourcePlatform.TWITTER,
+      profileUrl: listUrl,
+      valid: true,
+    });
+    postMock.mockResolvedValue({ id: 'source-1' });
+    syncSourceMock.mockResolvedValue({ count: 3 });
+
+    render(
+      <FollowSourceModal
+        brandId="brand-1"
+        existingSources={[]}
+        open
+        onFollowed={vi.fn()}
+        onOpenChange={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Search'), {
+      target: { value: ` ${listUrl} ` },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+
+    const tile = await screen.findByRole('button', {
+      name: 'Select X AI founders',
+    });
+    expect(within(tile).getByText('List')).toBeInTheDocument();
+    expect(screen.queryByText('@1234567890')).not.toBeInTheDocument();
+    // A list exists on X only, so no other platform is asked about it.
+    expect(validateSourceMock.mock.calls).toEqual([
+      [SocialSourcePlatform.TWITTER, listUrl],
+    ]);
+
+    await user.click(screen.getByRole('button', { name: /Follow selected/i }));
+
+    await waitFor(() => {
+      expect(postMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          handle: '1234567890',
+          platform: SocialSourcePlatform.TWITTER,
+          sourceType: SocialSourceType.LIST,
+        }),
+      );
+    });
   });
 
   describe('post URL import choice (#2660)', () => {

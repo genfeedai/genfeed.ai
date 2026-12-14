@@ -6,7 +6,9 @@ import {
   ComponentSize,
   formatPlatformLabel,
   parseSocialPostUrl,
+  parseXListId,
   SocialSourcePlatform,
+  SocialSourceType,
 } from '@genfeedai/contracts';
 import type {
   ISocialSource,
@@ -70,6 +72,7 @@ type SourceCandidate = {
   profileUrl?: string | null;
   followersCount?: number | null;
   externalId?: string | null;
+  isList: boolean;
   isAlreadyFollowed: boolean;
   isValid: boolean;
   error?: string;
@@ -220,7 +223,9 @@ export default function FollowSourceModal({
 
   const runSearch = useCallback(
     async (queryOverride?: string) => {
-      const handle = normalizeSearchQuery(queryOverride ?? query);
+      const input = queryOverride ?? query;
+      const listId = parseXListId(input);
+      const handle = listId ?? normalizeSearchQuery(input);
       if (!handle) {
         notifications.error('Enter a handle to search');
         return;
@@ -232,9 +237,15 @@ export default function FollowSourceModal({
         const service = await getSocialSourcesService();
 
         const results = await Promise.all(
-          PLATFORM_OPTIONS.map(async (option) => {
+          PLATFORM_OPTIONS.filter(
+            (option) =>
+              !listId || option.value === SocialSourcePlatform.TWITTER,
+          ).map(async (option) => {
             try {
-              const result = await service.validateSource(option.value, handle);
+              const result = await service.validateSource(
+                option.value,
+                listId ? input.trim() : handle,
+              );
               return { option, result };
             } catch (error: unknown) {
               logger.error('Source search failed', {
@@ -265,6 +276,7 @@ export default function FollowSourceModal({
               followersCount: result.followersCount,
               handle: resolvedHandle,
               isAlreadyFollowed: followedKeys.has(key),
+              isList: listId !== null,
               isValid: result.valid,
               key,
               platform: option.value,
@@ -331,6 +343,7 @@ export default function FollowSourceModal({
             handle: candidate.handle,
             platform: candidate.platform,
             profileUrl: candidate.profileUrl ?? undefined,
+            ...(candidate.isList ? { sourceType: SocialSourceType.LIST } : {}),
           });
           const syncResult = await service.syncSource(source.id, {
             brandId,
@@ -500,9 +513,11 @@ export default function FollowSourceModal({
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-foreground/60">
-                    {selectableCandidates.length
-                      ? `${selectableCandidates.length} account${selectableCandidates.length === 1 ? '' : 's'} available`
-                      : 'No new accounts to follow'}
+                    {candidates.some((candidate) => candidate.isList)
+                      ? translate('listHint')
+                      : selectableCandidates.length
+                        ? `${selectableCandidates.length} account${selectableCandidates.length === 1 ? '' : 's'} available`
+                        : 'No new accounts to follow'}
                   </p>
                   {selectableCandidates.length > 0 ? (
                     <div className="flex gap-1">
@@ -542,6 +557,9 @@ export default function FollowSourceModal({
                       : candidate.platform;
                     const canSelect = isCandidateSelectable(candidate);
                     const avatarUrl = getSafeExternalUrl(candidate.avatarUrl);
+                    const name = candidate.isList
+                      ? (candidate.displayName ?? translate('list'))
+                      : `@${candidate.handle}`;
                     const lookupError = candidate.isValid
                       ? undefined
                       : candidate.error;
@@ -550,13 +568,14 @@ export default function FollowSourceModal({
                       <OptionTile
                         ariaLabel={
                           canSelect
-                            ? `Select ${platformLabel} @${candidate.handle}`
+                            ? `Select ${platformLabel} ${name}`
                             : undefined
                         }
                         description={
-                          candidate.displayName || lookupError ? (
+                          (candidate.displayName && !candidate.isList) ||
+                          lookupError ? (
                             <span className="flex flex-col gap-1">
-                              {candidate.displayName ? (
+                              {candidate.displayName && !candidate.isList ? (
                                 <span className="flex flex-wrap items-center gap-2">
                                   <span className="min-w-0 truncate">
                                     {candidate.displayName}
@@ -589,11 +608,16 @@ export default function FollowSourceModal({
                         key={candidate.key}
                         title={
                           <span className="flex flex-wrap items-center gap-2">
-                            <span>@{candidate.handle}</span>
+                            <span>{name}</span>
                             <PlatformBadge
                               platform={candidate.platform}
                               size={ComponentSize.SM}
                             />
+                            {candidate.isList && candidate.displayName ? (
+                              <Badge variant="secondary">
+                                {translate('list')}
+                              </Badge>
+                            ) : null}
                             {candidate.isAlreadyFollowed ? (
                               <Badge variant="secondary">
                                 {translate('following')}

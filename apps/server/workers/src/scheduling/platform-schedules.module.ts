@@ -43,6 +43,7 @@ import { CronFalModelWatcherModule } from '@workers/crons/fal-model-watcher/cron
 import { CronHiggsfieldModelWatcherModule } from '@workers/crons/higgsfield-model-watcher/cron.higgsfield-model-watcher.module';
 import { CronIngredientsModule } from '@workers/crons/ingredients/cron.ingredients.module';
 import { CronLifecycleEmailsModule } from '@workers/crons/lifecycle-emails/cron.lifecycle-emails.module';
+import { CronListeningTopicsModule } from '@workers/crons/listening-topics/cron.listening-topics.module';
 import { CronMediaDeliveryRecoveryModule } from '@workers/crons/media-delivery-recovery/cron.media-delivery-recovery.module';
 import { CronMediaPerceptionModule } from '@workers/crons/media-perception/cron.media-perception.module';
 import { CronModelDeprecationModule } from '@workers/crons/model-deprecation/cron.model-deprecation.module';
@@ -156,6 +157,7 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
     CronPostsModule,
     CronReviewGateModule,
     CronRssModule,
+    CronListeningTopicsModule,
     CronSocialSourceResyncModule,
     CronStreaksModule,
     CronTiktokModule,

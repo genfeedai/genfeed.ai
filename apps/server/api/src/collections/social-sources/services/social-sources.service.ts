@@ -12,6 +12,7 @@ import {
   buildProfileUrl,
   normalizeHandle,
   normalizePlatform,
+  resolveXListId,
 } from '@api/collections/social-sources/utils/social-source-handle.util';
 import type { SourcePostDocument } from '@api/collections/source-posts/schemas/source-post.schema';
 import { SourcePostsService } from '@api/collections/source-posts/services/source-posts.service';
@@ -25,10 +26,12 @@ import {
 import { SourceCollectorService } from '@api/services/source-collector/source-collector.service';
 import type {
   CollectedSourcePost,
+  SourceCollectContext,
   SourceCollectResult,
 } from '@api/services/source-collector/source-collector.types';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  buildXListUrl,
   parseSocialPostUrl,
   SocialSourcePlatform,
   SocialSourceType,
@@ -84,7 +87,8 @@ export class SocialSourcesService {
     await this.ensureBrandAccess(context.organizationId, context.brandId);
 
     const platform = normalizePlatform(dto.platform);
-    const handle = normalizeHandle(platform, dto.handle);
+    const listId = resolveXListId(platform, dto.handle, dto.sourceType);
+    const handle = listId ?? normalizeHandle(platform, dto.handle);
     await this.ensureCredentialAccess(dto.credentialId, context, platform);
     const source = await this.prisma.socialSource.create({
       data: {
@@ -100,8 +104,12 @@ export class SocialSourcesService {
         metadata: {},
         organizationId: context.organizationId,
         platform,
-        profileUrl: dto.profileUrl ?? buildProfileUrl(platform, handle),
-        sourceType: dto.sourceType ?? SocialSourceType.ACCOUNT,
+        profileUrl: listId
+          ? buildXListUrl(listId)
+          : (dto.profileUrl ?? buildProfileUrl(platform, handle)),
+        sourceType: listId
+          ? SocialSourceType.LIST
+          : (dto.sourceType ?? SocialSourceType.ACCOUNT),
         userId: context.userId,
       },
     });
@@ -207,6 +215,11 @@ export class SocialSourcesService {
       throw new BadRequestException(
         'Connected timelines are managed through Following.',
       );
+    if (changesListIdentity(existing, dto)) {
+      throw new BadRequestException(
+        'An X List keeps its list id. Remove this source and follow the other list instead.',
+      );
+    }
     const platform = dto.platform
       ? normalizePlatform(dto.platform)
       : normalizePlatform(existing.platform);
@@ -279,9 +292,24 @@ export class SocialSourcesService {
     context: Pick<RequestContext, 'organizationId' | 'brandId'>,
   ): Promise<SocialSourceValidationResult> {
     const platform = normalizePlatform(platformInput);
-    const handle = normalizeHandle(platform, handleInput);
+    const listId = resolveXListId(platform, handleInput);
+    const handle = listId ?? normalizeHandle(platform, handleInput);
     try {
       await this.ensureBrandAccess(context.organizationId, context.brandId);
+      if (listId) {
+        const displayName = await this.sourceCollector.resolveListName(listId);
+        return displayName
+          ? {
+              displayName,
+              externalId: listId,
+              handle: listId,
+              platform,
+              profileUrl: buildXListUrl(listId),
+              sourceType: SocialSourceType.LIST,
+              valid: true,
+            }
+          : { error: 'List not found, or it is private', valid: false };
+      }
       // Following validates with replies included so reply-heavy accounts still match.
       const collected = await this.sourceCollector.collectTimeline(
         platform,
@@ -592,28 +620,32 @@ export class SocialSourcesService {
       // Own-account sources collect as their credential so the official
       // provider serves them; a history import walks the whole window
       // instead of stopping at the last seen post.
-      const collected = await this.sourceCollector.collectTimeline(
-        normalizePlatform(source.platform),
-        source.handle,
-        {
-          ...(source.sourceType === SocialSourceType.OWN_ACCOUNT
-            ? { captureBreakoutEvidence: true }
-            : {}),
-          brandId: source.brandId,
-          credentialId: source.credentialId ?? undefined,
-          includeReplies: true,
-          includeReposts: false,
-          limit: Math.min(
-            options.isHistoryImport ? 500 : 100,
-            Math.max(1, options.limit ?? 25),
-          ),
-          organizationId: source.organizationId,
-          since: options.since,
-          sinceId: options.isHistoryImport
-            ? undefined
-            : (source.lastPostExternalId ?? undefined),
-        },
-      );
+      const isList = source.sourceType === SocialSourceType.LIST;
+      const collectContext: SourceCollectContext = {
+        ...(source.sourceType === SocialSourceType.OWN_ACCOUNT
+          ? { captureBreakoutEvidence: true }
+          : {}),
+        brandId: source.brandId,
+        credentialId: source.credentialId ?? undefined,
+        includeReplies: true,
+        includeReposts: false,
+        limit: Math.min(
+          options.isHistoryImport ? 500 : 100,
+          Math.max(1, options.limit ?? 25),
+        ),
+        organizationId: source.organizationId,
+        since: options.since,
+        sinceId: options.isHistoryImport
+          ? undefined
+          : (source.lastPostExternalId ?? undefined),
+      };
+      const collected = isList
+        ? await this.sourceCollector.collectList(source.handle, collectContext)
+        : await this.sourceCollector.collectTimeline(
+            normalizePlatform(source.platform),
+            source.handle,
+            collectContext,
+          );
       this.logger.log('Social source collected', {
         count: collected.posts.length,
         provider: collected.provider,
@@ -639,14 +671,24 @@ export class SocialSourcesService {
           : null;
       const updatedSource = await this.prisma.socialSource.update({
         data: {
-          avatarUrl: latestPost?.authorAvatarUrl ?? source.avatarUrl,
-          displayName:
-            latestPost?.authorDisplayName ??
-            source.displayName ??
-            source.handle,
-          externalId: latestPost?.authorId ?? source.externalId,
-          followersCount:
-            latestPost?.authorFollowersCount ?? source.followersCount,
+          // A list is no account: its newest post's author says nothing about
+          // the list, so its own name and link stay.
+          ...(isList
+            ? {}
+            : {
+                avatarUrl: latestPost?.authorAvatarUrl ?? source.avatarUrl,
+                displayName:
+                  latestPost?.authorDisplayName ??
+                  source.displayName ??
+                  source.handle,
+                externalId: latestPost?.authorId ?? source.externalId,
+                followersCount:
+                  latestPost?.authorFollowersCount ?? source.followersCount,
+                profileUrl: buildProfileUrl(
+                  source.platform,
+                  latestPost?.authorHandle || source.handle,
+                ),
+              }),
           lastPostExternalId:
             latestPost?.externalId ?? source.lastPostExternalId,
           lastSyncError:
@@ -656,10 +698,6 @@ export class SocialSourcesService {
               : null),
           lastSyncStatus: posts.length === 0 ? 'empty' : 'success',
           lastSyncedAt: new Date(),
-          profileUrl: buildProfileUrl(
-            source.platform,
-            latestPost?.authorHandle || source.handle,
-          ),
         },
         where: scopedWhere(source.organizationId, {
           brandId: source.brandId,
@@ -807,6 +845,21 @@ function normalizeCollectedPost(
     thumbnailUrl: item.thumbnailUrl ?? null,
     userId: source.userId,
   };
+}
+
+/** True when an update would turn a list into something else, or the reverse. */
+function changesListIdentity(
+  existing: SocialSourceDocument,
+  dto: UpdateSocialSourceDto,
+): boolean {
+  const isList = existing.sourceType === SocialSourceType.LIST;
+  const becomesList = dto.sourceType === SocialSourceType.LIST;
+  return isList
+    ? (dto.sourceType !== undefined && !becomesList) ||
+        dto.handle !== undefined ||
+        dto.platform !== undefined ||
+        dto.profileUrl !== undefined
+    : becomesList;
 }
 
 function hasStableCollectedPostIdentifier(

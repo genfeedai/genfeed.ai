@@ -918,7 +918,7 @@ describe('TwitterService (coverage)', () => {
           expansions: 'author_id,attachments.media_keys',
           'media.fields': 'type,url,preview_image_url,variants',
           'tweet.fields':
-            'created_at,public_metrics,author_id,referenced_tweets,in_reply_to_user_id,attachments',
+            'created_at,public_metrics,author_id,referenced_tweets,in_reply_to_user_id,attachments,lang',
         }),
       );
       expect(tweets[0]).not.toHaveProperty('breakoutExposures');

@@ -143,6 +143,29 @@ export class TwitterAppBearerProvider implements SourceTimelineProvider {
     };
   }
 
+  /** Public lists only: the app's own bearer cannot open a private list. */
+  async collectList(
+    listId: string,
+    context: SourceCollectContext,
+  ): Promise<SourceCollectResult> {
+    const posts = await this.twitterService.getListTimeline(listId, {
+      excludeRetweets: !context.includeReposts,
+      maxResults: context.limit ?? 25,
+      sinceId: context.sinceId,
+    });
+
+    return {
+      handle: listId,
+      platform: SocialSourcePlatform.TWITTER,
+      posts: posts.map(mapOfficialTweet),
+      provider: 'app-bearer',
+    };
+  }
+
+  async resolveListName(listId: string): Promise<string | null> {
+    return this.twitterService.getListName(listId);
+  }
+
   async collectPost(
     reference: SocialPostUrlReference,
   ): Promise<SourceCollectResult> {
@@ -206,6 +229,7 @@ function mapOfficialTweet(tweet: {
   authorFollowersCount?: number;
   isRetweet: boolean;
   inReplyToId: string | null;
+  language?: string;
   metrics?: {
     likes: number;
     comments: number;
@@ -236,6 +260,7 @@ function mapOfficialTweet(tweet: {
     id: tweet.id,
     inReplyToId: tweet.inReplyToId,
     isRepost: tweet.isRetweet,
+    ...(tweet.language ? { language: tweet.language } : {}),
     mediaUrls: tweet.mediaUrls,
     metrics: tweet.metrics,
     platform: SocialSourcePlatform.TWITTER,

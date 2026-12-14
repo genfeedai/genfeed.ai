@@ -41,7 +41,8 @@ function projectTimelineMedia(media: readonly (TimelineMedia | undefined)[]) {
 /** Preserve normal timeline projection; add separate evidence only on explicit capture. */
 export function mapTwitterTimeline(
   result: Readonly<TwitterTimelineResponse>,
-  user: Readonly<TwitterMappedUser>,
+  /** The timeline's owner. A list has none, so each post names its author. */
+  user: Readonly<TwitterMappedUser> | null,
   mapper: Pick<TwitterResponseMapper, 'mapAnalytics'>,
   captureEvidence: boolean,
 ): TwitterTimelinePost[] {
@@ -50,7 +51,7 @@ export function mapTwitterTimeline(
   );
 
   return (result.data ?? []).map((tweet) => {
-    const author = authors.get(tweet.author_id ?? user.id);
+    const author = authors.get(tweet.author_id ?? user?.id ?? '');
     const isRetweet = Boolean(
       tweet.referenced_tweets?.some((ref) => ref.type === 'retweeted'),
     );
@@ -75,7 +76,7 @@ export function mapTwitterTimeline(
             nativeFormat,
             nativeAuthorVerified:
               typeof tweet.author_id === 'string' &&
-              tweet.author_id === user.id,
+              tweet.author_id === user?.id,
             attachmentMediaKeys: keys,
             breakoutExposures: mapper.mapAnalytics({
               data: [tweet],
@@ -83,16 +84,17 @@ export function mapTwitterTimeline(
           }
         : {}),
       ...projectTimelineMedia(media),
-      authorAvatarUrl: author?.profile_image_url ?? user.profileImageUrl,
+      authorAvatarUrl: author?.profile_image_url ?? user?.profileImageUrl,
       authorFollowersCount:
-        author?.public_metrics?.followers_count ?? user.followersCount,
-      authorId: tweet.author_id ?? user.id,
-      authorName: author?.name ?? user.name,
-      authorUsername: author?.username ?? user.username,
+        author?.public_metrics?.followers_count ?? user?.followersCount,
+      authorId: tweet.author_id ?? user?.id,
+      authorName: author?.name ?? user?.name,
+      authorUsername: author?.username ?? user?.username,
       createdAt: tweet.created_at ? new Date(tweet.created_at) : undefined,
       id: tweet.id,
       inReplyToId: tweet.in_reply_to_user_id ?? null,
       isRetweet,
+      ...(tweet.lang ? { language: tweet.lang } : {}),
       metrics: tweet.public_metrics
         ? {
             comments: tweet.public_metrics.reply_count ?? 0,

@@ -20,6 +20,11 @@ export enum SocialSourceType {
    * seed the brand's performance dataset.
    */
   OWN_ACCOUNT = 'own-account',
+  /**
+   * A public X List: posts by every member of the list. The handle holds the
+   * list id, and the display name holds the list's own name.
+   */
+  LIST = 'list',
 }
 
 export enum SocialSourceHistoryImportStatus {

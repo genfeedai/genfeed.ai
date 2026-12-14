@@ -4,12 +4,16 @@ import { SourcePostsService } from '@api/collections/source-posts/services/sourc
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { SourceCollectorService } from '@api/services/source-collector/source-collector.service';
-import type { CollectedSourcePost } from '@api/services/source-collector/source-collector.types';
+import type {
+  CollectedSourcePost,
+  SourceCollectContext,
+} from '@api/services/source-collector/source-collector.types';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createConcurrencyLimit } from '@api/shared/utils/create-concurrency-limit.util';
 import {
   ListeningEvidenceType,
   SocialSourcePlatform,
+  SocialSourceType,
 } from '@genfeedai/contracts';
 import type {
   IListeningScope,
@@ -21,6 +25,9 @@ import { Injectable } from '@nestjs/common';
 
 const RATE_LIMIT_ERROR_PATTERN =
   /\b429\b|quota|rate[\s_-]*limit|too many requests/i;
+
+/** What X answers when it could not tell a post's language. */
+const UNDETERMINED_LANGUAGE = 'und';
 
 const LISTENING_SOURCE_COLLECTION_CONCURRENCY = 3;
 const finalTopicInclude = {
@@ -40,6 +47,7 @@ type CollectorSource = {
   id: string;
   organizationId: string;
   platform: string;
+  sourceType?: string | null;
   userId: string;
 };
 
@@ -72,10 +80,12 @@ export class ListeningTopicCollectorService {
     private readonly sourcePostsService: SourcePostsService,
   ) {}
 
+  /** `topicSourceIds` narrows the read to those of the topic's sources. */
   async collectScoped(
     topicId: string,
     dto: CollectListeningTopicDto,
     context: IListeningScope,
+    topicSourceIds?: string[],
   ): Promise<ListeningTopicDocument> {
     const topic = (await this.prisma.listeningTopic.findFirst({
       include: {
@@ -84,6 +94,7 @@ export class ListeningTopicCollectorService {
           orderBy: { createdAt: 'asc' },
           where: {
             brandId: context.brandId,
+            ...(topicSourceIds ? { id: { in: topicSourceIds } } : {}),
             isDeleted: false,
             organizationId: context.organizationId,
             source: {
@@ -140,25 +151,31 @@ export class ListeningTopicCollectorService {
     const collectedAt = new Date();
     try {
       const platform = toCollectorPlatform(topicSource.platform);
-      const collected = await this.sourceCollector.collectTimeline(
-        platform,
-        topicSource.source.handle,
-        {
-          brandId: topic.brandId,
-          credentialId: topicSource.source.credentialId ?? undefined,
-          includeReplies: true,
-          includeReposts: false,
-          limit,
-          organizationId: topic.organizationId,
-          sinceId: topicSource.collectionCursor ?? undefined,
-        },
-      );
+      const collectContext: SourceCollectContext = {
+        brandId: topic.brandId,
+        credentialId: topicSource.source.credentialId ?? undefined,
+        includeReplies: true,
+        includeReposts: false,
+        limit,
+        organizationId: topic.organizationId,
+        sinceId: topicSource.collectionCursor ?? undefined,
+      };
+      const { handle, sourceType } = topicSource.source;
+      const collected =
+        sourceType === SocialSourceType.LIST
+          ? await this.sourceCollector.collectList(handle, collectContext)
+          : await this.sourceCollector.collectTimeline(
+              platform,
+              handle,
+              collectContext,
+            );
+      const cursor = findNewestPostId(collected.posts);
       const matchingPosts = collected.posts.filter((post) =>
         matchesTopic(post, topic),
       );
 
       if (!matchingPosts.length) {
-        await this.commitEmptyState(topic, topicSource, collectedAt);
+        await this.commitEmptyState(topic, topicSource, collectedAt, cursor);
         return;
       }
 
@@ -177,6 +194,7 @@ export class ListeningTopicCollectorService {
           topic,
           topicSource,
           collectedAt,
+          cursor,
           rejectedPostMessage,
         );
         return;
@@ -234,7 +252,7 @@ export class ListeningTopicCollectorService {
 
         await transaction.listeningTopicSource.update({
           data: {
-            collectionCursor: sourcePosts[0].externalId,
+            ...(cursor ? { collectionCursor: cursor } : {}),
             collectionState: 'success',
             lastCollectedAt: collectedAt,
             lastCollectionError: rejectedPostMessage,
@@ -263,11 +281,13 @@ export class ListeningTopicCollectorService {
     topic: CollectorTopic,
     topicSource: CollectorTopicSource,
     collectedAt: Date,
+    cursor: string | null,
     lastCollectionError: string | null = null,
   ): Promise<void> {
     await this.prisma.$transaction(async (transaction) => {
       await transaction.listeningTopicSource.update({
         data: {
+          ...(cursor ? { collectionCursor: cursor } : {}),
           collectionState: 'empty',
           lastCollectedAt: collectedAt,
           lastCollectionError,
@@ -314,6 +334,23 @@ export class ListeningTopicCollectorService {
   }
 }
 
+/**
+ * The newest post that was read, matching or not. Posts that did not match the
+ * topic never will, so the next read starts after them instead of paying for
+ * them again.
+ */
+function findNewestPostId(posts: CollectedSourcePost[]): string | null {
+  let newest: { id: string; time: number } | null = null;
+  for (const post of posts) {
+    const id = typeof post.id === 'string' ? post.id.trim() : '';
+    const time = post.createdAt?.getTime() ?? Number.NEGATIVE_INFINITY;
+    if (id && (!newest || time > newest.time)) {
+      newest = { id, time };
+    }
+  }
+  return newest?.id ?? null;
+}
+
 function matchesTopic(post: CollectedSourcePost, topic: CollectorTopic) {
   const text = post.text.trim().toLocaleLowerCase();
   const matchesKeyword = topic.keywords.some((keyword) =>
@@ -341,9 +378,11 @@ function matchesLanguage(
     return true;
   }
 
+  // Most platforms name no language. A post is left out only when it is known
+  // to be in another one, or a topic with a language would never match there.
   const candidate = getPostLanguage(post);
-  if (!candidate) {
-    return false;
+  if (!candidate || candidate === UNDETERMINED_LANGUAGE) {
+    return true;
   }
 
   return configuredLanguages.some((configured) => {
@@ -357,17 +396,7 @@ function matchesLanguage(
 }
 
 function getPostLanguage(post: CollectedSourcePost): string | null {
-  const candidate = post as CollectedSourcePost & {
-    lang?: unknown;
-    language?: unknown;
-  };
-  const language =
-    typeof candidate.language === 'string'
-      ? candidate.language
-      : typeof candidate.lang === 'string'
-        ? candidate.lang
-        : null;
-  return language?.trim().toLocaleLowerCase() || null;
+  return post.language?.trim().toLocaleLowerCase() || null;
 }
 
 function normalizeSourcePost(
