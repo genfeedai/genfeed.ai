@@ -211,6 +211,11 @@ async function requestToken(
  * message, which can carry the request URL.
  */
 function getSystemErrorCode(error: unknown): string | undefined {
+  // AbortSignal.timeout rejects directly, without Undici's nested cause.
+  if (error instanceof DOMException && error.name === 'TimeoutError') {
+    return 'ETIMEDOUT';
+  }
+
   const cause =
     error instanceof Error && typeof error.cause === 'object'
       ? error.cause
