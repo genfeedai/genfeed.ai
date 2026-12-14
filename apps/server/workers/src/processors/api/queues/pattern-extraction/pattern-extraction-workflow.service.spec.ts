@@ -30,11 +30,15 @@ describe('PatternExtractionWorkflowService persist-candidate', () => {
   let persist: (
     request: SystemWorkflowActionRequest,
   ) => Promise<{ promotedPublic: boolean }>;
+  const warn = vi.fn();
+  const upsertPattern = vi.fn();
   let transaction: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     transaction = vi.fn();
+    warn.mockClear();
+    upsertPattern.mockReset();
     const handlers = new Map<string, unknown>();
     const workflowRunner = {
       registerAction: (id: string, handler: unknown) =>
@@ -43,10 +47,10 @@ describe('PatternExtractionWorkflowService persist-candidate', () => {
     };
     const service = new PatternExtractionWorkflowService(
       { $transaction: transaction } as never,
-      { upsertPattern: vi.fn() } as never,
+      { upsertPattern } as never,
       workflowRunner as never,
       {} as never,
-      { warn: vi.fn() } as never,
+      { warn } as never,
     );
     service.onModuleInit();
     persist = handlers.get(
@@ -82,6 +86,86 @@ describe('PatternExtractionWorkflowService persist-candidate', () => {
 
     await assertion;
     expect(transaction).toHaveBeenCalledTimes(5);
+  });
+
+  it.each([
+    [writeConflict(), 'serialization', 5],
+    [
+      Object.assign(new Error('private data'), { code: 'P2034' }),
+      'serialization',
+      5,
+    ],
+    [Object.assign(new Error('unique'), { code: 'P2002' }), 'unique', 5],
+    [
+      Object.assign(
+        new Error('Unable to start a transaction in the given time.'),
+        { code: 'P2028' },
+      ),
+      'start_timeout',
+      5,
+    ],
+    [new Error('private data'), 'other', 1],
+  ] as const)(
+    'reports a sanitized terminal outcome for %s',
+    async (error, category, attempts) => {
+      transaction.mockRejectedValue(error);
+      const assertion = expect(persist(buildRequest())).rejects.toBe(error);
+      await vi.runAllTimersAsync();
+      await assertion;
+      expect(warn.mock.calls.at(-1)).toEqual([
+        'PatternExtractionWorkflowService candidate persistence failed',
+        { attempts, category, outcome: 'failed' },
+      ]);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('private data');
+    },
+  );
+
+  it('counts start waits separately from the conflict budget', async () => {
+    const conflict = writeConflict();
+    transaction
+      .mockRejectedValueOnce(
+        Object.assign(
+          new Error('Unable to start a transaction in the given time.'),
+          { code: 'P2028' },
+        ),
+      )
+      .mockRejectedValue(conflict);
+
+    const assertion = expect(persist(buildRequest())).rejects.toBe(conflict);
+    await vi.runAllTimersAsync();
+    await assertion;
+    expect(warn.mock.calls.at(-1)?.[1]).toEqual({
+      attempts: 6,
+      category: 'serialization',
+      outcome: 'failed',
+    });
+  });
+
+  it('commits only one candidate when a transaction aborts after the pattern write', async () => {
+    const committed: unknown[] = [];
+    let abort = true;
+    transaction.mockImplementation(async (run) => {
+      const pending: unknown[] = [];
+      const tx = {
+        patternExtractionCheckpoint: {
+          findUnique: async () => null,
+          upsert: async () => undefined,
+        },
+        pending,
+      };
+      const result = await run(tx);
+      if (abort) {
+        abort = false;
+        throw writeConflict();
+      }
+      committed.push(...pending);
+      return result;
+    });
+    upsertPattern.mockImplementation((pattern, tx) => tx.pending.push(pattern));
+    const result = persist(buildRequest());
+    await vi.runAllTimersAsync();
+    await expect(result).resolves.toEqual({ promotedPublic: false });
+    expect(committed).toEqual([{ key: 'value' }]);
   });
 
   it('does not retry an unrelated failure', async () => {
