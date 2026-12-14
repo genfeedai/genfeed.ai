@@ -16,12 +16,11 @@ const CREDENTIAL_QUERY_KEYS = new Set(['access_token', 'api_key', 'apikey']);
 export const URL_API_CREDENTIAL_REJECTION =
   'API credentials must be sent in the Authorization header';
 
-export const MCP_URL_API_KEY_JSONRPC = {
+const MCP_URL_API_KEY_JSONRPC = {
   error: {
     code: -32001,
     message: URL_API_CREDENTIAL_REJECTION,
   },
-  id: null,
   jsonrpc: '2.0',
 } as const;
 
@@ -52,13 +51,14 @@ export function rejectMcpRequestIfApiKeyInUrl(
   request: UrlCredentialRequest,
   response: McpUrlCredentialResponse,
   wwwAuthenticate: string,
+  id: string | number | null,
 ): boolean {
   if (!requestPresentsApiKeyInUrl(request)) {
     return false;
   }
 
   response.setHeader('WWW-Authenticate', wwwAuthenticate);
-  response.status(401).json(MCP_URL_API_KEY_JSONRPC);
+  response.status(401).json({ ...MCP_URL_API_KEY_JSONRPC, id });
   return true;
 }
 

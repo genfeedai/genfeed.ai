@@ -284,6 +284,8 @@ describe('operator model pricing projection', () => {
       expect(row.pendingRateChanges).toMatchObject([
         { newPriceUsd: 0.21, oldPriceUsd: 0.19 },
       ]);
+      expect(row.reviewed?.rates).toEqual(rates);
+      expect(row.pending?.rates).toEqual(changed);
       expect(row.isRateApprovalAvailable).toBe(true);
       expect(row.effectiveSampleCredits).toBe(64);
     });
@@ -1010,6 +1012,39 @@ describe('derived reviewed variant report samples', () => {
   });
 });
 
+describe('token-priced text models in the pricing report', () => {
+  const textModel = {
+    ...model,
+    category: 'text',
+    inputCostPerMillionTokens: 3,
+    outputCostPerMillionTokens: 15,
+    pricingType: 'per-token',
+  } as unknown as Model;
+
+  it('verifies an active text row with positive token rates', () => {
+    const row = projectAdminModelPricing(textModel, [], 3.33, retrievedAt);
+
+    expect(row.status).toBe('verified');
+    expect(row.reasons).toEqual([]);
+    expect(row.attentionLevel).toBeNull();
+  });
+
+  it.each([
+    ['no input rate', { inputCostPerMillionTokens: null }],
+    ['a zero output rate', { outputCostPerMillionTokens: 0 }],
+    ['a switched-off row', { isActive: false }],
+  ])('leaves a text row with %s unresolved', (_label, overrides) => {
+    const row = projectAdminModelPricing(
+      { ...textModel, ...overrides } as Model,
+      [],
+      3.33,
+      retrievedAt,
+    );
+
+    expect(row.status).toBe('unresolved');
+  });
+});
+
 describe('inactive models in the pricing report', () => {
   const sheetContract = {
     ...contract,
@@ -1055,6 +1090,46 @@ describe('inactive models in the pricing report', () => {
 
   it('flags a switched-off row with no price, so the alert and Fix all cover it', () => {
     const row = projectAdminModelPricing(inactive, [], 3.33, retrievedAt);
+
+    expect(row.attentionLevel).toBe('red');
+  });
+
+  it('does not flag a switched-off draft awaiting its first review, such as one from a provider with no price API', () => {
+    const row = projectAdminModelPricing(
+      { ...inactive, reviewStatus: 'pending' } as Model,
+      [],
+      3.33,
+      retrievedAt,
+    );
+
+    expect(row.attentionLevel).toBeNull();
+    expect(row.status).toBe('unresolved');
+  });
+
+  it('keeps a draft approvable without alerting while its rates wait for review', () => {
+    const row = projectAdminModelPricing(
+      {
+        ...inactive,
+        pendingProviderContractVersion: 'sheet-v1',
+        reviewStatus: 'pending',
+      } as Model,
+      [{ ...sheetContract, reviewStatus: 'pending' }],
+      3.33,
+      retrievedAt,
+    );
+
+    expect(row.attentionLevel).toBeNull();
+    expect(row.isRateApprovalAvailable).toBe(true);
+    expect(row.pending?.rates).toHaveLength(1);
+  });
+
+  it('still flags a switched-on row awaiting review that cannot quote', () => {
+    const row = projectAdminModelPricing(
+      { ...inactive, isActive: true, reviewStatus: 'pending' } as Model,
+      [],
+      3.33,
+      retrievedAt,
+    );
 
     expect(row.attentionLevel).toBe('red');
   });

@@ -25,10 +25,13 @@ import {
   CREDENTIAL_PLATFORM,
   type InstagramPostMetrics,
   type LinkedInPostMetrics,
+  type MastodonPostMetrics,
   mapBreakoutExposureMetrics,
   mapDailyPostMetrics,
   mapInstagramPostMetrics,
   mapLinkedInPostMetrics,
+  mapMastodonPostMetrics,
+  mapRedditPostMetrics,
   mapTikTokPostMetrics,
   mapTwitterPostMetrics,
   mapYouTubePostMetrics,
@@ -839,21 +842,29 @@ export class PostAnalyticsService extends BaseService<
     }
   }
 
+  async processRedditAnalytics(
+    postId: string,
+    analytics: { score: number; comments: number },
+    context: AnalyticsPersistenceContext,
+    authorization?: AnalyticsCollectionAuthorization,
+  ): Promise<void> {
+    await admitAnalyticsCollection(authorization);
+    await this.updateTodayAnalytics(
+      postId,
+      CREDENTIAL_PLATFORM.REDDIT,
+      mapRedditPostMetrics(analytics),
+      context,
+      authorization,
+    );
+  }
+
   /**
    * Process Mastodon analytics and update post analytics
    * Note: Mastodon API does not expose view counts — views default to 0
    */
   async processMastodonAnalytics(
     postId: string,
-    analytics: {
-      learningMetrics?: LearningMetrics;
-      isPinned?: boolean | null;
-      isPromoted?: boolean | null;
-      views: number;
-      likes: number;
-      comments: number;
-      boosts: number;
-    },
+    analytics: MastodonPostMetrics,
     context: AnalyticsPersistenceContext,
     authorization?: AnalyticsCollectionAuthorization,
   ): Promise<void> {
@@ -862,14 +873,7 @@ export class PostAnalyticsService extends BaseService<
       await this.updateTodayAnalytics(
         postId,
         CREDENTIAL_PLATFORM.MASTODON,
-        {
-          learningMetrics: analytics.learningMetrics,
-          totalComments: analytics.comments,
-          totalLikes: analytics.likes,
-          totalShares: analytics.boosts,
-          metricAvailability: { views: 'unavailable' },
-          totalViews: 0, // Mastodon does not expose view counts
-        },
+        mapMastodonPostMetrics(analytics),
         context,
         authorization,
       );

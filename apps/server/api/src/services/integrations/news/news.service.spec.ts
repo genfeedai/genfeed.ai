@@ -1,71 +1,101 @@
 import { NewsService } from '@api/services/integrations/news/news.service';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
-import { Test, TestingModule } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { of, throwError } from 'rxjs';
 
+const API_URL = 'https://news.test/everything';
+
+async function createService(apiKey: string | undefined) {
+  const httpService = {
+    get: vi.fn().mockReturnValue(of({ data: { articles: [] } })),
+  };
+  const module: TestingModule = await Test.createTestingModule({
+    providers: [
+      NewsService,
+      {
+        provide: ConfigService,
+        useValue: {
+          get: vi.fn((key: string) =>
+            key === 'NEWS_API_KEY' ? apiKey : API_URL,
+          ),
+        },
+      },
+      { provide: HttpService, useValue: httpService },
+    ],
+  }).compile();
+  return { httpService, service: module.get(NewsService) };
+}
+
 describe('NewsService', () => {
-  let service: NewsService;
-  let mockHttpService: { get: ReturnType<typeof vi.fn> };
-
-  const configMock = {
-    get: vi.fn(() => 'test'),
-  } as unknown as ConfigService;
-
-  const loggerMock = {
-    error: vi.fn(),
-    log: vi.fn(),
-  } as unknown as LoggerService;
-
-  beforeEach(async () => {
-    mockHttpService = {
-      get: vi.fn().mockReturnValue(of({ data: { articles: [] } })),
-    };
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        NewsService,
-        { provide: ConfigService, useValue: configMock },
-        { provide: LoggerService, useValue: loggerMock },
-        { provide: HttpService, useValue: mockHttpService },
-      ],
-    }).compile();
-
-    service = module.get<NewsService>(NewsService);
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
-  it('gets latest news', async () => {
-    mockHttpService.get.mockReturnValueOnce(
-      of({ data: { articles: [{ title: 'a' }] } }),
+  it('returns structured stories and skips the ones it cannot link', async () => {
+    const { httpService, service } = await createService('key-1');
+    httpService.get.mockReturnValueOnce(
+      of({
+        data: {
+          articles: [
+            {
+              description: ' What changed ',
+              publishedAt: '2026-12-01T10:00:00Z',
+              source: { name: 'The Wire' },
+              title: 'AI agents ship',
+              url: 'https://wire.test/a',
+              urlToImage: 'https://wire.test/a.png',
+            },
+            { title: 'No link' },
+            { title: '[Removed]', url: 'https://removed.test' },
+            null,
+          ],
+        },
+      }),
     );
-    const res = await service.findLatestNews('test');
 
-    expect(res).toEqual(['a']);
-    expect(mockHttpService.get).toHaveBeenCalled();
+    await expect(service.searchNews('ai agents')).resolves.toEqual([
+      {
+        imageUrl: 'https://wire.test/a.png',
+        publishedAt: '2026-12-01T10:00:00Z',
+        sourceName: 'The Wire',
+        summary: 'What changed',
+        title: 'AI agents ship',
+        url: 'https://wire.test/a',
+      },
+    ]);
   });
 
-  it('returns empty array when request fails', async () => {
-    mockHttpService.get.mockReturnValueOnce(
-      throwError(() => new Error('fail')),
+  it('sends the key as a header, never in the URL', async () => {
+    const { httpService, service } = await createService('key-1');
+    const from = new Date('2026-12-01T00:00:00Z');
+
+    await service.searchNews('ai agents', { from, pageSize: 5 });
+
+    expect(httpService.get).toHaveBeenCalledWith(API_URL, {
+      headers: { 'X-Api-Key': 'key-1' },
+      params: {
+        from: '2026-12-01T00:00:00.000Z',
+        pageSize: 5,
+        q: 'ai agents',
+        searchIn: 'title,description',
+        sortBy: 'publishedAt',
+      },
+    });
+  });
+
+  it('asks the provider nothing without a key', async () => {
+    const { httpService, service } = await createService(undefined);
+
+    await expect(service.searchNews('ai agents')).resolves.toEqual([]);
+    expect(service.isConfigured).toBe(false);
+    expect(httpService.get).not.toHaveBeenCalled();
+  });
+
+  it('throws on a provider failure instead of reporting no news', async () => {
+    const { httpService, service } = await createService('key-1');
+    httpService.get.mockReturnValueOnce(
+      throwError(() => new Error('rate limited')),
     );
-    const res = await service.findLatestNews('topic');
 
-    expect(res).toEqual([]);
-    expect(loggerMock.error).toHaveBeenCalled();
-  });
-
-  it('uses config values for api url', () => {
-    // apiUrl and apiKey are private, accessed via type assertion
-    expect((service as unknown as Record<string, string>).apiUrl).toBe('test');
-    expect((service as unknown as Record<string, string>).apiKey).toBe('test');
+    await expect(service.searchNews('ai agents')).rejects.toThrow(
+      'rate limited',
+    );
   });
 });

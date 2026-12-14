@@ -99,7 +99,28 @@
     "forBrand": "For this brand",
     "marketView": "Market",
     "popularNow": "Popular now · {window}. Source coverage varies; growth requires measured history.",
-    "coverage": "{fresh} of {total} source segments fresh."
+    "coverage": "{fresh} of {total} source segments fresh.",
+    "news": {
+      "title": "News",
+      "description": "Stories from your RSS feeds and a news search, ranked on this brand's niche. A draft waits in Approvals; nothing is published from here.",
+      "ranked": "{shown} of {total} stories, ranked on {terms}",
+      "unranked": "{shown} of {total} stories, newest first",
+      "noNiche": "This brand has no niche set, so stories are listed by date. Add a niche in the brand settings to rank them.",
+      "loadError": "The news could not be loaded. Reload to retry.",
+      "emptyTitle": "No stories in this window",
+      "emptyDescription": "Try 7 days, or add an RSS feed that covers this brand's niche.",
+      "manageFeeds": "Manage RSS feeds",
+      "draftFor": "Draft for",
+      "timeframe": "Published within",
+      "draftPost": "Draft post",
+      "draftArticle": "Draft article",
+      "generateImage": "Generate image",
+      "openPost": "Review post",
+      "openArticle": "Review article",
+      "openImage": "Review image",
+      "queued": "Draft added to Approvals.",
+      "draftError": "The draft could not be created. Click again to retry."
+    }
   },
   "platformStatus": {
     "available": "Available",

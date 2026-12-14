@@ -11,6 +11,8 @@ import type {
   ISignupAttribution,
   IUser,
   IUserSignupNetwork,
+  NotificationChannel,
+  NotificationTopic,
   ProductEmailTopic,
 } from '@genfeedai/contracts/interfaces';
 import type { IHttpRequestOptions } from '@genfeedai/contracts/interfaces/utils/http-request-options.interface';
@@ -275,6 +277,28 @@ export class UsersService extends BaseService<User> {
   ): Promise<INotificationPreference> {
     const response = await this.instance.patch<JsonApiResponseDocument>(
       `me/notification-preferences/product/${topic}/email`,
+      await serializeRequest('NotificationPreferenceSerializer', { isEnabled }),
+    );
+    return this.extractResource<INotificationPreference>(response.data);
+  }
+
+  public async findTopicChannelNotificationPreferences(
+    signal?: AbortSignal,
+  ): Promise<INotificationPreference[]> {
+    const response = await this.instance.get<JsonApiResponseDocument>(
+      'me/notification-preferences/topics',
+      { signal },
+    );
+    return this.extractCollection<INotificationPreference>(response.data);
+  }
+
+  public async patchTopicChannelNotificationPreference(
+    topic: NotificationTopic,
+    channel: NotificationChannel,
+    isEnabled: boolean,
+  ): Promise<INotificationPreference> {
+    const response = await this.instance.patch<JsonApiResponseDocument>(
+      `me/notification-preferences/topics/${topic}/${channel}`,
       await serializeRequest('NotificationPreferenceSerializer', { isEnabled }),
     );
     return this.extractResource<INotificationPreference>(response.data);

@@ -21,26 +21,27 @@ const DAY_MS = 86_400_000;
 /** A refresh that reached the model but could not read its provider rates. */
 const RATES_UNAVAILABLE_PREFIX = 'rates_unavailable:';
 
-export interface UnreadableRateDraftInput {
+export interface UnapprovedDraftInput {
   isActive: boolean;
   providerSyncFailureCode?: string | null;
   providerSyncStatus?: string | null;
+  reviewStatus?: string | null;
   reviewedProviderContractVersion?: string | null;
 }
 
 /**
- * An inactive model with no approved rate whose provider publishes nothing the
- * refresh can read (a quarantined contract, or `rates_unavailable:*`). There is
- * no rate for an operator to approve and customers are never offered it, so it
- * is not an alert: it stays in the models list until someone prices or removes it.
+ * An inactive model that never had an approved rate and is either still waiting
+ * for its first review (every scanner draft starts there) or has a provider
+ * that publishes nothing the refresh can read (a quarantined contract, or
+ * `rates_unavailable:*`). Customers are never offered it, so it is not an
+ * alert: it stays in the models list until someone prices or removes it.
  */
-export function isUnreadableRateDraft(
-  input: UnreadableRateDraftInput,
-): boolean {
+export function isUnapprovedDraft(input: UnapprovedDraftInput): boolean {
   return (
     !input.isActive &&
     !input.reviewedProviderContractVersion &&
-    (input.providerSyncStatus === 'quarantined' ||
+    (input.reviewStatus === 'pending' ||
+      input.providerSyncStatus === 'quarantined' ||
       Boolean(
         input.providerSyncFailureCode?.startsWith(RATES_UNAVAILABLE_PREFIX),
       ))

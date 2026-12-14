@@ -275,9 +275,19 @@ describe('StreamableHttpService', () => {
       mockHandleRequest.mockRejectedValueOnce(new Error('boom'));
       const res = makeRes();
 
-      await service.handlePost(makeReq({ headers: {} }), res);
+      await service.handlePost(
+        makeReq({
+          body: { jsonrpc: '2.0', id: 'call-7', method: 'tools/call' },
+        }),
+        res,
+      );
 
       expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.json).toHaveBeenCalledWith({
+        jsonrpc: '2.0',
+        id: 'call-7',
+        error: { code: -32603, message: 'Internal server error' },
+      });
       expect(handlerInstances[0].close).toHaveBeenCalledOnce();
     });
   });

@@ -30,6 +30,7 @@ function createHarness(analytics = new Map<string, unknown>()) {
     processInstagramAnalytics: vi.fn().mockResolvedValue(undefined),
     processLinkedInAnalytics: vi.fn().mockResolvedValue(undefined),
     processMastodonAnalytics: vi.fn().mockResolvedValue(undefined),
+    processRedditAnalytics: vi.fn().mockResolvedValue(undefined),
     processPinterestAnalytics: vi.fn().mockResolvedValue(undefined),
     processTikTokAnalytics: vi.fn().mockResolvedValue(undefined),
     processYouTubeAnalytics: vi.fn().mockResolvedValue(undefined),

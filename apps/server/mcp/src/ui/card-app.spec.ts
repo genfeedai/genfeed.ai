@@ -1188,6 +1188,35 @@ describe('calendar slots', () => {
   });
 });
 
+it('lets a draft without a channel browse every slide in publishing order', () => {
+  const media = Array.from({ length: 12 }, (_, order) => ({
+    assetId: `slide-${order}`,
+    kind: 'image',
+    order,
+    url: `https://cdn.genfeed.ai/slide-${order}.png`,
+  }));
+  result('get_posts', { post: { id: 'draft', status: 'draft', media } });
+
+  const track = document.querySelector<HTMLElement>(
+    '[data-testid="preview-carousel-track"]',
+  );
+  assert.isNotNull(track);
+  expect(
+    Array.from(track.querySelectorAll('img'), (image) => image.src),
+  ).toEqual(media.map((item) => item.url));
+  const buttons = document.querySelectorAll<HTMLButtonElement>(
+    '[data-testid="preview-carousel-thumbnails"] button',
+  );
+  expect(buttons).toHaveLength(media.length);
+  Object.defineProperty(track, 'clientWidth', { value: 320 });
+  track.scrollTo = (options?: ScrollToOptions | number) => {
+    track.scrollLeft =
+      typeof options === 'number' ? options : (options?.left ?? 0);
+  };
+  buttons[11].click();
+  expect(track.scrollLeft).toBe(11 * 320);
+});
+
 it('lays out every post attachment and plays media that carries a URL', () => {
   result('get_posts', {
     posts: [

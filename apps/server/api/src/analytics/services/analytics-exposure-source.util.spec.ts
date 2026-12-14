@@ -79,6 +79,7 @@ function harness(
     processPinterestAnalytics: persist,
     processLinkedInAnalytics: persist,
     processMastodonAnalytics: persist,
+    processRedditAnalytics: persist,
   } satisfies ServerPostAnalytics;
   const analytics = {
     ...serverAnalytics,
@@ -215,6 +216,7 @@ function harness(
       credentials,
       logger,
       snapshots,
+      { getPostAnalytics: async () => ({ score: 7, comments: 2 }) },
     );
     return service.collect({ posts: [post] }, authorization);
   }

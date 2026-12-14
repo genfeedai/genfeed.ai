@@ -188,6 +188,7 @@ describe('system workflow registration composition', () => {
           CredentialPlatform.LINKEDIN,
           CredentialPlatform.MASTODON,
           CredentialPlatform.PINTEREST,
+          CredentialPlatform.REDDIT,
           CredentialPlatform.THREADS,
           CredentialPlatform.TIKTOK,
           CredentialPlatform.TWITTER,

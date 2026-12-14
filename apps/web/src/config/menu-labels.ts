@@ -43,6 +43,7 @@ const MENU_LABEL_KEYS: Readonly<Record<string, string>> = {
   Ads: 'ads',
   Feed: 'feed',
   'For you': 'forYou',
+  News: 'news',
   Trends: 'trends',
   Assets: 'assets',
   Imported: 'imported',

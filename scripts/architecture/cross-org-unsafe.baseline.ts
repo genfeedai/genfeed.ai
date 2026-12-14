@@ -221,7 +221,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // OpenRouter token-rate comparison above it moves the hatch.
     {
       file: 'apps/server/api/src/endpoints/admin/model-pricing/model-pricing.service.ts',
-      line: 531,
+      line: 542,
     },
     // #6120: platform (organization-less) outbox and activity events.
     {

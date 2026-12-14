@@ -7,6 +7,7 @@ import {
   type NewsletterPlanKey,
 } from '@genfeedai/contracts/constants';
 import type { INewsletterUsage } from '@genfeedai/contracts/interfaces';
+import type { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 
@@ -79,17 +80,25 @@ export class NewsletterUsageService {
    * checks it again when a send starts, so subscribers added after
    * scheduling cannot push a send past the cap.
    */
-  async remainingEmails(organizationId: string): Promise<number | null> {
+  async remainingEmails(
+    organizationId: string,
+    reservation?: { tx: Prisma.TransactionClient; sendId: string },
+  ): Promise<number | null> {
     const plan = await this.resolvePlan(organizationId);
     if (plan === 'unlimited') return null;
-    const [sent, queued] = await Promise.all([
-      this.countEmailsThisMonth(organizationId),
-      this.countQueuedEmails(organizationId),
-    ]);
-    return Math.max(
-      0,
-      NEWSLETTER_PLAN_LIMITS[plan].emailsPerMonth - sent - queued,
-    );
+    // One snapshot so a concurrent pending -> sent transition can't disappear between counts.
+    const used = await (
+      reservation?.tx ?? this.prisma
+    ).newsletterSendRecipient.count({
+      where: scopedWhere(organizationId, {
+        OR: [
+          { status: 'pending' },
+          { status: 'sent', sentAt: { gte: this.monthStart() } },
+        ],
+        ...(reservation ? { sendId: { not: reservation.sendId } } : {}),
+      }),
+    });
+    return Math.max(0, NEWSLETTER_PLAN_LIMITS[plan].emailsPerMonth - used);
   }
 
   /** Refuse a send that would exceed this month's email cap before it starts. */
@@ -123,21 +132,15 @@ export class NewsletterUsageService {
     });
   }
 
-  /** Recipients of sends already under way that have not been emailed yet. */
-  private countQueuedEmails(organizationId: string): Promise<number> {
-    return this.prisma.newsletterSendRecipient.count({
-      where: scopedWhere(organizationId, { status: 'pending' }),
-    });
+  private monthStart(): Date {
+    const now = new Date();
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   }
 
   private countEmailsThisMonth(organizationId: string): Promise<number> {
-    const now = new Date();
-    const monthStart = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
-    );
     return this.prisma.newsletterSendRecipient.count({
       where: scopedWhere(organizationId, {
-        sentAt: { gte: monthStart },
+        sentAt: { gte: this.monthStart() },
         status: 'sent',
       }),
     });

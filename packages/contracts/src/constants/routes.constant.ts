@@ -162,6 +162,8 @@ export const APP_ROUTES = {
      * permanently redirects here so Feed is a complete path.
      */
     FEED: '/discovery/feed',
+    /** News ranked on the brand's niche, each story one click from a draft. */
+    NEWS: '/discovery/news',
     ROOT: '/discovery',
     /** Market trends: topics, viral videos, hashtags, sounds, source health. */
     TRENDS: '/discovery/trends',
