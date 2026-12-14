@@ -1994,6 +1994,40 @@ describe('approval card', () => {
       expect(document.body.textContent).toContain('still waiting in Genfeed');
     });
 
+    it('shows the answer, not live buttons, after the widget reloads when the host persists state', async () => {
+      let widgetState: unknown = { unrelated: 'keep' };
+      vi.stubGlobal('openai', {
+        get widgetState() {
+          return widgetState;
+        },
+        setWidgetState(value: unknown) {
+          widgetState = value;
+        },
+      });
+      showApprovable();
+      buttonNamed('Approve')?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      reply(toolCall()?.id, {
+        content: [{ text: 'Scheduled.', type: 'text' }],
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      message('ui/resource-teardown', {});
+      const script = cardResource().text.match(
+        /<script>([\s\S]*?)<\/script>/,
+      )?.[1];
+      if (!script) throw new Error('Missing widget script');
+      new Function(script)();
+      showApprovable();
+
+      expect(document.body.textContent).toContain('Approved');
+      expect(buttonNamed('Approve')).toBeUndefined();
+      expect(widgetState).toMatchObject({
+        genfeedResolvedApprovals: { 'apr-1': 'approve' },
+        unrelated: 'keep',
+      });
+    });
+
     it('waits past ten seconds while the host holds the call on its own confirm', async () => {
       showApprovable();
       buttonNamed('Approve')?.click();
