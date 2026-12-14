@@ -12,8 +12,15 @@ const account = {
   accessToken: 'token',
   connectedAt: new Date('2026-01-01'),
 };
-function fixture(aiFails = false) {
+function fixture(aiFails = false, historyDays = 0) {
   const stored = new Map<string, Record<string, unknown>>();
+  for (let offset = 0; offset < historyDays; offset++) {
+    const day = new Date(Date.UTC(2025, 0, 1 + offset))
+      .toISOString()
+      .slice(0, 10);
+    for (const generativeAi of [false, true])
+      stored.set(JSON.stringify([day, generativeAi]), { day, generativeAi });
+  }
   const cache = new Map<string, unknown>();
   const service = new OrganicSearchService(
     {
@@ -84,13 +91,32 @@ function fixture(aiFails = false) {
             stored.set(key, row);
           }
         },
-        findMany: async ({ where }: { where: Record<string, unknown> }) => {
+        findMany: async ({
+          where,
+          take,
+          cursor,
+          skip = 0,
+        }: {
+          where: Record<string, unknown>;
+          take: number;
+          cursor?: Record<string, { day: string; generativeAi: boolean }>;
+          skip?: number;
+        }) => {
           expect(where).toEqual({
             ...scope,
             siteUrl,
             credentialId: account.id,
           });
-          return [...stored.values()];
+          const anchor = cursor && Object.values(cursor)[0];
+          const rows = [...stored.values()];
+          const start = anchor
+            ? rows.findIndex(
+                (row) =>
+                  row.day === anchor.day &&
+                  row.generativeAi === anchor.generativeAi,
+              ) + skip
+            : 0;
+          return rows.slice(start, start + take);
         },
       },
     } as never,
@@ -98,6 +124,18 @@ function fixture(aiFails = false) {
   return service;
 }
 describe('Organic search reports', () => {
+  it('exports both daily scopes across batch boundaries without gaps or duplicates', async () => {
+    const { archive } = await fixture(false, 505).read({
+      ...scope,
+      archive: true,
+    });
+    expect(archive).toHaveLength(1010);
+    expect(
+      new Set(
+        archive?.map((row) => JSON.stringify([row.day, row.generativeAi])),
+      ).size,
+    ).toBe(1010);
+  });
   it('keeps cached search results behind the live brand and owner binding', async () => {
     const service = fixture();
     expect(

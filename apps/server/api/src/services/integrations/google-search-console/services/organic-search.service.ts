@@ -98,17 +98,38 @@ export class OrganicSearchService {
       siteUrl: selected,
     };
     if (scope.archive) {
-      const archive = await this.prisma.searchDailyMetric.findMany({
-        where: binding,
-        select: {
-          day: true,
-          generativeAi: true,
-          clicks: true,
-          impressions: true,
-          position: true,
-        },
-        orderBy: [{ day: 'asc' }, { generativeAi: 'asc' }],
-      });
+      const archive: NonNullable<OrganicSearchResult['archive']> = [];
+      const batchSize = 1000;
+      for (;;) {
+        const last = archive.at(-1);
+        const batch = await this.prisma.searchDailyMetric.findMany({
+          where: binding,
+          take: batchSize,
+          ...(last
+            ? {
+                cursor: {
+                  credentialId_organizationId_brandId_userId_siteUrl_day_generativeAi:
+                    {
+                      ...binding,
+                      day: last.day,
+                      generativeAi: last.generativeAi,
+                    },
+                },
+                skip: 1,
+              }
+            : {}),
+          select: {
+            day: true,
+            generativeAi: true,
+            clicks: true,
+            impressions: true,
+            position: true,
+          },
+          orderBy: [{ day: 'asc' }, { generativeAi: 'asc' }],
+        });
+        archive.push(...batch);
+        if (batch.length < batchSize) break;
+      }
       return { properties, archive };
     }
     const window = searchWindows(days, now);

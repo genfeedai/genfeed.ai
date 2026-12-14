@@ -10,6 +10,10 @@ CREATE TABLE "search_daily_metrics" (
   "impressions" DOUBLE PRECISION NOT NULL,
   "position" DOUBLE PRECISION,
   PRIMARY KEY ("credentialId", "organizationId", "brandId", "userId", "siteUrl", "day", "generativeAi"),
+  CONSTRAINT "search_daily_metrics_credential_org_fkey"
+    FOREIGN KEY ("credentialId", "organizationId")
+    REFERENCES "credentials"("id", "organizationId")
+    ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY IMMEDIATE,
   CONSTRAINT "search_daily_metrics_scope_fkey"
     FOREIGN KEY ("credentialId", "organizationId", "brandId")
     REFERENCES "credentials"("id", "organizationId", "brandId")

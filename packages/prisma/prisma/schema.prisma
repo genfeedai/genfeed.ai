@@ -2217,7 +2217,8 @@ model PlatformSetting {
 // ═══════════════════════════════════════════════════════════════
 
 model Credential {
-  searchDailyMetrics SearchDailyMetric[]
+  searchDailyMetrics SearchDailyMetric[] @relation("SearchMetricScope")
+  searchOrganizationMetrics SearchDailyMetric[] @relation("SearchMetricOrganization")
   postFollowUps PostFollowUp[]
   postExposureObservations PostExposureObservation[]
   savedAds SavedAd[]
@@ -11408,7 +11409,8 @@ model SearchDailyMetric {
   clicks Float
   impressions Float
   position Float?
-  credential Credential @relation(fields: [credentialId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Cascade, onUpdate: Cascade, map: "search_daily_metrics_scope_fkey")
+  organizationCredential Credential @relation("SearchMetricOrganization", fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: Cascade, map: "search_daily_metrics_credential_org_fkey")
+  credential Credential @relation("SearchMetricScope", fields: [credentialId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Cascade, onUpdate: Cascade, map: "search_daily_metrics_scope_fkey")
 
   @@id([credentialId, organizationId, brandId, userId, siteUrl, day, generativeAi], map: "search_daily_metrics_pkey")
   @@map("search_daily_metrics")

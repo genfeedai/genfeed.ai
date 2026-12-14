@@ -2,12 +2,14 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { ServicesService } from '@services/external/services.service';
+import AppTable from '@ui/display/table/Table';
 import { Button } from '@ui/primitives/button';
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -56,7 +58,11 @@ export function SearchArchive({
         isDisabled={status === 'loading'}
         onClick={() => void download()}
       />
-      {status ? <p role="status">{t(status)}</p> : null}
+      {status ? (
+        <InlineMessage tone={status === 'failed' ? 'error' : 'muted'}>
+          {t(status)}
+        </InlineMessage>
+      ) : null}
     </div>
   );
 }
@@ -97,38 +103,40 @@ export function CitationReport() {
               if (file) void load(file);
             }}
           />
-          {failed ? <p role="alert">{t('invalidCsv')}</p> : null}
+          {failed ? (
+            <InlineMessage tone="error">{t('invalidCsv')}</InlineMessage>
+          ) : null}
           {report ? (
             <div className="overflow-x-auto">
-              <table className="w-full text-left tabular-nums">
-                <caption>
-                  {t('topRows', {
-                    count: Math.min(report.rows.length, 30),
-                    total: report.rows.length,
-                  })}
-                </caption>
-                <thead>
-                  <tr>
-                    {[report.label, ...report.metrics].map((key) => (
-                      <th key={key} className="p-2 capitalize">
-                        {key}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.rows.slice(0, 30).map((row) => (
-                    <tr key={row.sourceRow} className="border-t border-border">
-                      <td className="break-all p-2">{row.label}</td>
-                      {report.metrics.map((name, j) => (
-                        <td key={name} className="p-2">
-                          {row.values[j]}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <InlineMessage tone="muted">
+                {t('topRows', {
+                  count: Math.min(report.rows.length, 30),
+                  total: report.rows.length,
+                })}
+              </InlineMessage>
+              <AppTable<(typeof report.rows)[number]>
+                ariaLabel={t('citations')}
+                density="compact"
+                getRowKey={(row) => String(row.sourceRow)}
+                items={report.rows.slice(0, 30)}
+                columns={[
+                  {
+                    key: 'label',
+                    header: report.label,
+                    className: 'break-all',
+                    render: (row) => row.label,
+                  },
+                  ...report.metrics.map((name, index) => ({
+                    key: name,
+                    header: name,
+                    className: 'text-right tabular-nums',
+                    render: (row: (typeof report.rows)[number]) =>
+                      row.values[index],
+                    sortValue: (row: (typeof report.rows)[number]) =>
+                      row.values[index],
+                  })),
+                ]}
+              />
             </div>
           ) : null}
         </div>
