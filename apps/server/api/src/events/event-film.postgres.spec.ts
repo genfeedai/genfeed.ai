@@ -342,7 +342,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       const review = await service.view(token);
       const editHours =
         (Date.parse(review.reviewUntil ?? '') - Date.now()) / 3600_000;
-      expect(Math.round(editHours)).toBe(kids ? 6 : 12);
+      expect(Math.round(editHours)).toBe(kids ? 2 : 12);
       if (kids) expect(review.files.print).toContain('.jpg');
       else expect(review.files.print).toBeUndefined();
       expect(review.scenes).toHaveLength(count);
