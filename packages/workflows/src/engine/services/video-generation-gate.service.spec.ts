@@ -18,6 +18,7 @@ import {
   isVideoGenerationNodeType,
   isVideoQaAcceptanceReport,
   parseVideoGenerationHaltError,
+  readVideoGenerationAttemptParameters,
   resolveRequestedDurationSeconds,
   resolveVideoGenerationAcceptance,
   scaleVideoGenerationCredits,
@@ -182,6 +183,27 @@ describe('createPilotExecutableNode', () => {
     });
     expect(pilot.id).toBe(node.id);
     expect(pilot.type).toBe('videoGen');
+  });
+});
+
+describe('readVideoGenerationAttemptParameters', () => {
+  it('records the provider aspect_ratio field over aspectRatio', () => {
+    const node = makeNode('videoGen', {
+      aspect_ratio: '9:16',
+      aspectRatio: '16:9',
+    });
+
+    expect(readVideoGenerationAttemptParameters(node, 8).aspectRatio).toBe(
+      '9:16',
+    );
+  });
+
+  it('falls back to aspectRatio', () => {
+    const node = makeNode('videoGen', { aspectRatio: '16:9' });
+
+    expect(readVideoGenerationAttemptParameters(node, 8).aspectRatio).toBe(
+      '16:9',
+    );
   });
 });
 
