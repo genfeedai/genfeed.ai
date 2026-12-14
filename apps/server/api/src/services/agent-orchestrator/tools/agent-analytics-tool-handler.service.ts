@@ -448,6 +448,52 @@ export class AgentAnalyticsToolHandler {
     };
   }
 
+  private async getPostSnapshot(
+    postId: string,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    const post = await this.postsService.findOneSelect(
+      { id: postId, organizationId: ctx.organizationId },
+      { brandId: true },
+    );
+
+    if (!post) {
+      return {
+        creditsUsed: 0,
+        error: `Post ${postId} not found`,
+        success: false,
+      };
+    }
+
+    this.assertResourceScope(
+      ctx,
+      readOptionalString(post.brandId),
+      'selected post',
+    );
+
+    const summary = await this.postAnalyticsService.getPostAnalyticsSummary(
+      postId,
+      ctx.organizationId,
+    );
+    const metrics = this.buildEngagementMetrics(summary);
+
+    return {
+      creditsUsed: 0,
+      data: {
+        postId,
+        summary,
+      },
+      nextActions: [
+        this.buildPostAnalyticsSnapshotAction({
+          metrics,
+          postId,
+          title: 'Post analytics snapshot',
+        }),
+      ],
+      success: true,
+    };
+  }
+
   async getAnalytics(
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
@@ -477,48 +523,7 @@ export class AgentAnalyticsToolHandler {
     const postId = readOptionalString(params.postId);
     const contentId = this.analyticsContentId(params);
 
-    if (postId) {
-      const post = await this.postsService.findOneSelect(
-        { id: postId, organizationId: ctx.organizationId },
-        { brandId: true },
-      );
-
-      if (!post) {
-        return {
-          creditsUsed: 0,
-          error: `Post ${postId} not found`,
-          success: false,
-        };
-      }
-
-      this.assertResourceScope(
-        ctx,
-        readOptionalString(post.brandId),
-        'selected post',
-      );
-
-      const summary = await this.postAnalyticsService.getPostAnalyticsSummary(
-        postId,
-        ctx.organizationId,
-      );
-      const metrics = this.buildEngagementMetrics(summary);
-
-      return {
-        creditsUsed: 0,
-        data: {
-          postId,
-          summary,
-        },
-        nextActions: [
-          this.buildPostAnalyticsSnapshotAction({
-            metrics,
-            postId,
-            title: 'Post analytics snapshot',
-          }),
-        ],
-        success: true,
-      };
-    }
+    if (postId) return this.getPostSnapshot(postId, ctx);
 
     if (contentId) {
       const ingredient = await this.resolveIngredientForContent(
