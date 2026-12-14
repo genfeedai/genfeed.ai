@@ -1,3 +1,4 @@
+import { RenderTaskProtectionService } from '@files/processors/render-task-protection.service';
 import { RemotionRenderJobService } from '@files/services/remotion/remotion-render-job.service';
 import type { VideoJobData } from '@files/shared/interfaces/job.interface';
 import {
@@ -17,6 +18,7 @@ import type { Job } from 'bullmq';
 export class EditorRenderProcessor extends WorkerHost {
   constructor(
     private readonly remotionRenderJobService: RemotionRenderJobService,
+    private readonly renderTaskProtection: RenderTaskProtectionService,
     private readonly logger: LoggerService,
   ) {
     super();
@@ -28,6 +30,8 @@ export class EditorRenderProcessor extends WorkerHost {
     if (job.name !== JOB_TYPES.RENDER_EDITOR_COMPOSITION) {
       throw new Error(`Unknown editor render job type: ${job.name}`);
     }
-    return await this.remotionRenderJobService.process(job);
+    return await this.renderTaskProtection.whileRendering(() =>
+      this.remotionRenderJobService.process(job),
+    );
   }
 }

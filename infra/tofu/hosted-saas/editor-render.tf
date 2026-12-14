@@ -2,7 +2,10 @@
 # workers publishes how many editor renders are queued or running, once a minute
 # (apps/server/workers/src/monitoring/editor-render-backlog.service.ts). One
 # render or more starts the task; ten idle minutes stop it. A running render
-# counts as backlog, so the service never stops under its own job.
+# counts as backlog, and the worker holds ECS task scale-in protection for the
+# whole render, so a stop decided on the last idle sample cannot land on a job
+# that started after it. Once the render ends, protection is released and the
+# idle task goes to zero.
 locals {
   editor_render_scaling = {
     start = { capacity = 1, comparison = "GreaterThanOrEqualToThreshold", periods = 1 }

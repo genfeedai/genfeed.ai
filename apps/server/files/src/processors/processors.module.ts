@@ -1,5 +1,6 @@
 import process from 'node:process';
 import { resolveProcessors } from '@files/processors/processor-role.util';
+import { RenderTaskProtectionService } from '@files/processors/render-task-protection.service';
 import { ServicesModule } from '@files/services/services.module';
 import { YoutubeModule } from '@files/services/youtube/youtube.module';
 import { FILE_QUEUE_NAMES as QUEUE_NAMES } from '@genfeedai/contracts/queue';
@@ -21,6 +22,6 @@ import { Module } from '@nestjs/common';
       { name: QUEUE_NAMES.YOUTUBE_PROCESSING },
     ),
   ],
-  providers: resolveProcessors(process.argv),
+  providers: [RenderTaskProtectionService, ...resolveProcessors(process.argv)],
 })
 export class ProcessorsModule {}

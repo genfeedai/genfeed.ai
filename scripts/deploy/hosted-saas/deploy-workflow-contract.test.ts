@@ -735,6 +735,21 @@ describe('hosted SaaS cost hygiene contract', () => {
     }
   });
 
+  test('lets the render worker protect its own task from scale-in', async () => {
+    const iam = await Bun.file('../../../infra/tofu/hosted-saas/iam.tf').text();
+    const worker = await Bun.file(
+      '../../../apps/server/files/src/processors/render-task-protection.service.ts',
+    ).text();
+
+    const taskPolicy = iam.slice(
+      iam.indexOf('data "aws_iam_policy_document" "task"'),
+    );
+    expect(taskPolicy).toMatch(
+      /actions\s*= \["ecs:GetTaskProtection", "ecs:UpdateTaskProtection"\]\s*resources\s*= \["arn:aws:ecs:[^"]*:task\/\$\{aws_ecs_cluster\.main\.name\}\/\*"\]/,
+    );
+    expect(worker).toContain('/task-protection/v1/state');
+  });
+
   test('passes the task memory to the container so a render can read its limit', async () => {
     const serviceModule = await Bun.file(
       '../../../infra/tofu/modules/service/main.tf',

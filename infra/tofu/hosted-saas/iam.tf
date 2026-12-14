@@ -89,6 +89,16 @@ data "aws_iam_policy_document" "task" {
       values   = ["Genfeed/Queues"]
     }
   }
+
+  # The editor render worker protects its own task while a render runs, so
+  # scaling the render service to zero cannot stop it mid-export
+  # (apps/server/files/src/processors/render-task-protection.service.ts).
+  statement {
+    sid       = "ProtectOwnTaskFromScaleIn"
+    effect    = "Allow"
+    actions   = ["ecs:GetTaskProtection", "ecs:UpdateTaskProtection"]
+    resources = ["arn:aws:ecs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:task/${aws_ecs_cluster.main.name}/*"]
+  }
 }
 
 resource "aws_iam_role_policy" "task" {
