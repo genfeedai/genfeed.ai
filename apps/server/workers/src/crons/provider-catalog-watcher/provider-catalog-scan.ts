@@ -41,7 +41,8 @@ export async function loadKnownProviderModels(
 export interface CatalogDraftOutcome {
   /** Entries the registry did not have and the run left for the next one. */
   deferred: number;
-  drafted: { category: string; modelKey: string }[];
+  /** providerUrl is the provider's own page for the draft, as the draft stores it. */
+  drafted: { category: string; modelKey: string; providerUrl: string }[];
   failed: string[];
 }
 
@@ -70,7 +71,11 @@ export async function draftNewCatalogEntries<
       const draft = await discovery.createDraftModel(input);
       if (!draft) continue;
       await afterDraft?.(entry, draft.id);
-      outcome.drafted.push({ category: input.category, modelKey: draft.key });
+      outcome.drafted.push({
+        category: input.category,
+        modelKey: draft.key,
+        providerUrl: input.providerUrl,
+      });
     } catch {
       outcome.failed.push(entry.endpoint);
     }

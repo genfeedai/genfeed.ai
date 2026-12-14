@@ -17,11 +17,23 @@ const pricingFixture = JSON.parse(
   readFileSync(join(fixtureDir, 'pricing.json'), 'utf8'),
 ) as { prices: Array<Record<string, unknown>> };
 
-function providerModel(endpoint = 'fal-ai/per-image'): IFalModel {
+/** The image fixture without its image_size input: no pricing selector. */
+const flatImageOpenapi = structuredClone(imageOpenapi);
+const flatInput = (
+  flatImageOpenapi.components as {
+    schemas: { ModernImageEditInput: { properties: Record<string, unknown> } };
+  }
+).schemas.ModernImageEditInput;
+delete flatInput.properties.image_size;
+
+function providerModel(
+  endpoint = 'fal-ai/per-image',
+  openapi: Record<string, unknown> = flatImageOpenapi,
+): IFalModel {
   return {
     endpoint_id: endpoint,
     metadata: { category: 'image-to-image', status: 'active' },
-    openapi: imageOpenapi,
+    openapi,
   };
 }
 
@@ -129,6 +141,52 @@ describe('FalModelContractSyncService', () => {
       where: { id: 'model-1' },
     });
     expect(model.update.mock.calls[0]?.[0].data).not.toHaveProperty('isActive');
+  });
+
+  it('holds a new endpoint whose one flat price leaves a pricing selector unpriced', async () => {
+    const { model, modelProviderContract, service } = harness();
+
+    const result = await service.synchronizeModel(
+      {
+        endpoint: 'fal-ai/per-image',
+        id: 'model-1',
+        isActive: false,
+        provider: ModelProvider.FAL,
+        reviewedProviderContractVersion: null,
+      },
+      // image_size makes resolution a pricing selector once approved.
+      providerModel('fal-ai/per-image', imageOpenapi),
+      price('fal-ai/per-image'),
+    );
+
+    expect(result).toMatchObject({ drifted: false, quarantined: true });
+    expect(modelProviderContract.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          mappingStatus: 'quarantined',
+          reviewStatus: 'quarantined',
+          unsupportedReason: 'flat_price_with_pricing_selectors',
+        }),
+      }),
+    );
+    expect(model.update.mock.calls[0]?.[0].data.providerSyncStatus).toBe(
+      'quarantined',
+    );
+  });
+
+  it('still offers a reviewed model its price change when the schema has a pricing selector', async () => {
+    const { service } = harness({
+      ...reviewedContract,
+      pricing: [{ ...reviewedContract.pricing[0], unitPrice: '0.02' }],
+    });
+
+    const result = await service.synchronizeModel(
+      reviewedModel,
+      providerModel('fal-ai/per-image', imageOpenapi),
+      price('fal-ai/per-image'),
+    );
+
+    expect(result).toMatchObject({ drifted: true, quarantined: false });
   });
 
   it('keeps the reviewed rate and reports old and new prices when the provider changes a price', async () => {

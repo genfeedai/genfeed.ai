@@ -10,6 +10,7 @@ import { normalizeFalPrice } from '@workers/crons/fal-model-watcher/fal-pricing'
 import type { IFalModel } from '@workers/interfaces/model-discovery.interface';
 import {
   type FalCandidateContract,
+  holdUnreviewedFlatPrice,
   prepareFalModelContract,
 } from '@workers/services/fal-model-contract.util';
 import { observeFalRateSheet } from '@workers/services/fal-rate-sheet-observation.util';
@@ -72,13 +73,16 @@ export class FalModelContractSyncService {
     rawPrices: Array<Record<string, unknown>>,
     now = new Date(),
   ): Promise<FalContractSyncResult> {
-    const candidate = prepareFalModelContract(providerModel, rawPrices);
     const prisma = this.modelsService.prisma;
     const modelKey = model.key ?? providerModel.endpoint_id;
     const reviewed = await loadReviewedRateContract(prisma, {
       ...model,
       provider: ModelProvider.FAL,
     });
+    const prepared = prepareFalModelContract(providerModel, rawPrices);
+    // Only a never-reviewed draft is held: a reviewed model's price changes
+    // still reach the operator as before.
+    const candidate = reviewed ? prepared : holdUnreviewedFlatPrice(prepared);
     const observed = parseContractReviewedPricing(
       {
         endpoint: model.endpoint,

@@ -1,8 +1,11 @@
+import { deriveRequiredSelectorKeys } from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import {
   classifyFalSchemaFamily,
   extractFalEndpointSchemas,
   type FalEndpointSchemas,
 } from '@api/services/integrations/fal/services/fal-contract';
+import { inlineOpenapiInputSchema } from '@api/services/integrations/provider-schema/openapi-property.util';
+import { providerModelCapabilities } from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
 import type { ModelProviderContractMappingStatus } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import {
@@ -111,5 +114,46 @@ export function prepareFalModelContract(
         : null,
     unsupportedReason,
     version: hashProviderContract(candidateWithoutVersion),
+  };
+}
+
+/**
+ * The pricing selectors (resolution, audio...) a request would have to price
+ * once this contract is approved, read from what approval stores on the model
+ * row: the inlined input schema and the capability flags it implies.
+ */
+export function falContractPricingSelectors(
+  candidate: Pick<FalCandidateContract, 'inputSchema' | 'openapi'>,
+): string[] {
+  const schema = inlineOpenapiInputSchema(
+    candidate.inputSchema,
+    candidate.openapi,
+  );
+  return deriveRequiredSelectorKeys(
+    isRecord(schema.properties) ? schema.properties : {},
+    providerModelCapabilities(schema, candidate.openapi),
+  );
+}
+
+/**
+ * Hold a never-reviewed draft whose one flat fal price leaves a pricing
+ * selector unpriced. Approved as it stands, the model would switch on with no
+ * request it could price, and fal's single price is often only the cheapest
+ * tier. It waits for a reviewed rate-sheet entry instead. Token pricing states
+ * its own dimensions and is left alone.
+ */
+export function holdUnreviewedFlatPrice(
+  candidate: FalCandidateContract,
+): FalCandidateContract {
+  if (
+    candidate.mappingStatus !== 'supported' ||
+    !Array.isArray(candidate.pricing) ||
+    falContractPricingSelectors(candidate).length === 0
+  )
+    return candidate;
+  return {
+    ...candidate,
+    mappingStatus: 'quarantined',
+    unsupportedReason: 'flat_price_with_pricing_selectors',
   };
 }
