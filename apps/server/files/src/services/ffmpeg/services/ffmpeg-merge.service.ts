@@ -3,7 +3,6 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { SecurityUtil } from '@files/helpers/utils/security/security.util';
 import { parseFrameRate } from '@files/services/ffmpeg/helpers/frame-rate.helper';
-import { canJoinByStreamCopy } from '@files/services/ffmpeg/helpers/stream-copy-join.helper';
 import { buildTransitionFilterGraph } from '@files/services/ffmpeg/helpers/transition-filter-graph.helper';
 import { FFmpegCoreService } from '@files/services/ffmpeg/services/ffmpeg-core.service';
 import {
@@ -15,6 +14,18 @@ import {
 import { VideoTransition } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Injectable } from '@nestjs/common';
+
+/** Width over height of one pixel; 1 when FFprobe reports none (`0:1`). */
+function parsePixelAspect(ratio: string | undefined): number {
+  const [width, height] = (ratio ?? '').split(':').map(Number);
+  return width > 0 && height > 0 ? width / height : 1;
+}
+
+/** Rounds down to an even size, which yuv420p encoders require. */
+function toEven(size: number): number {
+  const whole = Math.floor(size);
+  return whole - (whole % 2);
+}
 
 /**
  * Video merging and concatenation operations.
@@ -214,10 +225,11 @@ export class FFmpegMergeService {
   }
 
   /**
-   * `concat` refuses inputs of different sizes, and inputs of different frame
-   * rates leave it without an output rate: FFmpeg 6 then duplicates frames up
-   * to the timebase (1,000,000 fps) and practically never finishes. Mixed
-   * inputs are fitted to the first one's size and rate.
+   * `concat` refuses inputs of different sizes or pixel shapes, and inputs of
+   * different frame rates leave it without an output rate: FFmpeg 6 then
+   * duplicates frames up to the timebase (1,000,000 fps) and practically never
+   * finishes. Mixed inputs are fitted to the first one's displayed size and
+   * rate; each is turned into square pixels first, so none changes shape.
    */
   private matchConcatInputs(probes: (FFprobeData | undefined)[]): {
     filters: string[];
@@ -230,22 +242,29 @@ export class FFmpegMergeService {
       return {
         fps: parseFrameRate(video?.avg_frame_rate),
         height: video?.height,
+        sar: parsePixelAspect(video?.sample_aspect_ratio),
         width: video?.width,
       };
     });
     const [first] = formats;
     const isSizeMixed = formats.some(
-      ({ height, width }) => height !== first?.height || width !== first?.width,
+      ({ height, sar, width }) =>
+        height !== first?.height ||
+        width !== first?.width ||
+        sar !== first?.sar,
     );
     const isRateMixed = formats.some(({ fps }) => fps !== first?.fps);
     if (!first || (!isSizeMixed && !isRateMixed)) {
       return { filters: [], labels: probes.map((_, index) => `[${index}:v]`) };
     }
 
-    const steps = [`fps=${first.fps}`];
+    // Square pixels first (no change when `sar` is 1); scaling to fit leaves
+    // a rounding SAR such as 259:256, which `concat` refuses, so it is reset
+    // last.
+    const steps = [`fps=${first.fps}`, 'scale=trunc(iw*sar/2)*2:ih'];
     if (isSizeMixed && first.width && first.height) {
-      const width = first.width - (first.width % 2);
-      const height = first.height - (first.height % 2);
+      const width = toEven(first.width * first.sar);
+      const height = toEven(first.height);
       steps.push(
         `scale=${width}:${height}:force_original_aspect_ratio=decrease`,
         `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2`,
@@ -258,27 +277,6 @@ export class FFmpegMergeService {
       ),
       labels: probes.map((_, index) => `[v${index}]`),
     };
-  }
-
-  /**
-   * Join silent segments back to back. Segments encoded alike are stream-copied;
-   * any difference (source size, frame rate, colour) falls back to a re-encode.
-   */
-  async joinSegments(
-    segmentPaths: string[],
-    outputPath: string,
-    onProgress?: (progress: FFmpegProgress) => void,
-  ): Promise<void> {
-    const probes = await Promise.all(
-      segmentPaths.map((segmentPath) => this.core.probe(segmentPath)),
-    );
-    if (canJoinByStreamCopy(probes)) {
-      await this.joinByStreamCopy(segmentPaths, outputPath, [], onProgress);
-      return;
-    }
-    await this.concatenateVideos(segmentPaths, outputPath, {
-      includeAudio: false,
-    });
   }
 
   private async joinByStreamCopy(

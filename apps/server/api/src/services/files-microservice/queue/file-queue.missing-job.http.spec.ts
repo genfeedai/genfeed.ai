@@ -3,6 +3,7 @@ import type { CredentialsService } from '@api/collections/credentials/services/c
 import { FileQueueService as ApiFileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { ConfigService as FilesConfigService } from '@files/config/config.service';
 import { FilesController } from '@files/controllers/files.controller';
+import { EditorRenderQueueService } from '@files/queues/editor-render-queue.service';
 import { FileQueueService as FilesFileQueueService } from '@files/queues/file-queue.service';
 import { ImageQueueService } from '@files/queues/image-queue.service';
 import { VideoQueueService } from '@files/queues/video-queue.service';
@@ -43,6 +44,7 @@ describe('files job status over HTTP', () => {
       controllers: [FilesController],
       providers: [
         { provide: FilesConfigService, useValue: { get: () => undefined } },
+        { provide: EditorRenderQueueService, useValue: queueWith({}) },
         { provide: FilesFileQueueService, useValue: queueWith({}) },
         { provide: HookRemixService, useValue: {} },
         { provide: ImageQueueService, useValue: queueWith({}) },

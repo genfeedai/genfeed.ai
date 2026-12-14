@@ -81,9 +81,13 @@ encoding and Chromium compositing (enforced by
   wait time (`OldestWaitingAgeSeconds`) during peak hours.
 - **Next step:** Editor exports already run on `files-render`, an on-demand task
   that starts within a few minutes of the first queued export and stops after ten
-  idle minutes. If exports queue behind each other, raise its `max_capacity`. For
-  the other media jobs, raise autoscaling `max` beyond `3` or add queue-depth
-  scaling on `OldestWaitingAgeSeconds`.
+  idle minutes. Its start policy sets the task count to exactly `1`
+  (`ExactCapacity` in `infra/tofu/hosted-saas/editor-render.tf`), so raising
+  `max_capacity` alone adds no tasks. If exports queue behind each other, raise
+  the start policy's `capacity` with `max_capacity`, or step it on the backlog
+  size, and keep the stop policy's `capacity` at `0` so an idle service still
+  costs nothing. For the other media jobs, raise autoscaling `max` beyond `3` or
+  add queue-depth scaling on `OldestWaitingAgeSeconds`.
 
 ### D. Backend-proxied multipart uploads vs. presigned S3 URLs
 - **Current behavior:** Direct presigned S3 URLs are implemented in

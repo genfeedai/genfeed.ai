@@ -17,18 +17,7 @@ export interface FFprobeStream {
   width?: number;
   height?: number;
   avg_frame_rate?: string;
-  r_frame_rate?: string;
-  time_base?: string;
-  profile?: string;
-  level?: number;
-  pix_fmt?: string;
   sample_aspect_ratio?: string;
-  field_order?: string;
-  has_b_frames?: number;
-  color_range?: string;
-  color_space?: string;
-  color_transfer?: string;
-  color_primaries?: string;
   tags?: { rotate?: string };
   side_data_list?: Array<{ rotation?: number }>;
   duration?: string;

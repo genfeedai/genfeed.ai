@@ -98,8 +98,8 @@ function streamDuration(metadata: FFprobeData, type: 'audio' | 'video') {
   );
 }
 
-/** One checksum per decoded frame, so a re-encode shows up as a change. */
-function frameChecksums(file: string): string[] {
+/** Number of decoded video frames. */
+function countFrames(file: string): number {
   if (!ffmpeg) throw new Error('ffmpeg binary is unavailable');
   return execFileSync(
     ffmpeg,
@@ -107,8 +107,7 @@ function frameChecksums(file: string): string[] {
     { encoding: 'utf8', timeout: 20_000 },
   )
     .split('\n')
-    .filter((line) => line && !line.startsWith('#'))
-    .map((line) => line.split(',').at(-1)?.trim() ?? '');
+    .filter((line) => line && !line.startsWith('#')).length;
 }
 
 describeRealFFmpeg('real FFmpeg transition merging', () => {
@@ -280,39 +279,21 @@ describeRealFFmpeg('real FFmpeg transition merging', () => {
     ).rejects.toThrow('must be shorter than every clip');
   });
 
-  describe('joinSegments', () => {
-    // Cut the way beat-sync cuts them: mid-GOP, off the frame grid, silent.
-    function cutSegments(sources: string[], seconds: number): string[] {
-      return sources.map((source, index) => {
-        const segment = path.join(directory, `segment_${index}.mp4`);
-        encode([
-          '-ss',
-          '0.333',
-          '-i',
-          source,
-          '-t',
-          seconds.toFixed(3),
-          '-c:v',
-          'libx264',
-          '-preset',
-          'fast',
-          '-crf',
-          '23',
-          '-an',
-          '-y',
-          segment,
-        ]);
-        return segment;
-      });
-    }
-
-    async function movingClip(name: string, size: string, fps: number) {
+  describe('concatenateVideos', () => {
+    async function movingClip(
+      name: string,
+      size: string,
+      fps: number,
+      pixelAspect = '1',
+    ) {
       const file = path.join(directory, `${name}.mp4`);
       encode([
         '-f',
         'lavfi',
         '-i',
-        `testsrc2=s=${size}:r=${fps}:d=2`,
+        `testsrc2=s=${size}:r=${fps}:d=1`,
+        '-vf',
+        `setsar=${pixelAspect}`,
         '-pix_fmt',
         'yuv420p',
         '-y',
@@ -321,46 +302,28 @@ describeRealFFmpeg('real FFmpeg transition merging', () => {
       return file;
     }
 
-    it('keeps every frame of matching segments untouched and in order', async () => {
-      const source = await movingClip('moving', '64x48', 30);
-      const segments = cutSegments([source, source, source], 0.517);
-      const output = path.join(directory, 'joined.mp4');
-
-      await service.joinSegments(segments, output);
-
-      const expected = segments.flatMap(frameChecksums);
-      expect(expected.length).toBeGreaterThan(40);
-      expect(frameChecksums(output)).toEqual(expected);
-      expect(streamDuration(probe(output), 'video')).toBeCloseTo(
-        expected.length / 30,
-        1,
-      );
-      // No join list is left behind.
-      expect(
-        (await fs.readdir(directory)).filter((file) => file.endsWith('.txt')),
-      ).toEqual([]);
-    });
-
     it.each([
-      { fps: 24, name: 'frame rate', size: '64x48' },
-      { fps: 30, name: 'size', size: '48x64' },
+      { fps: 24, name: 'frame rate', pixelAspect: '1', size: '64x48' },
+      { fps: 30, name: 'size', pixelAspect: '1', size: '48x64' },
+      { fps: 30, name: 'pixel shape', pixelAspect: '4/3', size: '64x48' },
     ])(
-      're-encodes segments of a different $name, so every one plays',
-      async ({ fps, size }) => {
-        const segments = cutSegments(
-          [
-            await movingClip('first', '64x48', 30),
-            await movingClip('second', size, fps),
-          ],
-          1,
-        );
+      "joins clips of a different $name in the first clip's format",
+      async ({ fps, pixelAspect, size }) => {
+        const clips = [
+          await movingClip('first', '64x48', 30),
+          await movingClip('second', size, fps, pixelAspect),
+        ];
         const output = path.join(directory, 'joined.mp4');
 
-        await service.joinSegments(segments, output);
+        await service.concatenateVideos(clips, output, { includeAudio: false });
 
         const metadata = probe(output);
+        const video = metadata.streams.find(
+          (stream) => stream.codec_type === 'video',
+        );
+        expect(video).toMatchObject({ height: 48, width: 64 });
         expect(streamDuration(metadata, 'video')).toBeCloseTo(2, 1);
-        expect(frameChecksums(output)).toHaveLength(60);
+        expect(countFrames(output)).toBe(60);
       },
     );
   });

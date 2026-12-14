@@ -1,9 +1,10 @@
 import type { PutMetricDataCommandInput } from '@aws-sdk/client-cloudwatch';
-import type { RedisService } from '@libs/redis/redis.service';
 import type { ConfigService } from '@workers/config/config.service';
 import { EditorRenderBacklogService } from '@workers/monitoring/editor-render-backlog.service';
 
 const world = vi.hoisted(() => ({
+  connections: [] as unknown[],
+  isRedisDown: false,
   published: [] as unknown[],
   queues: {} as Record<string, Record<string, number>>,
 }));
@@ -29,30 +30,38 @@ vi.mock('@aws-sdk/client-cloudwatch', () => ({
 
 vi.mock('bullmq', () => ({
   Queue: class {
-    constructor(private readonly name: string) {}
+    constructor(
+      private readonly name: string,
+      options: { connection: unknown },
+    ) {
+      world.connections.push(options.connection);
+    }
 
     async close() {}
 
     async getJobCountByTypes(...states: string[]) {
+      if (world.isRedisDown) {
+        throw new Error('Connection is closed.');
+      }
       const counts = world.queues[this.name] ?? {};
       return states.reduce((total, state) => total + (counts[state] ?? 0), 0);
     }
   },
 }));
 
-const serviceIn = (environment: { isProduction: boolean; redis: boolean }) =>
-  new EditorRenderBacklogService(
-    {
-      get: () => undefined,
-      isProduction: environment.isProduction,
-    } as unknown as ConfigService,
-    {
-      getPublisher: () => (environment.redis ? {} : null),
-    } as unknown as RedisService,
-  );
+const serviceIn = (
+  environment: { isProduction: boolean },
+  settings: Record<string, string> = {},
+) =>
+  new EditorRenderBacklogService({
+    get: (key: string) => settings[key],
+    isProduction: environment.isProduction,
+  } as unknown as ConfigService);
 
 describe('EditorRenderBacklogService', () => {
   beforeEach(() => {
+    world.connections = [];
+    world.isRedisDown = false;
     world.published = [];
     world.queues = {};
   });
@@ -72,7 +81,7 @@ describe('EditorRenderBacklogService', () => {
       'video-processing': { active: 7 },
     };
 
-    await serviceIn({ isProduction: true, redis: true }).publishBacklog();
+    await serviceIn({ isProduction: true }).publishBacklog();
 
     expect(world.published).toEqual([
       ['Genfeed/Queues', 'EditorRenderBacklog', backlog],
@@ -80,15 +89,32 @@ describe('EditorRenderBacklogService', () => {
   });
 
   it('publishes nothing outside production', async () => {
-    await serviceIn({ isProduction: false, redis: true }).publishBacklog();
+    await serviceIn({ isProduction: false }).publishBacklog();
 
     expect(world.published).toEqual([]);
   });
 
+  it('reads the Redis the editor worker takes its jobs from', async () => {
+    await serviceIn(
+      { isProduction: true },
+      {
+        REDIS_QUEUE_DB: '4',
+        REDIS_QUEUE_URL: 'redis://queue.internal:6380',
+        REDIS_URL: 'redis://cache.internal:6379',
+      },
+    ).publishBacklog();
+
+    expect(world.connections).toEqual([
+      expect.objectContaining({ db: 4, host: 'queue.internal', port: 6380 }),
+    ]);
+  });
+
   it('fails instead of reporting an idle queue when Redis is gone', async () => {
+    world.isRedisDown = true;
+
     await expect(
-      serviceIn({ isProduction: true, redis: false }).publishBacklog(),
-    ).rejects.toThrow('Editor render backlog needs Redis');
+      serviceIn({ isProduction: true }).publishBacklog(),
+    ).rejects.toThrow('Connection is closed.');
     expect(world.published).toEqual([]);
   });
 });

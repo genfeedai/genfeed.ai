@@ -3,7 +3,11 @@ import {
   PutMetricDataCommand,
 } from '@aws-sdk/client-cloudwatch';
 import { FILE_QUEUE_NAMES } from '@genfeedai/contracts/queue';
-import { RedisService } from '@libs/redis/redis.service';
+import {
+  buildBullMQConnection,
+  parseRedisConnectionForWorkload,
+  RedisWorkload,
+} from '@libs/redis/redis-connection.utils';
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@workers/config/config.service';
 import { Queue } from 'bullmq';
@@ -12,17 +16,15 @@ import { Queue } from 'bullmq';
  * Reports how many editor renders are queued or running, every minute and at
  * zero too. The hosted render service starts and stops on this number
  * (infra/tofu/hosted-saas/editor-render.tf), so a running render has to count:
- * without it the service would stop under its last job.
+ * without it the service would stop under its last job. It reads the queue
+ * workload's Redis, where the editor worker takes its jobs.
  */
 @Injectable()
 export class EditorRenderBacklogService implements OnModuleDestroy {
   private readonly cloudWatch: CloudWatchClient;
   private queue: Queue | undefined;
 
-  constructor(
-    private readonly configService: ConfigService,
-    private readonly redisService: RedisService,
-  ) {
+  constructor(private readonly configService: ConfigService) {
     this.cloudWatch = new CloudWatchClient({
       region: String(this.configService.get('AWS_REGION') || 'us-west-1'),
     });
@@ -33,13 +35,13 @@ export class EditorRenderBacklogService implements OnModuleDestroy {
       return;
     }
 
-    const redis = this.redisService.getPublisher();
-    if (!redis) {
-      throw new Error('Editor render backlog needs Redis');
-    }
-
     this.queue ??= new Queue(FILE_QUEUE_NAMES.EDITOR_RENDER, {
-      connection: redis,
+      connection: buildBullMQConnection(
+        parseRedisConnectionForWorkload(
+          this.configService,
+          RedisWorkload.QUEUE,
+        ),
+      ),
     });
     const backlog = await this.queue.getJobCountByTypes(
       'waiting',

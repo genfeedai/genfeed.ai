@@ -135,6 +135,8 @@ describe('RemotionRendererService', () => {
     remotion.bundles = [];
     remotion.cpus = 4;
     remotion.memoryBytes = 8 * 1024 ** 3;
+    // The host's own container limit would otherwise cap the mocked memory.
+    vi.spyOn(process, 'constrainedMemory').mockReturnValue(0);
     remotion.hasPrebuiltBundle = false;
     remotion.isRenderHanging = false;
     remotion.progress = [];
@@ -164,6 +166,7 @@ describe('RemotionRendererService', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
