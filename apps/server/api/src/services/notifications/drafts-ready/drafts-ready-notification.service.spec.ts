@@ -1,9 +1,8 @@
-import {
-  DRAFTS_READY_DEBOUNCE_WINDOW_MS,
-  DRAFTS_READY_SOURCE_TYPE,
-  DraftsReadyNotificationService,
-} from '@api/services/notifications/drafts-ready/drafts-ready-notification.service';
+import { DraftsReadyNotificationService } from '@api/services/notifications/drafts-ready/drafts-ready-notification.service';
 import { ActivityKey, ActivitySource } from '@genfeedai/contracts';
+
+const DRAFTS_READY_DEBOUNCE_WINDOW_MS = 15 * 60 * 1000;
+const DRAFTS_READY_SOURCE_TYPE = 'brand_drafts_ready';
 
 describe('DraftsReadyNotificationService', () => {
   const tx = {

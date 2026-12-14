@@ -1,7 +1,7 @@
 import { PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
 
-export type DraftsReadyInboxPayload = {
+type DraftsReadyInboxPayload = {
   brandId: string;
   draftCount: number;
   turboRunId: string | null;

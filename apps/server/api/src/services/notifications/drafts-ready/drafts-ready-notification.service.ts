@@ -7,10 +7,10 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 /** Default per-brand debounce window for passive drafts landing in Approvals. */
-export const DRAFTS_READY_DEBOUNCE_WINDOW_MS = 15 * 60 * 1000;
-export const DRAFTS_READY_SOURCE_TYPE = 'brand_drafts_ready';
+const DRAFTS_READY_DEBOUNCE_WINDOW_MS = 15 * 60 * 1000;
+const DRAFTS_READY_SOURCE_TYPE = 'brand_drafts_ready';
 
-export interface DraftsReadyNotificationPayload {
+interface DraftsReadyNotificationPayload {
   version: 1;
   kind: 'drafts_ready';
   brandId: string;
@@ -18,7 +18,7 @@ export interface DraftsReadyNotificationPayload {
   turboRunId?: string;
 }
 
-export interface NotifyDraftsReadyInput {
+interface NotifyDraftsReadyInput {
   organizationId: string;
   brandId: string;
   userId: string;
@@ -28,7 +28,7 @@ export interface NotifyDraftsReadyInput {
   windowMs?: number;
 }
 
-export function formatDraftsReadySummary(draftCount: number): string {
+function formatDraftsReadySummary(draftCount: number): string {
   return draftCount === 1
     ? '1 draft is ready for review in Approvals.'
     : `${draftCount} drafts are ready for review in Approvals.`;

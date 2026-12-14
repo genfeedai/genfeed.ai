@@ -247,20 +247,7 @@ export class TurboRunProcessingService {
       );
     }
     const updatedTurboRun = await this.findScopedTurboRun(turboRunId, orgId);
-    const pendingReviewCount = updatedTurboRun.items.filter(
-      (item) =>
-        item.status === TurboRunItemStatus.COMPLETED &&
-        (!item.reviewDecision || item.reviewDecision === ReviewDecision.UNSET),
-    ).length;
-    if (pendingReviewCount > 0 && updatedTurboRun.brandId) {
-      await this.draftsReadyNotifications?.notifyDraftsReady({
-        brandId: updatedTurboRun.brandId,
-        draftCount: pendingReviewCount,
-        organizationId: orgId,
-        turboRunId,
-        userId: updatedTurboRun.userId,
-      });
-    }
+    await this.notifyPendingDraftsIfAny(updatedTurboRun, orgId);
     await this.reportTurboRunComplete({
       turboRunId,
       completedCount,
@@ -315,6 +302,26 @@ export class TurboRunProcessingService {
       });
       return undefined;
     }
+  }
+
+  private async notifyPendingDraftsIfAny(
+    turboRun: TurboRunWithConfig,
+    orgId: string,
+  ): Promise<void> {
+    if (!turboRun.brandId) return;
+    const pendingReviewCount = turboRun.items.filter(
+      (item) =>
+        item.status === TurboRunItemStatus.COMPLETED &&
+        (!item.reviewDecision || item.reviewDecision === ReviewDecision.UNSET),
+    ).length;
+    if (pendingReviewCount === 0) return;
+    await this.draftsReadyNotifications?.notifyDraftsReady({
+      brandId: turboRun.brandId,
+      draftCount: pendingReviewCount,
+      organizationId: orgId,
+      turboRunId: turboRun.id,
+      userId: turboRun.userId,
+    });
   }
 
   private async reportTurboRunComplete(input: {
