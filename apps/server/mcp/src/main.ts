@@ -19,6 +19,7 @@ import { AppModule } from '@mcp/app.module';
 import { ConfigService } from '@mcp/config/config.service';
 import { createBrowserRedirectMiddleware } from '@mcp/mcp/browser-redirect';
 import { resolveClientLogo } from '@mcp/mcp/client-logos';
+import { mcpRequestId } from '@mcp/mcp/public-discovery';
 import {
   getPublicMcpUrl,
   getPublicWebsiteUrl,
@@ -112,7 +113,11 @@ async function main(): Promise<void> {
       streamableHttpService.handlePost(req, res).catch((err) => {
         logger.error('Failed to handle MCP POST request', err);
         if (!res.headersSent) {
-          res.status(500).json({ error: 'Internal server error' });
+          res.status(500).json({
+            jsonrpc: '2.0',
+            id: mcpRequestId(req.body),
+            error: { code: -32603, message: 'Internal server error' },
+          });
         }
       });
     },

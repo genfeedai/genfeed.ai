@@ -2,15 +2,14 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ConfigService } from '@mcp/config/config.service';
-import { getMcpWwwAuthenticateHeader } from '@mcp/mcp/setup-page';
 import { AuthService } from '@mcp/services/auth.service';
 import type { PostHogAnalyticsService } from '@mcp/services/posthog-analytics.service';
 import { StreamableHttpService } from '@mcp/services/streamable-http.service';
 import { asMergedToolCall } from '@mcp/services/tool-registry.endpoints.testing';
-import type { McpRequest } from '@mcp/shared/interfaces/mcp-request.interface';
 import { mcpAccessModeMiddleware } from '@mcp/shared/middleware/mcp-access-mode.middleware';
+import { createMcpAuthMiddleware } from '@mcp/shared/middleware/mcp-auth.middleware';
 import { HttpService } from '@nestjs/axios';
-import express, { type NextFunction, type Response } from 'express';
+import express from 'express';
 
 export interface McpToolCallResult {
   content?: Array<{ text?: string; type: string }>;
@@ -19,7 +18,12 @@ export interface McpToolCallResult {
 }
 
 export interface McpRpcResponse<TResult> {
-  body: { error?: { code: number; message: string }; result?: TResult };
+  requestId: number;
+  body: {
+    id: number | null;
+    error?: { code: number; message: string };
+    result?: TResult;
+  };
   headers: Headers;
   status: number;
 }
@@ -91,39 +95,19 @@ export async function startMcpTestServer(
     { instrumentServer: () => undefined } as unknown as PostHogAnalyticsService,
   );
 
-  const authenticate = async (
-    req: McpRequest,
-    res: Response,
-    next: NextFunction,
-  ) => {
-    const token = authService.extractBearerToken(req.headers.authorization);
-    const authResult = token
-      ? await authService.authenticateRequest(token)
-      : null;
-    if (!token || !authResult?.valid) {
-      res.setHeader(
-        'WWW-Authenticate',
-        getMcpWwwAuthenticateHeader(req.routeAccessMode),
-      );
-      res.status(401).json({
-        error: {
-          code: -32001,
-          message: authResult?.error ?? 'Unauthorized',
-        },
-        id: null,
-        jsonrpc: '2.0',
-      });
-      return;
-    }
-    req.authContext = {
-      accessMode: authResult.accessMode,
-      organizationId: authResult.organizationId,
-      role: authResult.role || 'user',
-      token,
-      userId: authResult.userId,
-    };
-    next();
-  };
+  const authenticate = createMcpAuthMiddleware({
+    authService,
+    rateLimitService: {
+      keyFor: () => 'test',
+      consume: async () => ({
+        allowed: true,
+        limit: 60,
+        remaining: 59,
+        resetAt: 0,
+        retryAfterSeconds: 0,
+      }),
+    },
+  });
 
   const app = express();
   app.post(
@@ -154,8 +138,9 @@ export async function startMcpTestServer(
     extraHeaders: Record<string, string> = {},
     url: string = endpoint,
   ): Promise<McpRpcResponse<TResult>> {
+    const requestId = nextRequestId++;
     const response = await fetch(url, {
-      body: JSON.stringify({ id: nextRequestId++, jsonrpc: '2.0', ...body }),
+      body: JSON.stringify({ id: requestId, jsonrpc: '2.0', ...body }),
       headers: {
         Accept: 'application/json, text/event-stream',
         'Content-Type': 'application/json',
@@ -166,6 +151,7 @@ export async function startMcpTestServer(
     });
     const wire = await response.text();
     return {
+      requestId,
       body: parseRpcBody(wire, response.headers.get('content-type')),
       headers: response.headers,
       status: response.status,
