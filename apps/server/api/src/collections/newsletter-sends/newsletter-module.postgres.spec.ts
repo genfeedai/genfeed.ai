@@ -18,7 +18,10 @@ import { NewsletterRecipientAccessService } from '@api/collections/newsletter-se
 import { NewsletterSendsService } from '@api/collections/newsletter-sends/services/newsletter-sends.service';
 import type { NewsletterSettingsService } from '@api/collections/newsletter-sends/services/newsletter-settings.service';
 import type { NewsletterUsageService } from '@api/collections/newsletter-sends/services/newsletter-usage.service';
-import { subscriberEmailHash } from '@api/collections/newsletter-sends/utils/newsletter-token.util';
+import {
+  createNewsletterToken,
+  subscriberEmailHash,
+} from '@api/collections/newsletter-sends/utils/newsletter-token.util';
 import { BrandSubscribersService } from '@api/collections/newsletter-subscribers/services/brand-subscribers.service';
 import type { NewslettersService } from '@api/collections/newsletters/services/newsletters.service';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
@@ -370,6 +373,35 @@ describe.skipIf(!connectionString)(
         sentCount: 0,
         status: 'completed',
       });
+    });
+
+    it('honors old opt-out links without assigning a recent issue or overriding suppression', async () => {
+      const brandId = await seedBrand();
+      const email = 'legacy@example.com';
+      const reader = await seedSubscriber(brandId, email, 'active');
+      const bounced = await seedSubscriber(
+        brandId,
+        'suppressed@example.com',
+        'bounced',
+      );
+      const sendId = await seedSend(brandId);
+      await sends.processSend(sendId);
+      const token = (id: string) =>
+        createNewsletterToken('k'.repeat(32), 'unsubscribe', id);
+      expect(await publicNewsletter.unsubscribe(token(reader))).toBe(
+        'Field Notes',
+      );
+      expect(await publicNewsletter.unsubscribe(token(bounced))).toBe(
+        'Field Notes',
+      );
+      expect(await statusesOf(brandId)).toEqual({
+        [email]: 'unsubscribed',
+        'suppressed@example.com': 'bounced',
+      });
+      const copy = await prisma.newsletterSendRecipient.findFirstOrThrow({
+        where: { sendId },
+      });
+      expect(copy.unsubscribedAt).toBeNull();
     });
 
     it('attributes the footer to the issue and a later opt-out to the clicked send', async () => {
