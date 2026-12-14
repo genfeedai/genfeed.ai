@@ -47,10 +47,13 @@ resource "aws_ecs_task_definition" "this" {
   }
 
   container_definitions = jsonencode([{
-    name        = var.name
-    image       = var.image
-    command     = var.command
-    essential   = true
+    name      = var.name
+    image     = var.image
+    command   = var.command
+    essential = true
+    # Same ceiling as the task. Only a container-level limit reaches the cgroup
+    # the process can read, and renders size themselves by it.
+    memory      = var.memory
     environment = var.environment
     secrets     = var.secrets
     stopTimeout = var.stop_timeout

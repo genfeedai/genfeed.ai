@@ -6,6 +6,7 @@ import { PostsService } from '@genfeedai/services/content/posts.service';
 import { ReleaseGroupsService } from '@genfeedai/services/content/release-groups.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
+import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useQueryClient } from '@tanstack/react-query';
@@ -16,6 +17,7 @@ interface FailedReleaseTarget {
   platform: string;
   /** Why the target failed, when the release recorded a reason. */
   message?: string;
+  recovery?: ReturnType<typeof publishRecovery>;
 }
 
 interface UsePostDetailFailedTargetsReturn {
@@ -58,8 +60,9 @@ export function usePostDetailFailedTargets(
         target.id !== postId &&
         target.executionState === TargetExecutionState.FAILED,
     )
-    .map((target) => ({
+    .map<FailedReleaseTarget>((target) => ({
       id: target.id,
+      recovery: publishRecovery(target.error),
       message: target.error?.message?.trim() || undefined,
       platform: String(target.platform),
     }));

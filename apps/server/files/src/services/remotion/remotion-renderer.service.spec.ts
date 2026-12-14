@@ -14,8 +14,10 @@ interface RenderRecord {
 const remotion = vi.hoisted(() => ({
   bundleFailures: 0,
   bundles: [] as string[],
+  cpus: 1,
   hasPrebuiltBundle: false,
   isRenderHanging: false,
+  memoryBytes: 0,
   progress: [] as number[],
   renders: [] as RenderRecord[],
   selectionGate: undefined as Promise<void> | undefined,
@@ -27,6 +29,13 @@ vi.mock('node:fs', () => ({
     filePath.endsWith('src/remotion/index.tsx') ||
     (remotion.hasPrebuiltBundle &&
       filePath.endsWith('remotion-bundle/index.html')),
+}));
+
+vi.mock('node:os', () => ({
+  default: {
+    availableParallelism: () => remotion.cpus,
+    totalmem: () => remotion.memoryBytes,
+  },
 }));
 
 vi.mock('@remotion/bundler', () => ({
@@ -124,6 +133,10 @@ describe('RemotionRendererService', () => {
   beforeEach(() => {
     remotion.bundleFailures = 0;
     remotion.bundles = [];
+    remotion.cpus = 4;
+    remotion.memoryBytes = 8 * 1024 ** 3;
+    // The host's own container limit would otherwise cap the mocked memory.
+    vi.spyOn(process, 'constrainedMemory').mockReturnValue(0);
     remotion.hasPrebuiltBundle = false;
     remotion.isRenderHanging = false;
     remotion.progress = [];
@@ -144,8 +157,8 @@ describe('RemotionRendererService', () => {
     };
     service = new RemotionRendererService(
       {
-        log: (_message: string, context: { bundleSource: string }) => {
-          bundleSources.push(context.bundleSource);
+        log: (_message: string, context: { bundleSource?: string }) => {
+          if (context.bundleSource) bundleSources.push(context.bundleSource);
         },
       } as unknown as LoggerService,
       cancellations as unknown as RemotionRenderCancellationService,
@@ -153,6 +166,7 @@ describe('RemotionRendererService', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -162,14 +176,14 @@ describe('RemotionRendererService', () => {
     );
   });
 
-  it('renders the pinned composition at its size with bounded concurrency', async () => {
+  it('renders the pinned composition at its size, one frame per CPU', async () => {
     await service.render(params, '/tmp/output.mp4', record);
 
     expect(remotion.selections).toEqual(['EditorComposition']);
     expect(remotion.renders).toEqual([
       {
         codec: 'h264',
-        concurrency: 1,
+        concurrency: 4,
         height: 1920,
         inputProps: { snapshot: params.snapshot },
         outcome: 'finished',
@@ -180,6 +194,14 @@ describe('RemotionRendererService', () => {
     ]);
     expect(remotion.progress).toEqual([0.5, 1]);
     expect(activeRenders.size).toBe(0);
+  });
+
+  it('draws one frame at a time without memory for a second tab', async () => {
+    remotion.memoryBytes = 2 * 1024 ** 3;
+
+    await service.render(params, '/tmp/output.mp4', record);
+
+    expect(remotion.renders[0]?.concurrency).toBe(1);
   });
 
   it('bundles the composition once and reuses it across render jobs', async () => {

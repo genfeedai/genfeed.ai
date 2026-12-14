@@ -98,6 +98,18 @@ function streamDuration(metadata: FFprobeData, type: 'audio' | 'video') {
   );
 }
 
+/** Number of decoded video frames. */
+function countFrames(file: string): number {
+  if (!ffmpeg) throw new Error('ffmpeg binary is unavailable');
+  return execFileSync(
+    ffmpeg,
+    ['-v', 'error', '-i', file, '-map', '0:v', '-f', 'framemd5', '-'],
+    { encoding: 'utf8', timeout: 20_000 },
+  )
+    .split('\n')
+    .filter((line) => line && !line.startsWith('#')).length;
+}
+
 describeRealFFmpeg('real FFmpeg transition merging', () => {
   let directory: string;
   let clips: string[];
@@ -141,6 +153,11 @@ describeRealFFmpeg('real FFmpeg transition merging', () => {
       {
         probe: async (file: string) => probe(file),
         executeFFmpeg: async (args: string[]) => encode(args),
+        ensureOutputDir: async () => undefined,
+        getTempPath: () => directory,
+        cleanupTempFiles: async (...files: string[]) => {
+          await Promise.all(files.map((file) => fs.rm(file, { force: true })));
+        },
       } as unknown as FFmpegCoreService,
       {
         debug: vi.fn(),
@@ -260,5 +277,54 @@ describeRealFFmpeg('real FFmpeg transition merging', () => {
         transitionDuration: 2.5,
       }),
     ).rejects.toThrow('must be shorter than every clip');
+  });
+
+  describe('concatenateVideos', () => {
+    async function movingClip(
+      name: string,
+      size: string,
+      fps: number,
+      pixelAspect = '1',
+    ) {
+      const file = path.join(directory, `${name}.mp4`);
+      encode([
+        '-f',
+        'lavfi',
+        '-i',
+        `testsrc2=s=${size}:r=${fps}:d=1`,
+        '-vf',
+        `setsar=${pixelAspect}`,
+        '-pix_fmt',
+        'yuv420p',
+        '-y',
+        file,
+      ]);
+      return file;
+    }
+
+    it.each([
+      { fps: 24, name: 'frame rate', pixelAspect: '1', size: '64x48' },
+      { fps: 30, name: 'size', pixelAspect: '1', size: '48x64' },
+      { fps: 30, name: 'pixel shape', pixelAspect: '4/3', size: '64x48' },
+    ])(
+      "joins clips of a different $name in the first clip's format",
+      async ({ fps, pixelAspect, size }) => {
+        const clips = [
+          await movingClip('first', '64x48', 30),
+          await movingClip('second', size, fps, pixelAspect),
+        ];
+        const output = path.join(directory, 'joined.mp4');
+
+        await service.concatenateVideos(clips, output, { includeAudio: false });
+
+        const metadata = probe(output);
+        const video = metadata.streams.find(
+          (stream) => stream.codec_type === 'video',
+        );
+        expect(video).toMatchObject({ height: 48, width: 64 });
+        expect(streamDuration(metadata, 'video')).toBeCloseTo(2, 1);
+        expect(countFrames(output)).toBe(60);
+      },
+    );
   });
 });

@@ -34,6 +34,7 @@ const PUBLISH_MARKER_PREFIX = 'genfeed:monitoring:queue-metrics';
 // shared queue-contracts package. Preserve their aggregate CloudWatch coverage
 // without treating them as API/worker alert contracts.
 const FILE_QUEUE_NAMES = [
+  'editor-render',
   'file-processing',
   'image-processing',
   'task-processing',

@@ -10,6 +10,7 @@ import type {
   IChannelTarget,
   IReleaseGroup,
 } from '@genfeedai/contracts/interfaces';
+import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import type {
   CalendarEventBadge,
   CalendarEventBadgeTone,
@@ -241,7 +242,10 @@ export function isReleaseDraggable(release: IReleaseGroup): boolean {
   const targets = releaseTargets(release);
   if (
     targets.some(
-      (target) => target.executionState === TargetExecutionState.PUBLISHING,
+      (target) =>
+        target.executionState === TargetExecutionState.PUBLISHING ||
+        (target.executionState === TargetExecutionState.FAILED &&
+          Boolean(publishRecovery(target.error))),
     )
   ) {
     return false;
@@ -260,7 +264,13 @@ export function isReleaseDraggable(release: IReleaseGroup): boolean {
 }
 
 export function isTargetReschedulable(target: IChannelTarget): boolean {
-  return !IMMOVABLE_TARGET_STATES.has(target.executionState);
+  return (
+    !IMMOVABLE_TARGET_STATES.has(target.executionState) &&
+    !(
+      target.executionState === TargetExecutionState.FAILED &&
+      publishRecovery(target.error)
+    )
+  );
 }
 
 /**
@@ -323,6 +333,14 @@ export function isReleaseDragConfirmRequired(
  */
 export function isTargetBlockedByReadiness(target: IChannelTarget): boolean {
   return target.readiness?.canSchedule === false;
+}
+
+export function canRetryTarget(target: IChannelTarget): boolean {
+  return (
+    target.executionState === TargetExecutionState.FAILED &&
+    !isTargetBlockedByReadiness(target) &&
+    !publishRecovery(target.error)
+  );
 }
 
 export function releaseSources(release: IReleaseGroup): ReleaseTargetSource[] {

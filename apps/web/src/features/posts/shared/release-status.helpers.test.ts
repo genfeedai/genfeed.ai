@@ -302,6 +302,24 @@ describe('isTargetReschedulable', () => {
     expect(isTargetReschedulable(target({ executionState }))).toBe(false);
   });
 
+  it('prevents moving rejected content back onto the calendar until corrected', () => {
+    const rejected = target({
+      executionState: TargetExecutionState.FAILED,
+      error: {
+        code: 'content_rejected',
+        isRetryable: false,
+        message: 'Edit the post',
+      },
+    });
+    const group = release({
+      status: ReleaseStatus.FAILED,
+      targets: [rejected],
+    });
+    expect(isTargetReschedulable(rejected)).toBe(false);
+    expect(isReleaseDraggable(group)).toBe(false);
+    expect(isReleaseReschedulable(group)).toBe(false);
+  });
+
   it('keeps a failed target movable so a retry can be re-timed', () => {
     expect(
       isTargetReschedulable(
