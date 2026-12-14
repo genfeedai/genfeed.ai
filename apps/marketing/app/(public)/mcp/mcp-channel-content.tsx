@@ -11,6 +11,7 @@ import {
 import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import CommandBlock from '@public/agent-clients/agent-client-command-block';
 import Card from '@ui/card/Card';
+import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
@@ -63,19 +64,19 @@ function FinishedPiece({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,320px)_1fr]">
         <Card className="overflow-hidden" padding={CardPadding.NONE}>
           {isVideo ? (
-            <video
-              aria-label={asset.alt}
-              className="aspect-[9/16] w-full object-cover outline-media"
-              controls
-              loop
-              muted
-              playsInline
-              poster={asset.poster}
-              preload="none"
-            >
-              <source src={asset.webm} type="video/webm" />
-              <source src={asset.mp4} type="video/mp4" />
-            </video>
+            <VideoPlayer
+              ariaLabel={asset.alt}
+              webmSrc={asset.webm}
+              src={asset.mp4}
+              mediaProps={{
+                poster: asset.poster,
+                preload: 'none',
+                loop: true,
+                muted: true,
+              }}
+              className="h-auto"
+              mediaClassName="h-auto aspect-[9/16] object-cover"
+            />
           ) : (
             <Image
               alt={asset.alt}

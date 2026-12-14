@@ -5,6 +5,7 @@ import {
   postMediaSrcSet,
 } from '@data/post-media-rendition';
 import type { CreatorPostMediaProps } from '@props/content/creator.props';
+import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import {
   Carousel,
   CarouselContent,
@@ -33,16 +34,13 @@ export default function CreatorPostMedia({
       key={item.id}
     >
       {item.kind === 'video' ? (
-        <video
-          aria-label={`${alt} (video ${index + 1})`}
-          className="h-auto max-h-[80vh] w-full"
-          controls
-          playsInline
-          preload="metadata"
+        <VideoPlayer
+          ariaLabel={`${alt} (video ${index + 1})`}
           src={item.url}
-        >
-          <track kind="captions" />
-        </video>
+          mediaProps={{ preload: 'metadata' }}
+          className="h-auto"
+          mediaClassName="h-auto max-h-[80vh]"
+        />
       ) : (
         // biome-ignore lint/performance/noImgElement: media URLs are signed per request, so next/image cannot cache them.
         <img

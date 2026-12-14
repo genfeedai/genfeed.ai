@@ -131,6 +131,9 @@ describe('YoutubeClipperContent', () => {
         'moment-1',
       );
     });
+    expect(
+      screen.getByRole('button', { name: 'Play video' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Your free preview')).toBeInTheDocument();
     expect(
       screen.getByRole('button', {
