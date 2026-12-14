@@ -457,6 +457,11 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
     );
   }
 
+  /**
+   * Admits a turn against the most its first round can cost. A dynamic route
+   * (the free router, auto) admits at its paid fallback, so a free-router turn
+   * that falls back to a paid model is held and billed instead of waived.
+   */
   private async assertTurnCredits(
     state: { organizationId: string },
     agentType: AgentType | undefined,
@@ -465,7 +470,7 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
     const turnCost =
       agentType === AgentType.BRAND_INTERVIEW
         ? 0
-        : await this.agentChatModelRegistry.getRoundCredits(
+        : await this.agentChatModelRegistry.getMaximumRoundCredits(
             model,
             state.organizationId,
           );

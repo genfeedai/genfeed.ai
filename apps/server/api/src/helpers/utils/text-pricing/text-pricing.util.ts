@@ -83,34 +83,21 @@ function hasTokenRates(model: TextPricedModel): boolean {
   );
 }
 
-/**
- * Credits for one text call, to two decimals, from the tokens it used.
- *
- * - `per-token` rows hold their rates in credits per million tokens.
- * - Any other row with token rates holds provider USD per million tokens (the
- *   catalog seed): the bill is provider USD × the agent-chat margin knob, the
- *   same formula an agent round settles at.
- * - A row with no token rates is a flat per-call price.
- *
- * No minimum: a short call costs a fraction of a credit.
- */
-export function calculateEstimatedTextCredits(
-  model: TextPricedModel,
-  input: unknown,
-  output: string,
-): number {
-  const isPerToken = model.pricingType === 'per-token';
-  if (!isPerToken && !hasTokenRates(model)) {
-    return model.cost || 0;
-  }
+function isFlatPriced(model: TextPricedModel): boolean {
+  return model.pricingType !== 'per-token' && !hasTokenRates(model);
+}
 
-  const promptTokens = estimateTextTokens(input);
-  const completionTokens = estimateTextTokens(output);
+/** Credits for a priced row and a token count, to two decimals. */
+function priceTextTokens(
+  model: TextPricedModel,
+  promptTokens: number,
+  completionTokens: number,
+): number {
   if (promptTokens + completionTokens === 0) {
     return 0;
   }
 
-  if (isPerToken) {
+  if (model.pricingType === 'per-token') {
     // A per-token row with no rates is misconfigured; bill the admission
     // minimum rather than let the call run free.
     if (!hasTokenRates(model)) {
@@ -138,7 +125,88 @@ export function calculateEstimatedTextCredits(
   );
 }
 
-type ReportedTextUsage = {
+/**
+ * Credits for one text call, to two decimals, from the tokens it is estimated
+ * to use (characters / 4). A quote before the call; after it, bill with
+ * {@link calculateSettledTextCredits}, which reads the provider's usage.
+ *
+ * - `per-token` rows hold their rates in credits per million tokens.
+ * - Any other row with token rates holds provider USD per million tokens (the
+ *   catalog seed): the bill is provider USD × the agent-chat margin knob, the
+ *   same formula an agent round settles at.
+ * - A row with no token rates is a flat per-call price.
+ *
+ * No minimum: a short call costs a fraction of a credit.
+ */
+export function calculateEstimatedTextCredits(
+  model: TextPricedModel,
+  input: unknown,
+  output: string,
+): number {
+  if (isFlatPriced(model)) {
+    return model.cost || 0;
+  }
+
+  return priceTextTokens(
+    model,
+    estimateTextTokens(input),
+    estimateTextTokens(output),
+  );
+}
+
+function isUsageCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+/**
+ * Credits for one completed text call, from what the provider reported.
+ *
+ * - On the member's own key (BYOK) the call is free.
+ * - A flat-priced row bills its approved per-call price.
+ * - The provider's USD charge (OpenRouter `usage.cost`) wins: × the agent-chat
+ *   margin, exactly like an agent round. It covers reasoning and cache
+ *   pricing, which no estimate sees.
+ * - Reported token counts without a charge price at the row's rates.
+ * - No usage at all (a Replicate prediction) falls back to the estimate.
+ */
+export function calculateSettledTextCredits(
+  model: TextPricedModel,
+  input: unknown,
+  output: string,
+  usage: ReportedTextUsage | undefined,
+): number {
+  if (usage?.is_byok) {
+    return 0;
+  }
+
+  if (isFlatPriced(model)) {
+    return model.cost || 0;
+  }
+
+  if (isUsageCount(usage?.cost)) {
+    return roundUpTextCredits(
+      calculateAgentExactCredits(
+        usage.cost,
+        getRuntimeAgentChatMarginMultiplier(),
+      ),
+    );
+  }
+
+  if (
+    isUsageCount(usage?.prompt_tokens) ||
+    isUsageCount(usage?.completion_tokens)
+  ) {
+    return priceTextTokens(
+      model,
+      usage?.prompt_tokens ?? 0,
+      usage?.completion_tokens ?? 0,
+    );
+  }
+
+  return calculateEstimatedTextCredits(model, input, output);
+}
+
+export type ReportedTextUsage = {
   completion_tokens?: number;
   cost?: number;
   is_byok?: boolean;

@@ -11,7 +11,11 @@ import { GenerateVariantsDto } from '@api/collections/optimizers/dto/variants.dt
 import type { OptimizerAnalysisContinuation } from '@api/collections/optimizers/services/optimizer-analysis-continuation.types';
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
-import { calculateEstimatedTextCredits } from '@api/helpers/utils/text-pricing/text-pricing.util';
+import {
+  calculateEstimatedTextCredits,
+  calculateSettledTextCredits,
+  type ReportedTextUsage,
+} from '@api/helpers/utils/text-pricing/text-pricing.util';
 import { scopedWhere } from '@api/index';
 import { buildReplicateStructuredPrompt } from '@api/services/integrations/llm/replicate-structured-prompt.util';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
@@ -708,10 +712,19 @@ text, format (portrait, landscape or square), style, mood, camera${dto.targetMed
                 await continuation?.beforeAttempt(quote);
                 await continuation?.reauthorize();
               },
-        onAttempt: async (attemptInput, output) => {
+        onAttempt: async (attemptInput, output, usage) => {
           const charge = pricedModel
-            ? calculateEstimatedTextCredits(pricedModel, attemptInput, output)
-            : await this.calculateDefaultTextCharge(attemptInput, output);
+            ? calculateSettledTextCredits(
+                pricedModel,
+                attemptInput,
+                output,
+                usage,
+              )
+            : await this.calculateDefaultTextCharge(
+                attemptInput,
+                output,
+                usage,
+              );
           if (creditBudget !== undefined) creditBudget -= charge;
           onBilling?.(charge);
           await continuation?.acceptedAttempt(charge);
@@ -749,6 +762,7 @@ text, format (portrait, landscape or square), style, mood, camera${dto.targetMed
   private async calculateDefaultTextCharge(
     input: Record<string, unknown>,
     output: string,
+    usage: ReportedTextUsage | undefined,
   ): Promise<number> {
     const model = await this.modelsService.findOne({
       key: baseModelKey(DEFAULT_TEXT_MODEL),
@@ -760,6 +774,6 @@ text, format (portrait, landscape or square), style, mood, camera${dto.targetMed
       );
     }
 
-    return calculateEstimatedTextCredits(model, input, output);
+    return calculateSettledTextCredits(model, input, output, usage);
   }
 }
