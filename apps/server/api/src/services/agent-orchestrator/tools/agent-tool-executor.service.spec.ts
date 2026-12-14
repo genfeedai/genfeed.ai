@@ -6316,6 +6316,118 @@ describe('AgentToolExecutorService', () => {
     },
   );
 
+  describe('newsletter tools', () => {
+    const sendParameters = {
+      brandId: 'brand-A',
+      expectedUpdatedAt: '2026-12-01T09:00:00.000Z',
+      newsletterId: 'issue-1',
+      title: 'Launch week',
+    };
+    const withNewsletterHandler = (mode?: 'auto') => {
+      const fixture = createService(mode);
+      const execute = vi
+        .fn()
+        .mockResolvedValue({ creditsUsed: 0, data: {}, success: true });
+      Object.assign(fixture.service, { newsletterHandler: { execute } });
+      return { ...fixture, execute };
+    };
+
+    it.each([
+      ['create_newsletter_draft', { label: 'Launch week', topic: 'Launch' }],
+      ['update_newsletter_draft', { label: 'New', newsletterId: 'issue-1' }],
+      ['get_newsletters', {}],
+      ['get_newsletter_subscribers', {}],
+      ['get_newsletter_results', {}],
+      ['send_newsletter', sendParameters],
+    ] as const)(
+      '%s is refused for a brand the member cannot use',
+      async (toolName, parameters) => {
+        const { execute, service, systemWorkflowRunner } =
+          withNewsletterHandler('auto');
+        Object.assign(service, {
+          brandAccessService: brandAccessFixture({
+            member: {
+              findFirst: vi
+                .fn()
+                .mockResolvedValue({ role: { key: 'admin' }, brands: [] }),
+            },
+            brand: { findFirst: vi.fn().mockResolvedValue(null) },
+          } as never),
+        });
+
+        const result = await service.executeTool(
+          toolName,
+          { ...parameters, brandId: 'foreign-brand' },
+          { organizationId: testId('org'), userId: testId('user') },
+        );
+
+        expect(result).toMatchObject({
+          creditsUsed: 0,
+          error: 'Brand access denied',
+          success: false,
+        });
+        expect(systemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
+        expect(execute).not.toHaveBeenCalled();
+      },
+    );
+
+    it('saves a draft at once', async () => {
+      const { execute, service } = withNewsletterHandler('auto');
+      const parameters = {
+        brandId: 'brand-A',
+        label: 'Launch week',
+        topic: 'Launch',
+      };
+
+      const result = await service.executeTool(
+        'create_newsletter_draft',
+        parameters,
+        scopedContext('brand-A'),
+      );
+
+      expect(result).toMatchObject({ success: true });
+      expect(execute).toHaveBeenCalledExactlyOnceWith(
+        'create_newsletter_draft',
+        parameters,
+        expect.objectContaining({ organizationId: testId('org') }),
+      );
+    });
+
+    it('holds a send for a person even in Auto, then runs the approved one', async () => {
+      const { approvals, execute, executeApprovedTool, service } =
+        withNewsletterHandler('auto');
+      approvals.createPending.mockResolvedValue({
+        id: 'newsletter-approval-1',
+        status: 'PENDING',
+        toolName: 'send_newsletter',
+      });
+      const context = {
+        ...scopedContext('brand-A'),
+        hostSupportsApproval: true,
+      };
+
+      const held = await service.executeTool(
+        'send_newsletter',
+        { ...sendParameters, confirmed: true },
+        context,
+      );
+
+      expect(held).toMatchObject({
+        approvalId: 'newsletter-approval-1',
+        requiresConfirmation: true,
+      });
+      expect(execute).not.toHaveBeenCalled();
+
+      await executeApprovedTool('send_newsletter', sendParameters, context);
+
+      expect(execute).toHaveBeenCalledExactlyOnceWith(
+        'send_newsletter',
+        sendParameters,
+        expect.anything(),
+      );
+    });
+  });
+
   it('preserves brand parameter isolation for other tools', async () => {
     const { loggerService, service } = createService();
     expect(

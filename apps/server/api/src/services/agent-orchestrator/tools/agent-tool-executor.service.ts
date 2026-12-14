@@ -42,6 +42,10 @@ import {
 import { AgentLivestreamToolHandler } from '@api/services/agent-orchestrator/tools/agent-livestream-tool-handler.service';
 import { AgentMediaGenerationToolHandler } from '@api/services/agent-orchestrator/tools/agent-media-generation-tool-handler.service';
 import { AgentMemoryGoalsToolHandler } from '@api/services/agent-orchestrator/tools/agent-memory-goals-tool-handler.service';
+import {
+  AgentNewsletterToolHandler,
+  isAgentNewsletterTool,
+} from '@api/services/agent-orchestrator/tools/agent-newsletter-tool-handler.service';
 import { AgentOnboardingBrandSetupToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-brand-setup-tool-handler.service';
 import { AgentOnboardingToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-tool-handler.service';
 import { AgentPrepBriefToolHandler } from '@api/services/agent-orchestrator/tools/agent-prep-brief-tool-handler.service';
@@ -384,6 +388,9 @@ export class AgentToolExecutorService implements OnModuleInit {
 
   @Inject(AgentLibraryToolHandler)
   private readonly libraryHandler!: AgentLibraryToolHandler;
+
+  @Inject(AgentNewsletterToolHandler)
+  private readonly newsletterHandler!: AgentNewsletterToolHandler;
 
   constructor(
     private readonly loggerService: LoggerService,
@@ -900,6 +907,9 @@ export class AgentToolExecutorService implements OnModuleInit {
 
     if (isAgentLibraryTool(toolName)) {
       return this.libraryHandler.execute(toolName, params, ctx);
+    }
+    if (isAgentNewsletterTool(toolName)) {
+      return this.newsletterHandler.execute(toolName, params, ctx);
     }
     return Object.hasOwn(VISUAL_CODE_ACTION_ALIASES, toolName)
       ? this.dispatchVisualCode(toolName, params, ctx)

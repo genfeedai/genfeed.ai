@@ -119,13 +119,17 @@ export function assertApiKeyAgentPublishingScope(
   if (
     toolName === 'track_post_link' ||
     toolName === 'record_external_publication' ||
-    toolName === 'link_external_publication_credential'
+    toolName === 'link_external_publication_credential' ||
+    toolName === 'create_newsletter_draft' ||
+    toolName === 'update_newsletter_draft'
   ) {
     assertApiKeyPublishingScope(context, 'draft');
     return;
   }
 
-  if (toolName === 'schedule_post') {
+  // A person approves every newsletter send, so "now" needs no more than a
+  // scheduled one does.
+  if (toolName === 'schedule_post' || toolName === 'send_newsletter') {
     assertApiKeyPublishingScope(context, 'schedule');
     return;
   }
