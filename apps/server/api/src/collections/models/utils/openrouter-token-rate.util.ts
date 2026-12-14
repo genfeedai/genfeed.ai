@@ -68,7 +68,7 @@ export function buildOpenRouterTokenRatePricing(
   };
 }
 
-export function readOpenRouterTokenRates(
+function readOpenRouterTokenRates(
   contract: Pick<ModelProviderContract, 'pricing'> | null | undefined,
 ): OpenRouterTokenRates | null {
   if (!contract || !isOpenRouterTokenRateContract(contract)) return null;
