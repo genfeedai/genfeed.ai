@@ -326,20 +326,18 @@ export class TaskOrchestratorService {
     executionIds: string[],
     organizationId: string,
   ): Promise<boolean> {
-    for (const executionId of executionIds) {
-      const execution = await this.workflowExecutionsService.findOneSelect(
-        scopedWhere(organizationId, { id: executionId }),
-        { status: true },
-      );
-      if (
-        !execution ||
-        !this.isTerminalStatus(this.normalizeExecutionStatus(execution.status))
-      ) {
-        return false;
-      }
-    }
+    const executions = await this.workflowExecutionsService.findStatusesByIds(
+      executionIds,
+      organizationId,
+    );
 
-    return true;
+    // A linked execution that no longer resolves has not settled.
+    return (
+      executions.length === executionIds.length &&
+      executions.every((execution) =>
+        this.isTerminalStatus(this.normalizeExecutionStatus(execution.status)),
+      )
+    );
   }
 
   private async collectExecutionResults(
@@ -349,11 +347,11 @@ export class TaskOrchestratorService {
     let hasFailures = false;
     const summaries: string[] = [];
 
-    for (const executionId of executionIds) {
-      const execution = await this.workflowExecutionsService.findOne(
-        scopedWhere(organizationId, { id: executionId }),
-      );
-      if (!execution) continue;
+    const executions = await this.workflowExecutionsService.findRollupSnapshots(
+      executionIds,
+      organizationId,
+    );
+    for (const execution of executions) {
       const executionStatus = this.normalizeExecutionStatus(execution.status);
 
       if (executionStatus === WorkflowExecutionStatus.FAILED) {
@@ -395,13 +393,11 @@ export class TaskOrchestratorService {
       summary?: string;
     }> = [];
 
-    for (const executionId of executionIds) {
-      const execution = await this.workflowExecutionsService.findOne(
-        scopedWhere(organizationId, { id: executionId }),
-      );
-      if (!execution) {
-        continue;
-      }
+    const executions = await this.workflowExecutionsService.findRollupSnapshots(
+      executionIds,
+      organizationId,
+    );
+    for (const execution of executions) {
       const executionStatus = this.normalizeExecutionStatus(execution.status);
       const workflow =
         execution.workflow && typeof execution.workflow === 'object'
