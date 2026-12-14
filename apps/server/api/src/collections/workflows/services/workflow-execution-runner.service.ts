@@ -417,10 +417,21 @@ export class WorkflowExecutionRunnerService {
         input.workflowDoc.brandId,
       );
     }
-    await this.admissionPlan?.fundExecution(
-      executionId,
-      input.event.organizationId,
-    );
+    try {
+      await this.admissionPlan?.fundExecution(
+        executionId,
+        input.event.organizationId,
+      );
+    } catch (error: unknown) {
+      // The run row already exists: a refused admission must close it, or it
+      // stays PENDING forever with no node results.
+      await this.executionsService.completeExecution(
+        executionId,
+        input.event.organizationId,
+        error instanceof Error ? error.message : String(error),
+      );
+      throw error;
+    }
     return {
       skippedNodes,
       etaPlan,
