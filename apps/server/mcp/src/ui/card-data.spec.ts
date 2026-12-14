@@ -108,6 +108,20 @@ describe('MCP Apps card contract', () => {
     ).toBe('p2');
   });
 
+  it('sends only the first 35 slides of an oversized post to the preview', () => {
+    const media = Array.from({ length: 36 }, (_, order) => ({
+      assetId: `slide-${order}`,
+      kind: 'image',
+      order,
+      url: `https://cdn.genfeed.ai/slide-${order}.png`,
+    }));
+    const view = buildCardView('get_posts', { post: { id: 'draft', media } });
+
+    expect(view?.cards[0].media?.map((item) => item.id)).toEqual(
+      media.slice(0, 35).map((item) => item.assetId),
+    );
+  });
+
   it('labels a TikTok Inbox receipt as delivered to the Inbox instead of published', () => {
     const view = buildCardView('get_posts', {
       posts: [
