@@ -263,7 +263,14 @@
       "trendingTopics": "Sujets tendance",
       "trendingHashtags": "Hashtags tendance",
       "trendingSounds": "Sons tendance",
-      "subtitle": "Sujets, vidéos, hashtags et sons publics qui font tendance sur toutes les plateformes"
+      "subtitle": "Sujets, vidéos, hashtags et sons publics qui font tendance sur toutes les plateformes",
+      "sharedFallback": {
+        "title": "Affichage des tendances partagées du marché",
+        "description": "Aucune tendance ne correspond encore à cette marque. Affichage du flux partagé du marché en attendant l'analyse de votre niche.",
+        "limitReachedDescription": "Aucune tendance ne correspond encore à cette marque. Affichage du flux partagé du marché jusqu'à l'ouverture de votre prochaine analyse de niche.",
+        "noKeywordsDescription": "Cette marque n'a pas encore de mots-clés de niche. Affichage du flux partagé du marché jusqu'à ce que vous les définissiez.",
+        "setKeywordsAction": "Définir les mots-clés"
+      }
     },
     "columns": {
       "platform": "Plateforme",

@@ -168,7 +168,133 @@ export function useDiscoveryTrends() {
     staleTime: 30000,
     retry: false,
   });
-  const allVideos = videos.data ?? [];
+  const preferences = useQuery({
+    queryKey: ['discovery-brand-preferences', ...identity],
+    enabled: enabled && relevance === 'brand',
+    queryFn: async () => {
+      const service = await getService();
+      return (await service.getPreferences?.()) ?? null;
+    },
+    staleTime: 60000,
+    retry: false,
+  });
+  const isBrandEmpty =
+    relevance === 'brand' &&
+    !topics.isLoading &&
+    !videos.isLoading &&
+    !hashtags.isLoading &&
+    !sounds.isLoading &&
+    !topics.error &&
+    !videos.error &&
+    !hashtags.error &&
+    !sounds.error &&
+    (topics.data?.trends?.length ?? 0) === 0 &&
+    (videos.data?.length ?? 0) === 0 &&
+    (hashtags.data?.length ?? 0) === 0 &&
+    (sounds.data?.length ?? 0) === 0;
+  const fallbackTopics = useQuery({
+    queryKey: [
+      'discovery-topics',
+      ...identity,
+      'market',
+      hashtagPlatform,
+      videoTimeframe,
+    ],
+    enabled: enabled && isBrandEmpty,
+    queryFn: async ({ signal }) =>
+      (await getService()).getTrendsDiscovery({
+        brandId: scope.brandId,
+        relevance: 'market',
+        platform: hashtagPlatform || undefined,
+        timeframe: videoTimeframe,
+        signal,
+      }),
+    staleTime: 30000,
+    retry: false,
+  });
+  const fallbackVideos = useQuery({
+    queryKey: [
+      'discovery-videos',
+      ...identity,
+      'market',
+      hashtagPlatform,
+      videoTimeframe,
+    ],
+    enabled: enabled && isBrandEmpty,
+    queryFn: async ({ signal }) =>
+      (await getService()).getViralVideos({
+        brandId: scope.brandId,
+        signal,
+        platform: hashtagPlatform || undefined,
+        relevance: 'market',
+        limit: 100,
+        timeframe: videoTimeframe,
+      }),
+    staleTime: 30000,
+    retry: false,
+  });
+  const fallbackHashtags = useQuery({
+    queryKey: [
+      'discovery-hashtags',
+      ...identity,
+      'market',
+      hashtagPlatform,
+      videoTimeframe,
+    ],
+    enabled: enabled && isBrandEmpty,
+    queryFn: async ({ signal }) =>
+      (await getService()).getTrendingHashtags({
+        brandId: scope.brandId,
+        signal,
+        relevance: 'market',
+        timeframe: videoTimeframe,
+        platform: hashtagPlatform || undefined,
+        limit: 24,
+      }),
+    staleTime: 30000,
+    retry: false,
+  });
+  const fallbackSounds = useQuery({
+    queryKey: [
+      'discovery-sounds',
+      ...identity,
+      'market',
+      hashtagPlatform,
+      videoTimeframe,
+    ],
+    enabled: enabled && isBrandEmpty,
+    queryFn: async ({ signal }) =>
+      (await getService()).getTrendingSounds({
+        brandId: scope.brandId,
+        limit: 12,
+        relevance: 'market',
+        platform: hashtagPlatform || undefined,
+        timeframe: videoTimeframe,
+        signal,
+      }),
+    staleTime: 30000,
+    retry: false,
+  });
+  const hasSharedFallbackItems =
+    (fallbackTopics.data?.trends?.length ?? 0) > 0 ||
+    (fallbackVideos.data?.length ?? 0) > 0 ||
+    (fallbackHashtags.data?.length ?? 0) > 0 ||
+    (fallbackSounds.data?.length ?? 0) > 0;
+  const isShowingSharedFallback = isBrandEmpty && hasSharedFallbackItems;
+  const hasNicheKeywords = Boolean(
+    preferences.data &&
+      [
+        ...(preferences.data.keywords ?? []),
+        ...(preferences.data.hashtags ?? []),
+        ...(preferences.data.categories ?? []),
+      ].some((term) => typeof term === 'string' && term.trim().length > 0),
+  );
+  const isPreferencesResolved = preferences.isFetched && !preferences.isError;
+  const activeTopics = isBrandEmpty ? fallbackTopics : topics;
+  const activeVideos = isBrandEmpty ? fallbackVideos : videos;
+  const activeHashtags = isBrandEmpty ? fallbackHashtags : hashtags;
+  const activeSounds = isBrandEmpty ? fallbackSounds : sounds;
+  const allVideos = activeVideos.data ?? [];
   const viralVideos = selectedHashtag
     ? allVideos.filter((video) =>
         (video.hashtags ?? []).some(
@@ -183,19 +309,36 @@ export function useDiscoveryTrends() {
     TRENDS_PLATFORMS,
     relevance,
     setRelevance,
+    isShowingSharedFallback,
+    hasNicheKeywords,
+    isPreferencesResolved,
     selectedHashtag,
     setSelectedHashtag,
     corpusHealth: health.data ?? null,
     isCorpusHealthUnavailable: Boolean(health.error),
-    trendingTopics: topics.data?.trends ?? [],
-    isLoadingTrends: topics.isLoading,
+    trendingTopics: activeTopics.data?.trends ?? [],
+    isLoadingTrends:
+      topics.isLoading || (isBrandEmpty && fallbackTopics.isLoading),
     viralVideos,
-    isLoadingVideos: videos.isLoading,
-    trendingHashtags: hashtags.data ?? [],
-    isLoadingHashtags: hashtags.isLoading,
-    trendingSounds: sounds.data ?? [],
-    isLoadingSounds: sounds.isLoading,
-    error: topics.error || videos.error || hashtags.error || sounds.error,
+    isLoadingVideos:
+      videos.isLoading || (isBrandEmpty && fallbackVideos.isLoading),
+    trendingHashtags: activeHashtags.data ?? [],
+    isLoadingHashtags:
+      hashtags.isLoading || (isBrandEmpty && fallbackHashtags.isLoading),
+    trendingSounds: activeSounds.data ?? [],
+    isLoadingSounds:
+      sounds.isLoading || (isBrandEmpty && fallbackSounds.isLoading),
+    error:
+      topics.error ||
+      videos.error ||
+      hashtags.error ||
+      sounds.error ||
+      (isBrandEmpty
+        ? fallbackTopics.error ||
+          fallbackVideos.error ||
+          fallbackHashtags.error ||
+          fallbackSounds.error
+        : null),
     videoTimeframe,
     setVideoTimeframe,
     hashtagPlatform,
@@ -210,6 +353,15 @@ export function useDiscoveryTrends() {
         health.refetch(),
         hashtags.refetch(),
         sounds.refetch(),
+        ...(relevance === 'brand' ? [preferences.refetch()] : []),
+        ...(isBrandEmpty
+          ? [
+              fallbackTopics.refetch(),
+              fallbackVideos.refetch(),
+              fallbackHashtags.refetch(),
+              fallbackSounds.refetch(),
+            ]
+          : []),
       ]),
   };
 }
