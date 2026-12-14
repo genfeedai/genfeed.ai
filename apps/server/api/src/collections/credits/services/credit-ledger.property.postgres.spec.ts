@@ -102,6 +102,12 @@ function available(model: Model): number {
   return model.balance - model.held;
 }
 
+/** Settlement debt must be repaid before any earned credit is available. */
+function credit(model: Model, amount: number, earned: number): void {
+  model.balance += amount;
+  model.earned = Math.min(model.earned + earned, Math.max(0, model.balance));
+}
+
 /** A spend takes earned credits last, so the earned part is clamped to what is left. */
 function spend(model: Model, amount: number): void {
   const balance = model.balance - amount;
@@ -315,8 +321,7 @@ const tip = (amount: number) =>
       await real.transfers.transfer(input);
       const net =
         amount - Math.floor((amount * CREATOR_PAYMENT_FEE_BPS) / 10_000);
-      model.balance += net;
-      model.earned += net;
+      credit(model, net, net);
       model.replays.push({
         label: `tip ${input.idempotencyKey}`,
         run: async () => {
@@ -371,8 +376,7 @@ const refund = (amount: number) =>
       await give();
       // A refund puts back the earned credits that spends consumed, up to the refund.
       const restored = Math.min(amount, model.earnedSpent);
-      model.balance += amount;
-      model.earned = Math.min(model.earned + restored, model.balance);
+      credit(model, amount, restored);
       model.earnedSpent -= restored;
       model.replays.push({ label: `refund ${idempotencyKey}`, run: give });
     },
@@ -715,47 +719,74 @@ describe.skipIf(!connectionString)(
       await prisma?.$disconnect();
     });
 
-    /** One generated sequence, on a fresh wallet of its own. */
+    async function runSequence(
+      commands: Iterable<fc.AsyncCommand<Model, Real, false>>,
+    ) {
+      const runId = randomUUID();
+      const counter = { value: 0 };
+      const real: Real = {
+        ...build(),
+        db: database(),
+        funder: await seedWorkspace('funder', runId, FUNDER_BALANCE),
+        runId,
+        sequence: { next: () => (counter.value += 1) },
+        subject: await seedWorkspace('subject', runId, OPENING_BALANCE),
+      };
+      const model: Model = {
+        balance: OPENING_BALANCE,
+        earned: 0,
+        earnedSpent: 0,
+        held: 0,
+        replays: [],
+        reservations: [],
+        shortfall: 0,
+      };
+      try {
+        await fc.asyncModelRun(() => ({ model, real }), commands);
+        // Whatever is still open ends in exactly one final state.
+        for (const open of openReservations(model)) {
+          await real.credits.releaseReservation({
+            organizationId: real.subject.organizationId,
+            reservationId: open.id,
+          });
+          model.held -= open.amount;
+          open.status = CreditReservationStatus.RELEASED;
+        }
+        await assertInvariants(model, real);
+        expect(model.held).toBe(0);
+        return model;
+      } finally {
+        await removeWorkspaces();
+      }
+    }
+
     const sequenceProperty = fc.asyncProperty(
       fc.commands([stepArbitrary], { maxCommands: MAX_COMMANDS }),
       async (commands) => {
-        const runId = randomUUID();
-        const counter = { value: 0 };
-        const real: Real = {
-          ...build(),
-          db: database(),
-          funder: await seedWorkspace('funder', runId, FUNDER_BALANCE),
-          runId,
-          sequence: { next: () => (counter.value += 1) },
-          subject: await seedWorkspace('subject', runId, OPENING_BALANCE),
-        };
-        const model: Model = {
-          balance: OPENING_BALANCE,
-          earned: 0,
-          earnedSpent: 0,
-          held: 0,
-          replays: [],
-          reservations: [],
-          shortfall: 0,
-        };
-        try {
-          await fc.asyncModelRun(() => ({ model, real }), commands);
-          // Whatever is still open ends in exactly one final state.
-          for (const open of openReservations(model)) {
-            await real.credits.releaseReservation({
-              organizationId: real.subject.organizationId,
-              reservationId: open.id,
-            });
-            model.held -= open.amount;
-            open.status = CreditReservationStatus.RELEASED;
-          }
-          await assertInvariants(model, real);
-          expect(model.held).toBe(0);
-        } finally {
-          await removeWorkspaces();
-        }
+        await runSequence(commands);
       },
     );
+
+    it('counts only the tip left after repaying settlement debt as earned', async () => {
+      const model = await runSequence([
+        reserve(2, false),
+        reset(0),
+        settle(0, 50),
+        tip(10),
+      ]);
+      expect(model).toMatchObject({ balance: 9, earned: 9, earnedSpent: 0 });
+    });
+
+    it('keeps earned credits at zero when a tip and refund leave settlement debt', async () => {
+      const model = await runSequence([
+        reserve(20, false),
+        reset(0),
+        settle(0, 100),
+        tip(10),
+        refund(5),
+      ]);
+      expect(model).toMatchObject({ balance: -5, earned: 0, earnedSpent: 0 });
+    });
 
     it('applies a reset under larger open holds and keeps the holds', async () => {
       const runId = randomUUID();
