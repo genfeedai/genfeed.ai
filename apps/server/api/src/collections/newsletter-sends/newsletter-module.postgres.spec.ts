@@ -116,6 +116,11 @@ describe.skipIf(!connectionString)(
         await client.query(
           `CREATE TABLE "email_provider_events" ("id" text PRIMARY KEY, "providerMessageId" text NOT NULL, "eventType" text NOT NULL, "occurredAt" timestamp(3) NOT NULL, "processedAt" timestamp(3), "lastAttemptAt" timestamp(3), "createdAt" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
         );
+        await client.query(`
+          CREATE TABLE articles (id text, label text, "organizationId" text, "brandId" text, "isDeleted" boolean);
+          CREATE TABLE posts (LIKE articles);
+          CREATE TABLE creator_subscriptions ("payerUserId" text, "organizationId" text, "brandId" text, "createdAt" timestamp, "isDeleted" boolean);
+        `);
         // The real migration builds every newsletter table under test.
         await client.query(MIGRATION_SQL);
         await client.query(

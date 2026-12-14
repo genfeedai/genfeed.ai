@@ -78,6 +78,7 @@ describe.skipIf(!connectionString)(
     });
     afterEach(async () => {
       const where = { organizationId: { in: [organizationId, foreignOrg] } };
+      await db().creatorSubscription.deleteMany({ where });
       await db().newsletterLinkClick.deleteMany({ where });
       await db().newsletterSendRecipient.deleteMany({ where });
       await db().newsletterSend.deleteMany({ where });
@@ -362,7 +363,10 @@ describe.skipIf(!connectionString)(
           url: 'https://example.test/article',
         },
       ]);
-      expect(result.sources).toEqual([{ count: 1, source: 'profile' }]);
+      expect(result.sources).toMatchObject([
+        { count: 1, source: 'profile', net: 1 },
+        { count: 0, source: 'manual', unsubscribed: 1, net: -1 },
+      ]);
       expect(
         result.growth.find((point) => point.date === '2026-03-05'),
       ).toEqual({ date: '2026-03-05', subscribed: 1, unsubscribed: 1, net: 0 });
@@ -370,6 +374,49 @@ describe.skipIf(!connectionString)(
         result.recentActivity.filter((item) => item.type === 'opened'),
       ).toHaveLength(1);
       expect(JSON.stringify(result)).not.toContain('@example.test');
+    });
+
+    it('reports daily growth and paid conversions for the originating issue without exposing subscriber input', async () => {
+      const issue = await send();
+      await subscriber({
+        source: 'archive',
+        sourceRef: issue.newsletterId,
+        userId,
+        confirmedAt: middle,
+      });
+      await subscriber({
+        source: 'post',
+        sourceRef: 'private@example.test',
+        confirmedAt: before,
+        unsubscribedAt: middle,
+      });
+      await db().creatorSubscription.create({
+        data: {
+          organizationId,
+          brandId,
+          payerOrganizationId: foreignOrg,
+          payerUserId: userId,
+          priceCredits: 50,
+          firstChargeTransferId: randomUUID(),
+          currentPeriodStart: middle,
+          currentPeriodEnd: after,
+          createdAt: new Date(middle.getTime() + 1),
+        },
+      });
+      const result = await report();
+      expect(result.totals).toMatchObject({ netGrowth: 0 });
+      expect(result.sources).toMatchObject([
+        {
+          source: 'archive',
+          label: 'Issue',
+          count: 1,
+          net: 1,
+          paid: 1,
+          growth: [{ date: '2026-03-05', net: 1 }],
+        },
+        { source: 'post', count: 0, unsubscribed: 1, net: -1, paid: 0 },
+      ]);
+      expect(JSON.stringify(result)).not.toContain('private@example.test');
     });
 
     it('returns the newest 20 activities across kinds in occurrence order', async () => {
