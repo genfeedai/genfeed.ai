@@ -3046,8 +3046,8 @@
     },
     "followModal": {
       "byAuthor": "par @{author}",
-      "description": "Recherchez un identifiant pour suivre des comptes sur X, Instagram et TikTok, ou collez un lien de publication pour importer exactement cette publication.",
-      "emptyHint": "Essayez un identifiant public pour suivre des comptes, ou collez un lien de publication (X, Instagram ou TikTok) pour importer exactement cette publication.",
+      "description": "Recherchez un identifiant pour suivre des comptes sur X, Instagram et TikTok, collez le lien d'une liste X publique pour suivre tous ses membres, ou collez un lien de publication pour importer exactement cette publication.",
+      "emptyHint": "Essayez un identifiant public pour suivre des comptes, le lien d'une liste X publique pour suivre tous ses membres, ou un lien de publication (X, Instagram ou TikTok) pour importer exactement cette publication.",
       "following": "Suivi",
       "lookingUp": "Recherche de comptes sur les plateformes…",
       "noAccounts": "Aucun compte trouvé pour cet identifiant.",
@@ -3062,7 +3062,9 @@
         "tiktok": "TikTok",
         "twitter": "X",
         "youtube": "YouTube"
-      }
+      },
+      "list": "Liste",
+      "listHint": "Suivre une liste collecte les dernières publications de tous ses membres."
     },
     "manage": {
       "empty": "Aucune source suivie pour l'instant.",
@@ -3443,7 +3445,8 @@
         "manageSources": "Gérer les sources",
         "syncAll": "Tout synchroniser",
         "manageSourcesDescription": "{count, plural, one {# source suivie pour cette marque.} other {# sources suivies pour cette marque.}}",
-        "noSourcesFollowed": "Aucune source suivie pour l'instant."
+        "noSourcesFollowed": "Aucune source suivie pour l'instant.",
+        "list": "Liste"
       },
       "tableHeaders": {
         "select": "Sélectionner",

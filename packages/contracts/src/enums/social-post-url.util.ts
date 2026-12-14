@@ -98,7 +98,10 @@ function cleanHandle(segment: string | undefined): string | null {
  * return null when the input is anything else.
  */
 export function parseXListId(input: string): string | null {
-  const parsed = extractHostAndPath(input.trim());
+  const trimmed = input.trim();
+  const parsed = extractHostAndPath(
+    HTTP_PROTOCOL_PREFIX_PATTERN.test(trimmed) ? trimmed : `https://${trimmed}`,
+  );
   if (!parsed || !TWITTER_HOSTS.has(parsed.host)) {
     return null;
   }

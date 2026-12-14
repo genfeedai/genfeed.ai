@@ -10,6 +10,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ListeningEvidenceType,
   ListeningSourcePlatform,
+  SocialSourceType,
 } from '@genfeedai/contracts';
 
 const context = {
@@ -40,6 +41,7 @@ function createTopic(sourceCount = 1) {
         isActive: true,
         organizationId: context.organizationId,
         platform: ListeningSourcePlatform.TWITTER,
+        sourceType: SocialSourceType.ACCOUNT as SocialSourceType,
         userId: context.userId,
       },
       sourceId: `source-${index + 1}`,
@@ -75,7 +77,7 @@ function createHarness(
     listeningTopic,
     listeningTopicSource: { update: failedStateUpdate },
   };
-  const sourceCollector = { collectTimeline: vi.fn() };
+  const sourceCollector = { collectList: vi.fn(), collectTimeline: vi.fn() };
   const sourcePostsService = { upsertCollectedPosts: vi.fn() };
   const service = new ListeningTopicCollectorService(
     prisma as unknown as PrismaService,
@@ -435,5 +437,116 @@ describe('ListeningTopicCollectorService', () => {
     expect(
       harness.failedStateUpdate.mock.calls[0]?.[0].data,
     ).not.toHaveProperty('collectionCursor');
+  });
+
+  it('reads an X List source as a list, from the last post it read', async () => {
+    const topic = createTopic();
+    topic.sources[0].source.sourceType = SocialSourceType.LIST;
+    topic.sources[0].source.handle = '42';
+    const harness = createHarness(topic);
+    harness.sourceCollector.collectList.mockResolvedValue({
+      handle: '42',
+      platform: ListeningSourcePlatform.TWITTER,
+      posts: [],
+      provider: 'app-bearer',
+    });
+
+    await harness.service.collectScoped('topic-1', { limit: 10 }, context);
+
+    expect(harness.sourceCollector.collectList).toHaveBeenCalledWith(
+      '42',
+      expect.objectContaining({
+        brandId: 'brand-1',
+        limit: 10,
+        organizationId: 'org-1',
+        sinceId: 'cursor-1',
+      }),
+    );
+    expect(harness.sourceCollector.collectTimeline).not.toHaveBeenCalled();
+  });
+
+  it('reads only the requested sources of the topic, still inside the tenant', async () => {
+    const harness = createHarness();
+    harness.sourceCollector.collectTimeline.mockResolvedValue({
+      handle: 'source-1',
+      platform: ListeningSourcePlatform.TWITTER,
+      posts: [],
+      provider: 'app-bearer',
+    });
+
+    await harness.service.collectScoped('topic-1', {}, context, [
+      'topic-source-1',
+    ]);
+
+    const [query] = harness.listeningTopic.findFirst.mock.calls[0];
+    expect(query.include.sources.where).toMatchObject({
+      brandId: 'brand-1',
+      id: { in: ['topic-source-1'] },
+      isDeleted: false,
+      organizationId: 'org-1',
+    });
+  });
+
+  it('moves past posts that matched nothing, so the next read does not pay for them again', async () => {
+    const harness = createHarness();
+    harness.sourceCollector.collectTimeline.mockResolvedValue({
+      handle: 'source-1',
+      platform: ListeningSourcePlatform.TWITTER,
+      posts: [
+        {
+          createdAt: new Date('2026-08-26T09:00:00.000Z'),
+          id: 'post-newest',
+          platform: ListeningSourcePlatform.TWITTER,
+          text: 'A general company update',
+        },
+        {
+          createdAt: new Date('2026-08-26T08:00:00.000Z'),
+          id: 'post-older',
+          platform: ListeningSourcePlatform.TWITTER,
+          text: 'Another update',
+        },
+      ],
+      provider: 'app-bearer',
+    });
+
+    await harness.service.collectScoped('topic-1', {}, context);
+
+    expect(harness.listeningEvidence.upsert).not.toHaveBeenCalled();
+    expect(harness.listeningTopicSource.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ collectionCursor: 'post-newest' }),
+      }),
+    );
+  });
+
+  it('keeps a post whose language is unknown and drops one in another language', async () => {
+    const harness = createHarness();
+    harness.sourceCollector.collectTimeline.mockResolvedValue({
+      handle: 'source-1',
+      platform: ListeningSourcePlatform.TWITTER,
+      posts: [undefined, 'und', 'fr'].map((language) => ({
+        createdAt: new Date('2026-08-26T09:00:00.000Z'),
+        id: `post-${language ?? 'missing'}`,
+        language,
+        platform: ListeningSourcePlatform.TWITTER,
+        text: 'AI agents in production',
+      })),
+      provider: 'app-bearer',
+    });
+    harness.sourcePostsService.upsertCollectedPosts.mockResolvedValue({
+      posts: [
+        { externalId: 'post-missing', id: 'source-post-1' },
+        { externalId: 'post-und', id: 'source-post-2' },
+      ],
+      rejectedCount: 0,
+    });
+
+    await harness.service.collectScoped('topic-1', {}, context);
+
+    const [, stored] =
+      harness.sourcePostsService.upsertCollectedPosts.mock.calls[0];
+    expect(
+      stored.map(({ externalId }: { externalId: string }) => externalId),
+    ).toEqual(['post-missing', 'post-und']);
   });
 });

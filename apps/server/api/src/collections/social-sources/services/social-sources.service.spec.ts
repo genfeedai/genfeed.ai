@@ -31,8 +31,10 @@ describe('SocialSourcesService', () => {
     upsertCollectedPosts: vi.fn(),
   };
   const sourceCollector = {
+    collectList: vi.fn(),
     collectPost: vi.fn(),
     collectTimeline: vi.fn(),
+    resolveListName: vi.fn(),
   };
   const brand = {
     findFirst: vi.fn(),
@@ -1030,4 +1032,128 @@ describe('SocialSourcesService', () => {
       );
     },
   );
+
+  describe('X Lists', () => {
+    const listUrl = 'https://x.com/i/lists/1234567890';
+    const scope = { brandId: 'brand-1', organizationId: 'org-1' };
+    const listSource = {
+      ...scope,
+      displayName: 'Founders',
+      externalId: '1234567890',
+      handle: '1234567890',
+      id: 'source-1',
+      platform: SocialSourcePlatform.TWITTER,
+      profileUrl: listUrl,
+      sourceType: SocialSourceType.LIST,
+      userId: 'user-1',
+    };
+
+    beforeEach(() => {
+      brand.findFirst.mockResolvedValue({ id: 'brand-1' });
+      socialSource.findFirst.mockResolvedValue(listSource);
+      socialSource.update.mockResolvedValue(listSource);
+    });
+
+    it('follows a pasted list link as a list, not as an account', async () => {
+      socialSource.create.mockResolvedValue(listSource);
+
+      await service.createScoped(
+        { handle: listUrl, platform: SocialSourcePlatform.TWITTER },
+        { ...scope, userId: 'user-1' },
+      );
+
+      expect(socialSource.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          handle: '1234567890',
+          profileUrl: listUrl,
+          sourceType: SocialSourceType.LIST,
+        }),
+      });
+    });
+
+    it('validates a list by its name and reads no account timeline', async () => {
+      sourceCollector.resolveListName.mockResolvedValue('Founders');
+
+      await expect(
+        service.validateSource('twitter', listUrl, scope),
+      ).resolves.toEqual({
+        displayName: 'Founders',
+        externalId: '1234567890',
+        handle: '1234567890',
+        platform: SocialSourcePlatform.TWITTER,
+        profileUrl: listUrl,
+        sourceType: SocialSourceType.LIST,
+        valid: true,
+      });
+      expect(sourceCollector.collectTimeline).not.toHaveBeenCalled();
+    });
+
+    it('says a list X does not show is missing or private', async () => {
+      sourceCollector.resolveListName.mockResolvedValue(null);
+
+      await expect(
+        service.validateSource('twitter', listUrl, scope),
+      ).resolves.toEqual({
+        error: 'List not found, or it is private',
+        valid: false,
+      });
+    });
+
+    it('does not turn a followed list into another list or an account', async () => {
+      for (const dto of [
+        { handle: 'genfeed' },
+        { sourceType: SocialSourceType.ACCOUNT },
+        { platform: SocialSourcePlatform.TIKTOK },
+      ]) {
+        await expect(
+          service.updateScoped('source-1', dto, scope),
+        ).rejects.toThrow('An X List keeps its list id');
+      }
+      expect(socialSource.update).not.toHaveBeenCalled();
+
+      await service.updateScoped('source-1', { isActive: false }, scope);
+      expect(socialSource.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('syncs the list and keeps its name instead of taking a member’s', async () => {
+      sourceCollector.collectList.mockResolvedValue({
+        handle: '1234567890',
+        platform: SocialSourcePlatform.TWITTER,
+        posts: [
+          {
+            authorDisplayName: 'A member',
+            authorFollowersCount: 10,
+            authorId: 'member-1',
+            authorUsername: 'member',
+            id: '99',
+            platform: SocialSourcePlatform.TWITTER,
+            text: 'From a list member',
+          },
+        ],
+        provider: 'app-bearer',
+      });
+      sourcePostsService.upsertCollectedPosts.mockResolvedValue({
+        posts: [{ externalId: '99', id: 'post-1' }],
+        rejectedCount: 0,
+      });
+
+      await service.syncSource('source-1', scope);
+
+      expect(sourceCollector.collectList).toHaveBeenCalledWith(
+        '1234567890',
+        expect.objectContaining(scope),
+      );
+      expect(sourceCollector.collectTimeline).not.toHaveBeenCalled();
+      const data = socialSource.update.mock.calls.at(-1)?.[0].data;
+      expect(data).toMatchObject({ lastPostExternalId: '99' });
+      for (const field of [
+        'displayName',
+        'externalId',
+        'followersCount',
+        'profileUrl',
+      ]) {
+        expect(data[field]).toBeUndefined();
+      }
+    });
+  });
 });

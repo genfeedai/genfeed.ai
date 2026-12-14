@@ -159,4 +159,39 @@ describe('official X timeline prospective exposure metadata', () => {
       thumbnailUrl: 'https://pbs.twimg.com/poster.jpg',
     });
   });
+
+  it('reads a list with the app bearer and keeps each post with its author', async () => {
+    const getListTimeline = vi.fn(async () => [
+      {
+        authorId: 'member-1',
+        authorUsername: 'member',
+        id: '99',
+        inReplyToId: null,
+        isRetweet: false,
+        language: 'en',
+        text: 'From a list member',
+      },
+    ]);
+    const provider = new TwitterAppBearerProvider({
+      getListTimeline,
+    } as unknown as TwitterService);
+
+    const result = await provider.collectList('42', {
+      includeReposts: false,
+      limit: 10,
+      sinceId: '90',
+    });
+
+    expect(getListTimeline).toHaveBeenCalledWith('42', {
+      excludeRetweets: true,
+      maxResults: 10,
+      sinceId: '90',
+    });
+    expect(result).toMatchObject({
+      handle: '42',
+      platform: SocialSourcePlatform.TWITTER,
+      posts: [{ authorUsername: 'member', id: '99', language: 'en' }],
+      provider: 'app-bearer',
+    });
+  });
 });

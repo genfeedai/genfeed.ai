@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseSocialPostUrl } from '../../src/enums/social-post-url.util';
+import {
+  buildXListUrl,
+  parseSocialPostUrl,
+  parseXListId,
+} from '../../src/enums/social-post-url.util';
 import { SocialSourcePlatform } from '../../src/enums/source-collector.enum';
 
 describe('parseSocialPostUrl', () => {
@@ -178,5 +182,31 @@ describe('parseSocialPostUrl', () => {
         parseSocialPostUrl('https://www.linkedin.com/posts/no-activity-here'),
       ).toBeNull();
     });
+  });
+});
+
+describe('parseXListId', () => {
+  it.each([
+    'https://x.com/i/lists/1234567890',
+    'https://www.twitter.com/i/lists/1234567890?s=20',
+    ' x.com/i/lists/1234567890/ ',
+  ])('reads the list id out of %s', (input) => {
+    expect(parseXListId(input)).toBe('1234567890');
+  });
+
+  it.each([
+    'https://x.com/openai',
+    'https://x.com/openai/status/1234567890',
+    'https://x.com/openai/lists/1234567890',
+    'https://x.com/i/lists/founders',
+    'https://x.com/i/lists',
+    'https://example.com/i/lists/1234567890',
+    '1234567890',
+  ])('returns null for %s', (input) => {
+    expect(parseXListId(input)).toBeNull();
+  });
+
+  it('reads back the id of a link it built', () => {
+    expect(parseXListId(buildXListUrl('42'))).toBe('42');
   });
 });
