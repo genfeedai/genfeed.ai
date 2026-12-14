@@ -4,17 +4,19 @@ import type {
   PostRepurposeService,
   RepurposePostParams,
 } from '@api/collections/posts/services/post-repurpose.service';
-import type { SourcePostLibraryService } from '@api/collections/source-posts/services/source-post-library.service';
+import {
+  type SourcePostLibraryService,
+  SourcePostMediaPendingError,
+} from '@api/collections/source-posts/services/source-post-library.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform, PostRepurposeMode } from '@genfeedai/contracts';
 import type { LoggerService } from '@libs/logger/logger.service';
-import {
-  BadRequestException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 
 interface PostRow {
+  parentId?: string;
+  targetSettings?: unknown;
   brandId: string;
   groupId: string | null;
   id: string;
@@ -172,13 +174,21 @@ function harness(
     },
   } as unknown as PrismaService;
 
+  const locks = new Set<string>();
   const cache = {
-    withLock: async <T>(_key: string, fn: () => Promise<T>) =>
-      options.isLocked ? null : fn(),
+    withLock: async <T>(key: string, fn: () => Promise<T>) => {
+      if (options.isLocked || locks.has(key)) return null;
+      locks.add(key);
+      try {
+        return await fn();
+      } finally {
+        locks.delete(key);
+      }
+    },
   } as unknown as CacheService;
 
   const library = {
-    saveAsPost: async (
+    resolveBreakoutPost: async (
       sourcePostId: string,
       context: { brandId: string; organizationId: string },
     ) => {
@@ -193,7 +203,7 @@ function harness(
             organizationId: context.organizationId,
           }),
         );
-      return { ingredientIds: [], isCreated: true, postId: id };
+      return id;
     },
   } as unknown as SourcePostLibraryService;
 
@@ -219,14 +229,19 @@ function harness(
     },
   } as unknown as LoggerService;
 
+  const values: string[] = [];
   const listener = new BreakoutRepurposeDraftsListener(
     prisma,
     cache,
     library,
     repurposer,
     logger,
+    {
+      update: async (_ref: unknown, input: { value: string }) =>
+        values.push(input.value),
+    } as never,
   );
-  return { listener, posts, requests, saves, state, warnings };
+  return { values, listener, posts, requests, saves, state, warnings };
 }
 
 const draftsOf = (posts: PostRow[], postId: string) =>
@@ -236,6 +251,63 @@ const draftsOf = (posts: PostRow[], postId: string) =>
     .sort();
 
 describe('BreakoutRepurposeDraftsListener', () => {
+  it('serializes different winners sharing a group without blocking unrelated groups', async () => {
+    const h = harness({
+      posts: [
+        post({ groupId: 'g' }),
+        post({ id: 'b', groupId: 'g', platform: Platform.LINKEDIN }),
+        post({ id: 'c', groupId: 'other' }),
+      ],
+    });
+    await Promise.all(
+      [
+        winner(),
+        winner({ postId: 'b', responseId: 'b', platform: Platform.LINKEDIN }),
+        winner({ postId: 'c', responseId: 'c' }),
+      ].map((event) => h.listener.handleWinnerDetected(event)),
+    );
+    expect(
+      h.requests
+        .filter((r) => r.platform === Platform.TWITTER)
+        .map((r) => r.postId)
+        .sort(),
+    ).toEqual(['c', 'post-a']);
+  });
+
+  it.each([
+    { parentId: 'root' },
+    { targetSettings: { extensionCapture: { publicationKind: 'reply' } } },
+  ])('rejects a reply at execution time %j', async (fields) => {
+    const h = harness({ posts: [post(fields)] });
+    expect(await h.listener.draft(winner())).toEqual([]);
+  });
+
+  it('notes a failed copy on the original offer and clears the note on recovery', async () => {
+    const h = harness({
+      posts: [],
+      saveError: new BadRequestException('expired'),
+    });
+    const event = winner({
+      postId: null,
+      sourcePostId: 'native-a',
+      offer: { id: 'activity', value: 'Winner', currentValue: 'Winner' },
+    });
+    await h.listener.handleWinnerDetected(event);
+    expect(h.warnings[0]?.context.error).toBe('expired');
+    expect(h.values[0]).toContain('Drafts were not created');
+    await h.listener.handleWinnerDetected({
+      ...event,
+      offer: { id: 'activity', value: 'Winner', currentValue: h.values[0] },
+    });
+    expect(h.values).toHaveLength(1);
+    h.state.saveError = undefined;
+    await h.listener.handleWinnerDetected({
+      ...event,
+      offer: { id: 'activity', value: 'Winner', currentValue: h.values[0] },
+    });
+    expect(h.values[1]).toBe('Winner');
+  });
+
   it('saves nothing for an organization that has not opted in', async () => {
     const h = harness({ isEnabled: false });
 
@@ -388,7 +460,7 @@ describe('BreakoutRepurposeDraftsListener', () => {
   it('drafts a native video on a later collection once its copy is done', async () => {
     const h = harness({
       posts: [],
-      saveError: new ServiceUnavailableException('Save the post again'),
+      saveError: new SourcePostMediaPendingError('Save the post again'),
     });
     const native = winner({ postId: null, sourcePostId: 'native-a' });
 

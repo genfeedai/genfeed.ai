@@ -37,11 +37,11 @@ export function useOrganization(): UseOrganizationReturn {
       try {
         const service = await getOrganizationsService();
 
-        await service.patchSettings(organizationId, {
+        const saved = await service.patchSettings(organizationId, {
           [key]: value,
         });
 
-        await refresh();
+        await refresh(saved);
 
         logger.info(`${url} success`);
       } catch (err) {

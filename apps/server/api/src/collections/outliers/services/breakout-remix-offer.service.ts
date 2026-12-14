@@ -153,32 +153,40 @@ export class BreakoutRemixOfferService {
       sourcePostId: payload.sourcePostId,
       userId: actor.userId,
     };
-    this.events?.emit(BREAKOUT_WINNER_DETECTED_EVENT, winner);
+
     const preview =
       snippet(post?.label) ??
       snippet(post?.description) ??
       snippet(nativePost?.text);
-    const recorded = await this.activityRecorder.record({
-      alert: {
-        deduplicationKey: `${ActivityKey.BREAKOUT_REMIX_OFFERED}/${response.id}`,
-        occurredAt: response.detectedAt,
-        payload: { ...payload },
-        source: {
-          id: response.id,
-          type: BREAKOUT_REMIX_OFFER_SOURCE_TYPE,
+    const value = preview
+      ? `“${preview}” is outperforming your usual ${platformLabel(source.platform)} posts`
+      : `Your ${platformLabel(source.platform)} post is outperforming your usual posts`;
+    try {
+      const recorded = await this.activityRecorder.record({
+        alert: {
+          deduplicationKey: `${ActivityKey.BREAKOUT_REMIX_OFFERED}/${response.id}`,
+          occurredAt: response.detectedAt,
+          payload: { ...payload },
+          source: {
+            id: response.id,
+            type: BREAKOUT_REMIX_OFFER_SOURCE_TYPE,
+          },
         },
-      },
-      brandId: source.brandId,
-      entityId: response.id,
-      entityModel: BREAKOUT_REMIX_OFFER_ENTITY_MODEL,
-      key: ActivityKey.BREAKOUT_REMIX_OFFERED,
-      organizationId: source.organizationId,
-      source: ActivitySource.BREAKOUT_DETECTION,
-      userId: actor.userId,
-      value: preview
-        ? `“${preview}” is outperforming your usual ${platformLabel(source.platform)} posts`
-        : `Your ${platformLabel(source.platform)} post is outperforming your usual posts`,
-    });
-    return recorded.id;
+        brandId: source.brandId,
+        entityId: response.id,
+        entityModel: BREAKOUT_REMIX_OFFER_ENTITY_MODEL,
+        key: ActivityKey.BREAKOUT_REMIX_OFFERED,
+        organizationId: source.organizationId,
+        source: ActivitySource.BREAKOUT_DETECTION,
+        userId: actor.userId,
+        value,
+      });
+      if (nativePost && !post)
+        winner.offer = { id: recorded.id, value, currentValue: recorded.value };
+      return recorded.id;
+    } finally {
+      // A recorder outage must not suppress drafting.
+      this.events?.emit(BREAKOUT_WINNER_DETECTED_EVENT, winner);
+    }
   }
 }

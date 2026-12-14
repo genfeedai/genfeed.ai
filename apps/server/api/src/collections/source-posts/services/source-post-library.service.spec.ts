@@ -6,7 +6,10 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 vi.mock(
   '@api/collections/posts/services/post-publication-capture.write',
-  () => ({
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@api/collections/posts/services/post-publication-capture.write')
+    >()),
     recordExternalPublicationWrite: vi.fn(),
   }),
 );
@@ -44,6 +47,9 @@ type CaptureResult = Awaited<ReturnType<typeof recordExternalPublicationWrite>>;
  */
 function matches(row: Row, where: Row): boolean {
   return Object.entries(where).every(([key, expected]) => {
+    if (expected === undefined) return true;
+    if (key === 'OR')
+      return (expected as Row[]).some((option) => matches(row, option));
     const actual = row[key];
     if (key === 'ingredientLinks') {
       const allowed = (
@@ -238,6 +244,8 @@ describe('SourcePostLibraryService', () => {
           id: `post-${posts.length + 1}`,
           organizationId: scope.organizationId,
           brandId: input.brandId,
+          platform: input.platform,
+          targetExecutionState: 'published',
           isDeleted: false,
           url,
           externalId: input.externalId,
@@ -251,6 +259,29 @@ describe('SourcePostLibraryService', () => {
         return { postId: post.id, created: true } as CaptureResult;
       },
     );
+  });
+
+  it('reuses edited native saves without restoring media and respects deletion', async () => {
+    const saved = await service.saveAsPost('sp-1', context);
+    posts[0].ingredientIds = [];
+    fetchedUrls = [];
+    expect(await service.resolveBreakoutPost('sp-1', context)).toBe(
+      saved.postId,
+    );
+    expect(posts[0].ingredientIds).toEqual([]);
+    posts[0].isDeleted = true;
+    expect(await service.resolveBreakoutPost('sp-1', context)).toBeNull();
+    expect(fetchedUrls).toEqual([]);
+  });
+
+  it.each([
+    {},
+    { inReplyToId: 'other' },
+    { authorId: 'me', inReplyToId: 'me' },
+  ])('never auto-saves ambiguous or non-standalone X items %j', async (raw) => {
+    sourcePosts = [ownReel({ platform: 'twitter', raw })];
+    expect(await service.resolveBreakoutPost('sp-1', context)).toBeNull();
+    expect(posts).toEqual([]);
   });
 
   it('copies own-account media into the Library and records a provider-read post', async () => {
@@ -530,6 +561,17 @@ describe('SourcePostLibraryService', () => {
     await expect(service.saveAsPost('sp-1', context)).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  it('completes the initial automatic save after video copying finishes', async () => {
+    ingest = () => Promise.reject(new AgentSourceImportPendingError('pending'));
+    await expect(
+      service.resolveBreakoutPost('sp-1', context),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(posts).toEqual([]);
+    ingest = storeMedia;
+    expect(await service.resolveBreakoutPost('sp-1', context)).toBe('post-1');
+    expect(posts[0].ingredientIds).toHaveLength(1);
   });
 
   it('asks to retry while a video is still being copied', async () => {

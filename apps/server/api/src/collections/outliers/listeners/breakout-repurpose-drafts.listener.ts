@@ -4,7 +4,11 @@ import {
   type BreakoutWinnerDetectedEvent,
 } from '@api/collections/outliers/breakout-winner-detected.event';
 import { PostRepurposeService } from '@api/collections/posts/services/post-repurpose.service';
-import { SourcePostLibraryService } from '@api/collections/source-posts/services/source-post-library.service';
+import {
+  SourcePostLibraryService,
+  SourcePostMediaPendingError,
+} from '@api/collections/source-posts/services/source-post-library.service';
+import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -17,9 +21,10 @@ import {
   getChannelCapability,
   resolveChannelStatusIssue,
 } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
+import { isReplyPost } from '@genfeedai/helpers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { HttpException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 
 /** Long enough for a save and a handful of drafts; the lock is extended while it runs. */
@@ -27,6 +32,8 @@ const DRAFTS_LOCK_TTL_SECONDS = 120;
 
 /** Far above the accounts one brand connects; it only bounds the read. */
 const MAX_BRAND_CREDENTIALS = 200;
+const SAVE_FAILURE_NOTE =
+  '. Drafts were not created because the post could not be saved. Check the original media and try saving it to your Library.';
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -61,6 +68,7 @@ export class BreakoutRepurposeDraftsListener {
     private readonly library: SourcePostLibraryService,
     private readonly repurposer: PostRepurposeService,
     private readonly logger: LoggerService,
+    private readonly activities: ActivityRecorderService,
   ) {}
 
   @OnEvent(BREAKOUT_WINNER_DETECTED_EVENT)
@@ -70,7 +78,7 @@ export class BreakoutRepurposeDraftsListener {
     try {
       // The API and the workers both collect; one of them drafts a given breakout at a time.
       await this.cache.withLock(
-        `breakout-repurpose-drafts:${event.organizationId}:${event.responseId}`,
+        `breakout-repurpose-drafts:${event.organizationId}:${event.sourcePostId ?? event.postId}`,
         () => this.draft(event),
         DRAFTS_LOCK_TTL_SECONDS,
       );
@@ -95,15 +103,28 @@ export class BreakoutRepurposeDraftsListener {
     const postId = await this.resolvePostId(event);
     if (!postId) return [];
     const source = await this.prisma.post.findFirst({
-      select: { groupId: true, id: true },
+      select: { groupId: true, id: true, parentId: true, targetSettings: true },
       where: scopedWhere(event.organizationId, {
         brandId: event.brandId,
         id: postId,
         isDeleted: false,
       }),
     });
-    if (!source) return [];
+    if (!source || isReplyPost(source)) return [];
 
+    return (
+      (await this.cache.withLock(
+        `breakout-repurpose-group:${event.organizationId}:${event.brandId}:${source.groupId ?? source.id}`,
+        () => this.draftTargets(event, source),
+        DRAFTS_LOCK_TTL_SECONDS,
+      )) ?? []
+    );
+  }
+
+  private async draftTargets(
+    event: BreakoutWinnerDetectedEvent,
+    source: { groupId: string | null; id: string },
+  ): Promise<string[]> {
     const drafted: string[] = [];
     for (const target of await this.targets(event, source)) {
       try {
@@ -130,22 +151,52 @@ export class BreakoutRepurposeDraftsListener {
     return drafted;
   }
 
-  /** A native post becomes a Library post first; refusals there are expected and quiet. */
+  private async updateOffer(
+    event: BreakoutWinnerDetectedEvent,
+    failed: boolean,
+  ) {
+    const offer = event.offer;
+    if (!offer) return;
+    if (Boolean(offer.currentValue?.endsWith(SAVE_FAILURE_NOTE)) === failed)
+      return;
+    try {
+      await this.activities.update(
+        { id: offer.id, organizationId: event.organizationId },
+        { value: failed ? offer.value + SAVE_FAILURE_NOTE : offer.value },
+      );
+    } catch (error: unknown) {
+      this.logger.warn('Could not update the breakout offer', {
+        ...this.context,
+        error: errorMessage(error),
+        responseId: event.responseId,
+      });
+    }
+  }
+
   private async resolvePostId(
     event: BreakoutWinnerDetectedEvent,
   ): Promise<string | null> {
     if (event.postId) return event.postId;
     // TikTok gives no video file to save, so a native TikTok post cannot travel.
     if (!event.sourcePostId || event.platform === Platform.TIKTOK) return null;
+    let saved: string | null;
     try {
-      const saved = await this.library.saveAsPost(event.sourcePostId, {
+      saved = await this.library.resolveBreakoutPost(event.sourcePostId, {
         brandId: event.brandId,
         organizationId: event.organizationId,
         userId: event.userId,
       });
-      return saved.postId;
     } catch (error: unknown) {
-      if (!(error instanceof HttpException)) throw error;
+      if (!(error instanceof SourcePostMediaPendingError)) {
+        this.logger.warn('Breakout drafts were not created', {
+          ...this.context,
+          organizationId: event.organizationId,
+          sourcePostId: event.sourcePostId,
+          error: errorMessage(error),
+        });
+        await this.updateOffer(event, true);
+        return null;
+      }
       this.logger.log('Breakout drafts wait for the post to be saved', {
         ...this.context,
         error: errorMessage(error),
@@ -154,6 +205,8 @@ export class BreakoutRepurposeDraftsListener {
       });
       return null;
     }
+    if (saved) await this.updateOffer(event, false);
+    return saved;
   }
 
   /**

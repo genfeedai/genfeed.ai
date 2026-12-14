@@ -11,6 +11,7 @@ export const BREAKOUT_WINNER_DETECTED_EVENT = 'breakout.winner.detected';
 /** Exactly one of `postId` (published from Genfeed) or `sourcePostId` (native) is set. */
 export interface BreakoutWinnerDetectedEvent {
   brandId: string;
+  offer?: { id: string; value: string; currentValue?: string | null };
   organizationId: string;
   platform: Platform;
   postId: string | null;

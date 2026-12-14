@@ -196,6 +196,7 @@ describe('BreakoutRemixOfferService', () => {
     await h.service.offer(actor, source);
 
     expect(h.emitted[0]?.payload).toMatchObject({
+      offer: expect.objectContaining({ id: 'activity-1' }),
       postId: null,
       sourcePostId: 'source-a',
     });
