@@ -20,6 +20,8 @@ import type {
   IPublicNewsletterIssue,
   IPublicNewsletterIssueSummary,
 } from '@genfeedai/contracts/interfaces';
+import { ConfigService } from '@libs/config/config.service';
+import { signCdnUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -84,6 +86,7 @@ export class NewsletterPublicService {
     private readonly prisma: PrismaService,
     private readonly emails: NewsletterEmailService,
     private readonly brandKitAssets: BrandKitAssetsService,
+    private readonly config: ConfigService,
   ) {}
 
   /** Record a first-party click and return the stored destination. */
@@ -198,30 +201,35 @@ export class NewsletterPublicService {
     return subscriber.brand.label;
   }
 
-  /** Signed URL of the brand's logo or banner, for the email header. */
+  isTestUnsubscribe(token: string): boolean {
+    return this.emails.readToken('test-unsubscribe', token) !== null;
+  }
+
+  /** Only publicly visible brands can be resolved by a bare id. */
   async brandAssetUrl(
-    brandId: string,
+    idOrToken: string,
     role: 'logo' | 'banner',
   ): Promise<string> {
-    if (!ENTITY_ID_PATTERN.test(brandId)) throw new NotFoundException('Image');
-    // tenant-scope-ignore: brand images are public in the emails that embed them; the brand's organization is read from the row.
+    const signedId = this.emails.readToken(`brand-${role}`, idOrToken);
+    if (!signedId && !ENTITY_ID_PATTERN.test(idOrToken))
+      throw new NotFoundException('Image');
+    // tenant-scope-ignore: an asset capability grants only the signed brand and role. Bare ids require a public profile. The row supplies the organization for the kit lookup.
     const brand = await this.prisma.brand.findFirst({
       select: { id: true, organizationId: true },
-      where: { id: brandId, isDeleted: false },
+      where: signedId
+        ? { id: signedId, isDeleted: false }
+        : { ...PUBLIC_BRAND_WHERE, id: idOrToken },
     });
     if (!brand) throw new NotFoundException('Image');
-    const hasNewsletter = await this.prisma.brandSubscriber.findFirst({
-      select: { id: true },
-      where: scopedWhere(brand.organizationId, { brandId }),
-    });
-    if (!hasNewsletter) throw new NotFoundException('Image');
     const kit = await this.brandKitAssets.resolveBrandKitAssets(
       brand.id,
       brand.organizationId,
     );
     const url = kit[role]?.url;
     if (!url) throw new NotFoundException('Image');
-    return url;
+    return this.config.isAuthorizedMediaDeliveryEnabled
+      ? signCdnUrl(url, this.config.mediaUrlConfig)
+      : url;
   }
 
   /** The browser version of a published issue, in the brand's look. */
