@@ -18,7 +18,7 @@ export async function handleRemixTool(
       );
       break;
     case 'import_research_ad':
-      result = await client.importResearchAd(
+      result = await client.remix.importResearchAd(
         remixToolSchemas.import_research_ad.parse(args),
       );
       break;

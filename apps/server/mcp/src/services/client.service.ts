@@ -150,7 +150,8 @@ export class ClientService {
   private readonly campaigns: CampaignClient;
   private readonly presets: PresetsClient;
   private readonly models3d: Models3dClient;
-  private readonly remix: RemixClient;
+  /** The remix proxy; the ad import (#13240) calls it directly. */
+  readonly remix: RemixClient;
   private readonly workflows: WorkflowClient;
   private readonly workspace: WorkspaceClient;
   private readonly ads: AdsClient;
@@ -449,9 +450,6 @@ export class ClientService {
 
   importSourcePost(input: RemixToolInput<'import_source_post'>) {
     return this.remix.importSourcePost(input);
-  }
-  importResearchAd(input: RemixToolInput<'import_research_ad'>) {
-    return this.remix.importResearchAd(input);
   }
   createRemixConcept(input: RemixToolInput<'create_remix_concept'>) {
     return this.remix.createRemixConcept(input);

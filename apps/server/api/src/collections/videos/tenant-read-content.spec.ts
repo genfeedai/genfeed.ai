@@ -283,6 +283,7 @@ describe('content mandatory selected-data regressions', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
     expect(await selectedRead(() => c.listAds(actor, selectedBrand))).toEqual([
       tenantRows[1],

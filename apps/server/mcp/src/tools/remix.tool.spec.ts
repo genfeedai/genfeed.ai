@@ -71,7 +71,7 @@ const cases = [
 ] as const;
 
 function build() {
-  return Object.fromEntries(
+  const methods = Object.fromEntries(
     cases.map(([, method]) => [
       method,
       vi.fn().mockResolvedValue({
@@ -81,6 +81,8 @@ function build() {
       }),
     ]),
   );
+  // The ad import calls the remix proxy itself; it shares the same mocks.
+  return Object.defineProperty(methods, 'remix', { value: methods });
 }
 
 describe('handleRemixTool', () => {
