@@ -99,6 +99,25 @@ describe('usePostDetail', () => {
     );
   });
 
+  it('saves a typed reply as a child of the loaded X post', async () => {
+    const save = vi
+      .fn()
+      .mockResolvedValue({ ...post, id: 'reply-1', description: 'My reply' });
+    mockGetPostsService.mockResolvedValue({ findOne: mockFindOne, post: save });
+    const { result } = renderHook(
+      () => usePostDetail({ postId: post.id, scope: PageScope.PUBLISHING }),
+      { wrapper: queryClientWrapper() },
+    );
+    await waitFor(() => expect(result.current.canAddThread).toBe(true));
+    await act(async () => {
+      await result.current.handleAddReply('My reply');
+    });
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({ parentId: post.id, description: 'My reply' }),
+    );
+    expect(result.current.childDescriptions.get('reply-1')).toBe('My reply');
+  });
+
   it('loads post data on mount', async () => {
     const { result } = renderHook(
       () => usePostDetail({ postId: 'post-1', scope: PageScope.PUBLISHING }),

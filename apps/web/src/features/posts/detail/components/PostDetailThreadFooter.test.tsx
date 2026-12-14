@@ -33,7 +33,7 @@ function buildProps(
     childDescriptions: new Map(),
     firstCommentPost: null,
     grokQuestion: null,
-    handleAddToThread: vi.fn().mockResolvedValue(undefined),
+    handleAddReply: vi.fn().mockResolvedValue(undefined),
     handleSetGrokQuestion: vi.fn(),
     handleToggleFirstComment: vi.fn(),
     handleToggleGrokFeedback: vi.fn(),
@@ -63,36 +63,36 @@ describe('PostDetailThreadFooter reply composer', () => {
   });
 
   it('adds the typed reply, not placeholder text, and clears the box', async () => {
-    const handleAddToThread = vi.fn().mockResolvedValue(undefined);
-    render(<PostDetailThreadFooter {...buildProps({ handleAddToThread })} />);
+    const handleAddReply = vi.fn().mockResolvedValue(undefined);
+    render(<PostDetailThreadFooter {...buildProps({ handleAddReply })} />);
 
     fireEvent.change(replyBox(), { target: { value: '  Second thought  ' } });
     fireEvent.click(addButton());
 
     await waitFor(() => expect(replyBox()).toHaveValue(''));
-    expect(handleAddToThread).toHaveBeenCalledWith('Second thought');
+    expect(handleAddReply).toHaveBeenCalledWith('Second thought');
   });
 
   it('submits with Cmd+Enter', async () => {
-    const handleAddToThread = vi.fn().mockResolvedValue(undefined);
-    render(<PostDetailThreadFooter {...buildProps({ handleAddToThread })} />);
+    const handleAddReply = vi.fn().mockResolvedValue(undefined);
+    render(<PostDetailThreadFooter {...buildProps({ handleAddReply })} />);
 
     fireEvent.change(replyBox(), { target: { value: 'Via keyboard' } });
     fireEvent.keyDown(replyBox(), { key: 'Enter', metaKey: true });
 
     await waitFor(() =>
-      expect(handleAddToThread).toHaveBeenCalledWith('Via keyboard'),
+      expect(handleAddReply).toHaveBeenCalledWith('Via keyboard'),
     );
   });
 
   it('keeps the draft when adding fails', async () => {
-    const handleAddToThread = vi.fn().mockRejectedValue(new Error('boom'));
-    render(<PostDetailThreadFooter {...buildProps({ handleAddToThread })} />);
+    const handleAddReply = vi.fn().mockRejectedValue(new Error('boom'));
+    render(<PostDetailThreadFooter {...buildProps({ handleAddReply })} />);
 
     fireEvent.change(replyBox(), { target: { value: 'Keep me' } });
     fireEvent.click(addButton());
 
-    await waitFor(() => expect(handleAddToThread).toHaveBeenCalled());
+    await waitFor(() => expect(handleAddReply).toHaveBeenCalled());
     await waitFor(() => expect(addButton()).not.toBeDisabled());
     expect(replyBox()).toHaveValue('Keep me');
   });

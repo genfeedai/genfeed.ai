@@ -131,7 +131,7 @@ function createHookData(
     focusedPostId: post.id,
     getPostsService: vi.fn(),
     handleAddThreadPosts: vi.fn(),
-    handleAddToThread: vi.fn(),
+    handleAddReply: vi.fn(),
     handleDraftThread: vi.fn(),
     handleSetGrokQuestion: vi.fn(),
     handleChangeMedia: vi.fn(),

@@ -46,7 +46,7 @@ export interface UsePostDetailThreadReturn {
   setDragOverDividerIndex: (index: number | null) => void;
 
   // Handlers
-  handleAddToThread: (text: string) => Promise<void>;
+  handleAddReply: (text: string) => Promise<void>;
   handleAddThreadPosts: (descriptions: string[]) => Promise<void>;
   handleSetGrokQuestion: (question: string) => Promise<void>;
   handleExpandToThread: (count: 2 | 3 | 5) => Promise<void>;
@@ -211,7 +211,7 @@ export function usePostDetailThread({
     ],
   );
 
-  const handleAddToThread = useCallback(
+  const handleAddReply = useCallback(
     (text: string) => {
       const reply = text.trim();
       return reply
@@ -717,7 +717,7 @@ export function usePostDetailThread({
     draggedPostId,
     dragOverDividerIndex,
     handleAddThreadPosts,
-    handleAddToThread,
+    handleAddReply,
     handleDeleteChild,
     handleDragEnd,
     handleDragStart,

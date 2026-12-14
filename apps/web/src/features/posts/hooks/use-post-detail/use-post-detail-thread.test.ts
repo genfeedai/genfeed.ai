@@ -134,7 +134,7 @@ describe('usePostDetailThread', () => {
     it('does not save a blank reply', async () => {
       const { result } = renderHook(() => usePostDetailThread(buildOptions()));
       await act(async () => {
-        await result.current.handleAddToThread('   ');
+        await result.current.handleAddReply('   ');
       });
       expect(mockServicePost).not.toHaveBeenCalled();
     });
@@ -146,7 +146,7 @@ describe('usePostDetailThread', () => {
       );
 
       await act(async () => {
-        await result.current.handleAddToThread('  Reply text  ');
+        await result.current.handleAddReply('  Reply text  ');
       });
 
       expect(mockServicePost).toHaveBeenCalledWith(
@@ -183,7 +183,7 @@ describe('usePostDetailThread', () => {
       );
 
       await act(async () => {
-        await result.current.handleAddToThread('  Reply text  ');
+        await result.current.handleAddReply('  Reply text  ');
       });
 
       expect(mockServicePost).toHaveBeenCalledWith(
@@ -296,7 +296,7 @@ describe('usePostDetailThread', () => {
       );
 
       await act(async () => {
-        await result.current.handleAddToThread('  Reply text  ');
+        await result.current.handleAddReply('  Reply text  ');
       });
 
       expect(mockServicePost).not.toHaveBeenCalled();
@@ -308,7 +308,7 @@ describe('usePostDetailThread', () => {
 
       await expect(
         act(async () => {
-          await result.current.handleAddToThread('  Reply text  ');
+          await result.current.handleAddReply('  Reply text  ');
         }),
       ).rejects.toThrow();
 
@@ -326,7 +326,7 @@ describe('usePostDetailThread', () => {
 
       await expect(
         act(async () => {
-          await result.current.handleAddToThread('  Reply text  ');
+          await result.current.handleAddReply('  Reply text  ');
         }),
       ).rejects.toThrow();
 
@@ -349,7 +349,7 @@ describe('usePostDetailThread', () => {
       );
 
       await act(async () => {
-        await result.current.handleAddToThread('  Reply text  ');
+        await result.current.handleAddReply('  Reply text  ');
       });
 
       expect(mockServicePost).toHaveBeenCalledWith(
@@ -371,7 +371,7 @@ describe('usePostDetailThread', () => {
 
       await expect(
         act(async () => {
-          await result.current.handleAddToThread('  Reply text  ');
+          await result.current.handleAddReply('  Reply text  ');
         }),
       ).rejects.toThrow();
 
@@ -392,7 +392,7 @@ describe('usePostDetailThread', () => {
 
       await expect(
         act(async () => {
-          await result.current.handleAddToThread('  Reply text  ');
+          await result.current.handleAddReply('  Reply text  ');
         }),
       ).rejects.toThrow();
 
