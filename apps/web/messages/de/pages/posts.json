@@ -18,8 +18,7 @@
     "dropBlocked": "Diese Veröffentlichung kann gerade nicht verschoben werden",
     "dropMissingSchedule": "Diese Veröffentlichung hat kein geplantes Datum, auf das sie verschoben werden könnte",
     "dropRefused": "Diese Spalte kann nicht durch Ziehen einer Karte geändert werden",
-    "loadError": "Das Veröffentlichungsboard konnte nicht geladen werden",
-    "refresh": "Aktualisieren"
+    "loadError": "Das Veröffentlichungsboard konnte nicht geladen werden"
   },
   "composer": {
     "account": "Veröffentlichungskonto",

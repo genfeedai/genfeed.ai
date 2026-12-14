@@ -400,16 +400,6 @@ export default function ReleaseBoard({
           resetErrorBoundary={onRefetch}
         />
       ) : null}
-      <div className="flex items-center justify-end">
-        <Button
-          isDisabled={isLoading}
-          onClick={onRefetch}
-          size={ButtonSize.SM}
-          variant={ButtonVariant.GHOST}
-        >
-          {translate('refresh')}
-        </Button>
-      </div>
 
       <SelectionToolbar
         count={selectedIds.size}

@@ -14,8 +14,8 @@ type PageHeaderProps = {
 /**
  * The top of every page, from `md` up: the page's title on the left with all
  * of its buttons to the right, always in the same order ("..." menu and
- * Refresh, secondary actions, then Filters, views and date range when the page
- * has no search, main button last). A page with a search gets one full-width
+ * Refresh, secondary actions, then tabs, Filters, views and date range when
+ * the page has no search, main button last). A page with a search gets one full-width
  * row for it, with Filters, the views and the date range; a page without one
  * has no second row. The page fills it through `SectionTopbar` (see
  * `page-header-slot.context`); it paints nothing for a page without a title.

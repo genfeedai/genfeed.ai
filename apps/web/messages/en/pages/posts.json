@@ -18,8 +18,7 @@
     "dropBlocked": "That release can't be moved right now",
     "dropMissingSchedule": "That release has no scheduled date to move to",
     "dropRefused": "That column can't be changed by dragging a card",
-    "loadError": "We couldn't load the release board",
-    "refresh": "Refresh"
+    "loadError": "We couldn't load the release board"
   },
   "composer": {
     "account": "Publishing account",

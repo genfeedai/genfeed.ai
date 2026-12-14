@@ -18,8 +18,7 @@
     "dropBlocked": "Esa publicación no se puede mover ahora mismo",
     "dropMissingSchedule": "Esa publicación no tiene una fecha programada a la que moverla",
     "dropRefused": "Esa columna no se puede cambiar arrastrando una tarjeta",
-    "loadError": "No pudimos cargar el tablero de publicaciones",
-    "refresh": "Actualizar"
+    "loadError": "No pudimos cargar el tablero de publicaciones"
   },
   "composer": {
     "account": "Cuenta de publicación",

@@ -11,6 +11,7 @@ import type { BrandedGenerationReceiptInspectorInput } from '@genfeedai/props/co
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { BrandedGenerationReceiptsService } from '@services/ai/branded-generation-receipts.service';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Container from '@ui/layout/container/Container';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -320,16 +321,18 @@ export default function GenerationReceiptsContent() {
   );
   const media = useGenerationReceiptMedia(mediaIds);
   return (
-    <Container fullWidth>
-      <div className="space-y-6">
-        <Button
-          size={ButtonSize.SM}
-          variant={ButtonVariant.SECONDARY}
-          disabled={state.loading || !brandId}
+    <Container
+      fullWidth
+      refresh={
+        <ButtonRefresh
           onClick={() => void load()}
-        >
-          {t('refresh')}
-        </Button>
+          isRefreshing={state.loading}
+          isDisabled={state.loading || !brandId}
+          label={t('refresh')}
+        />
+      }
+    >
+      <div className="space-y-6">
         {detail.isLoading || state.loading ? (
           <InlineMessage tone="muted">{t('loading')}</InlineMessage>
         ) : null}

@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant, CardGap, Timeframe } from '@genfeedai/contracts';
+import { CardGap, Timeframe } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
@@ -9,7 +9,6 @@ import Container from '@ui/layout/container/Container';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
-import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Flame } from 'lucide-react';
@@ -152,22 +151,6 @@ export default function DiscoveryTrends() {
       />
 
       <Container bodyClassName="space-y-8" moduleChrome={false}>
-        <fieldset className="flex gap-2" aria-label={discovery('scopeLabel')}>
-          <Button
-            aria-pressed={relevance === 'brand'}
-            variant={ButtonVariant.SECONDARY}
-            onClick={() => setRelevance('brand')}
-          >
-            {discovery('forBrand')}
-          </Button>
-          <Button
-            aria-pressed={relevance === 'market'}
-            variant={ButtonVariant.SECONDARY}
-            onClick={() => setRelevance('market')}
-          >
-            {discovery('marketView')}
-          </Button>
-        </fieldset>
         <p className="text-sm text-muted-foreground">
           {discovery('popularNow', { window: videoTimeframe })}
         </p>
@@ -237,7 +220,6 @@ export default function DiscoveryTrends() {
             onClearHashtag={() => setSelectedHashtag('')}
             videos={viralVideos}
             isLoading={isLoadingVideos}
-            timeframe={videoTimeframe}
             onVideoClick={handleVideoClick}
           />
         </section>
