@@ -107,7 +107,12 @@ describe('getBetterAuthServerToken', () => {
     });
 
     await expect(first).resolves.toBeNull();
-    expect(failures.at(-1)?.isFinal).toBe(true);
+    expect(
+      failures.map(({ code, isFinal, reason }) => ({ code, isFinal, reason })),
+    ).toEqual([
+      { code: 'ETIMEDOUT', isFinal: false, reason: 'network' },
+      { code: 'ETIMEDOUT', isFinal: true, reason: 'network' },
+    ]);
     expect(
       isTransientBetterAuthTokenFailure(failures.at(-1) ?? failures[0]),
     ).toBe(true);

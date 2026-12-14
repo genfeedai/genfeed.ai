@@ -64,6 +64,7 @@ import {
 import { VersionSplit, VersionsReview } from '@mcp/ui/card-versions';
 import {
   hasShowableMedia,
+  jobStatusCall,
   mergeFresh,
   readFreshCard,
   useMediaFailure,
@@ -340,10 +341,7 @@ function usePendingCard(
       if (!next.id) return;
       timer = setTimeout(() => {
         bridge
-          .request('tools/call', {
-            name: 'get_job_status',
-            arguments: { jobId: next.id, organization: item.organization },
-          })
+          .request('tools/call', jobStatusCall(next.id, item.organization))
           .then((result) => {
             if (abortController.signal.aborted) return;
             const fresh = readView(result)?.cards[0];

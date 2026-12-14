@@ -208,6 +208,9 @@
     "breakout": {
       "remix_offered": "A post is breaking out. Remix it"
     },
+    "publishing": {
+      "drafts_ready": "Drafts ready for review"
+    },
     "approval": {
       "requested": "Tool approval needed"
     },

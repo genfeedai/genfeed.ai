@@ -44,6 +44,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
   BEATAPI_MODEL_DISCOVERY: 'beatapi-model-discovery',
   CREATOR_SUBSCRIPTION_RENEWAL: 'creator-subscription-renewal',
   ORGANIC_SEARCH_SYNC: 'organic-search-sync',
+  CHANNEL_HISTORY: 'channel-history',
   CREDENTIAL_TOKEN_REFRESH: 'credential-token-refresh',
   CRUN_TASK_RECONCILE: 'crun-task-reconcile',
   CRUN_CONTRACT_SYNC: 'crun-contract-sync',
@@ -179,6 +180,10 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   },
   [PLATFORM_SCHEDULED_TASKS.ORGANIC_SEARCH_SYNC]: {
     pattern: '25 9 * * *',
+    timezone: 'UTC',
+  },
+  [PLATFORM_SCHEDULED_TASKS.CHANNEL_HISTORY]: {
+    pattern: '55 23 * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.CREDENTIAL_TOKEN_REFRESH]: {

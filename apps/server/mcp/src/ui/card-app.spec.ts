@@ -936,8 +936,8 @@ it('polls a pending job through the host and swaps in the finished video', async
     )
     .find((data) => data.method === 'tools/call');
   expect(call?.params).toEqual({
-    arguments: { jobId: 'job-1' },
-    name: 'get_job_status',
+    arguments: { action: 'job', input: { jobId: 'job-1' } },
+    name: 'check_job',
   });
 
   window.dispatchEvent(
@@ -992,8 +992,12 @@ it('polls a pending job in the organization its card was created in', async () =
     .mock.calls.map(([data]) => data as { method?: string; params?: unknown })
     .find((data) => data.method === 'tools/call');
   expect(call?.params).toEqual({
-    arguments: { jobId: 'job-1', organization: 'org-b' },
-    name: 'get_job_status',
+    arguments: {
+      action: 'job',
+      input: { jobId: 'job-1' },
+      organization: 'org-b',
+    },
+    name: 'check_job',
   });
 });
 
@@ -1044,8 +1048,14 @@ it('shows backend stage and progress updates, then stops at failure without resu
   expect(document.body.textContent).toContain('Provider rejected the request');
   expect(document.querySelector('[role="progressbar"]')).toBeNull();
   expect(hostCalls('tools/call').map((call) => call.params)).toEqual([
-    { name: 'get_job_status', arguments: { jobId: 'job-failure' } },
-    { name: 'get_job_status', arguments: { jobId: 'job-failure' } },
+    {
+      name: 'check_job',
+      arguments: { action: 'job', input: { jobId: 'job-failure' } },
+    },
+    {
+      name: 'check_job',
+      arguments: { action: 'job', input: { jobId: 'job-failure' } },
+    },
   ]);
 });
 
@@ -1337,6 +1347,101 @@ it('shows the external fallback when shared video playback rejects', async () =>
     'Preview unavailable. Open the media link to view it.',
   );
   expect(document.querySelector('img[alt="Video unavailable"]')).toBeNull();
+});
+
+describe('a Library video whose signed link expired', () => {
+  const stale = 'https://cdn.genfeed.ai/clip.mp4?Expires=1';
+  const fresh = 'https://cdn.genfeed.ai/clip.mp4?Expires=2';
+  const libraryVideo = (url: string) =>
+    buildCardView('get_assets', {
+      assets: [{ category: 'VIDEO', id: 'video-1', status: 'GENERATED', url }],
+    });
+  // A refused read settles a few microtask turns after the reply.
+  const settle = () => vi.advanceTimersByTimeAsync(10);
+  const showStaleCard = async () => {
+    const view = libraryVideo(stale);
+    message('ui/notifications/tool-result', {
+      structuredContent: {
+        genfeedCards: {
+          ...view,
+          cards: view?.cards.map((card) => ({
+            ...card,
+            organization: 'org-b',
+          })),
+        },
+      },
+    });
+    document.querySelector('video')?.dispatchEvent(new Event('error'));
+    await settle();
+  };
+  const openLink = () =>
+    document.querySelector('a[aria-label="Open video"]')?.getAttribute('href');
+
+  it('reads the job through check_job in its organization and swaps the player and open link to the fresh link', async () => {
+    await showStaleCard();
+    expect(hostCalls('tools/call').map((call) => call.params)).toEqual([
+      {
+        name: 'check_job',
+        arguments: {
+          action: 'job',
+          input: { jobId: 'video-1' },
+          organization: 'org-b',
+        },
+      },
+    ]);
+    reply(hostCalls('tools/call').at(-1)?.id, {
+      structuredContent: { genfeedCards: libraryVideo(fresh) },
+    });
+    await settle();
+
+    expect(document.querySelector('video')?.getAttribute('src')).toBe(fresh);
+    expect(openLink()).toBe(fresh);
+    expect(document.body.textContent).not.toContain('Preview unavailable');
+  });
+
+  it('keeps the notice and offers a reload when the host refuses the read', async () => {
+    await showStaleCard();
+    reply(
+      hostCalls('tools/call').at(-1)?.id,
+      { code: -32601, message: 'Tool not allowed' },
+      true,
+    );
+    await settle();
+
+    expect(document.body.textContent).toContain(
+      'Preview unavailable. Open the media link to view it.',
+    );
+    expect(document.querySelector('video')).toBeNull();
+    expect(openLink()).toBe(stale);
+  });
+
+  it('shows the player again when a manual reload reads the same address', async () => {
+    await showStaleCard();
+    reply(hostCalls('tools/call').at(-1)?.id, {
+      structuredContent: { genfeedCards: libraryVideo(stale) },
+    });
+    await settle();
+    expect(document.querySelector('video')).toBeNull();
+    expect(document.body.textContent).toContain('Preview unavailable');
+
+    [...document.querySelectorAll('button')]
+      .find((button) => button.textContent === 'Reload preview')
+      ?.click();
+    await settle();
+    expect(hostCalls('tools/call')).toHaveLength(2);
+    reply(hostCalls('tools/call').at(-1)?.id, {
+      structuredContent: { genfeedCards: libraryVideo(stale) },
+    });
+    await settle();
+
+    expect(document.querySelector('video')?.getAttribute('src')).toBe(stale);
+    expect(document.body.textContent).not.toContain('Preview unavailable');
+
+    document.querySelector('video')?.dispatchEvent(new Event('error'));
+    await settle();
+    expect(document.body.textContent).toContain('Preview unavailable');
+    expect(hostCalls('tools/call')).toHaveLength(2);
+  });
 });
 
 it('uses dedicated social previews with account identity, every attachment and display-only status', () => {
@@ -2167,8 +2272,8 @@ describe('versions review', () => {
     expect(review?.querySelector('video')).toBeNull();
     await vi.advanceTimersByTimeAsync(5000);
     expect(hostCalls('tools/call').at(-1)?.params).toEqual({
-      name: 'get_job_status',
-      arguments: { jobId: 'pending-image' },
+      name: 'check_job',
+      arguments: { action: 'job', input: { jobId: 'pending-image' } },
     });
     reply(hostCalls('tools/call').at(-1)?.id, {
       structuredContent: {
@@ -2234,8 +2339,8 @@ describe('versions review', () => {
     it('signs the preview again when its link has expired', async () => {
       await showGenerated();
       expect(hostCalls('tools/call').at(-1)?.params).toEqual({
-        name: 'get_job_status',
-        arguments: { jobId: 'generated-image' },
+        name: 'check_job',
+        arguments: { action: 'job', input: { jobId: 'generated-image' } },
       });
       reply(hostCalls('tools/call').at(-1)?.id, {
         structuredContent: {
@@ -2360,8 +2465,8 @@ it('plays ready versions inline and replaces a pending version without allowing 
   );
   await vi.advanceTimersByTimeAsync(5000);
   expect(hostCalls('tools/call').at(-1)?.params).toEqual({
-    name: 'get_job_status',
-    arguments: { jobId: 'pending-image' },
+    name: 'check_job',
+    arguments: { action: 'job', input: { jobId: 'pending-image' } },
   });
   reply(hostCalls('tools/call').at(-1)?.id, {
     structuredContent: {

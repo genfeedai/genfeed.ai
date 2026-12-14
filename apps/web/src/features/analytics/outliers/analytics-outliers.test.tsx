@@ -132,6 +132,7 @@ vi.mock('@services/core/logger.service', () => ({
 }));
 
 vi.mock('next-intl', () => ({
+  useLocale: () => 'en',
   useTranslations: () => (key: string) => key,
 }));
 
@@ -470,6 +471,41 @@ describe('AnalyticsOutliers', () => {
     expect(
       screen.queryByRole('button', { name: 'repurpose' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('uses the tracked creator baseline and flags unknown promotion', async () => {
+    mocks.listPosts.mockResolvedValue({
+      docs: [
+        {
+          accountType: 'social_source',
+          contentType: 'reel',
+          eligibility: 'unknown',
+          isPromotedUnknown: true,
+          id: 'p2',
+          logicalPostId: 'creator-reel',
+          platform: 'instagram',
+          views: 90000,
+          outlierTier: 'breakout',
+          outlierRatio: 3,
+          postId: null,
+          sourcePostId: 'sp2',
+          baselineSnapshotId: 'snap-1',
+          exclusionReasons: [],
+        },
+      ],
+      total: 1,
+    });
+    render(
+      <ContextSidebarProvider>
+        <AnalyticsProvider>
+          <AnalyticsOutliers />
+        </AnalyticsProvider>
+        <ContextSidebarOutlet testId="rail" />
+      </ContextSidebarProvider>,
+    );
+    fireEvent.click(await screen.findByText('Instagram'));
+    expect(await screen.findByText('videoTest')).toBeInTheDocument();
+    expect(screen.getByText('uncertain')).toBeInTheDocument();
   });
 
   it('opens the baseline in the sidebar on row click and links the name to the post', async () => {

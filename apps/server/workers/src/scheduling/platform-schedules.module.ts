@@ -8,6 +8,7 @@ import { PlatformSettingsModule } from '@api/collections/platform-settings/platf
 import { WorkflowExecutionsModule } from '@api/collections/workflow-executions/workflow-executions.module';
 import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
+import { AccountAnalyticsSnapshotService } from '@api/endpoints/analytics/account-analytics-snapshot.service';
 import { WebhooksCoreModule } from '@api/endpoints/webhooks/webhooks-core.module';
 import { AdDialogueVerificationModule } from '@api/services/ad-dialogue-verification/ad-dialogue-verification.module';
 import { AdminRecapModule } from '@api/services/admin-recap/admin-recap.module';
@@ -64,6 +65,7 @@ import { CronXRepliesModule } from '@workers/crons/x-replies/cron.x-replies.modu
 import { CronYoutubeModule } from '@workers/crons/youtube/cron.youtube.module';
 import { QueueMetricsModule } from '@workers/monitoring/queue-metrics.module';
 import { NotificationDeliveryRecoveryModule } from '@workers/processors/api/queues/notification-delivery/notification-delivery-recovery.module';
+import { ChannelHistoryService } from '@workers/scheduling/channel-history.service';
 import { PendingWorkflowExecutionReconcileService } from '@workers/scheduling/pending-workflow-execution-reconcile.service';
 import { PlatformAccountTaskHandlers } from '@workers/scheduling/platform-account-task-handlers.service';
 import { PlatformMediaSchedulesService } from '@workers/scheduling/platform-media-schedules.service';
@@ -165,6 +167,8 @@ import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
     ReplicateService,
     CrunReconcileService,
     PlatformMediaSchedulesService,
+    ChannelHistoryService,
+    AccountAnalyticsSnapshotService,
     PlatformSearchSchedulesService,
     PlatformScheduleRegistryService,
     PlatformMediaTaskHandlers,
