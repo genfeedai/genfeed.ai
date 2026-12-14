@@ -9,9 +9,14 @@ const mocks = vi.hoisted(() => ({
   data: {
     sends: [],
     totals: {},
-    growth: [],
+    growth: [] as {
+      date: string;
+      subscribed: number;
+      unsubscribed: number;
+      net: number;
+    }[],
     topLinks: [],
-    sources: [],
+    sources: [] as { source: string; ref: string; label: string }[],
     recentActivity: [],
   },
 }));
@@ -49,6 +54,24 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 describe('Newsletter reports', () => {
+  it('shows daily net growth with no sends', () => {
+    mocks.data.growth = [
+      { date: '2026-12-01', subscribed: 2, unsubscribed: 1, net: 1 },
+    ];
+    mocks.data.sources = [
+      { source: 'article', ref: 'article-1', label: 'Field Notes' },
+    ];
+    try {
+      render(<NewsletterAnalyticsPage />);
+      const source = screen.getByRole('combobox', { name: 'Source' });
+      fireEvent.change(source, { target: { value: 'article/article-1' } });
+      expect(source).toHaveDisplayValue('Article · Field Notes');
+      expect(screen.getByRole('figure', { name: 'Net growth' })).toBeVisible();
+    } finally {
+      mocks.data.growth = [];
+      mocks.data.sources = [];
+    }
+  });
   it('offers authoring when there are no sends in the selected range', () => {
     render(<NewsletterAnalyticsPage />);
     expect(screen.getByText('No issues sent in this period')).toBeVisible();
