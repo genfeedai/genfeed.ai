@@ -396,7 +396,7 @@ export class PostAnalyticsService extends BaseService<
     )
       throw new Error('Outlier analytics credential is unavailable');
     await admitAnalyticsCollection(authorization);
-    const result = await this.prisma.postAnalytics.upsert({
+    const snapshot = {
       create: {
         brandId: owner.brandId,
         date: today,
@@ -418,7 +418,24 @@ export class PostAnalyticsService extends BaseService<
         organizationId: owner.organizationId,
         isDeleted: false,
       },
-    });
+    } satisfies Prisma.PostAnalyticsUpsertArgs;
+
+    // A concurrent collector can insert the daily row between Prisma's
+    // scoped lookup and create. Retry once with the same ownership filters.
+    const result = await this.prisma.postAnalytics
+      .upsert(snapshot)
+      .catch(async (error: unknown) => {
+        if (
+          !error ||
+          typeof error !== 'object' ||
+          !('code' in error) ||
+          error.code !== 'P2002'
+        ) {
+          throw error;
+        }
+        await admitAnalyticsCollection(authorization);
+        return this.prisma.postAnalytics.upsert(snapshot);
+      });
 
     await this.persistExposureObservation(
       postId,
