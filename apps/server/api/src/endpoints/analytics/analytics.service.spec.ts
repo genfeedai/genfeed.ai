@@ -520,9 +520,8 @@ describe('AnalyticsService', () => {
       expect(queries[0].sql).toContain('p.source = ?');
       expect(queries[0].values).toContain('extension');
       expect(queries[0].sql).toContain(
-        'p."organizationId" = pa."organizationId"',
+        'p."organizationId" IS NOT DISTINCT FROM pa."organizationId" AND p."brandId" IS NOT DISTINCT FROM pa."brandId"',
       );
-      expect(queries[0].sql).toContain('p."brandId" = pa."brandId"');
       expect(queries[0].sql).toContain('p."isDeleted" = false');
     });
 
