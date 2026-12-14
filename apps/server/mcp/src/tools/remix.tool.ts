@@ -17,6 +17,11 @@ export async function handleRemixTool(
         remixToolSchemas.import_source_post.parse(args),
       );
       break;
+    case 'import_research_ad':
+      result = await client.importResearchAd(
+        remixToolSchemas.import_research_ad.parse(args),
+      );
+      break;
     case 'create_remix_concept':
       result = await client.createRemixConcept(
         remixToolSchemas.create_remix_concept.parse(args),

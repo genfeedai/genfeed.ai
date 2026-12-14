@@ -180,6 +180,17 @@ export const MCP_REMIX_TOOLS: SourceTool[] = [
     requiredRole: 'user',
   },
   {
+    name: 'import_research_ad',
+    description:
+      "Copy a public ad's videos (or its images when it has none) from ads research into the brand's Library, labelled with the ad it came from. Returns the Library asset ids to reverse into a storyboard, which keeps the ad's structure and swaps its product, prices and words for the brand's own. Repeat once if the video is still copying; never generates or publishes.",
+    parameters: object({ brandId: opaqueId, adId: opaqueId }, [
+      'brandId',
+      'adId',
+    ]),
+    creditCost: 0,
+    requiredRole: 'user',
+  },
+  {
     name: 'create_remix_concept',
     description:
       'Create or reuse a canonical saved remix concept from an imported source post for an explicit brand. Saving does not generate or publish.',

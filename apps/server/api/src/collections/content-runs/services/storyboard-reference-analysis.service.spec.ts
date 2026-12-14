@@ -59,6 +59,7 @@ function perception(overrides: Partial<IMediaPerception> = {}) {
 function setup(
   options: {
     asset?: Record<string, unknown> | null;
+    brand?: Record<string, unknown> | null;
     duration?: number;
     stored?: IMediaPerception | null;
     answer?: unknown;
@@ -81,7 +82,20 @@ function setup(
     }),
   };
   const service = new StoryboardReferenceAnalysisService(
-    { ingredient: { findFirst: vi.fn(async () => asset) } } as never,
+    {
+      brand: {
+        findFirst: vi.fn(async () =>
+          options.brand === undefined
+            ? {
+                label: 'Lumen Pilates',
+                description: 'Reformer classes in Lisbon, first class free.',
+                text: 'Warm, direct, no hype.',
+              }
+            : options.brand,
+        ),
+      },
+      ingredient: { findFirst: vi.fn(async () => asset) },
+    } as never,
     { buildUrl: (key: string) => `https://cdn/${key}` } as never,
     {
       probeMediaFromUrl: vi.fn(async () => ({
@@ -114,6 +128,7 @@ describe('StoryboardReferenceAnalysisService', () => {
     const result = await service.analyse(request);
     expect(result).toEqual({
       kind: 'video',
+      provenance: null,
       runtimeBudgetSeconds: 30,
       analysis: videoAnalysis,
     });
@@ -172,13 +187,54 @@ describe('StoryboardReferenceAnalysisService', () => {
       answer,
     });
     const result = await service.analyse({ ...request, assetId: 'image-1' });
-    expect(result).toEqual({ kind: 'image', analysis: answer });
+    expect(result).toEqual({
+      kind: 'image',
+      provenance: null,
+      analysis: answer,
+    });
     expect(
       user()
         .filter((part) => part.type === 'image_url')
         .map((part) => part.image_url?.url),
     ).toEqual(['https://cdn/ref.jpg']);
     expect(system()).toContain('one prompt for an original recreation');
+    expect(system()).toContain('Lumen Pilates');
+  });
+
+  it('rewrites the reference for the brand: its product, prices and words stay out', async () => {
+    const { service, system } = setup({ stored: null });
+    await service.analyse(request);
+    const prompt = system();
+    expect(prompt).toContain('The recreation sells the brand below');
+    expect(prompt).toContain(
+      "never the reference's words, prices, discounts, product names, brand names or people",
+    );
+    expect(prompt).toContain(
+      '"name":"Lumen Pilates","about":"Reformer classes in Lisbon, first class free.\\nWarm, direct, no hype."',
+    );
+  });
+
+  it('keeps where an imported reference came from', async () => {
+    const { service } = setup({
+      stored: null,
+      asset: {
+        category: 'VIDEO',
+        cdnUrl: 'https://cdn/ad.mp4',
+        metadata: { label: 'Meta ad by Acme (123)' },
+        origin: 'IMPORTED',
+        sourceActionId: 'ads-research:abc',
+      },
+    });
+    const result = await service.analyse(request);
+    expect(result.provenance).toBe('Meta ad by Acme (123)');
+  });
+
+  it('refuses to analyse without the brand it rewrites for', async () => {
+    const { service, llm } = setup({ brand: null });
+    await expect(service.analyse(request)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(llm.completeStructured).not.toHaveBeenCalled();
   });
 
   it('refuses a video longer than a minute', async () => {

@@ -32,6 +32,7 @@ describe('isMcpApprovalGated', () => {
     'generate_content',
     'repurpose_post',
     'import_source_post',
+    'import_research_ad',
   ])('lets %s through: neither media generation nor posting', (name) => {
     expect(isMcpApprovalGated(name)).toBe(false);
   });

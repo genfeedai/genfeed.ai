@@ -450,6 +450,9 @@ export class ClientService {
   importSourcePost(input: RemixToolInput<'import_source_post'>) {
     return this.remix.importSourcePost(input);
   }
+  importResearchAd(input: RemixToolInput<'import_research_ad'>) {
+    return this.remix.importResearchAd(input);
+  }
   createRemixConcept(input: RemixToolInput<'create_remix_concept'>) {
     return this.remix.createRemixConcept(input);
   }

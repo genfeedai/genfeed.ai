@@ -486,9 +486,10 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'save_remix',
     description:
-      'Prepare a remix without generating anything. import_source imports a public X, Instagram or TikTok post as a source and needs approval; concept saves a remix concept from an imported source; concept_update edits it at the expected revision; attach_source picks the Library video to analyze; storyboard_remix saves a storyboard remix.',
+      'Prepare a remix without generating anything. import_source imports a public X, Instagram or TikTok post as a source and needs approval; import_ad copies a public ad from get_ads research into the Library to reverse into a storyboard, and needs approval; concept saves a remix concept from an imported source; concept_update edits it at the expected revision; attach_source picks the Library video to analyze; storyboard_remix saves a storyboard remix.',
     operations: [
       { action: 'import_source', executes: 'import_source_post' },
+      { action: 'import_ad', executes: 'import_research_ad' },
       { action: 'concept', executes: 'create_remix_concept' },
       { action: 'concept_update', executes: 'update_remix_concept' },
       { action: 'attach_source', executes: 'attach_remix_analysis_source' },

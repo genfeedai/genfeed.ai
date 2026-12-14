@@ -5,10 +5,13 @@ import { toWorkflowSchedulePrincipal } from '@api/collections/workflows/utils/wo
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { AdsDiscoveryService } from '@api/endpoints/ads-research/ads-discovery.service';
 import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
+import { AdsResearchImportService } from '@api/endpoints/ads-research/ads-research-import.service';
 import {
   AdsResearchActionDto,
+  AdsResearchImportDto,
   AdsResearchLaunchPrepDto,
 } from '@api/endpoints/ads-research/dto/ads-research-action.dto';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -29,7 +32,7 @@ import {
   RateLimit,
   RateLimitPresets,
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
-import { ApiKeyScope } from '@genfeedai/contracts';
+import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import {
   AdsPlatform,
   type AdWatchlistPlatform,
@@ -66,6 +69,7 @@ export class AdsResearchController {
     private readonly adsDiscoveryService: AdsDiscoveryService,
     private readonly paidCreativeResearchIngestionService: PaidCreativeResearchIngestionService,
     private readonly brandAccess: BrandAccessService,
+    private readonly adsResearchImportService: AdsResearchImportService,
   ) {}
 
   /**
@@ -244,6 +248,29 @@ export class AdsResearchController {
       ...body,
       brandId,
       organizationId: user.organizationId,
+      userId: user.userId ?? user.id,
+    });
+  }
+
+  /**
+   * Copies a public ad's media into the brand's Library, labelled with the
+   * ad it came from, so it can be reversed into an original storyboard.
+   */
+  @RateLimit(RateLimitPresets.generationStart)
+  @Post('import')
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
+  @OrganizationModule('discovery', 'read')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  async importPublicAd(
+    @CurrentUser() user: User,
+    @Body() body: AdsResearchImportDto,
+  ) {
+    const brandId = await this.authorizeBodyBrand(user, body.brandId);
+    if (!brandId)
+      throw new BadRequestException('brandId is required to import an ad');
+    return this.adsResearchImportService.importPublicAd(user.organizationId, {
+      adId: body.adId,
+      brandId,
       userId: user.userId ?? user.id,
     });
   }

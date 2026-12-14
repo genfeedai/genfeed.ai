@@ -50,10 +50,15 @@ export const referenceStyleSchema = z
   })
   .strict();
 
-/** Text on screen, with when it shows (null for a still image) and how it arrives. */
+/**
+ * Text on screen, with when it shows (null for a still image) and how it
+ * arrives. `text` is what the reference shows and stays out of the plan;
+ * `rewrite` is the brand's own line in the same role and length (#13240).
+ */
 export const referenceOverlaySchema = z
   .object({
     text: z.string().trim().min(1).max(200),
+    rewrite: z.string().trim().min(1).max(200),
     startSeconds: z.number().min(0).max(60).nullable(),
     endSeconds: z.number().positive().max(60).nullable(),
     position: z.string().trim().max(60),
