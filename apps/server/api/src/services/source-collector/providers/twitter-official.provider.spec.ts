@@ -6,7 +6,7 @@ import {
 import { SocialSourcePlatform } from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
-function fixture() {
+function fixture(hasBearer = true) {
   const resolveToken = vi.fn(async () => 'test-token');
   const timeline = vi.fn(
     async (
@@ -36,6 +36,7 @@ function fixture() {
     ],
   );
   const service = {
+    hasAppBearer: () => hasBearer,
     resolveBrandUserAccessToken: resolveToken,
     getUserTimelineByUsername: timeline,
   } as unknown as TwitterService;
@@ -119,6 +120,15 @@ describe('official X timeline prospective exposure metadata', () => {
     expect(h.timeline.mock.calls[0][1]).not.toHaveProperty(
       'captureBreakoutEvidence',
     );
+  });
+
+  it('offers the app bearer only when one is set', async () => {
+    expect(
+      await fixture(true).bearer.canCollect(SocialSourcePlatform.TWITTER),
+    ).toBe(true);
+    expect(
+      await fixture(false).bearer.canCollect(SocialSourcePlatform.TWITTER),
+    ).toBe(false);
   });
 
   it('carries the timeline media onto the collected post so signal cards can show it', async () => {

@@ -86,6 +86,7 @@ describe.skipIf(!connectionString)(
           '20261128020000_outlier_library_retention',
           '20261205200000_outlier_posts_rank_ratio',
           '20261205210000_outlier_creators_niche_source',
+          '20261214110000_outlier_library_x_platform',
         ]) {
           const sql = readFileSync(
             path.resolve(
@@ -235,6 +236,35 @@ describe.skipIf(!connectionString)(
         'second-win',
       ]);
       expect(searched.totalDocs).toBe(1);
+    });
+
+    it('lists X posts and judges bought reach there by the lower like rate of a text feed (#13149)', async () => {
+      const id = await service.trackCreator({
+        externalId: 'writer',
+        handle: 'writer',
+        platform: Platform.TWITTER,
+      });
+      const read = await service.recordRead(
+        id,
+        [
+          ...ordinaryPosts('x'),
+          // 0.3% of impressions liked: normal on X, bought on a video feed.
+          post('x-win', 3, 10_000, { format: 'post', likes: 30 }),
+          post('x-bought', 4, 30_000, { format: 'post', likes: 20 }),
+        ],
+        NOW,
+      );
+
+      expect(read).toMatchObject({ listedCount: 1, status: 'ready' });
+      const listed = await service.listOutliers(
+        { platform: Platform.TWITTER },
+        NOW,
+      );
+      expect(listed.map((row) => row.externalId)).toEqual(['x-win']);
+      await service.removeCreator({
+        handle: 'writer',
+        platform: Platform.TWITTER,
+      });
     });
 
     it('lists only the recent post of a creator whose old post is a far bigger multiple (#12355)', async () => {

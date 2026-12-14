@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { startOfReadWeek } from '@api/collections/outlier-library/outlier-library-weekly-read.constants';
+import { OutlierBrandNicheService } from '@api/collections/outlier-library/services/outlier-brand-niche.service';
 import { OutlierCreatorNicheService } from '@api/collections/outlier-library/services/outlier-creator-niche.service';
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
 import { OutlierReadClaimService } from '@api/collections/outlier-library/services/outlier-read-claim.service';
@@ -12,7 +13,15 @@ import type { OutlierLibraryPostInput } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
@@ -58,8 +67,13 @@ describe.skipIf(!connectionString)(
     let claims: OutlierReadClaimService;
     const reads = new Map<string, () => OutlierLibraryPostInput[]>();
     const readCalls: string[] = [];
+    const listBrandNiches = vi.fn<OutlierBrandNicheService['listNiches']>();
     const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
     let weeklyRead: OutlierWeeklyReadService;
+
+    beforeEach(() => {
+      listBrandNiches.mockReset().mockResolvedValue([]);
+    });
 
     beforeAll(async () => {
       if (!connectionString) {
@@ -83,6 +97,7 @@ describe.skipIf(!connectionString)(
           '20261128020000_outlier_library_retention',
           '20261205200000_outlier_posts_rank_ratio',
           '20261205210000_outlier_creators_niche_source',
+          '20261214110000_outlier_library_x_platform',
         ]) {
           let sql = readFileSync(
             path.resolve(
@@ -132,6 +147,7 @@ describe.skipIf(!connectionString)(
           } as never,
           logger as never,
         ),
+        { listNiches: listBrandNiches } as never,
         logger as never,
       );
     });
@@ -259,6 +275,69 @@ describe.skipIf(!connectionString)(
       });
       expect(left.readClaimId).toBeNull();
       expect(left.lastReadAttemptAt).toBeNull();
+    });
+
+    it('spends the budget on the niches brands are in first, then on the rest', async () => {
+      const week = new Date('2027-01-27T10:00:00.000Z');
+      await prisma.outlierCreator.updateMany({
+        data: { lastReadAttemptAt: week },
+        where: { platform: Platform.TIKTOK },
+      });
+      for (const [handle, nicheTags] of [
+        ['niche-none', []],
+        ['niche-pets', ['pets']],
+        ['niche-fitness', ['fitness']],
+      ] as const) {
+        const id = await library.trackCreator({
+          externalId: handle,
+          handle,
+          nicheTags: [...nicheTags],
+          platform: Platform.TIKTOK,
+        });
+        // The creator in a brand's niche was tried last, so age alone puts it last.
+        await prisma.outlierCreator.update({
+          data: {
+            lastReadAttemptAt:
+              handle === 'niche-fitness'
+                ? new Date('2027-01-20T10:00:00.000Z')
+                : null,
+          },
+          where: { id },
+        });
+        reads.set(handle, () => posts(handle, week));
+      }
+      listBrandNiches.mockResolvedValue(['fitness']);
+      readCalls.length = 0;
+
+      await weeklyRead.run(week);
+
+      expect(readCalls[0]).toBe('niche-fitness');
+      expect([...readCalls].sort()).toEqual([
+        'niche-fitness',
+        'niche-none',
+        'niche-pets',
+      ]);
+    });
+
+    it('still reads when the brand niches cannot be read', async () => {
+      const week = new Date('2027-02-03T10:00:00.000Z');
+      await prisma.outlierCreator.updateMany({
+        data: { lastReadAttemptAt: week },
+        where: { platform: Platform.TIKTOK },
+      });
+      await track('niches-down');
+      reads.set('niches-down', () => posts('niches-down', week));
+      listBrandNiches.mockRejectedValue(new Error('database is busy'));
+      logger.warn.mockClear();
+      readCalls.length = 0;
+
+      await weeklyRead.run(week);
+
+      expect(readCalls).toEqual(['niches-down']);
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Outlier brand niches could not be read',
+        { error: 'database is busy' },
+      );
     });
 
     it('never gives a creator whose claim ran out to a second worker in the same week', async () => {

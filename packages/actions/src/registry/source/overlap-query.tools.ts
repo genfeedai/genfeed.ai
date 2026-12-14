@@ -107,7 +107,7 @@ export const OVERLAP_QUERY_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      "Get trending topics and content ideas for the brand's niche (its keywords, hashtags, categories or description), across social media and news. A brand with no niche, or no match, gets an empty list and a note saying what to fill in, never the shared market feed; pass relevance=market for that feed. Also returns the outlier library: public TikTok and Instagram videos that beat their creator's typical post, with the multiple, a link and the date the counts were read. Outliers are posts of the last 45 days, ranked by their multiple up to a cap and then by views, and ignore timeframe; narrow them with outlierNiche, outlierType and outlierAccountSize.",
+      "Get trending topics and content ideas for the brand's niche (its keywords, hashtags, categories or description), across social media and news. A brand with no niche, or no match, gets an empty list and a note saying what to fill in, never the shared market feed; pass relevance=market for that feed. Also returns the outlier library: public TikTok, Instagram and X posts that beat their creator's typical post, with the multiple, a link and the date the counts were read. Outliers are posts of the last 45 days, ranked by their multiple up to a cap and then by views, and ignore timeframe. They open on the brand's niche when its keywords name one; narrow them with outlierNiche, outlierType, outlierTier and outlierAccountSize, and read on with outlierPage.",
     name: 'get_trends',
     parameters: {
       properties: {
@@ -124,13 +124,26 @@ export const OVERLAP_QUERY_TOOLS: SourceTool[] = [
         },
         outlierNiche: {
           description:
-            'Only outliers from creators in this niche. Creators with no niche yet never match.',
-          enum: [...OUTLIER_NICHES],
+            "Only outliers from creators in this niche. Omit for the brand's own niche, or pass all for every niche. Creators with no niche yet match only all.",
+          enum: ['all', ...OUTLIER_NICHES],
+          type: 'string',
+        },
+        outlierPage: {
+          default: 1,
+          description:
+            'Page of outliers to read, 10 a page. outlierPaging in the answer carries the total.',
+          minimum: 1,
+          type: 'integer',
+        },
+        outlierTier: {
+          description:
+            'Only outliers of this tier: outlier for a clear win over the typical post, breakout for the biggest wins.',
+          enum: ['outlier', 'breakout'],
           type: 'string',
         },
         outlierType: {
           description:
-            'Only outliers of this post type: a TikTok video, an Instagram reel or an Instagram post.',
+            'Only outliers of this post type: a TikTok or X video, an Instagram reel, or an Instagram or X post.',
           enum: [...OUTLIER_POST_TYPES],
           type: 'string',
         },
