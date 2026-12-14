@@ -85,6 +85,7 @@ export class NotificationPreferenceService {
   async findTopicChannelMatrixForUser(
     userId: string,
   ): Promise<INotificationPreference[]> {
+    // sql-risk-audit: ignore unbounded-read -- One user's rows, unique on (userId, topic, channel) and filtered to the fixed topic and channel lists, so at most topics x channels rows.
     const stored = await this.prisma.notificationPreference.findMany({
       where: {
         channel: { in: [...USER_NOTIFICATION_CHANNELS] },
