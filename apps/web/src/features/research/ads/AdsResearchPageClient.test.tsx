@@ -39,6 +39,8 @@ vi.mock(
   }),
 );
 
+const agentApp = vi.hoisted(() => ({ isAvailable: true }));
+
 const useBrandMock = vi.fn();
 const createRemixWorkflowMock = vi.fn();
 const generateAdPackMock = vi.fn();
@@ -498,10 +500,11 @@ function getSourceSelect() {
   return screen.getByRole('group', { name: 'Source' });
 }
 
-// Every app is on offer, so no entry point is hidden.
+// Every app is on offer unless a test turns the agent off.
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
   useHasAppsBeyondDashboard: () => true,
-  useIsAppAvailable: () => true,
+  useIsAppAvailable: (appId: string) =>
+    appId !== 'agent' || agentApp.isAvailable,
   useIsHrefAvailable: () => () => true,
 }));
 
@@ -523,6 +526,7 @@ describe('AdsResearchPageClient', () => {
     watchlistHook.suggestions = [];
     savedAdsState.savedAds = [];
     remixAvailability.isAvailable = true;
+    agentApp.isAvailable = true;
     useQueryCallIndex = 0;
     useQueryStates[0].data = resultsState;
     useQueryStates[0].error = null;
@@ -1622,6 +1626,72 @@ describe('AdsResearchPageClient', () => {
     expect(screen.getByText('Watched competitors')).toBeInTheDocument();
     expect(
       screen.getByPlaceholderText('Advertiser handle or page name'),
+    ).toBeInTheDocument();
+  });
+
+  it('sends a brand with no competitors to the agent to find them', () => {
+    useQueryStates[0].data = {
+      ...resultsState,
+      connectedAds: [],
+      publicAds: [],
+      summary: { ...resultsState.summary, connectedCount: 0, publicCount: 0 },
+    };
+
+    render(<AdsResearchPageClient />);
+
+    const findLink = screen.getByRole('link', {
+      name: 'Find competitors with the agent',
+    });
+    const target = new URL(
+      findLink.getAttribute('href') ?? '',
+      'https://app.test',
+    );
+    expect(target.pathname).toBe('/moonrise-org/moonrise-studio/agent/new');
+    expect(target.searchParams.get('agentMode')).toBe('manual');
+    expect(target.searchParams.get('prompt')).toMatch(
+      /Search the web .*save_brand_voice_profile/,
+    );
+    expect(
+      screen.queryByText(/Opening this page uses none/),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add one yourself' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Watched competitors');
+  });
+
+  it('offers saved competitors instead of the agent once the brand has some', () => {
+    useQueryStates[0].data = {
+      ...resultsState,
+      connectedAds: [],
+      publicAds: [],
+      summary: { ...resultsState.summary, connectedCount: 0, publicCount: 0 },
+    };
+    watchlistHook.suggestions = ['Gymshark'];
+
+    render(<AdsResearchPageClient />);
+
+    expect(
+      screen.queryByRole('link', { name: 'Find competitors with the agent' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('ads-first-visit')).toBeInTheDocument();
+  });
+
+  it('keeps the manual competitor picker when the agent is unavailable', () => {
+    agentApp.isAvailable = false;
+    useQueryStates[0].data = {
+      ...resultsState,
+      connectedAds: [],
+      publicAds: [],
+      summary: { ...resultsState.summary, connectedCount: 0, publicCount: 0 },
+    };
+
+    render(<AdsResearchPageClient />);
+
+    expect(
+      screen.queryByRole('link', { name: 'Find competitors with the agent' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Choose competitors' }),
     ).toBeInTheDocument();
   });
 
