@@ -114,9 +114,15 @@ describe('usePostDetailActions', () => {
     mockServiceDraftThread.mockResolvedValue(['Reply one', 'Reply two']);
     mockServiceEditOnPlatform.mockResolvedValue({ postId: 'post-1' });
     mockEnsureFromPost.mockResolvedValue({ id: 'group-1' });
-    mockScheduleTarget.mockResolvedValue({ id: 'group-1' });
+    mockScheduleTarget.mockResolvedValue({
+      id: 'group-1',
+      targets: [{ id: 'post-1', executionState: 'scheduled' }],
+    });
     mockPublishNow.mockResolvedValue({ id: 'group-1' });
-    mockResume.mockResolvedValue({ id: 'group-1' });
+    mockResume.mockResolvedValue({
+      id: 'group-1',
+      targets: [{ id: 'post-1', executionState: 'scheduled' }],
+    });
     mockPublishViaTikTokApp.mockResolvedValue({ id: 'group-1' });
     mockGetReleaseGroupsService.mockResolvedValue({
       ensureFromPost: mockEnsureFromPost,
@@ -236,6 +242,33 @@ describe('usePostDetailActions', () => {
       );
     });
 
+    it('shows the held target reason when scheduling only succeeded for a sibling', async () => {
+      mockScheduleTarget.mockResolvedValue({
+        targets: [
+          {
+            id: 'post-1',
+            executionState: 'paused',
+            error: { message: 'Approval required' },
+          },
+          { id: 'post-2', executionState: 'scheduled' },
+        ],
+      });
+      const { result } = renderHook(() =>
+        usePostDetailActions({
+          ...baseProps,
+          isScheduleDirty: true,
+          scheduleDraft: '2099-06-01T10:00',
+        }),
+      );
+      await act(async () => {
+        await result.current.handleScheduleSave();
+      });
+      expect(mockNotificationsService.error).toHaveBeenCalledWith(
+        'Approval required',
+      );
+      expect(mockNotificationsService.success).not.toHaveBeenCalled();
+    });
+
     it('publishes now through the dedicated server-clock path', async () => {
       const { result } = renderHook(() =>
         usePostDetailActions({
@@ -287,6 +320,18 @@ describe('usePostDetailActions', () => {
         await result.current.handleApproveHeld();
       });
       expect(order).toEqual(['save', 'resume']);
+    });
+
+    it('does not report approval when the response omits this target', async () => {
+      mockResume.mockResolvedValue({ id: 'group-1', targets: [] });
+      const { result } = renderHook(() => usePostDetailActions(baseProps));
+      await act(async () => {
+        await result.current.handleApproveHeld();
+      });
+      expect(mockNotificationsService.error).toHaveBeenCalledWith(
+        expect.stringContaining('could not be approved'),
+      );
+      expect(mockNotificationsService.success).not.toHaveBeenCalled();
     });
 
     it('reports the target as paused, with its reason, instead of approved', async () => {

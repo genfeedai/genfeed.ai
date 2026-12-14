@@ -129,18 +129,22 @@ export default function PostDetailNeedsYou({
     const heldRules = (post.policyViolations ?? [])
       .map((violation) => violation.detail.trim())
       .filter((detail) => detail.length > 0);
+    const reapprovalReason =
+      post.targetError?.code === 'publish_reapproval_required'
+        ? post.targetError.message
+        : undefined;
     // A publish hold pauses the release and records the rules it broke on the
     // post; the member's approval here is what clears it.
     if (
       post.targetExecutionState === TargetExecutionState.PAUSED &&
-      heldRules.length > 0 &&
+      (reapprovalReason || heldRules.length > 0) &&
       onApproveHeld
     ) {
       results.push({
         action: { label: translate('heldAction'), onClick: onApproveHeld },
         detail: heldRules.join(' '),
         id: 'held',
-        message: translate('heldDescription'),
+        message: reapprovalReason ?? translate('heldDescription'),
       });
     }
 

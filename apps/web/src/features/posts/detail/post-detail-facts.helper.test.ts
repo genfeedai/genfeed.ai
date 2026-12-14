@@ -2,6 +2,7 @@ import {
   CredentialPlatform,
   PostCategory,
   PostStatus,
+  TargetExecutionState,
 } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it, vi } from 'vitest';
@@ -31,6 +32,17 @@ describe('buildPostDetailFacts', () => {
     expect(byId.get('category')).toBeUndefined();
     expect(byId.get('seoScore')).toBeUndefined();
     expect(byId.get('views')).toBeUndefined();
+  });
+
+  it('shows a paused target even when its summary status is scheduled', () => {
+    const facts = buildPostDetailFacts(
+      buildPost({
+        status: PostStatus.SCHEDULED,
+        targetExecutionState: TargetExecutionState.PAUSED,
+      }),
+      false,
+    );
+    expect(facts.find((fact) => fact.id === 'status')?.value).toBe('Paused');
   });
 
   it('reads the Inbox delivery label in place of the stored status', () => {
