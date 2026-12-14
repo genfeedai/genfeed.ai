@@ -4,10 +4,12 @@ import {
 } from '@api/services/notifications/workflow-notifications/workflow-notification.constants';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
-  defaultProductEmailPreference,
+  defaultNotificationChannelPreference,
+  GROWTH_DESK_NOTIFICATION_TOPICS,
   type INotificationPreference,
   type NotificationChannel,
   type NotificationTopic,
+  USER_NOTIFICATION_CHANNELS,
 } from '@genfeedai/contracts/interfaces';
 import type { NotificationPreference } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
@@ -43,7 +45,7 @@ export class NotificationPreferenceService {
     });
 
     const marketingPreference =
-      topic === 'lifecycle.onboarding'
+      channel === EMAIL_NOTIFICATION_CHANNEL && topic === 'lifecycle.onboarding'
         ? await this.prisma.lifecycleEmailPreference.findUnique({
             where: { userId },
             select: { marketingUnsubscribedAt: true },
@@ -57,7 +59,7 @@ export class NotificationPreferenceService {
       };
     }
     const legacy =
-      topic === 'generation.status'
+      channel === EMAIL_NOTIFICATION_CHANNEL && topic === 'generation.status'
         ? await this.prisma.setting.findFirst({
             where: { userId, isDeleted: false },
             select: { isVideoNotificationsEmail: true },
@@ -73,11 +75,50 @@ export class NotificationPreferenceService {
       isEnabled:
         !unsubscribed &&
         (legacy?.isVideoNotificationsEmail ??
-          defaultProductEmailPreference(topic)),
+          defaultNotificationChannelPreference(topic, channel)),
       topic,
       updatedAt: now,
       userId,
     };
+  }
+
+  async findTopicChannelMatrixForUser(
+    userId: string,
+  ): Promise<INotificationPreference[]> {
+    const stored = await this.prisma.notificationPreference.findMany({
+      where: {
+        channel: { in: [...USER_NOTIFICATION_CHANNELS] },
+        isDeleted: false,
+        topic: { in: [...GROWTH_DESK_NOTIFICATION_TOPICS] },
+        userId,
+      },
+    });
+    const byKey = new Map<string, NotificationPreference>();
+    for (const row of stored) {
+      byKey.set(`${row.topic}:${row.channel}`, row);
+    }
+    const now = new Date().toISOString();
+    const rows: INotificationPreference[] = [];
+    for (const topic of GROWTH_DESK_NOTIFICATION_TOPICS) {
+      for (const channel of USER_NOTIFICATION_CHANNELS) {
+        const existing = byKey.get(`${topic}:${channel}`);
+        rows.push(
+          existing
+            ? toNotificationPreference(existing)
+            : {
+                channel,
+                createdAt: now,
+                id: `default-${userId}-${topic}-${channel}`,
+                isDeleted: false,
+                isEnabled: defaultNotificationChannelPreference(topic, channel),
+                topic,
+                updatedAt: now,
+                userId,
+              },
+        );
+      }
+    }
+    return rows;
   }
 
   async setForUser(

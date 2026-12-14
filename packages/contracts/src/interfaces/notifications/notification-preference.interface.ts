@@ -128,8 +128,73 @@ export function defaultInAppNotificationPreference(topic: string): boolean {
   );
 }
 
-export const NOTIFICATION_CHANNELS = ['email', 'in_app'] as const;
+export const NOTIFICATION_CHANNELS = [
+  'email',
+  'in_app',
+  'desktop',
+  'push',
+] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
+
+/** Display order of user-configurable notification delivery channels. */
+export const USER_NOTIFICATION_CHANNELS: readonly NotificationChannel[] = [
+  'in_app',
+  'desktop',
+  'push',
+  'email',
+];
+
+export const GROWTH_DESK_CHANNEL_PREFERENCES = [
+  {
+    defaults: {
+      desktop: true,
+      email: false,
+      in_app: true,
+      push: true,
+    },
+    topic: PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC,
+  },
+  {
+    defaults: {
+      desktop: true,
+      email: false,
+      in_app: true,
+      push: true,
+    },
+    topic: DISCOVERY_NEWS_NOTIFICATION_TOPIC,
+  },
+  {
+    defaults: {
+      desktop: true,
+      email: true,
+      in_app: true,
+      push: true,
+    },
+    topic: ANALYTICS_DAILY_BRIEF_NOTIFICATION_TOPIC,
+  },
+] as const satisfies ReadonlyArray<{
+  defaults: Readonly<Record<NotificationChannel, boolean>>;
+  topic: GrowthDeskNotificationTopic;
+}>;
+
+export function defaultNotificationChannelPreference(
+  topic: string,
+  channel: NotificationChannel,
+): boolean {
+  const growthDesk = GROWTH_DESK_CHANNEL_PREFERENCES.find(
+    (entry) => entry.topic === topic,
+  );
+  if (growthDesk) {
+    return growthDesk.defaults[channel];
+  }
+  if (channel === 'in_app') {
+    return defaultInAppNotificationPreference(topic);
+  }
+  if (channel === 'desktop' || channel === 'push') {
+    return true;
+  }
+  return defaultProductEmailPreference(topic);
+}
 
 export interface INotificationPreference extends IBaseEntity {
   userId: string;
