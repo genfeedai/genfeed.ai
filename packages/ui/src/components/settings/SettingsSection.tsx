@@ -1,8 +1,9 @@
 import { cn } from '@genfeedai/helpers';
+import { CARD_SURFACE_BASE_CLASS } from '@ui/styles/card-surface';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import type { ElementType, ReactNode } from 'react';
-import { useId } from 'react';
+import { createContext, use, useId } from 'react';
 
 export interface SettingsSectionProps {
   /** Sits to the right of the title: a link, a button, a status. */
@@ -23,10 +24,27 @@ export interface SettingsSectionProps {
   variant?: 'section' | 'subsection';
 }
 
+/** True under a section's surface, so a section inside it draws no second one. */
+const SettingsSurfaceContext = createContext(false);
+
 /**
- * A titled group of settings rows on the page background. It has no surface:
- * the title names the group and the rows underneath are the controls, so no
- * input sits in a box of its own. Rows are spaced, never ruled.
+ * The group's surface: one card per section, its rows ruled apart. Each child
+ * is a row, so a row never draws a box of its own. A child that renders empty
+ * takes no space.
+ */
+const SURFACE_CLASS = cn(
+  CARD_SURFACE_BASE_CLASS,
+  'flex flex-col divide-y divide-border/60 bg-gray-alpha-100 shadow-border',
+  '[&>*]:px-4 [&>*]:py-3.5 [&>*:empty]:hidden',
+);
+
+/**
+ * A titled group of settings rows. The title and description sit on the page;
+ * the rows sit together on one surface, ruled apart, like a desktop app's
+ * settings, so no input sits in a box of its own.
+ *
+ * A `subsection`, or a section inside another section's surface, draws no
+ * surface: its rows belong to the surface around it.
  *
  * A settings page is a `flex flex-col gap-10` stack of these.
  */
@@ -42,6 +60,8 @@ export default function SettingsSection({
   variant = 'section',
 }: SettingsSectionProps) {
   const titleId = useId();
+  const isInsideSurface = use(SettingsSurfaceContext);
+  const hasSurface = variant === 'section' && !isInsideSurface;
 
   return (
     <section
@@ -76,7 +96,15 @@ export default function SettingsSection({
           {action}
         </div>
       ) : null}
-      {children ? <div className="flex flex-col gap-5">{children}</div> : null}
+      {!children ? null : hasSurface ? (
+        <SettingsSurfaceContext value>
+          <div className={SURFACE_CLASS} data-settings-surface="">
+            {children}
+          </div>
+        </SettingsSurfaceContext>
+      ) : (
+        <div className="flex flex-col gap-5">{children}</div>
+      )}
     </section>
   );
 }
