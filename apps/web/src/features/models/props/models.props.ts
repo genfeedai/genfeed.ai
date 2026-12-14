@@ -41,6 +41,11 @@ export interface ModelsListUsage {
   >;
 }
 
+export interface TokenRatesLineProps {
+  inputCostPerMillionTokens: number | null;
+  outputCostPerMillionTokens: number | null;
+}
+
 export interface ModelsListProps {
   type?: string;
   category?: string;

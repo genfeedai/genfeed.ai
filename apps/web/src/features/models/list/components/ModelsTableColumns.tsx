@@ -2,6 +2,7 @@
 
 import {
   ButtonVariant,
+  ModelCategory,
   ModelLifecycle,
   PricingType,
   QualityTier,
@@ -33,6 +34,7 @@ import { Switch } from '@ui/primitives/switch';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { LockKeyhole } from 'lucide-react';
 import SystemUseCell from '@/features/models/components/models/SystemUseCell';
+import TokenRatesLine from '@/features/models/components/models/TokenRatesLine';
 import { isUnregisteredModel } from '@/features/models/helpers/system-use.helper';
 import type { ModelsListUsage } from '@/features/models/props/models.props';
 
@@ -259,6 +261,15 @@ function ModelLifecycleControl({
   );
 }
 
+/** A text model billed per token is priced by its two rates, not by credits. */
+function hasTokenRates(model: IModel): boolean {
+  return (
+    model.category === ModelCategory.TEXT &&
+    hasPositiveFiniteCost(model.inputCostPerMillionTokens) &&
+    hasPositiveFiniteCost(model.outputCostPerMillionTokens)
+  );
+}
+
 function formatModelCreditCost(
   model: IModel,
   translate: ModelsTableTranslate,
@@ -435,6 +446,10 @@ export function buildModelsTableColumns({
       key: 'cost',
       sortable: true,
       render: (model: IModel) => {
+        const isShowingTokenRates = isAdminScope && hasTokenRates(model);
+        // With no credit price of its own, the token rates are the whole price.
+        const isTokenRatesOnly =
+          isShowingTokenRates && !model.isFree && !hasPositiveStoredCost(model);
         const breakdown = isAdminScope
           ? formatAdminCostTooltip(model, translate)
           : null;
@@ -446,22 +461,35 @@ export function buildModelsTableColumns({
             {formatModelCreditCost(model, translate)}
           </span>
         );
+        const creditPrice = breakdown ? (
+          <SimpleTooltip
+            contentClassName="max-w-sm whitespace-normal text-left font-normal"
+            label={breakdown}
+          >
+            {cost}
+          </SimpleTooltip>
+        ) : (
+          cost
+        );
 
         return (
           <div className="flex items-center gap-2 whitespace-nowrap">
             {!isAdminScope && model.costTier ? (
               <ModelSelectorCostBadge costTier={model.costTier} />
             ) : null}
-            {breakdown ? (
-              <SimpleTooltip
-                contentClassName="max-w-sm whitespace-normal text-left font-normal"
-                label={breakdown}
-              >
-                {cost}
-              </SimpleTooltip>
-            ) : (
-              cost
-            )}
+            {isTokenRatesOnly ? null : creditPrice}
+            {isShowingTokenRates ? (
+              <div className="text-xs tabular-nums text-muted-foreground">
+                <TokenRatesLine
+                  inputCostPerMillionTokens={
+                    model.inputCostPerMillionTokens ?? null
+                  }
+                  outputCostPerMillionTokens={
+                    model.outputCostPerMillionTokens ?? null
+                  }
+                />
+              </div>
+            ) : null}
           </div>
         );
       },
