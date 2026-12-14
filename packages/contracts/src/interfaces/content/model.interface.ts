@@ -70,6 +70,9 @@ export interface IModel extends IBaseEntity {
   providerSchemaSyncedAt?: Date;
   providerPricingSyncedAt?: Date;
   providerSyncFailedAt?: Date;
+  /** Vendor USD per million tokens, for text models billed per token. */
+  inputCostPerMillionTokens?: number | null;
+  outputCostPerMillionTokens?: number | null;
 
   // Output capability fields (from DB)
   aspectRatios?: string[];

@@ -52,10 +52,17 @@ describe('FFmpegMergeService', () => {
     hasAudio = true,
     width = 1080,
     height = 1920,
+    sampleAspectRatio = '1:1',
   ) => ({
     format: { duration: String(duration) },
     streams: [
-      { codec_type: 'video', duration: String(duration), height, width },
+      {
+        codec_type: 'video',
+        duration: String(duration),
+        height,
+        sample_aspect_ratio: sampleAspectRatio,
+        width,
+      },
       ...(hasAudio ? [{ codec_type: 'audio' }] : []),
     ],
   });
@@ -142,6 +149,42 @@ describe('FFmpegMergeService', () => {
         ),
       ).rejects.toThrow();
       expect(coreService.executeFFmpeg).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('encode preset', () => {
+    const videos = ['/tmp/a.mp4', '/tmp/b.mp4'];
+
+    it.each<[string, () => Promise<void>]>([
+      [
+        'mergeNormalizedVideos',
+        () => service.mergeNormalizedVideos(videos, '/tmp/out.mp4', 1080, 1920),
+      ],
+      [
+        'concatenateVideos',
+        () => service.concatenateVideos(videos, '/tmp/out.mp4'),
+      ],
+      [
+        'mergeVideos with easeToHold',
+        () => service.mergeVideos(videos, '/tmp/out.mp4', { easeToHold: true }),
+      ],
+    ])('%s encodes with the fast preset', async (_name, run) => {
+      await run();
+      const [args] = coreService.executeFFmpeg.mock.calls[0] as [string[]];
+      expect(args.join(' ')).toContain('-c:v libx264 -preset fast');
+    });
+  });
+
+  describe('concurrent stream-copy merges', () => {
+    it('gives each merge its own list file', async () => {
+      await Promise.all([
+        service.mergeVideos(['/tmp/a.mp4', '/tmp/b.mp4'], '/tmp/one.mp4'),
+        service.mergeVideos(['/tmp/c.mp4', '/tmp/d.mp4'], '/tmp/two.mp4'),
+      ]);
+      const lists = coreService.executeFFmpeg.mock.calls.map(
+        ([args]) => (args as string[])[(args as string[]).indexOf('-i') + 1],
+      );
+      expect(new Set(lists).size).toBe(2);
     });
   });
 
@@ -659,6 +702,39 @@ describe('FFmpegMergeService', () => {
       const [args] = coreService.executeFFmpeg.mock.calls[0] as [string[]];
       const fc = args[args.indexOf('-filter_complex') + 1];
       expect(fc).toContain('aevalsrc=0');
+    });
+
+    it('joins clips whose pixels differ in shape', async () => {
+      // A 1440x1080 clip with 4:3 pixels shows as 1920x1080, like the first.
+      coreService.probe
+        .mockResolvedValueOnce(makeProbeResult(3, true, 1920, 1080, '1:1'))
+        .mockResolvedValueOnce(makeProbeResult(3, true, 1440, 1080, '4:3'));
+
+      await service.concatenateVideos(
+        ['/tmp/a.mp4', '/tmp/b.mp4'],
+        '/tmp/out.mp4',
+      );
+
+      const [args] = coreService.executeFFmpeg.mock.calls[0] as [string[]];
+      const fc = args[args.indexOf('-filter_complex') + 1];
+      expect(fc).toContain(
+        '[1:v]fps=30,scale=trunc(iw*sar/2)*2:ih,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p[v1]',
+      );
+    });
+
+    it('keeps the displayed shape of a first clip with wide pixels', async () => {
+      coreService.probe
+        .mockResolvedValueOnce(makeProbeResult(3, true, 1440, 1080, '4:3'))
+        .mockResolvedValueOnce(makeProbeResult(3, true, 1280, 720, '1:1'));
+
+      await service.concatenateVideos(
+        ['/tmp/a.mp4', '/tmp/b.mp4'],
+        '/tmp/out.mp4',
+      );
+
+      const [args] = coreService.executeFFmpeg.mock.calls[0] as [string[]];
+      const fc = args[args.indexOf('-filter_complex') + 1];
+      expect(fc).toContain('pad=1920:1080:');
     });
   });
 });

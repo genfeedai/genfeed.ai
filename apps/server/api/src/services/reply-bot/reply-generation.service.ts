@@ -15,8 +15,9 @@ import {
 } from '@api/helpers/utils/credits/text-credit-hold.util';
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
 import {
-  calculateEstimatedTextCredits,
+  calculateSettledTextCredits,
   getMinimumTextCredits,
+  type ReportedTextUsage,
 } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import {
   type TextByokDispatch,
@@ -199,18 +200,20 @@ Body: ${escapeConversationData(options.tweetContent.slice(0, CONVERSATION_MESSAG
         options.organizationId,
       );
 
-      const result = await this.replicateService.generateTextCompletionSync(
-        DEFAULT_TEXT_MODEL,
-        input,
-        textDispatchApiKey(byok, DEFAULT_TEXT_MODEL),
-      );
+      const result =
+        await this.replicateService.generateTextCompletionWithUsage(
+          DEFAULT_TEXT_MODEL,
+          input,
+          textDispatchApiKey(byok, DEFAULT_TEXT_MODEL),
+        );
 
-      const replyText = result.trim();
+      const replyText = result.text.trim();
       await this.settleCredits(
         options.organizationId,
         options.userId,
         input,
         replyText,
+        result.usage,
         'Reply bot text generation',
         admission,
         options.brandId,
@@ -298,18 +301,20 @@ DM text:`;
         options.organizationId,
       );
 
-      const result = await this.replicateService.generateTextCompletionSync(
-        DEFAULT_TEXT_MODEL,
-        input,
-        textDispatchApiKey(byok, DEFAULT_TEXT_MODEL),
-      );
+      const result =
+        await this.replicateService.generateTextCompletionWithUsage(
+          DEFAULT_TEXT_MODEL,
+          input,
+          textDispatchApiKey(byok, DEFAULT_TEXT_MODEL),
+        );
 
-      const dmText = result.trim();
+      const dmText = result.text.trim();
       await this.settleCredits(
         options.organizationId,
         options.userId,
         input,
         dmText,
+        result.usage,
         'Reply bot DM generation',
         admission,
       );
@@ -478,6 +483,7 @@ DM text:`;
     userId: string,
     input: Record<string, unknown>,
     output: string,
+    usage: ReportedTextUsage | undefined,
     description: string,
     admission: TextAdmission,
     brandId?: string | null,
@@ -486,10 +492,11 @@ DM text:`;
       return;
     }
     await settleTextCredits(this.creditsUtilsService, admission.hold, {
-      actualCredits: calculateEstimatedTextCredits(
+      actualCredits: calculateSettledTextCredits(
         await this.getDefaultTextModel(),
         input,
         output,
+        usage,
       ),
       brandId,
       description,

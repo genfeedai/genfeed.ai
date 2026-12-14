@@ -1,5 +1,6 @@
 import { OutlierLibraryController } from '@api/collections/outlier-library/controllers/outlier-library.controller';
 import { OutlierCreatorReaderService } from '@api/collections/outlier-library/readers/outlier-creator-reader.service';
+import { OutlierBrandNicheService } from '@api/collections/outlier-library/services/outlier-brand-niche.service';
 import { OutlierCreatorNicheService } from '@api/collections/outlier-library/services/outlier-creator-niche.service';
 import { OutlierCreatorSeedService } from '@api/collections/outlier-library/services/outlier-creator-seed.service';
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
@@ -27,6 +28,7 @@ import { Module } from '@nestjs/common';
     SourceCollectorModule,
   ],
   providers: [
+    OutlierBrandNicheService,
     OutlierCreatorNicheService,
     OutlierCreatorReaderService,
     OutlierCreatorSeedService,

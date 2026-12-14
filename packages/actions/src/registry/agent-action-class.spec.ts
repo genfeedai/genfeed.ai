@@ -310,7 +310,12 @@ describe('isMcpAgentConfirmedTool', () => {
   });
 
   it('leaves credit spenders, messages and reads to the approvals queue', () => {
-    for (const toolName of ['generate', 'send_social_dm', 'get_brands']) {
+    for (const toolName of [
+      'generate',
+      'send_social_dm',
+      'send_newsletter',
+      'get_brands',
+    ]) {
       expect(isMcpAgentConfirmedTool(toolName)).toBe(false);
     }
   });

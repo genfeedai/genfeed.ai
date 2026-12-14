@@ -6,8 +6,10 @@ import {
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { ArticleCategory, ArticleStatus } from '@genfeedai/contracts';
 import {
+  ARTICLE_SECTION_GUIDANCE,
   creatorArticlePath,
   GENFEED_BRAND_HANDLE,
+  needsArticleSections,
   PUBLIC_ARTICLES_ORGANIZATION_SLUG,
 } from '@genfeedai/contracts/constants';
 import { isPublicAssetScope } from '@genfeedai/helpers';
@@ -22,6 +24,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import Card from '@ui/card/Card';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -141,8 +144,13 @@ export default function ArticleDetail({
 
   const isNew = !articleId && !article;
   const isPublished = form.status === ArticleStatus.PUBLISHED;
+  const missingSections = needsArticleSections(form.content);
   const canPublish =
-    !!article && !isXArticle && !isPublished && form.label.trim().length > 0;
+    !!article &&
+    !missingSections &&
+    !isXArticle &&
+    !isPublished &&
+    form.label.trim().length > 0;
   const canArchive = !!article && isPublished;
   const plainTextContent = form.content.replace(HTML_TAGS_PATTERN, '').trim();
   const canGenerateTeaser = !!article && hasXArticleSections && !!credentialId;
@@ -272,6 +280,11 @@ export default function ArticleDetail({
         />
       )}
 
+      {!isLoading && missingSections ? (
+        <InlineMessage className="mb-4" tone="muted">
+          {ARTICLE_SECTION_GUIDANCE}
+        </InlineMessage>
+      ) : null}
       {/* Main content */}
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         {/* Left column: Editor */}

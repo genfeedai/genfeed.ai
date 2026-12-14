@@ -46,7 +46,14 @@ function handlerWith(
     nicheRead?: NicheRead | null;
   } = {},
 ) {
-  const listOutliers = vi.fn().mockResolvedValue(outliers);
+  const listOutlierPage = vi
+    .fn()
+    .mockImplementation(async ({ page }: { page: number }) => ({
+      docs: outliers,
+      limit: 10,
+      page,
+      totalDocs: 23,
+    }));
   const getTrends = vi
     .fn()
     .mockImplementation(
@@ -67,16 +74,14 @@ function handlerWith(
   const handler = new AgentTrendsToolHandler(
     { getTrends, getTrendsWithAccessControl } as never,
     { listChoices, read } as never,
-    {
-      listOutliers,
-    } as never,
+    { listOutlierPage } as never,
   );
   return {
     getTrends: handler.getTrends.bind(handler),
     getTrendsWithAccessControl,
     handler,
     listChoices,
-    listOutliers,
+    listOutlierPage,
     read,
     readTrends: getTrends,
   };
@@ -121,21 +126,22 @@ describe('AgentTrendsToolHandler', () => {
   });
 
   it('asks for no outliers of a platform the library does not list, and for any listed one otherwise', async () => {
-    const { getTrends, listOutliers } = handlerWith({}, [OUTLIER_ROW]);
+    const { getTrends, listOutlierPage } = handlerWith({}, [OUTLIER_ROW]);
 
     const youtube = await getTrends({ platform: 'youtube' }, ctx);
     expect((youtube.data as { outliers: unknown[] }).outliers).toEqual([]);
-    expect(listOutliers).not.toHaveBeenCalled();
+    expect(listOutlierPage).not.toHaveBeenCalled();
 
     await getTrends({}, ctx);
-    expect(listOutliers).toHaveBeenCalledWith({
+    expect(listOutlierPage).toHaveBeenCalledWith({
       limit: 10,
+      page: 1,
       platform: undefined,
     });
   });
 
   it('passes the niche, type and account size an agent names, and ignores anything else', async () => {
-    const { getTrends, listOutliers } = handlerWith({}, [OUTLIER_ROW]);
+    const { getTrends, listOutlierPage } = handlerWith({}, [OUTLIER_ROW]);
 
     await getTrends(
       {
@@ -146,18 +152,50 @@ describe('AgentTrendsToolHandler', () => {
       },
       ctx,
     );
-    expect(listOutliers).toHaveBeenLastCalledWith({
+    expect(listOutlierPage).toHaveBeenLastCalledWith({
       accountSize: ['micro'],
       limit: 10,
       niche: ['pets'],
+      page: 1,
       platform: 'instagram',
       type: ['reel'],
     });
 
     await getTrends({ outlierNiche: 'astrology', outlierType: 7 }, ctx);
-    expect(listOutliers).toHaveBeenLastCalledWith({
+    expect(listOutlierPage).toHaveBeenLastCalledWith({
       limit: 10,
+      page: 1,
       platform: undefined,
+    });
+  });
+
+  it('opens on the niche of the brand, says so, and reads on page by page', async () => {
+    const { getTrends, listOutlierPage } = handlerWith({}, [OUTLIER_ROW], {
+      nicheRead: { brand: ACME, terms: ['home workout'], trends: [] },
+    });
+
+    const first = await getTrends({ relevance: 'brand' }, brandCtx);
+    expect(listOutlierPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ niche: ['fitness'], page: 1 }),
+    );
+    expect(first.data).toMatchObject({
+      outlierPaging: { niche: 'fitness', page: 1, pageSize: 10, total: 23 },
+    });
+
+    const next = await getTrends(
+      {
+        outlierNiche: 'all',
+        outlierPage: 2,
+        outlierTier: 'breakout',
+        relevance: 'brand',
+      },
+      brandCtx,
+    );
+    const asked = listOutlierPage.mock.lastCall?.[0];
+    expect(asked).toMatchObject({ page: 2, tier: 'breakout' });
+    expect(asked).not.toHaveProperty('niche');
+    expect(next.data).toMatchObject({
+      outlierPaging: { niche: null, page: 2 },
     });
   });
 

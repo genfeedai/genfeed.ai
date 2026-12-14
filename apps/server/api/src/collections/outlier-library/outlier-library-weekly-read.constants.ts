@@ -14,6 +14,9 @@ import type { OutlierLibraryPlatform } from '@genfeedai/contracts/interfaces';
  *   only together with a higher Apify limit.
  * - Instagram reads through Business Discovery on a Genfeed-owned professional
  *   account and costs nothing.
+ * - X costs about $0.11 a creator: 20 posts at $0.005 and one user lookup at
+ *   $0.01. 20 creators a week is about $2.20 a week, and the daily share of 4
+ *   is at most $0.44 a day.
  * - YouTube is 0 until the Analytics & Reporting amendment (#11639) closes: a
  *   YouTube multiple is derived from API data and may not be stored before it.
  */
@@ -22,6 +25,7 @@ export const OUTLIER_WEEKLY_READ_CAPS: Readonly<
 > = {
   [Platform.INSTAGRAM]: 200,
   [Platform.TIKTOK]: 30,
+  [Platform.TWITTER]: 20,
   [Platform.YOUTUBE]: 0,
 };
 

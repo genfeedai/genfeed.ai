@@ -11,6 +11,8 @@ interface PostRow {
   credentialId?: string | null;
   entityIngredientId?: string | null;
   externalId?: string | null;
+  /** The release the post is a target of. */
+  groupId?: string | null;
   id: string;
   isDeleted: boolean;
   media: string[];
@@ -32,6 +34,12 @@ function build(options: {
   posts: PostRow[];
 }) {
   const posts = options.posts.map((post) => ({ ...post }));
+  /** Releases by id, live unless deleted, from the posts' `groupId`. */
+  const releases = new Map<string, { isDeleted: boolean }>(
+    options.posts.flatMap((row) =>
+      row.groupId ? [[row.groupId, { isDeleted: false }] as const] : [],
+    ),
+  );
   const assets = new Map(
     Object.entries(options.assets).map(([id, asset]) => [
       id,
@@ -47,6 +55,28 @@ function build(options: {
     post.isDeleted === where.isDeleted;
 
   const prisma = {
+    postGroup: {
+      updateMany: vi.fn(
+        async ({
+          data,
+          where,
+        }: {
+          data: { isDeleted: boolean };
+          where: { id: string; isDeleted: boolean; organizationId: string };
+        }) => {
+          const release = releases.get(where.id);
+          if (
+            !release ||
+            release.isDeleted !== where.isDeleted ||
+            where.organizationId !== 'org-1'
+          ) {
+            return { count: 0 };
+          }
+          release.isDeleted = data.isDeleted;
+          return { count: 1 };
+        },
+      ),
+    },
     ingredient: {
       findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
         where.id.in
@@ -80,6 +110,9 @@ function build(options: {
                       )),
                 )
               );
+            }
+            if (where.groupId !== undefined) {
+              return row.groupId === where.groupId;
             }
             return (
               row.id === where.id &&
@@ -149,7 +182,7 @@ function build(options: {
     platformDeletion as unknown as PostPlatformDeletionService,
     logger as unknown as LoggerService,
   );
-  return { assets, network, posts, service };
+  return { assets, network, posts, releases, service };
 }
 
 const params = {
@@ -208,6 +241,28 @@ describe('PostRemovalService', () => {
       ['p2', false],
     ]);
     expect(assets.get('shared')?.isDeleted).toBe(false);
+  });
+
+  it('deletes a release with its last post, so no read returns it empty', async () => {
+    const { posts, releases, service } = build({
+      assets: {},
+      posts: [
+        post({ groupId: 'release-1', id: 'p1', status: 'failed' }),
+        post({ groupId: 'release-2', id: 'p2', status: 'failed' }),
+        post({ groupId: 'release-2', id: 'p3', status: 'failed' }),
+      ],
+    });
+
+    await service.removePost({ ...params, includeMedia: false, postId: 'p1' });
+    await service.removePost({ ...params, includeMedia: false, postId: 'p2' });
+
+    expect(posts.map((row) => [row.id, row.isDeleted])).toEqual([
+      ['p1', true],
+      ['p2', true],
+      ['p3', false],
+    ]);
+    expect(releases.get('release-1')?.isDeleted).toBe(true);
+    expect(releases.get('release-2')?.isDeleted).toBe(false);
   });
 
   it('keeps every asset unless the caller asks for the media', async () => {

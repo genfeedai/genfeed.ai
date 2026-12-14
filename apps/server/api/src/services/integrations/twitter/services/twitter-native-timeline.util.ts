@@ -98,6 +98,9 @@ export function mapTwitterTimeline(
             comments: tweet.public_metrics.reply_count ?? 0,
             likes: tweet.public_metrics.like_count ?? 0,
             shares: tweet.public_metrics.retweet_count ?? 0,
+            ...(typeof tweet.public_metrics.impression_count === 'number'
+              ? { views: tweet.public_metrics.impression_count }
+              : {}),
           }
         : undefined,
       text: tweet.text ?? '',

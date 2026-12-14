@@ -153,6 +153,7 @@ describe('curated action catalog', () => {
       'create_scheduled_release',
       'manage_post_follow_up',
       'post_social_reply',
+      'send_newsletter',
       'send_social_dm',
       'update_scheduled_release',
     ]);
@@ -585,6 +586,7 @@ describe('curated action catalog policy fields', () => {
     expect(getMcpCardKind('get_posts')).toBe('post');
     expect(getMcpCardKind('create_scheduled_release')).toBe('summary');
     expect(getMcpCardKind('get_trends')).toBe('summary');
+    expect(getMcpCardKind('get_news')).toBe('summary');
     expect(getMcpCardKind('get_posts')).toBe('post');
   });
 

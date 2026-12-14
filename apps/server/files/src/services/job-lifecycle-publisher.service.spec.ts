@@ -76,6 +76,7 @@ describe('JobLifecyclePublisherService', () => {
       queue('video-processing'),
       queue('image-processing'),
       queue('file-processing'),
+      queue('editor-render'),
     );
   });
 
@@ -127,6 +128,7 @@ describe('JobLifecyclePublisherService', () => {
     ['task-processing', 'job-lifecycle:task'],
     ['image-processing', 'job-lifecycle:image'],
     ['file-processing', 'job-lifecycle:file'],
+    ['editor-render', 'job-lifecycle:video'],
   ])('routes %s events to %s', async (queueName, channel) => {
     service.onModuleInit();
 
@@ -178,6 +180,7 @@ describe('JobLifecyclePublisherService', () => {
       { isClosed: true, name: 'video-processing' },
       { isClosed: true, name: 'image-processing' },
       { isClosed: true, name: 'file-processing' },
+      { isClosed: true, name: 'editor-render' },
     ]);
   });
 });

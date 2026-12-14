@@ -9,19 +9,23 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import { PostsService } from '@services/content/posts.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo } from 'react';
 import PostRemovalOptions from '@/features/posts/components/PostRemovalOptions';
+import { evictRemovedPosts } from '@/features/posts/hooks/use-confirm-post-removal/evict-removed-posts';
 
 /**
  * The one delete flow for posts, published ones included. It asks first, says
  * that a published post stays on its social network, lets the person delete
  * the Library media the posts use, deletes through `POST /posts/:id/deletions`
  * (the path the MCP and CLI delete use), and reports what the read-back found.
+ * Every list that shows posts drops the deleted ones, whichever screen ran it.
  */
 export function useConfirmPostRemoval() {
   const translate = useTranslations('ui.postRemoval');
   const { openConfirm } = useConfirmModal();
+  const queryClient = useQueryClient();
   const getPostsService = useAuthedService((token: string) =>
     PostsService.getInstance(token),
   );
@@ -125,6 +129,7 @@ export function useConfirmPostRemoval() {
                   : translate('deletedMany', { count: removedIds.length })
               }.${summary}`,
             );
+            await evictRemovedPosts(queryClient, removedIds);
             await onRemoved(removedIds);
           }
           if (notGone > 0) {
@@ -140,6 +145,12 @@ export function useConfirmPostRemoval() {
         },
       });
     },
-    [getPostsService, notificationsService, openConfirm, translate],
+    [
+      getPostsService,
+      notificationsService,
+      openConfirm,
+      queryClient,
+      translate,
+    ],
   );
 }

@@ -38,6 +38,8 @@ export interface UsePostDetailActionsOptions {
   ) => Promise<IPost | null>;
   /** Auto-save bookkeeping; a deleted post must not fire a pending save. */
   autoSaveRefs: UsePostDetailDraftsReturn['autoSaveRefs'];
+  /** Runs once the post is deleted; without it the page leaves for Publishing. */
+  onDeleted?: () => void;
 
   // Draft accessors
   flushDrafts: UsePostDetailDraftsReturn['flushDrafts'];
@@ -132,6 +134,7 @@ export function usePostDetailActions({
   fetchPost,
   updateActivePost,
   autoSaveRefs,
+  onDeleted,
   flushDrafts,
   scheduleDraft,
   isContentDirty,
@@ -391,9 +394,13 @@ export function usePostDetailActions({
     const postId = requirePostId(post);
     confirmPostRemoval([post], async () => {
       settleAutoSave(autoSaveRefs, postId);
+      if (onDeleted) {
+        onDeleted();
+        return;
+      }
       router.push(href('/publishing'));
     });
-  }, [post, autoSaveRefs, confirmPostRemoval, router, href]);
+  }, [post, autoSaveRefs, confirmPostRemoval, onDeleted, router, href]);
 
   // The network copy is edited first; the API stores the same text in Genfeed
   // only once the network confirmed it, so a refusal leaves both unchanged.

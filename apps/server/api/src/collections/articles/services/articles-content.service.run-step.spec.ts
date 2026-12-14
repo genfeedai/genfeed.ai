@@ -1,6 +1,7 @@
 import { ArticleTextGenerationService } from '@api/collections/articles/services/article-text-generation.service';
 import type { RunTextGenerationStepParams } from '@api/collections/articles/services/articles-content.types';
 import type { ModelsService } from '@api/collections/models/services/models.service';
+import type { ReportedTextUsage } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
@@ -20,7 +21,13 @@ import { describe, expect, it } from 'vitest';
  * The models catalog (lookups recorded, since only charging reads it), a
  * prompt builder and the text model, each recording what it was asked.
  */
-function makeService(options: { completion?: string } = {}) {
+function makeService(
+  options: {
+    completion?: string;
+    pricing?: Record<string, unknown>;
+    usage?: ReportedTextUsage;
+  } = {},
+) {
   const modelLookups: unknown[] = [];
   const builtPrompts: {
     model: string;
@@ -31,13 +38,16 @@ function makeService(options: { completion?: string } = {}) {
   const models = {
     findOne: async (query: unknown) => {
       modelLookups.push(query);
-      return { cost: 5, pricingType: 'flat' };
+      return options.pricing ?? { cost: 5, pricingType: 'flat' };
     },
   };
   const replicate = {
-    generateTextCompletionSync: async (model: string, input: unknown) => {
+    generateTextCompletionWithUsage: async (model: string, input: unknown) => {
       completions.push({ input, model });
-      return options.completion ?? 'AI OUTPUT';
+      return {
+        text: options.completion ?? 'AI OUTPUT',
+        usage: options.usage,
+      };
     },
   };
   const promptBuilder = {
@@ -110,6 +120,36 @@ describe('ArticleTextGenerationService.runTextGenerationStep', () => {
 
     expect(charges).toEqual([
       expect.objectContaining({ amount: 5, modelKey: 'test-model' }),
+    ]);
+  });
+
+  it('bills a token-priced model the charge the provider reported', async () => {
+    const { service } = makeService({
+      pricing: {
+        cost: 3,
+        inputCostPerMillionTokens: 0.75,
+        outputCostPerMillionTokens: 3.75,
+        pricingType: 'flat',
+      },
+      usage: { completion_tokens: 500, cost: 0.00125, prompt_tokens: 1_000 },
+    });
+    const charges: unknown[] = [];
+
+    await service.runTextGenerationStep({
+      ...baseParams,
+      onBilling: (charge) => {
+        charges.push(charge);
+      },
+    });
+
+    // $0.00125 reported, x2.0 margin, at $0.01 per credit.
+    expect(charges).toEqual([
+      {
+        amount: 0.25,
+        inputTokens: 1_000,
+        modelKey: 'test-model',
+        outputTokens: 500,
+      },
     ]);
   });
 

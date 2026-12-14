@@ -263,6 +263,18 @@ async function discoverPostMutation(
     throw new BadRequestException(
       'The selected parent post is unavailable for this brand.',
     );
+  // A post cannot sit under itself or under its own reply: the cycle would make
+  // each post open as part of the other forever.
+  if (
+    dto.parentId &&
+    (dto.parentId === current.id ||
+      parents.some(
+        (row) => row.id === dto.parentId && row.parentId === current.id,
+      ))
+  )
+    throw new BadRequestException(
+      'A post cannot be placed under itself or under one of its replies.',
+    );
   const rows = [
     ...new Map(
       [current, ...children, ...parents].map((row) => [row.id, row]),

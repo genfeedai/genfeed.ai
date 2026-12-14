@@ -40,6 +40,7 @@ export const TOOL_LABELS: Record<string, string> = {
   get_connection_status: 'Connection Status',
   get_current_brand: 'Current Brand',
   get_dashboard_layout: 'Get Dashboard Layout',
+  get_news: 'News',
   get_posts: 'Posts',
   get_trends: 'Trends',
   fetch_x_posts: 'X Posts',

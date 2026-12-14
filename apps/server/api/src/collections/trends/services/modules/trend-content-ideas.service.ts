@@ -3,7 +3,10 @@ import { baseModelKey } from '@api/collections/models/utils/model-key.util';
 import { TrendIdea } from '@api/collections/trends/dto/trend-ideas.dto';
 import { TrendEntity } from '@api/collections/trends/entities/trend.entity';
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
-import { calculateEstimatedTextCredits } from '@api/helpers/utils/text-pricing/text-pricing.util';
+import {
+  calculateSettledTextCredits,
+  type ReportedTextUsage,
+} from '@api/helpers/utils/text-pricing/text-pricing.util';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import {
   createLenientTrendContentIdeasSchema,
@@ -159,8 +162,10 @@ The ideas field contains creative, engaging, platform-appropriate ideas.`;
           ),
           schemaName: TREND_CONTENT_IDEAS_SCHEMA_NAME,
           onAttempt: onBilling
-            ? async (input, output) => {
-                onBilling(await this.calculateDefaultTextCharge(input, output));
+            ? async (input, output, usage) => {
+                onBilling(
+                  await this.calculateDefaultTextCharge(input, output, usage),
+                );
               }
             : undefined,
         },
@@ -261,6 +266,7 @@ ${list}`;
   private async calculateDefaultTextCharge(
     input: Record<string, unknown>,
     output: string,
+    usage: ReportedTextUsage | undefined,
   ): Promise<number> {
     const model = await this.modelsService.findOne({
       key: baseModelKey(DEFAULT_TEXT_MODEL),
@@ -272,6 +278,6 @@ ${list}`;
       );
     }
 
-    return calculateEstimatedTextCredits(model, input, output);
+    return calculateSettledTextCredits(model, input, output, usage);
   }
 }

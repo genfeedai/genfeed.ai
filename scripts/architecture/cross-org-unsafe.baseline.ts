@@ -179,20 +179,21 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // authorization and cross-tenant behavior are unchanged. #12645 moves them
     // again (operator-override recording and schema inlining above them). #12845
     // adds a capability-column import and fill above them; the priced-size filter
-    // adds a profile import and a call argument.
+    // adds a profile import and a call argument. The OpenRouter token-rate import
+    // and the pending-price guard in registry approval move them again.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 612,
+      line: 613,
     },
     // #6120: superadmin registry approve.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 738,
+      line: 739,
     },
     // #6120: superadmin registry reject.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 862,
+      line: 869,
     },
     // #6120: skill rows addressed by an already-authorized id or owner;
     // personal and system skills have no organization and grants cross
@@ -216,10 +217,11 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
       file: 'apps/server/api/src/collections/trends/services/modules/trend-query.service.ts',
       line: 111,
     },
-    // #6120: superadmin pricing report over the platform model registry.
+    // #6120: superadmin pricing report over the platform model registry. The
+    // OpenRouter token-rate comparison above it moves the hatch.
     {
       file: 'apps/server/api/src/endpoints/admin/model-pricing/model-pricing.service.ts',
-      line: 498,
+      line: 542,
     },
     // #6120: platform (organization-less) outbox and activity events.
     {

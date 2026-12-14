@@ -45,6 +45,7 @@ import {
   extractThreadEnvelope,
   maybeUpdateThreadTitle,
 } from '@api/services/agent-orchestrator/utils/agent-thread-title.util';
+import { takeThreadTitle } from '@api/services/agent-orchestrator/utils/agent-thread-title-tag.util';
 import {
   buildAgentChatCompletionParams,
   buildToolDefinitions,
@@ -185,6 +186,7 @@ export class AgentOrchestratorSyncLoopService {
     // N tool rounds costs N rounds of inference and has to bill like it.
     const loopState: SyncLoopState = {
       actualModels: new Set<string>(),
+      generatedTitle: null,
       // Auto-routing decision inputs (#4865): the tier depends on how the turn
       // has behaved so far, not only on the opening message.
       hasPreviousRoundUsedTools: false,
@@ -231,7 +233,11 @@ export class AgentOrchestratorSyncLoopService {
           throw new Error('No response from LLM');
         }
 
-        const assistantMessage = choice.message;
+        const assistantMessage = takeThreadTitle(
+          choice.message,
+          loopState,
+          params.seedTitle,
+        );
         const toolCalls = assistantMessage.tool_calls;
         loopState.hasPreviousRoundUsedTools = Boolean(toolCalls?.length);
 
@@ -484,6 +490,7 @@ export class AgentOrchestratorSyncLoopService {
       assistantContent: sanitizeAgentOutputText(assistantMessage.content || ''),
       prompt: request.content,
       seedTitle,
+      taggedTitle: loopState.generatedTitle,
     });
     const normalizedContent = normalizeFinalAssistantContent(
       threadEnvelope.content,

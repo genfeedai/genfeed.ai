@@ -163,6 +163,10 @@
     "title": "Tendances",
     "body": "Sujets, vidéos virales, hashtags et sons qui gagnent du terrain sur toutes les plateformes, avec l’état de chaque source de tendances."
   },
+  "discoveryNews": {
+    "title": "Actualités",
+    "body": "Des actualités issues de vos flux RSS et d’une recherche, classées selon la niche de votre marque. Créez un post, un article ou une image à partir d’une actualité ; le brouillon attend dans Approbations."
+  },
   "discoveryAds": {
     "title": "Recherche publicitaire",
     "body": "Des publicités de concurrents et de catégories collectées pour s’inspirer. Filtrez par plateforme et par format."

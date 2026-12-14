@@ -2,7 +2,9 @@
 export interface NewsletterEmailBrand {
   label: string;
   primaryColor?: string | null;
+  secondaryColor?: string | null;
   backgroundColor?: string | null;
+  fontFamily?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
 }

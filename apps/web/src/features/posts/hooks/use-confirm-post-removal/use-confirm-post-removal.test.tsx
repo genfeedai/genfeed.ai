@@ -1,11 +1,17 @@
+import {
+  createTestQueryClient,
+  queryClientWrapper,
+} from '@app-tests/query-client.harness';
 import { PostStatus } from '@genfeedai/contracts';
-import type { IPost } from '@genfeedai/contracts/interfaces';
+import type { IPost, IReleaseGroup } from '@genfeedai/contracts/interfaces';
+import type { QueryClient } from '@tanstack/react-query';
 import { act, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { useConfirmPostRemoval } from '@/features/posts/hooks/use-confirm-post-removal/use-confirm-post-removal';
+import type { PublishingContentCollections } from '@/features/posts/library/use-publishing-in-flight-overlay';
 
 type ConfirmConfig = {
   children: ReactNode;
@@ -118,9 +124,11 @@ function confirmation(): ConfirmConfig {
   return world.confirms[0] as ConfirmConfig;
 }
 
-function start(posts: IPost[]) {
+function start(posts: IPost[], client: QueryClient = createTestQueryClient()) {
   const removedBatches: string[][] = [];
-  const { result } = renderHook(() => useConfirmPostRemoval());
+  const { result } = renderHook(() => useConfirmPostRemoval(), {
+    wrapper: queryClientWrapper(client),
+  });
   act(() =>
     result.current(posts, (ids) => {
       removedBatches.push(ids);
@@ -275,6 +283,67 @@ describe('useConfirmPostRemoval', () => {
     expect(removedBatches).toEqual([]);
     expect(world.successes).toEqual([]);
     expect(world.errors).toEqual(['notGone']);
+  });
+
+  it('takes a deleted post out of the Posts library and its release on every page', async () => {
+    const libraryKey = ['publishing-posts-library', 'org-1', 'brand-1'];
+    const listKey = ['posts-list', 'org-1', 'brand-1'];
+    const failed = post({ id: 'post-1', status: PostStatus.FAILED });
+    const kept = post({ id: 'post-2', status: PostStatus.FAILED });
+    const client = createTestQueryClient();
+    client.setQueryData<PublishingContentCollections>(libraryKey, {
+      articles: [],
+      newsletters: [],
+      posts: [failed, kept],
+      releases: [
+        { id: 'release-1', targets: [{ id: failed.id }] },
+        { id: 'release-2', targets: [{ id: failed.id }, { id: kept.id }] },
+      ] as IReleaseGroup[],
+    });
+    client.setQueryData(listKey, [failed, kept]);
+    stubRemoval('post-1');
+    start([failed], client);
+
+    await act(async () => {
+      await confirmation().onConfirm();
+    });
+
+    const library =
+      client.getQueryData<PublishingContentCollections>(libraryKey);
+    expect(library?.posts.map((row) => row.id)).toEqual(['post-2']);
+    expect(
+      library?.releases?.map((release) => ({
+        id: release.id,
+        targets: release.targets?.map((target) => target.id),
+      })),
+    ).toEqual([{ id: 'release-2', targets: ['post-2'] }]);
+    expect(client.getQueryState(libraryKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(listKey)?.isInvalidated).toBe(true);
+  });
+
+  it('leaves every list alone when the read-back still finds the post', async () => {
+    const libraryKey = ['publishing-posts-library', 'org-1', 'brand-1'];
+    const failed = post({ id: 'post-1', status: PostStatus.FAILED });
+    const client = createTestQueryClient();
+    client.setQueryData<PublishingContentCollections>(libraryKey, {
+      articles: [],
+      newsletters: [],
+      posts: [failed],
+      releases: [],
+    });
+    stubRemoval('post-1', { postGone: false });
+    start([failed], client);
+
+    await act(async () => {
+      await confirmation().onConfirm();
+    });
+
+    expect(
+      client
+        .getQueryData<PublishingContentCollections>(libraryKey)
+        ?.posts.map((row) => row.id),
+    ).toEqual(['post-1']);
+    expect(client.getQueryState(libraryKey)?.isInvalidated).toBe(false);
   });
 
   it('asks nothing for an empty selection', () => {

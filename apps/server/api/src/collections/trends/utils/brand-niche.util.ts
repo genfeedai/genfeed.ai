@@ -246,7 +246,8 @@ export function rankBrandVideos(
     .map((item) => item.video);
 }
 
-const TIMEFRAME_HOURS: Partial<Record<Timeframe, number>> = {
+/** The windows Discovery reads: a day, three days or a week. */
+export const TIMEFRAME_HOURS: Partial<Record<Timeframe, number>> = {
   [Timeframe.D7]: 168,
   [Timeframe.H24]: 24,
   [Timeframe.H72]: 72,

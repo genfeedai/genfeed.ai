@@ -3,9 +3,9 @@
  *
  * Library defaults are lockDuration=30s, stalledInterval=30s, maxStalledCount=1.
  * Long workers-service jobs (agent-run, workflow execution, clip/generation)
- * and files-service jobs (video-processing, youtube-processing) routinely
- * exceed 30s. Locks renew while the event loop is healthy; a 30s lease still
- * stalls when renewal is delayed by event-loop pressure or a brief Redis blip.
+ * and files-service jobs (editor-render, video-processing, youtube-processing)
+ * routinely exceed 30s. Locks renew while the event loop is healthy; a 30s
+ * lease still stalls when renewal is delayed by event-loop pressure or a brief Redis blip.
  * A 2-minute lease covers that gap without hiding a dead worker
  * (stalledInterval stays 30s).
  *

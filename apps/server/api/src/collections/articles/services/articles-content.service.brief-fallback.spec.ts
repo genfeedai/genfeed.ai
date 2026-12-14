@@ -154,6 +154,8 @@ describe('ArticlesContentService brand brief fallback', () => {
 
     expect(brandStarted).toBe(true);
     expect(personaStarted).toBe(true);
-    expect(context.prompt).toBe('rendered prompt');
+    expect(context.prompt).toBe(
+      'rendered prompt\nFor articles over 400 words, add at least two distinct, descriptive H2 section headings. Use <h2> elements in the HTML body.',
+    );
   });
 });

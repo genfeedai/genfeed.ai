@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { EditorRenderProcessor } from '@files/processors/editor-render.processor';
 import { FileProcessor } from '@files/processors/file.processor';
 import { ImageProcessor } from '@files/processors/image.processor';
 import { TaskProcessor } from '@files/processors/task.processor';
@@ -22,6 +23,12 @@ interface WorkerMetadata {
 
 describe('files BullMQ processor concurrencies', () => {
   it.each([
+    {
+      expectedConcurrency: 1,
+      isLongJob: true,
+      name: 'EditorRenderProcessor',
+      processor: EditorRenderProcessor,
+    },
     {
       expectedConcurrency: 4,
       isLongJob: false,

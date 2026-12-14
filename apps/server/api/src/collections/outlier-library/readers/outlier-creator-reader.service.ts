@@ -6,6 +6,7 @@ import type { ClaimedOutlierCreator } from '@api/collections/outlier-library/ser
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { runWithApifyCaller } from '@api/services/integrations/apify/utils/apify-caller.context';
 import { InstagramBusinessDiscoveryProvider } from '@api/services/source-collector/providers/instagram-business-discovery.provider';
+import { TwitterAppBearerProvider } from '@api/services/source-collector/providers/twitter-official.provider';
 import { SourceCollectorService } from '@api/services/source-collector/source-collector.service';
 import type { CollectedSourcePost } from '@api/services/source-collector/source-collector.types';
 import { Platform, SocialSourcePlatform } from '@genfeedai/contracts';
@@ -15,6 +16,14 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
+
+/** An X post is a `video` when it carries one and a `post` otherwise. */
+function toPostFormat(post: CollectedSourcePost): string | null {
+  if (post.platform === SocialSourcePlatform.TWITTER) {
+    return post.contentType === 'video' ? 'video' : 'post';
+  }
+  return post.contentType ?? null;
+}
 
 function toPostInput(
   post: CollectedSourcePost,
@@ -27,7 +36,7 @@ function toPostInput(
     caption: post.text,
     comments: post.metrics?.comments ?? null,
     externalId: post.id,
-    format: post.contentType ?? null,
+    format: toPostFormat(post),
     hashtags: post.hashtags,
     isPinned: post.isPinned ?? null,
     isPromoted: post.isPromoted ?? null,
@@ -45,6 +54,9 @@ function toPostInput(
  *   collector, with every run named after the weekly read.
  * - Instagram: Business Discovery on the Genfeed-owned professional account
  *   named in the platform settings. No scraper fallback, so it costs nothing.
+ * - X: the official API on the app's own bearer, named here directly so a
+ *   failed read never falls through to the paid scraper. Replies and reposts
+ *   are left out: neither is a post the creator made for their audience.
  * - YouTube: not read until the Analytics & Reporting amendment (#11639).
  */
 @Traced()
@@ -54,6 +66,7 @@ export class OutlierCreatorReaderService {
     private readonly sourceCollector: SourceCollectorService,
     private readonly instagramDiscovery: InstagramBusinessDiscoveryProvider,
     private readonly platformSettings: PlatformSettingsService,
+    private readonly twitterAppBearer: TwitterAppBearerProvider,
   ) {}
 
   /** False while the platform has no way to read, so its creators just wait. */
@@ -63,6 +76,9 @@ export class OutlierCreatorReaderService {
     }
     if (platform === Platform.INSTAGRAM) {
       return (await this.instagramAccount()) !== null;
+    }
+    if (platform === Platform.TWITTER) {
+      return this.twitterAppBearer.canCollect(SocialSourcePlatform.TWITTER);
     }
     return false;
   }
@@ -100,6 +116,13 @@ export class OutlierCreatorReaderService {
         SocialSourcePlatform.INSTAGRAM,
         creator.handle,
         { ...account, limit: OUTLIER_READ_POST_LIMIT },
+      );
+    }
+    if (creator.platform === Platform.TWITTER) {
+      return this.twitterAppBearer.collectTimeline(
+        SocialSourcePlatform.TWITTER,
+        creator.handle,
+        { limit: OUTLIER_READ_POST_LIMIT },
       );
     }
     throw new Error(`${creator.platform} creators are not read yet`);

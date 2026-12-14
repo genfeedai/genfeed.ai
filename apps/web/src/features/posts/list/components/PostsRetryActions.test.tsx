@@ -17,6 +17,14 @@ const handlers = {
 };
 
 const failedPublish = { id: 'p1', status: PostStatus.FAILED } as IPost;
+const duplicate: IPost = {
+  ...failedPublish,
+  targetError: {
+    code: 'duplicate_content',
+    isRetryable: false,
+    message: 'Already published',
+  },
+};
 const failedGeneration = {
   id: 'p2',
   source: ACCOUNT_GENERATION_POST_SOURCE,
@@ -37,6 +45,8 @@ describe('failed post retry actions', () => {
 
     expect(retry?.isVisible?.(failedGeneration)).toBe(true);
     expect(label(failedGeneration)).toBe('Retry generation');
+    expect(retry?.isVisible?.(duplicate)).toBe(false);
+    expect(retry?.isVisible?.(failedPublish)).toBe(true);
     expect(label(failedPublish)).toBe('Retry publishing');
   });
 
@@ -51,6 +61,8 @@ describe('failed post retry actions', () => {
       typeof retry?.tooltip === 'function' ? retry.tooltip(post) : '';
 
     expect(tooltip(failedGeneration)).toBe('Retry generation');
+    expect(retry?.isVisible?.(duplicate)).toBe(false);
+    expect(retry?.isVisible?.(failedPublish)).toBe(true);
     expect(tooltip(failedPublish)).toBe('Retry publishing');
     retry?.onClick?.(failedGeneration);
     expect(handlers.onRetry).toHaveBeenCalledWith(failedGeneration);

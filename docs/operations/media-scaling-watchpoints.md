@@ -15,7 +15,8 @@ watchpoint when its trigger is observed in metrics or product requirements.
 | Watermark source size cap | `MAX_VIDEO_BYTES = 512 MB` (`MAX_DOWNLOAD_BYTES = 1 GB` images) | `apps/server/files/src/services/watermark-export/watermark-export.service.ts` |
 | Watermark resolution cap | `MAX_VIDEO_PIXELS = 2560 × 1440` (4K rejected) | `apps/server/files/src/services/watermark-export/watermark-export.service.ts` |
 | Watermark concurrency cap | `activeRenders <= 2` (returns `429` above cap) | `apps/server/files/src/services/watermark-export/watermark-export.service.ts` |
-| Remotion renderer | `concurrency: 1`, `disallowParallelEncoding: true`, `offthreadVideoThreads: 1` | `apps/server/files/src/services/remotion/remotion-renderer.service.ts` |
+| `files-render` ECS task | `4096 CPU / 8192 MB`, on-demand `FARGATE`, `ARM64`, 0 to 1 task, started by the editor render backlog | `infra/tofu/hosted-saas/editor-render.tf` |
+| Remotion renderer | One Chromium tab per CPU as far as memory allows, at most 8: 1 on `files`, 4 on `files-render` (1080p) | `apps/server/files/src/services/remotion/render-parallelism.util.ts` |
 | FFmpeg task queue | `concurrency: 4` | `apps/server/files/src/processors/task.processor.ts` |
 | Fargate ephemeral storage (`files`) | `30 GiB` (override over 20 GiB default; shared with container layers + `public/tmp`) | `infra/tofu/hosted-saas/services.tf` |
 | ECS Application Auto Scaling | `min = 1, max = 3` (CPU 70% / Memory 75%) on `api`, `workers`, `files`; `desired_count` ignored by OpenTofu | AWS Application Auto Scaling + `infra/tofu/modules/service/main.tf` |
@@ -78,9 +79,15 @@ encoding and Chromium compositing (enforced by
   Spot reclaims the task.
 - **Trigger:** Interrupted long renders affecting paid users, or sustained queue
   wait time (`OldestWaitingAgeSeconds`) during peak hours.
-- **Next step:** Raise autoscaling `max` beyond `3`, add queue-depth scaling on
-  `OldestWaitingAgeSeconds`, or move long editor renders to dedicated on-demand
-  render workers / Remotion Lambda once concurrent paid renders become steady.
+- **Next step:** Editor exports already run on `files-render`, an on-demand task
+  that starts within a few minutes of the first queued export and stops after ten
+  idle minutes. Its start policy sets the task count to exactly `1`
+  (`ExactCapacity` in `infra/tofu/hosted-saas/editor-render.tf`), so raising
+  `max_capacity` alone adds no tasks. If exports queue behind each other, raise
+  the start policy's `capacity` with `max_capacity`, or step it on the backlog
+  size, and keep the stop policy's `capacity` at `0` so an idle service still
+  costs nothing. For the other media jobs, raise autoscaling `max` beyond `3` or
+  add queue-depth scaling on `OldestWaitingAgeSeconds`.
 
 ### D. Backend-proxied multipart uploads vs. presigned S3 URLs
 - **Current behavior:** Direct presigned S3 URLs are implemented in

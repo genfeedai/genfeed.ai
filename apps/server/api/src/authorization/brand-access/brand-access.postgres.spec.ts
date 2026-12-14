@@ -122,7 +122,7 @@ describe('mandatory Cloud brand authorization with real PostgreSQL and Prisma', 
       { getDefaultModel: vi.fn().mockResolvedValue('fixture-model') } as never,
       { embeddings } as never,
     );
-    const queue = { enqueue: vi.fn() };
+    const queue = { enqueue: vi.fn(), enqueueMany: vi.fn() };
     const writer = new ContextEmbeddingWriteService(
       db,
       policy,

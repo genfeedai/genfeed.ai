@@ -249,20 +249,20 @@ test('a generation that fails leaves no stamp, so the next install generates', (
 // The command line, as `bun install` runs it: the real script in a package of
 // its own, with a stand-in `prisma` first on PATH.
 // What `prisma generate` leaves in `internal/class.ts` for the parameterization
-// schema: a read root and a write root of a model. The read root reaches a
-// relation filter two levels down, which the cut drops.
+// schema: a read root and a write root of a model. The write root reaches a
+// nested relation write, which the cut drops.
 function writeGeneratedClassFixture(file) {
-  const strings = ['User.findMany', 'User.createOne', 'where'];
+  const strings = ['User.findMany', 'User.createOne', 'where', 'data', 'posts'];
   const graph = encodeGraph({
     inputNodes: [
       [{ name: 2, scalarMask: 0, flags: 32, childNodeId: 2 }],
-      [{ name: 2, scalarMask: 1, flags: 1 }],
-      [{ name: 2, scalarMask: 0, flags: 32, childNodeId: 3 }],
-      // A related model's where-input has relations of its own below it.
+      [{ name: 3, scalarMask: 0, flags: 32, childNodeId: 3 }],
+      [{ name: 4, scalarMask: 1, flags: 1 }],
       [
-        { name: 2, scalarMask: 1, flags: 1 },
-        { name: 2, scalarMask: 0, flags: 32, childNodeId: 1 },
+        { name: 4, scalarMask: 1, flags: 1 },
+        { name: 4, scalarMask: 0, flags: 32, childNodeId: 4 },
       ],
+      [{ name: 4, scalarMask: 0, flags: 32, childNodeId: 2 }],
     ],
     outputNodes: [],
     roots: [
@@ -310,7 +310,7 @@ echo generated >> generated/prisma/client/client.ts
 cp "$CLASS_FIXTURE" generated/prisma/client/internal/class.ts
 `;
 const SLIMMED =
-  'Slimmed the query parameterization graph: 5 to 3 input edges.\n';
+  'Slimmed the query parameterization graph: 6 to 5 input edges.\n';
 const PRISMA_THAT_FAILS = '#!/bin/sh\nexit 3\n';
 
 test('the postinstall command generates once and then skips', (t) => {
@@ -501,7 +501,8 @@ function readClassGraph(source) {
 }
 
 // User.findMany -> where (a filter node below it) and a relation filter;
-// User.createOne and Cold.findMany are roots the cut keeps as well.
+// User.createOne -> data -> a scalar field and a nested relation write of its
+// own; Cold.findMany is a root the cut keeps as well.
 function sampleGraph() {
   return {
     inputNodes: [
@@ -520,11 +521,17 @@ function sampleGraph() {
         { name: 6, scalarMask: 0, flags: 32, childNodeId: 5 },
       ],
       [{ name: 5, scalarMask: 1, flags: 1 }],
+      [{ name: 9, scalarMask: 0, flags: 32, childNodeId: 7 }],
+      [
+        { name: 5, scalarMask: 1, flags: 33, childNodeId: 3 },
+        { name: 6, scalarMask: 0, flags: 32, childNodeId: 8 },
+      ],
+      [{ name: 6, scalarMask: 0, flags: 32, childNodeId: 5 }],
     ],
     outputNodes: [[{ name: 8, argsNodeId: 5, outputNodeId: undefined }]],
     roots: [
       { name: 0, argsNodeId: 0, outputNodeId: 0 },
-      { name: 1, argsNodeId: 2 },
+      { name: 1, argsNodeId: 6 },
       { name: 2, argsNodeId: 5 },
     ],
     strings: [
@@ -537,6 +544,7 @@ function sampleGraph() {
       'brand',
       'in',
       'posts',
+      'data',
     ],
   };
 }
@@ -564,22 +572,42 @@ test('the cut keeps every root, so a write stays a plan too', () => {
   );
 });
 
-test("the cut follows scalar filters and leaves a related model's where-input literal", () => {
+test('the cut keeps the whole where-input, so values below AND and relations stay out of the plan key', () => {
+  // `{ AND: [{ brand: { slug } }] }`: cut, the slug stayed in the query and every
+  // new value compiled another plan.
+  const graph = {
+    inputNodes: [
+      [{ name: 1, scalarMask: 0, flags: 32, childNodeId: 1 }],
+      [{ name: 2, scalarMask: 0, flags: 48, childNodeId: 2 }],
+      [{ name: 3, scalarMask: 0, flags: 32, childNodeId: 3 }],
+      [{ name: 4, scalarMask: 1, flags: 33, childNodeId: 4 }],
+      [{ name: 5, scalarMask: 1, flags: 1 }],
+    ],
+    outputNodes: [],
+    roots: [{ name: 0, argsNodeId: 0 }],
+    strings: ['Thing.findMany', 'where', 'AND', 'brand', 'slug', 'equals'],
+  };
+
+  const slim = pruneGraph(graph, keptDepth);
+
+  let node = slim.inputNodes[slim.roots[0].argsNodeId];
+  for (const name of ['where', 'AND', 'brand', 'slug']) {
+    const edge = node.find((item) => slim.strings[item.name] === name);
+    assert.notEqual(edge?.childNodeId, undefined, `${name} lost its node`);
+    node = slim.inputNodes[edge.childNodeId];
+  }
+  assert.equal(slim.strings[node[0].name], 'equals');
+});
+
+test('the cut follows scalar filters and leaves a nested relation write literal', () => {
   const slim = pruneGraph(sampleGraph(), keptDepth);
 
-  const where = slim.inputNodes[slim.roots[0].argsNodeId];
-  const byName = Object.fromEntries(
-    where.map((edge) => [slim.strings[edge.name], edge]),
-  );
-  // `where` and `orderBy` are the root's own arguments: kept, with their nodes.
-  assert.notEqual(byName.where.childNodeId, undefined);
-  assert.notEqual(byName.orderBy.childNodeId, undefined);
-  const whereInput = slim.inputNodes[byName.where.childNodeId];
+  const args = slim.inputNodes[slim.roots[1].argsNodeId];
+  const data = slim.inputNodes[args[0].childNodeId];
   const fields = Object.fromEntries(
-    whereInput.map((edge) => [slim.strings[edge.name], edge]),
+    data.map((edge) => [slim.strings[edge.name], edge]),
   );
-  // A scalar field keeps its filter node, so `{ id: { in: [...] } }` stays a plan.
-  assert.notEqual(fields.id.childNodeId, undefined);
+  // A scalar field keeps its operations node, so `{ id: { set } }` stays a plan.
   assert.equal(
     slim.strings[slim.inputNodes[fields.id.childNodeId][0].name],
     'in',
@@ -590,7 +618,7 @@ test("the cut follows scalar filters and leaves a related model's where-input li
 });
 
 test('the cut keeps the filter of a Json field, which takes no bare value', () => {
-  // Thing.updateMany -> where -> { payload: JsonFilter, owner: related where }.
+  // Thing.groupBy -> having -> { payload: JsonFilter, owner: related input }.
   // A Json field has an empty scalar mask, like a relation, but its filter has
   // only value edges below it. Cut, `{ payload: { equals: {...} } }` matched no
   // row, so an optimistic write on a Json column never applied.
@@ -607,22 +635,22 @@ test('the cut keeps the filter of a Json field, which takes no bare value', () =
     ],
     outputNodes: [],
     roots: [{ name: 0, argsNodeId: 0 }],
-    strings: ['Thing.updateMany', 'where', 'payload', 'owner', 'equals'],
+    strings: ['Thing.groupBy', 'having', 'payload', 'owner', 'equals'],
   };
 
   const slim = pruneGraph(graph, keptDepth);
 
-  const where =
+  const having =
     slim.inputNodes[slim.inputNodes[slim.roots[0].argsNodeId][0].childNodeId];
   const fields = Object.fromEntries(
-    where.map((edge) => [slim.strings[edge.name], edge]),
+    having.map((edge) => [slim.strings[edge.name], edge]),
   );
   assert.notEqual(fields.payload.childNodeId, undefined);
   assert.equal(
     slim.strings[slim.inputNodes[fields.payload.childNodeId][0].name],
     'equals',
   );
-  // A relation's where-input has a child below it, so it is still cut.
+  // A related input has a child below it, so it is still cut.
   assert.equal(fields.owner.childNodeId, undefined);
 });
 
@@ -683,6 +711,16 @@ test('the generated client carries the cut graph, not the one Prisma writes', (t
     undefined,
     'a Json field keeps its filter: `receipts: { equals }` is the visual-code optimistic write',
   );
+  let node = graph.inputNodes[roots2.get('Ingredient.findMany').argsNodeId];
+  for (const name of ['where', 'AND', 'brand', 'slug']) {
+    const edge = node.find((item) => graph.strings[item.name] === name);
+    assert.notEqual(
+      edge?.childNodeId,
+      undefined,
+      `Ingredient.findMany ${name}: a value below it would be part of the plan-cache key`,
+    );
+    node = graph.inputNodes[edge.childNodeId];
+  }
   const edges = graph.inputNodes.reduce((sum, node) => sum + node.length, 0);
   assert.ok(
     edges < 100_000,

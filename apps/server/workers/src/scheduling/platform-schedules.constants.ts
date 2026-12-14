@@ -26,6 +26,7 @@ import type { Job } from 'bullmq';
  * as a wire-level contract shared with the API.
  */
 export const PLATFORM_SCHEDULED_TASKS = {
+  EDITOR_RENDER_BACKLOG_PUBLISH: 'editor-render-backlog-publish',
   ADMIN_WEEKLY_RECAP: 'admin-weekly-recap',
   CONTEXT_EMBEDDING_SWEEP: 'context-embedding-sweep',
   KNOWLEDGE_CONFLICT_SWEEP: 'knowledge-conflict-sweep',
@@ -324,6 +325,12 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   // A quote, repost, reshare or Story promotion goes out when its source is
   // live and its reviewed time has come, so it is checked every minute.
   [PLATFORM_SCHEDULED_TASKS.POSTS_FOLLOW_UPS]: {
+    pattern: '* * * * *',
+    timezone: 'UTC',
+  },
+  // The hosted render service starts from zero on this number, so the interval
+  // is part of how long a first export waits.
+  [PLATFORM_SCHEDULED_TASKS.EDITOR_RENDER_BACKLOG_PUBLISH]: {
     pattern: '* * * * *',
     timezone: 'UTC',
   },

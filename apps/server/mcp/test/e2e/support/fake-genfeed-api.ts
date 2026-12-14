@@ -5,6 +5,7 @@ import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
 import express, { type Request, type Response } from 'express';
 
 export const E2E_TOKENS = {
+  throttled: 'gf_e2e_throttled_0000000000000000000000000',
   adminEndpointOwner: 'gf_e2e_owner_on_admin_endpoint_0000000000',
   member: 'gf_e2e_member_assigned_brand_000000000000',
   ownerCapped: 'gf_e2e_owner_without_admin_scope_00000000',
@@ -158,6 +159,11 @@ export async function startFakeGenfeedApi(): Promise<FakeGenfeedApi> {
   });
 
   app.get('/v1/auth/whoami', (req, res) => {
+    if (req.headers.authorization === `Bearer ${E2E_TOKENS.throttled}`) {
+      res.setHeader('Retry-After', '30');
+      res.status(429).json({ errors: [{ detail: 'Rate limit exceeded' }] });
+      return;
+    }
     const credential = requireCredential(req, res);
     if (!credential) return;
     res.json({

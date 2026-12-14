@@ -1007,6 +1007,7 @@
     "webhooks": "Webhooks",
     "ads": "Anuncios",
     "feed": "Feed",
+    "news": "Noticias",
     "trends": "Tendencias",
     "assets": "Recursos",
     "imported": "Importados",
@@ -3516,22 +3517,24 @@
         "tier": "Tamaño del éxito",
         "type": "Tipo"
       },
-      "footnote": "El múltiplo son las visualizaciones de un vídeo divididas por la publicación típica de su creador: la mediana de sus últimas 20 publicaciones con más de 48 horas (el número entre paréntesis). Genfeed lo calcula a partir de los recuentos públicos de la plataforma. YouTube se une cuando termine su paso de políticas.",
+      "footnote": "El múltiplo son las visualizaciones de una publicación divididas por la publicación típica de su creador: la mediana de sus últimas 20 publicaciones con más de 48 horas (el número entre paréntesis). Genfeed lo calcula a partir de los recuentos públicos de la plataforma. YouTube se une cuando termine su paso de políticas.",
       "groups": {
         "creator": "Creador",
         "none": "Sin agrupar"
       },
-      "intro": "Vídeos recientes que superan la publicación típica de su creador. Haz clic en una fila para verlo.",
+      "intro": "Publicaciones recientes que superan la publicación típica de su creador. Haz clic en una fila para abrirla.",
       "loadError": "No se pudo cargar la lista de atípicos",
       "openOriginal": "Abrir original",
       "platforms": {
         "instagram": "Instagram",
         "tiktok": "TikTok",
-        "youtube": "YouTube"
+        "youtube": "YouTube",
+        "twitter": "X"
       },
       "player": {
         "summary": "{multiple} su nivel habitual: {views} visualizaciones frente a unas {median} típicas",
-        "terms": "Se reproduce en el propio reproductor de {platform}, con su marca y el nombre del creador. Genfeed guarda el enlace y las cifras, nunca el archivo de vídeo. Cifras leídas el {date}."
+        "terms": "Se reproduce en el propio reproductor de {platform}, con su marca y el nombre del creador. Genfeed guarda el enlace y las cifras, nunca el archivo de vídeo. Cifras leídas el {date}.",
+        "textTerms": "Las publicaciones de {platform} se abren en {platform}, con el nombre del creador. Genfeed guarda el enlace, el inicio del texto y las cifras. Cifras leídas el {date}."
       },
       "columns": {
         "multiple": "Múltiplo",
@@ -3540,19 +3543,19 @@
         "posted": "Publicado",
         "tier": "Nivel",
         "typical": "Publicación típica",
-        "video": "Vídeo",
+        "post": "Publicación",
         "views": "Visualizaciones"
       },
       "remix": "Remezclar para mi marca",
       "searchLabel": "Buscar atípicos",
       "searchPlaceholder": "Buscar atípicos",
-      "tableLabel": "Vídeos atípicos",
+      "tableLabel": "Publicaciones atípicas",
       "tiers": {
         "breakout": "Breakout, 10x o más",
         "outlier": "Atípico, 3x o más"
       },
       "totalLabel": "atípicos",
-      "videoBy": "Vídeo de {handle}",
+      "postBy": "Publicación de {handle}",
       "niches": {
         "ai": "IA",
         "beauty": "Belleza",

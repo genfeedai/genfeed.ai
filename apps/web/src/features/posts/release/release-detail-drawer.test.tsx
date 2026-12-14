@@ -393,6 +393,9 @@ describe('ReleaseDetailDrawer', () => {
       ],
     });
 
+    expect(
+      screen.queryByRole('button', { name: /Retry .* target/ }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText('Needs your post')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open in X' })).toHaveAttribute(
       'href',

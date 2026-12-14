@@ -38,6 +38,10 @@ const LIBRARY_HANDLER_PATH = resolve(
   HERE,
   'agent-library-tool-handler.service.ts',
 );
+const NEWSLETTER_HANDLER_PATH = resolve(
+  HERE,
+  'agent-newsletter-tool-handler.service.ts',
+);
 
 function collectToolNameCaseMembers(filePath: string): Set<string> {
   const sourceFile = ts.createSourceFile(
@@ -88,6 +92,7 @@ describe('curated Agent action catalog', () => {
       ...collectToolNameCaseMembers(THREAD_HANDLER_PATH),
       ...collectToolNameCaseMembers(STORYBOARD_HANDLER_PATH),
       ...collectToolNameCaseMembers(LIBRARY_HANDLER_PATH),
+      ...collectToolNameCaseMembers(NEWSLETTER_HANDLER_PATH),
     ]);
     const executorNames = memberNames;
     const missing = getToolsForSurface('agent')

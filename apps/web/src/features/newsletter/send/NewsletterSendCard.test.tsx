@@ -12,10 +12,12 @@ import NewsletterSendCard from '@/features/newsletter/send/NewsletterSendCard';
 const mocks = vi.hoisted(() => ({
   controlSend: vi.fn(),
   error: vi.fn(),
+  getEmailPreview: vi.fn(),
   getSubscriberStats: vi.fn(),
   listSends: vi.fn(),
   patch: vi.fn(),
   sendIssue: vi.fn(),
+  sendTest: vi.fn(),
   success: vi.fn(),
 }));
 
@@ -47,9 +49,11 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
 vi.mock('@services/content/newsletter-module.service', () => {
   const service = {
     controlSend: mocks.controlSend,
+    getEmailPreview: mocks.getEmailPreview,
     getSubscriberStats: mocks.getSubscriberStats,
     listSends: mocks.listSends,
     sendIssue: mocks.sendIssue,
+    sendTest: mocks.sendTest,
   };
   return { NewsletterModuleService: { getInstance: () => service } };
 });
@@ -116,9 +120,15 @@ function issueKey(userId: string, orgId: string) {
 describe('NewsletterSendCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.getEmailPreview.mockResolvedValue({
+      html: '<!doctype html><html lang="en"><body><p>Preview body</p></body></html>',
+      subject: 'Issue 1',
+      text: 'Issue 1\n\nPreview body\n\n---\nUnsubscribe: #',
+    });
     mocks.getSubscriberStats.mockResolvedValue(STATS);
     mocks.listSends.mockResolvedValue(EMPTY_SENDS);
     mocks.sendIssue.mockResolvedValue({});
+    mocks.sendTest.mockResolvedValue({ to: 'owner@example.com' });
   });
 
   it('sends an approved issue to the active subscribers', async () => {
@@ -259,5 +269,65 @@ describe('NewsletterSendCard', () => {
     expect(await screen.findByText('1 of 3 sent')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Cancel send' })).toBeVisible();
+  });
+
+  it('opens the email preview with desktop/mobile width, light/dark theme and plain-text toggles', async () => {
+    renderCard(issue(), true);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Preview email' }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.getEmailPreview).toHaveBeenCalledWith('newsletter-1', false),
+    );
+    const frame = await screen.findByTitle('Email preview');
+    expect(frame).toHaveAttribute('data-preview-viewport', 'desktop');
+    expect(frame).toHaveAttribute('data-preview-theme', 'light');
+    expect(frame.getAttribute('srcdoc')).toContain('data-gf-theme="light"');
+    expect(
+      screen.getByText(
+        'Showing the last saved version. Save your changes to refresh the preview.',
+      ),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Mobile' }));
+    expect(frame).toHaveAttribute('data-preview-viewport', 'mobile');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+    expect(frame).toHaveAttribute('data-preview-theme', 'dark');
+    expect(frame.getAttribute('srcdoc')).toContain('data-gf-theme="dark"');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Plain text' }));
+    expect(screen.queryByTitle('Email preview')).not.toBeInTheDocument();
+    expect(screen.getByText(/Preview body/)).toBeVisible();
+    expect(screen.getByText(/Unsubscribe: #/)).toBeVisible();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'HTML' }));
+    expect(screen.getByTitle('Email preview')).toBeVisible();
+  });
+
+  it('sends a test email to the signed-in member and blocks test sends while dirty', async () => {
+    const { rerender } = renderCard(issue(), true);
+
+    expect(
+      await screen.findByRole('button', { name: 'Send me a test' }),
+    ).toBeDisabled();
+
+    rerender(<NewsletterSendCard isDirty={false} newsletter={issue()} />);
+    const button = await screen.findByRole('button', {
+      name: 'Send me a test',
+    });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+
+    await waitFor(() =>
+      expect(mocks.sendTest).toHaveBeenCalledWith('newsletter-1'),
+    );
+    await waitFor(() =>
+      expect(mocks.success).toHaveBeenCalledWith(
+        'Test sent to owner@example.com.',
+      ),
+    );
   });
 });

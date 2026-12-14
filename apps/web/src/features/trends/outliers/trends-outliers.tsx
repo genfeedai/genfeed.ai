@@ -68,9 +68,10 @@ function onlyOne<Value extends string>(
 }
 
 /**
- * The outliers view of Trends (#11643): public videos that beat their own
- * creator's typical post, biggest win first. A row opens the video in its
- * platform's own player; Genfeed keeps the link and the numbers only.
+ * The outliers view of Trends (#11643): public posts that beat their own
+ * creator's typical post, biggest win first. A row opens the post in its
+ * platform's own player, or shows its text where the platform has none;
+ * Genfeed keeps the link and the numbers only.
  */
 export default function TrendsOutliers({
   onSourceChange,
@@ -282,7 +283,7 @@ export default function TrendsOutliers({
     () => [
       {
         className: 'w-80 max-w-80',
-        header: translate('columns.video'),
+        header: translate('columns.post'),
         key: 'caption',
         render: (post) => (
           <div className="flex items-center gap-3">
@@ -295,7 +296,7 @@ export default function TrendsOutliers({
             <div className="min-w-0">
               <div className="truncate font-medium">
                 {post.captionExcerpt ||
-                  translate('videoBy', { handle: post.creator.handle })}
+                  translate('postBy', { handle: post.creator.handle })}
               </div>
               <MetaLine
                 as="div"

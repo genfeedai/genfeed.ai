@@ -64,6 +64,7 @@ export class Post extends BaseEntity implements IPost {
   declare public reviewTurboRunId?: string | null;
   declare public reviewItemId?: string | null;
   declare public parent?: string;
+  declare public parentId?: string | null;
   declare public children?: IPost[];
   declare public order?: number;
   declare public variantId?: string | null;

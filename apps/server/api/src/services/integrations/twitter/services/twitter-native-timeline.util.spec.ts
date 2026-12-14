@@ -54,6 +54,38 @@ describe('separate native X timeline evidence mapping', () => {
     expect(posts[3].authorId).toBe(user.id);
     expect(posts[3].nativeAuthorVerified).toBe(false);
   });
+  it('carries the public impression count as views, zero included, and leaves it out when X sends none', () => {
+    const posts = mapTwitterTimeline(
+      {
+        data: [
+          {
+            author_id: user.id,
+            id: 'seen',
+            public_metrics: { impression_count: 4200, like_count: 12 },
+            text: 'Seen',
+          },
+          {
+            author_id: user.id,
+            id: 'unseen',
+            public_metrics: { impression_count: 0, like_count: 0 },
+            text: 'Unseen',
+          },
+          {
+            author_id: user.id,
+            id: 'uncounted',
+            public_metrics: { like_count: 3 },
+            text: 'Uncounted',
+          },
+        ],
+      },
+      user,
+      mapper,
+      false,
+    );
+    expect(posts[0].metrics).toMatchObject({ likes: 12, views: 4200 });
+    expect(posts[1].metrics).toMatchObject({ views: 0 });
+    expect(posts[2].metrics).not.toHaveProperty('views');
+  });
   it('retains normal display fallback without adding breakout provenance to ordinary calls', () => {
     const posts = mapTwitterTimeline(result, user, mapper, false);
     expect(posts[3]).toMatchObject({

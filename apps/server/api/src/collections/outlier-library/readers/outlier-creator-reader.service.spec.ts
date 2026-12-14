@@ -1,3 +1,4 @@
+import { OUTLIER_READ_POST_LIMIT } from '@api/collections/outlier-library/outlier-library-weekly-read.constants';
 import { OutlierCreatorReaderService } from '@api/collections/outlier-library/readers/outlier-creator-reader.service';
 import { currentApifyCaller } from '@api/services/integrations/apify/utils/apify-caller.context';
 import { Platform, SocialSourcePlatform } from '@genfeedai/contracts';
@@ -7,11 +8,14 @@ const PUBLISHED = new Date('2026-11-20T10:00:00.000Z');
 
 function reader(options: {
   account?: boolean;
+  hasBearer?: boolean;
   instagramPosts?: unknown[];
   tiktokPosts?: unknown[];
+  xPosts?: unknown[];
 }) {
   const callers: string[] = [];
   const tiktokContexts: object[] = [];
+  const xContexts: object[] = [];
   const service = new OutlierCreatorReaderService(
     {
       collectTimeline: async (
@@ -41,8 +45,19 @@ function reader(options: {
             }
           : {},
     } as never,
+    {
+      canCollect: () => options.hasBearer === true,
+      collectTimeline: async (
+        _platform: SocialSourcePlatform,
+        _handle: string,
+        context: object,
+      ) => {
+        xContexts.push(context);
+        return { posts: options.xPosts ?? [] };
+      },
+    } as never,
   );
-  return { callers, service, tiktokContexts };
+  return { callers, service, tiktokContexts, xContexts };
 }
 
 describe('OutlierCreatorReaderService', () => {
@@ -97,5 +112,42 @@ describe('OutlierCreatorReaderService', () => {
     await expect(
       without.service.read({ handle: 'x', platform: Platform.INSTAGRAM }),
     ).rejects.toThrow('No Instagram reader account');
+  });
+
+  it('reads X on the app bearer only, without replies or reposts, and names each post a video or a post', async () => {
+    const xPost = (id: string, contentType: string) => ({
+      contentType,
+      contentUrl: `https://x.test/i/status/${id}`,
+      createdAt: PUBLISHED,
+      id,
+      metrics: { comments: 2, likes: 30, views: 4_000 },
+      platform: SocialSourcePlatform.TWITTER,
+      text: 'A post',
+    });
+    const { callers, service, xContexts } = reader({
+      hasBearer: true,
+      xPosts: [xPost('1', 'tweet'), xPost('2', 'image'), xPost('3', 'video')],
+    });
+
+    const posts = await service.read({
+      handle: 'writer',
+      platform: Platform.TWITTER,
+    });
+
+    expect(posts.map((post) => [post.externalId, post.format])).toEqual([
+      ['1', 'post'],
+      ['2', 'post'],
+      ['3', 'video'],
+    ]);
+    expect(posts[0]).toMatchObject({ comments: 2, likes: 30, views: 4_000 });
+    expect(xContexts).toEqual([{ limit: OUTLIER_READ_POST_LIMIT }]);
+    expect(callers).toEqual([]);
+  });
+
+  it('waits on X until the app bearer is set', async () => {
+    expect(await reader({}).service.canRead(Platform.TWITTER)).toBe(false);
+    expect(
+      await reader({ hasBearer: true }).service.canRead(Platform.TWITTER),
+    ).toBe(true);
   });
 });

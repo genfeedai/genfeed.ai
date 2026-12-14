@@ -6,6 +6,7 @@ import {
 import { OVERLAP_GENERATION_TOOLS } from './overlap-generation.tools';
 import { OVERLAP_KNOWLEDGE_TOOLS } from './overlap-knowledge.tools';
 import { OVERLAP_LIBRARY_TOOLS } from './overlap-library.tools';
+import { OVERLAP_NEWSLETTER_TOOLS } from './overlap-newsletter.tools';
 import { OVERLAP_PUBLISHING_TOOLS } from './overlap-publishing.tools';
 import { OVERLAP_QUERY_TOOLS } from './overlap-query.tools';
 import { OVERLAP_WORKFLOW_TOOLS } from './overlap-workflow.tools';
@@ -377,6 +378,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
   },
   ...OVERLAP_QUERY_TOOLS,
   ...OVERLAP_LIBRARY_TOOLS,
+  ...OVERLAP_NEWSLETTER_TOOLS,
   ...OVERLAP_KNOWLEDGE_TOOLS,
   ...OVERLAP_GENERATION_TOOLS,
   ...OVERLAP_PUBLISHING_TOOLS,

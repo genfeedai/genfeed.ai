@@ -117,7 +117,10 @@ export class TwitterAppBearerProvider implements SourceTimelineProvider {
   constructor(private readonly twitterService: TwitterService) {}
 
   async canCollect(platform: SocialSourcePlatform): Promise<boolean> {
-    return platform === SocialSourcePlatform.TWITTER;
+    return (
+      platform === SocialSourcePlatform.TWITTER &&
+      this.twitterService.hasAppBearer()
+    );
   }
 
   async collectTimeline(
@@ -203,7 +206,12 @@ function mapOfficialTweet(tweet: {
   authorFollowersCount?: number;
   isRetweet: boolean;
   inReplyToId: string | null;
-  metrics?: { likes: number; comments: number; shares: number };
+  metrics?: {
+    likes: number;
+    comments: number;
+    shares: number;
+    views?: number;
+  };
 }): CollectedSourcePost {
   return {
     authorAvatarUrl: tweet.authorAvatarUrl,

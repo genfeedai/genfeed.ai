@@ -9,6 +9,7 @@ import {
 } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { isPostAwaitingReview } from '@helpers/content/post-review.helper';
+import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import CollectionList from '@ui/collection/CollectionList';
 import CollectionSection from '@ui/collection/CollectionSection';
 import { ListRow } from '@ui/lists/list-row/ListRow';
@@ -43,6 +44,7 @@ interface PostDetailFailedTarget {
   id: string;
   platform: string;
   message?: string;
+  recovery?: ReturnType<typeof publishRecovery>;
 }
 
 interface NeedsYouItem {
@@ -54,7 +56,7 @@ interface NeedsYouItem {
   /** A publish failure: shown as the shared destructive alert, never a plain row. */
   isFailure?: boolean;
   isActionDisabled?: boolean;
-  action: {
+  action?: {
     label: string;
     href?: string;
     onClick?: () => void;
@@ -112,12 +114,15 @@ export default function PostDetailNeedsYou({
     const results: NeedsYouItem[] = [];
 
     if (post.status === PostStatus.FAILED && onRetryPublish) {
+      const recovery = publishRecovery(post.targetError);
       results.push({
-        action: { label: translate('failedAction'), onClick: onRetryPublish },
+        action: recovery
+          ? undefined
+          : { label: translate('failedAction'), onClick: onRetryPublish },
         detail: post.targetError?.message?.trim() || undefined,
         id: 'failed',
         isFailure: true,
-        message: translate('failedDescription'),
+        message: translate(recovery ?? 'failedDescription'),
       });
     }
 
@@ -142,11 +147,17 @@ export default function PostDetailNeedsYou({
     if (onRetryTarget) {
       for (const target of failedTargets ?? []) {
         results.push({
-          action: {
-            label: translate('failedAction'),
-            onClick: () => onRetryTarget(target.id),
-          },
-          detail: target.message,
+          action: target.recovery
+            ? undefined
+            : {
+                label: translate('failedAction'),
+                onClick: () => onRetryTarget(target.id),
+              },
+          detail: target.recovery
+            ? [target.message, translate(target.recovery)]
+                .filter(Boolean)
+                .join(' ')
+            : target.message,
           id: `failed-target-${target.id}`,
           isActionDisabled: retryingTargetId === target.id,
           isFailure: true,
@@ -198,7 +209,7 @@ export default function PostDetailNeedsYou({
   const rows = items.filter((item) => !item.isFailure);
 
   const renderAction = (item: NeedsYouItem) =>
-    item.action.href ? (
+    !item.action ? null : item.action.href ? (
       <Button asChild size={ButtonSize.SM} variant={ButtonVariant.SECONDARY}>
         <Link href={item.action.href}>{item.action.label}</Link>
       </Button>
@@ -230,7 +241,9 @@ export default function PostDetailNeedsYou({
               {item.detail}
             </AlertDescription>
           ) : null}
-          <AlertActions>{renderAction(item)}</AlertActions>
+          {item.action ? (
+            <AlertActions>{renderAction(item)}</AlertActions>
+          ) : null}
         </Alert>
       ))}
       {rows.length > 0 ? (
