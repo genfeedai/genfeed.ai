@@ -21,7 +21,10 @@ const READ_ONLY_HINT_PREFIXES = [
   'validate_',
 ] as const;
 
-/** Generation and write tools that reach beyond our own database. */
+/**
+ * Generation and write tools that reach beyond our own database. Answering an
+ * approval counts: approving runs the queued write, which can publish.
+ */
 const GENERATION_OPEN_WORLD_NAMES = curatedActionNames(
   (entry) => entry.isOpenWorld === true,
 );

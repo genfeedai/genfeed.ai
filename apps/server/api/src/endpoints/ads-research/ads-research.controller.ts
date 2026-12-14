@@ -6,8 +6,10 @@ import { OrganizationModule } from '@api/common/organization-modules/organizatio
 import { AdsDiscoveryService } from '@api/endpoints/ads-research/ads-discovery.service';
 import { AdsLiveSearchService } from '@api/endpoints/ads-research/ads-live-search.service';
 import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
+import { AdsResearchImportService } from '@api/endpoints/ads-research/ads-research-import.service';
 import {
   AdsResearchActionDto,
+  AdsResearchImportDto,
   AdsResearchLaunchPrepDto,
 } from '@api/endpoints/ads-research/dto/ads-research-action.dto';
 import { AdsResearchSearchDto } from '@api/endpoints/ads-research/dto/ads-research-search.dto';
@@ -71,6 +73,7 @@ export class AdsResearchController {
     private readonly adsLiveSearchService: AdsLiveSearchService,
     private readonly paidCreativeResearchIngestionService: PaidCreativeResearchIngestionService,
     private readonly brandAccess: BrandAccessService,
+    private readonly adsResearchImportService: AdsResearchImportService,
   ) {}
 
   /**
@@ -280,6 +283,29 @@ export class AdsResearchController {
       ...body,
       brandId,
       organizationId: user.organizationId,
+      userId: user.userId ?? user.id,
+    });
+  }
+
+  /**
+   * Copies a public ad's media into the brand's Library, labelled with the
+   * ad it came from, so it can be reversed into an original storyboard.
+   */
+  @RateLimit(RateLimitPresets.generationStart)
+  @Post('import')
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
+  @OrganizationModule('discovery', 'read')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  async importPublicAd(
+    @CurrentUser() user: User,
+    @Body() body: AdsResearchImportDto,
+  ) {
+    const brandId = await this.authorizeBodyBrand(user, body.brandId);
+    if (!brandId)
+      throw new BadRequestException('brandId is required to import an ad');
+    return this.adsResearchImportService.importPublicAd(user.organizationId, {
+      adId: body.adId,
+      brandId,
       userId: user.userId ?? user.id,
     });
   }

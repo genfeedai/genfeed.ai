@@ -19,6 +19,13 @@ describe('workflow node action contracts', () => {
     expect(inputProperty(actionId, field)).toEqual({ type: 'boolean' });
   });
 
+  it('accepts both aspect ratio spellings on videoGen', () => {
+    // Catalog workflows author the provider field name; the contract rejects
+    // undeclared fields, so a missing entry fails every run of them.
+    expect(inputProperty('videoGen', 'aspect_ratio')).toBeDefined();
+    expect(inputProperty('videoGen', 'aspectRatio')).toBeDefined();
+  });
+
   it('keeps the brand end card switch on videoStitch, on by default', () => {
     expect(inputProperty('videoStitch', 'isEndCardEnabled')).toMatchObject({
       default: true,

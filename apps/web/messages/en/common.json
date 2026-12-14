@@ -1,5 +1,12 @@
 {
   "organicSearch": {
+    "aiSearch": "Google AI Overviews and AI Mode",
+    "archive": "Download daily history (CSV)",
+    "noArchive": "History will appear after the first daily sync with data.",
+    "citations": "AI citations and mentions",
+    "importHint": "Open a Bing or Clarity CSV, or prepare ChatGPT Business Hub data with Date, Mentions and Website Clicks columns. Files stay in this tab.",
+    "invalidCsv": "Use a CSV up to 2 MB with a date, page, topic or query and whole citation, mention or click counts. Use English headers.",
+    "topRows": "Top {count} of {total} rows by the first metric",
     "title": "Organic search",
     "briefs": "Search opportunities",
     "property": "Choose a property",

@@ -1,4 +1,4 @@
-import { Status } from '@genfeedai/contracts';
+import { Status, TargetExecutionState } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import type { PostsService } from '@genfeedai/services/content/posts.service';
 import { logger } from '@genfeedai/services/core/logger.service';
@@ -137,6 +137,22 @@ describe('usePostDetailThread', () => {
         await result.current.handleAddReply('   ');
       });
       expect(mockServicePost).not.toHaveBeenCalled();
+    });
+
+    it('reloads a scheduled parent after adding a reply so the approval hold is visible', async () => {
+      const { result } = renderHook(() =>
+        usePostDetailThread(
+          buildOptions({
+            post: createPost({
+              targetExecutionState: TargetExecutionState.SCHEDULED,
+            }),
+          }),
+        ),
+      );
+      await act(async () => {
+        await result.current.handleAddReply('New reply');
+      });
+      expect(mockFetchPost).toHaveBeenCalledWith();
     });
 
     it('adds a draft tweet at the end of the thread', async () => {

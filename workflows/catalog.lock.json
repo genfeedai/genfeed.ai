@@ -110,7 +110,7 @@
     },
     {
       "path": "provider-integration-post/workflow.json",
-      "sha256": "590677d61a7687273b80b1e4a2d0e716c49ec1952a4f72088f843a25529403b0"
+      "sha256": "6ef8325f94d1ecfc53d69f57a08a5b92b79188a41876def9e81e5632bb5066a6"
     },
     {
       "path": "release-loop/workflow.json",
@@ -118,7 +118,7 @@
     },
     {
       "path": "release-x-post/workflow.json",
-      "sha256": "eedd7ba4b5df2052887335617073152e279f1200751846b95e731755ba0006b8"
+      "sha256": "c3b7e836c29554e3be1e89c37f7b613983b379a3f4f89392eabff4f94a03b8f7"
     },
     {
       "path": "scheduled-video-creation/workflow.json",
@@ -222,7 +222,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "cd7b23ad322c41e9f493245ae3053bc593b06b4f",
-  "sourceCommittedAt": "2026-12-14T10:09:43.000Z",
+  "sourceCommit": "bc396b5ff189de63a2c192ed67d7d94545250d05",
+  "sourceCommittedAt": "2026-12-14T16:05:40.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

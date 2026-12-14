@@ -413,6 +413,22 @@ describe('referral analytics boundary', () => {
     return mocks.posthogInit.mock.calls[0][1].before_send as BeforeSendFn;
   }
 
+  it('keeps the AI source across navigation without storing a campaign value', async () => {
+    window.history.replaceState({}, '', '/?utm_source=chatgpt.com');
+    const scrub = await beforeSend();
+    window.history.replaceState({}, '', '/pricing');
+    expect(
+      scrub({
+        uuid: 'cta',
+        event: 'start_signup',
+        properties: { token: 'phc_testkey' },
+      })?.properties,
+    ).toMatchObject({
+      acquisition_channel: 'AI Assistant',
+      ai_assistant: 'ChatGPT',
+    });
+  });
+
   it('scrubs page URLs, referrers and nested vitals without changing campaign data', async () => {
     const scrub = await beforeSend();
     const event: CaptureResult = {

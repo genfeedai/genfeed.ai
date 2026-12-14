@@ -33,6 +33,7 @@ export interface GoogleSearchConsoleSearchAnalyticsParams {
   dimensions?: GoogleSearchConsoleDimension[];
   rowLimit?: number;
   startRow?: number;
+  scope?: 'generativeAi';
 }
 
 export interface GoogleSearchConsoleSearchAnalyticsResult {
@@ -74,6 +75,10 @@ export interface OrganicSearchReport {
   endDate: string;
   previousStartDate: string;
   previousEndDate: string;
+  generativeAi: {
+    current: Omit<SearchMetrics, 'position'> | null;
+    previous: Omit<SearchMetrics, 'position'> | null;
+  } | null;
   current: SearchMetrics;
   previous: SearchMetrics;
   daily: GoogleSearchConsoleSearchAnalyticsRow[];
@@ -88,5 +93,12 @@ export interface OrganicSearchReport {
 export interface OrganicSearchResult {
   properties: string[];
   report?: OrganicSearchReport;
+  archive?: {
+    day: string;
+    generativeAi: boolean;
+    clicks: number;
+    impressions: number;
+    position: number | null;
+  }[];
   weeklyReview?: { endDate: string; opportunities: SearchOpportunity[] };
 }

@@ -89,7 +89,7 @@ function buildFollowUpContext(input: {
     input;
   return {
     action,
-    brandId: row.brandId,
+    brandId: row.destinationBrandId,
     commentary: row.commentary,
     credential,
     followUpId: row.id,
@@ -327,6 +327,7 @@ export class PostFollowUpDeliveryService {
   ): Promise<void> {
     const [credentialRecord, organizationRecord] = await Promise.all([
       this.credentialsService.findOne({
+        brandId: row.destinationBrandId,
         id: row.destinationCredentialId,
         isDeleted: false,
         organizationId: row.organizationId,
@@ -450,7 +451,7 @@ export class PostFollowUpDeliveryService {
     if (isXPlatform(destinationPlatform)) {
       // Billing never fails a follow-up the network already took.
       await this.xBilling.chargePublished({
-        brandId: row.brandId,
+        brandId: row.destinationBrandId,
         organizationId: row.organizationId,
         postId: `follow-up:${row.id}`,
         text: row.commentary,

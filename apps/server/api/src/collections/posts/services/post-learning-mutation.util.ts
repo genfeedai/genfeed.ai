@@ -18,8 +18,13 @@ import { readPostGenerationReceipts } from '@api/collections/posts/services/post
 import { preparePostPatchWrite } from '@api/collections/posts/services/post-patch-write.util';
 import { withPublishedAtFromPublicationDate } from '@api/collections/posts/services/post-published-at.util';
 import { assertPublishingPaymentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
+import {
+  needsScheduledPublishApproval,
+  prepareScheduledPublishApproval,
+} from '@api/collections/posts/services/post-schedule-approval.util';
 import { assertStrategyCadenceAdmission } from '@api/collections/posts/services/post-strategy-cadence-admission.util';
 import type { PostUpdateInput } from '@api/collections/posts/services/posts.service';
+import type { ScheduledPostWorkflowInput } from '@api/collections/posts/services/scheduled-post-workflow-definition';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
@@ -67,7 +72,7 @@ export type PostLearningMutationContext = {
   logger: Pick<LoggerService, 'log'>;
   publishApprovalsService?: Pick<
     PublishApprovalsService,
-    'assertPostMutable' | 'invalidatePost'
+    'assertPostMutable' | 'invalidatePost' | 'createForCurrentPost'
   >;
   createPost: (
     tx: Prisma.TransactionClient,
@@ -90,6 +95,7 @@ export type PostLearningMutationContext = {
   ) => Promise<PostDocument>;
 };
 export type PostLearningPatchResult = {
+  request?: ScheduledPostWorkflowInput;
   updatedPost: PostDocument;
   currentPost: PostDocument | null;
   isPublishingPost: boolean;
@@ -97,6 +103,7 @@ export type PostLearningPatchResult = {
   afterCommit: (() => void)[];
 };
 export type PostLearningRemoveResult = {
+  afterCommit: (() => void)[];
   deletedPost: PostDocument;
   childrenDeleted: number;
 };
@@ -570,6 +577,61 @@ async function preparePostMutation(
   await lockPostMutationSources(tx, plan, dto, remove);
   return plan;
 }
+
+const reapprovalHold = {
+  targetExecutionState: TargetExecutionState.PAUSED,
+  targetError: {
+    code: 'publish_reapproval_required',
+    isRetryable: false,
+    message: 'Scheduling paused. Approve your changes to resume this post.',
+  },
+};
+
+// The approved version includes each reply's content and position. Both
+// parents are part of the locked plan when a reply moves between threads.
+async function holdScheduledParents(
+  tx: Prisma.TransactionClient,
+  context: PostLearningMutationContext,
+  plan: PostPlan,
+  parentIds: (string | null | undefined)[],
+  afterCommit: (() => void)[],
+) {
+  for (const parent of plan.rows) {
+    if (
+      !parentIds.includes(parent.id) ||
+      parent.targetExecutionState !== TargetExecutionState.SCHEDULED
+    )
+      continue;
+    if (!context.publishApprovalsService)
+      throw new ConflictException(
+        'Publish approval authority is required for this parent post.',
+      );
+    await context.publishApprovalsService.invalidatePost(
+      plan.organizationId,
+      parent.id,
+      'Post thread content or membership changed.',
+      undefined,
+      tx,
+      (emit) => afterCommit.push(emit),
+    );
+    await context.writePost(
+      tx,
+      { id: parent.id, organizationId: plan.organizationId, isDeleted: false },
+      reapprovalHold,
+      [],
+    );
+  }
+}
+
+function approvalScope({ material, row }: PostSnapshot) {
+  return {
+    material,
+    format: row.format,
+    visibility: row.visibility,
+    executionState: row.targetExecutionState,
+  };
+}
+
 export async function patchPostWithLearning(
   tx: Prisma.TransactionClient,
   context: PostLearningMutationContext,
@@ -578,6 +640,7 @@ export async function patchPostWithLearning(
     dto: PostUpdateInput;
     populate: PopulateInput;
     draftScope?: GeneratedDraftEditScope;
+    actorUserId?: string | null;
   },
   fenceScope: LearningMutationFenceScope,
 ): Promise<PostLearningPatchResult> {
@@ -696,24 +759,28 @@ export async function patchPostWithLearning(
   );
   const afterWrite = await readPostMutationSnapshots(tx, plan);
   const index = before.findIndex((value) => value.row.id === id);
+  const changed = !isDeepStrictEqual(
+    approvalScope(before[index]),
+    approvalScope(afterWrite[index]),
+  );
+  const where = {
+    id,
+    organizationId: plan.organizationId,
+    isDeleted: false as const,
+  };
+  const needsReview =
+    !currentSource?.parentId &&
+    updatedPost.targetExecutionState === TargetExecutionState.SCHEDULED &&
+    dto.targetExecutionState === undefined &&
+    (changed || !currentSource?.publishApprovalId);
   if (
-    currentSource?.publishApprovalId &&
-    context.publishApprovalsService &&
-    !isDeepStrictEqual(
-      {
-        material: before[index].material,
-        format: before[index].row.format,
-        visibility: before[index].row.visibility,
-        executionState: before[index].row.targetExecutionState,
-      },
-      {
-        material: afterWrite[index].material,
-        format: afterWrite[index].row.format,
-        visibility: afterWrite[index].row.visibility,
-        executionState: afterWrite[index].row.targetExecutionState,
-      },
-    )
+    changed &&
+    (currentSource?.publishApprovalId || currentSource?.reviewVersionPinId)
   ) {
+    if (!context.publishApprovalsService)
+      throw new ConflictException(
+        'Publish approval authority is required for this post.',
+      );
     await context.publishApprovalsService.invalidatePost(
       plan.organizationId,
       id,
@@ -722,17 +789,50 @@ export async function patchPostWithLearning(
       tx,
       (emit) => afterCommit.push(emit),
     );
-    const final = await context.readPost(
+    if (!needsReview) {
+      const final = await context.readPost(tx, where, populate);
+      if (!final)
+        throw new ConflictException(
+          'Post vanished after approval invalidation.',
+        );
+      updatedPost = final;
+    }
+  }
+  if (needsReview) {
+    updatedPost = await context.writePost(tx, where, reapprovalHold, populate);
+  }
+  if (changed) {
+    await holdScheduledParents(
       tx,
-      { id, organizationId: plan.organizationId, isDeleted: false },
-      populate,
+      context,
+      plan,
+      [currentSource?.parentId, afterWrite[index].row.parentId],
+      afterCommit,
     );
-    if (!final)
-      throw new ConflictException('Post vanished after approval invalidation.');
-    updatedPost = final;
+  }
+  // Autosave inherits the stored state. Only an explicit scheduling command
+  // authorizes a fresh approval, bound to the version under this lock.
+  let request: ScheduledPostWorkflowInput | undefined;
+  const shouldApprove =
+    needsScheduledPublishApproval(dto.targetExecutionState) &&
+    needsScheduledPublishApproval(updatedPost.targetExecutionState) &&
+    !updatedPost.parentId;
+  if (shouldApprove) {
+    request = await prepareScheduledPublishApproval(
+      {
+        actorUserId: patch.actorUserId ?? dto.userId,
+        post: updatedPost,
+        publishApprovalsService: context.publishApprovalsService,
+      },
+      tx,
+    );
+    const approved = await context.readPost(tx, where, populate);
+    if (!approved) throw new NotFoundException('Post', id);
+    updatedPost = approved;
   }
   await invalidateChangedPostSources(tx, plan, before, plan.approvals);
   return {
+    request,
     updatedPost,
     currentPost: prepared.currentPost,
     isPublishingPost: prepared.isPublishingPost,
@@ -766,8 +866,16 @@ export async function removePostWithLearning(
     { isDeleted: true },
     [],
   );
+  const afterCommit: (() => void)[] = [];
+  await holdScheduledParents(
+    tx,
+    context,
+    plan,
+    [plan.rows.find((row) => row.id === id)?.parentId],
+    afterCommit,
+  );
   await invalidateChangedPostSources(tx, plan, before, plan.approvals);
-  return { deletedPost, childrenDeleted: children.count };
+  return { deletedPost, childrenDeleted: children.count, afterCommit };
 }
 
 export async function createPostChildWithLearning(
@@ -841,22 +949,23 @@ export async function createPostChildWithLearning(
     current = after.find((value) => value.row.id === parentId);
   if (!original || !current)
     throw new ConflictException('Parent post vanished after child creation.');
-  if (
-    original.row._count.children !== current.row._count.children &&
-    protectedParent
-  ) {
-    if (!context.publishApprovalsService)
-      throw new ConflictException(
-        'Publish approval authority is required for this parent post.',
+  if (original.row._count.children !== current.row._count.children) {
+    if (parent.targetExecutionState === TargetExecutionState.SCHEDULED) {
+      await holdScheduledParents(tx, context, plan, [parentId], afterCommit);
+    } else if (protectedParent) {
+      if (!context.publishApprovalsService)
+        throw new ConflictException(
+          'Publish approval authority is required for this parent post.',
+        );
+      await context.publishApprovalsService.invalidatePost(
+        organizationId,
+        parentId,
+        'Post thread membership changed.',
+        undefined,
+        tx,
+        (emit) => afterCommit.push(emit),
       );
-    await context.publishApprovalsService.invalidatePost(
-      organizationId,
-      parentId,
-      'Post thread membership changed.',
-      undefined,
-      tx,
-      (emit) => afterCommit.push(emit),
-    );
+    }
   }
   await invalidateChangedPostSources(tx, plan, before, plan.approvals);
   return { createdPost, afterCommit };

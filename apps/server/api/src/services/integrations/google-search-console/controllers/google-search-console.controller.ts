@@ -277,6 +277,8 @@ export class GoogleSearchConsoleController {
     @Query('brandId') brandId: string,
     @Query('siteUrl') siteUrl?: string,
     @Query('days') days?: string,
+    @Query('archive') archive?: string,
+    @Query('propertiesOnly') propertiesOnly?: string,
   ) {
     if (
       !brandId ||
@@ -289,6 +291,8 @@ export class GoogleSearchConsoleController {
       brandId,
       siteUrl,
       days: days ? Number(days) : 28,
+      archive: archive === 'true',
+      propertiesOnly: propertiesOnly === 'true',
     });
   }
 

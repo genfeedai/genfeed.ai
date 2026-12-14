@@ -39,6 +39,7 @@ export interface IEnvConfig {
   GENFEEDAI_API_KEY?: string;
   GENFEEDAI_API_KEY_DISCORD?: string;
   GENFEEDAI_API_KEY_FILES?: string;
+  GENFEEDAI_API_KEY_MCP?: string;
   GENFEEDAI_API_KEY_NOTIFICATIONS?: string;
   GENFEEDAI_API_KEY_SLACK?: string;
   GENFEEDAI_API_KEY_TELEGRAM?: string;

@@ -178,7 +178,9 @@ export class StudioProposalsService {
       topic: `${surface} content ideas`,
       userId,
     });
-    const formatted = this.harnessGenerationService.formatBrief(brief).trim();
+    const formatted = this.harnessGenerationService
+      .formatBriefWithinBudget(brief, BRAND_CONTEXT_CHARACTER_BUDGET)
+      .trim();
     // The three refusals read the same to the member; the log names which one
     // fired so a recurrence can be attributed without the brand's content.
     const unavailableReason = !brief

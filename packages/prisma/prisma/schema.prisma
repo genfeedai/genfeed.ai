@@ -2220,6 +2220,8 @@ model PlatformSetting {
 // ═══════════════════════════════════════════════════════════════
 
 model Credential {
+  searchDailyMetrics SearchDailyMetric[] @relation("SearchMetricScope")
+  searchOrganizationMetrics SearchDailyMetric[] @relation("SearchMetricOrganization")
   postFollowUps PostFollowUp[]
   postExposureObservations PostExposureObservation[]
   savedAds SavedAd[]
@@ -9934,8 +9936,9 @@ model PostFollowUp {
   sourcePostId String
   sourcePost Post @relation(fields: [sourcePostId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Cascade, map: "post_follow_ups_source_post_scope_fkey")
   /// The connected account that publishes the follow-up.
+  destinationBrandId String
   destinationCredentialId String
-  destinationCredential Credential @relation(fields: [destinationCredentialId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Cascade, map: "post_follow_ups_credential_scope_fkey")
+  destinationCredential Credential @relation(fields: [destinationCredentialId, organizationId, destinationBrandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Restrict, map: "post_follow_ups_credential_scope_fkey")
   /// PostFollowUpAction; the post_follow_ups_action_check CHECK pins it.
   action String
   commentary String @default("")
@@ -11397,4 +11400,22 @@ model EventFilmItem {
   @@unique([orderId, kind, position])
   @@index([runId])
   @@map("event_film_items")
+}
+
+model SearchDailyMetric {
+  credentialId String
+  organizationId String
+  brandId String
+  userId String
+  siteUrl String
+  day String
+  generativeAi Boolean
+  clicks Float
+  impressions Float
+  position Float?
+  organizationCredential Credential @relation("SearchMetricOrganization", fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: Cascade, map: "search_daily_metrics_credential_org_fkey")
+  credential Credential @relation("SearchMetricScope", fields: [credentialId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Cascade, onUpdate: Cascade, map: "search_daily_metrics_scope_fkey")
+
+  @@id([credentialId, organizationId, brandId, userId, siteUrl, day, generativeAi], map: "search_daily_metrics_pkey")
+  @@map("search_daily_metrics")
 }

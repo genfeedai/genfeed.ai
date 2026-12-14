@@ -279,7 +279,9 @@ export function readVideoGenerationAttemptParameters(
   durationSeconds: number,
 ): VideoGenerationAttemptParameters {
   return {
-    aspectRatio: readOptionalString(node.config.aspectRatio),
+    aspectRatio: readOptionalString(
+      node.config.aspect_ratio ?? node.config.aspectRatio,
+    ),
     durationSeconds,
     model: readOptionalString(node.config.model),
     prompt: readOptionalString(node.config.prompt ?? node.config.inputPrompt),

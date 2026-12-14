@@ -10,6 +10,7 @@ import type { SystemWorkflowGraphDefinition } from '@api/collections/workflows/s
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { computeNextRunAtOrThrow } from '@api/collections/workflows/utils/cron-schedule.util';
+import { hasStoredWorkflowGenerationBrandSource } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
@@ -372,7 +373,14 @@ export class AgentWorkflowToolExecuteService {
 
     // A catalog key runs in one call: it is installed into the workspace first
     // (once; a later run reuses that copy), then run like any saved workflow.
-    const installed = await this.installCatalogWorkflow(requestedId, ctx);
+    const installed = await this.installCatalogWorkflow(
+      requestedId,
+      readOptionalString(params.brandId) ?? ctx.brandId,
+      ctx,
+    );
+    if (installed && 'error' in installed) {
+      return { creditsUsed: 0, error: installed.error, success: false };
+    }
     const workflowId = installed?.workflowId ?? requestedId;
 
     if (params.items !== undefined) {
@@ -423,14 +431,22 @@ export class AgentWorkflowToolExecuteService {
 
   /**
    * A catalog key (`youtube-thumbnail-script`) names a pinned workflow, not a
-   * saved one. Returns the workspace copy to run: the one an earlier run
-   * installed, else a fresh install of the pinned definition. Null for a
-   * saved workflow id or a system workflow.
+   * saved one. Returns the copy to run for the caller's brand: the one an
+   * earlier run installed, else a fresh install of the pinned definition under
+   * that brand, as the install action does. A template that generates images
+   * or video is refused before any install when no brand is resolved, since
+   * its runs fail admission without one. Null for a saved workflow id or a
+   * system workflow.
    */
   private async installCatalogWorkflow(
     workflowKey: string,
+    brandId: string | undefined,
     ctx: ToolExecutionContext,
-  ): Promise<{ key: string; workflowId: string; reused: boolean } | null> {
+  ): Promise<
+    | { key: string; workflowId: string; reused: boolean }
+    | { error: string }
+    | null
+  > {
     if (
       typeof workflowKey !== 'string' ||
       this.systemWorkflowRunner.getWorkflow(workflowKey) ||
@@ -439,10 +455,22 @@ export class AgentWorkflowToolExecuteService {
       return null;
     }
 
+    const template = WORKFLOW_TEMPLATES[workflowKey];
+    if (
+      hasStoredWorkflowGenerationBrandSource(brandId, {
+        nodes: template.nodes ?? [],
+      }) === false
+    ) {
+      return {
+        error: `Workflow ${workflowKey} generates media and needs a brand. Select a brand, or pass brandId, then run it again.`,
+      };
+    }
+
     const existing = await this.workflowsService.findOne({
       isDeleted: false,
       sourceTemplateId: workflowKey,
       organizationId: ctx.organizationId,
+      ...(brandId ? { brandId } : {}),
     });
     if (existing) {
       return {
@@ -452,7 +480,6 @@ export class AgentWorkflowToolExecuteService {
       };
     }
 
-    const template = WORKFLOW_TEMPLATES[workflowKey];
     const workflow = await this.workflowsService.createWorkflow(
       ctx.userId,
       ctx.organizationId,
@@ -467,7 +494,7 @@ export class AgentWorkflowToolExecuteService {
         templateId: workflowKey,
         trigger: WorkflowTrigger.MANUAL,
       },
-      undefined,
+      brandId,
       resolveToolSchedulePrincipal(ctx),
     );
     return { key: workflowKey, reused: false, workflowId: String(workflow.id) };

@@ -1,5 +1,6 @@
 'use client';
 
+import { useBrand } from '@contexts/user/brand-context/brand-context';
 import {
   ButtonSize,
   ButtonVariant,
@@ -140,13 +141,38 @@ export default function ReleasePostFollowUps({
   const { approve, cancel, create, followUps, isLoading, resolveManual } =
     usePostFollowUps({ brandId, sourcePostId: target.id });
 
-  const destinations = useMemo(
-    () =>
-      accountHealth.filter(
-        (account) => actionsForPlatform(account.platform).length > 0,
-      ),
-    [accountHealth],
-  );
+  const { brands } = useBrand();
+  const destinations = useMemo(() => {
+    const local = accountHealth
+      .filter((account) => actionsForPlatform(account.platform).length > 0)
+      .map((account) => ({ ...account, quoteOnly: false }));
+    if (target.platform !== CredentialPlatform.TWITTER) return local;
+    const other = brands
+      .filter((brand) => brand.id !== brandId)
+      .flatMap((brand) =>
+        brand.credentials
+          .filter(
+            (credential) =>
+              credential.platform === CredentialPlatform.TWITTER &&
+              credential.isConnected &&
+              credential.brandId === brand.id,
+          )
+          .map((credential) => ({
+            credentialId: credential.id,
+            label: [
+              brand.label,
+              credential.externalHandle ||
+                credential.externalName ||
+                credential.label ||
+                credential.id,
+            ].join(' · '),
+            handle: undefined,
+            platform: credential.platform,
+            quoteOnly: true,
+          })),
+      );
+    return [...local, ...other];
+  }, [accountHealth, brandId, brands, target.platform]);
 
   const [destinationId, setDestinationId] = useState('');
   const [actionValue, setActionValue] = useState('');
@@ -160,7 +186,11 @@ export default function ReleasePostFollowUps({
   const destination = destinations.find(
     (account) => account.credentialId === destinationId,
   );
-  const actions = destination ? actionsForPlatform(destination.platform) : [];
+  const actions = destination?.quoteOnly
+    ? [PostFollowUpAction.QUOTE]
+    : destination
+      ? actionsForPlatform(destination.platform)
+      : [];
   const action = parseAction(actionValue);
   const takesCommentary = action ? postFollowUpTakesCommentary(action) : false;
 
@@ -249,7 +279,7 @@ export default function ReleasePostFollowUps({
       <p className="text-xs text-muted-foreground">{translate('hint')}</p>
 
       {followUps.map((followUp) => {
-        const account = accountHealth.find(
+        const account = destinations.find(
           (entry) => entry.credentialId === followUp.destinationCredentialId,
         );
         const manualTask = readManualTask(followUp);

@@ -530,6 +530,7 @@ applicable `RateLimitService` window). JSON-RPC `error.code` stays numeric.
 | `approval_pending` | `mutationPolicy: 'approval-required'` queued the write instead of running it | `/publishing/approvals` | `approvalId`, `toolName`, `approvalStatus`, `canResolveApproval` |
 | `approval_stale` | The person answered a scheduling review card after its posts changed; nothing was scheduled | none | `approvalId` |
 | `approval_not_run` | An answer on an approval card could not be read or does not match the approval; nothing ran and the approval still waits in the review inbox | none | |
+| `approval_card_expired` | An approval card's buttons were pressed after the card expired (10 minutes); nothing ran and the approval still waits in the review inbox | none | `approvalId` |
 | `scheduling_failed` | An approved batch scheduled none of its posts | none | `errors[]` of `{ field, message }`, one per refused post |
 | `confirmation_required` | A publishing call (dated release, release update, `publish-now`, `resume`, article publication) without `confirmed: true`; nothing ran and no approval was queued | none | `toolName`; for a release, `policyHolds[]` of `{ rule, detail, platform, index?, isClearedByConfirmation }` when the brand Policy would hold it, or `isPolicyCheckUnavailable` when the check could not run |
 | `brand_required` | A generation tool (`generate_media(action=media)`, `generate_text(action=content)`, `generate_text(action=turbo)`, `generate_text(action=enhance)`, `generate_media(action=transform)`) was called without `brandId` | none | `brands[]` of `{ id, label }`, the caller's brands |
@@ -592,6 +593,13 @@ Use `plan` with a `followUp` containing the source post ID (`sourcePostId`),
 `destinationCredentialId`, `action` (`quote`, `repost`, `reshare` or
 `story_promotion`) and either `delayMinutes` or `scheduledAt`. Quotes and
 reshares need `commentary`. A plan alone cannot publish.
+
+You can plan and approve an X quote while the original is still scheduled.
+Use the original X target’s Genfeed post ID as `sourcePostId`. Choose a connected
+X account from either the source brand or another brand you can access in the
+same organization. The caller needs access to both brands. Set `delayMinutes`
+to 5 to quote five minutes after actual publication. Genfeed waits for the
+original’s X ID and holds the quote if the original fails or is cancelled.
 
 Review the source, account, action, text, timing and missed-time policy with the
 person. Use `approve` with the `followUpId` and the exact `reviewFingerprint`
@@ -757,6 +765,23 @@ Image and copy execute through the generic generation quote. Video and avatar
 execute through the scene pipeline. Single-scene legacy video or avatar start
 is not an unquoted shortcut. Live native-client acceptance, paid provider
 calls, and real publishing are not claimed here.
+
+### Remix a public ad
+
+A public ad from `get_ads(action=research)` becomes an original storyboard in
+three calls:
+
+1. `save_remix(action=import_ad)`: `brandId` and the ad's research `adId`.
+   Approval is required. Copies the ad's videos (or its images when it has none)
+   into the brand's Library, labelled with the ad it came from, and returns
+   their asset ids. Importing again reuses the same assets; if a video is still
+   copying, repeat the call in a minute. Ads from disclosure-only archives are
+   refused.
+2. `save_remix(action=storyboard_remix)`: one returned asset id. The plan keeps
+   the ad's hook, structure, timing and camera, starts with "Structure from"
+   the ad, and replaces the ad's product, prices and on-screen words with the
+   brand's own.
+3. Review the plan, then quote and start it like any storyboard.
 
 ### Discover a tool
 

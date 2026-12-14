@@ -182,12 +182,21 @@ export function usePostDetailActions({
       try {
         const releases = await getReleaseGroupsService();
         const groupId = await resolveReleaseGroupId();
-        await releases.scheduleTarget(
+        const postId = requirePostId(post);
+        const release = await releases.scheduleTarget(
           groupId,
-          requirePostId(post),
+          postId,
           scheduledAt,
         );
         await fetchPost();
+        const target = release.targets?.find((item) => item.id === postId);
+        if (target?.executionState !== TargetExecutionState.SCHEDULED) {
+          notificationsService.error(
+            target?.error?.message ??
+              'Could not confirm the schedule for this post.',
+          );
+          return;
+        }
         notificationsService.success(successMessage);
       } catch (err) {
         logger.error('Failed to update schedule', err);
@@ -302,9 +311,9 @@ export function usePostDetailActions({
       // The release can answer with this post still paused (its channel
       // failed validation while resuming): say so instead of "approved".
       const target = release.targets?.find((item) => item.id === postId);
-      if (target && target.executionState !== TargetExecutionState.SCHEDULED) {
+      if (target?.executionState !== TargetExecutionState.SCHEDULED) {
         notificationsService.error(
-          target.error?.message ??
+          target?.error?.message ??
             'This post could not be approved yet. Check its channel and media, then approve it again.',
         );
         return;

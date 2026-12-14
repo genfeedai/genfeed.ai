@@ -134,6 +134,17 @@ export interface AdsResearchDetail extends AdsResearchItem {
   };
 }
 
+/**
+ * A public ad's media copied into the brand's Library, ready to reverse into a
+ * storyboard. `provenance` is the label each asset keeps, so a plan built from
+ * them says where its structure came from.
+ */
+export interface AdsResearchImportResult {
+  adId: string;
+  ingredientIds: string[];
+  provenance: string;
+}
+
 export interface AdsResearchResponse {
   filters: AdsResearchFilters;
   publicAds: AdsResearchItem[];

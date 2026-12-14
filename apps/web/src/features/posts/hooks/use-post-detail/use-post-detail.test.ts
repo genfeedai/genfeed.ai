@@ -4,6 +4,7 @@ import {
   PageScope,
   PostCategory,
   PostStatus,
+  TargetExecutionState,
 } from '@genfeedai/contracts';
 import type { ICredential, IPost } from '@genfeedai/contracts/interfaces';
 import { createPostFixture } from '@genfeedai/helpers/testing/entity-fixtures';
@@ -226,6 +227,53 @@ describe('usePostDetail', () => {
       }
     },
   );
+
+  it('shows the parent approval hold after autosaving an edited reply', async () => {
+    const reply = createPostFixture({ id: 'reply', description: 'Original' });
+    let parent: IPost = {
+      ...post,
+      children: [reply],
+      scheduledDate: '2099-01-01T10:00:00Z',
+      status: PostStatus.SCHEDULED,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    };
+    mockGetPostsService.mockResolvedValue({
+      findOne: async () => parent,
+      patch: async (id: string, fields: Partial<IPost>) => {
+        if (id !== reply.id) throw new Error('Expected a reply edit');
+        const saved = { ...reply, ...fields };
+        parent = {
+          ...parent,
+          children: [saved],
+          targetExecutionState: TargetExecutionState.PAUSED,
+          targetError: {
+            code: 'publish_reapproval_required',
+            isRetryable: false,
+            message: 'Approve your changes to resume this post.',
+          },
+        };
+        return saved;
+      },
+    });
+    const { result } = renderHook(
+      () => usePostDetail({ postId: post.id, scope: PageScope.PUBLISHING }),
+      { wrapper: queryClientWrapper() },
+    );
+    await waitFor(() =>
+      expect(result.current.childDescriptions.get(reply.id)).toBe('Original'),
+    );
+    act(() => result.current.setChildDescription(reply.id, 'Corrected'));
+    await act(async () => {
+      await result.current.performAutoSaveForPost(reply.id);
+    });
+    await waitFor(() =>
+      expect(result.current.post).toMatchObject({
+        targetExecutionState: TargetExecutionState.PAUSED,
+        targetError: { code: 'publish_reapproval_required' },
+      }),
+    );
+    expect(result.current.childDescriptions.get(reply.id)).toBe('Corrected');
+  });
 
   it.each(['autosave', 'publish', 'offline'])(
     'protects a late thread reply during %s',

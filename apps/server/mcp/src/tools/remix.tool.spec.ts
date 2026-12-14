@@ -10,6 +10,11 @@ const cases = [
     { brandId: 'brand-1', url: 'https://x.com/example/status/1' },
   ],
   [
+    'import_research_ad',
+    'importResearchAd',
+    { brandId: 'brand-1', adId: 'ad-1' },
+  ],
+  [
     'create_remix_concept',
     'createRemixConcept',
     { brandId: 'brand-1', sourcePostId: 'source-1' },
@@ -66,7 +71,7 @@ const cases = [
 ] as const;
 
 function build() {
-  return Object.fromEntries(
+  const methods = Object.fromEntries(
     cases.map(([, method]) => [
       method,
       vi.fn().mockResolvedValue({
@@ -76,6 +81,8 @@ function build() {
       }),
     ]),
   );
+  // The ad import calls the remix proxy itself; it shares the same mocks.
+  return Object.defineProperty(methods, 'remix', { value: methods });
 }
 
 describe('handleRemixTool', () => {
@@ -114,6 +121,8 @@ describe('handleRemixTool', () => {
   it.each([
     ['import_source_post', { brandId: 'brand-1', url: 'file:///tmp/video' }],
     ['import_source_post', { url: 'https://x.com/example/status/1' }],
+    ['import_research_ad', { adId: 'ad-1' }],
+    ['import_research_ad', { brandId: 'brand-1', adId: '../foreign' }],
     [
       'create_remix_concept',
       { brandId: 'brand-1', sourcePostId: '../foreign' },
@@ -181,7 +190,7 @@ describe('handleRemixTool', () => {
       const tool = getToolByName(name);
       return tool ? [tool] : [];
     });
-    expect(tools).toHaveLength(8);
+    expect(tools).toHaveLength(9);
     for (const tool of tools) {
       const schema = remixToolSchemas[tool.name as RemixToolName];
       expect(Object.keys(tool.parameters.properties).sort()).toEqual(

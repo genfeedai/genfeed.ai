@@ -371,6 +371,30 @@ describe('PostDetailNeedsYou', () => {
       expect(onApproveHeld).toHaveBeenCalledTimes(1);
     });
 
+    it('offers reapproval immediately after an edit paused the schedule', () => {
+      render(
+        <PostDetailNeedsYou
+          isPublished={false}
+          onApproveHeld={vi.fn()}
+          onReviewHref="/review"
+          post={buildPost({
+            targetExecutionState: TargetExecutionState.PAUSED,
+            targetError: {
+              code: 'publish_reapproval_required',
+              isRetryable: false,
+              message: 'Approve your changes to resume scheduling.',
+            },
+          })}
+        />,
+      );
+      expect(
+        screen.getByText('Approve your changes to resume scheduling.'),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Approve and schedule' }),
+      ).toBeInTheDocument();
+    });
+
     it('does not offer approval for a pause nothing held', () => {
       const { container } = render(
         <PostDetailNeedsYou

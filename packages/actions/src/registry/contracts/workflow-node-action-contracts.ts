@@ -219,6 +219,7 @@ type InputField =
   | 'sourceEvidence'
   | 'frameIngredientId'
   | 'generate_audio'
+  | 'aspect_ratio'
   | 'task'
   | 'videoReference'
   | 'videoReferences'
@@ -1455,6 +1456,8 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         'task',
         'actionVerb',
         'aspectRatio',
+        // Provider field name; the media resolver prefers it over aspectRatio.
+        'aspect_ratio',
         'brandId',
         'duration',
         'fps',
