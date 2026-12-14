@@ -2,6 +2,8 @@
   "key": "social-media-video-series",
   "label": "Social Media Video Series",
   "category": "generation",
+  "version": 2,
+  "changeSummary": "Use P-Video 2 Pro for 15-second portrait clips at 1080p.",
   "description": "Generate short-form video content for social media",
   "edges": [
     {
@@ -60,7 +62,8 @@
           "parameters": {
             "duration": 15,
             "height": 1920,
-            "model": "kwaivgi/kling-v4.0",
+            "model": "prunaai/p-video-2-pro",
+            "resolution": "1080p",
             "width": 1080
           }
         },
