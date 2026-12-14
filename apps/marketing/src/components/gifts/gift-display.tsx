@@ -1,5 +1,6 @@
 import type { GiftPage } from '@data/gift-pages';
 import type { GiftLocale } from '@data/gift-paths';
+import Card from '@ui/card/Card';
 import Image from 'next/image';
 import { GiftNote } from './gift-note';
 
@@ -85,7 +86,7 @@ export function GiftDisplay({ page }: { page: GiftPage }) {
         />
       )}
       {example && (
-        <figure className="space-y-4 rounded-3xl border bg-muted/40 p-7 md:p-12 print:hidden">
+        <figure className="space-y-4 rounded-3xl border border-border bg-muted/40 p-7 md:p-12 print:hidden">
           <figcaption className="text-sm text-muted-foreground">
             {exampleLabels[locale]}
           </figcaption>
@@ -97,13 +98,11 @@ export function GiftDisplay({ page }: { page: GiftPage }) {
       {links.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2">
           {links.map((link) => (
-            <a
-              key={link.path}
-              href={link.path}
-              className="space-y-3 rounded-2xl border p-6 transition-colors hover:bg-muted"
-            >
-              <h2 className="text-xl font-semibold">{link.title}</h2>
-              <p>{link.description}</p>
+            <a key={link.path} href={link.path}>
+              <Card isInteractive className="h-full">
+                <h2 className="text-xl font-semibold">{link.title}</h2>
+                <p>{link.description}</p>
+              </Card>
             </a>
           ))}
         </div>

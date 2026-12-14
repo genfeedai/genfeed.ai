@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { parseGiftManifest } from '../src/data/gift-manifest';
 
 const REPO = /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/;
@@ -37,12 +38,14 @@ export async function importGiftContent(
   const manifest = parseGiftManifest(
     new TextDecoder('utf-8', { fatal: true }).decode(bytes),
   );
+  const display = JSON.stringify(manifest);
+  if (redactSensitiveString(display) !== display)
+    throw new Error('Invalid display content');
   mkdirSync(join(directory, 'content'), { recursive: true });
-  writeFileSync(
-    join(directory, 'content', 'gifts.json'),
-    JSON.stringify(manifest),
-    { flag: 'wx', mode: 0o600 },
-  );
+  writeFileSync(join(directory, 'content', 'gifts.json'), display, {
+    flag: 'wx',
+    mode: 0o600,
+  });
 }
 if (import.meta.main) {
   try {

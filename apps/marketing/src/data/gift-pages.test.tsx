@@ -159,6 +159,20 @@ describe('optional display content', () => {
         ),
       ).rejects.toThrow('digest mismatch');
       expect(readGiftContent(directory).occasions).toHaveLength(0);
+      for (const text of ['Bearer sample', 'apiKey=sample']) {
+        const unsafe = raw.replace(en.example, text);
+        await expect(
+          importGiftContent(
+            directory,
+            {
+              ...source,
+              digest: createHash('sha256').update(unsafe).digest('hex'),
+            },
+            async () => new Response(unsafe),
+          ),
+        ).rejects.toThrow('Invalid display content');
+      }
+      expect(readGiftContent(directory).occasions).toHaveLength(0);
       await importGiftContent(directory, source, request);
       expect(request).toHaveBeenCalledWith(
         `https://api.github.com/repos/genfeedai/example/contents/dist/gifts.json?ref=${source.commit}`,

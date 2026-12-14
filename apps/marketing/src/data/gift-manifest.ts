@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { GIFT_LANGUAGES, GIFT_ROUTES } from './gift-paths';
 
-const NON_DISPLAY =
-  /[<>]|https?:\/\/|(?:^|\s)\/|[\w.-]+@[\w.-]+|-----BEGIN|(?:gh[pousr]_|github_pat_|sk_live_)/i;
+const NON_DISPLAY = /[<>]|https?:\/\/|(?:^|\s)\/|[\w.-]+@[\w.-]+|-----BEGIN|_/i;
 const publicText = z
   .string()
   .trim()

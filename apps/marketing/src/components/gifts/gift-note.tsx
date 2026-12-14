@@ -1,5 +1,8 @@
 'use client';
 import type { GiftLocale } from '@data/gift-paths';
+import { Button } from '@ui/primitives/button';
+import { Label } from '@ui/primitives/label';
+import { Textarea } from '@ui/primitives/textarea';
 import { useState } from 'react';
 
 const labels = {
@@ -23,10 +26,10 @@ export function GiftNote({ locale }: { locale: GiftLocale }) {
   const [label, print] = labels[locale];
   return (
     <section className="space-y-5">
-      <label className="block print:hidden">
-        {label}
-        <textarea
-          className="mt-3 block w-full rounded-xl border bg-transparent p-4"
+      <div className="space-y-3 print:hidden">
+        <Label htmlFor="gift-note">{label}</Label>
+        <Textarea
+          id="gift-note"
           dir="auto"
           rows={5}
           autoComplete="off"
@@ -34,21 +37,21 @@ export function GiftNote({ locale }: { locale: GiftLocale }) {
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
-      </label>
+      </div>
       <p
         dir="auto"
         className="hidden whitespace-pre-wrap font-serif text-2xl print:block"
       >
         {note}
       </p>
-      <button
+      <Button
         type="button"
-        className="rounded-full bg-foreground px-6 py-3 text-background disabled:opacity-50 print:hidden"
+        className="print:hidden"
         disabled={!note.trim()}
         onClick={() => window.print()}
       >
         {print}
-      </button>
+      </Button>
     </section>
   );
 }
