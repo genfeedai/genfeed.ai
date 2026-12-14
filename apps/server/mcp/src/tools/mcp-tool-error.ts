@@ -2,6 +2,7 @@ import {
   describeAvatarVideoPricing,
   isMcpRelocationTool,
   isMcpRemovalTool,
+  isMediaGenerationType,
   McpToolInputError,
 } from '@genfeedai/actions';
 import { PUBLISHING_PAYMENT_REQUIRED_CODE } from '@genfeedai/contracts/api-types/contracts/publishing-payment.contract';
@@ -45,6 +46,7 @@ export const MCP_TOOL_ERROR_CODES = [
   'unauthorized',
   'plan_required',
   'insufficient_credits',
+  'provider_out_of_credit',
   'rate_limited',
   'validation_failed',
   'approval_pending',
@@ -140,6 +142,12 @@ export interface McpToolFailureSignals {
 
 const PLAN_MESSAGE =
   /organization billing|subscription billing is not enabled|active subscription is required|paid plans?|plan limit|plan required|upgrade to (?:scale|enterprise|pro)\b/i;
+const INAPPLICABLE_MEDIA_PARAMETERS =
+  /^([a-zA-Z][a-zA-Z0-9]*(?:, [a-zA-Z][a-zA-Z0-9]*)*) (?:does|do) not apply to type ([a-z]+)$/;
+const PROVIDER_CREDIT_MESSAGE =
+  /^(?:Provider out of credit(?::|$)|Replicate (?:reported insufficient credit|rejected the request due to insufficient credit)\b)/i;
+const PERSISTED_VIDEO_JOB =
+  /The video job ([a-zA-Z0-9_-]{1,128}) was created and may still finish\./;
 const CREDIT_MESSAGE = /insufficient credits|not enough credits/i;
 const RATE_MESSAGE = /rate limit|too many requests/i;
 const AUTH_MESSAGE =
@@ -759,6 +767,18 @@ function positiveSeconds(value: number | undefined): number | undefined {
   return Math.ceil(value);
 }
 
+// AgentToolResult flattens the dispatch exception to "title: detail". An
+// upstream balance refusal must never take the caller through first payment.
+function isProviderOutOfCredit({
+  title,
+  message,
+}: McpToolFailureSignals): boolean {
+  return (
+    title === 'Provider out of credit' ||
+    PROVIDER_CREDIT_MESSAGE.test(message ?? '')
+  );
+}
+
 export function classifyMcpToolFailure(
   signals: McpToolFailureSignals,
 ): McpToolError | null {
@@ -803,6 +823,36 @@ export function classifyMcpToolFailure(
         validationErrors.length === 1
           ? validationErrors[0].message
           : 'Validation failed',
+    });
+  }
+
+  const invalidMedia = INAPPLICABLE_MEDIA_PARAMETERS.exec(message);
+  if (invalidMedia && isMediaGenerationType(invalidMedia[2])) {
+    const [, fields, type] = invalidMedia;
+    const errors = fields.split(', ').map((field) => ({
+      field,
+      message: `Remove ${field} from the ${type} request.`,
+    }));
+    return compactToolError({
+      code: 'validation_failed',
+      errors,
+      message:
+        errors.length === 1
+          ? errors[0].message
+          : `Unsupported fields for ${type}: ${fields}.`,
+    });
+  }
+
+  if (isProviderOutOfCredit(signals)) {
+    const job = PERSISTED_VIDEO_JOB.exec(message)?.[1];
+    return compactToolError({
+      code: 'provider_out_of_credit',
+      message: [
+        'The generation provider is out of credit. Adding Genfeed credits will not resolve this.',
+        job
+          ? `Check job ${job} with check_job before retrying to avoid a second charge.`
+          : 'Contact support before submitting again.',
+      ].join(' '),
     });
   }
 
@@ -920,7 +970,9 @@ export function isYoutubeApprovalRequired(error: unknown): boolean {
  * empty wallet, so this is how its first refused generation shows.
  */
 export function isInsufficientCreditsFailure(error: unknown): boolean {
-  const { domainCode, message, status } = readMcpToolFailureSignals(error);
+  const signals = readMcpToolFailureSignals(error);
+  if (isProviderOutOfCredit(signals)) return false;
+  const { domainCode, message, status } = signals;
   return (
     domainCode === 'INSUFFICIENT_CREDITS' ||
     status === 402 ||
