@@ -11,11 +11,13 @@ import {
   type PlatformTaskHandler,
 } from '@workers/scheduling/platform-schedules.constants';
 import { PlatformSearchSchedulesService } from '@workers/scheduling/platform-search-schedules.service';
+import { DailyBriefScheduleService } from './daily-brief-schedule.service';
 
 /** Billing, credential, email, admin recap, notification-retention and queue-metrics tasks. */
 @Injectable()
 export class PlatformAccountTaskHandlers {
   constructor(
+    private readonly brief: DailyBriefScheduleService,
     private readonly credits: CronCreditsService,
     private readonly credentials: CronCredentialsService,
     private readonly lifecycleEmails: CronLifecycleEmailsService,
@@ -28,6 +30,8 @@ export class PlatformAccountTaskHandlers {
 
   createHandlers() {
     return {
+      [PLATFORM_SCHEDULED_TASKS.ANALYTICS_DAILY_BRIEF]: () =>
+        this.brief.sweep(),
       [PLATFORM_SCHEDULED_TASKS.ADMIN_WEEKLY_RECAP]: () =>
         this.adminRecap.sendWeeklyRecap(),
       [PLATFORM_SCHEDULED_TASKS.LIFECYCLE_EMAILS]: () =>

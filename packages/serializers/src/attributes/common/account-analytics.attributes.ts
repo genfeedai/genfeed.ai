@@ -25,6 +25,13 @@ export const accountAnalyticsDetailAttributes = createEntityAttributes([
   'topPosts',
 ]);
 
+export const dailyCoachAttributes = createEntityAttributes([
+  'isEnabled',
+  'localTime',
+  'timezone',
+  'brief',
+  'emailAvailable',
+]);
 export const fleetEvaluationPolicyAttributes = createEntityAttributes([
   'brandOverrides',
   'healthyMin',

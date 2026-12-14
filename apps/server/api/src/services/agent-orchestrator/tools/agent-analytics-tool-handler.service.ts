@@ -1,3 +1,4 @@
+import { DailyCoachService } from '@api/analytics/daily-coach.service';
 import { ArticleAnalyticsService } from '@api/collections/articles/services/article-analytics.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
@@ -86,6 +87,7 @@ export class AgentAnalyticsToolHandler {
     @Optional()
     private readonly outlierLibrary?: OutlierLibraryService,
     @Optional() private readonly organic?: OrganicSearchService,
+    @Optional() private readonly coach?: DailyCoachService,
   ) {}
 
   async trackPostLink(
@@ -450,6 +452,26 @@ export class AgentAnalyticsToolHandler {
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
+    if (params.metric === 'daily_brief') {
+      const brandId = readOptionalString(params.brandId) ?? ctx.brandId;
+      if (!brandId || !this.coach || !ctx.userId)
+        throw new BadRequestException('Select a brand for your daily brief.');
+      assertContextBrandMatches(
+        ctx,
+        brandId,
+        'Daily brief must match the selected brand.',
+      );
+      this.assertResourceScope(ctx, brandId, 'selected brand');
+      const data = await this.coach.read(
+        {
+          userId: ctx.userId,
+          organizationId: ctx.organizationId,
+          ...ctx.apiKeyContext,
+        },
+        brandId,
+      );
+      return { success: true, creditsUsed: 0, data };
+    }
     if (params.metric === 'organic_search')
       return this.getOrganicSearch(params, ctx);
     const postId = readOptionalString(params.postId);

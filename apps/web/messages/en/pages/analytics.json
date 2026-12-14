@@ -1,4 +1,20 @@
 {
+  "dailyCoach": {
+    "title": "Today’s brief",
+    "retry": "Retry daily brief",
+    "hit": "What hit",
+    "flop": "What flopped",
+    "nextPost": "What to post next",
+    "description": "Compare comments on posts from the past day. Turning this on replaces any daily brief for another brand.",
+    "pending": "Your brief will appear after {time} ({timezone}).",
+    "time": "Local time",
+    "save": "Save time",
+    "enable": "Enable daily brief",
+    "disable": "Turn off",
+    "email": "Delivery by email and here in Analytics.",
+    "inApp": "Available here in Analytics. Email delivery is not available yet.",
+    "failed": "Could not save your schedule. Try again."
+  },
   "topVideos": {
     "title": "Top videos",
     "timeframe": "Timeframe",

@@ -1,4 +1,20 @@
 {
+  "dailyCoach": {
+    "title": "Tagesbericht",
+    "retry": "Erneut versuchen",
+    "hit": "Beste Resonanz",
+    "flop": "Schwächste Resonanz",
+    "nextPost": "Nächster Beitrag",
+    "description": "Vergleiche Kommentare der letzten 24 Stunden. Dieser Bericht ersetzt den Bericht für andere Marken.",
+    "pending": "Dein Bericht erscheint nach {time} ({timezone}).",
+    "time": "Ortszeit",
+    "save": "Zeit speichern",
+    "enable": "Tagesbericht aktivieren",
+    "disable": "Deaktivieren",
+    "email": "Per E-Mail und hier in Analytics.",
+    "inApp": "Hier in Analytics verfügbar. E-Mail ist noch nicht verfügbar.",
+    "failed": "Speichern fehlgeschlagen. Bitte erneut versuchen."
+  },
   "topVideos": {
     "title": "Top-Videos",
     "timeframe": "Zeitraum",
