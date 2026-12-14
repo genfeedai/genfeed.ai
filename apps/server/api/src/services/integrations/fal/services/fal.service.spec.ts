@@ -581,6 +581,79 @@ describe('FalService generateVideo when the wait for fal runs out', () => {
     }
   }
 
+  it.each(['FAILED', 'CANCELLED', 'CANCELED'])(
+    'recognizes terminal status %s after the local deadline',
+    async (status) => {
+      const harness = createHarness();
+      harness.get.mockReturnValue(of({ data: { status } }));
+      const result = await runStuckVideo(harness);
+      expect(result).toBeInstanceOf(FalRequestFailedError);
+      expect(result).toMatchObject({
+        endpoint: 'fal-ai/happy-wan',
+        requestId: 'req-1',
+      });
+      expect(harness.put).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([422, 499, 500, 504])(
+    'recognizes a confirmed render error (%i) after the deadline',
+    async (status) => {
+      const harness = createHarness();
+      harness.get
+        .mockReturnValueOnce(of({ data: { status: 'COMPLETED' } }))
+        .mockReturnValueOnce(
+          throwError(() => ({
+            isAxiosError: true,
+            response: {
+              status,
+              data: { detail: 'render failed', error_type: 'request_timeout' },
+            },
+          })),
+        );
+      expect(await runStuckVideo(harness)).toBeInstanceOf(
+        FalRequestFailedError,
+      );
+    },
+  );
+
+  it('keeps an ambiguous result lookup failure recoverable', async () => {
+    const harness = createHarness();
+    harness.get
+      .mockReturnValueOnce(of({ data: { status: 'COMPLETED' } }))
+      .mockReturnValueOnce(
+        throwError(() => ({
+          isAxiosError: true,
+          response: { status: 504, data: { detail: 'gateway timeout' } },
+        })),
+      );
+    const result = await runStuckVideo(harness);
+    expect(result).not.toBeInstanceOf(FalRequestFailedError);
+    expect((result as Error).message).toContain('timed out after 240000ms');
+    expect(harness.put).not.toHaveBeenCalled();
+  });
+
+  it('retains the original image payload and key when an override poll times out', async () => {
+    const { service, poll, post, get } = createHarness();
+    post.mockReturnValue(of({ data: { request_id: 'req-1' } }));
+    poll.mockRejectedValue(new PollTimeoutException('too slow', 240_000));
+    get
+      .mockReturnValueOnce(of({ data: { status: 'COMPLETED', error: null } }))
+      .mockReturnValueOnce(
+        of({ data: { images: [{ url: 'https://fal.media/late.png' }] } }),
+      );
+    await expect(
+      service.generateImage('fal-ai/flux', {}, 'org-key'),
+    ).resolves.toMatchObject({ url: 'https://fal.media/late.png' });
+    expect(get).toHaveBeenCalledWith(
+      'https://queue.fal.run/fal-ai/flux/requests/req-1/status',
+      expect.objectContaining({
+        headers: { Authorization: 'Key org-key' },
+        timeout: 30000,
+      }),
+    );
+  });
+
   it('fails the request for good when fal reports it failed', async () => {
     const harness = createHarness();
     harness.get.mockReturnValue(
