@@ -39,16 +39,21 @@ const sdk = createSdk();
 const queuedSdks: ReturnType<typeof createSdk>[] = [];
 const sdkInstances: ReturnType<typeof createSdk>[] = [];
 
-vi.mock('api', () => ({
-  default: vi.fn(() => {
-    const client =
-      sdkInstances.length === 0 ? sdk : (queuedSdks.shift() ?? createSdk());
-    sdkInstances.push(client);
-    return client;
-  }),
-}));
+const sdkModule = vi.hoisted(() => ({ loaded: false }));
+vi.mock('api', () => {
+  sdkModule.loaded = true;
+  return {
+    default: vi.fn(() => {
+      const client =
+        sdkInstances.length === 0 ? sdk : (queuedSdks.shift() ?? createSdk());
+      sdkInstances.push(client);
+      return client;
+    }),
+  };
+});
 
 const { LeonardoAIService } = await import('./leonardoai.service');
+const loadedAtBoot = sdkModule.loaded;
 
 function createHarness(
   configuredKeys = new Map([['LEONARDO_KEY', 'env-key']]),
@@ -91,10 +96,14 @@ describe('LeonardoAIService', () => {
     });
   });
 
-  it('authenticates the SDK eagerly from configuration', () => {
-    createHarness();
-
-    expect(sdk.auth).toHaveBeenCalledWith('env-key');
+  it('loads the SDK on first generation and reuses the configured client', async () => {
+    const { service } = createHarness();
+    expect(loadedAtBoot).toBe(false);
+    expect(sdkInstances).toHaveLength(0);
+    await expect(service.generateImage('first')).resolves.toBe('gen-1');
+    await expect(service.generateImage('second')).resolves.toBe('gen-1');
+    expect(sdkInstances).toEqual([sdk]);
+    expect(sdk.currentAuth()).toBe('env-key');
   });
 
   it('preserves absent default authentication while allowing an override', async () => {
