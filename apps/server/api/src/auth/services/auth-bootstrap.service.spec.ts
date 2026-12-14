@@ -125,6 +125,7 @@ describe('AuthBootstrapService', () => {
       usersService as never,
       defaultGenerationAffordability as never,
       lowCreditThresholdService as never,
+      {} as never,
     );
 
     accessBootstrapCacheService.get.mockResolvedValue(null);

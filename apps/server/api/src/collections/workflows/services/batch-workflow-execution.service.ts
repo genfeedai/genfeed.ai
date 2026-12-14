@@ -266,36 +266,41 @@ export class BatchWorkflowExecutionService implements OnModuleInit {
       );
     }
 
-    // Shared media inputs get the same Library id resolution as the items.
-    const resolvedBase: Record<string, unknown> = { ...baseInput };
-    for (const variable of variables) {
-      if (
+    // Shared media inputs get the same Library id resolution as the items, and
+    // both resolve in one bulk read.
+    const shared = variables.filter(
+      (variable) =>
         variable.key !== input.itemInputKey &&
         isWorkflowAssetInputType(variable.type) &&
-        resolvedBase[variable.key] !== undefined
-      ) {
-        resolvedBase[variable.key] = await this.assetResolver.resolve(
-          resolvedBase[variable.key],
-          variable.type as WorkflowAssetInputType,
-          input.organizationId,
-          variable.key,
-        );
-      }
-    }
-
-    const items: unknown[] = [];
-    for (const item of input.items) {
-      items.push(
-        isWorkflowAssetInputType(target.type)
-          ? await this.assetResolver.resolve(
-              item,
-              target.type as WorkflowAssetInputType,
-              input.organizationId,
-              target.key,
-            )
-          : this.readItem(item, target.key, target.type),
-      );
-    }
+        baseInput[variable.key] !== undefined,
+    );
+    const isMediaList = isWorkflowAssetInputType(target.type);
+    const urls = await this.assetResolver.resolveMany(
+      [
+        ...shared.map((variable) => ({
+          inputKey: variable.key,
+          type: variable.type as WorkflowAssetInputType,
+          value: baseInput[variable.key],
+        })),
+        ...(isMediaList
+          ? input.items.map((value) => ({
+              inputKey: target.key,
+              type: target.type as WorkflowAssetInputType,
+              value,
+            }))
+          : []),
+      ],
+      input.organizationId,
+    );
+    const resolvedBase: Record<string, unknown> = {
+      ...baseInput,
+      ...Object.fromEntries(
+        shared.map((variable, index) => [variable.key, urls[index]]),
+      ),
+    };
+    const items: unknown[] = isMediaList
+      ? urls.slice(shared.length)
+      : input.items.map((item) => this.readItem(item, target.key, target.type));
     return { baseInput: resolvedBase, items, workflow };
   }
 
