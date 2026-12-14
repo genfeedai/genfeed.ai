@@ -69,6 +69,7 @@ import {
   filterPublishingContentLibraryItems,
   formatPublishingContentChannel,
   formatPublishingContentStatus,
+  PUBLISHING_LIBRARY_QUERY_KEY,
   type PublishingContentLibraryItem,
   parsePublishingContentSort,
   sortPublishingContentLibraryItems,
@@ -110,7 +111,7 @@ export default function PublishingContentLibrary() {
   const emptyT = useTranslations('ui.emptyStates.posts');
   const { brandId, isReady, organizationId, pageScope } = useCollectionScope();
   const { credentials } = useBrand();
-  const libraryKey = ['publishing-posts-library', organizationId, brandId];
+  const libraryKey = [PUBLISHING_LIBRARY_QUERY_KEY, organizationId, brandId];
   const isFetchReady = isCollectionFetchReady({
     brandId,
     isReady,
