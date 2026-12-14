@@ -342,6 +342,36 @@ describe.skipIf(!connectionString)(
       return sendId;
     }
 
+    it('rechecks suppression after a pause and never processes canceled sends', async () => {
+      const brandId = await seedBrand();
+      const email = 'held@example.com';
+      await seedSubscriber(brandId, email, 'active');
+      const paused = await seedSend(brandId);
+      const canceled = await seedSend(brandId);
+      await sends.control(user, paused, 'pause');
+      await sends.control(user, canceled, 'cancel');
+      await sends.processSend(paused);
+      await sends.processSend(canceled);
+      expect(outbox).toEqual([]);
+
+      await prisma.emailSuppression.create({
+        data: {
+          recipientHash: subscriberEmailHash(email),
+          reason: 'email.bounced',
+        },
+      });
+      await sends.control(user, paused, 'resume');
+      await sends.processSend(paused);
+      expect(outbox).toEqual([]);
+      expect(
+        await prisma.newsletterSend.findUnique({ where: { id: paused } }),
+      ).toMatchObject({
+        skippedCount: 1,
+        sentCount: 0,
+        status: 'completed',
+      });
+    });
+
     it('attributes the footer to the issue and a later opt-out to the clicked send', async () => {
       const brandId = await seedBrand();
       const email = 'older@example.com';
@@ -354,6 +384,8 @@ describe.skipIf(!connectionString)(
       const first = await sends.create(user, issueId, {
         scheduledFor: '2099-01-01T00:00:00Z',
       });
+      await sends.processSend(first.id);
+      expect(outbox).toEqual([]);
       await prisma.newsletterSend.update({
         where: { id: first.id },
         data: { scheduledFor: new Date(0) },

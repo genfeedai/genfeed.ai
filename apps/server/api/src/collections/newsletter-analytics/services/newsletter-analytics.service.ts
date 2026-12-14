@@ -221,7 +221,7 @@ export class NewsletterAnalyticsService {
     if (sendIds.length === 0) return new Map();
     // Credit the last first-party click before subscription, even if a newer
     // issue outside the report cohort wins. Count each paid reader once per send.
-    // sql-risk-audit: ignore raw-sql-review -- scoped send ids and organization, matching brand on every acquisition, seven-day click window.
+    // Scoped send ids and organization, matching brand on every acquisition, seven-day click window.
     const rows = await this.prisma.$queryRaw<SendAggregateRow[]>`
       WITH last_click AS (
         SELECT DISTINCT ON (cs."payerUserId", cs."brandId", cs."createdAt") c."recipientId"
