@@ -3015,8 +3015,8 @@
       "overviewDescription": "Brand topics, followed sources and saved references. Ranked by available counts since publication, not measured growth.",
       "browseMarket": "Browse market trends",
       "editContext": "Edit brand context",
-      "sourceFailureTitle": "Some followed sources couldn’t sync",
-      "sourceFailureDescription": "{sources}. Open Sources to inspect the last attempt. Available observations remain visible.",
+      "sourceFailureTitle": "{count, plural, one {# followed source couldn’t sync} other {# followed sources couldn’t sync}}",
+      "sourceFailureDescription": "{sources}. Their earlier posts stay in the feed; reconnect them from Sources.",
       "readiness": {
         "coverage": "Source coverage",
         "locked": "Locked sources",

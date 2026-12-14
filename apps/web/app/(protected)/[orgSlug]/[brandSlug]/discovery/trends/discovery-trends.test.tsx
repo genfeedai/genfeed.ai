@@ -381,7 +381,9 @@ describe('DiscoveryTrends', () => {
     expect(screen.getByText('Creator ops')).toBeInTheDocument();
     expect(screen.getByText('#AIAgents')).toBeInTheDocument();
     expect(screen.getByText('Launch audio')).toBeInTheDocument();
-    expect(screen.getByText(/Highest term volume:/)).toBeInTheDocument();
+    // Collection diagnostics live behind the source-health button, not in the page body.
+    expect(screen.queryByText(/Highest term volume/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/source segments fresh/)).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Sources healthy' }),
     ).toBeInTheDocument();
@@ -448,8 +450,8 @@ describe('DiscoveryTrends', () => {
     await screen.findByText('AI video');
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'For this brand' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      screen.queryByRole('button', { name: 'For this brand' }),
+    ).not.toBeInTheDocument();
     for (const read of [
       mocks.getTrendsDiscovery,
       mocks.getViralVideos,
@@ -571,10 +573,16 @@ describe('DiscoveryTrends', () => {
       </QueryClientProvider>,
     );
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Market' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^Filters/ }));
+    const relevanceFacet = await screen.findByRole('menuitem', {
+      name: /^Trend relevance/,
+    });
+    relevanceFacet.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(
+      await screen.findByRole('menuitemradio', { name: /^Market trends/ }),
+    ).toHaveAttribute('aria-checked', 'true');
   });
 
   it('filters the content gallery by the selected hashtag', async () => {

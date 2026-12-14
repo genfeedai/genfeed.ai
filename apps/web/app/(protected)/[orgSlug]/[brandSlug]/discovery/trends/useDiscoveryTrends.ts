@@ -3,7 +3,6 @@ import type {
   IDiscoveryTrendFilters,
   ITrendVideo,
 } from '@genfeedai/contracts/interfaces';
-import { formatDate } from '@helpers/formatting/date/date.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import {
   isBrandResourceReady,
@@ -179,15 +178,6 @@ export function useDiscoveryTrends() {
         ),
       )
     : allVideos;
-  const timestamps = (health.data?.refreshHealth ?? [])
-    .flatMap((receipt) =>
-      receipt.lastSuccessfulRefreshAt ? [receipt.lastSuccessfulRefreshAt] : [],
-    )
-    .sort();
-  const latest = timestamps.at(-1);
-  const leading = (topics.data?.trends ?? []).toSorted(
-    (a, b) => b.mentions - a.mentions,
-  )[0];
   return {
     PLATFORM_CONFIG_LOOKUP: PLATFORM_CONFIGS,
     TRENDS_PLATFORMS,
@@ -197,7 +187,6 @@ export function useDiscoveryTrends() {
     setSelectedHashtag,
     corpusHealth: health.data ?? null,
     isCorpusHealthUnavailable: Boolean(health.error),
-    formattedLastSyncedAt: latest ? formatDate(latest) : '',
     trendingTopics: topics.data?.trends ?? [],
     isLoadingTrends: topics.isLoading,
     viralVideos,
@@ -211,13 +200,6 @@ export function useDiscoveryTrends() {
     setVideoTimeframe,
     hashtagPlatform,
     setHashtagPlatform,
-    totalTrackedTopics: topics.data?.trends.length ?? 0,
-    leadingPlatform: leading
-      ? {
-          label: PLATFORM_CONFIGS[leading.platform]?.label ?? leading.platform,
-          totalMentions: leading.mentions,
-        }
-      : null,
     remixVideo: filters.scopeKey === scopeKey ? remixVideo : null,
     handleRemixClose: () => setRemixVideo(null),
     handleVideoClick: setRemixVideo,

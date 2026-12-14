@@ -3483,8 +3483,8 @@
       "overviewDescription": "Sujets de marque, sources suivies et références enregistrées. Classement selon les compteurs disponibles depuis la publication, sans mesure de croissance.",
       "browseMarket": "Voir les tendances du marché",
       "editContext": "Modifier le contexte de marque",
-      "sourceFailureTitle": "Certaines sources suivies n’ont pas pu se synchroniser",
-      "sourceFailureDescription": "{sources}. Ouvrez Sources pour consulter la dernière tentative. Les observations disponibles restent visibles.",
+      "sourceFailureTitle": "{count, plural, one {# source suivie n’a pas pu se synchroniser} other {# sources suivies n’ont pas pu se synchroniser}}",
+      "sourceFailureDescription": "{sources}. Leurs publications précédentes restent dans le fil ; reconnectez-les depuis Sources.",
       "readiness": {
         "coverage": "Couverture des sources",
         "locked": "Sources verrouillées",

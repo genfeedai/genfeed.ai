@@ -265,13 +265,6 @@
       "trendingSounds": "Trending Sounds",
       "subtitle": "Public topics, videos, hashtags and sounds trending across platforms"
     },
-    "header": {
-      "latestObserved": "Latest observed source {date}",
-      "tracking": "Tracking {videoCount} standout videos across {platformCount} platforms",
-      "highestVolume": "Highest term volume:",
-      "mentions": "({count} mentions)",
-      "keywords": "{count} active keywords monitored"
-    },
     "columns": {
       "platform": "Platform",
       "topic": "Topic",

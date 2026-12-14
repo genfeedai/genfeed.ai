@@ -17,6 +17,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { useTrendCoverRepair } from '@/features/trends/hooks/use-trend-cover-repair/use-trend-cover-repair';
 import { useTrendVideoPlayback } from '@/features/trends/hooks/use-trend-video-playback/use-trend-video-playback';
 import type { SocialMediaPlayerProps } from '@/props/analytics/trends.props';
 
@@ -40,9 +41,21 @@ export default function SocialMediaPlayer({
   const {
     directUrl,
     embedUrl: sourceEmbedUrl,
-    thumbnail,
+    thumbnail: sourceThumbnail,
     sourceUrl,
   } = getSocialMediaSource(source);
+  const playbackId = trendVideoId || trendReferenceId || sourcePostId || null;
+  const playbackKind = trendVideoId
+    ? 'video'
+    : trendReferenceId
+      ? 'reference'
+      : 'source_post';
+  const { cover: thumbnail, repairCover } = useTrendCoverRepair({
+    id: playbackId,
+    kind: playbackKind,
+    platform,
+    thumbnail: sourceThumbnail,
+  });
   const embedUrl =
     sourceEmbedUrl ??
     (usePlatformPlayer ? getPlatformPlayerUrl(sourceUrl) : null);
@@ -57,7 +70,6 @@ export default function SocialMediaPlayer({
   const activeDirect = directFailed
     ? null
     : (preparedUrl ?? playbackUrl ?? directUrl);
-  const playbackId = trendVideoId || trendReferenceId || sourcePostId || null;
   const canPrepare =
     !activeDirect &&
     !embedUrl &&
@@ -97,10 +109,7 @@ export default function SocialMediaPlayer({
     }
     if (!canPrepare || !playbackId) return;
     setPhase('preparing');
-    const result = await prepareVideo(
-      playbackId,
-      trendVideoId ? 'video' : trendReferenceId ? 'reference' : 'source_post',
-    );
+    const result = await prepareVideo(playbackId, playbackKind);
     if (result.status === 'ready') {
       setPreparedUrl(result.playbackUrl);
       setPhase('idle');
@@ -154,7 +163,10 @@ export default function SocialMediaPlayer({
                 unoptimized
                 sizes="(max-width: 768px) 100vw, 33vw"
                 className="object-cover"
-                onError={() => setFailedThumbnail(thumbnail)}
+                onError={() => {
+                  setFailedThumbnail(thumbnail);
+                  repairCover();
+                }}
               />
             ) : platform ? (
               <div

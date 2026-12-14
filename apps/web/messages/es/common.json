@@ -3483,8 +3483,8 @@
       "overviewDescription": "Temas de marca, fuentes seguidas y referencias guardadas. Ordenados por los recuentos disponibles desde la publicación, sin crecimiento medido.",
       "browseMarket": "Ver tendencias del mercado",
       "editContext": "Editar contexto de marca",
-      "sourceFailureTitle": "No se pudieron sincronizar algunas fuentes seguidas",
-      "sourceFailureDescription": "{sources}. Abre Fuentes para consultar el último intento. Las observaciones disponibles siguen visibles.",
+      "sourceFailureTitle": "{count, plural, one {No se pudo sincronizar # fuente seguida} other {No se pudieron sincronizar # fuentes seguidas}}",
+      "sourceFailureDescription": "{sources}. Sus publicaciones anteriores siguen en el feed; vuelve a conectarlas desde Fuentes.",
       "readiness": {
         "coverage": "Cobertura de fuentes",
         "locked": "Fuentes bloqueadas",

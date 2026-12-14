@@ -1,4 +1,5 @@
 import { getSocialMediaSource } from '@genfeedai/helpers/media/social-media-source.helper';
+import type { TrendMediaKind } from '@genfeedai/services/social/trends.service';
 import type { DiscoveryDeskItem } from '@/features/trends/props/discovery-desk.props';
 
 const YOUTUBE_EMBED_ID_PATTERN =
@@ -51,4 +52,26 @@ export function getDeskMediaAspectRatio(
 export function hasDeskMedia(item: DiscoveryDeskItem): boolean {
   const { directUrl, embedUrl, thumbnail } = getDeskMediaSource(item);
   return Boolean(thumbnail || directUrl || embedUrl);
+}
+
+/**
+ * The stored row behind a signal's media, which the server repairs covers and
+ * saves playback copies against. Null when the signal has no such row.
+ */
+export function getDeskMediaRow(
+  item: DiscoveryDeskItem,
+): { id: string; kind: TrendMediaKind } | null {
+  if (item.raw.kind === 'source_post') {
+    return { id: item.raw.post.id, kind: 'source_post' };
+  }
+  if (item.raw.kind === 'trend') {
+    const { sourceReferenceId } = item.raw.item;
+    return sourceReferenceId
+      ? { id: sourceReferenceId, kind: 'reference' }
+      : null;
+  }
+  if (item.raw.kind === 'viral_video') {
+    return item.raw.video.id ? { id: item.raw.video.id, kind: 'video' } : null;
+  }
+  return null;
 }

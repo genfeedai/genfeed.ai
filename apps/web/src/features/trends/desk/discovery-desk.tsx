@@ -79,6 +79,8 @@ function buildFinding(item: DiscoveryDeskItem): AuthorizedResearchFinding {
   }
 }
 
+const LEADING_AT_PATTERN = /^@/;
+
 const SOURCE_VALUES: readonly DiscoveryDeskSource[] = [
   'trends',
   'following',
@@ -369,10 +371,14 @@ function SignalDesk() {
   );
 
   const hasDeskItems = !isLoading && items.length > 0;
+  const failedSources = sources.filter(
+    (source) => source.lastSyncStatus === 'failed',
+  );
 
   return (
     <>
       <Container
+        bodyClassName="space-y-4"
         icon={TrendingUp}
         label={translateDesk('forYou')}
         leading={
@@ -444,7 +450,6 @@ function SignalDesk() {
       >
         <MetaLine
           as="p"
-          className="mb-4"
           size="sm"
           items={[
             <span key="description">
@@ -467,16 +472,20 @@ function SignalDesk() {
         />
         <ResearchScanLimitAlert status={trendsScanStatus} />
 
-        {sources.some((source) => source.lastSyncStatus === 'failed') ? (
-          <Alert variant="destructive">
-            <AlertTitle>{translateDesk('sourceFailureTitle')}</AlertTitle>
+        {failedSources.length > 0 ? (
+          <Alert variant="warning">
+            <AlertTitle>
+              {translateDesk('sourceFailureTitle', {
+                count: failedSources.length,
+              })}
+            </AlertTitle>
             <AlertDescription>
               {translateDesk('sourceFailureDescription', {
-                sources: sources
-                  .filter((source) => source.lastSyncStatus === 'failed')
-                  .map(
-                    (source) =>
-                      source.handle || source.displayName || source.platform,
+                sources: failedSources
+                  .map((source) =>
+                    source.handle
+                      ? `@${source.handle.replace(LEADING_AT_PATTERN, '')}`
+                      : source.displayName || source.platform,
                   )
                   .join(', '),
               })}

@@ -3483,8 +3483,8 @@
       "overviewDescription": "Markenthemen, gefolgte Quellen und gespeicherte Referenzen. Nach verfügbaren Zählerständen seit Veröffentlichung sortiert, ohne gemessenes Wachstum.",
       "browseMarket": "Markttrends ansehen",
       "editContext": "Markenkontext bearbeiten",
-      "sourceFailureTitle": "Einige gefolgte Quellen konnten nicht synchronisiert werden",
-      "sourceFailureDescription": "{sources}. Unter Quellen finden Sie den letzten Versuch. Verfügbare Beobachtungen bleiben sichtbar.",
+      "sourceFailureTitle": "{count, plural, one {# gefolgte Quelle konnte nicht synchronisiert werden} other {# gefolgte Quellen konnten nicht synchronisiert werden}}",
+      "sourceFailureDescription": "{sources}. Frühere Beiträge bleiben im Feed; verbinden Sie sie unter Quellen neu.",
       "readiness": {
         "coverage": "Quellenabdeckung",
         "locked": "Gesperrte Quellen",
