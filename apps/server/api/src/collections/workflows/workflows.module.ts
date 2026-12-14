@@ -141,12 +141,14 @@ import { InstagramModule } from '@api/services/integrations/instagram/instagram.
 import { LlmDispatcherModule } from '@api/services/integrations/llm/llm-dispatcher.module';
 import { MetaAdsModule } from '@api/services/integrations/meta-ads/meta-ads.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
+import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { TikTokAdsModule } from '@api/services/integrations/tiktok-ads/tiktok-ads.module';
 import { TwitterModule } from '@api/services/integrations/twitter/twitter.module';
 import { YoutubeModule } from '@api/services/integrations/youtube/youtube.module';
 import { NotificationsModule } from '@api/services/notifications/notifications.module';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
 import { PaidCreativeResearchModule } from '@api/services/paid-creative-research/paid-creative-research.module';
+import { PromptBuilderModule } from '@api/services/prompt-builder/prompt-builder.module';
 import { ReplyBotModule } from '@api/services/reply-bot/reply-bot.module';
 import { VideoStitchModule } from '@api/services/video-stitch/video-stitch.module';
 import { WhisperModule } from '@api/services/whisper/whisper.module';
@@ -252,6 +254,8 @@ import { Module } from '@nestjs/common';
     OutreachCampaignsCoreModule,
     LlmDispatcherModule,
     PostsModule,
+    PromptBuilderModule,
+    ReplicateModule,
     ReplyBotConfigsModule,
     ReplyBotModule,
     SocialInboxModule,
