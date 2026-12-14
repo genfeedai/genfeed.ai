@@ -9,7 +9,7 @@ import type {
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import type { ImgHTMLAttributes, ReactNode } from 'react';
 
-export interface PreviewRequestOptions {
+interface PreviewRequestOptions {
   /** How long to wait for the host's answer; 10 seconds when omitted. */
   timeoutMs?: number;
 }
