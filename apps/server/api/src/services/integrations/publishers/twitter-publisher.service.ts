@@ -344,10 +344,13 @@ export class TwitterPublisherService extends BasePublisherService {
       }
       const quoteFailure = await this.explainQuoteFailure(context, error);
       if (quoteFailure) {
-        this.logger.error(`${url} quote post was not published`, {
-          code: quoteFailure.code,
-          postId: context.postId,
-        });
+        const message = `${url} quote post was not published`;
+        const details = { code: quoteFailure.code, postId: context.postId };
+        if (quoteFailure.code === X_QUOTE_REFUSED_CODE) {
+          this.logger.warn(message, details);
+        } else {
+          this.logger.error(message, details);
+        }
         return this.createFailedResult(
           this.platform,
           quoteFailure.message,
@@ -420,12 +423,9 @@ export class TwitterPublisherService extends BasePublisherService {
   /**
    * Why a quote post failed, when the reason is the quote itself.
    *
-   * Only a failed quote publish is looked into, so a successful one costs no
-   * extra X read. A quoted post that X answers resource-not-found for is named
-   * as gone and not retried. A 403 on a quote is reported as X refusing the
-   * quote, with X's own wording kept, because X documents quote posts as an
-   * Enterprise-plan feature. Rate limits, depleted credits and a duplicate-content refusal are left to the
-   * normal retry path.
+   * Check the target only after a failed quote. A missing target is a
+   * terminal failure. A refused quote prompts manual posting. Rate limits,
+   * depleted credits and duplicates keep their usual classification.
    */
   private async explainQuoteFailure(
     context: PublishContext,
