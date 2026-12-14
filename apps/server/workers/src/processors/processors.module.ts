@@ -37,6 +37,7 @@ import { MetadataModule } from '@api/collections/metadata/metadata.module';
 import { OrganizationSettingsModule } from '@api/collections/organization-settings/organization-settings.module';
 import { OrganizationsModule } from '@api/collections/organizations/organizations.module';
 import { BreakoutGenerationModule } from '@api/collections/outliers/breakout-generation.module';
+import { BreakoutRepurposeDraftsModule } from '@api/collections/outliers/breakout-repurpose-drafts.module';
 import { OutreachCampaignsModule } from '@api/collections/outreach-campaigns/outreach-campaigns.module';
 import { PostsModule } from '@api/collections/posts/posts.module';
 import { ReplyBotConfigsModule } from '@api/collections/reply-bot-configs/reply-bot-configs.module';
@@ -139,6 +140,8 @@ import { SocialIntegrationsModule } from '@workers/services/social-integrations.
     forwardRef(() => ContextsModule),
     // Registers the system-only breakout response executor the API enqueues.
     BreakoutGenerationModule,
+    // Collections run here too, so opt-in breakout drafts follow them (#13088).
+    BreakoutRepurposeDraftsModule,
     forwardRef(() => SocialSourcesModule),
     forwardRef(() => CreativePatternsModule),
     forwardRef(() => CredentialsModule),

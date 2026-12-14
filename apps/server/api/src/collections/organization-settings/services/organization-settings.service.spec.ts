@@ -401,6 +401,7 @@ describe('OrganizationSettingsService.ensureForOrganization', () => {
       isAutoEvaluateEnabled: false,
       isBrandVisionChecksEnabled: false,
       isBreakoutAutoPublishEnabled: false,
+      isBreakoutRepurposeDraftsEnabled: false,
       isBreakoutResponsesEnabled: false,
       isGenerateArticlesEnabled: false,
       isGenerateImagesEnabled: true,

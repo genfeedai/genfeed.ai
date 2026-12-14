@@ -565,6 +565,7 @@ export class OrganizationSettingsService extends BaseService<
         isAutoEvaluateEnabled: false,
         isBrandVisionChecksEnabled: false,
         isBreakoutAutoPublishEnabled: false,
+        isBreakoutRepurposeDraftsEnabled: false,
         isBreakoutResponsesEnabled: false,
         isGenerateArticlesEnabled: false,
         isGenerateImagesEnabled: true,

@@ -58,12 +58,13 @@ describe('OrganizationAutomationCard', () => {
     mocks.updateSettings.mockResolvedValue(undefined);
   });
 
-  it('shows all three opt-ins off for an organization that never chose them', () => {
+  it('shows all four opt-ins off for an organization that never chose them', () => {
     render(<OrganizationAutomationCard />);
-    expect(screen.getAllByRole('switch')).toHaveLength(3);
+    expect(screen.getAllByRole('switch')).toHaveLength(4);
     for (const name of [
       'Breakout responses',
       'Breakout auto-publish',
+      'Breakout drafts',
       'Brand vision checks',
     ])
       expect(toggle(name)).not.toBeChecked();
@@ -83,6 +84,10 @@ describe('OrganizationAutomationCard', () => {
         'Breakout auto-publish',
         'Lets a response schedule itself without your review',
       ],
+      [
+        'Breakout drafts',
+        'Saves a draft for every other connected channel when a post takes off',
+      ],
       ['Brand vision checks', 'Spends credits on every image and video check'],
     ]);
   });
@@ -98,16 +103,19 @@ describe('OrganizationAutomationCard', () => {
     mocks.settings = {
       isBrandVisionChecksEnabled: true,
       isBreakoutAutoPublishEnabled: false,
+      isBreakoutRepurposeDraftsEnabled: true,
       isBreakoutResponsesEnabled: true,
     };
     render(<OrganizationAutomationCard />);
     expect(toggle('Breakout responses')).toBeChecked();
     expect(toggle('Breakout auto-publish')).not.toBeChecked();
+    expect(toggle('Breakout drafts')).toBeChecked();
     expect(toggle('Brand vision checks')).toBeChecked();
   });
 
   it.each([
     ['Breakout responses', 'isBreakoutResponsesEnabled'],
+    ['Breakout drafts', 'isBreakoutRepurposeDraftsEnabled'],
     ['Brand vision checks', 'isBrandVisionChecksEnabled'],
   ])('lets an owner turn %s on', async (name, key) => {
     render(<OrganizationAutomationCard />);

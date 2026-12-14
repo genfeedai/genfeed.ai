@@ -152,6 +152,12 @@ export interface IOrganizationSetting extends IBaseEntity {
    */
   isBreakoutAutoPublishEnabled?: boolean;
   /**
+   * Turns a detected own-account breakout into draft posts for the brand's other
+   * connected channels (#13088). Deterministic, so it spends no credits; the drafts
+   * are never scheduled or published. Owners and admins change it.
+   */
+  isBreakoutRepurposeDraftsEnabled?: boolean;
+  /**
    * Paid provider reading of branded visuals (#6727). Off: no provider is called and the
    * visual checks stay unknown. The platform switch is the master kill switch.
    */

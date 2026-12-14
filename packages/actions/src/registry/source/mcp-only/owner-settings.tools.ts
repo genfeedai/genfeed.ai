@@ -59,6 +59,7 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
             isAutoEvaluateEnabled: bool,
             isBrandVisionChecksEnabled: bool,
             isBreakoutAutoPublishEnabled: bool,
+            isBreakoutRepurposeDraftsEnabled: bool,
             isBreakoutResponsesEnabled: bool,
             isGenerateArticlesEnabled: bool,
             isGenerateImagesEnabled: bool,

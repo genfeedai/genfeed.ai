@@ -6491,6 +6491,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'isAutoEvaluateEnabled',
       'isBrandVisionChecksEnabled',
       'isBreakoutAutoPublishEnabled',
+      'isBreakoutRepurposeDraftsEnabled',
       'isBreakoutResponsesEnabled',
       'isByokEnabled',
       'isFirstLogin',

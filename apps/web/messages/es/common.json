@@ -837,6 +837,11 @@
         "confirm": "Permite que una respuesta se programe sola sin tu revisión",
         "requiresResponses": "Activa primero las respuestas a breakouts."
       },
+      "breakoutDrafts": {
+        "label": "Borradores de breakouts",
+        "description": "Cuando una de tus publicaciones despega, guárdala como borrador para cada uno de tus otros canales conectados. No gasta créditos. Los borradores nunca se programan ni se publican.",
+        "confirm": "Guarda un borrador para cada otro canal conectado cuando una publicación despega"
+      },
       "brandVision": {
         "label": "Comprobaciones visuales de marca",
         "description": "Lee tus imágenes y vídeos en busca de texto, logotipos y productos obligatorios antes de que puedan aprobarse.",

@@ -23,13 +23,14 @@ import { validate } from 'class-validator';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * The per-organization opt-ins (#6526, #6727) are written through the one settings PATCH.
+ * The per-organization opt-ins (#6526, #6727, #13088) are written through the one settings PATCH.
  * Their role check is server-side: owners and admins only, enforced by the roles guard on the
  * route, never by the UI.
  */
 const AUTOMATION_SETTINGS = [
   'isBreakoutResponsesEnabled',
   'isBreakoutAutoPublishEnabled',
+  'isBreakoutRepurposeDraftsEnabled',
   'isBrandVisionChecksEnabled',
 ] as const;
 const ORGANIZATION_ID = testId('org-a');

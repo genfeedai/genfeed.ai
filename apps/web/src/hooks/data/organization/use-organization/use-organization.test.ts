@@ -85,6 +85,18 @@ describe('useOrganization', () => {
       });
     });
 
+    it('passes the server-confirmed switch values to the shared settings cache', async () => {
+      const saved = { isBreakoutRepurposeDraftsEnabled: true };
+      mockPatchSettings.mockResolvedValueOnce(saved);
+      const { result } = renderHook(() => useOrganization());
+      await act(async () => {
+        await result.current.updateSettings(
+          'isBreakoutRepurposeDraftsEnabled',
+          true,
+        );
+      });
+      expect(mockRefreshSettings).toHaveBeenCalledWith(saved);
+    });
     it('refreshes settings after successful update', async () => {
       const { result } = renderHook(() => useOrganization());
 

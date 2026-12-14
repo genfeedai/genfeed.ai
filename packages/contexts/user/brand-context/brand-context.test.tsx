@@ -8,6 +8,7 @@ import {
 import { testId } from '@genfeedai/helpers/testing/test-id.helper';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
+import type { BrandContextType } from './brand-context';
 import '@testing-library/jest-dom/vitest';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -148,7 +149,7 @@ function BrandOrgConsumer() {
 function RefreshSettingsConsumer({
   onRefreshReady,
 }: {
-  onRefreshReady: (refresh: () => Promise<void>) => void;
+  onRefreshReady: (refresh: BrandContextType['refreshSettings']) => void;
 }) {
   const brand = useBrand();
   onRefreshReady(brand.refreshSettings);
@@ -324,6 +325,31 @@ describe('BrandProvider', () => {
     expect(useAuthedServiceMock).not.toHaveBeenCalled();
   });
 
+  it('keeps the saved settings visible when the bootstrap is unavailable', async () => {
+    let refresh: BrandContextType['refreshSettings'] | undefined;
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={initialBootstrap as never}>
+        <RefreshSettingsConsumer
+          onRefreshReady={(fn) => {
+            refresh = fn;
+          }}
+        />
+      </BrandProvider>,
+    );
+    const savedModelId = testId('model', 2);
+    loadClientProtectedBootstrapMock.mockRejectedValue(new Error('offline'));
+    await act(async () => {
+      await refresh?.({
+        ...initialBootstrap.settings,
+        enabledModelIds: [savedModelId],
+      } as never);
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('enabled-model-id')).toHaveTextContent(
+        savedModelId,
+      ),
+    );
+  });
   it('refreshes settings past the client bootstrap snapshot after a save', async () => {
     const savedModelId = testId('model', 2);
     let serverSettings: Record<string, unknown> = initialBootstrap.settings;

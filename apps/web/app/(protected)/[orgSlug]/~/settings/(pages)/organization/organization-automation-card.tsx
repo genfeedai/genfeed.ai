@@ -24,14 +24,16 @@ import { useOrganization } from '@/hooks/data/organization/use-organization/use-
 const AUTOMATION_SETTING_FIELDS: AutomationSettingField[] = [
   { key: 'isBreakoutResponsesEnabled', messageKey: 'breakoutResponses' },
   { key: 'isBreakoutAutoPublishEnabled', messageKey: 'breakoutAutoPublish' },
+  { key: 'isBreakoutRepurposeDraftsEnabled', messageKey: 'breakoutDrafts' },
   { key: 'isBrandVisionChecksEnabled', messageKey: 'brandVision' },
 ];
 
 /**
- * The organization's opt-ins for paid and automatic work (#6526, #6727): breakout responses,
- * breakout auto-publish and brand vision checks. All three are off until an owner or admin
- * turns them on. The API enforces the same role on the settings PATCH; this card only
- * mirrors it so a member sees the state without being offered a switch they cannot use.
+ * The organization's opt-ins for paid and automatic work (#6526, #6727, #13088): breakout
+ * responses, breakout auto-publish, breakout drafts and brand vision checks. All four are
+ * off until an owner or admin turns them on. The API enforces the same role on the settings
+ * PATCH; this card only mirrors it so a member sees the state without being offered a switch
+ * they cannot use.
  */
 export default function OrganizationAutomationCard() {
   const translate = useTranslations('common.settings.organizationAutomation');

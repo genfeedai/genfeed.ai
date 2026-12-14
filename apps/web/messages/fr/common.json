@@ -837,6 +837,11 @@
         "confirm": "Permet à une réponse de se planifier sans votre examen",
         "requiresResponses": "Activez d'abord les réponses aux breakouts."
       },
+      "breakoutDrafts": {
+        "label": "Brouillons de breakouts",
+        "description": "Quand l'une de vos publications décolle, enregistrez-la en brouillon pour chacun de vos autres canaux connectés. Ne consomme aucun crédit. Les brouillons ne sont jamais planifiés ni publiés.",
+        "confirm": "Enregistre un brouillon pour chaque autre canal connecté quand une publication décolle"
+      },
       "brandVision": {
         "label": "Vérifications visuelles de la marque",
         "description": "Analyse vos images et vidéos pour y repérer le texte, les logos et les produits requis avant qu'elles puissent être approuvées.",
