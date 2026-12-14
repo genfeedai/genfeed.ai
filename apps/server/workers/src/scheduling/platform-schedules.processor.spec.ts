@@ -26,6 +26,7 @@ describe('PlatformSchedulesProcessor', () => {
     reconcileSettlementShortfalls: handler(),
     resumeStrandedTurboRuns: handler(),
   };
+  const history = { capture: handler() };
   const search = { syncOrganicSearch: handler() };
   const credentials = {
     refreshExpiringTokens: handler(),
@@ -97,6 +98,7 @@ describe('PlatformSchedulesProcessor', () => {
 
   const cases: Array<[PlatformScheduledTaskName, ReturnType<typeof handler>]> =
     [
+      [PLATFORM_SCHEDULED_TASKS.CHANNEL_HISTORY, history.capture],
       [PLATFORM_SCHEDULED_TASKS.ORGANIC_SEARCH_SYNC, search.syncOrganicSearch],
       [PLATFORM_SCHEDULED_TASKS.ADMIN_WEEKLY_RECAP, adminRecap.sendWeeklyRecap],
       [
@@ -401,6 +403,7 @@ describe('PlatformSchedulesProcessor', () => {
         queueMetrics as never,
         adminRecap as never,
         search as never,
+        history as never,
       ),
     );
   });

@@ -6,6 +6,7 @@ import { CronLifecycleEmailsService } from '@workers/crons/lifecycle-emails/cron
 import { CronNotificationRetentionService } from '@workers/crons/notification-retention/cron.notification-retention.service';
 import { CronOAuthClientCleanupService } from '@workers/crons/oauth-client-cleanup/cron.oauth-client-cleanup.service';
 import { QueueMetricsService } from '@workers/monitoring/queue-metrics.service';
+import { ChannelHistoryService } from '@workers/scheduling/channel-history.service';
 import {
   PLATFORM_SCHEDULED_TASKS,
   type PlatformTaskHandler,
@@ -24,6 +25,7 @@ export class PlatformAccountTaskHandlers {
     private readonly queueMetrics: QueueMetricsService,
     private readonly adminRecap: AdminRecapService,
     private readonly search: PlatformSearchSchedulesService,
+    private readonly history: ChannelHistoryService,
   ) {}
 
   createHandlers() {
@@ -34,6 +36,7 @@ export class PlatformAccountTaskHandlers {
         this.lifecycleEmails.processLifecycleEmails(),
       [PLATFORM_SCHEDULED_TASKS.CREATOR_SUBSCRIPTION_RENEWAL]: () =>
         this.credits.renewCreatorSubscriptions(),
+      [PLATFORM_SCHEDULED_TASKS.CHANNEL_HISTORY]: () => this.history.capture(),
       [PLATFORM_SCHEDULED_TASKS.ORGANIC_SEARCH_SYNC]: () =>
         this.search.syncOrganicSearch(),
       [PLATFORM_SCHEDULED_TASKS.CREDENTIAL_TOKEN_REFRESH]: () =>
