@@ -22,6 +22,7 @@ import type {
   McpCardView,
   McpMediaKind,
 } from '@mcp/shared/interfaces/mcp-app.interface';
+import { structuredPromptSections } from '@mcp/shared/utils/tool-result-text.util';
 import {
   buildActionCardView,
   hasActionCardView,
@@ -236,6 +237,28 @@ function progress(row: Record<string, unknown>): number | undefined {
     : undefined;
 }
 
+const TRAILING_ELLIPSIS_PATTERN = /(?:\.{3}|…)$/u;
+
+/** A generated asset is labelled with its prompt cut short; that names nothing. */
+function isPromptEcho(title: string, row: Record<string, unknown>): boolean {
+  const prompt = text(row, 'prompt', 'generationPrompt');
+  const head = title.replace(TRAILING_ELLIPSIS_PATTERN, '').trim();
+  return Boolean(prompt && head) && prompt.startsWith(head);
+}
+
+/**
+ * The structured prompt the generation sent (SUBJECT, CAMERA, …), as the
+ * card's labelled rows. A failed job keeps them: they say what was asked for.
+ */
+function structuredPromptFacts(row: Record<string, unknown>): McpCardFact[] {
+  return structuredPromptSections(
+    record(row.generationHarness).structuredPrompt,
+  ).map(({ label, value }) => ({
+    label: `${label.charAt(0)}${label.slice(1).toLowerCase()}`,
+    value: value.slice(0, 600),
+  }));
+}
+
 function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
   // `published` is also what a TikTok Inbox receipt reads; it is not live.
   const status =
@@ -248,21 +271,30 @@ function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
   const isPending =
     isMedia && !url && PENDING_STATUSES.has(status.toLowerCase());
   const stage = text(row, 'stage', 'generationStage');
+  const promptFacts = isMedia ? structuredPromptFacts(row) : [];
+  // The readable sections replace the prompt prose they were made from.
   const description = text(
     row,
     'description',
     'excerpt',
     'content',
-    'prompt',
+    ...(promptFacts.length ? [] : ['prompt']),
     'text',
     'message',
   );
+  const isFailed = isMedia && FAILED_STATUS_PATTERN.test(status);
+  const failureReason = isFailed
+    ? text(row, 'generationError', 'failureReason')
+    : '';
+  const title = text(row, 'title', 'label', 'name');
   return {
     ...(resolvedKind === 'post'
       ? { ...postMedia(row), ...postAuthor(row) }
       : {}),
     ...(isPending ? { isPending, progress: progress(row) } : {}),
     ...(isPending && stage ? { stage } : {}),
+    ...(promptFacts.length ? { facts: promptFacts } : {}),
+    ...(failureReason ? { failureReason: failureReason.slice(0, 600) } : {}),
     ...(resolvedKind === 'article' && text(row, 'content')
       ? { body: stripHtmlToPlainText(text(row, 'content')).slice(0, 60000) }
       : {}),
@@ -287,7 +319,7 @@ function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
       text(row, 'thumbnailUrl', 'thumbnail', 'posterUrl'),
     ),
     title: (
-      text(row, 'title', 'label', 'name') ||
+      (title && !(isMedia && isPromptEcho(title, row)) ? title : '') ||
       `${resolvedKind.charAt(0).toUpperCase()}${resolvedKind.slice(1)}`
     ).slice(0, 240),
     url,

@@ -15,7 +15,9 @@ export function mergeFresh(
     title: next.title || fresh.title,
     facts: next.facts ?? fresh.facts,
     description: item.facts?.length
-      ? [item.description, fresh.description].filter(Boolean).join('\n')
+      ? [
+          ...new Set([item.description, fresh.description].filter(Boolean)),
+        ].join('\n')
       : fresh.description,
   };
 }

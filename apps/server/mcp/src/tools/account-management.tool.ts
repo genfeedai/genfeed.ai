@@ -6,6 +6,7 @@ import type {
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ClientService } from '@mcp/services/client.service';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
+import { describeOrganizationChoices } from '@mcp/services/mcp-organization-required-result.util';
 import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
 
 type AccountManagementToolResult = {
@@ -87,28 +88,24 @@ async function describeOrganizations(
     await loadOrganizationChoices(client);
   const active = organizations.find((org) => org.isActive);
   const brands = await bestEffort(client.listBrands(), []);
-  const readable = organizations.map(
-    ({ id, isActive, isOwner, label, slug }) => ({
-      ...(isSwitchable
-        ? { brands: brandsByOrganization.get(id) ?? [], id }
-        : {}),
-      isActive,
-      isOwner,
-      label,
-      slug,
-    }),
-  );
+  // People read names; ids and slugs for routing stay in structuredContent.
+  const readable = organizations.map(({ isActive, isOwner, label }) => ({
+    isActive,
+    isOwner,
+    label,
+  }));
   const workingIn = active ? `"${active.label}"` : 'one organization';
-  const guidance =
-    organizations.length <= 1
-      ? ''
-      : isSwitchable
-        ? `This connection can use all of your organizations. Every other tool must name the organization it acts in: pass its name, slug or id as "organization" (with that organization's brandId, listed under its brands in the structured result, for generation). A call that names none is refused.\n\n`
-        : `This connection works inside ${workingIn}. To work in another, reconnect and choose it on the consent screen (choose "All organizations" to use every one of them).\n\n`;
+  const listing = isSwitchable
+    ? `You can work in all of your organizations. Each request names the organization and brand it uses.\n\n${describeOrganizationChoices(organizations, brandsByOrganization)}`
+    : `${
+        organizations.length > 1
+          ? `This connection works inside ${workingIn}. To work in another, reconnect and choose it on the consent screen (choose "All organizations" to use every one of them).\n\n`
+          : ''
+      }${formatToolData({ brands: brands.map(({ label }) => label), organizations: readable })}`;
   return {
     content: [
       {
-        text: `${guidance}${formatToolData({ brands: brands.map(({ label }) => label), organizations: readable })}`,
+        text: listing,
         type: 'text' as const,
       },
     ],

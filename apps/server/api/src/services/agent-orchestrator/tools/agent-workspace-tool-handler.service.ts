@@ -57,6 +57,7 @@ import {
   serializeAgentBrand,
   serializeAgentBrands,
 } from '@genfeedai/serializers';
+import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { readIngredientMediaUrlWithFallback } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
 import { HttpException, Inject, Injectable, Optional } from '@nestjs/common';
@@ -796,6 +797,17 @@ function clampInteger(
   return Math.min(Math.max(Math.trunc(value), min), max);
 }
 
+/** The column default every metadata row gets; it describes nothing. */
+const METADATA_PLACEHOLDER_DESCRIPTION = 'Default Description';
+
+function listedDescription(value: unknown): string | null {
+  return typeof value === 'string' &&
+    value &&
+    value !== METADATA_PLACEHOLDER_DESCRIPTION
+    ? value
+    : null;
+}
+
 function toListedAsset(asset: IngredientDocument): Record<string, unknown> {
   const url = readIngredientMediaUrlWithFallback(asset) ?? null;
   return {
@@ -806,7 +818,7 @@ function toListedAsset(asset: IngredientDocument): Record<string, unknown> {
     // uploaded image unrecognised, unsigned and without a URL.
     cdnUrl: url,
     createdAt: asset.createdAt ?? null,
-    description: asset.metadata?.description ?? null,
+    description: listedDescription(asset.metadata?.description),
     folderId: asset.folderId ?? null,
     id: String(asset.id),
     label: asset.metadata?.label ?? null,
@@ -815,6 +827,33 @@ function toListedAsset(asset: IngredientDocument): Record<string, unknown> {
     status: asset.status,
     tags: toListedTags(asset.tags),
     url,
+    ...toListedGeneration(asset),
+  };
+}
+
+/**
+ * What the generation stored on the asset, under the names `get_job_status`
+ * returns them: the structured prompt it sent, its progress and stage, and
+ * why it failed. Each key is present only when stored, and the harness is cut
+ * to its structured prompt so a page of assets stays small.
+ */
+function toListedGeneration(
+  asset: IngredientDocument,
+): Record<string, unknown> {
+  const structuredPrompt = isRecord(asset.generationHarness)
+    ? asset.generationHarness.structuredPrompt
+    : undefined;
+  return {
+    ...(structuredPrompt ? { generationHarness: { structuredPrompt } } : {}),
+    ...(asset.generationError
+      ? { generationError: asset.generationError }
+      : {}),
+    ...(typeof asset.generationProgress === 'number'
+      ? { generationProgress: asset.generationProgress }
+      : {}),
+    ...(asset.generationStage
+      ? { generationStage: asset.generationStage }
+      : {}),
   };
 }
 
