@@ -735,17 +735,49 @@ describe('hosted SaaS cost hygiene contract', () => {
     }
   });
 
-  test('lets the render worker protect its own task from scale-in', async () => {
+  test('lets only the render worker protect its own task from scale-in', async () => {
     const iam = await Bun.file('../../../infra/tofu/hosted-saas/iam.tf').text();
+    const services = await Bun.file(
+      '../../../infra/tofu/hosted-saas/services.tf',
+    ).text();
     const worker = await Bun.file(
       '../../../apps/server/files/src/processors/render-task-protection.service.ts',
     ).text();
 
-    const taskPolicy = iam.slice(
+    // The shared task role, used by every other private service, cannot
+    // protect tasks.
+    const sharedPolicy = iam.slice(
       iam.indexOf('data "aws_iam_policy_document" "task"'),
+      iam.indexOf('resource "aws_iam_role_policy" "task"'),
     );
-    expect(taskPolicy).toMatch(
+    expect(sharedPolicy).toContain('CdnBucket');
+    expect(sharedPolicy).not.toContain('TaskProtection');
+
+    // One grant, on its own policy, attached to the render role alone.
+    expect(iam.match(/ecs:UpdateTaskProtection/g)).toHaveLength(1);
+    const protection = iam.slice(
+      iam.indexOf('data "aws_iam_policy_document" "render_task_protection"'),
+    );
+    expect(protection).toMatch(
       /actions\s*= \["ecs:GetTaskProtection", "ecs:UpdateTaskProtection"\]\s*resources\s*= \["arn:aws:ecs:[^"]*:task\/\$\{aws_ecs_cluster\.main\.name\}\/\*"\]/,
+    );
+    expect(
+      iam.match(
+        /policy\s*= data\.aws_iam_policy_document\.render_task_protection\.json/g,
+      ),
+    ).toHaveLength(1);
+    expect(
+      protection.slice(
+        protection.indexOf(
+          'resource "aws_iam_role_policy" "render_task_protection"',
+        ),
+      ),
+    ).toMatch(/role\s*= aws_iam_role\.render_task\.id/);
+
+    // files-render, and no other service, runs as the render role.
+    expect(services.match(/aws_iam_role\.render_task\.arn/g)).toHaveLength(1);
+    expect(services).toMatch(
+      /each\.key == "files-render" \? aws_iam_role\.render_task\.arn :/,
     );
     expect(worker).toContain('/task-protection/v1/state');
   });

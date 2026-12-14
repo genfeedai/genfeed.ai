@@ -89,10 +89,33 @@ data "aws_iam_policy_document" "task" {
       values   = ["Genfeed/Queues"]
     }
   }
+}
 
-  # The editor render worker protects its own task while a render runs, so
-  # scaling the render service to zero cannot stop it mid-export
-  # (apps/server/files/src/processors/render-task-protection.service.ts).
+resource "aws_iam_role_policy" "task" {
+  name   = "app-runtime"
+  role   = aws_iam_role.task.id
+  policy = data.aws_iam_policy_document.task.json
+}
+
+# ── Render task role (editor render workers only) ────────────────────
+# files-render runs the same app runtime as files, plus scale-in protection
+# for its own task while a render runs, so scaling the render service to zero
+# cannot stop it mid-export
+# (apps/server/files/src/processors/render-task-protection.service.ts).
+# No other service can protect tasks: they keep the shared task role.
+resource "aws_iam_role" "render_task" {
+  name                 = "${local.name_prefix}-render-task"
+  assume_role_policy   = data.aws_iam_policy_document.ecs_assume.json
+  permissions_boundary = local.permissions_boundary_arn
+}
+
+resource "aws_iam_role_policy" "render_task_runtime" {
+  name   = "app-runtime"
+  role   = aws_iam_role.render_task.id
+  policy = data.aws_iam_policy_document.task.json
+}
+
+data "aws_iam_policy_document" "render_task_protection" {
   statement {
     sid       = "ProtectOwnTaskFromScaleIn"
     effect    = "Allow"
@@ -101,10 +124,10 @@ data "aws_iam_policy_document" "task" {
   }
 }
 
-resource "aws_iam_role_policy" "task" {
-  name   = "app-runtime"
-  role   = aws_iam_role.task.id
-  policy = data.aws_iam_policy_document.task.json
+resource "aws_iam_role_policy" "render_task_protection" {
+  name   = "render-task-protection"
+  role   = aws_iam_role.render_task.id
+  policy = data.aws_iam_policy_document.render_task_protection.json
 }
 
 # Internet-facing mcp/notifications must not inherit the CDN Get/Put/Delete

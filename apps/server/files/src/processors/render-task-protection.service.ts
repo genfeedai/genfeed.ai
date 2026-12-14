@@ -9,6 +9,15 @@ export const RENDER_PROTECTION_EXPIRES_IN_MINUTES = 30;
 export const RENDER_PROTECTION_RENEW_MS = 10 * 60_000;
 const AGENT_REQUEST_TIMEOUT_MS = 5_000;
 
+/** ECS chose this task to stop before it could be protected: render elsewhere. */
+export class RenderTaskStoppingError extends Error {
+  override readonly name = 'RenderTaskStoppingError';
+
+  constructor() {
+    super('The render task is stopping, so the render was not started');
+  }
+}
+
 /**
  * Keeps ECS from stopping this task while an editor render runs.
  *
@@ -19,11 +28,17 @@ const AGENT_REQUEST_TIMEOUT_MS = 5_000;
  * render, renews it while the render runs, and releases it once the render
  * ends, which lets the pending stop take the idle task to zero.
  *
- * The expiry bounds a worker that hangs without releasing. When the agent
- * refuses or cannot be reached, the render runs anyway, as it did before
- * protection existed: a task stopped under it leaves the job stalled, and
- * BullMQ hands it to the next task. Off ECS (local, self-hosted) the agent
- * endpoint is absent and renders run unprotected.
+ * Protection only spares the task from stops decided after it took effect.
+ * When the stop won (the task metadata already wants it STOPPED), the render
+ * does not start and RenderTaskStoppingError hands the job back to the queue.
+ *
+ * Renewals run one at a time, and the release waits for the one in flight, so
+ * a late renewal cannot protect the idle task again after the release. The
+ * expiry bounds a worker that hangs without releasing. When the agent refuses
+ * or cannot be reached, the render runs anyway, as it did before protection
+ * existed: a task stopped under it leaves the job stalled, and BullMQ hands it
+ * to the next task. Off ECS (local, self-hosted) the agent endpoint is absent
+ * and renders run unprotected.
  */
 @Injectable()
 @Traced()
@@ -37,14 +52,48 @@ export class RenderTaskProtectionService {
     }
 
     await this.setProtection(agentUri, true);
+    let isReleased = false;
+    let renewing = Promise.resolve();
     const renewal = setInterval(() => {
-      void this.setProtection(agentUri, true);
+      renewing = renewing.then(() =>
+        isReleased ? undefined : this.setProtection(agentUri, true),
+      );
     }, RENDER_PROTECTION_RENEW_MS);
     try {
+      if (await this.isTaskStopping()) {
+        throw new RenderTaskStoppingError();
+      }
       return await render();
     } finally {
       clearInterval(renewal);
+      isReleased = true;
+      await renewing;
       await this.setProtection(agentUri, false);
+    }
+  }
+
+  /** The task metadata endpoint shows a stop ECS already decided on. */
+  private async isTaskStopping(): Promise<boolean> {
+    const metadataUri = process.env.ECS_CONTAINER_METADATA_URI_V4;
+    if (!metadataUri) {
+      return false;
+    }
+    try {
+      const response = await fetch(`${metadataUri}/task`, {
+        signal: AbortSignal.timeout(AGENT_REQUEST_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        throw new Error(`ECS metadata answered ${response.status}`);
+      }
+      const task = (await response.json()) as { DesiredStatus?: string };
+      return task.DesiredStatus === 'STOPPED';
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Could not read the render task status: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return false;
     }
   }
 
