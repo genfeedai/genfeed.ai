@@ -282,9 +282,10 @@ describe('ArticleDetail', () => {
     draft.form.content = 'word '.repeat(401);
     useArticleDetailMock.mockReturnValue(draft);
     render(<ArticleDetail articleId="article-1" />);
-    expect(
-      screen.getByText(/two distinct, descriptive H2/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/two distinct, descriptive H2/)).toHaveAttribute(
+      'role',
+      'status',
+    );
     expect(
       screen.queryByRole('button', { name: 'Publish to genfeed.ai' }),
     ).toBeNull();

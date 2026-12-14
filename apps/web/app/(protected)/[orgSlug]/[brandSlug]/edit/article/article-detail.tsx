@@ -24,6 +24,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import Card from '@ui/card/Card';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -280,9 +281,9 @@ export default function ArticleDetail({
       )}
 
       {!isLoading && missingSections ? (
-        <p role="status" className="mb-4 text-sm text-muted-foreground">
+        <InlineMessage className="mb-4" tone="muted">
           {ARTICLE_SECTION_GUIDANCE}
-        </p>
+        </InlineMessage>
       ) : null}
       {/* Main content */}
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
