@@ -1621,6 +1621,9 @@
     "breakout": {
       "remix_offered": "Ein Beitrag legt stark zu. Remixen Sie ihn"
     },
+    "publishing": {
+      "drafts_ready": "Entwürfe zur Freigabe bereit"
+    },
     "approval": {
       "requested": "Tool-Freigabe erforderlich"
     },

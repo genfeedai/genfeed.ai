@@ -3,6 +3,7 @@ import { ActivityKey } from '../../enums/activity.enum';
 import {
   BREAKOUT_REMIX_NOTIFICATION_TOPIC,
   type NotificationTopic,
+  PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC,
   SOCIAL_REPLY_NOTIFICATION_TOPIC,
 } from './notification-preference.interface';
 
@@ -278,6 +279,15 @@ export const ACTIVITY_ALERT_POLICIES = {
     ],
     severity: 'info',
     topic: BREAKOUT_REMIX_NOTIFICATION_TOPIC,
+  },
+  // Passive drafts waiting in Publishing > Approvals, debounced per brand.
+  [ActivityKey.DRAFTS_READY_FOR_REVIEW]: {
+    recipients: [
+      { channels: ['in_app'], recipient: 'actor' },
+      { channels: ['in_app'], recipient: 'organization-owner' },
+    ],
+    severity: 'info',
+    topic: PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC,
   },
 } as const satisfies Readonly<
   Partial<Record<ActivityKey, ActivityAlertPolicy>>
