@@ -265,6 +265,22 @@ describe('mounted saved receipt customer read flow', () => {
     expect(reload).not.toHaveTextContent('Reload saved details');
     expect(screen.queryByText('Reload saved details')).not.toBeInTheDocument();
   });
+  it('reloads the open receipt details from the header refresh, with no refresh row of their own', async () => {
+    mocks.query = new URLSearchParams('receiptId=receipt');
+    render(<GenerationReceiptsContent />);
+    await screen.findByRole('button', { name: 'Show saved prompt · original' });
+    const detailReads = () =>
+      http.get.mock.calls.filter(
+        ([path]) => path === 'brand/generation-receipts/receipt',
+      ).length;
+    const before = detailReads();
+    expect(before).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: /reload/i })).toHaveLength(1);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reload saved details' }),
+    );
+    await waitFor(() => expect(detailReads()).toBeGreaterThan(before));
+  });
   it('renders a Studio image receipt with its kind, status, model and recorded credit cost', async () => {
     const studioImage = {
       ...metadata(),

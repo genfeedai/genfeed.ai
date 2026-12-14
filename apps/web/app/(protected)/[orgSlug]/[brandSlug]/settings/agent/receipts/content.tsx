@@ -311,6 +311,7 @@ export default function GenerationReceiptsContent() {
     detail.hasBrandId;
   const brandId = matched ? detail.brandId : '';
   const { state, load } = useReceiptList(organizationId, brandId);
+  const [detailsVersion, setDetailsVersion] = useState(0);
   const mediaIds = useMemo(
     () =>
       state.items.flatMap((item) => {
@@ -325,7 +326,10 @@ export default function GenerationReceiptsContent() {
       fullWidth
       refresh={
         <ButtonRefresh
-          onClick={() => void load()}
+          onClick={() => {
+            void load();
+            setDetailsVersion((version) => version + 1);
+          }}
           isRefreshing={state.loading}
           isDisabled={state.loading || !brandId}
           label={t('refresh')}
@@ -388,6 +392,7 @@ export default function GenerationReceiptsContent() {
               brandId={brandId}
               receiptId={selected.receiptId}
               revision={selected.revision}
+              refreshKey={detailsVersion}
               isOpen
             />
           </>
