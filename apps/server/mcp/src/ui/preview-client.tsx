@@ -148,6 +148,36 @@ function persistFollowUps(states: Map<string, FollowUpState>) {
   }
 }
 
+/** How long the card waits on an answer before it says the outcome is unknown. */
+const APPROVAL_ANSWER_TIMEOUT_MS = 10 * 60 * 1000;
+/** Marks an answer Genfeed refused, as opposed to one the host never confirmed. */
+const APPROVAL_REFUSED = 'ApprovalRefused';
+
+/**
+ * What the card says when an answer did not go through. Only a refusal from
+ * Genfeed proves nothing ran; a cancelled, failed or unanswered host call
+ * could have reached Genfeed, so the card sends the person to check.
+ */
+function approvalFailureNotice(
+  error: unknown,
+  action: Extract<McpCardAction, { kind: 'resolve_approval' }>,
+  isScheduleReview: boolean,
+): string {
+  if (!(error instanceof Error) || error.name !== APPROVAL_REFUSED)
+    return 'This client did not confirm the answer, so Genfeed may not have it. Check the review in Genfeed before answering again.';
+  if (error.message === 'approval_card_expired')
+    return 'This card expired, so nothing was run. Ask to see it again, or review it in Genfeed.';
+  if (error.message === 'approval_stale')
+    return 'These posts changed after this card was shown, so nothing was scheduled. Ask to review them again.';
+  if (error.message === 'scheduling_failed')
+    return 'Genfeed could not schedule any of these posts, so nothing was scheduled. Ask why to see the reason for each post.';
+  if (action.decision !== 'approve')
+    return 'This client could not answer the review. Review it in Genfeed instead.';
+  return isScheduleReview
+    ? 'Genfeed did not schedule these posts. Nothing was scheduled; they are still waiting for review in Genfeed.'
+    : 'Genfeed did not approve the action. Only the member who asked for it, as an owner or admin, can approve it here. It is still waiting in Genfeed.';
+}
+
 /**
  * A review card's Approve counts only the posts still in the batch, so the
  * person sees how many they schedule after leaving some out.
@@ -1044,20 +1074,32 @@ function Preview({ result, notice, bridge }: PreviewProps) {
       record(record(result)._meta)[CARD_APPROVAL_PROOF_META_KEY],
     );
     bridge
-      .request('tools/call', {
-        name: proof ? 'answer_approval' : 'resolve_approval',
-        arguments: {
-          approvalId: action.approvalId,
-          decision: action.decision,
-          organization: action.organization,
-          ...(excludedIndexes.length ? { excludedIndexes } : {}),
-          ...(proof ? { [CARD_APPROVAL_PROOF_ARGUMENT]: proof } : {}),
+      .request(
+        'tools/call',
+        {
+          name: proof ? 'answer_approval' : 'resolve_approval',
+          arguments: {
+            approvalId: action.approvalId,
+            decision: action.decision,
+            organization: action.organization,
+            ...(excludedIndexes.length ? { excludedIndexes } : {}),
+            ...(proof ? { [CARD_APPROVAL_PROOF_ARGUMENT]: proof } : {}),
+          },
         },
-      })
+        // The host may hold the call on its own confirm dialog, and an approved
+        // batch takes a while to schedule: a short wait would report a refusal
+        // for an answer that went through.
+        { timeoutMs: APPROVAL_ANSWER_TIMEOUT_MS },
+      )
       .then((outcome) => {
         const answer = record(outcome);
-        if (answer.isError)
-          throw new Error(text(record(answer.structuredContent).code));
+        if (answer.isError) {
+          const refusal = new Error(
+            text(record(answer.structuredContent).code),
+          );
+          refusal.name = APPROVAL_REFUSED;
+          throw refusal;
+        }
         setResolvedApprovals((current) => ({
           ...current,
           [action.approvalId]: action.decision,
@@ -1082,17 +1124,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
             .catch(() => undefined);
       })
       .catch((error: unknown) =>
-        bridge.notify(
-          error instanceof Error && error.message === 'approval_stale'
-            ? 'These posts changed after this card was shown, so nothing was scheduled. Ask to review them again.'
-            : error instanceof Error && error.message === 'scheduling_failed'
-              ? 'Genfeed could not schedule any of these posts, so nothing was scheduled. Ask why to see the reason for each post.'
-              : action.decision === 'approve'
-                ? isScheduleReview
-                  ? 'Genfeed did not schedule these posts. Nothing was scheduled; they are still waiting for review in Genfeed.'
-                  : 'Genfeed did not approve the action. Only the member who asked for it, as an owner or admin, can approve it here. It is still waiting in Genfeed.'
-                : 'This client could not answer the review. Review it in Genfeed instead.',
-        ),
+        bridge.notify(approvalFailureNotice(error, action, isScheduleReview)),
       )
       .finally(() => {
         isSelectingRef.current = false;
@@ -1497,7 +1529,7 @@ export function mount(origins: readonly string[]) {
     origins,
     displayModes: [],
     resize,
-    request(method, params) {
+    request(method, params, options) {
       return new Promise((resolve, reject) => {
         const id = nextId++;
         const timer = setTimeout(() => {
@@ -1505,7 +1537,7 @@ export function mount(origins: readonly string[]) {
           const error = new Error('The host did not respond.');
           error.name = 'HostResponseTimeout';
           reject(error);
-        }, 10000);
+        }, options?.timeoutMs ?? 10000);
         pending.set(id, { resolve, reject, timer });
         send({ id, method, params });
       });

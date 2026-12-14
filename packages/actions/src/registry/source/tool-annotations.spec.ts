@@ -304,7 +304,7 @@ const FROZEN_MCP_PRESENTATIONS = [
     false,
   ],
   ['analyze_performance', 'Analyze Performance', true, false, true, false],
-  ['answer_approval', 'Answer Approval', false, true, false, false],
+  ['answer_approval', 'Answer Approval', false, true, false, true],
   ['approve_social_draft', 'Approve Social Draft', false, true, false, true],
   [
     'archive_knowledge_source',
@@ -794,7 +794,7 @@ const FROZEN_MCP_PRESENTATIONS = [
   ],
   ['repurpose_post', 'Repurpose Post', false, true, false, false],
   ['request_media_upload', 'Request Media Upload', false, false, false, true],
-  ['resolve_approval', 'Resolve Approval', false, true, false, false],
+  ['resolve_approval', 'Resolve Approval', false, true, false, true],
   [
     'retry_knowledge_ingestion',
     'Retry Knowledge Ingestion',
@@ -1195,6 +1195,9 @@ describe('MCP tool annotations', () => {
       name === 'start_storyboard_long_form' ||
       name === 'start_storyboard_slideshow' ||
       name === 'start_storyboard_video' ||
+      // Approving runs the queued write, which can publish.
+      name === 'answer_approval' ||
+      name === 'resolve_approval' ||
       publishing.has(name);
 
     for (const tool of getToolsForSurface('mcp')) {

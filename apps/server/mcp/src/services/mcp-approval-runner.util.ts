@@ -1,6 +1,7 @@
 import type { IScheduledReleaseBatchItemError } from '@genfeedai/contracts/interfaces';
 import {
   ApprovalAlreadyRunError,
+  ApprovalCardExpiredError,
   attachApprovalResultSafely,
   claimRedeemableApproval,
   pendingApprovalResult,
@@ -96,9 +97,19 @@ export class McpApprovalRunner {
    * the person's answer. The API still accepts it only from the member who
    * asked for the action, as an owner or admin.
    */
-  answerFromCard(args: Record<string, unknown>) {
-    const answer = readCardApprovalAnswer(this.deps.cardApprovalProofs, args);
-    return this.answer(answer, undefined, undefined);
+  async answerFromCard(args: Record<string, unknown>) {
+    let answer: McpApprovalAnswer;
+    try {
+      answer = readCardApprovalAnswer(this.deps.cardApprovalProofs, args);
+    } catch (error: unknown) {
+      if (!(error instanceof ApprovalCardExpiredError)) throw error;
+      return mcpToolErrorResult({
+        approvalId: error.approvalId,
+        code: 'approval_card_expired',
+        message: error.message,
+      });
+    }
+    return await this.answer(answer, undefined, undefined);
   }
 
   /** Settle a requester's answer, then run, re-queue or report it. */
@@ -278,10 +289,14 @@ export class McpApprovalRunner {
       this.deps.logger,
     );
     // The card answers through `answer_approval`, which this connection must
-    // list; a connection without it keeps the review-inbox link.
-    const proof = this.deps.listsTool('answer_approval')
-      ? this.deps.cardApprovalProofs?.mint(approval.id)
-      : undefined;
+    // list; a connection without it keeps the review-inbox link. A scheduling
+    // review whose posts could not be read gets no proof: an approve signs no
+    // digest and would always fail as stale, so the inbox answers it instead.
+    const proof =
+      this.deps.listsTool('answer_approval') &&
+      !isScheduleReviewCall(approval.toolName, approval.arguments)
+        ? this.deps.cardApprovalProofs?.mint(approval.id)
+        : undefined;
     const result = withApprovalCard(
       pendingApprovalResult(
         approval,

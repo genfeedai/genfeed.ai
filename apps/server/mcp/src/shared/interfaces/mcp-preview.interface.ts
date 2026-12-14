@@ -9,10 +9,18 @@ import type {
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import type { ImgHTMLAttributes, ReactNode } from 'react';
 
+export interface PreviewRequestOptions {
+  /** How long to wait for the host's answer; 10 seconds when omitted. */
+  timeoutMs?: number;
+}
 export interface PreviewBridge {
   origins: readonly string[];
   displayModes: string[];
-  request(method: string, params: Record<string, unknown>): Promise<unknown>;
+  request(
+    method: string,
+    params: Record<string, unknown>,
+    options?: PreviewRequestOptions,
+  ): Promise<unknown>;
   notify(message: string): void;
   resize(): void;
 }

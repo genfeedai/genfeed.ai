@@ -50,6 +50,7 @@ const MCP_TOOL_ERROR_CODES = [
   'approval_pending',
   'approval_stale',
   'approval_not_run',
+  'approval_card_expired',
   'scheduling_failed',
   'confirmation_required',
   'brand_required',

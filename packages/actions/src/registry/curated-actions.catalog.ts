@@ -142,6 +142,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     annotationHint: 'destructive',
     category: 'proactive',
+    isOpenWorld: true,
     isReadOnly: true,
     name: 'answer_approval',
     surfaces: ['mcp'],
@@ -1910,6 +1911,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     annotationHint: 'destructive',
     category: 'proactive',
+    isOpenWorld: true,
     isReadOnly: true,
     name: 'resolve_approval',
     surfaces: ['mcp'],
