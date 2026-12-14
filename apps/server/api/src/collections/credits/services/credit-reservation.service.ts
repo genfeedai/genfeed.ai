@@ -865,19 +865,21 @@ export class CreditReservationService {
     operation: (tx: PrismaTransactionClient) => Promise<T>,
   ): Promise<T> {
     for (let attempt = 0; attempt < MAX_SERIALIZATION_ATTEMPTS; attempt += 1) {
+      const willRetry = (error: unknown) =>
+        isCreditTransactionConflict(error)
+          ? attempt < MAX_SERIALIZATION_ATTEMPTS - 1
+          : undefined;
       try {
         // A pool that cannot hand out a connection never ran the operation,
         // so retrying the start is safe (Sentry 8Q class of failure).
         return await retryTransactionStart(() =>
           this.transactionUtil.runInTransaction(operation, {
             isolationLevel: 'Serializable',
+            willRetry,
           }),
         );
       } catch (error: unknown) {
-        if (
-          !isCreditTransactionConflict(error) ||
-          attempt === MAX_SERIALIZATION_ATTEMPTS - 1
-        ) {
+        if (!willRetry(error)) {
           throw error;
         }
         // Stagger aborted wallet writers so concurrent outputs can commit.
