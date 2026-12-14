@@ -20,7 +20,6 @@ import { ReplicateService } from '@api/services/integrations/replicate/services/
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import {
-  ActivityEntityModel,
   ActivityKey,
   ActivitySource,
   ModelCategory,
@@ -107,7 +106,6 @@ export class PostThreadGenerationService {
       const completedCount = await this.completeGeneratedChildren(
         childPosts,
         tweetLines,
-        identity,
         notice,
       );
       try {
@@ -268,7 +266,6 @@ export class PostThreadGenerationService {
   private async completeGeneratedChildren(
     childPosts: PostDocument[],
     tweetLines: Array<string | null>,
-    identity: ThreadGenerationMetadata,
     notice?: string,
   ): Promise<number> {
     let completedCount = 0;
@@ -309,16 +306,6 @@ export class PostThreadGenerationService {
           ...(notice ? { notice } : {}),
           result: updatedPost,
           status: Status.COMPLETED,
-        });
-        await this.activityRecorder.record({
-          brandId: identity.brandId,
-          entityId: childId,
-          entityModel: ActivityEntityModel.POST,
-          key: ActivityKey.POST_GENERATED,
-          organizationId: identity.organizationId,
-          source: ActivitySource.POST_GENERATION,
-          userId: identity.userId,
-          value: childId,
         });
         completedCount++;
       } catch (error) {
