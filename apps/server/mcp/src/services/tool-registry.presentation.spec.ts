@@ -140,6 +140,11 @@ function build() {
       if (key === 'brandKit') return { updateSection: async () => undefined };
       if (key === 'content') return content;
       if (key === 'remix') return { importResearchAd: async () => fixture };
+      if (key === 'ads')
+        return {
+          discoverAds: async () => fixture,
+          searchAds: async () => fixture,
+        };
       if (key === 'ownerSettings')
         return {
           deleteBrand: async () => undefined,

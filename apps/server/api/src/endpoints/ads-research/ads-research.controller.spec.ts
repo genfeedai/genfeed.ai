@@ -18,10 +18,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { defer, firstValueFrom } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdsDiscoveryService } from './ads-discovery.service';
+import { AdsLiveSearchService } from './ads-live-search.service';
 
 describe('AdsResearchController', () => {
   let controller: AdsResearchController;
   let discoveryService: { discover: ReturnType<typeof vi.fn> };
+  let liveSearchService: { search: ReturnType<typeof vi.fn> };
   let providerRegistry: { getReadiness: ReturnType<typeof vi.fn> };
   let ingestionService: { pollWatchedAdvertiser: ReturnType<typeof vi.fn> };
   let adPerformanceService: { listIndustries: ReturnType<typeof vi.fn> };
@@ -81,6 +83,20 @@ describe('AdsResearchController', () => {
               id: 'search',
               status: 'empty',
               advertisers: [],
+            }),
+          },
+        },
+        {
+          provide: AdsLiveSearchService,
+          useValue: {
+            search: vi.fn().mockResolvedValue({
+              ads: [{ id: 'public-ad-1', source: 'public' }],
+              countries: ['US'],
+              mediaType: 'video',
+              platform: 'meta',
+              query: 'lip balm',
+              resultCount: 1,
+              status: 'ready',
             }),
           },
         },
@@ -173,6 +189,7 @@ describe('AdsResearchController', () => {
 
     controller = module.get(AdsResearchController);
     discoveryService = module.get(AdsDiscoveryService);
+    liveSearchService = module.get(AdsLiveSearchService);
     providerRegistry = module.get(PaidCreativeProviderRegistry);
     ingestionService = module.get(PaidCreativeResearchIngestionService);
     service = module.get(AdsResearchService);
@@ -208,6 +225,51 @@ describe('AdsResearchController', () => {
       ).rejects.toThrow('id is invalid');
 
       expect(ingestionService.pollWatchedAdvertiser).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('searchAds', () => {
+    it('authorizes the brand and delegates live keyword search to AdsLiveSearchService', async () => {
+      const result = await controller.searchAds(mockUser, {
+        brandId,
+        countries: ['US'],
+        keyword: 'lip balm',
+        limit: 5,
+        mediaType: 'video',
+        platform: AdsPlatform.META,
+      });
+
+      expect(liveSearchService.search).toHaveBeenCalledWith(organizationId, {
+        brandId,
+        countries: ['US'],
+        keyword: 'lip balm',
+        limit: 5,
+        mediaType: 'video',
+        platform: AdsPlatform.META,
+      });
+      expect(result).toMatchObject({ resultCount: 1, status: 'ready' });
+    });
+
+    it('rejects a foreign brand before running a live search', async () => {
+      await expect(
+        controller.searchAds(mockUser, {
+          brandId: foreignBrandId,
+          keyword: 'lip balm',
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(liveSearchService.search).not.toHaveBeenCalled();
+    });
+
+    it('rejects another organization brand before running a live search', async () => {
+      await expect(
+        controller.searchAds(mockUser, {
+          brandId: otherOrganizationBrandId,
+          keyword: 'lip balm',
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(liveSearchService.search).not.toHaveBeenCalled();
     });
   });
 

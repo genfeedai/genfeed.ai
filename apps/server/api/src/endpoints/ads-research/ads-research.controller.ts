@@ -4,6 +4,7 @@ import { AdPerformanceService } from '@api/collections/ad-performance/services/a
 import { toWorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { AdsDiscoveryService } from '@api/endpoints/ads-research/ads-discovery.service';
+import { AdsLiveSearchService } from '@api/endpoints/ads-research/ads-live-search.service';
 import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
 import { AdsResearchImportService } from '@api/endpoints/ads-research/ads-research-import.service';
 import {
@@ -11,6 +12,7 @@ import {
   AdsResearchImportDto,
   AdsResearchLaunchPrepDto,
 } from '@api/endpoints/ads-research/dto/ads-research-action.dto';
+import { AdsResearchSearchDto } from '@api/endpoints/ads-research/dto/ads-research-search.dto';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -37,6 +39,7 @@ import {
   AdsPlatform,
   type AdWatchlistPlatform,
 } from '@genfeedai/contracts/interfaces';
+import type { AdsLiveSearchResponse } from '@genfeedai/contracts/interfaces/integrations/ads-discovery.interface';
 import type {
   AdsChannel,
   AdsResearchMetric,
@@ -67,6 +70,7 @@ export class AdsResearchController {
     private readonly adPerformanceService: AdPerformanceService,
     private readonly paidCreativeProviderRegistry: PaidCreativeProviderRegistry,
     private readonly adsDiscoveryService: AdsDiscoveryService,
+    private readonly adsLiveSearchService: AdsLiveSearchService,
     private readonly paidCreativeResearchIngestionService: PaidCreativeResearchIngestionService,
     private readonly brandAccess: BrandAccessService,
     private readonly adsResearchImportService: AdsResearchImportService,
@@ -104,6 +108,37 @@ export class AdsResearchController {
         limit: limit === undefined ? undefined : Number(limit),
       }),
     );
+  }
+
+  /**
+   * Run a gated live keyword search against a public transparency ad archive
+   * (Meta Ad Library or TikTok Ads Library), persist the ads into the tenant's
+   * public research corpus, and return them with stable public IDs that
+   * `GET /ads/research/public/:id` resolves.
+   */
+  @RateLimit(RateLimitPresets.external)
+  @Post('search')
+  @OrganizationModule('discovery', 'read')
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
+  @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN)
+  async searchAds(
+    @CurrentUser() user: User,
+    @Body() body: AdsResearchSearchDto,
+  ): Promise<AdsLiveSearchResponse> {
+    const brandId = await this.authorizeBodyBrand(user, body.brandId);
+    return this.adsLiveSearchService.search(user.organizationId, {
+      brandId,
+      countries: body.countries,
+      keyword: body.keyword,
+      limit: body.limit,
+      mediaType: body.mediaType,
+      platform: body.platform,
+    });
   }
 
   @Get('watchlist-readiness')
