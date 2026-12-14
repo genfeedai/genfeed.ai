@@ -136,11 +136,16 @@ export class NewsletterAnalyticsService {
 
     const reports: INewsletterSendReport[] = sends.map((send) => {
       const row = aggregates.get(send.id);
+      const delivered = toNumber(row?.delivered);
+      const uniqueOpens = toNumber(row?.uniqueOpens);
+      const uniqueClicks = toNumber(row?.uniqueClicks);
       return {
         bounced: toNumber(row?.bounced),
         completedAt: send.completedAt?.toISOString() ?? null,
         complained: toNumber(row?.complained),
-        delivered: toNumber(row?.delivered),
+        clickRate: ratio(uniqueClicks, delivered),
+        delivered,
+        openRate: ratio(uniqueOpens, delivered),
         id: send.id,
         newsletterId: send.newsletterId,
         paidConversions: toNumber(row?.paidConversions),
@@ -152,8 +157,8 @@ export class NewsletterAnalyticsService {
         subject: send.subject,
         totalClicks: toNumber(row?.totalClicks),
         totalOpens: toNumber(row?.totalOpens),
-        uniqueClicks: toNumber(row?.uniqueClicks),
-        uniqueOpens: toNumber(row?.uniqueOpens),
+        uniqueClicks,
+        uniqueOpens,
         unsubscribed: toNumber(row?.unsubscribed),
       };
     });

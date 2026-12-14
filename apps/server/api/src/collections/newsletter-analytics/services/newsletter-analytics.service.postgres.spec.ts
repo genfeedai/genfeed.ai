@@ -384,6 +384,8 @@ describe.skipIf(!connectionString)(
           id: issue.id,
           sent: 3,
           delivered: 2,
+          openRate: 1,
+          clickRate: 1,
           uniqueOpens: 2,
           totalOpens: 4,
           uniqueClicks: 2,

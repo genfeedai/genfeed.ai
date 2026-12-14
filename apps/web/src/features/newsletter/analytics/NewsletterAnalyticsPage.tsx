@@ -35,6 +35,12 @@ const PERCENT_FORMAT = new Intl.NumberFormat('en-US', {
   style: 'percent',
 });
 
+interface IssueReport extends INewsletterSendReport {
+  paidConversions?: number;
+  openRate?: number;
+  clickRate?: number;
+}
+
 /**
  * Newsletter results for one brand (#9727), inside the Analytics layout: its
  * date range and refresh drive every number here. Opens are an estimate
@@ -59,7 +65,7 @@ export default function NewsletterAnalyticsPage() {
   const data = analytics.data;
 
   const sendColumns = useMemo(
-    (): TableColumn<INewsletterSendReport & { paidConversions?: number }>[] => [
+    (): TableColumn<IssueReport>[] => [
       { header: translate('analytics.columns.issue'), key: 'subject' },
       {
         header: translate('analytics.columns.status'),
@@ -82,16 +88,16 @@ export default function NewsletterAnalyticsPage() {
         header: translate('analytics.columns.opens'),
         key: 'uniqueOpens',
         render: (send) =>
-          send.delivered
-            ? `${send.uniqueOpens} (${PERCENT_FORMAT.format(send.uniqueOpens / send.delivered)})`
+          send.delivered && send.openRate !== undefined
+            ? `${send.uniqueOpens} (${PERCENT_FORMAT.format(send.openRate)})`
             : `${send.uniqueOpens} (—)`,
       },
       {
         header: translate('analytics.columns.clicks'),
         key: 'uniqueClicks',
         render: (send) =>
-          send.delivered
-            ? `${send.uniqueClicks} (${PERCENT_FORMAT.format(send.uniqueClicks / send.delivered)})`
+          send.delivered && send.clickRate !== undefined
+            ? `${send.uniqueClicks} (${PERCENT_FORMAT.format(send.clickRate)})`
             : `${send.uniqueClicks} (—)`,
       },
       {
