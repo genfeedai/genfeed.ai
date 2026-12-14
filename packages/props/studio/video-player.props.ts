@@ -19,6 +19,8 @@ export interface VideoPlayerProps {
   >;
   videoRef?: RefObject<HTMLVideoElement | null>;
   src?: string;
+  /** Optional WebM source preferred over the MP4 fallback. */
+  webmSrc?: string;
   thumbnail?: string;
   className?: string;
   onLoad?: () => void;

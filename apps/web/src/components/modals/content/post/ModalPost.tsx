@@ -79,6 +79,7 @@ export default function ModalPost({
   credentials: allCredentials = EMPTY_ARRAY,
   parentPost,
   defaultPlatform,
+  initialDescription = '',
   isComposer = false,
   onConfirm,
   onClose,
@@ -177,14 +178,12 @@ export default function ModalPost({
     onConfirmRef.current?.();
   }, []);
 
-  // Stabilize defaultValues to prevent unnecessary re-renders
-  const _defaultValuesKey = `${credential?.id}-${ingredient?.id}-${parentPost?.id}`;
   const defaultValues = useMemo(
     () => ({
       credentialId: isDestinationComposer
         ? ''
         : credential?.id || credentials[0]?.id || '',
-      description: '',
+      description: initialDescription,
       format: PostFormat.STANDARD,
       ingredients: ingredient ? [ingredient.id] : [],
       label: '',
@@ -204,6 +203,7 @@ export default function ModalPost({
       credential?.platform,
       credentials,
       ingredient,
+      initialDescription,
       isDestinationComposer,
       parentPost?.id,
       defaultPlatform,
@@ -519,7 +519,7 @@ export default function ModalPost({
     ],
   );
 
-  const shouldAutoOpen = Boolean(post || ingredient || credential);
+  const shouldAutoOpen = post || ingredient || credential || initialDescription;
   const openKey = post?.id || ingredient?.id || credential?.id || 'new';
 
   useModalAutoOpen(modalId, {

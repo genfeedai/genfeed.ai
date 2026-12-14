@@ -55,6 +55,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import DesktopNotificationsBridge from '@/components/desktop/DesktopNotificationsBridge';
 import {
   SIDEBAR_TRANSITION_DURATION_MS,
   SIDEBAR_TRANSITION_EASING,
@@ -1447,6 +1448,7 @@ function UniversalWorkspaceShellContent({
               {isCompactViewport || !hasOpenedNotifications ? null : (
                 <NotificationInboxPanel isActive={isNotificationsOpen} />
               )}
+              <DesktopNotificationsBridge />
             </div>
           </aside>
         </div>

@@ -1,6 +1,12 @@
 {
   "title": "Desktop",
   "unavailable": "Workspace-Ordner und Bearbeitungswerkzeuge gehören zur Genfeed-Desktop-App.",
+  "startup": {
+    "title": "Systemstart",
+    "openAtLoginLabel": "Bei Anmeldung öffnen",
+    "openAtLoginDescription": "Genfeed Desktop automatisch starten, wenn Sie sich an diesem Computer anmelden.",
+    "saveError": "Die Starteinstellung konnte nicht gespeichert werden. Versuchen Sie es erneut."
+  },
   "workspace": {
     "title": "Workspace",
     "description": "Der Ordner, in dem Desktop auf diesem Computer arbeitet. Fertige Dateien landen in der Bibliothek der verbundenen Marke; alles andere bleibt auf der Festplatte.",

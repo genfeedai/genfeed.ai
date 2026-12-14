@@ -40,6 +40,21 @@ describe('ArticleGenerationBlock', () => {
     ).toHaveAttribute('src', 'https://cdn.test/ing-1.jpg');
   });
 
+  it('lets readers play a generated clip inline', () => {
+    render(
+      <ArticleGenerationBlock
+        generation={{
+          ...GENERATION,
+          kind: 'video',
+          url: 'https://cdn.test/clip.mp4',
+        }}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Play video' }),
+    ).toBeInTheDocument();
+  });
+
   it('copies the prompt', async () => {
     copyToClipboard.mockResolvedValue(true);
     render(<ArticleGenerationBlock generation={GENERATION} />);

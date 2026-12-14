@@ -1,4 +1,19 @@
 {
+  "dailyCoach": {
+    "title": "Tagesbericht",
+    "retry": "Erneut versuchen",
+    "hit": "Beste Resonanz",
+    "flop": "Schwächste Resonanz",
+    "nextPost": "Nächster Beitrag",
+    "description": "Vergleiche Kommentare der letzten 24 Stunden. Dieser Bericht ersetzt den Bericht für andere Marken.",
+    "pending": "Dein Bericht erscheint nach {time} ({timezone}).",
+    "time": "Ortszeit",
+    "save": "Zeit speichern",
+    "enable": "Tagesbericht aktivieren",
+    "disable": "Deaktivieren",
+    "email": "Per E-Mail und hier in Analytics.",
+    "failed": "Speichern fehlgeschlagen. Bitte erneut versuchen."
+  },
   "topVideos": {
     "title": "Top-Videos",
     "timeframe": "Zeitraum",
@@ -618,6 +633,18 @@
   },
   "topPosts": {
     "topPosts": "Top-Beiträge"
+  },
+  "hookLibrary": {
+    "title": "Einstiege nach Wirkung",
+    "all": "Alle",
+    "curiosity": "Neugier",
+    "practical": "Praxistipps",
+    "avoidance": "Fehler vermeiden",
+    "urgency": "Dringlichkeit",
+    "specificity": "Zahlen",
+    "other": "Sonstige",
+    "metrics": "Ø {views} Aufrufe · {count, plural, one {# Beitrag} other {# Beiträge}}",
+    "use": "Einstieg verwenden"
   },
   "hooks": {
     "topPerformingHookPatterns": "Leistungsstärkste Hook-Muster",

@@ -23,6 +23,7 @@ describe('extractProfileCounts', () => {
 describe('AccountAnalyticsSnapshotService', () => {
   const prisma = {
     accountAnalyticsSnapshot: {
+      createMany: vi.fn(),
       create: vi.fn().mockResolvedValue(undefined),
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
@@ -65,6 +66,23 @@ describe('AccountAnalyticsSnapshotService', () => {
     platform: CredentialPlatform.INSTAGRAM,
   };
 
+  it('keeps the first measured count when a later payload has no statistics', async () => {
+    let row = { followers: 0, metricAvailability: { followers: 'observed' } };
+    prisma.accountAnalyticsSnapshot.updateMany.mockImplementationOnce(
+      async ({ data }) => {
+        row = { ...row, ...data };
+        return { count: 1 };
+      },
+    );
+    await service.upsertDailySnapshot({ ...input, followers: undefined });
+    expect(row).toEqual({
+      followers: 0,
+      metricAvailability: { followers: 'observed' },
+    });
+    prisma.accountAnalyticsSnapshot.updateMany
+      .mockReset()
+      .mockResolvedValue({ count: 0 });
+  });
   it('updates the existing snapshot without creating a second row', async () => {
     prisma.accountAnalyticsSnapshot.updateMany.mockResolvedValueOnce({
       count: 1,

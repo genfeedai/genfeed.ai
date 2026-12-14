@@ -1,3 +1,4 @@
+import { DailyCoachController } from '@api/analytics/daily-coach.controller';
 import { AccountAnalyticsController } from '@api/endpoints/analytics/account-analytics.controller';
 import { AnalyticsController } from '@api/endpoints/analytics/analytics.controller';
 import { AnalyticsModule } from '@api/endpoints/analytics/analytics.module';
@@ -15,6 +16,7 @@ describe('AnalyticsModule', () => {
     expect(
       Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, AnalyticsModule),
     ).toEqual([
+      DailyCoachController,
       AccountAnalyticsController,
       AnalyticsWinnersController,
       AnalyticsAdminController,

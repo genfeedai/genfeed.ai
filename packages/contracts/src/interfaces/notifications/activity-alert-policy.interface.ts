@@ -19,6 +19,7 @@ import {
 /** Channels an alert can be delivered on. `in_app` is the topbar bell. */
 export const ALERT_CHANNELS = [
   'in_app',
+  'push',
   'email',
   'discord',
   'telegram',
@@ -283,8 +284,8 @@ export const ACTIVITY_ALERT_POLICIES = {
   // Passive drafts waiting in Publishing > Approvals, debounced per brand.
   [ActivityKey.DRAFTS_READY_FOR_REVIEW]: {
     recipients: [
-      { channels: ['in_app'], recipient: 'actor' },
-      { channels: ['in_app'], recipient: 'organization-owner' },
+      { channels: ['in_app', 'push'], recipient: 'actor' },
+      { channels: ['in_app', 'push'], recipient: 'organization-owner' },
     ],
     severity: 'info',
     topic: PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC,

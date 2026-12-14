@@ -15,6 +15,9 @@ const surface = vi.hoisted(() => ({ value: 'web' as 'desktop' | 'web' }));
 vi.mock('@genfeedai/config/deployment', () => ({
   getClientSurface: () => surface.value,
 }));
+vi.mock('@/components/desktop/DesktopStartupSettings', () => ({
+  default: () => <section>Startup card</section>,
+}));
 vi.mock('@/components/desktop/DesktopWorkspaceSettings', () => ({
   default: () => <section>Workspace card</section>,
 }));
@@ -42,6 +45,7 @@ describe('Desktop settings page', () => {
     surface.value = 'desktop';
     render(<DesktopContent />);
 
+    expect(screen.getByText('Startup card')).toBeVisible();
     expect(screen.getByText('Workspace card')).toBeVisible();
     expect(screen.getByText('Editing tools card')).toBeVisible();
   });

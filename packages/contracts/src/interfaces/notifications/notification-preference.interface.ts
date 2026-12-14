@@ -128,6 +128,14 @@ export function defaultInAppNotificationPreference(topic: string): boolean {
   );
 }
 
+/**
+ * Mobile push topics default on when a user has registered a device; an
+ * explicit disabled row opts the user out for that topic.
+ */
+export function defaultPushNotificationPreference(_topic: string): boolean {
+  return true;
+}
+
 export const NOTIFICATION_CHANNELS = [
   'email',
   'in_app',
@@ -190,7 +198,10 @@ export function defaultNotificationChannelPreference(
   if (channel === 'in_app') {
     return defaultInAppNotificationPreference(topic);
   }
-  if (channel === 'desktop' || channel === 'push') {
+  if (channel === 'push') {
+    return defaultPushNotificationPreference(topic);
+  }
+  if (channel === 'desktop') {
     return true;
   }
   return defaultProductEmailPreference(topic);

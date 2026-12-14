@@ -2,6 +2,8 @@
   "key": "image-to-video",
   "label": "Image to Video",
   "category": "generation",
+  "version": 2,
+  "changeSummary": "Use HappyWan for first and last frame transitions at 1080p.",
   "description": "Create a video between a starting and an ending image",
   "icon": "video",
   "inputVariables": [
@@ -87,7 +89,7 @@
         "config": {
           "actionId": "videoGen",
           "parameters": {
-            "model": "kwaivgi/kling-v4.0",
+            "model": "alibaba/happywan",
             "aspectRatio": "16:9",
             "duration": 8,
             "resolution": "1080p",

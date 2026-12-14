@@ -140,6 +140,7 @@ export default function VideoPlayer({
   onPlaybackError,
   videoRef,
   src = '',
+  webmSrc,
   thumbnail: thumbnailProp = '',
   isActive = true,
   className = '',
@@ -166,7 +167,7 @@ export default function VideoPlayer({
     mediaProps.preload ?? config.preload ?? DEFAULT_CONFIG.preload;
 
   const shouldShowInitialLoader =
-    Boolean(src) &&
+    Boolean(src || webmSrc) &&
     !mediaProps.poster &&
     !thumbnail &&
     resolvedPreload !== 'none';
@@ -190,7 +191,7 @@ export default function VideoPlayer({
   // use-effect-audit: ignore resets playback state from the video element after commit
   useEffect(() => {
     const nextShowLoader =
-      Boolean(src) &&
+      Boolean(src || webmSrc) &&
       !mediaProps.poster &&
       !thumbnail &&
       resolvedPreload !== 'none';
@@ -212,7 +213,14 @@ export default function VideoPlayer({
         setIsLoaded(true);
       }
     }
-  }, [src, mediaProps.poster, thumbnail, resolvedPreload, resolvedVideoRef]);
+  }, [
+    src,
+    webmSrc,
+    mediaProps.poster,
+    thumbnail,
+    resolvedPreload,
+    resolvedVideoRef,
+  ]);
 
   // use-effect-audit: ignore pauses the video element when the player becomes inactive
   useEffect(() => {
@@ -232,13 +240,13 @@ export default function VideoPlayer({
 
   const handleTogglePlay = useCallback(() => {
     const video = resolvedVideoRef.current;
-    if (!video || !src) return;
+    if (!video || !(src || webmSrc)) return;
     if (video.paused) {
       playMediaElement(video, handlePlaybackFailure);
     } else {
       video.pause();
     }
-  }, [handlePlaybackFailure, resolvedVideoRef, src]);
+  }, [handlePlaybackFailure, resolvedVideoRef, src, webmSrc]);
 
   const handleSeek = useCallback(
     (time: number) => {
@@ -280,7 +288,7 @@ export default function VideoPlayer({
   }, [resolvedVideoRef]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!resolvedControls || hasError || !src) return;
+    if (!resolvedControls || hasError || !(src || webmSrc)) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
 
     const key = event.key.toLowerCase();
@@ -321,13 +329,19 @@ export default function VideoPlayer({
       // rounded controls bar.
       className={cn(
         'relative isolate h-full w-full overflow-hidden rounded-[inherit]',
+        resolvedControls && !hasError && 'flex flex-col',
         className,
       )}
       onKeyDown={handleKeyDown}
     >
       {/* Show thumbnail or loading state when video isn't ready */}
       {((!isLoaded && (showLoader || thumbnail)) || hasError) && (
-        <div className="pointer-events-none absolute inset-0 z-10">
+        <div
+          className={cn(
+            'pointer-events-none absolute inset-0 z-10',
+            resolvedControls && !hasError && 'bottom-12',
+          )}
+        >
           <VideoOverlayContent
             hasError={hasError}
             thumbnail={thumbnail}
@@ -347,16 +361,17 @@ export default function VideoPlayer({
         preload={resolvedPreload}
         tabIndex={
           mediaProps.tabIndex ??
-          (resolvedControls && !hasError && src ? -1 : undefined)
+          (resolvedControls && !hasError && (src || webmSrc) ? -1 : undefined)
         }
         ref={resolvedVideoRef}
-        src={src || undefined}
+        key={webmSrc ? JSON.stringify([webmSrc, src]) : undefined}
+        src={webmSrc ? undefined : src || undefined}
         onClick={(event) => {
           if (mediaProps.onClick) {
             mediaProps.onClick(event);
             return;
           }
-          if (resolvedControls && !hasError && src) {
+          if (resolvedControls && !hasError && (src || webmSrc)) {
             handleTogglePlay();
           }
         }}
@@ -424,9 +439,10 @@ export default function VideoPlayer({
         }}
         className={cn(
           'size-full object-contain object-center',
+          resolvedControls && !hasError && 'min-h-0 flex-auto',
           resolvedControls &&
             !hasError &&
-            Boolean(src) &&
+            Boolean(src || webmSrc) &&
             !mediaProps.onClick &&
             'cursor-pointer',
           mediaClassName,
@@ -434,12 +450,19 @@ export default function VideoPlayer({
             ? 'opacity-100'
             : 'opacity-0',
         )}
-      />
+      >
+        {webmSrc && (
+          <>
+            <source src={webmSrc} type="video/webm" />
+            <source src={src} type="video/mp4" />
+          </>
+        )}
+      </video>
       {resolvedControls && !hasError && (
         <VideoPlayerControls
           currentTime={currentTime}
           duration={duration}
-          isDisabled={!src}
+          isDisabled={!(src || webmSrc)}
           isFullscreen={isFullscreen}
           isMuted={isMuted}
           isPlaying={isPlaying}

@@ -5,6 +5,7 @@ import type {
   IPublicYoutubeClipperRecommendation,
   IPublicYoutubeClipperToolSession,
 } from '@genfeedai/contracts/interfaces';
+import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Button } from '@ui/primitives/button';
 import {
   DefinitionDetail,
@@ -424,20 +425,18 @@ export default function YoutubeClipperContent(): React.ReactElement {
         ) : null}
 
         {session?.preview.status === 'ready' && session.preview.url ? (
-          <div className="grid gap-4 bg-background p-5 shadow-border">
+          <div
+            className="grid gap-4 bg-background p-5 shadow-border"
+            data-ph-no-capture
+          >
             <Heading as="h2" size="lg">
               Your free preview
             </Heading>
-            <video
-              className={
-                'aspect-[9/16] w-full bg-black object-contain' /* design-system-allow-content-color -- video letterbox */
-              }
-              controls
-              data-ph-no-capture
+            <VideoPlayer
               src={session.preview.url}
-            >
-              <track kind="captions" />
-            </video>
+              className="h-auto"
+              mediaClassName="h-auto aspect-[9/16] object-contain"
+            />
           </div>
         ) : null}
 
