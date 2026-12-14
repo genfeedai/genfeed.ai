@@ -609,6 +609,18 @@
   "topPosts": {
     "topPosts": "Top-Beiträge"
   },
+  "hookLibrary": {
+    "title": "Einstiege nach Wirkung",
+    "all": "Alle",
+    "curiosity": "Neugier",
+    "practical": "Praxistipps",
+    "avoidance": "Fehler vermeiden",
+    "urgency": "Dringlichkeit",
+    "specificity": "Zahlen",
+    "other": "Sonstige",
+    "metrics": "Ø {views} Aufrufe · {count, plural, one {# Beitrag} other {# Beiträge}}",
+    "use": "Einstieg verwenden"
+  },
   "hooks": {
     "topPerformingHookPatterns": "Leistungsstärkste Hook-Muster",
     "avgEngagementPosts": "Ø {engagement} Interaktionen • {count, plural, one {# Beitrag} other {# Beiträge}}",
