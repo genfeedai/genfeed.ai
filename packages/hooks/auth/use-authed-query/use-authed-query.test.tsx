@@ -1,3 +1,4 @@
+import { requestOrganizationGate } from '@genfeedai/services/core/interceptor.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
@@ -79,6 +80,183 @@ describe('useAuthedQuery', () => {
       sessionId: 'session-a',
       userId: 'user-a',
     };
+  });
+
+  it.each(['org-b', null, 'org-a'] as const)(
+    'drops a pending token read when another tab clears the confirmed scope then selects %s',
+    async (next) => {
+      requestOrganizationGate.setConfirmed('org-a');
+      const started = Promise.withResolvers<void>();
+      const token = Promise.withResolvers<string>();
+      identity.current.getToken = () => {
+        started.resolve();
+        return token.promise;
+      };
+      const reads: string[] = [];
+      const view = renderHook(
+        () =>
+          useAuthedQuery({
+            queryKey: ['catalog'],
+            service: (value) => value,
+            queryFn: async (value) => {
+              reads.push(value);
+              return 'stale rows';
+            },
+            retry: 1,
+            retryDelay: 0,
+          }),
+        { wrapper: wrapperFor(client) },
+      );
+      try {
+        await started.promise;
+        requestOrganizationGate.setUnscoped();
+        if (next) requestOrganizationGate.setConfirmed(next);
+        token.resolve('superseded');
+        await new Promise((resolve) => setImmediate(resolve));
+        await waitFor(() => expect(client.isFetching()).toBe(0));
+        expect(reads).toEqual([]);
+        expect(view.result.current.data).toBeUndefined();
+        expect(view.result.current.error).toBeNull();
+      } finally {
+        view.unmount();
+        requestOrganizationGate.setUnscoped();
+      }
+    },
+  );
+
+  it('does not refetch a stale viewer key after the gate already switched', async () => {
+    requestOrganizationGate.setConfirmed('org-a');
+    const reads: string[] = [];
+    const view = renderHook(
+      () =>
+        useAuthedQuery({
+          queryKey: ['catalog'],
+          service: (value) => value,
+          queryFn: async (value) => {
+            reads.push(value);
+            return 'rows';
+          },
+        }),
+      { wrapper: wrapperFor(client) },
+    );
+    try {
+      await waitFor(() => expect(view.result.current.data).toBe('rows'));
+      requestOrganizationGate.setConfirmed('org-b');
+      await view.result.current.refetch();
+      expect(reads).toEqual(['token-a']);
+    } finally {
+      view.unmount();
+      requestOrganizationGate.setUnscoped();
+    }
+  });
+
+  it('does not carry an unscoped token request into a newly routed organization', async () => {
+    const started = Promise.withResolvers<void>();
+    const token = Promise.withResolvers<string>();
+    identity.current.orgId = null;
+    identity.current.getToken = () => {
+      started.resolve();
+      return token.promise;
+    };
+    const reads: string[] = [];
+    const view = renderHook(
+      () =>
+        useAuthedQuery({
+          queryKey: ['post'],
+          service: (value) => value,
+          queryFn: async (value) => {
+            reads.push(value);
+            return 'rows';
+          },
+        }),
+      { wrapper: wrapperFor(client) },
+    );
+    try {
+      await started.promise;
+      requestOrganizationGate.setConfirmed('org-b');
+      token.resolve('unscoped');
+      await new Promise((resolve) => setImmediate(resolve));
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      expect(reads).toEqual([]);
+    } finally {
+      view.unmount();
+      requestOrganizationGate.setUnscoped();
+    }
+  });
+
+  it('lets a confirmed deep link read and cancels its in-flight request on a switch', async () => {
+    requestOrganizationGate.setProvisional('org-a', 'user-a');
+    const started = Promise.withResolvers<AbortSignal>();
+    const response = Promise.withResolvers<string>();
+    const view = renderHook(
+      () =>
+        useAuthedQuery({
+          queryKey: ['post'],
+          service: (value) => value,
+          queryFn: async (_, signal) => {
+            started.resolve(signal);
+            return response.promise;
+          },
+        }),
+      { wrapper: wrapperFor(client) },
+    );
+    try {
+      requestOrganizationGate.setConfirmed('org-a');
+      const signal = await started.promise;
+      requestOrganizationGate.setConfirmed('org-a');
+      expect(signal.aborted).toBe(false);
+      requestOrganizationGate.setConfirmed('org-b');
+      expect(signal.aborted).toBe(true);
+      response.resolve('stale post');
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      expect(view.result.current.data).toBeUndefined();
+    } finally {
+      response.resolve('done');
+      view.unmount();
+      requestOrganizationGate.setUnscoped();
+    }
+  });
+
+  it('rejects a stale session after route confirmation without including either identity', async () => {
+    requestOrganizationGate.setConfirmed('org-b');
+    const view = renderHook(() => useReport(['private']), {
+      wrapper: wrapperFor(client),
+    });
+    try {
+      await waitFor(() =>
+        expect(view.result.current.error?.message).toBe(
+          'Organization context mismatch',
+        ),
+      );
+      expect(view.result.current.data).toBeUndefined();
+    } finally {
+      view.unmount();
+      requestOrganizationGate.setUnscoped();
+    }
+  });
+
+  it('retains a persistent 403 when the confirmed route has not changed', async () => {
+    requestOrganizationGate.setConfirmed('org-a');
+    const refusal = Object.assign(new Error('Organization context mismatch'), {
+      status: 403,
+    });
+    const view = renderHook(
+      () =>
+        useAuthedQuery({
+          queryKey: ['post'],
+          service: (value) => value,
+          queryFn: async () => {
+            throw refusal;
+          },
+        }),
+      { wrapper: wrapperFor(client) },
+    );
+    try {
+      await waitFor(() => expect(view.result.current.error).toBe(refusal));
+    } finally {
+      view.unmount();
+      requestOrganizationGate.setUnscoped();
+    }
   });
 
   it('is loading with no data on a cold first visit, then returns the data read with the token', async () => {
