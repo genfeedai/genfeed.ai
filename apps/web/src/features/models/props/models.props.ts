@@ -41,8 +41,16 @@ export interface ModelsListUsage {
   >;
 }
 
+/** Labels the caller translates from its own page namespace. */
+export interface TokenRatesLineLabels {
+  inputOutput: string;
+  perMillionTokens: string;
+  unresolved: string;
+}
+
 export interface TokenRatesLineProps {
   inputCostPerMillionTokens: number | null;
+  labels: TokenRatesLineLabels;
   outputCostPerMillionTokens: number | null;
 }
 

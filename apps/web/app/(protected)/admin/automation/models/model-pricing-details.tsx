@@ -278,6 +278,11 @@ function pricingColumns(
           {row.category === 'text' ? (
             <TokenRatesLine
               inputCostPerMillionTokens={row.inputCostPerMillionTokens}
+              labels={{
+                inputOutput: t('inputOutput'),
+                perMillionTokens: t('perMillionTokens'),
+                unresolved: t('unresolved'),
+              }}
               outputCostPerMillionTokens={row.outputCostPerMillionTokens}
             />
           ) : null}

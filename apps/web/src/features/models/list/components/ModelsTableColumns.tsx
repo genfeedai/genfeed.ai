@@ -484,6 +484,11 @@ export function buildModelsTableColumns({
                   inputCostPerMillionTokens={
                     model.inputCostPerMillionTokens ?? null
                   }
+                  labels={{
+                    inputOutput: translate('table.costTokenRates'),
+                    perMillionTokens: translate('table.costPerMillionTokens'),
+                    unresolved: translate('table.costUnresolved'),
+                  }}
                   outputCostPerMillionTokens={
                     model.outputCostPerMillionTokens ?? null
                   }
