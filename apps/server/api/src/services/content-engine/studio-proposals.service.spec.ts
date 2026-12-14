@@ -2,10 +2,15 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
 import { StudioProposalsService } from '@api/services/content-engine/studio-proposals.service';
 import {
+  formatHarnessBrief,
+  formatHarnessBriefWithinBudget,
+} from '@api/services/harness/harness-brief.util';
+import {
   STUDIO_MEDIA_PROPOSALS_SCHEMA_NAME,
   STUDIO_STORYBOARD_PROPOSALS_SCHEMA_NAME,
   STUDIO_TURBO_PROPOSALS_SCHEMA_NAME,
 } from '@genfeedai/contracts/api-types/contracts';
+import type { ContentHarnessBrief } from '@genfeedai/harness';
 import {
   ForbiddenException,
   ServiceUnavailableException,
@@ -19,7 +24,7 @@ describe('StudioProposalsService', () => {
   const completeStructured = vi.fn();
   const buildPerformance = vi.fn();
   const resolveTextBrief = vi.fn();
-  const formatBrief = vi.fn();
+  const formatBriefWithinBudget = vi.fn();
   const warn = vi.fn();
   let service: StudioProposalsService;
 
@@ -44,13 +49,15 @@ describe('StudioProposalsService', () => {
       section: 'Top posts: behind-the-scenes reels.',
     });
     resolveTextBrief.mockResolvedValue({ id: 'brief-1' });
-    formatBrief.mockReturnValue('HARNESS BRIEF: no hype, short sentences.');
+    formatBriefWithinBudget.mockReturnValue(
+      'HARNESS BRIEF: no hype, short sentences.',
+    );
     service = new StudioProposalsService(
       { assembleContext, buildSystemPrompt } as never,
       { findApproved } as never,
       { completeStructured } as never,
       { build: buildPerformance } as never,
-      { formatBrief, resolveTextBrief } as never,
+      { formatBriefWithinBudget, resolveTextBrief } as never,
       { warn } as never,
     );
   });
@@ -209,6 +216,51 @@ describe('StudioProposalsService', () => {
     }
   });
 
+  it('keeps required rules at the exact limit and removes only optional references that overflow it', async () => {
+    const brief: ContentHarnessBrief = {
+      appliedPacks: [],
+      evaluationCriteria: [],
+      guardrails: ['Never promise returns.'],
+      metadata: { contentType: 'post', objective: 'engagement' },
+      packs: [],
+      providerHints: [],
+      sources: [],
+      styleDirectives: [],
+      systemDirectives: ['Write as Acme.'],
+    };
+    const remaining =
+      BRAND_CONTEXT_CHARACTER_BUDGET - formatHarnessBrief(brief).length;
+    brief.systemDirectives[0] += 'x'.repeat(remaining);
+    const required = formatHarnessBrief(brief);
+    expect(required).toHaveLength(BRAND_CONTEXT_CHARACTER_BUDGET);
+    const withReference = {
+      ...brief,
+      sources: [
+        {
+          content: 'Optional prior campaign',
+          id: 'example',
+          kind: 'brand_example' as const,
+          source: 'Example',
+        },
+      ],
+    };
+    expect(formatHarnessBrief(withReference).length).toBeGreaterThan(
+      BRAND_CONTEXT_CHARACTER_BUDGET,
+    );
+    resolveTextBrief.mockResolvedValue(withReference);
+    formatBriefWithinBudget.mockImplementationOnce(
+      formatHarnessBriefWithinBudget,
+    );
+    completeStructured.mockResolvedValue({ proposals: [] });
+
+    await service.propose({ ...request, surface: 'turbo' });
+
+    const [params, organizationId] = completeStructured.mock.calls[0];
+    expect(organizationId).toBe(request.organizationId);
+    expect(params.messages[0].content).toContain(required);
+    expect(params.messages[0].content).not.toContain('Optional prior campaign');
+  });
+
   it.each([
     ['no brief', null, '', 'brief_missing'],
     ['an empty brief', { id: 'brief-1' }, '   ', 'brief_empty'],
@@ -222,7 +274,7 @@ describe('StudioProposalsService', () => {
     'fails with a retryable 503 and drafts nothing for %s',
     async (_label, brief, formatted, reason) => {
       resolveTextBrief.mockResolvedValue(brief);
-      formatBrief.mockReturnValue(formatted);
+      formatBriefWithinBudget.mockReturnValue(formatted);
 
       await expect(service.propose(request)).rejects.toBeInstanceOf(
         ServiceUnavailableException,
