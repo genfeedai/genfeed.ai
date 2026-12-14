@@ -42,7 +42,7 @@ export interface ModelsListUsage {
 }
 
 /** Labels the caller translates from its own page namespace. */
-export interface TokenRatesLineLabels {
+interface TokenRatesLineLabels {
   inputOutput: string;
   perMillionTokens: string;
   unresolved: string;
