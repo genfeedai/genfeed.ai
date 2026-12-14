@@ -1,4 +1,8 @@
-import { REQUEST_TIMEOUT_MS } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
+import {
+  REQUEST_TIMEOUT_MS,
+  type RequestTimeoutPolicy,
+  resolveRequestTimeoutMs,
+} from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import {
   CallHandler,
   ExecutionContext,
@@ -16,13 +20,17 @@ export class TimeoutInterceptor implements NestInterceptor {
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const handler = context.getHandler();
-    const override = handler
-      ? this.reflector.get<number>(REQUEST_TIMEOUT_MS, handler)
+    const policy = handler
+      ? this.reflector.get<RequestTimeoutPolicy>(REQUEST_TIMEOUT_MS, handler)
       : undefined;
-    const timeoutMs =
-      typeof override === 'number' && Number.isFinite(override) && override > 0
-        ? override
-        : 30_000;
+    const timeoutMs = resolveRequestTimeoutMs(
+      policy,
+      typeof policy === 'function'
+        ? context
+            .switchToHttp()
+            .getRequest<{ params: Record<string, string> }>().params
+        : undefined,
+    );
     return next.handle().pipe(
       timeout(timeoutMs),
       catchError((error: unknown) => {

@@ -40,7 +40,7 @@ export const MCP_ORGANIZATION_BOUND = 'mcp_organization_bound';
  * RateLimitService window) put the same object on JSON-RPC `error.data`.
  * Tool results put it on `structuredContent`.
  */
-const MCP_TOOL_ERROR_CODES = [
+export const MCP_TOOL_ERROR_CODES = [
   'unavailable_in_connector',
   'unauthorized',
   'plan_required',
@@ -166,6 +166,16 @@ export class McpUpstreamError extends Error {
     this.body = details.body;
     this.retryAfterSeconds = details.retryAfterSeconds;
     this.status = details.status;
+  }
+}
+
+/** Status reads can be repeated safely. A submitted generation may still complete. */
+export class McpGenerationTimeoutError extends McpUpstreamError {
+  constructor(
+    recovery: string,
+    readonly isStatusRead: boolean,
+  ) {
+    super(recovery, { status: 408 });
   }
 }
 

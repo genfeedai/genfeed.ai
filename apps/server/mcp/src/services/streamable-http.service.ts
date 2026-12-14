@@ -29,7 +29,10 @@ import {
   type McpLocalTurn,
   readMcpLocalTurn,
 } from '@mcp/services/mcp-local-turn.util';
-import { describeMcpRequest } from '@mcp/services/mcp-request-event.util';
+import {
+  describeMcpRequest,
+  describeMcpToolFailure,
+} from '@mcp/services/mcp-request-event.util';
 import { withMcpStructuredContent } from '@mcp/services/mcp-structured-result.util';
 import { PostHogAnalyticsService } from '@mcp/services/posthog-analytics.service';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
@@ -244,8 +247,11 @@ export class StreamableHttpService {
         if (prompt) return prompt;
       }
       const tool = getToolByName(request.params.name);
+      const parsed = CallToolResultSchema.parse(result);
+      if (parsed.isError)
+        enrichWideEvent(describeMcpToolFailure(parsed.structuredContent));
       return server.projectCallToolResult(
-        withMcpStructuredContent(CallToolResultSchema.parse(result), tool),
+        withMcpStructuredContent(parsed, tool),
         tool ? getMcpToolOutputSchema(tool) : MCP_TOOL_OUTPUT_SCHEMA,
       );
     });

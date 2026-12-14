@@ -26,6 +26,8 @@ function readAlwaysKept(event: WideEventRecord): boolean {
     | { is_super_admin?: boolean; subscription_tier?: string }
     | undefined;
 
+  // A failed MCP tool still completes with HTTP 200.
+  const mcp = event.mcp as { is_error?: boolean } | undefined;
   const slowMs =
     event.kind === 'job' ? WIDE_EVENT_SLOW_JOB_MS : WIDE_EVENT_SLOW_MS;
   const isKeptClientError =
@@ -34,6 +36,7 @@ function readAlwaysKept(event: WideEventRecord): boolean {
 
   return (
     event.outcome === 'error' ||
+    mcp?.is_error === true ||
     isKeptClientError ||
     (event.duration_ms ?? 0) > slowMs ||
     user?.is_super_admin === true ||

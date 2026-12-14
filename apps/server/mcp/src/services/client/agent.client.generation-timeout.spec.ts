@@ -1,10 +1,11 @@
-import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
-import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import {
   agentToolTimeoutMs,
-  agentToolTimeoutRecovery,
   GENERATION_TOOL_TIMEOUT_MS,
-} from '../agent-tool-timeouts';
+} from '@genfeedai/mcp-kit';
+import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
+import { mcpToolFailureResult } from '@mcp/tools/requested-organization.util';
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { agentToolTimeoutRecovery } from '../agent-tool-timeouts';
 import { AgentClient } from './agent.client';
 import { BaseApiClient } from './base-api-client';
 
@@ -86,8 +87,27 @@ describe('an agent tool that waits on a model', () => {
       data: { text: 'generated' },
     });
     await expect(transform(GENERATION_TOOL_TIMEOUT_MS + 1)).rejects.toThrow(
-      McpUpstreamError,
+      /Do not send it again.*Library/,
     );
+  });
+
+  it('allows another status read for the same transform job after a timeout', async () => {
+    const failure = await build(NEVER)
+      .executeAgentTool('transform_media', {
+        operation: 'transform_status',
+        jobId: 'fal1.brand.job',
+      })
+      .catch((error: unknown) => error);
+    expect(mcpToolFailureResult(failure)).toMatchObject({
+      isError: true,
+      structuredContent: {
+        failure: {
+          reason: 'TIMEOUT',
+          isRetryable: true,
+          recovery: expect.stringContaining('same job ID'),
+        },
+      },
+    });
   });
 
   it('still cuts a call with no budget of its own at 30 s', async () => {
@@ -146,40 +166,55 @@ describe('an agent tool that waits on a model', () => {
     expect(message).toContain('Generating shelf');
   });
 
-  it('keeps the upstream error when a generation is refused rather than timed out', async () => {
-    const adapter = async (config: InternalAxiosRequestConfig) => {
-      throw new AxiosError('Bad Gateway', 'ERR_BAD_RESPONSE', config, null, {
-        config,
-        data: {},
-        headers: {},
-        status: 502,
-        statusText: 'Bad Gateway',
-      });
-    };
-    const base = new BaseApiClient(
-      { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
-      {
-        axiosRef: {
-          create: (config: object) => axios.create({ ...config, adapter }),
-        },
-      } as never,
-      { get: () => undefined } as never,
-    );
+  it.each([408, 502])(
+    'gives safe recovery only on an API deadline (HTTP %i)',
+    async (status) => {
+      const adapter = async (config: InternalAxiosRequestConfig) => {
+        throw new AxiosError('Bad Gateway', 'ERR_BAD_RESPONSE', config, null, {
+          config,
+          data: {},
+          headers: {},
+          status,
+          statusText: 'Bad Gateway',
+        });
+      };
+      const base = new BaseApiClient(
+        { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
+        {
+          axiosRef: {
+            create: (config: object) => axios.create({ ...config, adapter }),
+          },
+        } as never,
+        { get: () => undefined } as never,
+      );
 
-    const failure = await new AgentClient(base)
-      .executeAgentTool(
-        'generate',
-        {},
-        undefined,
-        agentToolTimeoutMs('generate'),
-      )
-      .catch((error: unknown) => error);
+      const failure = await new AgentClient(base)
+        .executeAgentTool(
+          'generate',
+          {},
+          undefined,
+          agentToolTimeoutMs('generate'),
+        )
+        .catch((error: unknown) => error);
 
-    expect(failure).toBeInstanceOf(McpUpstreamError);
-    expect((failure as McpUpstreamError).message).not.toContain(
-      'Do not send it again',
-    );
-  });
+      expect(failure).toBeInstanceOf(McpUpstreamError);
+      expect(
+        (failure as McpUpstreamError).message.includes('Do not send it again'),
+      ).toBe(status === 408);
+      if (status === 408) {
+        expect(mcpToolFailureResult(failure)).toMatchObject({
+          isError: true,
+          structuredContent: {
+            failure: {
+              isRetryable: false,
+              reason: 'TIMEOUT',
+              recovery: agentToolTimeoutRecovery('generate'),
+            },
+          },
+        });
+      }
+    },
+  );
 
   it('suggests no recovery for a tool that spends nothing', () => {
     expect(agentToolTimeoutRecovery('get_brands')).toBeUndefined();

@@ -1,5 +1,5 @@
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
-import { agentToolTimeoutMs } from '@mcp/services/agent-tool-timeouts';
+import { agentToolTimeoutMs } from '@genfeedai/mcp-kit';
 import type { ClientService } from '@mcp/services/client.service';
 import type { McpLocalTurn } from '@mcp/services/mcp-local-turn.util';
 

@@ -110,6 +110,37 @@ describe('the request event of a POST /mcp', () => {
     });
   });
 
+  it('keeps fast tool failures under HTTP 200 without logging their details', async () => {
+    vi.mocked(Math.random).mockReturnValue(0.99);
+    vi.spyOn(ClientService.prototype, 'executeAgentTool').mockResolvedValue({
+      success: false,
+      creditsUsed: 0,
+      error: `Insufficient credits ${SECRET_PROMPT}`,
+    });
+    await withMcpServer(async (call, events) => {
+      await call({
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: {
+          name: 'get_context',
+          arguments: { action: 'brands', input: {} },
+        },
+      });
+      expect(events[0]).toMatchObject({
+        status_code: 200,
+        sample_rate: 1,
+        mcp: {
+          method: 'tools/call',
+          tool_name: 'get_context',
+          is_error: true,
+          error_code: 'insufficient_credits',
+        },
+      });
+      expect(JSON.stringify(events)).not.toContain(SECRET_PROMPT);
+    });
+  });
+
   it('records the method alone for tools/list', async () => {
     await withMcpServer(async (call, events) => {
       await call({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
@@ -130,7 +161,7 @@ describe('the request event of a POST /mcp', () => {
         },
       });
 
-      expect(events[0]?.mcp).toEqual({
+      expect(events[0]?.mcp).toMatchObject({
         method: 'tools/call',
         tool_name: 'invalid',
       });
