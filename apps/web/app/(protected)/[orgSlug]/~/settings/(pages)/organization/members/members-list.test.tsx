@@ -266,8 +266,10 @@ describe('MembersList seat limit', () => {
   it('replaces the member table with an upgrade state for solo plans', async () => {
     renderMembers({ pageCount: 1, tier: 'free' });
 
-    expect(screen.getByText('Unlock team members with Scale')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Get Scale' })).toHaveAttribute(
+    expect(
+      screen.getByText('Unlock team members with the Team plan'),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Get Team' })).toHaveAttribute(
       'href',
       '/org-123/~/settings/subscription',
     );
@@ -282,7 +284,7 @@ describe('MembersList seat limit', () => {
     renderMembers({ pageCount: 0, tier: 'byok' });
 
     expect(
-      screen.getByText('Unlock team members with Scale'),
+      screen.getByText('Unlock team members with the Team plan'),
     ).toBeInTheDocument();
     expect(mocks.findAll).not.toHaveBeenCalled();
   });

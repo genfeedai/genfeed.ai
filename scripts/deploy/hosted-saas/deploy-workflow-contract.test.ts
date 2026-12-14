@@ -146,7 +146,7 @@ describe('hosted SaaS Vercel deployment contract', () => {
       `NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY=%s\\n`,
     );
     expect(vercel).toContain(
-      `NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY)=/`,
+      `NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY|NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY)=/`,
     );
     expect(vercel).toContain('Production Scale checkout is not configured.');
     expect(vercel).toContain(
@@ -173,6 +173,24 @@ describe('hosted SaaS Vercel deployment contract', () => {
     expect(vercel).toContain('Production Creator checkout is misconfigured.');
     expect(vercel).not.toContain(
       'echo "$STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY"',
+    );
+  });
+
+  test('passes the Team price to the app only when it is a valid price id', async () => {
+    const vercel = await workflow('_deploy-hosted-saas-vercel.yml');
+
+    expect(vercel).toContain(
+      `STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY: \${{ vars.STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY }}`,
+    );
+    expect(vercel).toContain(
+      `NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY=%s\\n`,
+    );
+    expect(vercel).toContain(
+      `printf '%s' "$STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY" | grep -Eq '^price_[A-Za-z0-9]+$'`,
+    );
+    expect(vercel).toContain('Production Team checkout is misconfigured.');
+    expect(vercel).not.toContain(
+      'echo "$STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY"',
     );
   });
 });

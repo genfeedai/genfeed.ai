@@ -104,10 +104,10 @@ describe('tier API entitlements', () => {
   it('names the next tier only for finite product limits', () => {
     expect(getUpgradeTierForLimit('brands', SubscriptionTier.FREE)).toBe(null);
     expect(getUpgradeTierForLimit('seats', SubscriptionTier.FREE)).toBe(
-      SubscriptionTier.SCALE,
+      SubscriptionTier.TEAM,
     );
     expect(getUpgradeTierForLimit('organizations', SubscriptionTier.FREE)).toBe(
-      SubscriptionTier.SCALE,
+      SubscriptionTier.TEAM,
     );
     expect(
       getUpgradeTierForLimit('organizations', SubscriptionTier.SCALE),

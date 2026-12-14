@@ -15,7 +15,7 @@
     "invitations": "Einladungen",
     "noInvitations": "Keine Einladungen",
     "getTier": "{tier} holen",
-    "unlockTeamMembers": "Schalten Sie Teammitglieder mit {tier} frei"
+    "unlockTeamMembers": "Schalten Sie Teammitglieder mit dem Tarif {tier} frei"
   },
   "generationDefaults": {
     "generationDefaults": "Generierungsstandards",

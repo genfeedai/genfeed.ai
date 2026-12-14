@@ -52,7 +52,14 @@ describe('formatResearchScanLimit', () => {
       Object.values(SubscriptionTier).map((tier) =>
         formatResearchScanLimit(getResearchScanLimitForTier(tier)),
       ),
-    ).toEqual(['1 a week', '2 a day', '5 a day', '25 a day', 'Unlimited']);
+    ).toEqual([
+      '1 a week',
+      '2 a day',
+      '5 a day',
+      '10 a day',
+      '25 a day',
+      'Unlimited',
+    ]);
   });
 });
 
@@ -66,6 +73,7 @@ describe('describeResearchScans', () => {
       '1 trend scan and 1 competitor ad scan a week',
       '2 trend scans and 2 competitor ad scans a day',
       '5 trend scans and 5 competitor ad scans a day',
+      '10 trend scans and 10 competitor ad scans a day',
       '25 trend scans and 25 competitor ad scans a day',
       'Unlimited trend and competitor ad scans',
     ]);

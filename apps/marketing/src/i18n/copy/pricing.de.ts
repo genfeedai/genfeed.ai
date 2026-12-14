@@ -29,6 +29,7 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
       ? null
       : `${t.launch.months} Monate zu ${t.usd(t.launch.launchPrice)}, danach ${t.usd(t.launch.price)}`;
   const proWithPrice = `${t.proName} (${t.usd(t.proPrice)}/Monat)`;
+  const teamWithPrice = `${t.teamName} (${t.usd(t.teamPrice)}/Monat)`;
   const scaleWithPrice = `${t.scaleName} (${t.usd(t.scalePrice)}/Monat)`;
 
   return {
@@ -112,7 +113,7 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
           question: 'Wie fange ich an?',
         },
         {
-          answer: `Mehr Scans Ihrer Nische und der Anzeigen von Wettbewerbern: ${scanLimit(t.scans.creator)} mit Creator, ${scanLimit(t.scans.pro)} mit Pro und ${scanLimit(t.scans.scale)} mit Scale, gegenüber ${scanLimit(t.scans.free)} bei ${payg}. Ein Tarif scannt außerdem die Wettbewerber neu, die Sie beobachten, spielt Trendvideos in Genfeed ab und bringt den Posteingang, Workflows, mehr Beiträge pro Tag und die Wahl des Agent-Modells mit. Scan-Ergebnisse zu speichern und zu remixen steht jedem Konto offen.`,
+          answer: `Mehr Scans Ihrer Nische und der Anzeigen von Wettbewerbern: ${scanLimit(t.scans.creator)} mit Creator, ${scanLimit(t.scans.pro)} mit Pro, ${scanLimit(t.scans.team)} mit Team und ${scanLimit(t.scans.scale)} mit Scale, gegenüber ${scanLimit(t.scans.free)} bei ${payg}. Ein Tarif scannt außerdem die Wettbewerber neu, die Sie beobachten, spielt Trendvideos in Genfeed ab und bringt den Posteingang, Workflows, mehr Beiträge pro Tag und die Wahl des Agent-Modells mit. Scan-Ergebnisse zu speichern und zu remixen steht jedem Konto offen.`,
           question: 'Was schaltet ein Tarif frei?',
         },
         {
@@ -143,7 +144,7 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
           question: 'Kann ich meinen eigenen Agenten verwenden?',
         },
         {
-          answer: `Ja, in jedem Tarif. ${t.creatorName}, ${t.proName} und ${t.scaleName} haben höhere Limits.`,
+          answer: `Ja, in jedem Tarif. ${t.creatorName}, ${t.proName}, ${t.teamName} und ${t.scaleName} haben höhere Limits.`,
           question: 'Gibt es eine API?',
         },
       ],
@@ -159,13 +160,14 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
         payg: 'Credits, die pro Ergebnis bezahlt werden, ohne monatliche Gebühr. Kaufen Sie Credit-Pakete für Bilder, Video, Stimme und Artikel.',
         creator: `Für Solo-Creator: die kostenpflichtigen Apps, ${t.fmt(t.creatorCredits)} Credits pro Monat, saubere Exporte und ein Agent-Modell Ihrer Wahl.`,
         pro: `Für Creator und einzelne Marken: alle Apps, ein Kontingent von ${t.fmt(t.proCredits)} Credits, saubere Exporte und ein Agent-Modell Ihrer Wahl.`,
+        team: `Für kleine Teams und Agenturen: ${t.fmt(t.teamSeats)} Plätze, ${t.fmt(t.teamWorkspaces)} Kunden-Workspaces, ein gemeinsames Kontingent von ${t.fmt(t.teamCredits)} Credits und höhere API-Limits.`,
         scale: `Für Agenturen: unbegrenzte Plätze und Kunden-Workspaces, ein gemeinsames Kontingent von ${t.fmt(t.scaleCredits)} Credits, saubere Exporte, Training des Markenmodells und höhere API-Limits.`,
       },
       productDescription:
         'Das Content-Studio, das Sie aus Ihrem eigenen Agenten steuern: Videos, Bilder, Stimme und Marketing-Inhalte erstellen, prüfen, veröffentlichen und auswerten.',
     },
     meta: {
-      description: `${proWithPrice} für Creator, ${scaleWithPrice} für Agenturen, Gemeinsam mit Ihnen ab ${t.usd(t.doneWithYouMonthlyPrice)}/Monat, nach einem Gespräch.`,
+      description: `${proWithPrice} für Creator, ${teamWithPrice} für kleine Teams, ${scaleWithPrice} für Agenturen, Gemeinsam mit Ihnen ab ${t.usd(t.doneWithYouMonthlyPrice)}/Monat, nach einem Gespräch.`,
       title: 'Preise: Pro, Scale, Gemeinsam mit Ihnen und Nutzungsbasiert',
     },
     outputs: {
@@ -190,6 +192,7 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
       payg: 'Credits kaufen',
       pro: `${t.proName} starten`,
       scale: `${t.scaleName} starten`,
+      team: `${t.teamName} starten`,
     },
     planFeatures: {
       creator: [
@@ -217,15 +220,24 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
       ],
       scale: [
         `Trend-Scans und Scans von Wettbewerber-Anzeigen: jeweils ${scanLimit(t.scans.scale)}`,
-        'Alles aus Pro',
+        `Alles aus ${t.teamName}`,
         'Unbegrenzte Plätze und Kunden-Workspaces',
         'Training des Markenmodells',
         `${t.fmt(t.apiRateScale)} API-Anfragen/Min.`,
+      ],
+      team: [
+        `Trend-Scans und Scans von Wettbewerber-Anzeigen: jeweils ${scanLimit(t.scans.team)}`,
+        `Alles aus ${t.proName}`,
+        `${t.fmt(t.teamSeats)} Plätze`,
+        `${t.fmt(t.teamWorkspaces)} Kunden-Workspaces`,
+        `${t.fmt(t.apiRateTeam)} API-Anfragen/Min.`,
       ],
     },
     plans: {
       creditsIncluded: (credits) => `${t.fmt(credits)} Credits inklusive`,
       customCreditTerms: 'Individuelle Credit-Konditionen',
+      enterpriseLink:
+        'Individuelle Konditionen? Sprechen Sie mit uns über Enterprise',
       from: 'Ab',
       getStarted: 'Starten',
       launchBadge: 'Einführungspreis',

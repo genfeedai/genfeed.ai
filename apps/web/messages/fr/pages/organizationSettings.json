@@ -15,7 +15,7 @@
     "invitations": "Invitations",
     "noInvitations": "Aucune invitation",
     "getTier": "Passer à {tier}",
-    "unlockTeamMembers": "Débloquez les membres de l’équipe avec {tier}"
+    "unlockTeamMembers": "Débloquez les membres de l’équipe avec le forfait {tier}"
   },
   "generationDefaults": {
     "generationDefaults": "Paramètres de génération par défaut",

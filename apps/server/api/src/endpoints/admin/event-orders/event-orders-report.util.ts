@@ -66,7 +66,7 @@ export function pickBestTier(tiers: readonly (string | null)[]): string | null {
     return tiers.find((tier) => tier !== null) ?? null;
   }
 
-  const rank = ['creator', 'pro', 'scale', 'enterprise'];
+  const rank = ['creator', 'pro', 'team', 'scale', 'enterprise'];
   return [...paid].sort(
     (a, b) => rank.indexOf(b.toLowerCase()) - rank.indexOf(a.toLowerCase()),
   )[0];

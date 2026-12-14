@@ -35,11 +35,12 @@ describe('subscription.enum', () => {
   });
 
   describe('SubscriptionTier', () => {
-    it('publishes the five supported subscription tiers', () => {
+    it('publishes the six supported subscription tiers', () => {
       expect(Object.values(SubscriptionTier)).toEqual([
         'free',
         'creator',
         'pro',
+        'team',
         'scale',
         'enterprise',
       ]);
@@ -48,6 +49,7 @@ describe('subscription.enum', () => {
     it('should have correct values', () => {
       expect(SubscriptionTier.FREE).toBe('free');
       expect(SubscriptionTier.PRO).toBe('pro');
+      expect(SubscriptionTier.TEAM).toBe('team');
       expect(SubscriptionTier.SCALE).toBe('scale');
       expect(SubscriptionTier.ENTERPRISE).toBe('enterprise');
     });

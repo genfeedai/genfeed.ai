@@ -64,23 +64,41 @@ vi.mock('@services/core/environment.service', () => ({
 }));
 
 describe('PricingContent', () => {
-  it('shows Creator, Pro and Scale as cards, with PAYG and Done with you side by side below', () => {
+  it('puts the solo plans in the first row and the team offers in the second', () => {
     render(<PricingContent />);
-    const cards = ['Creator', 'Pro', 'Scale', 'Done with you'].map((name) =>
-      screen.getByLabelText(name),
-    );
-    expect(cards[0]).toHaveTextContent('$19');
-    expect(cards[1]).toHaveTextContent('$39');
-    expect(cards[2]).toHaveTextContent('$499');
-    expect(cards[3]).toHaveTextContent('$999');
-    expect(cards[3].parentElement).toContainElement(
-      screen.getByLabelText('Pay As You Go'),
-    );
+    const card = (name: string) => screen.getByLabelText(name);
+    const solo = ['Pay As You Go', 'Creator', 'Pro'].map(card);
+    const teams = ['Team', 'Scale', 'Done with you'].map(card);
+
+    expect(solo[0]).toHaveTextContent('$0');
+    expect(solo[0]).not.toHaveTextContent('Free');
+    expect(solo[1]).toHaveTextContent('$19');
+    expect(solo[2]).toHaveTextContent('$39');
+    expect(teams[0]).toHaveTextContent('$149');
+    expect(teams[1]).toHaveTextContent('$499');
+    expect(teams[2]).toHaveTextContent('$999');
+
+    for (const row of [solo, teams]) {
+      expect(row.map((item) => item.parentElement)).toEqual(
+        row.map(() => row[0].parentElement),
+      );
+    }
+    expect(solo[0].parentElement).not.toBe(teams[0].parentElement);
     expect(
       screen.getByRole('heading', { name: 'Pay As You Go' }),
     ).toBeInTheDocument();
-    expect(cards[0]).not.toHaveTextContent('EARLYGENFEED');
-    expect(cards[1]).not.toHaveTextContent('EARLYGENFEED');
+    expect(solo[1]).not.toHaveTextContent('EARLYGENFEED');
+    expect(solo[2]).not.toHaveTextContent('EARLYGENFEED');
+  });
+
+  it('offers Enterprise as a call under the Scale card', () => {
+    render(<PricingContent />);
+
+    expect(
+      within(screen.getByLabelText('Scale')).getByRole('link', {
+        name: 'Custom terms? Talk to us about Enterprise',
+      }),
+    ).toHaveAttribute('href', '/done-with-you#book');
   });
 
   it('never prints the per-credit price', () => {
@@ -94,7 +112,7 @@ describe('PricingContent', () => {
     const table = within(screen.getByRole('table', { name: 'Compare plans' }));
     expect(
       table.getAllByRole('columnheader').map((header) => header.textContent),
-    ).toEqual(['Feature', 'Pay As You Go', 'Creator', 'Pro', 'Scale']);
+    ).toEqual(['Feature', 'Pay As You Go', 'Creator', 'Pro', 'Team', 'Scale']);
     const cells = (name: string) => {
       const row = table.getByRole('row', { name: new RegExp(`^${name}`) });
       expect(within(row).getByRole('rowheader', { name })).toBeInTheDocument();
@@ -103,13 +121,13 @@ describe('PricingContent', () => {
 
     // The shared trends feed is open to every account; what a plan unlocks is
     // named by what it does, not by the app that holds it.
-    expect(cells('Market trends feed')).toEqual(['✓', '✓', '✓', '✓']);
+    expect(cells('Market trends feed')).toEqual(['✓', '✓', '✓', '✓', '✓']);
     for (const name of [
       'Play trend videos in Genfeed',
       'Watched competitors rescanned for you',
       'Inbox and workflows',
     ]) {
-      expect(cells(name)).toEqual(['—', '✓', '✓', '✓']);
+      expect(cells(name)).toEqual(['—', '✓', '✓', '✓', '✓']);
     }
     // Scans are limited by plan rather than refused; the numbers are the ones
     // the API enforces.
@@ -118,11 +136,13 @@ describe('PricingContent', () => {
         '1 a week',
         '2 a day',
         '5 a day',
+        '10 a day',
         '25 a day',
       ]);
     }
     // Saving and remixing what a scan finds is open to every account.
     expect(cells('Save and remix what a scan finds')).toEqual([
+      '✓',
       '✓',
       '✓',
       '✓',
@@ -133,9 +153,11 @@ describe('PricingContent', () => {
       '10 to 25',
       '10 to 25',
       '10 to 25',
+      '10 to 25',
     ]);
     expect(cells('Agent model')).toEqual([
       'Default',
+      'Your choice',
       'Your choice',
       'Your choice',
       'Your choice',
@@ -143,6 +165,7 @@ describe('PricingContent', () => {
     // Quality is metered by credits, so no plan sells it as a feature.
     expect(cells('Every quality level, Ultra included')).toEqual([
       'After a top-up',
+      '✓',
       '✓',
       '✓',
       '✓',
@@ -258,11 +281,22 @@ describe('PricingContent', () => {
       ],
     ],
     [
+      'Team',
+      [
+        '15,000 credits included',
+        'Trend scans and competitor ad scans: 10 a day each',
+        'Everything else in Pro',
+        '5 seats',
+        '3 client workspaces',
+        '450 API requests/min',
+      ],
+    ],
+    [
       'Scale',
       [
         '70,000 credits included',
         'Trend scans and competitor ad scans: 25 a day each',
-        'Everything else in Pro',
+        'Everything else in Team',
         'Unlimited seats and client workspaces',
         'Brand model training',
         '600 API requests/min',
@@ -313,6 +347,7 @@ describe('PricingContent', () => {
   it.each([
     ['Creator', 'Start Creator', 'creator'],
     ['Pro', 'Start Pro', 'pro'],
+    ['Team', 'Start Team', 'team'],
     ['Scale', 'Start Scale', 'scale'],
     ['Done with you', 'Book a call', 'done_with_you'],
   ])(
@@ -486,9 +521,10 @@ describe('PricingContent', () => {
         .parentElement as HTMLElement,
     ).getAllByRole('cell');
 
-    // Pay-as-you-go, Creator, Pro, Scale.
+    // Pay-as-you-go, Creator, Pro, Team, Scale.
     expect(cells.map((cell) => cell.textContent)).toEqual([
       '7 days',
+      '30 days',
       '30 days',
       '30 days',
       '30 days',

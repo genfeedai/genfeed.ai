@@ -28,6 +28,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
       ? null
       : `${t.launch.months} meses a ${t.usd(t.launch.launchPrice)}, y después ${t.usd(t.launch.price)}`;
   const proWithPrice = `${t.proName} (${t.usd(t.proPrice)}/mes)`;
+  const teamWithPrice = `${t.teamName} (${t.usd(t.teamPrice)}/mes)`;
   const scaleWithPrice = `${t.scaleName} (${t.usd(t.scalePrice)}/mes)`;
 
   return {
@@ -107,7 +108,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
       items: [
         { answer: trialOffer, question: '¿Cómo empiezo?' },
         {
-          answer: `Más análisis de tu nicho y de los anuncios de la competencia: ${scanLimit(t.scans.creator)} con Creator, ${scanLimit(t.scans.pro)} con Pro y ${scanLimit(t.scans.scale)} con Scale, frente a ${scanLimit(t.scans.free)} con ${payg}. Un plan también reanaliza a los competidores que vigilas, reproduce vídeos de tendencia dentro de Genfeed y añade la bandeja de entrada, los flujos de trabajo, más publicaciones al día y la elección del modelo de tu agente. Guardar y remezclar lo que encuentra un análisis está abierto a todas las cuentas.`,
+          answer: `Más análisis de tu nicho y de los anuncios de la competencia: ${scanLimit(t.scans.creator)} con Creator, ${scanLimit(t.scans.pro)} con Pro, ${scanLimit(t.scans.team)} con Team y ${scanLimit(t.scans.scale)} con Scale, frente a ${scanLimit(t.scans.free)} con ${payg}. Un plan también reanaliza a los competidores que vigilas, reproduce vídeos de tendencia dentro de Genfeed y añade la bandeja de entrada, los flujos de trabajo, más publicaciones al día y la elección del modelo de tu agente. Guardar y remezclar lo que encuentra un análisis está abierto a todas las cuentas.`,
           question: '¿Qué desbloquea un plan?',
         },
         {
@@ -138,7 +139,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
           question: '¿Puedo usar mi propio agente?',
         },
         {
-          answer: `Sí, en todos los planes. ${t.creatorName}, ${t.proName} y ${t.scaleName} tienen límites más altos.`,
+          answer: `Sí, en todos los planes. ${t.creatorName}, ${t.proName}, ${t.teamName} y ${t.scaleName} tienen límites más altos.`,
           question: '¿Hay una API?',
         },
       ],
@@ -154,13 +155,14 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
         payg: 'Créditos que se pagan por resultado, sin cuota mensual. Compra paquetes de créditos para imágenes, vídeo, voz y artículos.',
         creator: `Para creadores individuales: las apps de pago, ${t.fmt(t.creatorCredits)} créditos al mes, exportaciones limpias y el modelo de agente que elijas.`,
         pro: `Para creadores y marcas individuales: todas las apps, una reserva de ${t.fmt(t.proCredits)} créditos, exportaciones limpias y el modelo de agente que elijas.`,
+        team: `Para equipos pequeños y agencias: ${t.fmt(t.teamSeats)} plazas, ${t.fmt(t.teamWorkspaces)} espacios de trabajo de clientes, una reserva compartida de ${t.fmt(t.teamCredits)} créditos y límites de API más altos.`,
         scale: `Para agencias: plazas y espacios de trabajo de clientes ilimitados, una reserva compartida de ${t.fmt(t.scaleCredits)} créditos, exportaciones limpias, entrenamiento del modelo de marca y límites de API más altos.`,
       },
       productDescription:
         'El estudio de contenido que manejas desde tu propio agente: crea, revisa, publica y mide vídeos, imágenes, voz y contenido de marketing.',
     },
     meta: {
-      description: `${proWithPrice} para creadores, ${scaleWithPrice} para agencias, Hecho contigo desde ${t.usd(t.doneWithYouMonthlyPrice)}/mes, tras una llamada.`,
+      description: `${proWithPrice} para creadores, ${teamWithPrice} para equipos pequeños, ${scaleWithPrice} para agencias, Hecho contigo desde ${t.usd(t.doneWithYouMonthlyPrice)}/mes, tras una llamada.`,
       title: 'Precios: Pro, Scale, Hecho contigo y pago por uso',
     },
     outputs: {
@@ -185,6 +187,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
       payg: 'Comprar créditos',
       pro: `Empezar con ${t.proName}`,
       scale: `Empezar con ${t.scaleName}`,
+      team: `Empezar con ${t.teamName}`,
     },
     planFeatures: {
       creator: [
@@ -212,15 +215,24 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
       ],
       scale: [
         `Análisis de tendencias y de anuncios de la competencia: ${scanLimit(t.scans.scale)} cada uno`,
-        'Todo lo de Pro',
+        `Todo lo de ${t.teamName}`,
         'Plazas y espacios de trabajo de clientes ilimitados',
         'Entrenamiento del modelo de marca',
         `${t.fmt(t.apiRateScale)} solicitudes a la API/min`,
+      ],
+      team: [
+        `Análisis de tendencias y de anuncios de la competencia: ${scanLimit(t.scans.team)} cada uno`,
+        `Todo lo de ${t.proName}`,
+        `${t.fmt(t.teamSeats)} plazas`,
+        `${t.fmt(t.teamWorkspaces)} espacios de trabajo de clientes`,
+        `${t.fmt(t.apiRateTeam)} solicitudes a la API/min`,
       ],
     },
     plans: {
       creditsIncluded: (credits) => `${t.fmt(credits)} créditos incluidos`,
       customCreditTerms: 'Condiciones de créditos a medida',
+      enterpriseLink:
+        '¿Condiciones a medida? Habla con nosotros sobre Enterprise',
       from: 'Desde',
       getStarted: 'Empezar',
       launchBadge: 'Precio de lanzamiento',

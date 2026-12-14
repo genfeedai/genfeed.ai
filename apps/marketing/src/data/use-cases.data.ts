@@ -56,8 +56,8 @@ export const useCases: UseCase[] = [
       'cinematic-anime-short',
     ],
     pricing: {
-      recommended: 'payg',
-      why: `Try it on your brand, then pay per output with credits from $10.`,
+      recommended: 'creator',
+      why: `${PLAN_COPY.creator.name} gives one creator a monthly credit grant, inbox and workflows for posting every day. Top up when you need more.`,
     },
     results: [
       'Generate avatar content with pay-per-output credits',
@@ -128,8 +128,8 @@ export const useCases: UseCase[] = [
       'studio-dance',
     ],
     pricing: {
-      recommended: 'payg',
-      why: `Try it on your brand, then pay per output with credits from $10.`,
+      recommended: 'creator',
+      why: `${PLAN_COPY.creator.name} gives one creator monthly credits, the inbox and workflows to post every day. Top up when a month runs hot.`,
     },
     results: [
       'Create variations from the same brief',
