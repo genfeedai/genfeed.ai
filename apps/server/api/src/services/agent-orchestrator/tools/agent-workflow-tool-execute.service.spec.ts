@@ -515,8 +515,9 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
 
   describe('a catalog key as workflowId', () => {
     const key = 'youtube-thumbnail-script';
+    const brandCtx = { ...ctx, brandId: 'brand-1' } as ToolExecutionContext;
 
-    it('installs the pinned workflow once, then runs the copy in the same call', async () => {
+    it('installs the pinned workflow under the selected brand, then runs the copy in the same call', async () => {
       workflowsService.findOne
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({
@@ -531,7 +532,7 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
 
       const result = await handler.executeWorkflow(
         { variables: { titleText: 'Padel' }, variations: 1, workflowId: key },
-        ctx,
+        brandCtx,
       );
 
       expect(workflowsService.createWorkflow).toHaveBeenCalledWith(
@@ -542,10 +543,11 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
           metadata: expect.objectContaining({ sourceTemplateId: key }),
           templateId: key,
         }),
-        undefined,
+        'brand-1',
         undefined,
       );
       expect(workflowsService.findOne).toHaveBeenNthCalledWith(1, {
+        brandId: 'brand-1',
         isDeleted: false,
         organizationId: 'org-1',
         sourceTemplateId: key,
@@ -570,7 +572,46 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
       });
     });
 
-    it('runs the copy an earlier call installed instead of installing another', async () => {
+    it('installs under an explicit brandId over the selected one', async () => {
+      workflowsService.findOne
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'copy-2', inputVariables: [] });
+      workflowsService.createWorkflow.mockResolvedValue({ id: 'copy-2' });
+      workflowExecutorService.executeManualWorkflow.mockResolvedValue({
+        executionId: 'exec-3',
+        status: 'RUNNING',
+      });
+
+      await handler.executeWorkflow(
+        { brandId: 'brand-2', workflowId: key },
+        brandCtx,
+      );
+
+      expect(workflowsService.createWorkflow).toHaveBeenCalledWith(
+        'user-1',
+        'org-1',
+        expect.objectContaining({ templateId: key }),
+        'brand-2',
+        undefined,
+      );
+    });
+
+    it('refuses a media workflow with no brand before installing a copy', async () => {
+      const result = await handler.executeWorkflow({ workflowId: key }, ctx);
+
+      expect(result).toEqual({
+        creditsUsed: 0,
+        error: expect.stringContaining('needs a brand'),
+        success: false,
+      });
+      expect(workflowsService.findOne).not.toHaveBeenCalled();
+      expect(workflowsService.createWorkflow).not.toHaveBeenCalled();
+      expect(
+        workflowExecutorService.executeManualWorkflow,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('runs the copy an earlier call installed for the brand instead of installing another', async () => {
       workflowsService.findOne.mockResolvedValue({
         id: 'copy-1',
         inputVariables: [],
@@ -580,7 +621,10 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
         status: 'RUNNING',
       });
 
-      const result = await handler.executeWorkflow({ workflowId: key }, ctx);
+      const result = await handler.executeWorkflow(
+        { workflowId: key },
+        brandCtx,
+      );
 
       expect(result.success).toBe(true);
       expect(result.data).toMatchObject({
