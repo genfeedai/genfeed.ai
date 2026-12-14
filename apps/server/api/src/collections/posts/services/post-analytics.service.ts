@@ -304,11 +304,9 @@ export class PostAnalyticsService extends BaseService<
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // Find yesterday's analytics to calculate increments
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
 
-    // Fetch post to get required fields for upsert
     const post = await this.postsService.findOne({
       id: postId,
       organizationId: context.organizationId,
@@ -396,31 +394,32 @@ export class PostAnalyticsService extends BaseService<
         fromPrismaCredentialPlatform(platform)
     )
       throw new Error('Outlier analytics credential is unavailable');
-    const snapshot = {
-      create: {
-        brandId: owner.brandId,
-        date: today,
-        engagementRate,
-        organizationId: owner.organizationId,
-        platform,
-        postId,
-        userId: owner.userId,
-        ...attributedMetrics,
-        ...increments,
-      } as Prisma.PostAnalyticsUncheckedCreateInput,
-      update: {
-        engagementRate,
-        ...attributedMetrics,
-        ...increments,
-      } as Prisma.PostAnalyticsUpdateInput,
-      where: {
-        postId_platform_date: { date: today, platform, postId },
-        organizationId: owner.organizationId,
-        isDeleted: false,
-      },
-    } satisfies Prisma.PostAnalyticsUpsertArgs;
+    const write = () =>
+      this.prisma.postAnalytics.upsert({
+        create: {
+          brandId: owner.brandId,
+          date: today,
+          engagementRate,
+          organizationId: owner.organizationId,
+          platform,
+          postId,
+          userId: owner.userId,
+          ...attributedMetrics,
+          ...increments,
+        } as Prisma.PostAnalyticsUncheckedCreateInput,
+        update: {
+          engagementRate,
+          ...attributedMetrics,
+          ...increments,
+        } as Prisma.PostAnalyticsUpdateInput,
+        where: {
+          postId_platform_date: { date: today, platform, postId },
+          organizationId: owner.organizationId,
+          isDeleted: false,
+        },
+      });
 
-    const result = await this.upsertDailySnapshot(snapshot, authorization);
+    const result = await this.upsertDailySnapshot(write, authorization);
     await this.persistExposureObservation(
       postId,
       platform,
@@ -440,18 +439,18 @@ export class PostAnalyticsService extends BaseService<
   }
 
   private async upsertDailySnapshot(
-    snapshot: Prisma.PostAnalyticsUpsertArgs,
+    write: () => Promise<PostAnalytics>,
     authorization?: AnalyticsCollectionAuthorization,
   ) {
     await admitAnalyticsCollection(authorization);
     try {
-      return await this.prisma.postAnalytics.upsert(snapshot);
+      return await write();
     } catch (error: unknown) {
       // A concurrent collector can insert the daily row between Prisma's
       // scoped lookup and create. Retry once with the same ownership filters.
       if (!isRecord(error) || error.code !== 'P2002') throw error;
       await admitAnalyticsCollection(authorization);
-      return this.prisma.postAnalytics.upsert(snapshot);
+      return write();
     }
   }
 
