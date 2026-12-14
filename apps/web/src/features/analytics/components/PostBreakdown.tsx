@@ -2,6 +2,9 @@ import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { useLocale, useTranslations } from 'next-intl';
 
+const VIDEO_FORMAT = /video|reel|short/i;
+const CAROUSEL_FORMAT = /carousel|slides/i;
+
 interface PostBreakdownProps {
   metric: string;
   value: number | null;
@@ -32,13 +35,13 @@ export default function PostBreakdown({
     sampleSize < 1
   )
     return null;
-  const experiment = /video|reel|short/i.test(format ?? '')
+  const experiment = VIDEO_FORMAT.test(format ?? '')
     ? 'videoTest'
-    : /carousel|slides/i.test(format ?? '')
+    : CAROUSEL_FORMAT.test(format ?? '')
       ? 'carouselTest'
       : 'textTest';
   return (
-    <section className="space-y-2 rounded-lg border border-border p-4">
+    <section className="space-y-2">
       <Heading as="h3" size="md">
         {t('heading')}
       </Heading>
