@@ -13,6 +13,18 @@ export const PRODUCT_EMAIL_TOPICS = [
 export type ProductEmailTopic = (typeof PRODUCT_EMAIL_TOPICS)[number];
 export const SOCIAL_REPLY_NOTIFICATION_TOPIC = 'social.reply' as const;
 export const BREAKOUT_REMIX_NOTIFICATION_TOPIC = 'breakout.remix' as const;
+export const PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC =
+  'publishing.drafts_ready' as const;
+export const DISCOVERY_NEWS_NOTIFICATION_TOPIC = 'discovery.news' as const;
+export const ANALYTICS_DAILY_BRIEF_NOTIFICATION_TOPIC =
+  'analytics.daily_brief' as const;
+export const GROWTH_DESK_NOTIFICATION_TOPICS = [
+  PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC,
+  DISCOVERY_NEWS_NOTIFICATION_TOPIC,
+  ANALYTICS_DAILY_BRIEF_NOTIFICATION_TOPIC,
+] as const;
+export type GrowthDeskNotificationTopic =
+  (typeof GROWTH_DESK_NOTIFICATION_TOPICS)[number];
 /** In-app alert topics raised by the activity alert policy (#5197). */
 export const ALERT_ONLY_NOTIFICATION_TOPICS = [
   'publishing.status',
@@ -20,6 +32,7 @@ export const ALERT_ONLY_NOTIFICATION_TOPICS = [
   'approval.requests',
   'trends.summary',
   BREAKOUT_REMIX_NOTIFICATION_TOPIC,
+  ...GROWTH_DESK_NOTIFICATION_TOPICS,
   'operator.alerts',
 ] as const;
 export const NOTIFICATION_TOPICS = [
