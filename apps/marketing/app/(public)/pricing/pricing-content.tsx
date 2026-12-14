@@ -30,7 +30,6 @@ import {
   TableRow,
 } from '@ui/primitives/table';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
-import { Heading } from '@ui/typography/heading';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import AgentFirstActions from '@web-components/buttons/agent-first-actions/AgentFirstActions';
@@ -64,11 +63,22 @@ import {
 } from './pricing-compare.data';
 
 /**
- * Subscription cards, in order. Names resolve from @genfeedai/pricing. The
- * third card is the done-with-you service, sold on a call, and PAYG sits in
- * its own block below.
+ * Two rows of three. The first is for one person: Pay As You Go, Creator and
+ * Pro (featured). The second is for teams: Team, Scale (with the Enterprise
+ * call under it) and the done-with-you service, sold on a call. Names
+ * resolve from @genfeedai/pricing.
  */
-const PLAN_ORDER: PlanTier[] = ['creator', 'pro', 'scale'];
+const SOLO_PLAN_ORDER = ['creator', 'pro'] as const satisfies PlanTier[];
+const TEAM_PLAN_ORDER = ['team', 'scale'] as const satisfies PlanTier[];
+
+/** Self-serve subscription tiers that carry a card on this page. */
+type CardTier =
+  | (typeof SOLO_PLAN_ORDER)[number]
+  | (typeof TEAM_PLAN_ORDER)[number];
+
+/** Pay As You Go has no monthly fee; `formatPrice(0)` would read "Free". */
+const PAYG_MONTHLY_PRICE = '$0';
+const ENTERPRISE_HREF = getPlanByTier('enterprise').ctaHref;
 
 const ENGLISH_PLANS_COPY = getPricingCopy(DEFAULT_MARKETING_LOCALE).plans;
 
@@ -109,10 +119,6 @@ const OUTPUT_COSTS: OutputCostRow[] = [
   },
 ];
 
-function getOrderedPlans() {
-  return PLAN_ORDER.map((tier) => getPlanByTier(tier));
-}
-
 /**
  * The single line under the price. It says one thing only: how many credits the
  * plan gives you. Everything else about the plan (seats, organizations, API) is
@@ -149,6 +155,7 @@ function getCardFeatures(
     plan.tier === 'payg' ||
     plan.tier === 'creator' ||
     plan.tier === 'pro' ||
+    plan.tier === 'team' ||
     plan.tier === 'scale'
       ? (copy.planFeatures?.[plan.tier] ?? plan.features)
       : plan.features;
@@ -156,6 +163,101 @@ function getCardFeatures(
   return plan.includedCredits == null
     ? [...features]
     : [getPriceQualifier(plan, copy.plans), ...features];
+}
+
+/** Bullets under a card's price; every card in both rows uses the same list. */
+function FeatureList({ features }: { features: readonly string[] }) {
+  return (
+    <ul className="mb-auto space-y-3">
+      {features.map((feature) => (
+        <li key={feature} className="flex items-start gap-3">
+          <CircleCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <Text color="muted" size="sm">
+            {feature}
+          </Text>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const CARD_CLASS = 'relative gsap-card flex min-w-0 flex-col p-6 sm:p-6';
+
+function SubscriptionCard({
+  copy,
+  locale,
+  tier,
+}: {
+  copy: PricingPageCopy;
+  locale: MarketingLocale;
+  tier: CardTier;
+}) {
+  const plan = getPlanByTier(tier);
+  const isFeatured = tier === FEATURED_TIER;
+  const ctaHref = plan.ctaHref || BOOKING_HREF;
+  const launchPrice = getLaunchPrice(tier);
+  const launchTerm = isFeatured ? copy.plans.launchTerm : null;
+
+  return (
+    <NeuralGridItem
+      padding="lg"
+      className={cn(CARD_CLASS, isFeatured && 'bg-card hover:bg-card')}
+      title={getPlanLabel(tier)}
+      aria-label={getPlanLabel(tier)}
+    >
+      {isFeatured && launchPrice != null ? (
+        <div className="absolute right-6 top-6">
+          <Badge variant="outline">{copy.plans.launchBadge}</Badge>
+        </div>
+      ) : null}
+
+      <div className="mb-6 flex items-baseline gap-1.5 whitespace-nowrap">
+        {launchPrice != null ? (
+          <del className="text-xl font-medium tabular-nums text-muted-foreground">
+            {formatPrice(plan.price)}
+          </del>
+        ) : null}
+        <SimpleTooltip
+          isDisabled={launchTerm === null}
+          label={launchTerm ?? undefined}
+        >
+          <span
+            className="text-4xl font-semibold tracking-tight tabular-nums xl:text-5xl"
+            tabIndex={launchTerm === null ? undefined : 0}
+          >
+            {formatPrice(launchPrice ?? plan.price)}
+          </span>
+        </SimpleTooltip>
+        <Text color="muted" size="sm" weight="medium">
+          {copy.plans.perMonth}
+        </Text>
+      </div>
+
+      <FeatureList features={getCardFeatures(plan, copy)} />
+
+      <ButtonTracked
+        asChild
+        className="mt-8 w-full justify-center"
+        size={ButtonSize.PUBLIC}
+        trackingData={{ plan: tier }}
+        trackingName={PRICING_PLAN_CLICK}
+        variant={isFeatured ? ButtonVariant.DEFAULT : ButtonVariant.SECONDARY}
+      >
+        <a href={ctaHref} target="_blank" rel="noopener noreferrer">
+          {copy.planCtas?.[tier] || plan.cta || copy.plans.getStarted}
+        </a>
+      </ButtonTracked>
+
+      {tier === 'scale' && ENTERPRISE_HREF ? (
+        <Link
+          className="mt-3 text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          href={localizeHref(ENTERPRISE_HREF, locale)}
+        >
+          {copy.plans.enterpriseLink}
+        </Link>
+      ) : null}
+    </NeuralGridItem>
+  );
 }
 
 export default function PricingContent({
@@ -178,198 +280,116 @@ export default function PricingContent({
       <PageLayout compact locale={locale} title={copy.title}>
         <WebSection maxWidth="full" py="sm" className="pt-0 md:pt-0">
           <NeuralGrid columns={3} className="gsap-grid md:grid-cols-3">
-            {getOrderedPlans().map((plan) => {
-              const isFeatured = plan.tier === FEATURED_TIER;
-              const ctaHref = plan.ctaHref || BOOKING_HREF;
-              const launchPrice = getLaunchPrice(plan.tier);
-              const launchTerm =
-                plan.tier === FEATURED_TIER ? copy.plans.launchTerm : null;
+            <NeuralGridItem
+              padding="lg"
+              className={CARD_CLASS}
+              title={copy.plans.paygName}
+              aria-label={copy.plans.paygName}
+            >
+              <div className="mb-2 flex items-baseline gap-1.5 whitespace-nowrap">
+                <span className="text-4xl font-semibold tracking-tight tabular-nums xl:text-5xl">
+                  {PAYG_MONTHLY_PRICE}
+                </span>
+                <Text color="muted" size="sm" weight="medium">
+                  {copy.plans.perMonth}
+                </Text>
+              </div>
+              <MetaLine
+                as="p"
+                size="sm"
+                items={[
+                  getPriceQualifier(getPlanByTier('payg'), copy.plans),
+                  copy.plans.topUpFrom,
+                ]}
+              />
+              <Text as="p" className="mb-6 mt-1" color="muted" size="sm">
+                {copy.trialOffer}
+              </Text>
 
-              return (
-                <NeuralGridItem
-                  key={plan.tier}
-                  padding="lg"
-                  className={cn(
-                    'relative gsap-card flex min-w-0 flex-col p-6 sm:p-6',
-                    isFeatured && 'bg-card hover:bg-card',
-                  )}
-                  title={getPlanLabel(plan.tier)}
-                  aria-label={getPlanLabel(plan.tier)}
+              <FeatureList
+                features={
+                  copy.planFeatures?.payg ?? getPlanByTier('payg').features
+                }
+              />
+
+              <ButtonTracked
+                asChild
+                className="mt-8 w-full justify-center"
+                size={ButtonSize.PUBLIC}
+                trackingData={{ plan: 'payg' }}
+                trackingName={PRICING_PLAN_CLICK}
+                variant={ButtonVariant.SECONDARY}
+              >
+                <a
+                  href={paygSignUpHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
-                  {isFeatured && launchPrice != null ? (
-                    <div className="absolute right-6 top-6">
-                      <Badge variant="outline">{copy.plans.launchBadge}</Badge>
-                    </div>
-                  ) : null}
+                  {copy.planCtas?.payg ||
+                    getPlanByTier('payg').cta ||
+                    copy.plans.getStarted}
+                </a>
+              </ButtonTracked>
+            </NeuralGridItem>
 
-                  <div className="mb-6 flex items-baseline gap-1.5 whitespace-nowrap">
-                    {launchPrice != null ? (
-                      <del className="text-xl font-medium tabular-nums text-muted-foreground">
-                        {formatPrice(plan.price)}
-                      </del>
-                    ) : null}
-                    <SimpleTooltip
-                      isDisabled={launchTerm === null}
-                      label={launchTerm ?? undefined}
-                    >
-                      <span
-                        className="text-4xl font-semibold tracking-tight tabular-nums xl:text-5xl"
-                        tabIndex={launchTerm === null ? undefined : 0}
-                      >
-                        {formatPrice(launchPrice ?? plan.price)}
-                      </span>
-                    </SimpleTooltip>
-                    <Text color="muted" size="sm" weight="medium">
-                      {copy.plans.perMonth}
-                    </Text>
-                  </div>
-
-                  <ul className="mb-auto space-y-3">
-                    {getCardFeatures(plan, copy).map((feature) => (
-                      <li key={feature} className="flex items-start gap-3">
-                        <CircleCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                        <Text color="muted" size="sm">
-                          {feature}
-                        </Text>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <ButtonTracked
-                    asChild
-                    className="mt-8 w-full justify-center"
-                    size={ButtonSize.PUBLIC}
-                    trackingData={{ plan: plan.tier }}
-                    trackingName={PRICING_PLAN_CLICK}
-                    variant={
-                      isFeatured
-                        ? ButtonVariant.DEFAULT
-                        : ButtonVariant.SECONDARY
-                    }
-                  >
-                    <a href={ctaHref} target="_blank" rel="noopener noreferrer">
-                      {(plan.tier === 'creator' ||
-                      plan.tier === 'pro' ||
-                      plan.tier === 'scale'
-                        ? copy.planCtas?.[plan.tier]
-                        : undefined) ||
-                        plan.cta ||
-                        copy.plans.getStarted}
-                    </a>
-                  </ButtonTracked>
-                </NeuralGridItem>
-              );
-            })}
+            {SOLO_PLAN_ORDER.map((tier) => (
+              <SubscriptionCard
+                copy={copy}
+                key={tier}
+                locale={locale}
+                tier={tier}
+              />
+            ))}
           </NeuralGrid>
         </WebSection>
 
         <WebSection maxWidth="full" py="sm" className="pt-0 md:pt-0">
-          <GridFrame>
-            <GridFrameRow columns={2}>
-              <GridFrameCell
-                aria-label={copy.plans.paygName}
-                as="section"
-                className="flex flex-col gap-6"
-              >
-                <div className="min-w-0">
-                  <Heading as="h2" size="lg">
-                    {copy.plans.paygName}
-                  </Heading>
-                  <MetaLine
-                    as="p"
-                    className="mt-1"
-                    size="sm"
-                    items={[
-                      getPriceQualifier(getPlanByTier('payg'), copy.plans),
-                      copy.plans.topUpFrom,
-                    ]}
-                  />
-                  <Text as="p" className="mt-1" color="muted" size="sm">
-                    {copy.trialOffer}
-                  </Text>
-                  <ul className="mt-4 flex flex-col gap-2">
-                    {(
-                      copy.planFeatures?.payg ?? getPlanByTier('payg').features
-                    ).map((feature) => (
-                      <li key={feature} className="flex items-start gap-2">
-                        <CircleCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                        <Text color="muted" size="sm">
-                          {feature}
-                        </Text>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <ButtonTracked
-                  asChild
-                  className="mt-auto w-full justify-center"
-                  size={ButtonSize.PUBLIC}
-                  trackingData={{ plan: 'payg' }}
-                  trackingName={PRICING_PLAN_CLICK}
-                  variant={ButtonVariant.SECONDARY}
-                >
-                  <a
-                    href={paygSignUpHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {copy.planCtas?.payg ||
-                      getPlanByTier('payg').cta ||
-                      copy.plans.getStarted}
-                  </a>
-                </ButtonTracked>
-              </GridFrameCell>
+          <NeuralGrid columns={3} className="gsap-grid md:grid-cols-3">
+            {TEAM_PLAN_ORDER.map((tier) => (
+              <SubscriptionCard
+                copy={copy}
+                key={tier}
+                locale={locale}
+                tier={tier}
+              />
+            ))}
 
-              <GridFrameCell
-                aria-label={copy.doneWithYou.name}
-                as="section"
-                className="relative flex flex-col gap-6"
+            <NeuralGridItem
+              padding="lg"
+              className={CARD_CLASS}
+              title={copy.doneWithYou.name}
+              aria-label={copy.doneWithYou.name}
+            >
+              <div className="absolute right-6 top-6">
+                <Badge variant="outline">{copy.plans.retainer}</Badge>
+              </div>
+
+              <div className="mb-6 flex items-baseline gap-1.5 whitespace-nowrap">
+                <Text color="muted" size="sm">
+                  {copy.plans.from}
+                </Text>
+                <span className="text-4xl font-semibold tracking-tight tabular-nums xl:text-5xl">
+                  {formatPrice(serviceOffering.startingMonthlyPrice)}
+                </span>
+                <Text color="muted" size="sm" weight="medium">
+                  {copy.plans.perMonth}
+                </Text>
+              </div>
+
+              <FeatureList features={copy.doneWithYou.includes} />
+
+              <ButtonTracked
+                asChild
+                className="mt-8 w-full justify-center"
+                size={ButtonSize.PUBLIC}
+                trackingData={{ plan: 'done_with_you' }}
+                trackingName={PRICING_PLAN_CLICK}
+                variant={ButtonVariant.SECONDARY}
               >
-                <div className="absolute right-6 top-6">
-                  <Badge variant="outline">{copy.plans.retainer}</Badge>
-                </div>
-                <div className="min-w-0">
-                  <Heading as="h2" size="lg">
-                    {copy.doneWithYou.name}
-                  </Heading>
-                  <Text
-                    as="p"
-                    className="mt-1 flex items-baseline gap-1.5 whitespace-nowrap"
-                  >
-                    <Text color="muted" size="sm">
-                      {copy.plans.from}
-                    </Text>
-                    <span className="text-2xl font-semibold tabular-nums">
-                      {formatPrice(serviceOffering.startingMonthlyPrice)}
-                    </span>
-                    <Text color="muted" size="sm">
-                      {copy.plans.perMonth}
-                    </Text>
-                  </Text>
-                  <ul className="mt-4 flex flex-col gap-2">
-                    {copy.doneWithYou.includes.map((feature) => (
-                      <li key={feature} className="flex items-start gap-2">
-                        <CircleCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                        <Text color="muted" size="sm">
-                          {feature}
-                        </Text>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <ButtonTracked
-                  asChild
-                  className="mt-auto w-full justify-center"
-                  size={ButtonSize.PUBLIC}
-                  trackingData={{ plan: 'done_with_you' }}
-                  trackingName={PRICING_PLAN_CLICK}
-                  variant={ButtonVariant.SECONDARY}
-                >
-                  <Link href={BOOKING_HREF}>{copy.doneWithYou.cta}</Link>
-                </ButtonTracked>
-              </GridFrameCell>
-            </GridFrameRow>
-          </GridFrame>
+                <Link href={BOOKING_HREF}>{copy.doneWithYou.cta}</Link>
+              </ButtonTracked>
+            </NeuralGridItem>
+          </NeuralGrid>
         </WebSection>
 
         <WebSection maxWidth="lg" py="md">

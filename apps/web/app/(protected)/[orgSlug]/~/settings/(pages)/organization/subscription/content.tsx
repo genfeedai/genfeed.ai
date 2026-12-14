@@ -39,12 +39,32 @@ import UpgradePlan from './upgrade-plan';
  * the limits grid below it.
  */
 const SUBSCRIPTION_TIER_LABELS: Record<string, string> = {
+  creator: getPlanLabel('creator'),
   enterprise: getPlanLabel('enterprise'),
   free: 'Free',
   payg: getPlanLabel('payg'),
   pro: getPlanLabel('pro'),
   scale: getPlanLabel('scale'),
+  team: getPlanLabel('team'),
 };
+
+/** Self-serve upgrades, cheapest first; a plan offers only those above it. */
+const UPGRADE_LADDER: PlanTier[] = ['pro', 'team', 'scale'];
+
+function getUpgradeTiers(tier?: string | null): PlanTier[] {
+  const normalizedTier = tier?.trim().toLowerCase();
+
+  if (
+    normalizedTier === SubscriptionTier.SCALE ||
+    normalizedTier === SubscriptionTier.ENTERPRISE
+  ) {
+    return [];
+  }
+
+  const position = UPGRADE_LADDER.indexOf(normalizedTier as PlanTier);
+
+  return UPGRADE_LADDER.slice(position + 1);
+}
 
 function formatSubscriptionTierLabel(tier?: string | null): string {
   const normalizedTier = tier?.trim().toLowerCase();
@@ -147,15 +167,16 @@ function SettingsSubscriptionContent() {
     !subscription?.stripeSubscriptionId &&
     (!subscription || subscription.status === SubscriptionStatus.INCOMPLETE);
   const tierLabel = formatSubscriptionTierLabel(settings?.subscriptionTier);
-  // Free and pay-as-you-go have no recurring period, and only Scale is sold,
-  // so the upgrade offer and the renewal date follow the same split.
-  const isBelowPro =
+  // Free and pay-as-you-go have no recurring period, so no renewal date.
+  const isWithoutRenewal =
     tierLabel === SUBSCRIPTION_TIER_LABELS[SubscriptionTier.FREE] ||
     tierLabel === SUBSCRIPTION_TIER_LABELS.payg;
-  const isPro = tierLabel === SUBSCRIPTION_TIER_LABELS[SubscriptionTier.PRO];
-  const isBelowScale = isBelowPro || isPro;
-  // Free offers both subscriptions; Pro only offers the step up to Scale.
-  const upgradeTiers: PlanTier[] = isBelowPro ? ['pro', 'scale'] : ['scale'];
+  // An unmapped tier reads as Free above, so it is offered Free's upgrades.
+  const upgradeTiers = getUpgradeTiers(
+    tierLabel === SUBSCRIPTION_TIER_LABELS[SubscriptionTier.FREE]
+      ? SubscriptionTier.FREE
+      : settings?.subscriptionTier,
+  );
   const displayedStatus = isFreePlanActive
     ? SubscriptionStatus.ACTIVE
     : subscription?.status;
@@ -223,7 +244,7 @@ function SettingsSubscriptionContent() {
                 {formatEnumLabel(displayedStatus)}
               </Badge>
             </div>
-            {!isBelowPro && subscription?.currentPeriodEnd && (
+            {!isWithoutRenewal && subscription?.currentPeriodEnd && (
               <Text as="p" size="sm" color="muted">
                 {translateText('currentPeriodEnds')}{' '}
                 <span className="font-medium text-foreground">
@@ -251,7 +272,7 @@ function SettingsSubscriptionContent() {
           ))}
         </div>
 
-        {isBelowScale && !isPlanLoading ? (
+        {upgradeTiers.length > 0 && !isPlanLoading ? (
           <UpgradePlan tiers={upgradeTiers} />
         ) : null}
 

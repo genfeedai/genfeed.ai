@@ -10,12 +10,12 @@ test.describe('Website Pricing Page', () => {
     await expect(heading).toBeVisible({ timeout: 10_000 });
   });
 
-  test('displays the three plan cards from $19', async ({ page }) => {
+  test('displays the subscription plan cards from $19', async ({ page }) => {
     await page.goto('/pricing', {
       waitUntil: 'domcontentloaded',
     });
     // Each paid plan ends in a "Start <plan>" link to sign up.
-    for (const plan of ['Creator', 'Pro', 'Scale']) {
+    for (const plan of ['Creator', 'Pro', 'Team', 'Scale']) {
       await expect(
         page.getByRole('link', { name: new RegExp(`^start ${plan}$`, 'i') }),
       ).toBeVisible({ timeout: 10_000 });

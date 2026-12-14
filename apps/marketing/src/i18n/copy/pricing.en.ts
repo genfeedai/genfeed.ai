@@ -23,6 +23,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
   const trialOffer = `There are no free credits. Start with ${t.usd(t.starterPayUsd)}: it buys ${t.usd(t.starterValueUsd)} of credits, and Genfeed writes your first X, Instagram and LinkedIn posts with them while it reads your brand.`;
   const term = launchTerm(t);
   const proWithPrice = `${t.proName} (${t.usd(t.proPrice)}/month)`;
+  const teamWithPrice = `${t.teamName} (${t.usd(t.teamPrice)}/month)`;
   const scaleWithPrice = `${t.scaleName} (${t.usd(t.scalePrice)}/month)`;
 
   return {
@@ -80,7 +81,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
       items: [
         { answer: trialOffer, question: 'How do I start?' },
         {
-          answer: `More scans of your niche and of competitor ads: ${scanLimit(t.scans.creator)} on Creator, ${scanLimit(t.scans.pro)} on Pro and ${scanLimit(t.scans.scale)} on Scale, against ${scanLimit(t.scans.free)} on Pay As You Go. A plan also rescans the competitors you watch, plays trend videos inside Genfeed, and adds the inbox, workflows, more posts a day and your choice of agent model. Saving and remixing what a scan finds is open to every account.`,
+          answer: `More scans of your niche and of competitor ads: ${scanLimit(t.scans.creator)} on Creator, ${scanLimit(t.scans.pro)} on Pro, ${scanLimit(t.scans.team)} on Team and ${scanLimit(t.scans.scale)} on Scale, against ${scanLimit(t.scans.free)} on Pay As You Go. A plan also rescans the competitors you watch, plays trend videos inside Genfeed, and adds the inbox, workflows, more posts a day and your choice of agent model. Saving and remixing what a scan finds is open to every account.`,
           question: 'What does a plan unlock?',
         },
         {
@@ -111,7 +112,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
           question: 'Can I use my own agent?',
         },
         {
-          answer: `Yes, on every plan. ${t.creatorName}, ${t.proName} and ${t.scaleName} have higher limits.`,
+          answer: `Yes, on every plan. ${t.creatorName}, ${t.proName}, ${t.teamName} and ${t.scaleName} have higher limits.`,
           question: 'Is there an API?',
         },
       ],
@@ -127,13 +128,14 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
         payg: 'Pay-per-output credits with no monthly fee. Buy credit packs for images, video, voice, and articles.',
         creator: `For solo creators: the paid apps, ${t.fmt(t.creatorCredits)} credits a month, clean exports, and any agent model.`,
         pro: `For creators and single brands: every app, a pool of ${t.fmt(t.proCredits)} credits, clean exports, and any agent model.`,
+        team: `For small teams and agencies: ${t.fmt(t.teamSeats)} seats, ${t.fmt(t.teamWorkspaces)} client workspaces, a shared pool of ${t.fmt(t.teamCredits)} credits, and higher API limits.`,
         scale: `For agencies: unlimited seats and client workspaces, a shared pool of ${t.fmt(t.scaleCredits)} credits, clean exports, brand model training, and higher API limits.`,
       },
       productDescription:
         'The content studio you run from your own agent: create, review, publish, and track videos, images, voice, and marketing content.',
     },
     meta: {
-      description: `${proWithPrice} for creators, ${scaleWithPrice} for agencies, ${serviceOffering.name} from ${t.usd(t.doneWithYouMonthlyPrice)}/month, booked on a call.`,
+      description: `${proWithPrice} for creators, ${teamWithPrice} for small teams, ${scaleWithPrice} for agencies, ${serviceOffering.name} from ${t.usd(t.doneWithYouMonthlyPrice)}/month, booked on a call.`,
       title: 'Pricing: Pro, Scale, Done with you and PAYG',
     },
     outputs: {
@@ -158,6 +160,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
     plans: {
       creditsIncluded: (credits) => `${t.fmt(credits)} credits included`,
       customCreditTerms: 'Custom credit terms',
+      enterpriseLink: 'Custom terms? Talk to us about Enterprise',
       from: 'From',
       getStarted: 'Get Started',
       launchBadge: 'Launch price',

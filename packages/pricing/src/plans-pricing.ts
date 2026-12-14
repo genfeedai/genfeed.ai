@@ -11,6 +11,9 @@ import {
   CREATOR_API_RATE_LIMIT,
   FREE_API_RATE_LIMIT,
   SCALE_API_RATE_LIMIT,
+  TEAM_API_RATE_LIMIT,
+  TEAM_ORGANIZATION_LIMIT,
+  TEAM_SEAT_LIMIT,
 } from './tier-entitlements';
 /**
  * Genfeed.ai Pricing Configuration
@@ -24,14 +27,14 @@ import {
  * - Plans sell access: every app, seats, API limits and BYOK. Their included
  *   credits are a monthly allowance at one cent a credit or better (Creator
  *   $19 → 1,900 credits, without BYOK; Pro $49 → 4,900 credits, matching the
- *   pay-as-you-go rate; Scale $499 → 70,000 credits ≈ $700 of PAYG output, a
- *   bonus on the bigger plan). Generation sells at 1.5× provider cost and the
+ *   pay-as-you-go rate; Team $149 → 15,000 credits; Scale $499 → 70,000
+ *   credits ≈ $700 of PAYG output, a bonus on the bigger plan). Generation sells at 1.5× provider cost and the
  *   margin only changes what a generation costs in credits, never the grant:
  *   a fully spent allowance earns the 1.5× margin alone, and the plans earn
  *   the rest from access and unspent credits.
- * - Seats are never a usage meter: FREE is solo (1 seat); every paid tier
- *   (Scale, Enterprise) has unlimited seats. Multi-organization workflows
- *   start at Scale. Brands and connected channels are unlimited so credits stay
+ * - Seats are never a usage meter: FREE, Creator and Pro are solo (1 seat);
+ *   Team includes 5 seats and 3 organizations; Scale and Enterprise have
+ *   unlimited seats and organizations. Brands and connected channels are unlimited so credits stay
  *   the only output meter (account-sharing can't dodge a usage meter).
  * - BYOK (bring your own provider keys) is a Pro+ subscription feature: BYOK
  *   generations draw no credits and carry no per-usage fee.
@@ -68,7 +71,13 @@ interface PricingOutputsProps {
  * PLAN_LABELS. Nothing outside this file spells a plan name, so renaming a
  * plan is a one-line change here instead of a site-wide find-and-replace.
  */
-export type PlanTier = 'payg' | 'creator' | 'pro' | 'scale' | 'enterprise';
+export type PlanTier =
+  | 'payg'
+  | 'creator'
+  | 'pro'
+  | 'team'
+  | 'scale'
+  | 'enterprise';
 
 /**
  * Canonical display label per tier: the only place a plan name is written.
@@ -79,6 +88,7 @@ export const PLAN_LABELS = {
   payg: 'Pay As You Go',
   pro: 'Pro',
   scale: 'Scale',
+  team: 'Team',
 } as const satisfies Record<PlanTier, string>;
 
 export interface PricingPlanProps {
@@ -124,6 +134,7 @@ const STRIPE_PRICE_IDS = {
     process.env.NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY,
   pro: process.env.NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY,
   scale: process.env.NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY,
+  team: process.env.NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY,
 } as const;
 
 /** Monthly USD price per tier (null = contact sales). */
@@ -133,6 +144,7 @@ const PLAN_PRICES = {
   payg: 0,
   pro: 49,
   scale: 499,
+  team: 149,
 } as const satisfies Record<PlanTier, number | null>;
 
 /**
@@ -221,16 +233,18 @@ export function getLaunchPriceTerm(
  * when a price carries no metadata but its tier is known.
  *
  * One credit is one cent, so Creator 1,900 is $19 of output for $19, Pro 4,900
- * is $49 for $49 and Scale 70,000 is $700 for $499. The generation multiplier
+ * is $49 for $49, Team 15,000 is $150 for $149 and Scale 70,000 is $700 for
+ * $499. The generation multiplier
  * only changes what an output costs in credits, never these grants.
  */
 export const TIER_INCLUDED_MONTHLY_CREDITS: Record<string, number> = {
   creator: 1_900,
   pro: 4_900,
   scale: 70_000,
+  team: 15_000,
 };
 
-export type SubscriptionPriceTier = 'creator' | 'pro' | 'scale';
+export type SubscriptionPriceTier = 'creator' | 'pro' | 'team' | 'scale';
 
 /**
  * Stable Stripe price contracts keyed by Genfeed tier, never by Stripe product
@@ -254,6 +268,12 @@ export const SUBSCRIPTION_PRICE_CONTRACTS = {
     includedMonthlyCredits: TIER_INCLUDED_MONTHLY_CREDITS.scale,
     interval: 'month',
     unitAmount: PLAN_PRICES.scale * 100,
+  },
+  team: {
+    currency: 'usd',
+    includedMonthlyCredits: TIER_INCLUDED_MONTHLY_CREDITS.team,
+    interval: 'month',
+    unitAmount: PLAN_PRICES.team * 100,
   },
 } as const satisfies Record<
   SubscriptionPriceTier,
@@ -593,6 +613,31 @@ export const websitePlans: WebsitePlanProps[] = [
       'Every app, with credits included, for one workspace and one seat.',
   },
 
+  // Team Tier - a small team or agency, a few client workspaces
+  {
+    cta: 'Start Team',
+    ctaHref: `${process.env.NEXT_PUBLIC_APPS_APP_ENDPOINT || 'https://app.genfeed.ai'}/sign-up?plan=team`,
+    description: 'Every app for a small team and its first clients',
+    features: [
+      `Trend scans and competitor ad scans: ${formatResearchScanLimit(RESEARCH_SCAN_LIMITS[SubscriptionTier.TEAM])} each`,
+      'Everything else in Pro',
+      `${TEAM_SEAT_LIMIT} seats`,
+      `${TEAM_ORGANIZATION_LIMIT} client workspaces`,
+      `${TEAM_API_RATE_LIMIT} API requests/min`,
+    ],
+    includedCredits: TIER_INCLUDED_MONTHLY_CREDITS.team,
+    interval: 'month',
+    label: PLAN_LABELS.team,
+    outputs: null,
+    price: PLAN_PRICES.team,
+    stripePriceId: STRIPE_PRICE_IDS.team,
+    target: 'Small teams and agencies',
+    tier: 'team',
+    type: 'subscription',
+    valueProposition:
+      'Share one plan with your team and run your first client workspaces.',
+  },
+
   // Scale Tier - higher-entry team studio
   {
     cta: 'Start Scale',
@@ -600,7 +645,7 @@ export const websitePlans: WebsitePlanProps[] = [
     description: 'One studio for teams, organizations, and brands',
     features: [
       `Trend scans and competitor ad scans: ${formatResearchScanLimit(RESEARCH_SCAN_LIMITS[SubscriptionTier.SCALE])} each`,
-      'Everything else in Pro',
+      'Everything else in Team',
       'Unlimited seats and client workspaces',
       'Brand model training',
       `${SCALE_API_RATE_LIMIT} API requests/min`,
@@ -821,6 +866,7 @@ export const PLAN_COPY = {
   payg: buildPlanCopy('payg'),
   pro: buildPlanCopy('pro'),
   scale: buildPlanCopy('scale'),
+  team: buildPlanCopy('team'),
 } satisfies Record<PlanTier, PlanCopyProps>;
 
 /**

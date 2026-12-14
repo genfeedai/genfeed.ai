@@ -20,6 +20,7 @@ export interface PricingTokens {
   apiRateCreator: number;
   apiRateFree: number;
   apiRateScale: number;
+  apiRateTeam: number;
   creatorCredits: number;
   creatorName: string;
   creatorPrice: number;
@@ -49,13 +50,19 @@ export interface PricingTokens {
     free: ScanLimitToken;
     pro: ScanLimitToken;
     scale: ScanLimitToken;
+    team: ScanLimitToken;
   };
   /** What the first payment costs and the credits it buys, in dollars. */
   starterPayUsd: number;
   starterValueUsd: number;
+  teamCredits: number;
+  teamName: string;
+  teamPrice: number;
+  teamSeats: number;
+  teamWorkspaces: number;
 }
 
-export type PricingPlanTier = 'payg' | 'creator' | 'pro' | 'scale';
+export type PricingPlanTier = 'payg' | 'creator' | 'pro' | 'team' | 'scale';
 
 export interface PricingCompareLabels {
   adScans: string;
@@ -147,6 +154,7 @@ export interface PricingPageCopy {
   plans: {
     creditsIncluded: (credits: number) => string;
     customCreditTerms: string;
+    enterpriseLink: string;
     from: string;
     getStarted: string;
     launchBadge: string;

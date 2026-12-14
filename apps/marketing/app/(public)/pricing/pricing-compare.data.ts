@@ -27,6 +27,7 @@ export const COMPARE_TIERS: readonly PlanTier[] = [
   'payg',
   'creator',
   'pro',
+  'team',
   'scale',
 ];
 
@@ -37,6 +38,7 @@ const ENTITLEMENT_TIER: Record<PlanTier, SubscriptionTier> = {
   payg: SubscriptionTier.FREE,
   pro: SubscriptionTier.PRO,
   scale: SubscriptionTier.SCALE,
+  team: SubscriptionTier.TEAM,
 };
 
 export interface PricingCompareRow {

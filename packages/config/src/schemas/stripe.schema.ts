@@ -19,6 +19,9 @@ export const stripeSchema = {
   STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY: Joi.string()
     .pattern(/^price_[A-Za-z0-9]+$/)
     .optional(),
+  STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY: Joi.string()
+    .pattern(/^price_[A-Za-z0-9]+$/)
+    .optional(),
   STRIPE_PUBLISHABLE_KEY: conditionalRequired(),
   STRIPE_SECRET_KEY: conditionalRequired(),
   STRIPE_WEBHOOK_SIGNING_SECRET: conditionalRequired(),

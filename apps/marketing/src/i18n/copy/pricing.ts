@@ -17,6 +17,9 @@ import {
   PRO_LAUNCH_PROMOTION,
   RESEARCH_SCAN_LIMITS,
   SCALE_API_RATE_LIMIT,
+  TEAM_API_RATE_LIMIT,
+  TEAM_ORGANIZATION_LIMIT,
+  TEAM_SEAT_LIMIT,
 } from '@genfeedai/pricing';
 import { serviceOffering } from '@web-components/landing/service-offering.data';
 import type { MarketingLocale } from '../locale-codes';
@@ -61,6 +64,7 @@ export function getPricingTokens(locale: MarketingLocale): PricingTokens {
     apiRateCreator: CREATOR_API_RATE_LIMIT,
     apiRateFree: FREE_API_RATE_LIMIT,
     apiRateScale: SCALE_API_RATE_LIMIT,
+    apiRateTeam: TEAM_API_RATE_LIMIT,
     creatorCredits: getPlanByTier('creator').includedCredits ?? 0,
     creatorName: PLAN_COPY.creator.name,
     creatorPrice: getPlanByTier('creator').price ?? 0,
@@ -96,11 +100,17 @@ export function getPricingTokens(locale: MarketingLocale): PricingTokens {
       free: toScanToken(SubscriptionTier.FREE),
       pro: toScanToken(SubscriptionTier.PRO),
       scale: toScanToken(SubscriptionTier.SCALE),
+      team: toScanToken(SubscriptionTier.TEAM),
     },
     starterPayUsd: ONBOARDING_STARTER_PACK.credits / PAYG_CREDITS_PER_USD,
     starterValueUsd:
       (ONBOARDING_STARTER_PACK.credits + (ONBOARDING_STARTER_PACK.bonus ?? 0)) /
       PAYG_CREDITS_PER_USD,
+    teamCredits: getPlanByTier('team').includedCredits ?? 0,
+    teamName: PLAN_COPY.team.name,
+    teamPrice: getPlanByTier('team').price ?? 0,
+    teamSeats: TEAM_SEAT_LIMIT,
+    teamWorkspaces: TEAM_ORGANIZATION_LIMIT,
     usd: (value) => `$${number.format(value)}`,
   };
 }

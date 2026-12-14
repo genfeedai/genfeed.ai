@@ -76,7 +76,14 @@ describe('plan lookups', () => {
   it('lists exactly one plan per tier', () => {
     const tiers = websitePlans.map((plan) => plan.tier);
 
-    expect(tiers).toEqual(['payg', 'creator', 'pro', 'scale', 'enterprise']);
+    expect(tiers).toEqual([
+      'payg',
+      'creator',
+      'pro',
+      'team',
+      'scale',
+      'enterprise',
+    ]);
   });
 });
 
@@ -85,6 +92,7 @@ describe('plan price formatting', () => {
     expect(formatPlanPriceLabel('payg')).toBe('From $10');
     expect(formatPlanPriceLabel('creator')).toBe('$19/mo');
     expect(formatPlanPriceLabel('pro')).toBe('$49/mo');
+    expect(formatPlanPriceLabel('team')).toBe('$149/mo');
     expect(formatPlanPriceLabel('scale')).toBe('$499/mo');
     expect(formatPlanPriceLabel('enterprise')).toBe('Custom');
   });
@@ -446,16 +454,18 @@ describe('pricing constants', () => {
 });
 
 describe('website plan catalogue', () => {
-  it('publishes the five plans in presentation order', () => {
+  it('publishes the six plans in presentation order', () => {
     expect(websitePlans.map((plan) => plan.label)).toEqual([
       'Pay As You Go',
       'Creator',
       'Pro',
+      'Team',
       'Scale',
       'Enterprise',
     ]);
     expect(websitePlans.map((plan) => plan.type)).toEqual([
       'payg',
+      'subscription',
       'subscription',
       'subscription',
       'subscription',
@@ -465,6 +475,7 @@ describe('website plan catalogue', () => {
       0,
       19,
       49,
+      149,
       499,
       null,
     ]);
@@ -522,8 +533,21 @@ describe('website plan catalogue', () => {
     expect(scale.features).toContain('Unlimited seats and client workspaces');
     expect(scale.features).toContain('Brand model training');
     expect(scale.features).toContain('600 API requests/min');
-    expect(scale.features).toContain('Everything else in Pro');
+    expect(scale.features).toContain('Everything else in Team');
     expect(scale.outputs).toBeNull();
+  });
+
+  it('sells Team at $149 with 15,000 credits, 5 seats and 3 client workspaces', () => {
+    const team = getPlanByTier('team');
+
+    expect(team.price).toBe(149);
+    expect(team.includedCredits).toBe(15_000);
+    expect(team.includedCredits).toBe(TIER_INCLUDED_MONTHLY_CREDITS.team);
+    expect(team.features).toContain('5 seats');
+    expect(team.features).toContain('3 client workspaces');
+    expect(team.features).toContain('450 API requests/min');
+    expect(team.features).toContain('Everything else in Pro');
+    expect(team.features).not.toContain('Brand model training');
   });
 
   it('leaves Enterprise outputs open for custom terms', () => {

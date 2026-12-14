@@ -15,7 +15,7 @@
     "invitations": "Invitations",
     "noInvitations": "No invitations",
     "getTier": "Get {tier}",
-    "unlockTeamMembers": "Unlock team members with {tier}"
+    "unlockTeamMembers": "Unlock team members with the {tier} plan"
   },
   "generationDefaults": {
     "generationDefaults": "Generation Defaults",
