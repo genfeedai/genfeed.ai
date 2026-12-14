@@ -67,7 +67,7 @@ export class ChannelHistoryService {
           isConnected: true,
           isDeleted: false,
           organizationId: { in: organizations.map((org) => org.id) },
-          brand: { isDeleted: false, isActive: true },
+          brand: { is: { isDeleted: false, isActive: true } },
           platform: {
             in: [
               'TWITTER',

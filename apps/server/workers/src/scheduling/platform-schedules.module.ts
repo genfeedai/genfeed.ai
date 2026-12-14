@@ -65,6 +65,7 @@ import { CronXRepliesModule } from '@workers/crons/x-replies/cron.x-replies.modu
 import { CronYoutubeModule } from '@workers/crons/youtube/cron.youtube.module';
 import { QueueMetricsModule } from '@workers/monitoring/queue-metrics.module';
 import { NotificationDeliveryRecoveryModule } from '@workers/processors/api/queues/notification-delivery/notification-delivery-recovery.module';
+import { ChannelHistoryService } from '@workers/scheduling/channel-history.service';
 import { PendingWorkflowExecutionReconcileService } from '@workers/scheduling/pending-workflow-execution-reconcile.service';
 import { PlatformAccountTaskHandlers } from '@workers/scheduling/platform-account-task-handlers.service';
 import { PlatformMediaSchedulesService } from '@workers/scheduling/platform-media-schedules.service';
@@ -79,7 +80,6 @@ import { ProviderModelFetchService } from '@workers/scheduling/provider-model-fe
 import { PublishSweepsProcessor } from '@workers/scheduling/publish-sweeps.processor';
 import { WorkflowContinuationReconcileService } from '@workers/scheduling/workflow-continuation-reconcile.service';
 import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
-import { ChannelHistoryService } from './channel-history.service';
 
 @Module({
   imports: [

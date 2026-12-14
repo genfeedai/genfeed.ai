@@ -6,12 +6,12 @@ import { CronLifecycleEmailsService } from '@workers/crons/lifecycle-emails/cron
 import { CronNotificationRetentionService } from '@workers/crons/notification-retention/cron.notification-retention.service';
 import { CronOAuthClientCleanupService } from '@workers/crons/oauth-client-cleanup/cron.oauth-client-cleanup.service';
 import { QueueMetricsService } from '@workers/monitoring/queue-metrics.service';
+import { ChannelHistoryService } from '@workers/scheduling/channel-history.service';
 import {
   PLATFORM_SCHEDULED_TASKS,
   type PlatformTaskHandler,
 } from '@workers/scheduling/platform-schedules.constants';
 import { PlatformSearchSchedulesService } from '@workers/scheduling/platform-search-schedules.service';
-import { ChannelHistoryService } from './channel-history.service';
 
 /** Billing, credential, email, admin recap, notification-retention and queue-metrics tasks. */
 @Injectable()
