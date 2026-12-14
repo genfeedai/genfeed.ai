@@ -19,6 +19,7 @@ import {
   getPublishingReleaseHref,
   normalizePostsPlatform,
 } from '@helpers/content/posts.helper';
+import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import {
   isCollectionFetchReady,
@@ -89,7 +90,7 @@ import { parsePostsSource } from '@/features/posts/list/posts-list-query';
 import { targetManualPostAction } from '@/features/posts/release/release-actions';
 import ReleaseDetailDrawer from '@/features/posts/release/release-detail-drawer';
 import {
-  isTargetBlockedByReadiness,
+  canRetryTarget,
   isTargetLive,
 } from '@/features/posts/shared/release-status.helpers';
 import { usePublishingRowRefresh } from './use-publishing-row-refresh';
@@ -460,17 +461,11 @@ export default function PublishingContentLibrary() {
       if (item.release) {
         const service = await getReleasesService();
         const results = await Promise.allSettled(
-          (item.release.targets ?? [])
-            .filter(
-              (target) =>
-                target.executionState === TargetExecutionState.FAILED &&
-                !isTargetBlockedByReadiness(target),
-            )
-            .map((target) =>
-              service.updateTarget(item.id, target.id, {
-                executionState: TargetExecutionState.SCHEDULED,
-              }),
-            ),
+          (item.release.targets ?? []).filter(canRetryTarget).map((target) =>
+            service.updateTarget(item.id, target.id, {
+              executionState: TargetExecutionState.SCHEDULED,
+            }),
+          ),
         );
         const failure = results.find((result) => result.status === 'rejected');
         if (failure?.status === 'rejected') throw failure.reason;
@@ -529,12 +524,8 @@ export default function PublishingContentLibrary() {
     item.type === 'post' &&
     Boolean(
       item.release
-        ? item.release.targets?.some(
-            (target) =>
-              target.executionState === TargetExecutionState.FAILED &&
-              !isTargetBlockedByReadiness(target),
-          )
-        : item.status === 'failed',
+        ? item.release.targets?.some(canRetryTarget)
+        : item.status === 'failed' && !publishRecovery(item.targetError),
     );
   // The posts behind a row, which the one delete flow works on. A release is
   // its channel posts; articles and newsletters are not posts and have none.

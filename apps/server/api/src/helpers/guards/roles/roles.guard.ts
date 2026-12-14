@@ -7,6 +7,7 @@ import {
   ROLES_KEY,
   SKIP_ROLES_KEY,
 } from '@api/helpers/decorators/roles/roles.decorator';
+import { readRequestMembership } from '@api/helpers/guards/roles/request-membership.util';
 import { resolveApiKeyEffectiveMemberRole } from '@api/helpers/utils/auth/api-key-role.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
@@ -34,6 +35,12 @@ export interface AssertRolesOptions {
    * requiring it to equal `user.organizationId` (#12762).
    */
   allowTargetOrganizationMembership?: boolean;
+  /**
+   * Accept the membership an earlier guard read for this request. Only the
+   * guard adapter sets it: in-process callers can run long after the guards,
+   * so they read again.
+   */
+  canReuseRequestMembership?: boolean;
   /** Explicit target organization id when checking inside a controller handler. */
   targetOrganizationId?: string;
 }
@@ -65,7 +72,7 @@ export class RolesGuard implements CanActivate {
       context.switchToHttp().getRequest<RolesGuardRequest>(),
       requiredRoles,
       skipRoles,
-      { allowTargetOrganizationMembership },
+      { allowTargetOrganizationMembership, canReuseRequestMembership: true },
     );
   }
 
@@ -158,22 +165,12 @@ export class RolesGuard implements CanActivate {
     }
 
     // MEMBERSHIP CHECK: Verify user is an active member of the organization.
-    // Target-organization checks run inside that organization's tenant context
-    // so a check triggered from a handler (after TenantContextInterceptor) still
-    // matches the Prisma tenant guard without touching crossOrgUnsafe.
-    const findMember = () =>
-      this.membersService.findOne(
-        {
-          isActive: true,
-          isDeleted: false,
-          organizationId: organizationId,
-          userId: authenticatedUserId,
-        },
-        [PopulateBuilder.withFields('role', ['id', 'key', 'label'])],
-      );
-    const member = options?.allowTargetOrganizationMembership
-      ? await runWithTenantContext({ organizationId }, findMember)
-      : await findMember();
+    const member = await this.findMembership(
+      req,
+      organizationId,
+      authenticatedUserId,
+      options,
+    );
 
     if (!member) {
       throw new HttpException(
@@ -222,6 +219,34 @@ export class RolesGuard implements CanActivate {
 
     this.recordVerifiedTargetScope(req, scopeKey);
     return true;
+  }
+
+  /**
+   * The user's active membership of the organization, with its role.
+   * Target-organization checks run inside that organization's tenant context
+   * so a check triggered from a handler (after TenantContextInterceptor) still
+   * matches the Prisma tenant guard without touching crossOrgUnsafe.
+   */
+  private async findMembership(
+    req: RolesGuardRequest,
+    organizationId: string,
+    userId: string,
+    options?: AssertRolesOptions,
+  ) {
+    const recorded = options?.canReuseRequestMembership
+      ? readRequestMembership(req, organizationId, userId)
+      : undefined;
+    if (recorded !== undefined) {
+      return recorded;
+    }
+    const findMember = () =>
+      this.membersService.findOne(
+        { isActive: true, isDeleted: false, organizationId, userId },
+        [PopulateBuilder.withFields('role', ['id', 'key', 'label'])],
+      );
+    return options?.allowTargetOrganizationMembership
+      ? runWithTenantContext({ organizationId }, findMember)
+      : findMember();
   }
 
   private buildVerifiedScopeKey(

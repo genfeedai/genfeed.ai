@@ -40,6 +40,7 @@ export interface PublishingContentLibraryItem {
   /** First media item of a social post; `null` when the post is text only. */
   media?: PublishingContentMedia | null;
   release?: IReleaseGroup;
+  targetError?: IPost['targetError'];
   publishedAt?: string | null;
   scheduledAt?: string | null;
   channel: string;
@@ -389,6 +390,7 @@ export function createPublishingContentLibraryItems({
       createdAt: post.createdAt,
       format: resolvePostFormat(post),
       id: post.id,
+      targetError: post.targetError,
       isInboxDelivery: post.isInboxDelivery === true,
       media: toPostMedia(firstLiveIngredient(post.ingredients)),
       publishedAt: post.publishedAt

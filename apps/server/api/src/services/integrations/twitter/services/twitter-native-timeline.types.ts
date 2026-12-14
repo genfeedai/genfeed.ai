@@ -65,5 +65,11 @@ export interface TwitterTimelinePost {
   authorFollowersCount?: number;
   isRetweet: boolean;
   inReplyToId: string | null;
-  metrics?: { likes: number; comments: number; shares: number };
+  metrics?: {
+    likes: number;
+    comments: number;
+    shares: number;
+    /** Impressions; absent when X returned none for this post. */
+    views?: number;
+  };
 }

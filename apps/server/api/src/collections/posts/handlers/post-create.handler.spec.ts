@@ -165,6 +165,17 @@ describe('createPost draft boundary', () => {
     expect(youtubeUploads).toEqual([]);
   });
 
+  it('records no activity for a reply or comment saved under a parent post', async () => {
+    const post = await createPost({
+      createPostDto: { ...draft, parentId: 'parent-post' },
+      dependencies,
+      identity,
+    });
+
+    expect(post).toEqual(expect.objectContaining({ parentId: 'parent-post' }));
+    expect(activities).toEqual([]);
+  });
+
   it.each([
     TargetExecutionState.SCHEDULED,
     TargetExecutionState.PUBLISHING,

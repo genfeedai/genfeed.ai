@@ -6,6 +6,7 @@ import {
 } from '@api/helpers/decorators/roles/roles.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { ReadOnlyRoleGuard } from '@api/helpers/guards/read-only-role/read-only-role.guard';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import {
@@ -230,6 +231,64 @@ describe('ReadOnlyRoleGuard', () => {
       ),
     ).resolves.toBe(true);
     expect(membersService.findOne).not.toHaveBeenCalled();
+  });
+
+  describe('sharing its membership read with RolesGuard', () => {
+    let rolesGuard: RolesGuard;
+
+    const writeContext = () =>
+      contextFor(PlainController, 'write', {
+        method: 'POST',
+        user: sessionUser(),
+      });
+
+    beforeEach(() => {
+      rolesGuard = new RolesGuard(
+        new Reflector(),
+        membersService as unknown as MembersService,
+      );
+      // The member is found once; any further read finds nobody.
+      membersService.findOne
+        .mockResolvedValueOnce({ role: { key: MemberRole.CREATOR } })
+        .mockResolvedValue(null);
+    });
+
+    it('decides the same request from one read', async () => {
+      const context = writeContext();
+
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+      await expect(rolesGuard.canActivate(context)).resolves.toBe(true);
+    });
+
+    it('reads again for the next request, so a removal applies to it', async () => {
+      await expect(guard.canActivate(writeContext())).resolves.toBe(true);
+
+      await expectForbidden(rolesGuard.canActivate(writeContext()));
+    });
+
+    it('reads again for an in-process check on the same request', async () => {
+      const context = writeContext();
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+
+      await expectForbidden(
+        rolesGuard.assertRoles(context.switchToHttp().getRequest(), [
+          MemberRole.CREATOR,
+        ]),
+      );
+    });
+
+    it('does not carry a read over to another organization', async () => {
+      const request = { method: 'POST', user: sessionUser() };
+      await expect(
+        guard.canActivate(contextFor(PlainController, 'write', request)),
+      ).resolves.toBe(true);
+
+      request.user = sessionUser({ organizationId: testId('other-org') });
+
+      await expectForbidden(
+        rolesGuard.canActivate(contextFor(PlainController, 'write', request)),
+      );
+    });
   });
 
   it('ignores a non-http context', async () => {

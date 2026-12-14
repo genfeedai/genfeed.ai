@@ -5,6 +5,7 @@ import {
   type ContextEmbeddingProviderService,
 } from '@api/collections/contexts/services/context-embedding-provider.service';
 import type { ContextEmbeddingWriteService } from '@api/collections/contexts/services/context-embedding-write.service';
+import type { KnowledgeEmbeddingCompletionService } from '@api/collections/contexts/services/knowledge-embedding-completion.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   type ContextEmbeddingJob,
@@ -12,6 +13,7 @@ import {
   type ContextEntry,
   Prisma,
 } from '@genfeedai/prisma';
+import type { LoggerService } from '@libs/logger/logger.service';
 import { describe, expect, it, vi } from 'vitest';
 
 function fixture() {
@@ -114,17 +116,36 @@ function fixture() {
       return Array(1024).fill(0.1);
     }),
   };
+  const completion = {
+    completeWhenSettled: vi.fn().mockImplementation(async () => {
+      expect(inTransaction).toBe(false);
+    }),
+  };
+  const logger = { warn: vi.fn() };
   const service = new ContextEmbeddingService(
     prisma as unknown as PrismaService,
     writer as unknown as ContextEmbeddingWriteService,
     provider as unknown as ContextEmbeddingProviderService,
+    completion as unknown as KnowledgeEmbeddingCompletionService,
+    logger as unknown as LoggerService,
   );
   const payload = {
     jobId: job.id,
     organizationId: job.organizationId,
     generation: job.generation,
   };
-  return { service, payload, job, entry, tx, prisma, writer, provider };
+  return {
+    service,
+    payload,
+    job,
+    entry,
+    tx,
+    prisma,
+    writer,
+    provider,
+    completion,
+    logger,
+  };
 }
 
 describe('database-authoritative context embedding execution', () => {
@@ -145,6 +166,13 @@ describe('database-authoritative context embedding execution', () => {
     );
     expect(f.writer.assertPrincipal).toHaveBeenCalledTimes(2);
     expect(f.prisma.$transaction).toHaveBeenCalledTimes(2);
+  });
+  it('offers the committed job for manifest completion without failing it when that check fails', async () => {
+    const f = fixture();
+    f.completion.completeWhenSettled.mockRejectedValue(new Error('lock wait'));
+    await expect(f.service.process(f.payload)).resolves.toBeUndefined();
+    expect(f.completion.completeWhenSettled).toHaveBeenCalledWith(f.payload);
+    expect(f.logger.warn).toHaveBeenCalledOnce();
   });
   it('rejects a duplicate delivered identity whose job is no longer due', async () => {
     const f = fixture();

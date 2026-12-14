@@ -20,7 +20,7 @@ import {
   type TextCreditHold,
 } from '@api/helpers/utils/credits/text-credit-hold.util';
 import {
-  calculateEstimatedTextCredits,
+  calculateSettledTextCredits,
   getMinimumTextCredits,
 } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import {
@@ -257,11 +257,12 @@ export class MasterPromptGeneratorService {
         );
       }
 
-      const content = await this.replicateService.generateTextCompletionSync(
-        DEFAULT_TEXT_MODEL,
-        input,
-        textDispatchApiKey(byok, DEFAULT_TEXT_MODEL),
-      );
+      const { text: content, usage } =
+        await this.replicateService.generateTextCompletionWithUsage(
+          DEFAULT_TEXT_MODEL,
+          input,
+          textDispatchApiKey(byok, DEFAULT_TEXT_MODEL),
+        );
 
       if (!content) {
         throw new Error('No response from Replicate');
@@ -271,10 +272,11 @@ export class MasterPromptGeneratorService {
         await this.settleHeldCredits(
           billingContext,
           hold,
-          calculateEstimatedTextCredits(
+          calculateSettledTextCredits(
             await this.getDefaultTextModel(),
             input,
             content,
+            usage,
           ),
           'Master prompt generation',
         );

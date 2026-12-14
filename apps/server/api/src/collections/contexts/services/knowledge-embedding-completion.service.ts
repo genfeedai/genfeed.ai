@@ -16,7 +16,9 @@ import {
   KnowledgeRefreshRunStatus,
   KnowledgeRetentionState,
 } from '@genfeedai/contracts';
+import type { ContextEmbeddingJobData } from '@genfeedai/contracts/queue';
 import {
+  ContextEmbeddingJobStatus,
   type KnowledgeEmbeddingManifest,
   type KnowledgeSource,
   type KnowledgeSourceVersion,
@@ -41,6 +43,8 @@ function record(value: unknown): Record<string, unknown> {
 @Traced()
 @Injectable()
 export class KnowledgeEmbeddingCompletionService {
+  private readonly promotions = new Map<string, Promise<unknown>>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly writer: ContextEmbeddingWriteService,
@@ -181,40 +185,109 @@ export class KnowledgeEmbeddingCompletionService {
           processingError: null,
         },
       });
-      const jobs = [];
-      for (const [index, chunk] of input.chunks.entries()) {
-        const saved = await this.writer.writeInTransaction(
-          tx,
-          {
-            contextBaseId: input.contextBaseId,
-            organizationId: input.organizationId,
-            dto: { content: chunk.content, metadata: chunk.metadata },
-            knowledgeLink: {
-              knowledgeSourceId: input.sourceId,
-              knowledgeSourceVersionId: input.versionId,
-            },
-            principal: { origin: 'ACTOR', actor: input.initiatingActor },
-          },
-          model,
-          generation,
-          { id: manifest.id, index },
-        );
-        jobs.push(saved.job);
-      }
+      const jobs = await this.writer.writeKnowledgeChunksInTransaction(tx, {
+        actor: input.initiatingActor,
+        chunks: input.chunks,
+        contextBaseId: input.contextBaseId,
+        generation,
+        manifestId: manifest.id,
+        modelIdentifier: model,
+        organizationId: input.organizationId,
+        sourceId: input.sourceId,
+        versionId: input.versionId,
+      });
       return { manifest, jobs };
     });
-    for (const job of result.jobs) {
+    if (result.jobs.length > 0) {
       try {
-        await this.queue.enqueue({
-          jobId: job.id,
-          organizationId: job.organizationId,
-          generation: job.generation,
-        });
+        await this.queue.enqueueMany(
+          result.jobs.map((job) => ({
+            jobId: job.id,
+            organizationId: job.organizationId,
+            generation: job.generation,
+          })),
+        );
       } catch {
         /* The committed ledger remains due for bounded transport recovery. */
       }
     }
     return result.manifest;
+  }
+
+  /**
+   * Promotes a manifest as soon as its last job settles. Each settled job runs
+   * only the two indexed reads below; `complete` still owns every authorization
+   * and integrity check, and the sweep recovers any promotion missed here.
+   */
+  async completeWhenSettled({
+    jobId,
+    organizationId,
+    generation,
+  }: ContextEmbeddingJobData): Promise<void> {
+    const settled = await this.prisma.contextEmbeddingJob.findFirst({
+      where: {
+        id: jobId,
+        organizationId,
+        generation,
+        isDeleted: false,
+        status: {
+          in: [
+            ContextEmbeddingJobStatus.SUCCEEDED,
+            ContextEmbeddingJobStatus.FAILED,
+            ContextEmbeddingJobStatus.CANCELLED,
+          ],
+        },
+      },
+      select: {
+        contextEntry: {
+          select: {
+            knowledgeEmbeddingManifestId: true,
+            knowledgeSourceId: true,
+            knowledgeSourceVersionId: true,
+          },
+        },
+      },
+    });
+    const manifestId = settled?.contextEntry.knowledgeEmbeddingManifestId;
+    const sourceId = settled?.contextEntry.knowledgeSourceId;
+    const versionId = settled?.contextEntry.knowledgeSourceVersionId;
+    if (!manifestId || !sourceId || !versionId) return;
+    // Read after this job's commit, so the last job to settle always sees none.
+    const unfinished = await this.prisma.contextEmbeddingJob.findFirst({
+      where: {
+        organizationId,
+        generation,
+        isDeleted: false,
+        status: {
+          in: [
+            ContextEmbeddingJobStatus.PENDING,
+            ContextEmbeddingJobStatus.RETRYABLE,
+            ContextEmbeddingJobStatus.PROCESSING,
+          ],
+        },
+        contextEntry: {
+          is: {
+            organizationId,
+            knowledgeEmbeddingManifestId: manifestId,
+            isDeleted: false,
+          },
+        },
+      },
+      select: { id: true },
+    });
+    if (unfinished) return;
+    const key = `${organizationId}:${manifestId}:${generation}`;
+    let promotion = this.promotions.get(key);
+    if (!promotion) {
+      promotion = this.complete(
+        organizationId,
+        sourceId,
+        versionId,
+        manifestId,
+      ).finally(() => this.promotions.delete(key));
+      this.promotions.set(key, promotion);
+    }
+    await promotion;
   }
 
   async complete(

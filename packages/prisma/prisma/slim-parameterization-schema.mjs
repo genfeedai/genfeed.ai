@@ -16,9 +16,12 @@
 // (outliers, PostgreSQL) failed in CI on a held response whose evidence rows had
 // been written without their parameter types. So every root of every model
 // stays, and what is cut is the depth below it: a root keeps its own arguments
-// and the where-input and the filters of its scalar fields (`{ in: [...] }`).
-// The where-inputs of related models and the nested relation writes, which are
-// most of the graph, are the part that is dropped.
+// and the filters of its scalar fields (`{ in: [...] }`). The one exception is
+// `where`, which is kept whole: tenant scoping, keyset pages and relation
+// filters put ids, slugs and cursors under `AND`, `OR` and `some`, and left as
+// literals they compiled a new plan on almost every request, 10 to 46 times the
+// client CPU of a cached one (#13135). What is dropped, the nested relation
+// writes and the arguments of nested selections, is still most of the graph.
 //
 // This file lives in prisma/ because the image builds copy only this directory
 // and prisma.config.mjs before they install, and prisma/generate-client.mjs,
@@ -172,7 +175,7 @@ export function encodeGraph(graph) {
 
 /**
  * Keeps the roots `depthOf` names, and the nodes within that many levels below
- * each. An edge whose child node is cut keeps its flags and loses its child, so
+ * each; everything under a `where` argument is kept at any depth. An edge whose child node is cut keeps its flags and loses its child, so
  * the runtime leaves that value as a literal. Nodes and strings are renumbered.
  *
  * @param {ReturnType<typeof decodeGraph>} graph
@@ -215,7 +218,10 @@ export function pruneGraph(graph, depthOf) {
           !isLeafFilter(graph.inputNodes[edge.childNodeId])
         )
           continue;
-        pending.push(['input', edge.childNodeId, depth - 1]);
+        // Infinity carries down, so the whole `where` subtree is followed.
+        const childDepth =
+          graph.strings[edge.name] === 'where' ? Infinity : depth - 1;
+        pending.push(['input', edge.childNodeId, childDepth]);
       }
     } else {
       for (const edge of graph.outputNodes[id]) {

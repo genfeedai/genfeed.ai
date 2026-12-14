@@ -12,7 +12,10 @@ import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-w
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
-import { calculateEstimatedTextCredits } from '@api/helpers/utils/text-pricing/text-pricing.util';
+import {
+  calculateSettledTextCredits,
+  type ReportedTextUsage,
+} from '@api/helpers/utils/text-pricing/text-pricing.util';
 import { scopedWhere } from '@api/index';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
@@ -670,6 +673,7 @@ to act on it, and the metrics it relates to.`;
               await this.calculateDefaultTextCharge(
                 { max_completion_tokens: maxTokens, prompt },
                 response.choices?.[0]?.message?.content ?? '',
+                response.usage,
               ),
             );
           },
@@ -697,6 +701,7 @@ to act on it, and the metrics it relates to.`;
   private async calculateDefaultTextCharge(
     input: Record<string, unknown>,
     output: string,
+    usage: ReportedTextUsage | undefined,
   ): Promise<number> {
     const model = await this.modelsService.findOne({
       key: baseModelKey(DEFAULT_TEXT_MODEL),
@@ -708,6 +713,6 @@ to act on it, and the metrics it relates to.`;
       );
     }
 
-    return calculateEstimatedTextCredits(model, input, output);
+    return calculateSettledTextCredits(model, input, output, usage);
   }
 }

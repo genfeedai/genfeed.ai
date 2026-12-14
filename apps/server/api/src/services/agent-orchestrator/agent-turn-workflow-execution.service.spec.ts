@@ -98,7 +98,7 @@ function setup(
     { checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true) },
     {
       getDefaultModelKey: vi.fn().mockResolvedValue('model'),
-      getRoundCredits: vi.fn().mockResolvedValue(1),
+      getMaximumRoundCredits: vi.fn().mockResolvedValue(1),
     },
     context,
     plan,

@@ -3049,22 +3049,24 @@
         "tier": "Size of the win",
         "type": "Type"
       },
-      "footnote": "Multiple is a video's views divided by its creator's typical post: the median of their last 20 posts older than 48 hours (the number in brackets). Genfeed calculates it from the platform's public counts. YouTube joins once its policy step is done.",
+      "footnote": "Multiple is a post's views divided by its creator's typical post: the median of their last 20 posts older than 48 hours (the number in brackets). Genfeed calculates it from the platform's public counts. YouTube joins once its policy step is done.",
       "groups": {
         "creator": "Creator",
         "none": "No grouping"
       },
-      "intro": "Recent videos that beat their own creator's typical post. Click a row to watch it.",
+      "intro": "Recent posts that beat their own creator's typical post. Click a row to open it.",
       "loadError": "The outlier list could not be loaded",
       "openOriginal": "Open original",
       "platforms": {
         "instagram": "Instagram",
         "tiktok": "TikTok",
-        "youtube": "YouTube"
+        "youtube": "YouTube",
+        "twitter": "X"
       },
       "player": {
         "summary": "{multiple} their usual: {views} views against a typical {median}",
-        "terms": "Plays in {platform}'s own player, with its branding and the creator's name. Genfeed keeps the link and the numbers, never the video file. Numbers read on {date}."
+        "terms": "Plays in {platform}'s own player, with its branding and the creator's name. Genfeed keeps the link and the numbers, never the video file. Numbers read on {date}.",
+        "textTerms": "{platform} posts open on {platform}, under the creator's name. Genfeed keeps the link, the start of the text and the numbers. Numbers read on {date}."
       },
       "columns": {
         "multiple": "Multiple",
@@ -3073,19 +3075,19 @@
         "posted": "Posted",
         "tier": "Tier",
         "typical": "Typical post",
-        "video": "Video",
+        "post": "Post",
         "views": "Views"
       },
       "remix": "Remix for my brand",
       "searchLabel": "Search outliers",
       "searchPlaceholder": "Search outliers",
-      "tableLabel": "Outlier videos",
+      "tableLabel": "Outlier posts",
       "tiers": {
         "breakout": "Breakout, 10x or more",
         "outlier": "Outlier, 3x or more"
       },
       "totalLabel": "outliers",
-      "videoBy": "Video by {handle}",
+      "postBy": "Post by {handle}",
       "niches": {
         "ai": "AI",
         "beauty": "Beauty",
@@ -3770,6 +3772,7 @@
     "webhooks": "Webhooks",
     "ads": "Ads",
     "feed": "Feed",
+    "news": "News",
     "trends": "Trends",
     "assets": "Assets",
     "imported": "Imported",

@@ -43,6 +43,26 @@ describe('onboarding-only tool boundary', () => {
   });
 });
 
+describe('thread title instruction', () => {
+  const readSystemText = (seedTitle: string) =>
+    JSON.stringify(
+      buildAgentChatCompletionParams({
+        defaultModelKey: 'model',
+        messages: [{ content: 'Hello', role: 'user' }],
+        model: 'model',
+        prompt: 'Hello',
+        seedTitle,
+        tools: [],
+      }).messages,
+    );
+
+  it('asks for a tagged title on the first turn only, never for JSON', () => {
+    expect(readSystemText('Hello')).toContain('<thread_title>');
+    expect(readSystemText('Hello')).not.toContain('JSON');
+    expect(readSystemText('')).not.toContain('<thread_title>');
+  });
+});
+
 describe('provider-compatible tool definitions', () => {
   const buildParams = (model: string) =>
     buildAgentChatCompletionParams({

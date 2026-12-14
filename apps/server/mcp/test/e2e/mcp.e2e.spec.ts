@@ -59,6 +59,27 @@ describe('MCP server e2e', () => {
       expect(body.error?.message).toBe('Invalid bearer token');
     });
 
+    it('correlates a whoami throttle and its cooldown with distinct tool calls', async () => {
+      const first = await mcp.callTool(E2E_TOKENS.throttled, 'get_account');
+      const retry = await mcp.callTool(E2E_TOKENS.throttled, 'get_account');
+      expect(retry.requestId).not.toBe(first.requestId);
+      for (const { status, headers, body, requestId } of [first, retry]) {
+        expect(status).toBe(429);
+        const wait = Number(headers.get('retry-after'));
+        expect(wait).toBeGreaterThan(0);
+        expect(wait).toBeLessThanOrEqual(30);
+        expect(body).toMatchObject({
+          id: requestId,
+          jsonrpc: '2.0',
+          error: {
+            code: -32029,
+            data: { code: 'rate_limited', retryAfterSeconds: wait },
+          },
+        });
+      }
+      expect(upstreamPaths()).toEqual(['GET /v1/auth/whoami']);
+    });
+
     it('accepts a valid token and initializes the session', async () => {
       const { status, body } = await mcp.initialize(
         E2E_TOKENS.ownerWithAdminScope,

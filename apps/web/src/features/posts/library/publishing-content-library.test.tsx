@@ -511,6 +511,34 @@ describe('PublishingContentLibrary', () => {
     ).toHaveLength(1);
   });
 
+  it('keeps a rejected standalone post available for editing without offering retry', () => {
+    mocks.queryData = {
+      articles: [],
+      newsletters: [],
+      posts: [
+        {
+          ...collections.posts[0],
+          id: 'rejected',
+          description: 'Rejected post',
+          status: PostStatus.FAILED,
+          targetError: {
+            code: 'content_rejected',
+            isRetryable: false,
+            message: 'Edit the post',
+          },
+        },
+      ],
+    };
+    render(<PublishingContentLibrary />);
+    const section = within(screen.getByRole('region', { name: 'needsYou' }));
+    expect(
+      section.getByRole('link', { name: 'Open Rejected post' }),
+    ).toBeVisible();
+    expect(
+      section.queryByRole('button', { name: 'retry' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('has no Needs you section when nothing failed', () => {
     mocks.queryData = {
       articles: [],
@@ -550,6 +578,16 @@ describe('PublishingContentLibrary', () => {
               readiness: { canSchedule: false },
             },
             {
+              id: 'duplicate',
+              platform: Platform.TWITTER,
+              executionState: TargetExecutionState.FAILED,
+              error: {
+                code: 'duplicate_content',
+                isRetryable: false,
+                message: 'Already published',
+              },
+            },
+            {
               id: 'eligible',
               platform: Platform.TWITTER,
               executionState: TargetExecutionState.FAILED,
@@ -567,6 +605,11 @@ describe('PublishingContentLibrary', () => {
         'eligible',
         { executionState: TargetExecutionState.SCHEDULED },
       ),
+    );
+    expect(mocks.updateTarget).not.toHaveBeenCalledWith(
+      'release-retry',
+      'duplicate',
+      expect.anything(),
     );
     expect(mocks.updateTarget).not.toHaveBeenCalledWith(
       'release-retry',

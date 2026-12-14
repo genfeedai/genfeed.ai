@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PostDocument } from '@api/collections/posts/post.schema';
+import { assertPublishRetry } from '@api/collections/posts/services/assert-publish-retry';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -98,6 +99,7 @@ export class PostRetryService {
       );
     }
 
+    assertPublishRetry(post.targetError);
     const now = new Date();
     const scheduledDate =
       post.scheduledDate && post.scheduledDate.getTime() > now.getTime()

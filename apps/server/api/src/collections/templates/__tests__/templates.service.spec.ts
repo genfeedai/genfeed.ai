@@ -4,6 +4,7 @@ import type { TemplateUsageService } from '@api/collections/template-usage/servi
 import type { CreateTemplateDto } from '@api/collections/templates/dto/create-template.dto';
 import { TemplatesService } from '@api/collections/templates/services/templates.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import type { ReportedTextUsage } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { LoggerService } from '@libs/logger/logger.service';
@@ -245,6 +246,13 @@ describe('TemplatesService persistence', () => {
   let failures: { metadata?: Error };
   let usages: Row[];
   let service: TemplatesService;
+  // $0.05 at the 2x text margin is 10 credits; the Sonnet-rate token estimate
+  // for these short prompts is a fraction of one.
+  const reportedUsage: ReportedTextUsage = {
+    completion_tokens: 60,
+    cost: 0.05,
+    prompt_tokens: 700,
+  };
 
   function seed(...rows: Row[]) {
     state.templates.push(...rows);
@@ -265,13 +273,47 @@ describe('TemplatesService persistence', () => {
       },
     };
     const silent = () => undefined;
+    const models = {
+      findOne: async () => ({
+        inputCostPerMillionTokens: 3,
+        outputCostPerMillionTokens: 15,
+        pricingType: 'per-token',
+      }),
+    };
+    const replicate = {
+      generateStructuredTextSync: async (
+        _model: string,
+        request: {
+          input: Record<string, unknown>;
+          onAttempt: (
+            input: Record<string, unknown>,
+            output: string,
+            usage?: ReportedTextUsage,
+          ) => Promise<void>;
+        },
+      ) => {
+        const answer = {
+          rankings: [{ index: 0, reasons: ['fits'], score: 90 }],
+        };
+        await request.onAttempt(
+          request.input,
+          JSON.stringify(answer),
+          reportedUsage,
+        );
+        return answer;
+      },
+      generateTextCompletionWithUsage: async () => ({
+        text: 'Hello Vincent, tweaked',
+        usage: reportedUsage,
+      }),
+    };
     service = new TemplatesService(
       prisma,
       usage as unknown as TemplateUsageService,
       new TemplateMetadataService(prisma),
       { debug: silent, error: silent } as unknown as LoggerService,
-      {} as unknown as ModelsService,
-      {} as unknown as ReplicateService,
+      models as unknown as ModelsService,
+      replicate as unknown as ReplicateService,
     );
   });
 
@@ -582,6 +624,41 @@ describe('TemplatesService persistence', () => {
       lastUsed: expect.any(Date),
       usageCount: 1,
     });
+  });
+
+  it('bills an AI tweak at the charge the provider reported', async () => {
+    seed(templateRow());
+    const charges: number[] = [];
+
+    const result = await service.useTemplate(
+      {
+        additionalInstructions: 'make it warmer',
+        templateId: 'template-1',
+        variables: { name: 'Vincent' },
+      },
+      'org-1',
+      'user-1',
+      (amount) => charges.push(amount),
+    );
+
+    expect(result.generatedContent).toBe('Hello Vincent, tweaked');
+    expect(charges).toEqual([10]);
+  });
+
+  it('bills an AI ranking at the charge the provider reported', async () => {
+    seed(templateRow());
+    const charges: number[] = [];
+
+    const suggestions = await service.suggestTemplates(
+      { goal: 'welcome new users' },
+      'org-1',
+      (amount) => charges.push(amount),
+    );
+
+    expect(suggestions.map((entry) => entry.template.id)).toEqual([
+      'template-1',
+    ]);
+    expect(charges).toEqual([10]);
   });
 
   it('reports a missing prompt before rendering', async () => {

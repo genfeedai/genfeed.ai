@@ -47,10 +47,16 @@ export class PublicNewsletterController {
   @Get('unsubscribe/:token')
   @Header('Cache-Control', 'no-store')
   @Header('Content-Type', 'text/html; charset=utf-8')
-  unsubscribePage(@Req() request: Request): string {
+  unsubscribePage(
+    @Req() request: Request,
+    @Param('token') token: string,
+  ): string {
+    const isTest = this.publicNewsletter.isTestUnsubscribe(token);
     return renderNewsletterNoticePage({
       action: { label: 'Unsubscribe', url: request.originalUrl },
-      message: 'Stop receiving this newsletter?',
+      message: isTest
+        ? 'This is a test email. Trying this link will leave your subscriptions unchanged.'
+        : 'Stop receiving this newsletter?',
       title: 'Unsubscribe',
     });
   }
@@ -62,6 +68,12 @@ export class PublicNewsletterController {
   @Header('Cache-Control', 'no-store')
   @Header('Content-Type', 'text/html; charset=utf-8')
   async unsubscribe(@Param('token') token: string): Promise<string> {
+    if (this.publicNewsletter.isTestUnsubscribe(token)) {
+      return renderNewsletterNoticePage({
+        title: 'Unsubscribe test complete',
+        message: 'No subscriptions were changed.',
+      });
+    }
     const brandLabel = await this.publicNewsletter.unsubscribe(token);
     if (!brandLabel) {
       return renderNewsletterNoticePage({
@@ -103,8 +115,8 @@ export class PublicNewsletterController {
       throw new NotFoundException('Image');
     }
     const url = await this.publicNewsletter.brandAssetUrl(brandId, role);
-    // Short cache: the target is a signed URL that expires.
-    response.setHeader('Cache-Control', 'public, max-age=300');
+    // A cached redirect can outlive the CDN signature or brand visibility.
+    response.setHeader('Cache-Control', 'private, no-store');
     response.redirect(302, url);
   }
 

@@ -50,8 +50,15 @@ const makeProfileResponse = () => ({
 describe('MasterPromptGeneratorService', () => {
   let service: MasterPromptGeneratorService;
 
+  const textCompletion = vi.fn();
   const mockReplicateService = {
-    generateTextCompletionSync: vi.fn(),
+    generateTextCompletionSync: textCompletion,
+    // Completions answer from textCompletion; usage-aware calls report no usage.
+    generateTextCompletionWithUsage: vi.fn(
+      async (...args: Parameters<typeof textCompletion>) => ({
+        text: await textCompletion(...args),
+      }),
+    ),
     run: vi.fn(),
   };
 
@@ -114,9 +121,7 @@ describe('MasterPromptGeneratorService', () => {
 
   it('should parse brand voice analysis from JSON response', async () => {
     const voiceJson = JSON.stringify(makeProfileResponse());
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(
-      voiceJson,
-    );
+    textCompletion.mockResolvedValueOnce(voiceJson);
 
     const result = await service.analyzeBrandVoice(makeBrandData());
 
@@ -134,16 +139,14 @@ describe('MasterPromptGeneratorService', () => {
       style: 'Fun',
       tone: 'Casual',
     })}\n\`\`\``;
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(
-      response,
-    );
+    textCompletion.mockResolvedValueOnce(response);
 
     const result = await service.analyzeBrandVoice(makeBrandData());
     expect(result?.tone).toBe('Casual');
   });
 
   it('should return defaults when AI returns null', async () => {
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(null);
+    textCompletion.mockResolvedValueOnce(null);
 
     const result = await service.analyzeBrandVoice(makeBrandData());
 
@@ -153,9 +156,7 @@ describe('MasterPromptGeneratorService', () => {
   });
 
   it('should return defaults when AI returns invalid JSON', async () => {
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(
-      'This is not JSON at all',
-    );
+    textCompletion.mockResolvedValueOnce('This is not JSON at all');
 
     const result = await service.analyzeBrandVoice(makeBrandData());
 
@@ -168,11 +169,9 @@ describe('MasterPromptGeneratorService', () => {
   });
 
   it('flags only the placeholder voice as a fallback', async () => {
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(null);
+    textCompletion.mockResolvedValueOnce(null);
     const fallback = await service.analyzeBrandVoice(makeBrandData());
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(
-      JSON.stringify(makeProfileResponse()),
-    );
+    textCompletion.mockResolvedValueOnce(JSON.stringify(makeProfileResponse()));
     const analyzed = await service.analyzeBrandVoice(makeBrandData());
 
     expect(isFallbackBrandVoice(fallback)).toBe(true);
@@ -181,24 +180,20 @@ describe('MasterPromptGeneratorService', () => {
   });
 
   it('sends the excerpts of other site pages to the analysis', async () => {
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(
-      JSON.stringify(makeProfileResponse()),
-    );
+    textCompletion.mockResolvedValueOnce(JSON.stringify(makeProfileResponse()));
 
     await service.analyzeBrandVoice({
       ...makeBrandData(),
       pageExcerpts: ['Plans start at twelve dollars a month.'],
     });
 
-    expect(
-      mockReplicateService.generateTextCompletionSync.mock.calls[0][1].prompt,
-    ).toContain('Other site pages:\n- Plans start at twelve dollars a month.');
+    expect(textCompletion.mock.calls[0][1].prompt).toContain(
+      'Other site pages:\n- Plans start at twelve dollars a month.',
+    );
   });
 
   it('should return defaults when AI call throws', async () => {
-    mockReplicateService.generateTextCompletionSync.mockRejectedValueOnce(
-      new Error('API error'),
-    );
+    textCompletion.mockRejectedValueOnce(new Error('API error'));
 
     const result = await service.analyzeBrandVoice(makeBrandData());
     expect(result?.tone).toBe('Professional');
@@ -211,9 +206,7 @@ describe('MasterPromptGeneratorService', () => {
         mockTextGenerationCreditsService.resolveDispatch.mockResolvedValue({
           keys: { [ByokProvider.OPENROUTER]: 'org-key' },
         });
-      mockReplicateService.generateTextCompletionSync.mockResolvedValue(
-        JSON.stringify(makeProfileResponse()),
-      );
+      textCompletion.mockResolvedValue(JSON.stringify(makeProfileResponse()));
       const onCreditsSettled = vi.fn();
       await service.analyzeBrandVoice(
         makeBrandData(),
@@ -226,9 +219,7 @@ describe('MasterPromptGeneratorService', () => {
   );
 
   it('does not report spend for a fallback analysis', async () => {
-    mockReplicateService.generateTextCompletionSync.mockRejectedValueOnce(
-      new Error('provider failed'),
-    );
+    textCompletion.mockRejectedValueOnce(new Error('provider failed'));
     const onCreditsSettled = vi.fn();
     await service.analyzeBrandVoice(
       makeBrandData(),
@@ -241,12 +232,10 @@ describe('MasterPromptGeneratorService', () => {
 
   it('rethrows deadline expiry and does not settle late analysis credits', async () => {
     const deadlineAt = Date.now() + 1000;
-    mockReplicateService.generateTextCompletionSync.mockImplementationOnce(
-      async () => {
-        vi.spyOn(Date, 'now').mockReturnValue(deadlineAt);
-        return JSON.stringify(makeProfileResponse());
-      },
-    );
+    textCompletion.mockImplementationOnce(async () => {
+      vi.spyOn(Date, 'now').mockReturnValue(deadlineAt);
+      return JSON.stringify(makeProfileResponse());
+    });
     await expect(
       service.analyzeBrandVoice(
         makeBrandData(),
@@ -266,15 +255,11 @@ describe('MasterPromptGeneratorService', () => {
         { deadlineAt: Date.now() - 1 },
       ),
     ).rejects.toBeInstanceOf(RequestTimeoutException);
-    expect(
-      mockReplicateService.generateTextCompletionSync,
-    ).not.toHaveBeenCalled();
+    expect(textCompletion).not.toHaveBeenCalled();
   });
 
   it('charges exactly one credit after a valid profile is built', async () => {
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(
-      JSON.stringify(makeProfileResponse()),
-    );
+    textCompletion.mockResolvedValueOnce(JSON.stringify(makeProfileResponse()));
 
     await service.analyzeBrandVoice(makeBrandData(), {
       brandId: 'brand-1',
@@ -282,9 +267,7 @@ describe('MasterPromptGeneratorService', () => {
       userId: 'user-1',
     });
 
-    expect(
-      mockReplicateService.generateTextCompletionSync,
-    ).toHaveBeenCalledTimes(1);
+    expect(textCompletion).toHaveBeenCalledTimes(1);
     expect(mockCreditsUtilsService.reserveCredits).toHaveBeenCalledWith(
       expect.objectContaining({
         amount: 1,
@@ -305,9 +288,7 @@ describe('MasterPromptGeneratorService', () => {
     mockTextGenerationCreditsService.resolveDispatch.mockResolvedValue({
       keys: { [ByokProvider.OPENROUTER]: 'org-or-key' },
     });
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(
-      JSON.stringify(makeProfileResponse()),
-    );
+    textCompletion.mockResolvedValueOnce(JSON.stringify(makeProfileResponse()));
 
     await service.analyzeBrandVoice(makeBrandData(), {
       organizationId: 'org-1',
@@ -317,9 +298,7 @@ describe('MasterPromptGeneratorService', () => {
     expect(
       mockTextGenerationCreditsService.resolveDispatch,
     ).toHaveBeenCalledWith('org-1', [DEFAULT_TEXT_MODEL]);
-    expect(
-      mockReplicateService.generateTextCompletionSync,
-    ).toHaveBeenCalledWith(
+    expect(textCompletion).toHaveBeenCalledWith(
       DEFAULT_TEXT_MODEL,
       expect.any(Object),
       'org-or-key',
@@ -329,24 +308,22 @@ describe('MasterPromptGeneratorService', () => {
   });
 
   it('never resolves a key for an unbilled onboarding generation', async () => {
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(
-      JSON.stringify([]),
-    );
+    textCompletion.mockResolvedValueOnce(JSON.stringify([]));
 
     await service.generateMasterPrompts(makeBrandData());
 
     expect(
       mockTextGenerationCreditsService.resolveDispatch,
     ).not.toHaveBeenCalled();
-    expect(
-      mockReplicateService.generateTextCompletionSync,
-    ).toHaveBeenCalledWith(DEFAULT_TEXT_MODEL, expect.any(Object), undefined);
+    expect(textCompletion).toHaveBeenCalledWith(
+      DEFAULT_TEXT_MODEL,
+      expect.any(Object),
+      undefined,
+    );
   });
 
   it('does not charge when the generated profile is invalid', async () => {
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(
-      '{"tone":"confident"}',
-    );
+    textCompletion.mockResolvedValueOnce('{"tone":"confident"}');
 
     await service.analyzeBrandVoice(makeBrandData(), {
       organizationId: 'org-1',
@@ -371,9 +348,7 @@ describe('MasterPromptGeneratorService', () => {
         title: 'Content Guidelines',
       },
     ];
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(
-      JSON.stringify(prompts),
-    );
+    textCompletion.mockResolvedValueOnce(JSON.stringify(prompts));
 
     const result = await service.generateMasterPrompts(makeBrandData());
 
@@ -385,9 +360,7 @@ describe('MasterPromptGeneratorService', () => {
     const response = JSON.stringify({
       prompts: [{ category: 'tone_style', prompt: 'Be bold', title: 'Tone' }],
     });
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(
-      response,
-    );
+    textCompletion.mockResolvedValueOnce(response);
 
     const result = await service.generateMasterPrompts(makeBrandData());
     expect(result).toHaveLength(1);
@@ -395,7 +368,7 @@ describe('MasterPromptGeneratorService', () => {
   });
 
   it('should return default prompts when AI returns null', async () => {
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(null);
+    textCompletion.mockResolvedValueOnce(null);
 
     const result = await service.generateMasterPrompts(makeBrandData());
 
@@ -415,14 +388,11 @@ describe('MasterPromptGeneratorService', () => {
       },
     });
 
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(
-      JSON.stringify([]),
-    );
+    textCompletion.mockResolvedValueOnce(JSON.stringify([]));
 
     await service.generateMasterPrompts(brandData);
 
-    const callArgs =
-      mockReplicateService.generateTextCompletionSync.mock.calls[0];
+    const callArgs = textCompletion.mock.calls[0];
     const prompt = callArgs[1].prompt as string;
     expect(prompt).toContain('Playful');
     expect(prompt).toContain('Witty');
@@ -437,14 +407,11 @@ describe('MasterPromptGeneratorService', () => {
       valuePropositions: ['VP1', 'VP2'],
     });
 
-    mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(
-      JSON.stringify([]),
-    );
+    textCompletion.mockResolvedValueOnce(JSON.stringify([]));
 
     await service.analyzeBrandVoice(brandData);
 
-    const prompt = mockReplicateService.generateTextCompletionSync.mock
-      .calls[0][1].prompt as string;
+    const prompt = textCompletion.mock.calls[0][1].prompt as string;
     expect(prompt).toContain('Hero text');
     expect(prompt).toContain('About us');
     expect(prompt).toContain('VP1');
@@ -453,9 +420,7 @@ describe('MasterPromptGeneratorService', () => {
   });
 
   it('should return default prompts with company name on generation failure', async () => {
-    mockReplicateService.generateTextCompletionSync.mockRejectedValueOnce(
-      new Error('timeout'),
-    );
+    textCompletion.mockRejectedValueOnce(new Error('timeout'));
 
     const result = await service.generateMasterPrompts(
       makeBrandData({ companyName: 'FailCo' }),

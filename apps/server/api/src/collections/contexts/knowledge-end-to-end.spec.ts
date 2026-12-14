@@ -322,7 +322,10 @@ describePostgres('Brand Knowledge end to end (PostgreSQL + pgvector)', () => {
         })),
       } as never,
     );
-    const queue = { enqueue: vi.fn().mockResolvedValue(undefined) };
+    const queue = {
+      enqueue: vi.fn().mockResolvedValue(undefined),
+      enqueueMany: vi.fn().mockResolvedValue(undefined),
+    };
     const writer = new ContextEmbeddingWriteService(
       prismaService,
       policy,
@@ -340,6 +343,8 @@ describePostgres('Brand Knowledge end to end (PostgreSQL + pgvector)', () => {
       prismaService,
       writer,
       provider,
+      completion,
+      logger as never,
     );
     records = new KnowledgeRecordsService(prismaService, policy, completion);
     memoryWriter = writer;

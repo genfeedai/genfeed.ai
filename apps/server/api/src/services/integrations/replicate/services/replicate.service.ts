@@ -24,6 +24,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import Replicate from 'replicate';
 import type { ZodType } from 'zod';
 import type { ReplicateStructuredTextParams } from '../dto/replicate-structured-text.dto';
+import type { ReplicateTextCompletion } from '../dto/replicate-text-completion.dto';
 
 const DESTINATION_KEYWORD_PATTERN = /destination/i;
 
@@ -537,6 +538,25 @@ export class ReplicateService {
     input: Record<string, unknown>,
     apiKeyOverride?: string,
   ): Promise<string> {
+    const { text } = await this.generateTextCompletionWithUsage(
+      modelIdentifier,
+      input,
+      apiKeyOverride,
+    );
+    return text;
+  }
+
+  /**
+   * {@link generateTextCompletionSync} plus the usage the provider reported.
+   * OpenRouter reports its USD charge and token counts (reasoning included),
+   * so callers bill the call that ran, not an estimate. Replicate predictions
+   * report neither: `usage` is undefined and callers fall back to estimating.
+   */
+  public async generateTextCompletionWithUsage(
+    modelIdentifier: string,
+    input: Record<string, unknown>,
+    apiKeyOverride?: string,
+  ): Promise<ReplicateTextCompletion> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     if (isOpenRouterTextModel(modelIdentifier)) {
       return this.completeOpenRouterText(
@@ -572,7 +592,7 @@ export class ReplicateService {
         outputLength: output.length,
       });
 
-      return output;
+      return { text: output };
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;
@@ -583,7 +603,7 @@ export class ReplicateService {
     modelIdentifier: string,
     input: Record<string, unknown>,
     apiKeyOverride?: string,
-  ): Promise<string> {
+  ): Promise<ReplicateTextCompletion> {
     if (!this.openRouterService) {
       throw new Error('OpenRouter is not configured for text generation');
     }
@@ -604,7 +624,10 @@ export class ReplicateService {
       apiKeyOverride,
     );
     const content = response.choices[0]?.message?.content;
-    return typeof content === 'string' ? content.trim() : '';
+    return {
+      text: typeof content === 'string' ? content.trim() : '',
+      usage: response.usage,
+    };
   }
 
   private toOpenRouterMessages(
@@ -668,12 +691,13 @@ export class ReplicateService {
             : schemaPrompt,
         };
         await beforeAttempt?.(attemptInput);
-        const output = await this.generateTextCompletionSync(
-          modelIdentifier,
-          attemptInput,
-          apiKeyOverride,
-        );
-        await onAttempt?.(attemptInput, output);
+        const { text: output, usage } =
+          await this.generateTextCompletionWithUsage(
+            modelIdentifier,
+            attemptInput,
+            apiKeyOverride,
+          );
+        await onAttempt?.(attemptInput, output, usage);
 
         // Replicate proxies chat models that habitually fence their answer;
         // the wrapper is transport, and the schema still decides the content.

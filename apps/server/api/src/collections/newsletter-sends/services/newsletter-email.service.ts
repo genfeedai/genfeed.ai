@@ -1,3 +1,4 @@
+import { ASSET_ORIGIN_GENERATION_PENDING } from '@api/collections/assets/constants/asset-origin.constant';
 import type {
   NewsletterEmailBrand,
   NewsletterEmailContent,
@@ -33,10 +34,12 @@ const TRAILING_SLASHES_PATTERN = /\/+$/;
 /** Brand row columns the email layout reads. */
 const BRAND_LOOK_SELECT = {
   backgroundColor: true,
+  fontFamily: true,
   id: true,
   label: true,
   organizationId: true,
   primaryColor: true,
+  secondaryColor: true,
   slug: true,
 } as const;
 
@@ -99,6 +102,10 @@ export class NewsletterEmailService {
         orderBy: { updatedAt: 'desc' },
         select: { category: true },
         where: {
+          OR: [
+            { origin: null },
+            { origin: { not: ASSET_ORIGIN_GENERATION_PENDING } },
+          ],
           category: { in: ['LOGO', 'BANNER'] },
           isDeleted: false,
           parentBrandId: brandId,
@@ -114,11 +121,13 @@ export class NewsletterEmailService {
         bannerUrl: categories.has('BANNER')
           ? this.brandAssetUrl(brandId, 'banner')
           : null,
+        fontFamily: brand.fontFamily,
         label: brand.label,
         logoUrl: categories.has('LOGO')
           ? this.brandAssetUrl(brandId, 'logo')
           : null,
         primaryColor: brand.primaryColor,
+        secondaryColor: brand.secondaryColor,
       },
       brandId,
       footer: {
@@ -238,8 +247,11 @@ export class NewsletterEmailService {
     };
   }
 
-  unsubscribeUrl(subscriberId: string): string {
-    return `${this.apiV1()}/public/newsletter/unsubscribe/${this.sign('unsubscribe', subscriberId)}`;
+  unsubscribeUrl(
+    subject: string,
+    purpose: 'unsubscribe' | 'issue-unsubscribe' = 'unsubscribe',
+  ): string {
+    return `${this.apiV1()}/public/newsletter/unsubscribe/${this.sign(purpose, subject)}`;
   }
 
   clickUrl(recipientId: string, index: number): string {
@@ -276,11 +288,12 @@ export class NewsletterEmailService {
     return this.config.get('TOKEN_ENCRYPTION_KEY') ?? '';
   }
 
-  private attributionUrl(brandSlug: string): string {
+  attributionUrl(brandSlug: string, issueId?: string): string {
     const url = new URL(this.publicSiteUrl());
     url.searchParams.set('utm_source', NEWSLETTER_ATTRIBUTION_SOURCE);
     url.searchParams.set('utm_medium', 'email');
     url.searchParams.set('utm_campaign', brandSlug);
+    if (issueId) url.searchParams.set('utm_content', issueId);
     return url.toString();
   }
 

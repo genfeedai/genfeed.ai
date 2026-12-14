@@ -10,7 +10,10 @@ import type { TemplateDocument } from '@api/collections/templates/schemas/templa
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
-import { calculateEstimatedTextCredits } from '@api/helpers/utils/text-pricing/text-pricing.util';
+import {
+  calculateSettledTextCredits,
+  type ReportedTextUsage,
+} from '@api/helpers/utils/text-pricing/text-pricing.util';
 import { scopedWhere } from '@api/index';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -744,12 +747,13 @@ Return the modified content only, no explanation.`;
       max_completion_tokens: 2048,
       prompt,
     };
-    const result = await this.replicateService.generateTextCompletionSync(
-      DEFAULT_TEXT_MODEL,
-      input,
-      byokApiKeyOverride,
-    );
-    onBilling?.(await this.calculateDefaultTextCharge(input, result));
+    const { text: result, usage } =
+      await this.replicateService.generateTextCompletionWithUsage(
+        DEFAULT_TEXT_MODEL,
+        input,
+        byokApiKeyOverride,
+      );
+    onBilling?.(await this.calculateDefaultTextCharge(input, result, usage));
 
     return result || content;
   }
@@ -792,9 +796,13 @@ and the reasons it fits. Include the top 5 only.`;
         DEFAULT_TEXT_MODEL,
         {
           input: { max_completion_tokens: 1024 },
-          onAttempt: async (attemptInput, output) => {
+          onAttempt: async (attemptInput, output, usage) => {
             onBilling?.(
-              await this.calculateDefaultTextCharge(attemptInput, output),
+              await this.calculateDefaultTextCharge(
+                attemptInput,
+                output,
+                usage,
+              ),
             );
           },
           prompt,
@@ -836,6 +844,7 @@ and the reasons it fits. Include the top 5 only.`;
   private async calculateDefaultTextCharge(
     input: Record<string, unknown>,
     output: string,
+    usage: ReportedTextUsage | undefined,
   ): Promise<number> {
     const model = await this.modelsService.findOne({
       key: baseModelKey(DEFAULT_TEXT_MODEL),
@@ -847,7 +856,7 @@ and the reasons it fits. Include the top 5 only.`;
       );
     }
 
-    return calculateEstimatedTextCredits(model, input, output);
+    return calculateSettledTextCredits(model, input, output, usage);
   }
 
   /**

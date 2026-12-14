@@ -51,6 +51,10 @@ import {
   maybeUpdateThreadTitle,
 } from '@api/services/agent-orchestrator/utils/agent-thread-title.util';
 import {
+  createThreadTitleFilter,
+  takeThreadTitle,
+} from '@api/services/agent-orchestrator/utils/agent-thread-title-tag.util';
+import {
   buildAgentChatCompletionParams,
   buildToolDefinitions,
   mergeAllowedTools,
@@ -198,6 +202,7 @@ export class AgentOrchestratorStreamLoopService {
     this.activeStreams.add(threadId);
     const state: StreamLoopState = {
       actualModels: new Set<string>(),
+      generatedTitle: null,
       hasPreviousRoundUsedTools: false,
       hasRequestedUnproducedDrafts: false,
       latestAutoRouting: undefined,
@@ -332,7 +337,6 @@ export class AgentOrchestratorStreamLoopService {
       attachments,
       context,
       memoryEntries,
-      seedTitle,
       source,
       systemPromptOverride,
       threadId,
@@ -385,15 +389,8 @@ export class AgentOrchestratorStreamLoopService {
       tools.map((tool) => tool.function.name as CuratedActionName),
     );
 
-    // Real token streaming is skipped for title-seeding turns (seedTitle set,
-    // first message of a new thread) because the model returns a JSON
-    // {title, content} envelope there — streaming raw deltas would flash JSON
-    // at the user. Those turns keep the simulated word-split path.
-    const canStreamLiveTokens = !(seedTitle ?? '').trim();
-
     return {
       allowedToolNames,
-      canStreamLiveTokens,
       latestUserMessage,
       memoryEntriesForResponse,
       memoryInfluence,
@@ -426,7 +423,11 @@ export class AgentOrchestratorStreamLoopService {
       throw new Error('No response from LLM');
     }
 
-    const assistantMessage = choice.message;
+    const assistantMessage = takeThreadTitle(
+      choice.message,
+      state,
+      params.seedTitle,
+    );
     const toolCalls = assistantMessage.tool_calls;
     state.hasPreviousRoundUsedTools = Boolean(toolCalls?.length);
 
@@ -561,7 +562,6 @@ export class AgentOrchestratorStreamLoopService {
           onStreamToken,
           params,
           round,
-          canStreamLiveTokens: inputs.canStreamLiveTokens,
         });
     state.terminalContent = undefined;
 
@@ -598,7 +598,6 @@ export class AgentOrchestratorStreamLoopService {
    * error still propagates as a real failure.
    */
   private async reserveStreamInferenceRound(input: {
-    canStreamLiveTokens: boolean;
     chatParams: ReturnType<typeof buildAgentChatCompletionParams>;
     dispatchedModel: string;
     maximumRoundCredits: number;
@@ -612,14 +611,17 @@ export class AgentOrchestratorStreamLoopService {
     const { chatParams, dispatchedModel, maximumRoundCredits } = input;
     const { params, round } = input;
     const { context, threadId, turnCost } = params;
-    const dispatchContext = {
-      brandId: context.scope?.brandId,
-      runId: context.executionId,
-      threadId,
-      userId: context.userId,
+    // A new thread's first reply opens with its title; the reader sees only
+    // the text around it.
+    const titleFilter = params.seedTitle?.trim()
+      ? createThreadTitleFilter()
+      : null;
+    const onStreamToken = async (delta: string): Promise<void> => {
+      const visible = titleFilter ? titleFilter.push(delta) : delta;
+      if (visible) await input.onStreamToken(visible);
     };
     try {
-      return await runReservedAgentLlmRound({
+      const reservedRound = await runReservedAgentLlmRound({
         actorUserId: context.userId,
         brandId: context.scope?.brandId,
         credits: this.creditsUtilsService,
@@ -629,20 +631,22 @@ export class AgentOrchestratorStreamLoopService {
         pricer: this.agentChatModelRegistry,
         requestedModel: dispatchedModel,
         run: () =>
-          input.canStreamLiveTokens
-            ? this.llmDispatcher.streamChatCompletionAggregated(
-                chatParams,
-                context.organizationId,
-                input.onStreamToken,
-                dispatchContext,
-              )
-            : this.llmDispatcher.chatCompletion(
-                chatParams,
-                context.organizationId,
-                dispatchContext,
-              ),
+          this.llmDispatcher.streamChatCompletionAggregated(
+            chatParams,
+            context.organizationId,
+            onStreamToken,
+            {
+              brandId: context.scope?.brandId,
+              runId: context.executionId,
+              threadId,
+              userId: context.userId,
+            },
+          ),
         waived: turnCost === 0,
       });
+      const heldBackText = titleFilter?.flush();
+      if (heldBackText) await input.onStreamToken(heldBackText);
+      return reservedRound;
     } catch (error) {
       if (error instanceof StreamCancelledError) {
         return null;
@@ -689,6 +693,7 @@ export class AgentOrchestratorStreamLoopService {
       assistantContent: sanitizeAgentOutputText(assistantMessage.content || ''),
       prompt: latestUserMessage,
       seedTitle: seedTitle ?? '',
+      taggedTitle: state.generatedTitle,
     });
     const normalizedContent = normalizeFinalAssistantContent(
       threadEnvelope.content,

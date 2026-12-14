@@ -9,6 +9,7 @@ import {
   ContextEmbeddingProviderService,
 } from '@api/collections/contexts/services/context-embedding-provider.service';
 import { ContextEmbeddingWriteService } from '@api/collections/contexts/services/context-embedding-write.service';
+import { KnowledgeEmbeddingCompletionService } from '@api/collections/contexts/services/knowledge-embedding-completion.service';
 import { buildContextEmbeddingClaimQuery } from '@api/collections/contexts/utils/context-embedding-claim-query.util';
 import { serializeContextEmbedding } from '@api/collections/contexts/utils/context-similarity-query.util';
 import { assertKnowledgeGovernance } from '@api/collections/contexts/utils/knowledge-actor.util';
@@ -26,6 +27,7 @@ import {
   KnowledgeSourceSyncState,
   Prisma,
 } from '@genfeedai/prisma';
+import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -45,9 +47,22 @@ export class ContextEmbeddingService {
     private readonly prisma: PrismaService,
     private readonly writer: ContextEmbeddingWriteService,
     private readonly provider: ContextEmbeddingProviderService,
+    private readonly completion: KnowledgeEmbeddingCompletionService,
+    private readonly logger: LoggerService,
   ) {}
 
   async process(payload: ContextEmbeddingJobData): Promise<void> {
+    await this.embed(payload);
+    try {
+      await this.completion.completeWhenSettled(payload);
+    } catch {
+      this.logger.warn(
+        'Knowledge manifest completion failed; the sweep will retry it',
+      );
+    }
+  }
+
+  private async embed(payload: ContextEmbeddingJobData): Promise<void> {
     const claim = await this.prisma.$transaction((tx) =>
       this.claim(tx, payload),
     );

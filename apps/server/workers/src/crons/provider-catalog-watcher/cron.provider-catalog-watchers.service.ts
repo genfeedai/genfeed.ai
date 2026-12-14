@@ -11,7 +11,9 @@ import {
   OPENROUTER_MODELS_URL,
   type OpenRouterCatalogEntry,
   parseOpenRouterCatalog,
+  parseOpenRouterListings,
 } from '@workers/crons/provider-catalog-watcher/openrouter-catalog.util';
+import { checkKnownOpenRouterPrices } from '@workers/crons/provider-catalog-watcher/openrouter-price-check.util';
 import {
   draftNewCatalogEntries,
   fetchProviderJson,
@@ -34,7 +36,9 @@ const OPENROUTER_UNPRICED_REASON =
 /**
  * Daily scans of two providers' public model lists (neither needs a key).
  * Each drafts the models the registry lacks as inactive, review-pending rows
- * and posts the scan card. Neither activates, prices or publishes a row.
+ * and posts the scan card. The OpenRouter scan also checks the rows the registry
+ * already has, leaving any new price pending. Neither scan activates, prices or
+ * publishes a row.
  */
 @Injectable()
 export class CronProviderCatalogWatchersService {
@@ -52,6 +56,7 @@ export class CronProviderCatalogWatchersService {
    * text model listed in the last 30 days that the registry does not have:
    * inactive, review pending, token rates stored for the operator. It never
    * activates or prices a row; approval still needs a reviewed text contract.
+   * Known rows are checked against the same list first.
    */
   async discoverOpenRouterModels(): Promise<IModelDiscoveryRunSummary> {
     const summary = createModelDiscoveryRunSummary('openrouter');
@@ -69,6 +74,7 @@ export class CronProviderCatalogWatchersService {
 
     const entries = parseOpenRouterCatalog(payload, summary.timestamp);
     summary.totalPolled = entries.length;
+    await this.checkKnownPrices(payload, summary);
     try {
       const known = await loadKnownProviderModels(
         this.modelsService,
@@ -122,6 +128,33 @@ export class CronProviderCatalogWatchersService {
       });
     }
     return this.finishScan(summary);
+  }
+
+  /** An unreadable or empty catalogue says nothing about a known row. */
+  private async checkKnownPrices(
+    payload: unknown,
+    summary: IModelDiscoveryRunSummary,
+  ): Promise<void> {
+    const listings = parseOpenRouterListings(payload);
+    if (listings.size === 0) return;
+    try {
+      await checkKnownOpenRouterPrices(
+        this.modelsService.prisma,
+        listings,
+        summary,
+      );
+    } catch (error: unknown) {
+      summary.errors++;
+      summary.report.unreadable.push({
+        code: 'openrouter_price_check_failed',
+        modelKey: 'provider:openrouter',
+        reason:
+          'The OpenRouter price check failed before it finished; approved rates keep charging.',
+      });
+      this.logger.error(`${this.context} price check failed`, {
+        reason: error instanceof Error ? error.name : 'unknown',
+      });
+    }
   }
 
   private async storeTokenRates(
