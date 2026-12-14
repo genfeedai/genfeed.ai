@@ -5,6 +5,7 @@ import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
+import { DraftsReadyNotificationService } from '@api/services/notifications/drafts-ready/drafts-ready-notification.service';
 import { TURBO_RUN_LEASE_STALE_MS } from '@api/services/turbo-run/turbo-run.constants';
 import {
   resolveTurboRunItems,
@@ -112,6 +113,8 @@ export class TurboRunProcessingService {
     private readonly reviewService: TurboRunReviewService,
     @Optional()
     private readonly harnessProfilesService?: HarnessProfilesService,
+    @Optional()
+    private readonly draftsReadyNotifications?: DraftsReadyNotificationService,
   ) {}
 
   async processTurboRun(
@@ -244,6 +247,20 @@ export class TurboRunProcessingService {
       );
     }
     const updatedTurboRun = await this.findScopedTurboRun(turboRunId, orgId);
+    const pendingReviewCount = updatedTurboRun.items.filter(
+      (item) =>
+        item.status === TurboRunItemStatus.COMPLETED &&
+        (!item.reviewDecision || item.reviewDecision === ReviewDecision.UNSET),
+    ).length;
+    if (pendingReviewCount > 0 && updatedTurboRun.brandId) {
+      await this.draftsReadyNotifications?.notifyDraftsReady({
+        brandId: updatedTurboRun.brandId,
+        draftCount: pendingReviewCount,
+        organizationId: orgId,
+        turboRunId,
+        userId: updatedTurboRun.userId,
+      });
+    }
     await this.reportTurboRunComplete({
       turboRunId,
       completedCount,

@@ -113,6 +113,7 @@ export type ActivityMessageId =
   | 'activity.report.delivered'
   | 'activity.trends.ready'
   | 'activity.breakout.remix_offered'
+  | 'activity.publishing.drafts_ready'
   | 'activity.approval.requested'
   | 'activity.post.transition'
   | 'activity.brand_os_export.download'
@@ -234,6 +235,7 @@ export const ACTIVITY_MESSAGE_ID_BY_KEY = {
   [ActivityKey.WORKFLOW_REPORT_DELIVERED]: 'activity.report.delivered',
   [ActivityKey.TREND_SUMMARY_READY]: 'activity.trends.ready',
   [ActivityKey.BREAKOUT_REMIX_OFFERED]: 'activity.breakout.remix_offered',
+  [ActivityKey.DRAFTS_READY_FOR_REVIEW]: 'activity.publishing.drafts_ready',
   [ActivityKey.MCP_APPROVAL_REQUESTED]: 'activity.approval.requested',
   // Audit rows read as the event they record, not a generic subject label.
   [ActivityKey.POST_LIFECYCLE_TRANSITION]: 'activity.post.transition',
@@ -983,6 +985,9 @@ export function formatActivityMessage(
 
     case 'activity.breakout.remix_offered':
       return 'A post is breaking out. Remix it';
+
+    case 'activity.publishing.drafts_ready':
+      return 'Drafts ready for review';
 
     case 'activity.approval.requested':
       return 'Tool approval needed';
