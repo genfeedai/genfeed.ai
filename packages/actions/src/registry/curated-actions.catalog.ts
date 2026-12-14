@@ -1149,6 +1149,14 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'models3d',
   },
   {
+    category: 'analytics',
+    claudeAccess: 'agent',
+    mcpCardKind: 'summary',
+    name: 'get_news',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'insights',
+  },
+  {
     category: 'other',
     isReadOnly: true,
     name: 'get_operator',

@@ -638,6 +638,10 @@ export const ANIMATED_ICON_LOADERS: ReadonlyArray<
       import('./icons/route').then((module) => ({ default: module.RouteIcon })),
   ],
   [
+    'Rss',
+    () => import('./icons/rss').then((module) => ({ default: module.RssIcon })),
+  ],
+  [
     'ScanFace',
     () =>
       import('./icons/scan-face').then((module) => ({

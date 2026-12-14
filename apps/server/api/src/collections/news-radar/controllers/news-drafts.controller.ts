@@ -10,6 +10,7 @@ import {
   DeferCreditsUntilModelResolution,
 } from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -20,7 +21,7 @@ import { API_KEY_POST_DRAFTING_SCOPES } from '@api/helpers/utils/auth/api-key-pu
 import { finalizeBrandedTextCredits } from '@api/helpers/utils/credits/finalize-branded-text-credits.util';
 import { resolveTextModelMinimumCredits } from '@api/helpers/utils/credits/organization-credits-gate.util';
 import { TextGenerationCreditsService } from '@api/services/byok/text-generation-credits.service';
-import { ActivitySource, Platform } from '@genfeedai/contracts';
+import { ActivitySource, MemberRole, Platform } from '@genfeedai/contracts';
 import type { INewsDraftResult } from '@genfeedai/contracts/interfaces';
 import {
   Body,
@@ -48,6 +49,7 @@ export class NewsDraftsController {
   ) {}
 
   @Post('draft-posts')
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
   @Credits({
     description: 'Generate news post draft (text model)',
     source: ActivitySource.POST_GENERATION,
@@ -88,6 +90,7 @@ export class NewsDraftsController {
   }
 
   @Post('draft-articles')
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'NewsDraftsController.draftArticle',
@@ -101,6 +104,7 @@ export class NewsDraftsController {
   }
 
   @Post('draft-images')
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'NewsDraftsController.draftImage',
