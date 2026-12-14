@@ -84,6 +84,7 @@ export class PostRemovalService {
         credentialId: true,
         entityIngredientId: true,
         externalId: true,
+        groupId: true,
         id: true,
         ingredientLinks: {
           select: { ingredientId: true },
@@ -138,6 +139,8 @@ export class PostRemovalService {
 
     const removed = await this.postsService.remove(post.id);
     if (!removed) return null;
+    if (post.groupId)
+      await this.retireEmptyRelease(organizationId, post.groupId);
 
     const deleted: string[] = [];
     const kept: PostRemovalResult['media']['kept'] = [];
@@ -176,6 +179,25 @@ export class PostRemovalService {
       publishedUrl: post.url,
       verified,
     };
+  }
+
+  /**
+   * Deletes a release once its last post is deleted. Lists already skip a
+   * release with no live post, but reading it by id still returned it empty.
+   */
+  private async retireEmptyRelease(
+    organizationId: string,
+    groupId: string,
+  ): Promise<void> {
+    const livePost = await this.prisma.post.findFirst({
+      select: { id: true },
+      where: scopedWhere(organizationId, { groupId }),
+    });
+    if (livePost) return;
+    await this.prisma.postGroup.updateMany({
+      data: { isDeleted: true },
+      where: scopedWhere(organizationId, { id: groupId }),
+    });
   }
 
   /** Candidates a live post outside the removed set still links or points at. */

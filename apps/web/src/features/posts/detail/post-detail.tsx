@@ -101,7 +101,13 @@ export default function PostDetail({
   const router = useRouter();
   const { href } = useOrgUrl();
   const { openPostRepurposeModal } = usePostRepurposeModal();
-  const hookData = usePostDetail({ postId, scope });
+  // A side panel closes over its list once the post is deleted; the full
+  // page has nothing to show and leaves for Publishing.
+  const hookData = usePostDetail({
+    onDeleted: presentation === 'sidebar' ? onClose : undefined,
+    postId,
+    scope,
+  });
   const translate = useTranslations('pages.posts.detail');
   const translateInspector = useTranslations('ui.postDetailInspector');
   const postsListHref =

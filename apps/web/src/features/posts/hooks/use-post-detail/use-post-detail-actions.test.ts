@@ -491,6 +491,28 @@ describe('usePostDetailActions', () => {
       expect(mockRouter.push).toHaveBeenCalledWith('/acme/publishing');
     });
 
+    it('closes the side panel instead of leaving the list once the post is removed', async () => {
+      const onDeleted = vi.fn();
+      const { result } = renderHook(() =>
+        usePostDetailActions({ ...baseProps, onDeleted }),
+      );
+
+      act(() => {
+        result.current.handleDeletePost();
+      });
+      const onRemoved = mockConfirmPostRemoval.mock.calls[0][1] as (
+        removedIds: string[],
+      ) => Promise<void>;
+      expect(onDeleted).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await onRemoved(['post-1']);
+      });
+
+      expect(onDeleted).toHaveBeenCalledTimes(1);
+      expect(mockRouter.push).not.toHaveBeenCalled();
+    });
+
     it('settles unsaved edits of a deleted post so no auto-save patches it', async () => {
       const autoSaveRefs = makeAutoSaveRefs();
       autoSaveRefs.currentDescriptions.current.set('post-1', 'Typed text');

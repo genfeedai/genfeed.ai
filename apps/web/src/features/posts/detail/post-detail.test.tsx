@@ -533,6 +533,25 @@ describe('PostDetail', () => {
     expect(within(inspector).queryByTestId('target-preview')).toBeNull();
   });
 
+  it('dismisses the sidebar when its post has been deleted', () => {
+    let open = true;
+    render(
+      <ContextSidebarProvider>
+        <PostDetail
+          onClose={() => {
+            open = false;
+          }}
+          postId="post-1"
+          scope={PageScope.PUBLISHING}
+          presentation="sidebar"
+        />
+      </ContextSidebarProvider>,
+    );
+    expect(open).toBe(true);
+    mockUsePostDetail.mock.lastCall?.[0].onDeleted?.();
+    expect(open).toBe(false);
+  });
+
   it('reports the sidebar close to the page', async () => {
     const onClose = vi.fn();
 
