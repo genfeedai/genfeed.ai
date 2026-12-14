@@ -5,11 +5,52 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import PostDetailNeedsYou from '@/features/posts/detail/components/PostDetailNeedsYou';
+import { usePostDetailFailedTargets } from '@/features/posts/hooks/use-post-detail/use-post-detail-failed-targets';
 import '@testing-library/jest-dom/vitest';
+
+vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
+  useAuthedService: () => vi.fn(),
+}));
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }));
+vi.mock('@hooks/auth/use-authed-query/use-authed-query', () => ({
+  useAuthedQuery: () => ({
+    data: {
+      targets: [
+        {
+          id: 'blocked',
+          platform: 'twitter',
+          executionState: 'failed',
+          error: {
+            code: 'provider_credits_depleted',
+            message: 'Monthly spend cap reached.',
+            isRetryable: false,
+          },
+        },
+        {
+          id: 'temporary',
+          platform: 'instagram',
+          executionState: 'failed',
+          error: {
+            code: 'provider_timeout',
+            message: 'Timed out.',
+            isRetryable: true,
+          },
+        },
+      ],
+    },
+  }),
+}));
 
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: ReactNode; href: string }) => (
@@ -24,6 +65,7 @@ vi.mock('next-intl', () => ({
         failedAction: 'Retry publish',
         failedDescription: 'This post failed to publish.',
         failedTargetDescription: 'Publishing to {platform} failed.',
+        fixQuota: 'Check the provider quota.',
         heldAction: 'Approve and schedule',
         heldDescription: 'Held for review before it can publish.',
         overdueAction: 'Publish now',
@@ -363,6 +405,36 @@ describe('PostDetailNeedsYou', () => {
         screen.queryByTestId('post-needs-you-row-held'),
       ).not.toBeInTheDocument();
     });
+  });
+
+  it('shows quota guidance for a blocked sibling and retry for a timed-out sibling', () => {
+    const post = buildPost({
+      groupId: 'release',
+      targetExecutionState: TargetExecutionState.PUBLISHED,
+    });
+    const { result } = renderHook(() => usePostDetailFailedTargets(post));
+    render(
+      <PostDetailNeedsYou
+        post={post}
+        isPublished
+        onReviewHref="/review"
+        failedTargets={result.current.failedTargets}
+        onRetryTarget={result.current.retryTarget}
+      />,
+    );
+    const blocked = screen.getByTestId(
+      'post-needs-you-row-failed-target-blocked',
+    );
+    expect(blocked).toHaveTextContent(
+      'Monthly spend cap reached. Check the provider quota.',
+    );
+    expect(within(blocked).queryByRole('button')).not.toBeInTheDocument();
+    const temporary = screen.getByTestId(
+      'post-needs-you-row-failed-target-temporary',
+    );
+    expect(
+      within(temporary).getByRole('button', { name: 'Retry publish' }),
+    ).toBeVisible();
   });
 
   it('offers a retry for a failed channel of the same release', () => {
