@@ -1,3 +1,4 @@
+import { publicGifts } from '@data/gifts.server';
 import { hasPresetPages } from '@data/presets.data';
 import { Text } from '@ui/typography/text';
 import PageLayout from '@web-components/PageLayout';
@@ -83,6 +84,9 @@ export const SITE_DIRECTORY: readonly DirectorySection[] = [
       { href: '/experts', label: 'For experts' },
       { href: '/vs', label: 'Genfeed vs alternatives' },
       { href: '/best', label: 'Best AI content tools' },
+      ...Array.from(publicGifts.values())
+        .filter((page) => page.locale === 'en')
+        .map((page) => ({ href: page.path, label: page.title })),
       { href: '/christmas', label: 'Christmas films' },
       { href: '/christmas/photos', label: 'Christmas photos' },
       { href: '/tools', label: 'Free tools' },

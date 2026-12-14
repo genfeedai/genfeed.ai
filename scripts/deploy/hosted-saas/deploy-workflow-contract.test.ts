@@ -21,6 +21,30 @@ describe('hosted SaaS Vercel deployment contract', () => {
     expect(vercel).toContain('Require selected Vercel project ids');
   });
 
+  test('isolates the optional display input to the trusted marketing build', async () => {
+    const stage = await workflow('_deploy-hosted-saas-vercel.yml');
+    const begin = stage.indexOf(
+      '- name: Check marketing display configuration',
+    );
+    const end = stage.indexOf('- name: Build ${{ matrix.label }}');
+    expect(begin).toBeGreaterThan(stage.indexOf('environment: production'));
+    expect(end).toBeGreaterThan(begin);
+    const reader = stage.slice(begin, end);
+    expect(reader).toContain("matrix.label == 'web'");
+    expect(reader).toContain('refs/heads/master');
+    expect(reader).toContain(
+      'repositories: ${{ secrets.MARKETING_CONTENT_REPOSITORY }}',
+    );
+    expect(reader).toContain('permission-contents: read');
+    expect(reader).toContain('TURBO_CACHE=local:rw');
+    expect(reader).toContain(
+      'bun apps/marketing/scripts/import-gift-content.ts',
+    );
+    expect(await workflow('deploy-preview-frontend.yml')).not.toContain(
+      'MARKETING_CONTENT_',
+    );
+  });
+
   test('resolves Vercel project ids after the production environment, not in matrix', async () => {
     const vercel = await workflow('_deploy-hosted-saas-vercel.yml');
     const matrix = vercel.slice(

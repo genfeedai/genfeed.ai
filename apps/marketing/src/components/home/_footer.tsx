@@ -74,13 +74,17 @@ export const WEBSITE_SECTIONS: FooterSection[] = getWebsiteSections();
 
 export default function HomeFooter({
   locale = DEFAULT_MARKETING_LOCALE,
+  giftHub,
 }: {
+  giftHub?: { href: string; label: string };
   locale?: MarketingLocale;
 }): React.ReactElement {
+  const sections = getWebsiteSections(locale);
+  if (giftHub) sections[0].links.push(giftHub);
   return (
     <SiteFooter
       locale={locale}
-      sections={getWebsiteSections(locale)}
+      sections={sections}
       showNewsletter
       variant="default"
     />

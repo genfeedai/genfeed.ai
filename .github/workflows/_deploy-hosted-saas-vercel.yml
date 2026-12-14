@@ -24,6 +24,16 @@ on:
         required: true
         type: string
     secrets:
+      MARKETING_CONTENT_REPOSITORY:
+        required: false
+      MARKETING_CONTENT_COMMIT:
+        required: false
+      MARKETING_CONTENT_DIGEST:
+        required: false
+      GENFEED_BOT_CLIENT_ID:
+        required: false
+      GENFEED_BOT_PRIVATE_KEY:
+        required: false
       VERCEL_TOKEN:
         required: true
       NEXT_PUBLIC_POSTHOG_KEY:
@@ -197,6 +207,44 @@ jobs:
           command -v sh
           command -v bun
           command -v vercel
+
+      # Optional production-environment pins. Never fetch this input on PR builds.
+      - name: Check marketing display configuration
+        id: display
+        if: ${{ matrix.label == 'web' && env.VERCEL_PROJECT_ID != '' }}
+        env:
+          CONTENT_REPOSITORY: ${{ secrets.MARKETING_CONTENT_REPOSITORY }}
+          CONTENT_COMMIT: ${{ secrets.MARKETING_CONTENT_COMMIT }}
+          CONTENT_DIGEST: ${{ secrets.MARKETING_CONTENT_DIGEST }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CONTENT_REPOSITORY}${CONTENT_COMMIT}${CONTENT_DIGEST}" ]]; then exit 0; fi
+          [[ "$GITHUB_REF" == refs/heads/master ]]
+          [[ "$CONTENT_REPOSITORY" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*$ ]]
+          [[ "$CONTENT_COMMIT" =~ ^[a-f0-9]{40}$ && "$CONTENT_DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          echo 'TURBO_CACHE=local:rw' >> "$GITHUB_ENV"
+          echo 'TURBO_TOKEN=' >> "$GITHUB_ENV"
+
+      - name: Mint scoped display reader
+        if: ${{ steps.display.outputs.enabled == 'true' }}
+        id: display-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.GENFEED_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.GENFEED_BOT_PRIVATE_KEY }}
+          owner: genfeedai
+          repositories: ${{ secrets.MARKETING_CONTENT_REPOSITORY }}
+          permission-contents: read
+
+      - name: Verify pinned display input
+        if: ${{ steps.display.outputs.enabled == 'true' }}
+        env:
+          CONTENT_REPOSITORY: ${{ secrets.MARKETING_CONTENT_REPOSITORY }}
+          CONTENT_COMMIT: ${{ secrets.MARKETING_CONTENT_COMMIT }}
+          CONTENT_DIGEST: ${{ secrets.MARKETING_CONTENT_DIGEST }}
+          GH_TOKEN: ${{ steps.display-token.outputs.token }}
+        run: bun apps/marketing/scripts/import-gift-content.ts
 
       - name: Build ${{ matrix.label }}
         if: ${{ env.VERCEL_PROJECT_ID != '' }}

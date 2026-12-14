@@ -4,6 +4,8 @@ import { getAllAgentClientSlugs } from '@data/agent-clients.data';
 import { getAllAppProductSlugs } from '@data/app-products.data';
 import { getAllBestListSlugs } from '@data/best-lists.data';
 import { getAllCompetitorSlugs } from '@data/competitors.data';
+import { giftSitemap } from '@data/gift-pages';
+import { publicGifts } from '@data/gifts.server';
 import { helpArticleSlugs } from '@data/help-articles.data';
 import { getAllIntegrationSlugs } from '@data/integrations.data';
 import { launchArticleSlugs } from '@data/launch-articles.data';
@@ -613,13 +615,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   const seen = new Set<string>();
-  return withLanguageVersions(
-    allRoutes.filter((route) => {
-      if (seen.has(route.url)) {
-        return false;
-      }
-      seen.add(route.url);
-      return true;
-    }),
-  );
+  return [
+    ...giftSitemap(publicGifts),
+    ...withLanguageVersions(
+      allRoutes.filter((route) => {
+        if (seen.has(route.url)) {
+          return false;
+        }
+        seen.add(route.url);
+        return true;
+      }),
+    ),
+  ];
 }
