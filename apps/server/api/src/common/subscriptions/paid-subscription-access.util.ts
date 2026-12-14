@@ -45,6 +45,7 @@ const PAID_TIERS = new Set<string>([
   SubscriptionTier.ENTERPRISE,
   SubscriptionTier.PRO,
   SubscriptionTier.SCALE,
+  SubscriptionTier.TEAM,
 ]);
 
 function normalize(value: string | null | undefined): string {

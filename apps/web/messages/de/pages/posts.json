@@ -101,6 +101,8 @@
       "grokTabOn": "@grok · An",
       "replyHint": "Antworten werden nach Ihrem ersten Beitrag der Reihe nach veröffentlicht.",
       "addReply": "Antwort hinzufügen",
+      "replyAria": "Nächster Beitrag im Thread",
+      "replyPlaceholder": "Weiteren Beitrag zum Thread hinzufügen…",
       "grokFeedbackLabel": "Thread beenden, indem @grok um Feedback gebeten wird",
       "grokQuestionAria": "Frage an @grok",
       "grokHint": "Wird als letzte Antwort des Threads veröffentlicht.",

@@ -38,6 +38,7 @@ export const RESEARCH_SCAN_LIMITS: Record<
   [SubscriptionTier.FREE]: { maxScans: 1, windowMs: WEEK_MS },
   [SubscriptionTier.CREATOR]: { maxScans: 2, windowMs: DAY_MS },
   [SubscriptionTier.PRO]: { maxScans: 5, windowMs: DAY_MS },
+  [SubscriptionTier.TEAM]: { maxScans: 10, windowMs: DAY_MS },
   [SubscriptionTier.SCALE]: { maxScans: 25, windowMs: DAY_MS },
   [SubscriptionTier.ENTERPRISE]: null,
 };

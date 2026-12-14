@@ -101,6 +101,8 @@
       "grokTabOn": "@grok · Activé",
       "replyHint": "Les réponses sont publiées dans l’ordre après votre première publication.",
       "addReply": "Ajouter une réponse",
+      "replyAria": "Prochain post du fil",
+      "replyPlaceholder": "Ajouter un autre post au fil…",
       "grokFeedbackLabel": "Terminer le fil en demandant son avis à @grok",
       "grokQuestionAria": "Question pour @grok",
       "grokHint": "Publié comme dernière réponse du fil.",

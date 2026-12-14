@@ -84,6 +84,7 @@ describe('pricing metadata', () => {
     expect(specified.map((offer) => offer.name)).toEqual([
       'Creator',
       'Pro',
+      'Team',
       'Scale',
     ]);
     for (const offer of specified) {

@@ -86,8 +86,17 @@ vi.mock('@/features/posts/detail/components/PostDetailHeader', () => ({
   ),
 }));
 
-vi.mock('@/features/posts/detail/components/PostDetailContent', () => ({
+vi.mock('@/features/posts/detail/components/PostDetailPostList', () => ({
   default: () => <div data-testid="post-content" />,
+}));
+vi.mock(
+  '@/features/posts/components/composer-actions/PostComposerActions',
+  () => ({
+    default: () => null,
+  }),
+);
+vi.mock('@/components/editors/LazyRichTextEditor', () => ({
+  default: () => null,
 }));
 
 vi.mock(
@@ -184,7 +193,7 @@ function buildHookData(overrides: Record<string, unknown> = {}) {
     focusedPostId: null,
     getPostsService: vi.fn(),
     handleAddThreadPosts: vi.fn(),
-    handleAddToThread: vi.fn(),
+    handleAddReply: vi.fn(),
     handleDraftThread: vi.fn(),
     handleSetGrokQuestion: vi.fn(),
     handleContentSave: vi.fn(),
@@ -263,6 +272,21 @@ describe('PostDetail', () => {
     vi.clearAllMocks();
     mockFailedTargets.mockReturnValue([]);
     mockUsePostDetail.mockReturnValue(buildHookData());
+  });
+
+  it('passes the text from the inline composer to the reply handler', async () => {
+    const user = userEvent.setup();
+    const handleAddReply = vi.fn().mockResolvedValue(undefined);
+    mockUsePostDetail.mockReturnValue(
+      buildHookData({ canAddThread: true, handleAddReply }),
+    );
+    render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
+    await user.type(
+      screen.getByRole('textbox', { name: 'Next post in the thread' }),
+      'My reply',
+    );
+    await user.click(screen.getByRole('button', { name: /Add reply/ }));
+    expect(handleAddReply).toHaveBeenCalledWith('My reply');
   });
 
   it('shows a failed channel of the release on the page that published, and retries it', async () => {

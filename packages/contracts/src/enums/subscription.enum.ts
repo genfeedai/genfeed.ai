@@ -43,6 +43,7 @@ export enum SubscriptionTier {
   FREE = 'free',
   CREATOR = 'creator',
   PRO = 'pro',
+  TEAM = 'team',
   SCALE = 'scale',
   ENTERPRISE = 'enterprise', // custom terms, contact sales
 }

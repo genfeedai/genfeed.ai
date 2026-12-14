@@ -330,6 +330,7 @@ export const EnvironmentService = {
     payg: process.env.NEXT_PUBLIC_STRIPE_PRICE_PAYG,
     pro: process.env.NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY, // Pro $49/mo
     scale: process.env.NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY, // Scale $499/mo
+    team: process.env.NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY, // Team $149/mo
   },
 
   setDesktopOverrides(overrides: DesktopEnvironmentOverrides): void {

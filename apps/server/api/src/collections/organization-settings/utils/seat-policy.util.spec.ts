@@ -51,6 +51,17 @@ describe('seat-policy.util', () => {
       expect(resolveEffectiveSeatsLimit(SubscriptionTier.FREE, 25)).toBe(25);
     });
 
+    it('grants Team its included seats over the stored solo default', () => {
+      expect(resolveEffectiveSeatsLimit(SubscriptionTier.TEAM, 1)).toBe(5);
+      expect(resolveEffectiveSeatsLimit(SubscriptionTier.TEAM, null)).toBe(5);
+      // A larger admin grant is kept.
+      expect(resolveEffectiveSeatsLimit(SubscriptionTier.TEAM, 8)).toBe(8);
+    });
+
+    it('keeps Pro solo', () => {
+      expect(resolveEffectiveSeatsLimit(SubscriptionTier.PRO, 1)).toBe(1);
+    });
+
     it('falls back to DEFAULT_FREE_SEATS when no tier and no stored limit', () => {
       expect(resolveEffectiveSeatsLimit(undefined, undefined)).toBe(
         DEFAULT_FREE_SEATS,

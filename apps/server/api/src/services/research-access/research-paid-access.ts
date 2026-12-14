@@ -56,6 +56,7 @@ export function resolveResearchCollectionAccess(
 const PLAN_TIERS = new Set<string>([
   SubscriptionTier.CREATOR,
   SubscriptionTier.PRO,
+  SubscriptionTier.TEAM,
   SubscriptionTier.SCALE,
   SubscriptionTier.ENTERPRISE,
 ]);

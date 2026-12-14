@@ -85,7 +85,7 @@ describe('MemberCreditsGuard', () => {
           currentCount: FREE_SEAT_LIMIT,
           limit: FREE_SEAT_LIMIT,
           resource: 'seats',
-          upgradeTier: SubscriptionTier.SCALE,
+          upgradeTier: SubscriptionTier.TEAM,
         },
       },
       status: 403,

@@ -88,7 +88,7 @@ export interface UsePostDetailReturn {
   handleApproveHeld: () => Promise<void>;
   handleRetryPublish: () => Promise<void>;
   handlePublishViaTikTokApp: () => Promise<void>;
-  handleAddToThread: () => Promise<void>;
+  handleAddReply: (text: string) => Promise<void>;
   handleAddThreadPosts: (descriptions: string[]) => Promise<void>;
   handleSetGrokQuestion: (question: string) => Promise<void>;
   handleDraftThread: (
@@ -263,7 +263,7 @@ export function usePostDetail({
     focusedPostId: state.focusedPostId,
     getPostsService: state.getPostsService,
     handleAddThreadPosts: thread.handleAddThreadPosts,
-    handleAddToThread: thread.handleAddToThread,
+    handleAddReply: thread.handleAddReply,
     handleDraftThread: actions.handleDraftThread,
     handleContentSave: actions.handleContentSave,
     handleDeleteChild: thread.handleDeleteChild,

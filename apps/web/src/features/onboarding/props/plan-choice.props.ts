@@ -1,5 +1,7 @@
+import type { SubscriptionPriceTier } from '@genfeedai/pricing';
+
 /** The first payment of an organization that never paid. */
-export type PlanChoice = 'starter' | 'creator' | 'pro' | 'scale';
+export type PlanChoice = 'starter' | SubscriptionPriceTier;
 
 export interface PlanChoiceOption {
   /** The label of the button that opens checkout for this choice. */

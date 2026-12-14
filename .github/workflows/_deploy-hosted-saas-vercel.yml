@@ -66,6 +66,7 @@ jobs:
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY: ${{ vars.STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY }}
       STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY: ${{ vars.STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY }}
+      STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY: ${{ vars.STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY }}
       # Same remote cache as public CI. Empty token is a no-op (turbo still builds).
       TURBO_TEAM: ${{ vars.TURBO_TEAM }}
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
@@ -155,19 +156,28 @@ jobs:
               exit 1
             fi
 
-            # Creator is optional until its price exists; once the variable is
-            # set it must be a price id, so a typo never reaches checkout.
+            # Creator and Team are optional until their prices exist; once a
+            # variable is set it must be a price id, so a typo never reaches
+            # checkout.
             if [ -n "${STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY}" ] && ! printf '%s' "$STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY" | grep -Eq '^price_[A-Za-z0-9]+$'; then
               echo "::error::Production Creator checkout is misconfigured."
               exit 1
             fi
 
-            awk '!/^(API_URL|NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY|NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY)=/' "${env_file}.tmp" > "${env_file}.app"
+            if [ -n "${STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY}" ] && ! printf '%s' "$STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY" | grep -Eq '^price_[A-Za-z0-9]+$'; then
+              echo "::error::Production Team checkout is misconfigured."
+              exit 1
+            fi
+
+            awk '!/^(API_URL|NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY|NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY|NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY)=/' "${env_file}.tmp" > "${env_file}.app"
             {
               printf 'API_URL=https://api.%s\n' "$DOMAIN"
               printf 'NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY=%s\n' "$STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY"
               if [ -n "${STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY}" ]; then
                 printf 'NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY=%s\n' "$STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY"
+              fi
+              if [ -n "${STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY}" ]; then
+                printf 'NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY=%s\n' "$STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY"
               fi
             } >> "${env_file}.app"
             mv "${env_file}.app" "$env_file"

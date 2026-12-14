@@ -1,14 +1,13 @@
 import { SubscriptionTier } from '@genfeedai/contracts';
-import { FREE_SEAT_LIMIT } from '@genfeedai/pricing';
+import { FREE_SEAT_LIMIT, getSeatLimitForTier } from '@genfeedai/pricing';
 
 /**
  * Seat policy resolution.
  *
- * Seats are never a meter — credits are the only meter. FREE is a solo
- * workspace (1 seat, no member invites); the first teammate is the upgrade
- * moment. Every paid tier (Scale, Enterprise) includes unlimited seats
- * with no billing gate at all — account-sharing can't dodge a usage meter,
- * so there is nothing to protect by capping team size.
+ * Seats are never a meter — credits are the only meter. FREE, Creator and
+ * Pro are solo workspaces (1 seat, no member invites); the first teammate is
+ * the upgrade moment. Team includes a fixed number of seats, and Scale and
+ * Enterprise include unlimited seats with no billing gate at all.
  *
  * See packages/pricing/src/plans-pricing.ts for the customer-facing promise.
  */
@@ -40,8 +39,6 @@ export const UNLIMITED_SEATS_FAIR_USE_CEILING = 1000;
  * Subscription tiers whose plans include unlimited team seats.
  * - SCALE → $499/mo
  * - ENTERPRISE → custom
- *
- * All paid tiers are unlimited-seat; only FREE stays solo.
  */
 const UNLIMITED_SEAT_TIERS: ReadonlySet<string> = new Set([
   SubscriptionTier.SCALE,
@@ -64,7 +61,8 @@ export function isUnlimitedSeatTier(tier: string | null | undefined): boolean {
  * @param storedSeatsLimit - the org's stored free-seat count (fair-use free
  *   allotment before member adds become credit-metered).
  * @returns `null` ({@link SEATS_UNLIMITED}) when seats are unlimited
- *   (Scale/Enterprise); otherwise the finite number of free seats.
+ *   (Scale/Enterprise); otherwise the larger of the tier's included seats
+ *   and the stored seat count.
  */
 export function resolveEffectiveSeatsLimit(
   tier: string | null | undefined,
@@ -74,5 +72,8 @@ export function resolveEffectiveSeatsLimit(
     return SEATS_UNLIMITED;
   }
 
-  return storedSeatsLimit ?? DEFAULT_FREE_SEATS;
+  // A tier that includes seats (Team) grants them even when the stored count
+  // still holds the solo default; a larger stored grant is kept.
+  const tierSeats = getSeatLimitForTier(tier) ?? DEFAULT_FREE_SEATS;
+  return Math.max(storedSeatsLimit ?? DEFAULT_FREE_SEATS, tierSeats);
 }

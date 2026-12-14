@@ -30,6 +30,7 @@ const SUBSCRIPTION_TIER_LABELS: Record<string, string> = {
   [SubscriptionTier.FREE]: 'Free',
   [SubscriptionTier.CREATOR]: 'Creator',
   [SubscriptionTier.PRO]: 'Pro',
+  [SubscriptionTier.TEAM]: 'Team',
   [SubscriptionTier.SCALE]: 'Scale',
   [SubscriptionTier.ENTERPRISE]: 'Enterprise',
 };
@@ -164,12 +165,13 @@ const STRIPE_PRICE_ID_PATTERN = /^price_[a-zA-Z0-9]+$/;
  * slug, unknown values) passes through unchanged.
  */
 function buildPlanSlugPriceIdMap(): Record<string, string | undefined> {
-  const { creator, pro, scale } = EnvironmentService.plans;
+  const { creator, pro, scale, team } = EnvironmentService.plans;
 
   return {
     creator,
     pro,
     scale,
+    team,
   };
 }
 

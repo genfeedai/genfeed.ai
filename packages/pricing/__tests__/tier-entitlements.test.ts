@@ -134,9 +134,9 @@ describe('Creator tier', () => {
     expect(hasTrainingAccess(SubscriptionTier.CREATOR)).toBe(false);
   });
 
-  it('points a capped Creator organization at Scale', () => {
+  it('points a capped Creator organization at Team', () => {
     expect(getUpgradeTierForLimit('seats', SubscriptionTier.CREATOR)).toBe(
-      SubscriptionTier.SCALE,
+      SubscriptionTier.TEAM,
     );
   });
 });
@@ -177,11 +177,40 @@ describe('Pro tier', () => {
     expect(hasTrainingAccess(SubscriptionTier.PRO)).toBe(false);
   });
 
-  it('points a capped Pro organization at Scale', () => {
+  it('points a capped Pro organization at Team', () => {
     expect(getUpgradeTierForLimit('seats', SubscriptionTier.PRO)).toBe(
-      SubscriptionTier.SCALE,
+      SubscriptionTier.TEAM,
     );
     expect(getUpgradeTierForLimit('organizations', SubscriptionTier.PRO)).toBe(
+      SubscriptionTier.TEAM,
+    );
+  });
+});
+
+describe('Team tier', () => {
+  it('shares 5 seats across the home workspace and 3 client workspaces with an API ceiling between Pro and Scale', () => {
+    expect(getSeatLimitForTier(SubscriptionTier.TEAM)).toBe(5);
+    expect(getOrganizationLimitForTier(SubscriptionTier.TEAM)).toBe(4);
+    expect(getApiRateLimitForTier(SubscriptionTier.TEAM)).toBe(450);
+    expect(getApiRateLimitForTier(SubscriptionTier.TEAM)).toBeGreaterThan(
+      getApiRateLimitForTier(SubscriptionTier.PRO) as number,
+    );
+    expect(getApiRateLimitForTier(SubscriptionTier.TEAM)).toBeLessThan(
+      SCALE_API_RATE_LIMIT,
+    );
+  });
+
+  it('includes BYOK but keeps brand model training for Scale and above', () => {
+    expect(hasByokAccess(SubscriptionTier.TEAM)).toBe(true);
+    expect(hasTrainingAccess(SubscriptionTier.TEAM)).toBe(false);
+    expect(isByokBarredTier(SubscriptionTier.TEAM)).toBe(false);
+  });
+
+  it('points a capped Team organization at Scale', () => {
+    expect(getUpgradeTierForLimit('seats', SubscriptionTier.TEAM)).toBe(
+      SubscriptionTier.SCALE,
+    );
+    expect(getUpgradeTierForLimit('organizations', SubscriptionTier.TEAM)).toBe(
       SubscriptionTier.SCALE,
     );
   });
@@ -215,13 +244,13 @@ describe('hasByokAccess', () => {
 });
 
 describe('getUpgradeTierForLimit', () => {
-  it('suggests Scale when seats are capped', () => {
+  it('suggests Team when solo seats are capped', () => {
     expect(getUpgradeTierForLimit('seats', SubscriptionTier.FREE)).toBe(
-      SubscriptionTier.SCALE,
+      SubscriptionTier.TEAM,
     );
-    expect(getUpgradeTierForLimit('seats', null)).toBe(SubscriptionTier.SCALE);
+    expect(getUpgradeTierForLimit('seats', null)).toBe(SubscriptionTier.TEAM);
     expect(getUpgradeTierForLimit('seats', 'unknown')).toBe(
-      SubscriptionTier.SCALE,
+      SubscriptionTier.TEAM,
     );
   });
 
@@ -232,9 +261,9 @@ describe('getUpgradeTierForLimit', () => {
     ).toBeNull();
   });
 
-  it('suggests Scale when organizations are capped', () => {
+  it('suggests Team when a single organization is capped', () => {
     expect(getUpgradeTierForLimit('organizations', SubscriptionTier.FREE)).toBe(
-      SubscriptionTier.SCALE,
+      SubscriptionTier.TEAM,
     );
     expect(
       getUpgradeTierForLimit('organizations', SubscriptionTier.SCALE),
