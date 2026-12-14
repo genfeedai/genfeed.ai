@@ -14,12 +14,6 @@ import { Platform } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const resolveBrand = vi.hoisted(() => vi.fn());
-vi.mock(
-  '@api/collections/api-keys/utils/resolve-generation-brand-for-caller.util',
-  () => ({ resolveGenerationBrandIdForCaller: resolveBrand }),
-);
-
 const REQUEST_KEY = '5f0d2c1e-3a51-4f7e-9a55-0f8b3b6c0d11';
 const DRAFT_KEY = (kind: string) =>
   `news-draft:${kind}:org-1:brand-1:${REQUEST_KEY}`;
@@ -30,9 +24,15 @@ const dto: CreateNewsDraftDto = {
   url: 'https://example.com/coffee',
 };
 const user = {
+  brandId: 'brand-1',
   id: 'user-1',
   organizationId: 'org-1',
 } as unknown as AuthenticatedUser;
+
+const BRANDS = [
+  { id: 'brand-1', organizationId: 'org-1' },
+  { id: 'brand-9', organizationId: 'org-9' },
+];
 
 /** Holds values like the real cache, so a retry sees what the first call kept. */
 function memoryCache() {
@@ -53,11 +53,19 @@ describe('NewsDraftService', () => {
   const posts = { create: vi.fn() };
   const findPost = vi.fn();
   const turboRuns = { createManualReviewTurboRun: vi.fn() };
+  const brands = { findOne: vi.fn() };
   let service: NewsDraftService;
 
   beforeEach(() => {
     vi.resetAllMocks();
-    resolveBrand.mockResolvedValue('brand-1');
+    brands.findOne.mockImplementation(
+      async (where: { id: string; organizationId: string }) =>
+        BRANDS.find(
+          (brand) =>
+            brand.id === where.id &&
+            brand.organizationId === where.organizationId,
+        ) ?? null,
+    );
     turboRuns.createManualReviewTurboRun.mockResolvedValue({ id: 'run-1' });
     gateway.generateImage.mockResolvedValue({
       data: { attributes: { status: 'processing' }, id: 'image-1' },
@@ -73,7 +81,7 @@ describe('NewsDraftService', () => {
     posts.create.mockResolvedValue({ id: 'post-1' });
     service = new NewsDraftService(
       {} as ApiKeysService,
-      {} as BrandsService,
+      brands as unknown as BrandsService,
       memoryCache() as unknown as CacheService,
       {
         ingredientsEndpoint: 'https://cdn.example/ingredients',
@@ -180,14 +188,6 @@ describe('NewsDraftService', () => {
       });
       expect(gateway.generateImage).toHaveBeenCalledTimes(1);
     });
-
-    it('checks the brand before spending anything', async () => {
-      resolveBrand.mockRejectedValue(new NotFoundException('Brand'));
-      await expect(service.draftImage(dto, user)).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
-      expect(gateway.generateImage).not.toHaveBeenCalled();
-    });
   });
 
   describe('draftArticle', () => {
@@ -232,6 +232,34 @@ describe('NewsDraftService', () => {
         'came back empty',
       );
       expect(posts.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a brand of another organization', () => {
+    const foreign = { ...dto, brandId: 'brand-9' };
+
+    it.each(['draftImage', 'draftArticle'] as const)(
+      'is refused by %s before anything is generated or stored',
+      async (draft) => {
+        await expect(service[draft](foreign, user)).rejects.toBeInstanceOf(
+          NotFoundException,
+        );
+        expect(gateway.generateImage).not.toHaveBeenCalled();
+        expect(gateway.generateArticle).not.toHaveBeenCalled();
+        expect(posts.create).not.toHaveBeenCalled();
+        expect(turboRuns.createManualReviewTurboRun).not.toHaveBeenCalled();
+      },
+    );
+
+    it('queues no post draft', async () => {
+      findPost.mockImplementation(
+        async ({ where }: { where: { brandId: string } }) =>
+          where.brandId === 'brand-1' ? { reviewTurboRunId: null } : null,
+      );
+      await expect(
+        service.queuePost(foreign, user, 'post-1'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(turboRuns.createManualReviewTurboRun).not.toHaveBeenCalled();
     });
   });
 });

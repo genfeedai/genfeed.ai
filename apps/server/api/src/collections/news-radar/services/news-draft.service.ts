@@ -213,6 +213,9 @@ export class NewsDraftService {
       },
       user,
     });
+    // The resolver falls back to the member's current brand; a draft is only
+    // ever written for the brand that was asked for.
+    if (brandId !== dto.brandId) throw new NotFoundException('Brand');
     const draftKey = `news-draft:${kind}:${organizationId}:${brandId}:${dto.requestKey}`;
     return runIdempotent(this.cacheService, draftKey, async () => {
       let post = await this.findDraft(organizationId, brandId, draftKey);
