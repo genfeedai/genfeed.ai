@@ -433,7 +433,11 @@ function MediaPreview({
       <div
         data-testid="media-frame"
         className={
-          isFill ? 'absolute inset-0 size-full' : 'relative mx-auto w-full'
+          isFill
+            ? 'absolute inset-0 size-full'
+            : aspectRatio
+              ? 'relative mx-auto box-content w-full pb-12'
+              : 'relative mx-auto w-full'
         }
         style={
           !isFill && aspectRatio
