@@ -4,8 +4,8 @@
   "category": "generation",
   "description": "Run the same three shot prompts through two video models and get one 9:16 video that shows them stacked, the first model on top and the second below, each with its name on it, three shots in a row. Use it to see which model handles a prompt better before spending on a full piece. The two models are set on the clip nodes, and the run record lists the credits each node spent.",
   "icon": "film",
-  "version": 1,
-  "changeSummary": "Two models, same prompts, stacked in one video with labels.",
+  "version": 2,
+  "changeSummary": "Compare HappyWan at 720p with Seedance 2.5.",
   "inputVariables": [
     {
       "key": "shot1",
@@ -34,7 +34,7 @@
       "description": "Name shown on the top clip. Keep it in step with the model set on the A nodes.",
       "type": "text",
       "required": false,
-      "defaultValue": "Kling 4.0"
+      "defaultValue": "HappyWan"
     },
     {
       "key": "labelB",
@@ -107,7 +107,7 @@
           "inputName": "labelA",
           "inputType": "text",
           "required": false,
-          "defaultValue": "Kling 4.0"
+          "defaultValue": "HappyWan"
         }
       }
     },
@@ -140,7 +140,8 @@
         "config": {
           "actionId": "videoGen",
           "parameters": {
-            "model": "kwaivgi/kling-v4.0",
+            "model": "alibaba/happywan",
+            "resolution": "720p",
             "aspectRatio": "16:9",
             "duration": 5,
             "generate_audio": false
@@ -248,7 +249,8 @@
         "config": {
           "actionId": "videoGen",
           "parameters": {
-            "model": "kwaivgi/kling-v4.0",
+            "model": "alibaba/happywan",
+            "resolution": "720p",
             "aspectRatio": "16:9",
             "duration": 5,
             "generate_audio": false
@@ -356,7 +358,8 @@
         "config": {
           "actionId": "videoGen",
           "parameters": {
-            "model": "kwaivgi/kling-v4.0",
+            "model": "alibaba/happywan",
+            "resolution": "720p",
             "aspectRatio": "16:9",
             "duration": 5,
             "generate_audio": false
