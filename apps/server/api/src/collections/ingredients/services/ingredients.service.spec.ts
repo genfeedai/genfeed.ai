@@ -704,6 +704,51 @@ describe('IngredientsService', () => {
       );
     });
 
+    it.each([true, false])(
+      'keeps tenant and user filters on the bulk write (returnIds=%s)',
+      async (returnIds) => {
+        ingredientDelegate.findMany.mockResolvedValue([
+          { ...mockIngredient, organizationId: null },
+          mockIngredient,
+        ]);
+        const updateManyAndReturn = vi.fn(async (args: unknown) => {
+          guard('updateManyAndReturn')(args);
+          return [{ id: ingredientId }];
+        });
+        Object.assign(ingredientDelegate, { updateManyAndReturn });
+        const result = await runWithTenantContext({ organizationId }, () =>
+          service.patchAll(
+            { id: { in: [ingredientId] }, organizationId, userId },
+            { status: IngredientStatus.FAILED },
+            { returnIds },
+          ),
+        );
+        const write = returnIds
+          ? updateManyAndReturn
+          : ingredientDelegate.updateMany;
+        expect(write).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({
+              organizationId,
+              isDeleted: false,
+              AND: [
+                expect.objectContaining({
+                  organizationId,
+                  userId,
+                  id: { in: [ingredientId] },
+                }),
+              ],
+            }),
+          }),
+        );
+        expect(result).toEqual(
+          returnIds
+            ? { modifiedCount: 1, modifiedIds: [ingredientId] }
+            : { modifiedCount: 1 },
+        );
+      },
+    );
+
     it('never writes platform rows from a request, only the tenant-owned ones', async () => {
       ingredientDelegate.findMany.mockResolvedValue([
         { ...mockIngredient, organizationId: null },
