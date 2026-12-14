@@ -8,6 +8,7 @@ import {
   getToolByName,
   isReadOnlyToolName,
 } from '@genfeedai/actions';
+import { traced } from '@libs/tracing/traced';
 
 /** Each tool call is a nested workflow run, so a round must not start them all. */
 const MAX_PARALLEL_TOOL_CALLS = 5;
@@ -70,27 +71,30 @@ export function groupToolCalls(
  * the first cancelled or failed run no waiting one starts; those count as
  * cancelled.
  */
-export async function settleToolBatch<T>(
-  runs: ReadonlyArray<() => Promise<T | null>>,
-): Promise<ToolBatchOutcome<T>[]> {
-  const limit = createConcurrencyLimit(MAX_PARALLEL_TOOL_CALLS);
-  let isStopped = false;
-  return await Promise.all(
-    runs.map((run) =>
-      limit(async (): Promise<ToolBatchOutcome<T>> => {
-        if (isStopped) return { kind: 'cancelled' };
-        try {
-          const value = await run();
-          if (value !== null) {
-            return { finishedAt: Date.now(), kind: 'settled', value };
+export const settleToolBatch = traced(
+  'settleToolBatch',
+  async <T>(
+    runs: ReadonlyArray<() => Promise<T | null>>,
+  ): Promise<ToolBatchOutcome<T>[]> => {
+    const limit = createConcurrencyLimit(MAX_PARALLEL_TOOL_CALLS);
+    let isStopped = false;
+    return await Promise.all(
+      runs.map((run) =>
+        limit(async (): Promise<ToolBatchOutcome<T>> => {
+          if (isStopped) return { kind: 'cancelled' };
+          try {
+            const value = await run();
+            if (value !== null) {
+              return { finishedAt: Date.now(), kind: 'settled', value };
+            }
+            isStopped = true;
+            return { kind: 'cancelled' };
+          } catch (error: unknown) {
+            isStopped = true;
+            return { error, kind: 'failed' };
           }
-          isStopped = true;
-          return { kind: 'cancelled' };
-        } catch (error: unknown) {
-          isStopped = true;
-          return { error, kind: 'failed' };
-        }
-      }),
-    ),
-  );
-}
+        }),
+      ),
+    );
+  },
+);
