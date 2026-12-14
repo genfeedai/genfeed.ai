@@ -10,6 +10,7 @@ import { normalizeFalPrice } from '@workers/crons/fal-model-watcher/fal-pricing'
 import type { IFalModel } from '@workers/interfaces/model-discovery.interface';
 import {
   type FalCandidateContract,
+  hasRejectedFalTiers,
   holdUnreviewedFlatPrice,
   prepareFalModelContract,
 } from '@workers/services/fal-model-contract.util';
@@ -79,27 +80,29 @@ export class FalModelContractSyncService {
       ...model,
       provider: ModelProvider.FAL,
     });
-    const prepared = prepareFalModelContract(providerModel, rawPrices);
+    const prepared = prepareFalModelContract(providerModel, rawPrices, now);
     // Only a never-reviewed draft is held: a reviewed model's price changes
     // still reach the operator as before.
     const candidate = reviewed ? prepared : holdUnreviewedFlatPrice(prepared);
-    const observed = parseContractReviewedPricing(
-      {
-        endpoint: model.endpoint,
-        isFree: model.isFree ?? false,
-        provider: ModelProvider.FAL,
-      },
-      {
-        conditionalDimensions:
-          candidate.conditionalDimensions as Prisma.JsonValue,
-        discoveredAt: now,
-        endpoint: providerModel.endpoint_id,
-        lastSeenAt: now,
-        pricing: candidate.pricing as unknown as Prisma.JsonValue,
-        provider: ModelProvider.FAL,
-        version: candidate.version,
-      },
-    );
+    const observed = hasRejectedFalTiers(candidate)
+      ? null
+      : parseContractReviewedPricing(
+          {
+            endpoint: model.endpoint,
+            isFree: model.isFree ?? false,
+            provider: ModelProvider.FAL,
+          },
+          {
+            conditionalDimensions:
+              candidate.conditionalDimensions as Prisma.JsonValue,
+            discoveredAt: now,
+            endpoint: providerModel.endpoint_id,
+            lastSeenAt: now,
+            pricing: candidate.pricing as unknown as Prisma.JsonValue,
+            provider: ModelProvider.FAL,
+            version: candidate.version,
+          },
+        );
     const sheet = reviewed
       ? observeFalRateSheet(
           reviewed.contract.pricing,
