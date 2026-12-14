@@ -3,6 +3,10 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ONBOARDING_STORAGE_KEYS,
+  persistOnboardingHandoffParams,
+} from '@/lib/onboarding/onboarding-access.util';
 import PlansContent from './plans-content';
 
 const mocks = vi.hoisted(() => ({
@@ -57,13 +61,14 @@ vi.mock('@genfeedai/pricing', async (importOriginal) => {
 vi.mock('@services/core/environment.service', () => ({
   EnvironmentService: {
     apps: { website: 'https://genfeed.ai' },
-    plans: { payg: 'price_payg' },
+    plans: { payg: 'price_payg', team: 'price_team' },
   },
 }));
 
 describe('PlansContent', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.removeItem(ONBOARDING_STORAGE_KEYS.selectedPlan);
     mocks.openCheckout.mockResolvedValue(undefined);
     mocks.access = {
       accessState: { isNeverPaid: true },
@@ -73,7 +78,7 @@ describe('PlansContent', () => {
     };
   });
 
-  it('offers the $5 start, Creator, Pro and Scale to an organization that never paid', () => {
+  it('offers the $5 start, Creator, Pro, Team and Scale to an organization that never paid', () => {
     render(<PlansContent />);
 
     expect(
@@ -81,7 +86,7 @@ describe('PlansContent', () => {
         name: 'Pick how to start.',
       }),
     ).toBeVisible();
-    expect(screen.getAllByRole('radio')).toHaveLength(4);
+    expect(screen.getAllByRole('radio')).toHaveLength(5);
     expect(screen.getByRole('radio', { name: /Start with \$5/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: /^Creator/ })).toBeVisible();
     expect(screen.getByRole('radio', { name: /Pro/ })).toBeVisible();
@@ -110,6 +115,26 @@ describe('PlansContent', () => {
         }),
       ),
     );
+  });
+
+  it('keeps Team selected from signup through subscription checkout', async () => {
+    persistOnboardingHandoffParams('?plan=team', localStorage);
+    render(<PlansContent />);
+    expect(
+      screen.getByRole('radio', { name: /^Team.*15,000.*\$149/ }),
+    ).toBeChecked();
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Continue with Team/ }),
+    );
+    await waitFor(() =>
+      expect(mocks.openCheckout).toHaveBeenCalledWith(
+        expect.objectContaining({
+          quantity: null,
+          stripePriceId: 'price_team',
+        }),
+      ),
+    );
+    expect(mocks.openCheckout.mock.calls[0][0]).not.toHaveProperty('offer');
   });
 
   it('opens Stripe Checkout for Pro as one plan seat', async () => {

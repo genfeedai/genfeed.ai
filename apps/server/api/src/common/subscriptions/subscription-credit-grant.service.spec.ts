@@ -18,6 +18,7 @@ describe('SubscriptionCreditGrantService', () => {
 
   const configuredPrices: Record<string, string> = {
     STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY: CREATOR_MONTHLY_PRICE_ID,
+    STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY: 'price_team',
     STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY: SCALE_MONTHLY_PRICE_ID,
   };
 
@@ -61,6 +62,15 @@ describe('SubscriptionCreditGrantService', () => {
 
       expect(credits).toBe(12_000);
       expect(credits).not.toBe(TIER_INCLUDED_MONTHLY_CREDITS.scale);
+    });
+
+    it('recognizes Team and grants 15,000 credits without price metadata', async () => {
+      expect(service.resolveTierFromPriceId('price_team')).toBe(
+        SubscriptionTier.TEAM,
+      );
+      await expect(service.resolveMonthlyCredits('price_team')).resolves.toBe(
+        15_000,
+      );
     });
 
     it('falls back to the Creator tier grant when its price carries no metadata', async () => {

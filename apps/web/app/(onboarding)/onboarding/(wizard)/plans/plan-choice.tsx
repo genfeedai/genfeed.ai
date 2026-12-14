@@ -9,6 +9,7 @@ import {
   ONBOARDING_STARTER_OFFER,
   ONBOARDING_STARTER_PACK,
   PAYG_CREDITS_PER_USD,
+  SUBSCRIPTION_PRICE_TIERS,
 } from '@genfeedai/pricing';
 import { EnvironmentService } from '@services/core/environment.service';
 import { Badge } from '@ui/primitives/badge';
@@ -41,7 +42,7 @@ export function readStoredPlanChoice(): PlanChoice {
     .getItem(ONBOARDING_STORAGE_KEYS.selectedPlan)
     ?.trim();
   if (!priceId) return 'starter';
-  for (const tier of ['creator', 'pro', 'scale'] as const)
+  for (const tier of SUBSCRIPTION_PRICE_TIERS)
     if (getPlanByTier(tier).stripePriceId === priceId) return tier;
   return 'starter';
 }
@@ -60,11 +61,6 @@ export function usePlanChoice(): {
 } {
   const translate = useTranslations('pages.onboarding.plans');
   const openCheckout = useStartCheckout();
-  const creator = getPlanByTier('creator');
-  const pro = getPlanByTier('pro');
-  const scale = getPlanByTier('scale');
-  const proLaunchPrice = getLaunchPrice('pro');
-  const proLaunchTerm = getLaunchPriceTerm('pro');
   const paygPriceId = EnvironmentService.plans.payg;
 
   const options: PlanChoiceOption[] = [
@@ -82,46 +78,27 @@ export function usePlanChoice(): {
       title: translate('starterTitle'),
       value: 'starter',
     },
-    {
-      cta: translate('continue', { plan: creator.label }),
-      description: translate('planCredits', {
-        credits: formatPlanIncludedCredits('creator'),
-        target: creator.target ?? '',
-      }),
-      isUnavailable: !creator.stripePriceId,
-      price: translate('perMonth', { price: formatPrice(creator.price) }),
-      title: creator.label,
-      value: 'creator',
-    },
-    {
-      cta: translate('continue', { plan: pro.label }),
-      description: [
-        translate('planCredits', {
-          credits: formatPlanIncludedCredits('pro'),
-          target: pro.target ?? '',
+    ...SUBSCRIPTION_PRICE_TIERS.map((tier) => {
+      const plan = getPlanByTier(tier);
+      return {
+        cta: translate('continue', { plan: plan.label }),
+        description: [
+          translate('planCredits', {
+            credits: formatPlanIncludedCredits(tier),
+            target: plan.target ?? '',
+          }),
+          getLaunchPriceTerm(tier),
+        ]
+          .filter(Boolean)
+          .join(' '),
+        isUnavailable: !plan.stripePriceId,
+        price: translate('perMonth', {
+          price: formatPrice(getLaunchPrice(tier) ?? plan.price),
         }),
-        proLaunchTerm,
-      ]
-        .filter(Boolean)
-        .join(' '),
-      isUnavailable: !pro.stripePriceId,
-      price: translate('perMonth', {
-        price: formatPrice(proLaunchPrice ?? pro.price),
-      }),
-      title: pro.label,
-      value: 'pro',
-    },
-    {
-      cta: translate('continue', { plan: scale.label }),
-      description: translate('planCredits', {
-        credits: formatPlanIncludedCredits('scale'),
-        target: scale.target ?? '',
-      }),
-      isUnavailable: !scale.stripePriceId,
-      price: translate('perMonth', { price: formatPrice(scale.price) }),
-      title: scale.label,
-      value: 'scale',
-    },
+        title: plan.label,
+        value: tier,
+      };
+    }),
   ];
 
   const startCheckout = useCallback(

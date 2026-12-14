@@ -18,7 +18,7 @@ import {
   RESEARCH_SCAN_LIMITS,
   SCALE_API_RATE_LIMIT,
   TEAM_API_RATE_LIMIT,
-  TEAM_ORGANIZATION_LIMIT,
+  TEAM_CLIENT_WORKSPACE_LIMIT,
   TEAM_SEAT_LIMIT,
 } from '@genfeedai/pricing';
 import { serviceOffering } from '@web-components/landing/service-offering.data';
@@ -110,7 +110,7 @@ export function getPricingTokens(locale: MarketingLocale): PricingTokens {
     teamName: PLAN_COPY.team.name,
     teamPrice: getPlanByTier('team').price ?? 0,
     teamSeats: TEAM_SEAT_LIMIT,
-    teamWorkspaces: TEAM_ORGANIZATION_LIMIT,
+    teamWorkspaces: TEAM_CLIENT_WORKSPACE_LIMIT,
     usd: (value) => `$${number.format(value)}`,
   };
 }

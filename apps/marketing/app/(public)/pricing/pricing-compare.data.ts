@@ -12,6 +12,7 @@ import {
   PLAN_POSTS_PER_DAY_RANGE,
   type PlanTier,
   RESEARCH_SCAN_LIMITS,
+  TEAM_CLIENT_WORKSPACE_LIMIT,
   TIER_PLAN_ENTITLEMENTS,
   type TierLimit,
   type TierPlanEntitlement,
@@ -154,7 +155,12 @@ export function buildPricingCompareRows(
     {
       label: labels.workspaces,
       values: cells((tier) =>
-        formatLimit(entitlementOf(tier).organizationLimit, copy),
+        formatLimit(
+          tier === 'team'
+            ? TEAM_CLIENT_WORKSPACE_LIMIT
+            : entitlementOf(tier).organizationLimit,
+          copy,
+        ),
       ),
     },
     {

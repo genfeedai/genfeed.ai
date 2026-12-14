@@ -151,7 +151,7 @@ describe('plan price formatting', () => {
   // The grants are one cent a credit or better and never move with the
   // generation multiplier: a lower margin changes what an output costs in
   // credits, not what a plan gives.
-  it.each(['creator', 'pro', 'scale'] as const)(
+  it.each(['creator', 'pro', 'team', 'scale'] as const)(
     'gives at least a cent a credit on %s',
     (tier) => {
       const { includedCredits, price } = getPlanByTier(tier);
@@ -381,6 +381,12 @@ describe('pricing constants', () => {
       includedMonthlyCredits: 4_900,
       interval: 'month',
       unitAmount: 4_900,
+    });
+    expect(SUBSCRIPTION_PRICE_CONTRACTS.team).toEqual({
+      currency: 'usd',
+      includedMonthlyCredits: 15_000,
+      interval: 'month',
+      unitAmount: 14_900,
     });
     expect(SUBSCRIPTION_PRICE_CONTRACTS.scale).toEqual({
       currency: 'usd',

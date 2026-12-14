@@ -12,7 +12,7 @@ import {
   FREE_API_RATE_LIMIT,
   SCALE_API_RATE_LIMIT,
   TEAM_API_RATE_LIMIT,
-  TEAM_ORGANIZATION_LIMIT,
+  TEAM_CLIENT_WORKSPACE_LIMIT,
   TEAM_SEAT_LIMIT,
 } from './tier-entitlements';
 /**
@@ -33,7 +33,7 @@ import {
  *   a fully spent allowance earns the 1.5× margin alone, and the plans earn
  *   the rest from access and unspent credits.
  * - Seats are never a usage meter: FREE, Creator and Pro are solo (1 seat);
- *   Team includes 5 seats and 3 organizations; Scale and Enterprise have
+ *   Team includes 5 seats and 3 client workspaces; Scale and Enterprise have
  *   unlimited seats and organizations. Brands and connected channels are unlimited so credits stay
  *   the only output meter (account-sharing can't dodge a usage meter).
  * - BYOK (bring your own provider keys) is a Pro+ subscription feature: BYOK
@@ -244,45 +244,35 @@ export const TIER_INCLUDED_MONTHLY_CREDITS: Record<string, number> = {
   team: 15_000,
 };
 
-export type SubscriptionPriceTier = 'creator' | 'pro' | 'team' | 'scale';
+export const SUBSCRIPTION_PRICE_TIERS = [
+  'creator',
+  'pro',
+  'team',
+  'scale',
+] as const;
+export type SubscriptionPriceTier = (typeof SUBSCRIPTION_PRICE_TIERS)[number];
 
 /**
  * Stable Stripe price contracts keyed by Genfeed tier, never by Stripe product
  * display name, so a renamed wrong price is never accepted.
  */
+function subscriptionPriceContract(tier: SubscriptionPriceTier) {
+  return {
+    currency: 'usd',
+    includedMonthlyCredits: TIER_INCLUDED_MONTHLY_CREDITS[tier],
+    interval: 'month',
+    unitAmount: PLAN_PRICES[tier] * 100,
+  } as const;
+}
+
 export const SUBSCRIPTION_PRICE_CONTRACTS = {
-  creator: {
-    currency: 'usd',
-    includedMonthlyCredits: TIER_INCLUDED_MONTHLY_CREDITS.creator,
-    interval: 'month',
-    unitAmount: PLAN_PRICES.creator * 100,
-  },
-  pro: {
-    currency: 'usd',
-    includedMonthlyCredits: TIER_INCLUDED_MONTHLY_CREDITS.pro,
-    interval: 'month',
-    unitAmount: PLAN_PRICES.pro * 100,
-  },
-  scale: {
-    currency: 'usd',
-    includedMonthlyCredits: TIER_INCLUDED_MONTHLY_CREDITS.scale,
-    interval: 'month',
-    unitAmount: PLAN_PRICES.scale * 100,
-  },
-  team: {
-    currency: 'usd',
-    includedMonthlyCredits: TIER_INCLUDED_MONTHLY_CREDITS.team,
-    interval: 'month',
-    unitAmount: PLAN_PRICES.team * 100,
-  },
+  creator: subscriptionPriceContract('creator'),
+  pro: subscriptionPriceContract('pro'),
+  scale: subscriptionPriceContract('scale'),
+  team: subscriptionPriceContract('team'),
 } as const satisfies Record<
   SubscriptionPriceTier,
-  {
-    currency: string;
-    includedMonthlyCredits: number;
-    interval: 'month';
-    unitAmount: number;
-  }
+  ReturnType<typeof subscriptionPriceContract>
 >;
 
 /**
@@ -622,7 +612,7 @@ export const websitePlans: WebsitePlanProps[] = [
       `Trend scans and competitor ad scans: ${formatResearchScanLimit(RESEARCH_SCAN_LIMITS[SubscriptionTier.TEAM])} each`,
       'Everything else in Pro',
       `${TEAM_SEAT_LIMIT} seats`,
-      `${TEAM_ORGANIZATION_LIMIT} client workspaces`,
+      `${TEAM_CLIENT_WORKSPACE_LIMIT} client workspaces`,
       `${TEAM_API_RATE_LIMIT} API requests/min`,
     ],
     includedCredits: TIER_INCLUDED_MONTHLY_CREDITS.team,

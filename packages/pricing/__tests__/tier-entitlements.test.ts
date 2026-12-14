@@ -188,9 +188,9 @@ describe('Pro tier', () => {
 });
 
 describe('Team tier', () => {
-  it('shares 5 seats and 3 organizations with an API ceiling between Pro and Scale', () => {
+  it('shares 5 seats across the home workspace and 3 client workspaces with an API ceiling between Pro and Scale', () => {
     expect(getSeatLimitForTier(SubscriptionTier.TEAM)).toBe(5);
-    expect(getOrganizationLimitForTier(SubscriptionTier.TEAM)).toBe(3);
+    expect(getOrganizationLimitForTier(SubscriptionTier.TEAM)).toBe(4);
     expect(getApiRateLimitForTier(SubscriptionTier.TEAM)).toBe(450);
     expect(getApiRateLimitForTier(SubscriptionTier.TEAM)).toBeGreaterThan(
       getApiRateLimitForTier(SubscriptionTier.PRO) as number,

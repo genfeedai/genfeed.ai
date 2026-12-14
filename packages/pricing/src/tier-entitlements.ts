@@ -88,8 +88,9 @@ export const TEAM_API_RATE_LIMIT = 450;
 /** Team seat cap: a small team sharing one plan. */
 export const TEAM_SEAT_LIMIT = 5;
 
-/** Team organization cap: the team's own workspace plus two clients. */
-export const TEAM_ORGANIZATION_LIMIT = 3;
+export const TEAM_CLIENT_WORKSPACE_LIMIT = 3;
+/** The shared billing account also counts the team's own workspace. */
+const TEAM_ORGANIZATION_LIMIT = 1 + TEAM_CLIENT_WORKSPACE_LIMIT;
 
 /** Fixed API ceiling for the Scale tier. */
 export const SCALE_API_RATE_LIMIT = 600;
@@ -98,7 +99,7 @@ export const SCALE_API_RATE_LIMIT = 600;
  * Exhaustive tier → cloud entitlement map. The free and Pro tiers are solo
  * workspaces (API at 60/min and 300/min; BYOK from Pro up); every tier has
  * unlimited brands and channels so credits remain the output meter instead of account topology.
- * Team adds 5 seats and 3 organizations; Scale lifts both caps.
+ * Team adds 5 seats and 3 client workspaces; Scale lifts both caps.
  */
 export const TIER_PLAN_ENTITLEMENTS: Record<
   SubscriptionTier,
