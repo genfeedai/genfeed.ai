@@ -55,10 +55,11 @@ const NOT_UNIT_TEST_PATTERN =
 const FIX_TITLE_PATTERN = /^fix(?:\([^)]*\))?!?:/;
 const OPT_OUT_PATTERN = /^Fix-Tests:\s*none\b\s*[-:–—]?\s*\S/im;
 // A changed line that only declares a type, an interface member (Biome ends
-// those with `;`, object literal properties with `,`), an import or a comment.
+// those with `;`, object literal properties with `,`), an optional parameter
+// (`name?: Type,`: an object literal never has `?:`), an import or a comment.
 // Vitest does not type-check, so putting such a file back cannot fail a test.
 const DECLARATION_LINE_PATTERN =
-  /^\s*(?:$|\/\/|\/\*|\*|import\b|export\s+(?:type|interface)\b|(?:type|interface)\s|[}{\])[(,;]+$|(?:readonly\s+)?['"]?[\w$]+['"]?\??:\s*[^=]+?;$)/;
+  /^\s*(?:$|\/\/|\/\*|\*|import\b|export\s+(?:type|interface)\b|(?:type|interface)\s|[}{\])[(,;]+$|(?:readonly\s+)?['"]?[\w$]+['"]?\??:\s*[^=]+?;$|[\w$]+\?:\s*[^=]+?,$)/;
 const VITEST_CONFIG_NAMES = [
   'vitest.config.ts',
   'vitest.config.mts',

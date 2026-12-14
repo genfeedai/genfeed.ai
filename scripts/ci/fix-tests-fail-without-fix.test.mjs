@@ -147,6 +147,16 @@ describe('fix-tests-fail-without-fix', () => {
       ),
       true,
     );
+    // An optional parameter of a callback type is a type: no `?:` in a literal.
+    assert.equal(
+      isDeclarationOnlyDiff(
+        [
+          '+++ b/apps/x.ts',
+          '+    usage?: ReportedTextUsage,',
+        ].join('\n'),
+      ),
+      true,
+    );
     // An object literal property is logic: the service passes the flag on.
     assert.equal(
       isDeclarationOnlyDiff(
