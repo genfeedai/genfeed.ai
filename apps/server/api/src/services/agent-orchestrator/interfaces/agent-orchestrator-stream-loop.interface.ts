@@ -43,7 +43,6 @@ export type StreamAssistantMessage =
 /** Inputs resolved once per turn, before the first inference round. */
 export interface StreamTurnInputs {
   allowedToolNames: Set<CuratedActionName>;
-  canStreamLiveTokens: boolean;
   latestUserMessage: string;
   memoryEntriesForResponse: ReturnType<
     AgentOrchestratorContextService['buildMemoryEntriesForResponse']
@@ -60,6 +59,8 @@ export interface StreamTurnInputs {
 /** Mutable bookkeeping that carries across the rounds of one streamed turn. */
 export interface StreamLoopState {
   actualModels: Set<string>;
+  /** Thread title the model wrote in any round of this turn. */
+  generatedTitle: string | null;
   hasPreviousRoundUsedTools: boolean;
   hasRequestedUnproducedDrafts: boolean;
   latestAutoRouting: AgentAutoRoutingResolution | undefined;
