@@ -287,14 +287,10 @@ export default function NewsletterAnalyticsPage() {
                   <option value="">{translate('status.all')}</option>
                   {sources.map((row) => (
                     <option key={sourceKey(row)} value={sourceKey(row)}>
-                      {[
-                        SOURCE_KEYS.has(row.source)
-                          ? translate(`source.${row.source}`)
-                          : row.source,
-                        row.label ?? row.ref,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
+                      {SOURCE_KEYS.has(row.source)
+                        ? translate(`source.${row.source}`)
+                        : row.source}
+                      {row.label || row.ref ? ` (${row.label ?? row.ref})` : ''}
                     </option>
                   ))}
                 </select>

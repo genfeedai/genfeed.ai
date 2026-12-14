@@ -65,7 +65,7 @@ describe('Newsletter reports', () => {
       render(<NewsletterAnalyticsPage />);
       const source = screen.getByRole('combobox', { name: 'Source' });
       fireEvent.change(source, { target: { value: 'article/article-1' } });
-      expect(source).toHaveDisplayValue('Article · Field Notes');
+      expect(source).toHaveDisplayValue('Article (Field Notes)');
       expect(screen.getByRole('figure', { name: 'Net growth' })).toBeVisible();
     } finally {
       mocks.data.growth = [];
