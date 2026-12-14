@@ -81,17 +81,23 @@ describe('MCP brand-required generation tools', () => {
     expect([...MCP_BRAND_REQUIRED_WHEN_MULTIPLE_TOOL_NAMES]).toEqual([
       'create_article_draft',
       'create_library_folder',
+      'create_newsletter_draft',
       'create_post',
       'delete_library_folder',
       'get_library_folders',
+      'get_newsletter_results',
+      'get_newsletter_subscribers',
+      'get_newsletters',
       'move_assets_to_folder',
       'rename_assets',
       'rename_library_folder',
       'request_media_upload',
       'restore_assets',
       'save_character',
+      'send_newsletter',
       'tag_assets',
       'trash_assets',
+      'update_newsletter_draft',
     ]);
     expect(isMcpBrandRequiredWhenMultipleTool('create_post')).toBe(true);
     expect(isMcpBrandRequiredTool('create_post')).toBe(false);

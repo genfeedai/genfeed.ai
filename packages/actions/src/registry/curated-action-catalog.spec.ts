@@ -153,6 +153,7 @@ describe('curated action catalog', () => {
       'create_scheduled_release',
       'manage_post_follow_up',
       'post_social_reply',
+      'send_newsletter',
       'send_social_dm',
       'update_scheduled_release',
     ]);

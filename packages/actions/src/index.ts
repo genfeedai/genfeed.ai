@@ -167,6 +167,11 @@ export {
 } from './registry/mutation-policy';
 export { LIBRARY_ASSET_BATCH_LIMIT } from './registry/source/overlap-library.tools';
 export {
+  NEWSLETTER_LABEL_MAX_LENGTH,
+  NEWSLETTER_LIST_LIMIT,
+  NEWSLETTER_SUMMARY_MAX_LENGTH,
+} from './registry/source/overlap-newsletter.tools';
+export {
   describeAvatarVideoPricing,
   estimateToolCreditCost,
   requiresMcpApproval,

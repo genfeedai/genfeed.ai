@@ -6,6 +6,7 @@ import { Module } from '@nestjs/common';
 /** Newsletter results read from stored receipts and clicks (#9727). */
 @Module({
   controllers: [NewsletterAnalyticsController],
+  exports: [NewsletterAnalyticsService],
   imports: [BrandAccessModule],
   providers: [NewsletterAnalyticsService],
 })
