@@ -15,6 +15,7 @@ export const GENERATION_TOOL_TIMEOUT_MS = 55_000;
 const AGENT_TOOL_TIMEOUT_MS: Readonly<Record<string, number>> = {
   generate: GENERATION_TOOL_TIMEOUT_MS,
   generate_content: GENERATION_TOOL_TIMEOUT_MS,
+  transform_media: GENERATION_TOOL_TIMEOUT_MS,
 };
 
 /** The budget for `name`, or `undefined` to use the client default. */
