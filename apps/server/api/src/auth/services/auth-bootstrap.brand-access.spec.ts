@@ -4,7 +4,6 @@ import {
 } from '@api/auth/services/auth-bootstrap.service';
 import { organizationIssuerLookup } from '@api/authorization/brand-access/actor-api-key.fixture';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
-import { BrandsService } from '@api/collections/brands/services/brands.service';
 import type { AccessBootstrapCachePayload } from '@api/common/services/access-bootstrap-cache.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
@@ -118,8 +117,6 @@ function fixture() {
     attachBrandKitAssetRelations,
     brandAccessService: policy,
     findForOrganization,
-    prisma: { brand: { findMany: findVersions } },
-    reuseBootstrapBrands: BrandsService.prototype.reuseBootstrapBrands,
   };
   const service = new AuthBootstrapService(
     { get, set } as unknown as Dependencies[0],
@@ -148,6 +145,7 @@ function fixture() {
         .fn()
         .mockResolvedValue({ isNeverPaid: false, threshold: null }),
     } as unknown as Dependencies[9],
+    { brand: { findMany: findVersions } } as unknown as Dependencies[10],
   );
   return {
     member,

@@ -165,27 +165,12 @@ export class RolesGuard implements CanActivate {
     }
 
     // MEMBERSHIP CHECK: Verify user is an active member of the organization.
-    // Target-organization checks run inside that organization's tenant context
-    // so a check triggered from a handler (after TenantContextInterceptor) still
-    // matches the Prisma tenant guard without touching crossOrgUnsafe.
-    const findMember = () =>
-      this.membersService.findOne(
-        {
-          isActive: true,
-          isDeleted: false,
-          organizationId: organizationId,
-          userId: authenticatedUserId,
-        },
-        [PopulateBuilder.withFields('role', ['id', 'key', 'label'])],
-      );
-    const readMember = () =>
-      options?.allowTargetOrganizationMembership
-        ? runWithTenantContext({ organizationId }, findMember)
-        : findMember();
-    const recorded = options?.canReuseRequestMembership
-      ? readRequestMembership(req, organizationId, authenticatedUserId)
-      : undefined;
-    const member = recorded === undefined ? await readMember() : recorded;
+    const member = await this.findMembership(
+      req,
+      organizationId,
+      authenticatedUserId,
+      options,
+    );
 
     if (!member) {
       throw new HttpException(
@@ -234,6 +219,34 @@ export class RolesGuard implements CanActivate {
 
     this.recordVerifiedTargetScope(req, scopeKey);
     return true;
+  }
+
+  /**
+   * The user's active membership of the organization, with its role.
+   * Target-organization checks run inside that organization's tenant context
+   * so a check triggered from a handler (after TenantContextInterceptor) still
+   * matches the Prisma tenant guard without touching crossOrgUnsafe.
+   */
+  private async findMembership(
+    req: RolesGuardRequest,
+    organizationId: string,
+    userId: string,
+    options?: AssertRolesOptions,
+  ) {
+    const recorded = options?.canReuseRequestMembership
+      ? readRequestMembership(req, organizationId, userId)
+      : undefined;
+    if (recorded !== undefined) {
+      return recorded;
+    }
+    const findMember = () =>
+      this.membersService.findOne(
+        { isActive: true, isDeleted: false, organizationId, userId },
+        [PopulateBuilder.withFields('role', ['id', 'key', 'label'])],
+      );
+    return options?.allowTargetOrganizationMembership
+      ? runWithTenantContext({ organizationId }, findMember)
+      : findMember();
   }
 
   private buildVerifiedScopeKey(

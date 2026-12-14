@@ -1,6 +1,7 @@
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import type { ConfigService } from '@libs/config/config.service';
+import { traced } from '@libs/tracing/traced';
 
 interface ProcessingMediaUrlDeps {
   authorizedMediaUrls?: Pick<AuthorizedMediaUrlService, 'issueServerPublish'>;
@@ -79,23 +80,26 @@ export async function resolveIngredientProcessingUrl(
  * The same URLs for a list of ingredients, keyed by id, with one grant read for
  * the whole list. `categories` maps each ingredient id to its plural category.
  */
-export async function resolveIngredientProcessingUrls(
-  deps: ProcessingMediaUrlDeps,
-  organizationId: string,
-  categories: ReadonlyMap<string, string>,
-): Promise<Map<string, string>> {
-  if (categories.size === 0) return new Map();
-  if (!deps.configService?.isAuthorizedMediaDeliveryEnabled)
-    return new Map(
-      [...categories].map(([ingredientId, category]) => [
-        ingredientId,
-        publicIngredientUrl(deps, ingredientId, category),
-      ]),
-    );
-  return issueAuthorizedUrls(deps.authorizedMediaUrls, organizationId, [
-    ...categories.keys(),
-  ]);
-}
+export const resolveIngredientProcessingUrls = traced(
+  'resolveIngredientProcessingUrls',
+  async (
+    deps: ProcessingMediaUrlDeps,
+    organizationId: string,
+    categories: ReadonlyMap<string, string>,
+  ): Promise<Map<string, string>> => {
+    if (categories.size === 0) return new Map();
+    if (!deps.configService?.isAuthorizedMediaDeliveryEnabled)
+      return new Map(
+        [...categories].map(([ingredientId, category]) => [
+          ingredientId,
+          publicIngredientUrl(deps, ingredientId, category),
+        ]),
+      );
+    return issueAuthorizedUrls(deps.authorizedMediaUrls, organizationId, [
+      ...categories.keys(),
+    ]);
+  },
+);
 
 /**
  * URL a provider fetches a stored asset from: an authorized grant when
