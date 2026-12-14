@@ -413,6 +413,72 @@ describe('runReservedAgentLlmRound exact-cost settlement', () => {
     expect(credits.deductions).toEqual([]);
   });
 
+  it('falls through to token rates when a paid fallback round reports cost: 0 with positive tokens', async () => {
+    const registry = await createRegistry();
+    const credits = createCredits();
+
+    const result = await runReservedAgentLlmRound({
+      actorUserId: 'user-1',
+      credits: credits.client,
+      idempotencyKey: 'round-fallback-zero-cost',
+      maximumCredits: 10,
+      organizationId: 'org-1',
+      pricer: registry,
+      requestedModel: AGENT_CHAT_MODEL_KEYS.OPENROUTER_FREE,
+      run: async () =>
+        response(AGENT_CHAT_MODEL_KEYS.DEEPSEEK_V4_1_FLASH, {
+          completion_tokens: 2_000,
+          completion_tokens_details: { reasoning_tokens: 800 },
+          cost: 0,
+          prompt_tokens: 10_000,
+          total_tokens: 12_000,
+        }),
+      waived: false,
+    });
+
+    const expectedUsd = calculateAgentProviderCostUsd(
+      pricingOf(AGENT_CHAT_MODEL_KEYS.DEEPSEEK_V4_1_FLASH),
+      { completionTokens: 2_000, promptTokens: 10_000 },
+    );
+    expect(result.providerCostUsd).toBeCloseTo(expectedUsd, 12);
+    expect(result.credits).toBe(calculateAgentExactCredits(expectedUsd));
+    expect(credits.reservations[0]?.metadata).toEqual(
+      expect.objectContaining({
+        costSource: 'token_price',
+        model: AGENT_CHAT_MODEL_KEYS.DEEPSEEK_V4_1_FLASH,
+      }),
+    );
+  });
+
+  it('settles zero credits when an explicitly free model reports cost: 0', async () => {
+    const registry = await createRegistry();
+    const credits = createCredits();
+
+    const result = await runReservedAgentLlmRound({
+      actorUserId: 'user-1',
+      credits: credits.client,
+      idempotencyKey: 'round-free-zero-cost',
+      maximumCredits: 10,
+      organizationId: 'org-1',
+      pricer: registry,
+      requestedModel: AGENT_CHAT_MODEL_KEYS.OPENROUTER_FREE,
+      run: async () =>
+        response(AGENT_CHAT_MODEL_KEYS.NEMOTRON_3_ULTRA_FREE, {
+          completion_tokens: 500,
+          cost: 0,
+          prompt_tokens: 1_000,
+          total_tokens: 1_500,
+        }),
+      waived: false,
+    });
+
+    expect(result.providerCostUsd).toBe(0);
+    expect(result.credits).toBe(0);
+    expect(credits.reservations[0]?.metadata).toEqual(
+      expect.objectContaining({ costSource: 'provider_reported' }),
+    );
+  });
+
   it('releases the hold when the provider fails', async () => {
     const registry = await createRegistry();
     const credits = createCredits();
