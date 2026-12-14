@@ -76,7 +76,7 @@ const request = {
 };
 
 describe('McpApprovalCardSessionsService', () => {
-  it('mints a two-minute child no wider than the parent session', async () => {
+  it('mints a ten-minute child no wider than the parent session', async () => {
     const { apiKeys, approvals, service } = build();
 
     await expect(service.mint(request, () => NOW)).resolves.toEqual({
