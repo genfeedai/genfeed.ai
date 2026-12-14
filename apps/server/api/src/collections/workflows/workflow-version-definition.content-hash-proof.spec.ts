@@ -283,6 +283,7 @@ const EXPECTED_SYSTEM_WORKFLOW_IDS: readonly string[] = [
   'analytics.post-refresh.linkedin',
   'analytics.post-refresh.mastodon',
   'analytics.post-refresh.pinterest',
+  'analytics.post-refresh.reddit',
   'analytics.post-refresh.threads',
   'analytics.post-refresh.tiktok',
   'analytics.post-refresh.twitter',

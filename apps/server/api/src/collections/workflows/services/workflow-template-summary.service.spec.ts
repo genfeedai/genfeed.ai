@@ -16,7 +16,7 @@ describe('WorkflowTemplateSummaryService', () => {
 
     const summary = await service.get('image-to-video', 'org-1');
 
-    expect(quoteByKey).toHaveBeenCalledWith('kwaivgi/kling-v4.0', {
+    expect(quoteByKey).toHaveBeenCalledWith('alibaba/happywan', {
       duration: 8,
       providerInput: { resolution: '1080p' },
       organizationId: 'org-1',

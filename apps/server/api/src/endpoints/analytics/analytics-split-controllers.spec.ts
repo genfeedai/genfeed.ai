@@ -1,3 +1,4 @@
+import { DailyCoachController } from '@api/analytics/daily-coach.controller';
 import { RedisCacheInterceptor } from '@api/cache/redis/redis-cache.interceptor';
 import { AccountAnalyticsController } from '@api/endpoints/analytics/account-analytics.controller';
 import { AnalyticsController } from '@api/endpoints/analytics/analytics.controller';
@@ -294,6 +295,7 @@ describe('Analytics split-controller HTTP contract', () => {
     expect(
       Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, AnalyticsModule),
     ).toEqual([
+      DailyCoachController,
       AccountAnalyticsController,
       AnalyticsWinnersController,
       AnalyticsAdminController,

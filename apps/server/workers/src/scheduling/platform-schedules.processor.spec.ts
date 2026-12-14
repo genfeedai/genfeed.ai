@@ -18,6 +18,7 @@ function handler() {
 }
 
 describe('PlatformSchedulesProcessor', () => {
+  const brief = { sweep: handler() };
   const config = { isDevSchedulersEnabled: true };
   const contextEmbeddings = { sweep: handler() };
   const knowledgeConflicts = { sweep: handler() };
@@ -100,6 +101,7 @@ describe('PlatformSchedulesProcessor', () => {
     [
       [PLATFORM_SCHEDULED_TASKS.CHANNEL_HISTORY, history.capture],
       [PLATFORM_SCHEDULED_TASKS.ORGANIC_SEARCH_SYNC, search.syncOrganicSearch],
+      [PLATFORM_SCHEDULED_TASKS.ANALYTICS_DAILY_BRIEF, brief.sweep],
       [PLATFORM_SCHEDULED_TASKS.ADMIN_WEEKLY_RECAP, adminRecap.sendWeeklyRecap],
       [
         PLATFORM_SCHEDULED_TASKS.CONTEXT_EMBEDDING_SWEEP,
@@ -395,6 +397,7 @@ describe('PlatformSchedulesProcessor', () => {
         brandedDispatchRecovery as never,
       ),
       new PlatformAccountTaskHandlers(
+        brief as never,
         credits as never,
         credentials as never,
         lifecycleEmails as never,

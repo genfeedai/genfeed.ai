@@ -1,4 +1,5 @@
 import type { PresetExample } from '@genfeedai/contracts/interfaces/elements/preset-example.interface';
+import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Play } from 'lucide-react';
 import Image from 'next/image';
 
@@ -29,17 +30,18 @@ export default function PresetExampleMedia({
 
   if (example.mediaType === 'video') {
     return (
-      <video
-        aria-label={example.alt}
-        className="w-full bg-card object-cover"
-        controls
-        loop
-        muted
-        playsInline
-        poster={example.posterUrl}
-        preload="none"
+      <VideoPlayer
+        ariaLabel={example.alt}
         src={example.url}
-        style={style}
+        mediaProps={{
+          poster: example.posterUrl,
+          style,
+          preload: 'none',
+          loop: true,
+          muted: true,
+        }}
+        className="h-auto"
+        mediaClassName="h-auto bg-card object-cover"
       />
     );
   }

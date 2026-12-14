@@ -13,6 +13,8 @@ import type {
   IEmailDeliveryRequest,
   IEmailDeliveryResponse,
   IEmailDeliveryStatusResponse,
+  IPushDeliveryRequest,
+  IPushDeliveryResponse,
 } from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import type {
@@ -50,6 +52,43 @@ export class ChannelDeliveryError extends Error {
     });
     this.name = ChannelDeliveryError.name;
   }
+}
+
+/** A push batch the notifications service did not accept. */
+export class PushDeliveryError extends Error {
+  constructor(
+    readonly retryable: boolean,
+    readonly statusCode?: number,
+    cause?: unknown,
+  ) {
+    super(`Push delivery failed (status ${statusCode ?? 'unknown'})`, {
+      cause,
+    });
+    this.name = PushDeliveryError.name;
+  }
+}
+
+function readPushDeliveryResponse(
+  value: unknown,
+): IPushDeliveryResponse | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const deliveredCount = Reflect.get(value, 'deliveredCount');
+  const invalidTokens = Reflect.get(value, 'invalidTokens');
+  const ticketIds = Reflect.get(value, 'ticketIds');
+  if (
+    typeof deliveredCount !== 'number' ||
+    !Array.isArray(invalidTokens) ||
+    !Array.isArray(ticketIds)
+  ) {
+    return null;
+  }
+  return {
+    deliveredCount,
+    invalidTokens: invalidTokens.filter(
+      (token): token is string => typeof token === 'string',
+    ),
+    ticketIds: ticketIds.filter((id): id is string => typeof id === 'string'),
+  };
 }
 
 function readChannelDeliveryResponse(
@@ -496,6 +535,81 @@ export class NotificationsService {
         },
       );
       throw new ChannelDeliveryError(
+        explicitRetryability ?? isRetryableEmailDeliveryStatus(statusCode),
+        statusCode,
+        error,
+      );
+    }
+  }
+
+  /**
+   * Send a batch of Expo push notifications through the notifications service
+   * and return delivery counts plus any tokens Expo reported invalid (#6313).
+   */
+  async deliverPush(
+    request: IPushDeliveryRequest,
+  ): Promise<IPushDeliveryResponse> {
+    let explicitRetryability: boolean | undefined;
+    let statusCode: number | undefined;
+    try {
+      const notificationsUrl = this.configService
+        .get('GENFEEDAI_MICROSERVICES_NOTIFICATIONS_URL')
+        ?.trim();
+      const internalApiKey = this.configService
+        .get('GENFEEDAI_API_KEY')
+        ?.trim();
+      if (!notificationsUrl || !internalApiKey) {
+        throw new Error('Push delivery is not configured');
+      }
+      const baseUrl = new URL(
+        notificationsUrl.endsWith('/')
+          ? notificationsUrl
+          : `${notificationsUrl}/`,
+      );
+      if (baseUrl.protocol !== 'http:' && baseUrl.protocol !== 'https:') {
+        throw new Error('Notifications service URL must use HTTP or HTTPS');
+      }
+      const response = await safeFetch(
+        new URL('v1/internal/push-deliveries', baseUrl),
+        {
+          body: JSON.stringify(request),
+          headers: {
+            Authorization: `Bearer ${internalApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          method: 'POST',
+          signal: AbortSignal.timeout(
+            NotificationsService.EMAIL_DELIVERY_TIMEOUT_MS,
+          ),
+        },
+        { allowedOrigins: [baseUrl.origin], allowPrivateNetwork: true },
+      );
+      statusCode = response.status;
+      if (!response.ok) {
+        explicitRetryability = (
+          await this.readEmailDeliveryErrorResponse(response)
+        )?.retryable;
+        throw new Error(
+          `Notifications service returned HTTP ${response.status}`,
+        );
+      }
+      const outcome = readPushDeliveryResponse(await response.json());
+      if (!outcome) {
+        throw new Error(
+          'Notifications service returned an invalid push delivery response',
+        );
+      }
+      return outcome;
+    } catch (error: unknown) {
+      this.logger.error(
+        `${this.constructorName} push delivery failed`,
+        new Error('Push delivery request failed'),
+        {
+          messageCount: request.messages.length,
+          ...(statusCode === undefined ? {} : { statusCode }),
+        },
+      );
+      throw new PushDeliveryError(
         explicitRetryability ?? isRetryableEmailDeliveryStatus(statusCode),
         statusCode,
         error,

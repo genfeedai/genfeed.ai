@@ -38,6 +38,96 @@ describe('WorkflowNodeClaimService (#2359)', () => {
     );
   });
 
+  it('restarts the claim and funding admission together after a deadlocked funding lock', async () => {
+    const committed: string[] = [];
+    const funding: string[] = [];
+    const admitted: string[] = [];
+    const claims = new WorkflowNodeClaimService(
+      {
+        $transaction: async (run: (tx: unknown) => Promise<unknown>) => {
+          const pending: string[] = [];
+          const evidence: string[] = [];
+          const outcome = await run({
+            workflowExecution: {
+              updateMany: async ({
+                data,
+              }: {
+                data: { generationBilling: string };
+              }) => evidence.push(data.generationBilling),
+            },
+            workflowNodeClaim: {
+              create: async ({ data }: { data: { leaseOwnerId: string } }) => {
+                pending.push(data.leaseOwnerId);
+              },
+            },
+          });
+          committed.push(...pending);
+          funding.push(...evidence);
+          return outcome;
+        },
+      } as never,
+      logger as never,
+    );
+    const outcome = await claims.tryClaim(
+      { executionId: 'exec-1', nodeId: 'publish', organizationId: 'org-1' },
+      async (tx, lease) => {
+        admitted.push(lease.leaseOwnerId);
+        await tx.workflowExecution.updateMany({
+          where: {
+            id: lease.executionId,
+            organizationId: lease.organizationId,
+            isDeleted: false,
+          },
+          data: { generationBilling: lease.leaseOwnerId },
+        });
+        if (admitted.length === 1) {
+          throw Object.assign(new Error('deadlock detected'), {
+            code: 'P2010',
+            meta: { driverAdapterError: { cause: { originalCode: '40P01' } } },
+          });
+        }
+      },
+    );
+    expect(outcome).toEqual(expectedClaim());
+    expect(committed).toEqual([admitted[1]]);
+    expect(funding).toEqual(committed);
+    expect(committed).not.toContain(admitted[0]);
+    expect(outcome.action === 'claimed' && outcome.lease.leaseOwnerId).toBe(
+      committed[0],
+    );
+  });
+
+  it.each([
+    [{ code: 'P2010', meta: { code: '40P01' } }, 3],
+    [{ code: 'P2010', meta: { code: '23514' } }, 1],
+    [{ code: 'P1017', message: 'Connection closed during commit' }, 1],
+    [{ code: 'P2028', message: 'Transaction already closed' }, 1],
+  ] as const)(
+    'preserves the final admission error and bounds attempts for %o',
+    async (failure, attempts) => {
+      const leases = new Set<string>();
+      const claims = new WorkflowNodeClaimService(
+        {
+          $transaction: async (run: (tx: unknown) => Promise<unknown>) => {
+            await run({ workflowNodeClaim });
+            throw failure;
+          },
+        } as never,
+        logger as never,
+      );
+      workflowNodeClaim.create.mockResolvedValue({ id: 'claim-1' });
+      await expect(
+        claims.tryClaim(
+          { executionId: 'exec-1', nodeId: 'publish', organizationId: 'org-1' },
+          async (_, lease) => {
+            leases.add(lease.leaseOwnerId);
+          },
+        ),
+      ).rejects.toBe(failure);
+      expect(leases.size).toBe(attempts);
+    },
+  );
+
   it('claims a first insert for (executionId, nodeId)', async () => {
     workflowNodeClaim.create.mockResolvedValue({ id: 'claim-1' });
 

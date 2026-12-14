@@ -17,6 +17,7 @@ import {
   analyticsTopPostAttributes,
   analyticsTrendAttributes,
   analyticsWinnerPostAttributes,
+  dailyCoachAttributes,
   fleetEvaluationPolicyAttributes,
   xGrowthReportAttributes,
 } from '@serializers/attributes/common';
@@ -119,6 +120,10 @@ export const accountAnalyticsDetailSerializerConfig = simpleConfig(
   accountAnalyticsDetailAttributes,
 );
 
+export const dailyCoachSerializerConfig = simpleConfig(
+  'daily-coach',
+  dailyCoachAttributes,
+);
 export const fleetEvaluationPolicySerializerConfig = simpleConfig(
   'fleet-evaluation-policy',
   fleetEvaluationPolicyAttributes,

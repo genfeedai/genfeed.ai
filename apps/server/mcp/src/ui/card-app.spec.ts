@@ -406,7 +406,7 @@ it('renders post content as text and ignores messages from other windows', () =>
   expect(document.querySelector('article script')).toBeNull();
 });
 
-it('renders image, video and audio controls using allowed origins', () => {
+it('renders image, video and audio controls using allowed origins', async () => {
   result('get_assets', [
     { id: 'img', category: 'IMAGE', url: 'https://cdn.genfeed.ai/image.png' },
   ]);
@@ -421,9 +421,15 @@ it('renders image, video and audio controls using allowed origins', () => {
       status: 'COMPLETED',
     },
   ]);
-  expect(
-    document.querySelector('button[aria-label="Play video"]'),
-  ).not.toBeNull();
+  const controls = document.querySelector('[aria-label="Video controls"]');
+  const toggle = controls?.querySelector('button[aria-label="Play video"]');
+  expect(toggle).toBeTruthy();
+  const video = document.querySelector('video');
+  video?.dispatchEvent(new Event('play'));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(controls?.querySelector('button[aria-label="Pause video"]')).toBe(
+    toggle,
+  );
   expect(document.querySelector('video')?.autoplay).toBe(false);
   result('get_assets', [
     { id: 'audio', category: 'MUSIC', url: 'https://cdn.genfeed.ai/music.mp3' },
@@ -457,6 +463,9 @@ it.each([
     video.dispatchEvent(new Event('loadedmetadata', { bubbles: true }));
     await vi.advanceTimersByTimeAsync(0);
     const frame = video.closest<HTMLElement>('[data-testid="media-frame"]');
+    // The control row needs its own space outside the picture's aspect ratio.
+    expect(frame?.classList.contains('box-content')).toBe(true);
+    expect(frame?.classList.contains('pb-12')).toBe(true);
     const [numerator, denominator = '1'] =
       frame?.style.aspectRatio.split('/') ?? [];
     expect(Number(numerator) / Number(denominator)).toBeCloseTo(width / height);

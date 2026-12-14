@@ -4,7 +4,9 @@ import {
   ChannelDeliveryError,
   EmailDeliveryError,
   NotificationsService,
+  PushDeliveryError,
 } from '@api/services/notifications/notifications.service';
+import { ExpoPushDeliveryService } from '@api/services/notifications/workflow-notifications/expo-push-delivery.service';
 import { readTopicEmail } from '@api/services/notifications/workflow-notifications/topic-email.util';
 import {
   AGENT_STATUS_NOTIFICATION_TOPIC,
@@ -13,16 +15,15 @@ import {
   EMAIL_NOTIFICATION_CHANNEL,
   INTEGRATION_STATUS_NOTIFICATION_TOPIC,
   PUBLISHING_STATUS_NOTIFICATION_TOPIC,
-  readNotificationSourcePath,
   WORKFLOW_STATUS_NOTIFICATION_TOPIC,
   type WorkflowStatusNotificationPayload,
 } from '@api/services/notifications/workflow-notifications/workflow-notification.constants';
+import { readWorkflowNotificationPayload } from '@api/services/notifications/workflow-notifications/workflow-notification-payload.util';
 import { WorkflowNotificationQueueService } from '@api/services/notifications/workflow-notifications/workflow-notification-queue.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ActivityKey,
-  AgentFailureReason,
   MemberRole,
   NotificationDeliveryStatus,
 } from '@genfeedai/contracts';
@@ -74,6 +75,8 @@ export class WorkflowNotificationDeliveryService {
     @Optional() private readonly configService?: ConfigService,
     @Optional()
     private readonly agentReportDelivery?: AgentReportDeliveryService,
+    @Optional()
+    private readonly expoPushDelivery?: ExpoPushDeliveryService,
   ) {}
 
   /**
@@ -209,6 +212,10 @@ export class WorkflowNotificationDeliveryService {
     deliveryId: string,
     recipient: RecipientDelivery,
   ): Promise<void> {
+    if (recipient.channel === 'push') {
+      await this.deliverPush(deliveryId, recipient);
+      return;
+    }
     if (await this.deliverAgentMessagingReport(deliveryId, recipient)) return;
     if (
       recipient.topic === COLLABORATION_NOTIFICATION_TOPIC ||
@@ -258,7 +265,7 @@ export class WorkflowNotificationDeliveryService {
       return;
     }
 
-    const payload = this.readPayload(recipient.event.payload);
+    const payload = readWorkflowNotificationPayload(recipient.event.payload);
     if (
       !payload ||
       'kind' in payload !== isAgentReview ||
@@ -313,6 +320,47 @@ export class WorkflowNotificationDeliveryService {
       );
     } catch (error: unknown) {
       if (error instanceof EmailDeliveryError && !error.retryable) {
+        await this.failPermanently(
+          deliveryId,
+          recipient.organizationId,
+          error.message,
+        );
+        return;
+      }
+      await this.recordFailure(
+        deliveryId,
+        recipient.organizationId,
+        recipient.attemptCount,
+        error,
+      );
+    }
+  }
+
+  private async deliverPush(
+    deliveryId: string,
+    recipient: RecipientDelivery,
+  ): Promise<void> {
+    if (!this.expoPushDelivery) {
+      await this.skip(
+        deliveryId,
+        recipient.organizationId,
+        'push_delivery_unavailable',
+      );
+      return;
+    }
+    try {
+      const outcome = await this.expoPushDelivery.deliver(recipient);
+      if (outcome.status === 'skipped') {
+        await this.skip(deliveryId, recipient.organizationId, outcome.reason);
+        return;
+      }
+      await this.markDelivered(
+        deliveryId,
+        recipient.organizationId,
+        outcome.providerMessageId,
+      );
+    } catch (error: unknown) {
+      if (error instanceof PushDeliveryError && !error.retryable) {
         await this.failPermanently(
           deliveryId,
           recipient.organizationId,
@@ -746,103 +794,6 @@ export class WorkflowNotificationDeliveryService {
     } catch {
       return null;
     }
-  }
-
-  private readPayload(
-    value: unknown,
-  ): WorkflowStatusNotificationPayload | AgentReviewNotificationPayload | null {
-    if (!value || typeof value !== 'object') {
-      return null;
-    }
-
-    const payload = value as Record<string, unknown>;
-    if (payload.kind === 'agent_review') {
-      if (
-        payload.version !== 1 ||
-        typeof payload.strategyId !== 'string' ||
-        typeof payload.strategyLabel !== 'string' ||
-        typeof payload.postId !== 'string' ||
-        typeof payload.platform !== 'string' ||
-        typeof payload.autoPublishEnabled !== 'boolean' ||
-        typeof payload.approvalStreak !== 'number' ||
-        !Number.isSafeInteger(payload.approvalStreak) ||
-        payload.approvalStreak < 0 ||
-        typeof payload.expired !== 'boolean' ||
-        typeof payload.summary !== 'string'
-      )
-        return null;
-      return {
-        version: 1,
-        kind: 'agent_review',
-        strategyId: payload.strategyId,
-        strategyLabel: payload.strategyLabel.slice(0, 300),
-        postId: payload.postId,
-        platform: payload.platform,
-        autoPublishEnabled: payload.autoPublishEnabled,
-        approvalStreak: payload.approvalStreak,
-        expired: payload.expired,
-        summary: payload.summary.slice(0, 2000),
-        ...(readNotificationSourcePath(payload.sourcePath)
-          ? { sourcePath: readNotificationSourcePath(payload.sourcePath) }
-          : {}),
-      };
-    }
-
-    if (
-      payload.version !== 1 ||
-      typeof payload.executionId !== 'string' ||
-      typeof payload.workflowId !== 'string' ||
-      typeof payload.workflowLabel !== 'string' ||
-      (payload.status !== 'completed' && payload.status !== 'failed')
-    ) {
-      return null;
-    }
-
-    let failure: WorkflowStatusNotificationPayload['failure'] = null;
-    if (payload.failure !== undefined && payload.failure !== null) {
-      if (typeof payload.failure !== 'object') return null;
-      const value = payload.failure as Record<string, unknown>;
-      if (
-        !Object.values(AgentFailureReason).some(
-          (reason) => reason === value.reason,
-        ) ||
-        typeof value.title !== 'string' ||
-        typeof value.summary !== 'string' ||
-        (value.recovery !== null && typeof value.recovery !== 'string') ||
-        typeof value.isConfigurationError !== 'boolean' ||
-        typeof value.isRetryable !== 'boolean'
-      )
-        return null;
-      failure = {
-        reason: value.reason as AgentFailureReason,
-        title: value.title,
-        summary: value.summary,
-        recovery: value.recovery as string | null,
-        detail: null,
-        isConfigurationError: value.isConfigurationError,
-        isRetryable: value.isRetryable,
-      };
-    }
-
-    return {
-      failure,
-      ...(typeof payload.summary === 'string'
-        ? { summary: payload.summary.slice(0, 2000) }
-        : {}),
-      ...(readNotificationSourcePath(payload.sourcePath)
-        ? { sourcePath: readNotificationSourcePath(payload.sourcePath) }
-        : {}),
-      ...(typeof payload.strategyId === 'string'
-        ? { strategyId: payload.strategyId }
-        : {}),
-      error: typeof payload.error === 'string' ? payload.error : null,
-      executionId: payload.executionId,
-      status: payload.status,
-      trigger: typeof payload.trigger === 'string' ? payload.trigger : null,
-      workflowId: payload.workflowId,
-      workflowLabel: payload.workflowLabel,
-      version: 1,
-    };
   }
 
   private buildEmail(

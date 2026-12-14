@@ -26,6 +26,10 @@ const SUPPORTED_ANALYTICS_CAPABILITIES: Partial<
     freshnessWindowMs: 2 * HOUR_MS,
     status: TargetAnalyticsCapability.SUPPORTED,
   },
+  [CredentialPlatform.REDDIT]: {
+    freshnessWindowMs: 2 * HOUR_MS,
+    status: TargetAnalyticsCapability.SUPPORTED,
+  },
   [CredentialPlatform.THREADS]: {
     freshnessWindowMs: 2 * HOUR_MS,
     status: TargetAnalyticsCapability.SUPPORTED,

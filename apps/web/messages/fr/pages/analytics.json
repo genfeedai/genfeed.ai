@@ -1,4 +1,19 @@
 {
+  "dailyCoach": {
+    "title": "Brief du jour",
+    "retry": "Réessayer",
+    "hit": "Meilleur résultat",
+    "flop": "Moins bon résultat",
+    "nextPost": "Prochaine publication",
+    "description": "Comparez les commentaires des dernières 24 heures. Ce brief remplace celui de toute autre marque.",
+    "pending": "Votre brief sera disponible après {time} ({timezone}).",
+    "time": "Heure locale",
+    "save": "Enregistrer",
+    "enable": "Activer le brief",
+    "disable": "Désactiver",
+    "email": "Par e-mail et dans les statistiques.",
+    "failed": "Enregistrement impossible. Réessayez."
+  },
   "topVideos": {
     "title": "Meilleures vidéos",
     "timeframe": "Période",
@@ -618,6 +633,18 @@
   },
   "topPosts": {
     "topPosts": "Meilleures publications"
+  },
+  "hookLibrary": {
+    "title": "Accroches par levier",
+    "all": "Toutes",
+    "curiosity": "Curiosité",
+    "practical": "Conseils pratiques",
+    "avoidance": "Erreurs à éviter",
+    "urgency": "Urgence",
+    "specificity": "Chiffres",
+    "other": "Autres",
+    "metrics": "{views} vues en moyenne · {count, plural, one {# publication} other {# publications}}",
+    "use": "Utiliser cette accroche"
   },
   "hooks": {
     "topPerformingHookPatterns": "Modèles d’accroche les plus performants",

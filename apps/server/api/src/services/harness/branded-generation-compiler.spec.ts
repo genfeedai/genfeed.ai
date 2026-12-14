@@ -1327,13 +1327,16 @@ describe('atomic source-group and effective learning table regressions', () => {
     ['invalid array', { guardrails: ['secret', 1] }],
     ['invalid array', { styleDirectives: 'secret' }],
     ['invalid JSON', { sources: [{ privateField: Infinity }] }],
-  ] as const)('reports only the profile boundary and %s', (category, data) => {
-    expect(() =>
-      renderSnapshotHarnessContribution(data as never, 'profile'),
-    ).toThrow(
-      new TypeError(`Invalid harness profile contribution (${category})`),
-    );
-  });
+  ] as const)(
+    'reports only the profile boundary and %s (case %#)',
+    (category, data) => {
+      expect(() =>
+        renderSnapshotHarnessContribution(data as never, 'profile'),
+      ).toThrow(
+        new TypeError(`Invalid harness profile contribution (${category})`),
+      );
+    },
+  );
 
   it('identifies an accessor without evaluating it or disclosing pack data', () => {
     const read = vi.fn(() => ['secret']);

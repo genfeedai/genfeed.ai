@@ -162,7 +162,7 @@ export const BRAND_SOURCE_CONTRACT = {
     {
       path: 'apps/server/api/src/services/harness/branded-generation-compiler.spec.ts',
       sha256:
-        '7152ec357234ffdc47167a6ed23aeee8c050f3b09425ff9f3d0221e2a7bfe8b7',
+        'e925f98263655e4a07588cefde86b71710471b962988512447f5d9792595e928',
       acceptance:
         'nonzero passed in this exact file; no failed/pending/skipped/todo',
     },

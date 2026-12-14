@@ -117,6 +117,57 @@ describe('desktop shell integrations', () => {
     expect(electronMockState.tray.destroyed).toBe(true);
   });
 
+  it('shows pending approvals count, Open Approvals action, and live sync status in the tray', () => {
+    const openedApprovals: Array<string | null> = [];
+    const service = new DesktopTrayService();
+
+    service.initialize(
+      window as unknown as BrowserWindow,
+      () => {},
+      (href) => {
+        openedApprovals.push(href);
+      },
+    );
+
+    expect(
+      findMenuItem(electronMockState.tray.contextMenu, 'Sync Status: Offline'),
+    ).toBeDefined();
+    expect(
+      findMenuItem(electronMockState.tray.contextMenu, 'Sync Status: Idle'),
+    ).toBeUndefined();
+
+    service.updateStatus({
+      approvalsHref: '/acme/~/publishing/approvals',
+      pendingApprovalsCount: 4,
+      syncStatus: 'connected',
+    });
+
+    expect(electronMockState.tray.tooltip).toBe(
+      'Genfeed Desktop — 4 pending approvals',
+    );
+    expect(
+      findMenuItem(electronMockState.tray.contextMenu, 'Pending Approvals: 4'),
+    ).toBeDefined();
+    expect(
+      findMenuItem(
+        electronMockState.tray.contextMenu,
+        'Sync Status: Connected',
+      ),
+    ).toBeDefined();
+
+    const openApprovalsItem = findMenuItem(
+      electronMockState.tray.contextMenu,
+      'Open Approvals (4)',
+    );
+    expect(openApprovalsItem).toBeDefined();
+    openApprovalsItem?.click?.();
+
+    expect(window.showCalls).toBe(1);
+    expect(window.focusCalls).toBe(1);
+    expect(openedApprovals).toEqual(['/acme/~/publishing/approvals']);
+    service.destroy();
+  });
+
   it('registers desktop shortcuts for summon and quick generate', () => {
     let quickGenerateCalls = 0;
     const service = new DesktopShortcutsService();

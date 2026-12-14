@@ -9,6 +9,7 @@ import type {
   ModelBenchmarkSummary,
 } from '@public/models/[slug]/model-benchmark-loader';
 import { CopyButton } from '@ui/buttons/CopyButton';
+import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Label } from '@ui/primitives/label';
@@ -89,15 +90,11 @@ function MediaOutputFrame({
 
       <div className="relative aspect-video w-full overflow-hidden bg-gray-100">
         {medium === 'video' ? (
-          <video
-            aria-label={`${answer.label} generated video output`}
-            className="h-full w-full object-cover"
-            controls
-            loop
-            muted
-            playsInline
-            preload="metadata"
+          <VideoPlayer
+            ariaLabel={`${answer.label} generated video output`}
             src={answer.artifactUrl}
+            mediaProps={{ preload: 'metadata', loop: true, muted: true }}
+            mediaClassName="object-cover"
           />
         ) : (
           // biome-ignore lint/performance/noImgElement: external benchmark artifact URLs are arbitrary public hosts.
