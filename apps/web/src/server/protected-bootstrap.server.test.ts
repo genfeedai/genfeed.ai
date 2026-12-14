@@ -482,6 +482,12 @@ describe('toTokenExchangeLogContext', () => {
       { auth_token_cause: 'ECONNRESET', auth_token_reason: 'network' },
     ],
     [
+      'a token request deadline',
+      { attempt: 2, code: 'ETIMEDOUT', isFinal: true, reason: 'network' },
+      ['better-auth-token-exchange', 'network', 'ETIMEDOUT'],
+      { auth_token_cause: 'ETIMEDOUT', auth_token_reason: 'network' },
+    ],
+    [
       'a failure with neither status nor code',
       { attempt: 2, error: 'timed out', isFinal: true, reason: 'network' },
       ['better-auth-token-exchange', 'network', 'none'],
