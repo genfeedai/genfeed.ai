@@ -899,6 +899,8 @@ describe('OpenRouter list price changes', () => {
     const update = modelUpdate.mock.calls[0]?.[0];
     expect(update.where).toMatchObject({
       id: 'model',
+      operatorOverriddenFields: { equals: ['label'] },
+      providerSyncStatus: 'review_required',
       pendingProviderContractVersion: version,
     });
     expect(update.data).toEqual({
@@ -929,6 +931,24 @@ describe('OpenRouter list price changes', () => {
           version,
         },
       },
+    });
+  });
+
+  it('keeps the delisting warning when a pending token rate is approved', async () => {
+    const delisted = {
+      ...textModel,
+      providerSyncStatus: 'delisted',
+      providerSyncFailureCode: 'delisted_by_provider',
+    };
+    const { service, modelUpdate } = serviceFor(delisted);
+    await service.approveRates('model', 'user-1', version);
+    expect({
+      ...delisted,
+      ...modelUpdate.mock.calls[0]?.[0].data,
+    }).toMatchObject({
+      providerSyncStatus: 'delisted',
+      providerSyncFailureCode: 'delisted_by_provider',
+      pendingProviderContractVersion: null,
     });
   });
 

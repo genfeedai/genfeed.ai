@@ -134,7 +134,7 @@ export function assessRateChangeUrgency(
 
 /** Keep approved rates live while an observed rate change awaits review. */
 export async function markRateReview(
-  prisma: PrismaService,
+  prisma: Pick<PrismaService, 'model'>,
   modelId: string,
   version: string,
   now: Date,

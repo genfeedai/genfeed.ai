@@ -718,9 +718,13 @@ export class AdminModelPricingService {
         data: {
           ...promotion,
           pendingProviderContractVersion: null,
-          providerSyncFailedAt: null,
-          providerSyncFailureCode: null,
-          providerSyncStatus: 'fresh',
+          ...(tokenRate && model.providerSyncStatus === 'delisted'
+            ? {}
+            : {
+                providerSyncFailedAt: null,
+                providerSyncFailureCode: null,
+                providerSyncStatus: 'fresh',
+              }),
           reviewedAt: retrievedAt,
           reviewedBy: approvedBy,
         },
@@ -729,6 +733,14 @@ export class AdminModelPricingService {
           isDeleted: false,
           ...platformOrTenantScope(),
           pendingProviderContractVersion: expectedPendingVersion,
+          ...(tokenRate
+            ? {
+                operatorOverriddenFields: {
+                  equals: model.operatorOverriddenFields,
+                },
+                providerSyncStatus: model.providerSyncStatus,
+              }
+            : {}),
         },
       });
       if (promoted.count !== 1) throw new ConflictException(RATES_CHANGED);

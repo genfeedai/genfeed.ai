@@ -100,13 +100,21 @@ async function dropPendingRate(
 ): Promise<void> {
   if (!isOpenRouterTokenRateVersion(row.pendingProviderContractVersion)) return;
   // tenant-scope-ignore: platform catalog row matched by the id just read in this scan
-  await prisma.model.update({
+  await prisma.model.updateMany({
     data: {
       pendingProviderContractVersion: null,
       providerPricingSyncedAt: now,
       providerSyncStatus: 'fresh',
     },
-    where: { id: row.id },
+    where: {
+      id: row.id,
+      organizationId: null,
+      isDeleted: false,
+      pendingProviderContractVersion: row.pendingProviderContractVersion,
+      inputCostPerMillionTokens: row.inputCostPerMillionTokens,
+      outputCostPerMillionTokens: row.outputCostPerMillionTokens,
+      lifecycle: row.lifecycle,
+    },
   });
 }
 
@@ -139,45 +147,47 @@ async function reconcileTokenRate(
   const { now, prisma, summary } = context;
   const endpoint = row.endpoint ?? row.key;
   const sourceUrl = sourceUrlOf(listingId);
-  await prisma.modelProviderContract.upsert({
-    create: {
-      currency: 'USD',
-      endpoint,
-      inputSchema: {},
-      lastSeenAt: now,
-      mappingStatus: 'supported',
-      modelId: row.id,
-      openapi: {},
-      outputSchema: {},
-      pricing: toPrismaJson(
-        buildOpenRouterTokenRatePricing(observed, sourceUrl, now),
-      ),
-      provider: ModelProvider.OPENROUTER,
-      reviewStatus: 'pending',
-      schemaFamily: OPENROUTER_TOKEN_RATE_FAMILY,
-      version,
-    },
-    // A price seen before and listed again needs a fresh decision.
-    update: { lastSeenAt: now, reviewStatus: 'pending' },
-    where: {
-      provider_endpoint_version: {
+  const observedRates = openRouterProviderRates(observed);
+  await prisma.$transaction(async (transaction) => {
+    await transaction.modelProviderContract.upsert({
+      create: {
+        currency: 'USD',
         endpoint,
+        inputSchema: {},
+        lastSeenAt: now,
+        mappingStatus: 'supported',
+        modelId: row.id,
+        openapi: {},
+        outputSchema: {},
+        pricing: toPrismaJson(
+          buildOpenRouterTokenRatePricing(observed, sourceUrl, now),
+        ),
         provider: ModelProvider.OPENROUTER,
+        reviewStatus: 'pending',
+        schemaFamily: OPENROUTER_TOKEN_RATE_FAMILY,
         version,
       },
-    },
-  });
-  await markRateReview(prisma, row.id, version, now);
-  const observedRates = openRouterProviderRates(observed);
-  await recordObservedPriceChange(prisma, {
-    contractVersion: version,
-    endpoint,
-    modelId: row.id,
-    observedAt: now,
-    observedRates,
-    provider: ModelProvider.OPENROUTER,
-    reviewedRates: openRouterProviderRates(approved),
-    sourceUrl,
+      // A price seen before and listed again needs a fresh decision.
+      update: { lastSeenAt: now, reviewStatus: 'pending' },
+      where: {
+        provider_endpoint_version: {
+          endpoint,
+          provider: ModelProvider.OPENROUTER,
+          version,
+        },
+      },
+    });
+    await markRateReview(transaction, row.id, version, now);
+    await recordObservedPriceChange(transaction, {
+      contractVersion: version,
+      endpoint,
+      modelId: row.id,
+      observedAt: now,
+      observedRates,
+      provider: ModelProvider.OPENROUTER,
+      reviewedRates: openRouterProviderRates(approved),
+      sourceUrl,
+    });
   });
   summary.providerContractsDrifted =
     (summary.providerContractsDrifted ?? 0) + 1;
