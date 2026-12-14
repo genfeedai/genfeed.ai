@@ -77,7 +77,7 @@ describe('useTimeseries', () => {
     for (const store of cacheStores.values()) {
       store.clear();
     }
-    mockGetTimeSeries.mockResolvedValue([]);
+    mockGetTimeSeries.mockReset().mockResolvedValue([]);
     collectionScope.brandId = 'brand-1';
     collectionScope.organizationId = 'org-1';
     mockGetAnalyticsService.mockResolvedValue({
@@ -216,6 +216,23 @@ describe('useTimeseries', () => {
     expect(result.current.timeseriesCachedAt).toBeNull();
   });
 
+  it('skips the old brand when a switch happens before service acquisition completes', async () => {
+    const requested: string[] = [];
+    mockGetTimeSeries.mockImplementation(async ({ brandId }) => {
+      requested.push(brandId);
+      return [{ date: '2025-01-02', instagram: { views: 22 } }];
+    });
+    const options = { dateRange: DATE_RANGE, scope: PageScope.BRAND };
+    const { rerender, result } = renderTimeseries(options);
+    collectionScope.brandId = 'brand-2';
+    rerender({ ...options });
+
+    await waitFor(() =>
+      expect(result.current.timeseriesData[0]?.instagram).toBe(22),
+    );
+    expect(requested).toEqual(['brand-2']);
+  });
+
   it('ignores a stale response after the brand changes', async () => {
     let resolveFirst: (
       value: Array<{ date: string; instagram: { views: number } }>,
@@ -236,6 +253,12 @@ describe('useTimeseries', () => {
       scope: PageScope.BRAND,
     });
 
+    // This case needs a request in flight, not a cancelled service lookup.
+    await waitFor(() =>
+      expect(mockGetTimeSeries).toHaveBeenCalledWith(
+        expect.objectContaining({ brandId: 'brand-1' }),
+      ),
+    );
     collectionScope.brandId = 'brand-2';
     rerender({ dateRange: DATE_RANGE, scope: PageScope.BRAND });
 

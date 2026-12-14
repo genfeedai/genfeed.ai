@@ -3,6 +3,10 @@
  * Platform-agnostic analytics aggregation, leaderboards, time series data,
  * and export functionality.
  */
+
+import { DailyCoachController } from '@api/analytics/daily-coach.controller';
+import { DailyCoachService } from '@api/analytics/daily-coach.service';
+import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 import { BotsModule } from '@api/collections/bots/bots.module';
 import { BrandsCoreModule } from '@api/collections/brands/brands-core.module';
 import { CreditsModule } from '@api/collections/credits/credits.module';
@@ -39,14 +43,16 @@ import { Module } from '@nestjs/common';
 
 @Module({
   controllers: [
+    DailyCoachController,
     AccountAnalyticsController,
     AnalyticsWinnersController,
     AnalyticsAdminController,
     AnalyticsController,
   ],
-  exports: [AccountAnalyticsService, AnalyticsService],
+  exports: [DailyCoachService, AccountAnalyticsService, AnalyticsService],
   imports: [
     // Core modules
+    BrandAccessModule,
     CacheModule,
 
     // Data modules (needed for controller and service)
@@ -75,6 +81,7 @@ import { Module } from '@nestjs/common';
     YoutubeModule,
   ],
   providers: [
+    DailyCoachService,
     AccountAnalyticsService,
     AccountAnalyticsSnapshotService,
     XGrowthReportService,

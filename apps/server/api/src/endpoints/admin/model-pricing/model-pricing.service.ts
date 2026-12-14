@@ -20,7 +20,7 @@ import {
   enumerateReviewedVariantSelectors,
   hashReviewedProviderRates,
   hasPendingProviderRateDrift,
-  isUnreadableRateDraft,
+  isUnapprovedDraft,
   needsModelPricingFix,
   quoteModelBillablePricing,
   REVIEWED_RATE_SHEET_ENTRIES,
@@ -87,6 +87,7 @@ const pricingModelSelect = {
   hasResolutionOptions: true,
   reviewedProviderContractVersion: true,
   pendingProviderContractVersion: true,
+  reviewStatus: true,
   providerInputSchema: true,
   providerSyncStatus: true,
   providerSyncFailureCode: true,
@@ -122,6 +123,7 @@ type PricingModel = Pick<
   | 'hasResolutionOptions'
   | 'reviewedProviderContractVersion'
   | 'pendingProviderContractVersion'
+  | 'reviewStatus'
   | 'providerInputSchema'
   | 'providerSyncStatus'
   | 'providerSyncFailureCode'
@@ -207,15 +209,18 @@ export function projectAdminModelPricing(
   // on, so it is quoted and classified like an active one. A retired row never
   // bills (dispatch stops on it), and an inactive row the rate
   // sheet deliberately leaves unpriced has its reason recorded already. A draft
-  // whose provider publishes no readable rate has nothing to approve, so it is
-  // not an alert either.
+  // that never had an approved rate is not an alert either (it is never offered
+  // to customers), and neither is a row a reviewer rejected: that decision is
+  // recorded and the row is never switched on without a new review.
+  const isRetired = String(model.lifecycle) === ModelLifecycle.RETIRED;
   const pricingModel = {
     ...model,
     isActive:
-      String(model.lifecycle) !== ModelLifecycle.RETIRED &&
+      !isRetired &&
       (model.isActive ||
         (!Object.hasOwn(UNPRICED_MODELS, model.key) &&
-          !isUnreadableRateDraft(model))),
+          model.reviewStatus !== 'rejected' &&
+          !isUnapprovedDraft(model))),
   };
   const profile = projectModelBillablePricingProfile(pricingModel, contracts);
   if (reviewed && profile.reviewedPricing) {
@@ -229,6 +234,15 @@ export function projectAdminModelPricing(
   // prices every declared variant itself; the scalar configured-row checks
   // below only describe legacy single-rate evidence.
   const hasReviewedRates = profile.reviewedPricing !== null;
+  // A live text model with both token rates settles on actual token usage, so
+  // those rates are its price and no single-rate evidence applies to it.
+  const isTokenPricedText =
+    model.category === 'text' &&
+    model.isActive &&
+    !isRetired &&
+    (model.inputCostPerMillionTokens ?? 0) > 0 &&
+    (model.outputCostPerMillionTokens ?? 0) > 0;
+  const hasScalarPricing = !hasReviewedRates && !isTokenPricedText;
   const hasPolicy =
     typeof margin === 'number' && Number.isFinite(margin) && margin > 0;
   const rate = model.providerCostUsd;
@@ -237,25 +251,25 @@ export function projectAdminModelPricing(
     Number.isFinite(rate) &&
     (rate > 0 || (rate === 0 && model.isFree));
   if (!hasPolicy) reasons.push('Configured conversion policy unavailable');
-  if (!hasRate && !hasReviewedRates)
+  if (!hasRate && hasScalarPricing)
     reasons.push(
       'Configured provider USD unavailable; stored credits do not verify provider cost',
     );
-  if (reviewed?.reviewStatus !== 'approved')
+  if (!isTokenPricedText && reviewed?.reviewStatus !== 'approved')
     reasons.push('No approved provider pricing evidence');
   if (
     reviewed &&
-    !hasReviewedRates &&
+    hasScalarPricing &&
     Object.keys(reviewed.conditionalDimensions).length > 0
   )
     reasons.push('Conditional provider rates require variant reconciliation');
   if (
     reviewed &&
-    !hasReviewedRates &&
+    hasScalarPricing &&
     (reviewed.currency !== 'USD' || !priceTypeForUnit(reviewed.billingUnit))
   )
     reasons.push('Provider currency or billed unit unsupported');
-  if (reviewed && !hasReviewedRates) {
+  if (reviewed && hasScalarPricing) {
     const price =
       reviewed.unitPrice === null || reviewed.unitPrice.trim() === ''
         ? NaN
@@ -282,6 +296,7 @@ export function projectAdminModelPricing(
     (c) => c.version === model.pendingProviderContractVersion,
   );
   const pendingPricing = parseContractReviewedPricing(model, pendingContract);
+  if (pending && pendingPricing) pending.rates = pendingPricing.rates;
   const hasRateDrift = hasPendingProviderRateDrift(
     profile.reviewedPricing
       ? hashReviewedProviderRates(profile.reviewedPricing.rates)
@@ -314,7 +329,7 @@ export function projectAdminModelPricing(
     reasons.push(
       `Provider rates could not be read (${model.providerSyncFailureCode})`,
     );
-  if (model.category === 'text')
+  if (model.category === 'text' && !isTokenPricedText)
     reasons.push(
       'Text uses actual answering-model token/usage settlement; catalog sample is not a token quote',
     );
@@ -356,7 +371,7 @@ export function projectAdminModelPricing(
     retrievedAt,
     { kind: 'frozen' },
   );
-  if (unitQuote.status === 'unresolved' && !hasReviewedRates)
+  if (unitQuote.status === 'unresolved' && hasScalarPricing)
     reasons.push(unitQuote.reason);
   const attention = classifyModelRowPricingAttention(
     pricingModel,
@@ -370,7 +385,7 @@ export function projectAdminModelPricing(
       if (!reasons.includes(item.reason)) reasons.push(item.reason);
   const hasMismatch =
     !!reviewed &&
-    !hasReviewedRates &&
+    hasScalarPricing &&
     reviewed.unitPrice !== null &&
     reviewed.unitPrice.trim() !== '' &&
     Number.isFinite(Number(reviewed.unitPrice)) &&
@@ -380,7 +395,7 @@ export function projectAdminModelPricing(
       priceTypeForUnit(reviewed.billingUnit) !== (model.pricingType || 'flat'));
   if (hasMismatch)
     reasons.push('Approved provider rate/unit differs from configured row');
-  if (model.cost === 0 && !model.isFree && !hasRate && !hasReviewedRates)
+  if (model.cost === 0 && !model.isFree && !hasRate && hasScalarPricing)
     reasons.push(
       'Zero stored credits are unresolved, not an explicit free model',
     );
@@ -457,7 +472,7 @@ export function projectAdminModelPricing(
     // A retired model never bills (dispatch stops on it), so a rate waiting on
     // it is nothing to approve and "Fix all pricing" must not touch it.
     isRateApprovalAvailable:
-      String(model.lifecycle) !== ModelLifecycle.RETIRED &&
+      !isRetired &&
       (hasRateDrift || hasUnreviewedRates) &&
       pendingContract?.mappingStatus === 'supported',
     providerSyncStatus: model.providerSyncStatus,

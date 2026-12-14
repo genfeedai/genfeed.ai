@@ -409,32 +409,42 @@ export async function patchCredentialsWithLearning(
     ],
   };
 }
-export async function patchCredentialWithLearning(
-  tx: Prisma.TransactionClient,
+/** Discover candidates before taking a connection for the interactive
+ * transaction. Only the locked re-read below can authorize a write. */
+export async function prepareCredentialPatch(
+  prisma: Prisma.TransactionClient,
   context: CredentialLearningMutationContext,
   id: string,
   data: Prisma.CredentialUncheckedUpdateInput,
-  fenceScope: LearningMutationFenceScope,
   populate?: Prisma.CredentialInclude,
-): Promise<CredentialDocument> {
-  const plan = await prepareCredentialMutation(
-    tx,
+) {
+  const discovered = await discoverCredentialMutation(
+    prisma,
     { id, isDeleted: false },
     data,
-    { fenceScope, id },
   );
-  if (plan.rows.length !== 1) throw new NotFoundException('Credential', id);
-  const before = plannedCredentialSnapshots(plan),
-    row = plan.rows[0];
-  const updated = await tx.credential.update({
-    ...(populate ? { include: populate } : {}),
-    where: { id, organizationId: row.organizationId, isDeleted: false },
-    data,
-  });
-  await finishCredentialMutation(tx, plan, before, [
-    credentialSnapshot(updated),
-  ]);
-  return context.normalizeDocument(updated);
+  return async (
+    tx: Prisma.TransactionClient,
+    fenceScope: LearningMutationFenceScope,
+  ): Promise<CredentialDocument> => {
+    const fenced = await takeCredentialFence(tx, id, fenceScope);
+    const plan = { ...discovered };
+    assertWithinFencedOrganization(plan.rows, fenced);
+    await lockCredentialAccounts(tx, plan);
+    await lockCredentialSources(tx, plan, data);
+    if (plan.rows.length !== 1) throw new NotFoundException('Credential', id);
+    const before = plannedCredentialSnapshots(plan),
+      row = plan.rows[0];
+    const updated = await tx.credential.update({
+      ...(populate ? { include: populate } : {}),
+      where: { id, organizationId: row.organizationId, isDeleted: false },
+      data,
+    });
+    await finishCredentialMutation(tx, plan, before, [
+      credentialSnapshot(updated),
+    ]);
+    return context.normalizeDocument(updated);
+  };
 }
 /**
  * Disconnecting a credential keeps the row (posts and schedules reference it)

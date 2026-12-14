@@ -17,6 +17,7 @@ const PUBLIC_DISCOVERY_METHODS = new Set([
 ]);
 
 interface JsonRpcRequest {
+  id?: unknown;
   jsonrpc: '2.0';
   method: string;
   params?: unknown;
@@ -29,6 +30,19 @@ function isJsonRpcRequest(body: unknown): body is JsonRpcRequest {
 
   const record = body as Record<string, unknown>;
   return record.jsonrpc === '2.0' && typeof record.method === 'string';
+}
+
+/**
+ * Errors raised before SDK dispatch must still settle the caller's pending
+ * request. A batch or notification has no single request ID to echo.
+ */
+export function mcpRequestId(body: unknown): string | number | null {
+  if (!isJsonRpcRequest(body)) return null;
+  const { id } = body;
+  return typeof id === 'string' ||
+    (typeof id === 'number' && Number.isSafeInteger(id))
+    ? id
+    : null;
 }
 
 /**
@@ -54,4 +68,28 @@ export function isPublicMcpRequest(body: unknown): boolean {
   }
 
   return isPublicMcpResourceUri((body.params as Record<string, unknown>).uri);
+}
+
+// A client initializes, acknowledges, then enumerates the server catalogs.
+// Never grant a batch, resource read or tool invocation the startup allowance.
+const STARTUP_METHODS = new Set([
+  'initialize',
+  'notifications/initialized',
+  'tools/list',
+  'resources/list',
+  'resources/templates/list',
+  'prompts/list',
+]);
+
+export function mcpRequestBudget(
+  method: string,
+  body: unknown,
+  authenticated: boolean,
+) {
+  if (!authenticated && method === 'GET') return 'challenge';
+  if (method === 'POST' && isJsonRpcRequest(body)) {
+    if (!authenticated && body.method === 'initialize') return 'challenge';
+    if (authenticated && STARTUP_METHODS.has(body.method)) return 'startup';
+  }
+  return 'standard';
 }

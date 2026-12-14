@@ -29,7 +29,7 @@ export function extractProfileCounts(value: unknown): {
 }
 
 function asFiniteNumber(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value)
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
     ? value
     : undefined;
 }
@@ -62,13 +62,16 @@ interface UpsertDailySnapshotInput {
 export class AccountAnalyticsSnapshotService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async upsertDailySnapshot(input: UpsertDailySnapshotInput): Promise<void> {
+  async upsertDailySnapshot(
+    input: UpsertDailySnapshotInput,
+    now = new Date(),
+  ): Promise<void> {
     const platform = toPrismaCredentialPlatform(input.platform);
     if (!platform) {
       return;
     }
 
-    const date = startOfLocalDay(new Date());
+    const date = startOfLocalDay(now);
     const metricAvailability = {
       followers:
         typeof input.followers === 'number'
@@ -80,6 +83,24 @@ export class AccountAnalyticsSnapshotService {
           : AnalyticsMetricAvailability.UNAVAILABLE,
     };
 
+    // A media response often omits account statistics. Preserve any real
+    // observation already written by another collector for this channel.
+    if (input.followers == null && input.subscribers == null) {
+      await this.prisma.accountAnalyticsSnapshot.createMany({
+        data: [
+          {
+            brandId: input.brandId,
+            credentialId: input.credentialId,
+            organizationId: input.organizationId,
+            platform,
+            date,
+            metricAvailability,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      return;
+    }
     const updateExisting = async (): Promise<boolean> => {
       const { count } = await this.prisma.accountAnalyticsSnapshot.updateMany({
         data: {

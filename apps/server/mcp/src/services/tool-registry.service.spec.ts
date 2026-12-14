@@ -811,10 +811,10 @@ describe('ToolRegistryService', () => {
           code: 'brand_required',
         },
       });
-      expect(JSON.stringify(result)).toContain('Choose a brand for this call');
-      expect(JSON.stringify(result)).toContain(
-        'Acme (brand-1), Beta (brand-2)',
-      );
+      const text = JSON.stringify(result.content);
+      expect(text).toContain('Choose a brand for this call');
+      expect(text).toContain('Available brands: Acme, Beta');
+      expect(text).not.toMatch(/brand-1|brand-2|brandId/);
     });
 
     it('lets a create_post that names its brand through without listing brands', async () => {

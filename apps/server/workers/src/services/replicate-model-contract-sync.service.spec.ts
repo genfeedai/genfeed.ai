@@ -164,8 +164,9 @@ function harness(
     upsert: vi.fn(),
   };
   const model = { update: vi.fn(), updateMany: vi.fn() };
+  const modelPriceObservation = { create: vi.fn().mockResolvedValue({}) };
   const service = new ReplicateModelContractSyncService({
-    prisma: { model, modelProviderContract },
+    prisma: { model, modelPriceObservation, modelProviderContract },
   } as unknown as ModelsService);
 
   modelProviderContract.upsert.mockImplementation(({ create }) =>
@@ -175,7 +176,7 @@ function harness(
   modelProviderContract.update.mockResolvedValue({});
   model.update.mockResolvedValue({ id: 'model-1' });
   model.updateMany.mockResolvedValue({ count: 1 });
-  return { model, modelProviderContract, service };
+  return { model, modelPriceObservation, modelProviderContract, service };
 }
 
 describe('ReplicateModelContractSyncService', () => {
@@ -529,7 +530,7 @@ describe('ReplicateModelContractSyncService', () => {
   });
 
   it('keeps the reviewed rate and drops a pending rate when the page states a temporary promotion', async () => {
-    const { model, service } = harness(reviewedContract);
+    const { model, modelPriceObservation, service } = harness(reviewedContract);
 
     const result = await service.synchronizeModel(
       registryModel(reviewedVersion),
@@ -542,13 +543,18 @@ describe('ReplicateModelContractSyncService', () => {
     );
 
     expect(result.priceChange).toBeUndefined();
-    expect(result.refreshFailure?.reason).toContain(
-      'rates_unavailable:promotional_price',
-    );
+    // A deliberate hold is not a failed refresh: nothing to alert on.
+    expect(result.refreshFailure).toBeUndefined();
+    expect(model.update).toHaveBeenCalledTimes(1);
     expect(model.update.mock.calls[0]?.[0].data).toMatchObject({
       pendingProviderContractVersion: null,
-      providerSyncFailureCode: 'rates_unavailable:promotional_price',
-      providerSyncStatus: 'failed',
+      providerSyncFailedAt: null,
+      providerSyncFailureCode: null,
+      providerSyncStatus: 'fresh',
+    });
+    expect(modelPriceObservation.create.mock.calls[0]?.[0].data).toMatchObject({
+      eventType: 'PROMO_DETECTED',
+      isPromotion: true,
     });
   });
 

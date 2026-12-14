@@ -12,8 +12,17 @@ const authService = vi.hoisted(() => ({
   signOut: vi.fn(),
 }));
 
+const notificationsServiceMock = vi.hoisted(() => ({
+  getExpoPushToken: vi.fn<() => string | null>(() => null),
+  unregisterToken: vi.fn(async () => undefined),
+}));
+
 vi.mock('@/services/auth.service', () => ({
   mobileAuthService: authService,
+}));
+
+vi.mock('@/services/notifications.service', () => ({
+  notificationsService: notificationsServiceMock,
 }));
 
 import type * as AuthContextModule from '@/contexts/auth-context';
@@ -204,6 +213,31 @@ describe('MobileAuthProvider', () => {
     await act(async () => {
       await result.current.signOut();
     });
+    expect(storedCookie).toBeNull();
+    expect(result.current.isSignedIn).toBe(false);
+  });
+
+  it('unregisters an active push token before completing sign-out', async () => {
+    authService.getStoredSession.mockResolvedValue({
+      cookieHeader: 'cookie-old',
+      user: storedUser,
+    });
+    authService.refreshSession.mockResolvedValue(storedUser);
+    authService.getJwt.mockResolvedValue('jwt-token');
+    notificationsServiceMock.getExpoPushToken.mockReturnValue(
+      'ExponentPushToken[abc123]',
+    );
+
+    const { result } = renderHook(() => useMobileAuth(), { wrapper });
+    await waitFor(() => expect(result.current.isSignedIn).toBe(true));
+
+    await act(async () => {
+      await result.current.signOut();
+    });
+
+    expect(notificationsServiceMock.unregisterToken).toHaveBeenCalledWith(
+      'jwt-token',
+    );
     expect(storedCookie).toBeNull();
     expect(result.current.isSignedIn).toBe(false);
   });

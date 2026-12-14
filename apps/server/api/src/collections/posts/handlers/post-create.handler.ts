@@ -273,6 +273,13 @@ export async function createPost({
     visibility: requestedVisibility,
   });
 
+  // A thread reply or first comment is part of its parent post, not a post of
+  // its own: it records no activity, so no "post created" toast links to it,
+  // and it is never uploaded to YouTube as a video of its own.
+  if (createPostDto.parentId) {
+    return data;
+  }
+
   await dependencies.activityRecorder.record({
     brandId: firstIngredient?.brandId ?? identity.brandId,
     entityId: data.id,

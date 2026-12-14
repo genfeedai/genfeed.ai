@@ -1,4 +1,4 @@
-import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
+import { retryAbortedTransaction } from '@api/collections/workflows/utils/serializable-retry.util';
 import {
   assertWorkflowAdmissionRequestMatch,
   captureWorkflowGenerationAdmissionSource,
@@ -21,7 +21,7 @@ export async function persistCreatedWorkflowExecutionWithAdmission(
     organizationId: string;
   },
 ) {
-  return runSerializableWithRetry(prisma, async (tx) => {
+  const persist = async (tx: Prisma.TransactionClient) => {
     if (input.idempotencyKey) {
       const existing = await tx.workflowExecution.findFirst({
         where: {
@@ -48,5 +48,14 @@ export async function persistCreatedWorkflowExecutionWithAdmission(
         ...(source ? { generationAdmissionSource: toPrismaJson(source) } : {}),
       },
     });
-  });
+  };
+
+  // Capturing the pinned version and inserting its execution can exceed
+  // Prisma's five-second default. Keep the same budget as workflow funding.
+  return retryAbortedTransaction(() =>
+    prisma.$transaction(persist, {
+      isolationLevel: 'Serializable',
+      timeout: 30_000,
+    }),
+  );
 }

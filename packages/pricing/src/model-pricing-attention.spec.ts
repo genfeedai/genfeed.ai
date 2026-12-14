@@ -7,7 +7,7 @@ import {
   classifyModelPricingAttention,
   enumerateReviewedVariantSelectors,
   isModelPricingRed,
-  isUnreadableRateDraft,
+  isUnapprovedDraft,
   type ModelPricingAttentionInput,
   needsModelPricingFix,
 } from './model-pricing-attention';
@@ -372,7 +372,7 @@ describe('refresh that cannot read a provider rate', () => {
   });
 });
 
-describe('isUnreadableRateDraft', () => {
+describe('isUnapprovedDraft', () => {
   it.each([
     [{ isActive: false, providerSyncStatus: 'quarantined' }, true],
     [
@@ -392,7 +392,18 @@ describe('isUnreadableRateDraft', () => {
       false,
     ],
     [{ isActive: false, providerSyncStatus: 'review_required' }, false],
+    [{ isActive: false, reviewStatus: 'pending' }, true],
+    [{ isActive: true, reviewStatus: 'pending' }, false],
+    [
+      {
+        isActive: false,
+        reviewStatus: 'pending',
+        reviewedProviderContractVersion: 'rates:sha256:a',
+      },
+      false,
+    ],
+    [{ isActive: false, reviewStatus: 'approved' }, false],
   ])('%j is %s', (input, expected) => {
-    expect(isUnreadableRateDraft(input)).toBe(expected);
+    expect(isUnapprovedDraft(input)).toBe(expected);
   });
 });

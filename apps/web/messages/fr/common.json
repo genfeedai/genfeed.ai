@@ -1007,6 +1007,7 @@
     "webhooks": "Webhooks",
     "ads": "Publicités",
     "feed": "Flux",
+    "news": "Actualités",
     "trends": "Tendances",
     "assets": "Ressources",
     "imported": "Importés",
@@ -1620,6 +1621,9 @@
     },
     "breakout": {
       "remix_offered": "Une publication décolle. Remixez-la"
+    },
+    "publishing": {
+      "drafts_ready": "Brouillons prêts à être validés"
     },
     "approval": {
       "requested": "Approbation d'outil requise"

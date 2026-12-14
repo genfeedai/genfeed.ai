@@ -42,20 +42,19 @@ describe('active daily analytics SQL', () => {
     analyticsPeriodEngagementSql,
     analyticsPeriodGrowthSeriesSql,
   ])(
-    'reads the window plus one pre-window baseline row, not the whole history',
+    'builds history in set-based passes over tenant-scoped observations',
     (builder) => {
       const query = builder({
         ...dates,
         brandFilter: Prisma.sql``,
         orgFilter: Prisma.sql`AND "organizationId" = ${'org'}`,
       });
-      expect(query.sql).toContain('in_window AS');
-      expect(query.sql).toContain('CROSS JOIN LATERAL');
-      expect(query.sql).toContain('ORDER BY "date" DESC');
-      expect(query.sql).toContain('LIMIT 1');
+      // Identity is resolved once per post; nothing is rescanned per row.
+      expect(query.sql).toContain('destinations AS MATERIALIZED');
+      expect(query.sql).not.toContain('LATERAL');
+      // The table is read in one place, behind the tenant filter.
+      expect(query.sql.match(/FROM "post_analytics"/g)).toHaveLength(1);
       expect(query.values).toContain(dates.startDate);
-      // Both window arms read only the tenant-scoped observations.
-      expect(query.sql).toContain('FROM destination_observations');
       expect(query.values).toContain('org');
     },
   );

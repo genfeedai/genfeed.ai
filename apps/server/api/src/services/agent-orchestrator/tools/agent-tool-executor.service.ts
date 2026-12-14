@@ -42,6 +42,7 @@ import {
 import { AgentLivestreamToolHandler } from '@api/services/agent-orchestrator/tools/agent-livestream-tool-handler.service';
 import { AgentMediaGenerationToolHandler } from '@api/services/agent-orchestrator/tools/agent-media-generation-tool-handler.service';
 import { AgentMemoryGoalsToolHandler } from '@api/services/agent-orchestrator/tools/agent-memory-goals-tool-handler.service';
+import { AgentNewsToolHandler } from '@api/services/agent-orchestrator/tools/agent-news-tool-handler.service';
 import { AgentOnboardingBrandSetupToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-brand-setup-tool-handler.service';
 import { AgentOnboardingToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-tool-handler.service';
 import { AgentPrepBriefToolHandler } from '@api/services/agent-orchestrator/tools/agent-prep-brief-tool-handler.service';
@@ -279,6 +280,7 @@ const BRANDLESS_AGENT_TOOLS = new Set<CuratedActionName>([
   'get_account',
   'get_dashboard_layout',
   'get_top_ingredients',
+  'get_news',
   'get_trends',
   'get_what_worked',
   'get_workflow_inputs',
@@ -360,6 +362,9 @@ export class AgentToolExecutorService implements OnModuleInit {
 
   @Inject(AgentBrandContextToolHandler)
   private readonly brandContextHandler!: AgentBrandContextToolHandler;
+
+  @Inject(AgentNewsToolHandler)
+  private readonly newsHandler!: AgentNewsToolHandler;
 
   @Inject(AgentBriefToolHandler)
   private readonly briefHandler!: AgentBriefToolHandler;
@@ -970,6 +975,7 @@ export class AgentToolExecutorService implements OnModuleInit {
         livestreamHandler: this.livestreamHandler,
         mediaGenerationHandler: this.mediaGenerationHandler,
         memoryGoalsHandler: this.memoryGoalsHandler,
+        newsHandler: this.newsHandler,
         onboardingBrandSetupHandler: this.onboardingBrandSetupHandler,
         onboardingHandler: this.onboardingHandler,
         prepBriefHandler: this.prepBriefHandler,

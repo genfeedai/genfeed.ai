@@ -74,7 +74,7 @@
     },
     {
       "path": "image-to-video/workflow.json",
-      "sha256": "3b070a98e69e1fc2c01362754bfbf6290cb35b209d78e1a055370464b493957a"
+      "sha256": "f24b61eeae2ab094f95720df7232686e9006cabd8b29e2536a0cf755f021e33f"
     },
     {
       "path": "instagram-remix-review/workflow.json",
@@ -98,7 +98,7 @@
     },
     {
       "path": "model-comparison/workflow.json",
-      "sha256": "9fecd3b213f4b4aa4971fbf3976c9cedf190c4d928c26e5340fc6cfe582da190"
+      "sha256": "08de231feb8cb694c9786fffbf0268b0dad724aecf5e260b10efe0fedb45923d"
     },
     {
       "path": "motivational-quote-image/workflow.json",
@@ -138,7 +138,7 @@
     },
     {
       "path": "social-media-video-series/workflow.json",
-      "sha256": "7580fb8e33ad9f308bb2133a1650160dddef806cbeeca533283b6960f9aa4236"
+      "sha256": "21b0328ff7d66ead96007d75cbcf85b90ac1e00d3a3ed7c896f12acab0f03821"
     },
     {
       "path": "story-credits-song/workflow.json",
@@ -222,7 +222,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "724a33be79d38b98e043fb788fc9ca701e094e86",
-  "sourceCommittedAt": "2026-12-12T14:19:47.000Z",
+  "sourceCommit": "cd7b23ad322c41e9f493245ae3053bc593b06b4f",
+  "sourceCommittedAt": "2026-12-14T10:09:43.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

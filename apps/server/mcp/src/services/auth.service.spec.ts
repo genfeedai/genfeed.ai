@@ -347,6 +347,35 @@ describe('AuthService (MCP)', () => {
       expect(result.retryAfterSeconds).toBe(42);
     });
 
+    it('honors whoami Retry-After per credential, then checks revocation again', async () => {
+      vi.useFakeTimers();
+      try {
+        mockHttpService.get
+          .mockReturnValueOnce(
+            throwError(() => ({
+              response: { headers: { 'retry-after': '42' }, status: 429 },
+            })),
+          )
+          .mockReturnValue(throwError(() => ({ response: { status: 401 } })));
+        expect(
+          (await service.authenticateRequest(apiKey)).retryAfterSeconds,
+        ).toBe(42);
+        vi.advanceTimersByTime(1500);
+        expect(
+          (await service.authenticateRequest(apiKey)).retryAfterSeconds,
+        ).toBe(41);
+        expect((await service.authenticateRequest(jwtToken)).error).toBe(
+          'Invalid bearer token',
+        );
+        vi.advanceTimersByTime(40500);
+        expect((await service.authenticateRequest(apiKey)).error).toBe(
+          'Invalid bearer token',
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('returns invalid on a 401 from whoami', async () => {
       mockHttpService.get.mockReturnValue(
         throwError(() => ({ response: { status: 401 } })),

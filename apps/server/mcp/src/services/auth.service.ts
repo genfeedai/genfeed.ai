@@ -78,17 +78,30 @@ export class AuthService {
       this.whoamiCache.delete(key);
       return null;
     }
+    if (entry.result.isRateLimited) {
+      return {
+        ...entry.result,
+        retryAfterSeconds: Math.max(
+          1,
+          Math.ceil((entry.expiresAt - Date.now()) / 1000),
+        ),
+      };
+    }
     return entry.result;
   }
 
-  private cacheSet(key: string, result: AuthResult): void {
+  private cacheSet(
+    key: string,
+    result: AuthResult,
+    ttlMs = WHOAMI_CACHE_TTL_MS,
+  ): void {
     // Bounded LRU-ish: drop the oldest inserted key when at capacity.
     if (this.whoamiCache.size >= WHOAMI_CACHE_MAX) {
       const oldest = this.whoamiCache.keys().next().value;
       if (oldest !== undefined) this.whoamiCache.delete(oldest);
     }
     this.whoamiCache.set(key, {
-      expiresAt: Date.now() + WHOAMI_CACHE_TTL_MS,
+      expiresAt: Date.now() + ttlMs,
       result,
     });
   }
@@ -100,17 +113,12 @@ export class AuthService {
         return { error: 'Invalid token format', valid: false };
       }
 
-      // Only successful session-token resolutions are cached (never failures —
-      // a fixed token must take effect immediately). User-issued `gf_` API keys
-      // are never cached: revocation must take effect on the next MCP request.
+      // Honor upstream throttling for every credential. Only session tokens
+      // reuse successful identities: gf_ keys must see revocation immediately.
       const isUserIssuedApiKey = bearerToken.startsWith('gf_');
       const cacheKey = createHash('sha256').update(bearerToken).digest('hex');
-      if (!isUserIssuedApiKey) {
-        const cached = this.cacheGet(cacheKey);
-        if (cached) {
-          return cached;
-        }
-      }
+      const cached = this.cacheGet(cacheKey);
+      if (cached) return cached;
 
       if (isUserIssuedApiKey) {
         return await this.resolveIdentity(
@@ -228,16 +236,19 @@ export class AuthService {
       );
       if (status === 429) {
         this.logger.warn('Identity check was rate limited by the API');
-        return {
+        const retryAfterSeconds =
+          Number.isFinite(upstreamRetryAfter) && upstreamRetryAfter > 0
+            ? Math.ceil(upstreamRetryAfter)
+            : AUTH_UNAVAILABLE_RETRY_AFTER_SECONDS;
+        const result = {
           error:
             'Genfeed API refused this connection with 429: the account is rate limited or its plan has no API access.',
           isRateLimited: true,
-          retryAfterSeconds:
-            Number.isFinite(upstreamRetryAfter) && upstreamRetryAfter > 0
-              ? Math.ceil(upstreamRetryAfter)
-              : AUTH_UNAVAILABLE_RETRY_AFTER_SECONDS,
+          retryAfterSeconds,
           valid: false,
         };
+        this.cacheSet(cacheKey, result, retryAfterSeconds * 1000);
+        return result;
       }
 
       this.logger.error('Authentication check error:', errorObj.message);

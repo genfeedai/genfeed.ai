@@ -26,6 +26,7 @@ describe('TurboRunCreationService manual review Post linking', () => {
   const postsService = { create: vi.fn() };
   const cacheService = {};
   const summaryService = { toTurboRunSummary: vi.fn() };
+  const draftsReadyNotifications = { notifyDraftsReady: vi.fn() };
   const service = new TurboRunCreationService(
     prisma as never,
     logger as never,
@@ -33,6 +34,7 @@ describe('TurboRunCreationService manual review Post linking', () => {
     postsService as never,
     cacheService as never,
     summaryService as never,
+    draftsReadyNotifications as never,
   );
   const dto = {
     brandId: 'brand-1',
@@ -84,6 +86,13 @@ describe('TurboRunCreationService manual review Post linking', () => {
       }),
     );
     expect(result).toMatchObject({ id: 'run-1' });
+    expect(draftsReadyNotifications.notifyDraftsReady).toHaveBeenCalledWith({
+      brandId: 'brand-1',
+      draftCount: 1,
+      organizationId: 'org-1',
+      turboRunId: 'run-1',
+      userId: 'user-1',
+    });
   });
 
   it('restores a tombstoned Post that owns the tenant idempotency key', async () => {
@@ -187,6 +196,7 @@ describe('TurboRunCreationService platform normalize (#2696)', () => {
   const postsService = { create: vi.fn() };
   const cacheService = {};
   const summaryService = { toTurboRunSummary: vi.fn() };
+  const draftsReadyNotifications = { notifyDraftsReady: vi.fn() };
   const service = new TurboRunCreationService(
     prisma as never,
     logger as never,
@@ -194,6 +204,7 @@ describe('TurboRunCreationService platform normalize (#2696)', () => {
     postsService as never,
     cacheService as never,
     summaryService as never,
+    draftsReadyNotifications as never,
   );
 
   const baseDto = {

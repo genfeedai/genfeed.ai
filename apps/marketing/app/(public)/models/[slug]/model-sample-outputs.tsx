@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { PublicModelSampleOutput } from '@genfeedai/contracts/interfaces';
 import { CopyButton } from '@ui/buttons/CopyButton';
+import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Badge } from '@ui/primitives/badge';
 import { MetaLine } from '@ui/typography/meta-line';
 
@@ -59,16 +60,16 @@ export default function ModelSampleOutputsSection({
             >
               <div className="relative aspect-square w-full overflow-hidden bg-foreground/10">
                 {item.category === 'VIDEO' ? (
-                  <video
-                    aria-label={`${modelLabel} public video output`}
-                    className="h-full w-full object-cover"
-                    controls
-                    loop
-                    muted
-                    playsInline
-                    poster={item.thumbnailUrl ?? undefined}
-                    preload="metadata"
+                  <VideoPlayer
+                    ariaLabel={`${modelLabel} public video output`}
                     src={item.cdnUrl}
+                    mediaProps={{
+                      poster: item.thumbnailUrl ?? undefined,
+                      preload: 'metadata',
+                      loop: true,
+                      muted: true,
+                    }}
+                    mediaClassName="object-cover"
                   />
                 ) : (
                   // biome-ignore lint/performance/noImgElement: public CDN media URLs vary by deployment host.

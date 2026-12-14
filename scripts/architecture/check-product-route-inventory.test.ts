@@ -257,11 +257,12 @@ describe('runCheckProductRouteInventory', () => {
     // scheduling guide, the alternative page under /vs and the fashion camera loop.
     // The lead invite page left: a prepared profile is claimed from its public page.
     // The Christmas photo offer moved to its own /christmas/photos page.
+    // Discovery > News came: one page per brand and one per organization.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
-      protectedPageCount: 246,
-      protectedRouteCount: 275,
+      protectedPageCount: 248,
+      protectedRouteCount: 277,
       publicRouteCount: 154,
       websitePublicRouteCount: 129,
     });

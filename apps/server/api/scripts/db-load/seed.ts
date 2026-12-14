@@ -81,9 +81,9 @@ const STEPS: Step[] = [
   {
     name: 'credentials',
     sql: (a, b) => `
-      INSERT INTO credentials (id, "organizationId", "brandId", "userId", platform, "externalHandle", label, "isConnected", "createdAt", "updatedAt")
+      INSERT INTO credentials (id, "organizationId", "brandId", "userId", platform, "externalId", "externalHandle", label, "isConnected", "createdAt", "updatedAt")
       SELECT ${id('cred', 'o', 'k', 'c')}, ${id('org', 'o')}, ${id('brand', 'o', 'k')}, ${id('user', 'o', '0')},
-        (ARRAY['INSTAGRAM','TWITTER','TIKTOK','YOUTUBE','LINKEDIN'])[1 + (c % 5)]::"CredentialPlatform", 'handle_'||o||'_'||k||'_'||c, 'Account '||c, true, ${ts('o*3+k*11+c')}, now()
+        (ARRAY['INSTAGRAM','TWITTER','TIKTOK','YOUTUBE','LINKEDIN'])[1 + (c % 5)]::"CredentialPlatform", 'acct_'||o||'_'||k||'_'||c, 'handle_'||o||'_'||k||'_'||c, 'Account '||c, true, ${ts('o*3+k*11+c')}, now()
       FROM generate_series(${a},${b}) o, generate_series(0,${F.brands - 1}) k, generate_series(0,${F.credentialsPerBrand - 1}) c`,
   },
   {
@@ -138,12 +138,17 @@ const STEPS: Step[] = [
       FROM generate_series(${a},${b}) o, generate_series(1,${F.articles * m}) j`,
   },
   {
+    // Published posts carry the platform's id. One in 24 is an extension
+    // import of the post six rows earlier (same brand, account and platform),
+    // so destination identity has duplicates to merge.
     name: 'posts',
     sql: (a, b, m) => `
-      INSERT INTO posts (id, "userId", "organizationId", "brandId", "credentialId", platform, description, label, status, "targetExecutionState",
+      INSERT INTO posts (id, "userId", "organizationId", "brandId", "credentialId", platform, "externalId", source, description, label, status, "targetExecutionState",
         "parentId", "scheduledDate", "publishedAt", "publicationDate", category, "isDeleted", "analyticsNextCollectAt", "createdAt", "updatedAt")
       SELECT ${id('post', 'o', 'j')}, ${id('user', 'o', 'j%3')}, ${id('org', 'o')}, ${id('brand', 'o', 'j%2')},
         ${id('cred', 'o', 'j%2', 'j%3')}, (ARRAY['instagram','twitter','tiktok','youtube','linkedin'])[1 + (j % 3)],
+        CASE WHEN j % 8 IN (1,3,5,7) THEN 'ext-'||o||'-'||(CASE WHEN j % 48 = 7 THEN j - 6 ELSE j END) END,
+        CASE WHEN j % 48 = 7 THEN 'extension' END,
         'Post copy number '||j||' about topic '||(j % 41), 'Post '||j,
         (ARRAY['draft','public','scheduled','failed'])[1 + (j % 4)],
         (ARRAY['draft','published','scheduled','published','failed','published','draft','published'])[1 + (j % 8)],

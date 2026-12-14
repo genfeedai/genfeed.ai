@@ -793,6 +793,7 @@ export class BrandSubscribersService {
         subject: `Confirm your subscription to ${name}`,
         text: filled.text,
         to: subscriber.email,
+        unsubscribeUrl: filled.unsubscribeUrl,
       });
     } catch (error) {
       // Restore the previous link only while this failed delivery owns the token.

@@ -1888,9 +1888,24 @@ describe('create_post text draft over MCP without a thread scope (#10081)', () =
     );
 
     expect(result).toMatchObject({
-      data: { id: 'post-1' },
+      data: { id: 'post-1', reviewTurboRunId: 'review' },
       success: true,
     });
+    expect(f.turboRunService.createManualReviewTurboRun).toHaveBeenCalledWith(
+      {
+        brandId: 'brand-1',
+        items: [
+          expect.objectContaining({
+            caption: 'Hello world',
+            format: 'post',
+            postId: 'post-1',
+          }),
+        ],
+      },
+      'user-1',
+      'org-1',
+      'agent-draft-review:post-1',
+    );
     await expect(
       f.postsService.create.mock.results[0].value,
     ).resolves.toMatchObject({ brandId: 'brand-1', organizationId: 'org-1' });

@@ -93,6 +93,12 @@ function createService(options: { hasCredits?: boolean } = {}) {
       status: 'none',
     })),
   };
+  const turboRunService = {
+    createManualReviewTurboRun: vi
+      .fn()
+      .mockResolvedValue({ id: 'review-run-1' }),
+  };
+  const logger = { warn: vi.fn() };
   const service = new AgentMediaTextGenerationService(
     {} as never,
     brandedContentActions as never,
@@ -106,6 +112,8 @@ function createService(options: { hasCredits?: boolean } = {}) {
     knowledgeSelection as never,
     scriptGeneration as never,
     textReceipt as never,
+    turboRunService as never,
+    logger as never,
   );
   return {
     scriptGeneration,
@@ -115,7 +123,9 @@ function createService(options: { hasCredits?: boolean } = {}) {
     generationGateway,
     contentContext,
     knowledgeSelection,
+    logger,
     service,
+    turboRunService,
   };
 }
 
@@ -784,6 +794,66 @@ describe('AgentMediaTextGenerationService billing and brand scope', () => {
         error: 'A brand is required to write replies.',
         success: false,
       });
+    });
+  });
+
+  describe('Publishing > Approvals handoff (#13151)', () => {
+    it('hands off MCP/scheduled generate_content social drafts to Publishing > Approvals', async () => {
+      const { service, turboRunService } = createService();
+
+      const result = await service.generateContent(
+        {
+          brandId: 'brand-1',
+          platform: 'linkedin',
+          topic: 'Launch announcement',
+          type: 'post',
+        },
+        headless,
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.data).toMatchObject({
+        postId: 'post-1',
+        reviewTurboRunId: 'review-run-1',
+      });
+      expect(turboRunService.createManualReviewTurboRun).toHaveBeenCalledWith(
+        {
+          brandId: 'brand-1',
+          items: [
+            expect.objectContaining({
+              caption: 'LinkedIn post',
+              format: 'post',
+              platform: 'linkedin',
+              postId: 'post-1',
+              prompt: 'Launch announcement',
+            }),
+          ],
+        },
+        'user-1',
+        'org-1',
+        'generate-content-review:receipt-1',
+      );
+    });
+
+    it('skips direct handoff for autopilot cadence calls that own their own approval pipeline', async () => {
+      const { service, turboRunService } = createService();
+
+      const result = await service.generateContent(
+        {
+          brandId: 'brand-1',
+          platform: 'linkedin',
+          topic: 'Cadence draft',
+          type: 'post',
+        },
+        {
+          ...headless,
+          sourceActionId: 'opp-1',
+          strategyId: 'strategy-1',
+        },
+      );
+
+      expect(result.success).toBe(true);
+      expect(turboRunService.createManualReviewTurboRun).not.toHaveBeenCalled();
     });
   });
 });

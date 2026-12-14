@@ -90,7 +90,7 @@ export function decimalUsdToMicros(value: string): bigint {
 /** Fal's pricing API names units in the plural (`seconds`, `megapixels`). */
 const SINGULAR_UNITS = new Set(['image', 'megapixel', 'request', 'second']);
 
-function canonicalUnit(unit: string): string {
+export function canonicalFalUnit(unit: string): string {
   const canonical = unit
     .trim()
     .toLowerCase()
@@ -110,7 +110,7 @@ export function mapFalPricing(price: NormalizedFalPrice): FalPricingMapping {
     return { reason: 'conditional_pricing_requires_review', supported: false };
   }
 
-  const unit = canonicalUnit(price.unit);
+  const unit = canonicalFalUnit(price.unit);
   const pricingType =
     unit === 'request'
       ? PricingType.PER_REQUEST

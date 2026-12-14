@@ -20,7 +20,11 @@ const mocks = vi.hoisted(() => ({
   isReady: true,
   newsletterFindOne: vi.fn(),
   postFindOne: vi.fn(),
+  redirect: vi.fn(),
 }));
+
+// Next's redirect throws to unwind the render; a recorder is enough here.
+vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 
 interface EditorMockProps {
   artifactId: string;
@@ -136,12 +140,28 @@ describe('PublishingContentEditorPage', () => {
       'content-1',
     );
     expect(mocks.postFindOne).toHaveBeenCalledTimes(1);
+    expect(mocks.redirect).not.toHaveBeenCalled();
     expect(mocks.articleFindOne).not.toHaveBeenCalled();
     expect(mocks.newsletterFindOne).not.toHaveBeenCalled();
     expect(screen.getByTestId('post-detail')).toHaveAttribute(
       'data-presentation',
       'page',
     );
+  });
+
+  it('opens a thread reply or first comment as part of its parent post', async () => {
+    mocks.postFindOne.mockResolvedValue({
+      id: 'reply-1',
+      parentId: 'parent-1',
+    });
+
+    renderPage('reply-1');
+
+    await waitFor(() => {
+      expect(mocks.redirect).toHaveBeenCalledWith(
+        '/acme/studio/publishing/posts/parent-1',
+      );
+    });
   });
 
   it('mounts the article editor when the id is an article, without ?kind=', async () => {

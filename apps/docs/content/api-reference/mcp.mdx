@@ -484,13 +484,36 @@ connection that has no Page (an account made before Pages were chosen, or one
 used only for Meta Ads) cannot publish: reconnect and choose a Page. A Facebook
 post takes one photo or one video.
 
+## Concurrent connections and rate limits
+
+Genfeed counts anonymous OAuth challenges by IP address and authenticated
+startup messages by credential. With the default one-minute window, each IP
+can make 120 challenge requests and each credential can send 360 startup
+messages. Startup includes `initialize`, `notifications/initialized`, and the
+list methods for tools, resources, resource templates, and prompts.
+
+Tool calls and resource reads keep their separate default limit of 60 requests
+per minute. A batch uses the ordinary request limit. Internal identity checks
+from the verified MCP server have their own allowance and still require an
+active credential and API access.
+
+If connection setup returns HTTP `429`, keep the stored credential and wait
+at least the number of seconds in `Retry-After` before retrying. When starting
+several clients, stagger retries so they do not all reconnect at once.
+
 ## Tool errors
+
+For a single JSON-RPC request, Genfeed echoes the request ID even when
+authentication or rate limiting stops the call before dispatch. Match errors
+by ID when several calls are in flight. A `429` with `retryAfterSeconds` gives
+the wait before retrying. If a write times out without a response, check its
+state before retrying to avoid duplicate drafts or uploads.
 
 A gating failure is a tool result with `isError: true`. `structuredContent`
 is the contract below, not a generic 500 and not a bare string. The same
 object is `error.data` on the JSON-RPC response when the Streamable HTTP
 transport rejects the request before a tool runs (missing credential, or the
-shared `RateLimitService` window). JSON-RPC `error.code` stays numeric.
+applicable `RateLimitService` window). JSON-RPC `error.code` stays numeric.
 
 | `code` | When | `nextStepUrl` | Extra fields |
 | --- | --- | --- | --- |
@@ -642,7 +665,7 @@ listed.
 | `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `remove_post`, `remove_asset`, `move_assets` |
 | `check_channel` | `capabilities`, `validate`, `readiness`, `music`, `connection_status`, `linkedin_connection` |
 | `upload_media` | `request`, `complete`, `make_character`; organize the Library: `rename`, `move`, `tag`, `trash`, `restore`, `folders`, `new_folder`, `rename_folder`, `delete_folder` |
-| `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok and Instagram videos that beat their creator's typical post) |
+| `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok and Instagram videos that beat their creator's typical post), `news` (recent stories from the brand's RSS feeds and a news search on its niche, ranked), `worked` |
 | `get_ads` | Meta, Google and TikTok accounts, campaigns, insights, top performers, research |
 | `get_knowledge`, `manage_knowledge` | read and search; capture, assign purpose, archive, retry |
 | `get_workspace`, `manage_workspace` | tasks, activity, inbox, review queue, conversations; new task, task update, chat |

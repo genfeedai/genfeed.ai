@@ -2321,6 +2321,54 @@ describe('CredentialsService', () => {
         evidenceRevision: 0,
       };
     }
+    it('keeps slow learning discovery outside the patch transaction and revalidates the account under lock', async () => {
+      const row = credential('bound');
+      const learning = account('bound');
+      storedRows([row], [learning]);
+      const transact = prisma.$transaction.getMockImplementation();
+      const discover =
+        prisma.contentLearningAccount.findMany.getMockImplementation();
+      if (!transact || !discover) throw new Error('Missing credential fixture');
+      let inTransaction = false;
+      let firstRead = true;
+      prisma.$transaction.mockImplementation(async (callback) => {
+        inTransaction = true;
+        try {
+          return await Reflect.apply(transact, undefined, [callback]);
+        } finally {
+          inTransaction = false;
+        }
+      });
+      prisma.contentLearningAccount.findMany.mockImplementation(
+        async (args) => {
+          if (firstRead && inTransaction)
+            throw new Error('Transaction expired during discovery');
+          firstRead = false;
+          return Reflect.apply(discover, undefined, [args]);
+        },
+      );
+      await service.patch('bound', { isConnected: false });
+      expect(row.isConnected).toBe(false);
+      expect(learning.evidenceRevision).toBe(1);
+    });
+
+    it('refuses a credential write if the learning account changes before locking', async () => {
+      const row = credential('bound');
+      const learning = account('bound');
+      storedRows([row], [learning]);
+      const transact = prisma.$transaction.getMockImplementation();
+      if (!transact) throw new Error('Missing transaction fixture');
+      prisma.$transaction.mockImplementation(async (callback) => {
+        learning.id = 'replacement';
+        return Reflect.apply(transact, undefined, [callback]);
+      });
+      await expect(
+        service.patch('bound', { isConnected: false }),
+      ).rejects.toThrow(/discovery changed/);
+      expect(row.isConnected).toBe(true);
+      expect(learning.evidenceRevision).toBe(0);
+    });
+
     it('encrypts unbound token patch and removes the exact null-org source without fabricated learning refs', async () => {
       const row = credential('unbound', null);
       storedRows([row]);

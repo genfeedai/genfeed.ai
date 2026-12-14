@@ -5,6 +5,7 @@ import type { SystemWorkflowActionRequest } from '@api/collections/workflows/sys
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import {
   isSerializationFailure,
+  isTransactionStartFailure,
   retryTransactionStart,
 } from '@api/collections/workflows/utils/serializable-retry.util';
 import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
@@ -350,40 +351,44 @@ export class PatternExtractionWorkflowService implements OnModuleInit {
     const organizationHash = createHash('sha256')
       .update(candidate.organizationId)
       .digest('hex');
-    for (
-      let attempt = 1;
-      attempt <= MAX_PROMOTION_TRANSACTION_ATTEMPTS;
-      attempt += 1
-    ) {
+    let attempts = 0;
+    for (let promotionAttempt = 1; ; promotionAttempt += 1) {
       try {
-        return await retryTransactionStart(() =>
-          this.persistCandidateTransaction(
+        return await retryTransactionStart(() => {
+          attempts += 1;
+          return this.persistCandidateTransaction(
             candidate,
             fingerprintHash,
             organizationHash,
-          ),
-        );
+          );
+        });
       } catch (error: unknown) {
+        const category = this.persistenceFailureCategory(error);
+        const retryable = category === 'unique' || category === 'serialization';
         if (
-          !this.isRetryableConcurrencyFailure(error) ||
-          attempt === MAX_PROMOTION_TRANSACTION_ATTEMPTS
+          !retryable ||
+          promotionAttempt === MAX_PROMOTION_TRANSACTION_ATTEMPTS
         ) {
+          this.logger.warn(`${this.logContext} candidate persistence failed`, {
+            attempts,
+            category,
+            outcome: 'failed',
+          });
           throw error;
         }
         this.logger.warn(
           `${this.logContext} retrying concurrent fingerprint promotion`,
-          { attempt, fingerprintHash },
+          { attempts, category },
         );
         // Jitter so two aborted fingerprints do not collide again on the same tick.
         await new Promise((resolve) =>
           setTimeout(
             resolve,
-            PROMOTION_RETRY_BACKOFF_MS * attempt * (1 + Math.random()),
+            PROMOTION_RETRY_BACKOFF_MS * promotionAttempt * (1 + Math.random()),
           ),
         );
       }
     }
-    throw new Error('Pattern promotion transaction exhausted attempts');
   }
 
   private persistCandidateTransaction(
@@ -700,15 +705,17 @@ export class PatternExtractionWorkflowService implements OnModuleInit {
     return value.trim();
   }
 
-  private isRetryableConcurrencyFailure(error: unknown): boolean {
-    if (!error || typeof error !== 'object') {
-      return false;
+  private persistenceFailureCategory(error: unknown) {
+    if (isSerializationFailure(error)) return 'serialization';
+    if (isTransactionStartFailure(error)) return 'start_timeout';
+    if (
+      error &&
+      typeof error === 'object' &&
+      'code' in error &&
+      error.code === 'P2002'
+    ) {
+      return 'unique';
     }
-    // The driver adapter reports a serialization abort as a DriverAdapterError
-    // named TransactionWriteConflict with no `code`.
-    return (
-      (error as { code?: unknown }).code === 'P2002' ||
-      isSerializationFailure(error)
-    );
+    return 'other';
   }
 }

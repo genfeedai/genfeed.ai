@@ -22,6 +22,7 @@ const ACTIVITY_LIMIT = 20;
 
 interface SendAggregateRow {
   sendId: string;
+  paidConversions: bigint;
   sent: bigint;
   delivered: bigint;
   uniqueOpens: bigint;
@@ -40,9 +41,15 @@ interface LinkAggregateRow {
   uniqueClicks: bigint;
 }
 
-interface DayCountRow {
-  day: Date;
-  count: bigint;
+interface SourceReport {
+  source: string;
+  ref: string | null;
+  label: string | null;
+  count: number;
+  unsubscribed: number;
+  net: number;
+  paid: number;
+  growth: INewsletterGrowthPoint[];
 }
 
 function toNumber(value: bigint | number | null | undefined): number {
@@ -74,7 +81,12 @@ export class NewsletterAnalyticsService {
     user: AuthenticatedUser,
     brandId: string,
     range: { from?: string; to?: string },
-  ): Promise<INewsletterAnalytics> {
+  ): Promise<
+    INewsletterAnalytics & {
+      sources: SourceReport[];
+      totals: { netGrowth: number };
+    }
+  > {
     await this.brandAccess.assert(user, brandId);
     const orgId = user.organizationId;
     const to = range.to ? new Date(range.to) : new Date();
@@ -104,44 +116,34 @@ export class NewsletterAnalyticsService {
       }),
     });
     const sendIds = sends.map((send) => send.id);
-    const [
-      aggregates,
-      linkRows,
-      subscribed,
-      unsubscribed,
-      sources,
-      audience,
-      activity,
-    ] = await Promise.all([
-      this.aggregateSends(orgId, sendIds),
-      this.aggregateLinks(orgId, sendIds),
-      this.countByDay(orgId, brandId, 'confirmedAt', from, to),
-      this.countByDay(orgId, brandId, 'unsubscribedAt', from, to),
-      this.prisma.brandSubscriber.groupBy({
-        _count: { _all: true },
-        by: ['source'],
-        where: scopedWhere(orgId, {
-          brandId,
-          confirmedAt: { gte: from, lte: to },
+    const [aggregates, linkRows, sources, audience, activity] =
+      await Promise.all([
+        this.aggregateSends(orgId, sendIds),
+        this.aggregateLinks(orgId, sendIds),
+        this.growthBySource(orgId, brandId, from, to),
+        this.prisma.brandSubscriber.groupBy({
+          _count: { _all: true },
+          by: ['status'],
+          where: scopedWhere(orgId, { brandId }),
         }),
-      }),
-      this.prisma.brandSubscriber.groupBy({
-        _count: { _all: true },
-        by: ['status'],
-        where: scopedWhere(orgId, { brandId }),
-      }),
-      this.recentActivity(orgId, brandId, from, to),
-    ]);
+        this.recentActivity(orgId, brandId, from, to),
+      ]);
 
     const reports: INewsletterSendReport[] = sends.map((send) => {
       const row = aggregates.get(send.id);
+      const delivered = toNumber(row?.delivered);
+      const uniqueOpens = toNumber(row?.uniqueOpens);
+      const uniqueClicks = toNumber(row?.uniqueClicks);
       return {
         bounced: toNumber(row?.bounced),
         completedAt: send.completedAt?.toISOString() ?? null,
         complained: toNumber(row?.complained),
-        delivered: toNumber(row?.delivered),
+        clickRate: ratio(uniqueClicks, delivered),
+        delivered,
+        openRate: ratio(uniqueOpens, delivered),
         id: send.id,
         newsletterId: send.newsletterId,
+        paidConversions: toNumber(row?.paidConversions),
         recipientCount: send.recipientCount,
         scheduledFor: send.scheduledFor.toISOString(),
         sent: toNumber(row?.sent),
@@ -150,8 +152,8 @@ export class NewsletterAnalyticsService {
         subject: send.subject,
         totalClicks: toNumber(row?.totalClicks),
         totalOpens: toNumber(row?.totalOpens),
-        uniqueClicks: toNumber(row?.uniqueClicks),
-        uniqueOpens: toNumber(row?.uniqueOpens),
+        uniqueClicks,
+        uniqueOpens,
         unsubscribed: toNumber(row?.unsubscribed),
       };
     });
@@ -184,15 +186,14 @@ export class NewsletterAnalyticsService {
 
     return {
       from: from.toISOString(),
-      growth: this.growthSeries(from, to, subscribed, unsubscribed),
+      growth: this.growthSeries(from, to, sources),
       recentActivity: activity,
       sends: reports,
-      sources: sources
-        .map((group) => ({ count: group._count._all, source: group.source }))
-        .sort((left, right) => right.count - left.count),
+      sources,
       to: to.toISOString(),
       topLinks,
       totals: {
+        netGrowth: sources.reduce((sum, row) => sum + row.net, 0),
         activeSubscribers: audienceCount('active'),
         bounced: sum((report) => report.bounced),
         clickRate: ratio(uniqueClicks, delivered),
@@ -217,7 +218,27 @@ export class NewsletterAnalyticsService {
     sendIds: string[],
   ): Promise<Map<string, SendAggregateRow>> {
     if (sendIds.length === 0) return new Map();
+    // Credit the last first-party click before subscription, even if a newer
+    // issue outside the report cohort wins. Count each paid reader once per send.
+    // Scoped send ids and organization, matching brand on every acquisition, seven-day click window.
     const rows = await this.prisma.$queryRaw<SendAggregateRow[]>`
+      WITH last_click AS (
+        SELECT DISTINCT ON (cs."payerUserId", cs."brandId", cs."createdAt") c."recipientId"
+        FROM creator_subscriptions cs
+        JOIN brand_subscribers b ON b."organizationId" = cs."organizationId" AND b."brandId" = cs."brandId"
+          AND b."userId" = cs."payerUserId" AND NOT b."isDeleted"
+        JOIN newsletter_send_recipients copy ON copy."subscriberId" = b.id
+          AND copy."organizationId" = b."organizationId" AND NOT copy."isDeleted"
+        JOIN newsletter_link_clicks c ON c."recipientId" = copy.id AND c."sendId" = copy."sendId"
+          AND c."organizationId" = b."organizationId" AND NOT c."isDeleted"
+        JOIN newsletter_sends s ON s.id = c."sendId" AND s."brandId" = b."brandId"
+          AND s."organizationId" = b."organizationId" AND NOT s."isDeleted"
+        WHERE cs."organizationId" = ${orgId} AND NOT cs."isDeleted"
+          AND cs."brandId" IN (SELECT "brandId" FROM newsletter_sends WHERE "organizationId" = ${orgId}
+            AND id IN (${Prisma.join(sendIds)}) AND NOT "isDeleted")
+          AND c."occurredAt" BETWEEN cs."createdAt" - INTERVAL '7 days' AND cs."createdAt"
+        ORDER BY cs."payerUserId", cs."brandId", cs."createdAt", c."occurredAt" DESC, c.id DESC
+      )
       SELECT
         r."sendId",
         COUNT(*) FILTER (WHERE r."status" = 'sent') AS "sent",
@@ -225,11 +246,13 @@ export class NewsletterAnalyticsService {
         COUNT(r."openedAt") AS "uniqueOpens",
         SUM(r."openCount") AS "totalOpens",
         COUNT(r."clickedAt") AS "uniqueClicks",
-        SUM(r."clickCount") AS "totalClicks",
+        SUM(GREATEST(r."clickCount", (r."clickedAt" IS NOT NULL)::int)) AS "totalClicks",
+        COUNT(conversions."recipientId") AS "paidConversions",
         COUNT(r."bouncedAt") AS "bounced",
         COUNT(r."complainedAt") AS "complained",
         COUNT(r."unsubscribedAt") AS "unsubscribed"
       FROM "newsletter_send_recipients" AS r
+      LEFT JOIN (SELECT DISTINCT "recipientId" FROM last_click) conversions ON conversions."recipientId" = r.id
       WHERE r."organizationId" = ${orgId}
         AND r."isDeleted" = false
         AND r."sendId" IN (${Prisma.join(sendIds)})
@@ -259,53 +282,102 @@ export class NewsletterAnalyticsService {
     `;
   }
 
-  private countByDay(
+  private async growthBySource(
     orgId: string,
     brandId: string,
-    column: 'confirmedAt' | 'unsubscribedAt',
     from: Date,
     to: Date,
-  ): Promise<DayCountRow[]> {
-    const field = Prisma.raw(`"${column}"`);
-    return this.prisma.$queryRaw<DayCountRow[]>`
-      SELECT date_trunc('day', s.${field}) AS "day", COUNT(*) AS "count"
-      FROM "brand_subscribers" AS s
-      WHERE s."organizationId" = ${orgId}
-        AND s."brandId" = ${brandId}
-        AND s."isDeleted" = false
-        AND s.${field} >= ${from}
-        AND s.${field} <= ${to}
-      GROUP BY 1
+  ): Promise<SourceReport[]> {
+    // Public forms supply sourceRef. Only return references matched to this brand's own content.
+    // The tenant and date range bound every group, including readers who only opted out.
+    const rows = await this.prisma.$queryRaw<
+      {
+        day: Date;
+        source: string;
+        ref: string | null;
+        label: string | null;
+        added: bigint;
+        lost: bigint;
+        paid: bigint;
+      }[]
+    >`
+      SELECT date_trunc('day', event.at) AS day, b.source,
+        COALESCE(n.id, a.id, p.id) AS ref, COALESCE(n.label, a.label, p.label) AS label,
+        COUNT(*) FILTER (WHERE event.joined) AS added,
+        COUNT(*) FILTER (WHERE NOT event.joined) AS lost,
+        COUNT(*) FILTER (WHERE event.joined AND EXISTS (
+          SELECT 1 FROM creator_subscriptions cs
+          WHERE cs."organizationId" = b."organizationId" AND cs."brandId" = b."brandId"
+            AND cs."payerUserId" = b."userId" AND NOT cs."isDeleted"
+            AND cs."createdAt" BETWEEN b."confirmedAt" AND ${to}
+        )) AS paid
+      FROM brand_subscribers b
+      CROSS JOIN LATERAL (VALUES (b."confirmedAt", true), (b."unsubscribedAt", false)) event(at, joined)
+      LEFT JOIN newsletters n ON b.source = 'archive' AND n.id = b."sourceRef"
+        AND n."organizationId" = b."organizationId" AND n."brandId" = b."brandId" AND NOT n."isDeleted"
+      LEFT JOIN articles a ON b.source = 'article' AND a.id = b."sourceRef"
+        AND a."organizationId" = b."organizationId" AND a."brandId" = b."brandId" AND NOT a."isDeleted"
+      LEFT JOIN posts p ON b.source = 'post' AND p.id = b."sourceRef"
+        AND p."organizationId" = b."organizationId" AND p."brandId" = b."brandId" AND NOT p."isDeleted"
+      WHERE b."organizationId" = ${orgId} AND b."brandId" = ${brandId} AND NOT b."isDeleted"
+        AND event.at BETWEEN ${from} AND ${to}
+      GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3
     `;
+    const groups = new Map<string, SourceReport>();
+    for (const { day, source, ref, label, added, lost, paid } of rows) {
+      const key = `${source}/${ref ?? ''}`;
+      const group: SourceReport = groups.get(key) ?? {
+        source,
+        ref,
+        label,
+        count: 0,
+        unsubscribed: 0,
+        net: 0,
+        paid: 0,
+        growth: [],
+      };
+      const subscribed = Number(added);
+      const unsubscribed = Number(lost);
+      const net = subscribed - unsubscribed;
+      group.count += subscribed;
+      group.unsubscribed += unsubscribed;
+      group.net += net;
+      group.paid += Number(paid);
+      group.growth.push({ date: dayKey(day), subscribed, unsubscribed, net });
+      groups.set(key, group);
+    }
+    return [...groups.values()].sort((a, b) => b.count - a.count);
   }
 
   private growthSeries(
     from: Date,
     to: Date,
-    subscribed: DayCountRow[],
-    unsubscribed: DayCountRow[],
+    sources: SourceReport[],
   ): INewsletterGrowthPoint[] {
-    const added = new Map(
-      subscribed.map((row) => [dayKey(row.day), toNumber(row.count)]),
-    );
-    const lost = new Map(
-      unsubscribed.map((row) => [dayKey(row.day), toNumber(row.count)]),
-    );
+    const days = new Map<string, INewsletterGrowthPoint>();
+    for (const source of sources) {
+      for (const point of source.growth) {
+        const day = days.get(point.date) ?? {
+          date: point.date,
+          subscribed: 0,
+          unsubscribed: 0,
+          net: 0,
+        };
+        day.subscribed += point.subscribed;
+        day.unsubscribed += point.unsubscribed;
+        day.net += point.net;
+        days.set(point.date, day);
+      }
+    }
     const points: INewsletterGrowthPoint[] = [];
     const cursor = new Date(
       Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate()),
     );
     while (cursor <= to) {
       const key = dayKey(cursor);
-      const day = {
-        subscribed: added.get(key) ?? 0,
-        unsubscribed: lost.get(key) ?? 0,
-      };
-      points.push({
-        date: key,
-        ...day,
-        net: day.subscribed - day.unsubscribed,
-      });
+      points.push(
+        days.get(key) ?? { date: key, subscribed: 0, unsubscribed: 0, net: 0 },
+      );
       cursor.setUTCDate(cursor.getUTCDate() + 1);
     }
     return points;

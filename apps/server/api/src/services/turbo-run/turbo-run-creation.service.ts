@@ -5,6 +5,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { runIdempotent } from '@api/helpers/utils/idempotency/idempotency.util';
 import { scopedWhere } from '@api/index';
 import { CacheService } from '@api/services/cache/cache.service';
+import { DraftsReadyNotificationService } from '@api/services/notifications/drafts-ready/drafts-ready-notification.service';
 import { CreateManualReviewTurboRunDto } from '@api/services/turbo-run/dto/create-manual-review-turbo-run.dto';
 import { CreateTurboRunDto } from '@api/services/turbo-run/dto/create-turbo-run.dto';
 import type { ContentMixConfig } from '@api/services/turbo-run/schemas/turbo-run.schema';
@@ -36,7 +37,7 @@ import type { ITurboRunSummary } from '@genfeedai/contracts/interfaces';
 import { Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 
 @Traced()
 @Injectable()
@@ -48,6 +49,8 @@ export class TurboRunCreationService {
     private readonly postsService: PostsService,
     private readonly cacheService: CacheService,
     private readonly summaryService: TurboRunSummaryService,
+    @Optional()
+    private readonly draftsReadyNotifications?: DraftsReadyNotificationService,
   ) {}
 
   async createTurboRun(
@@ -277,6 +280,16 @@ export class TurboRunCreationService {
       orgId,
     });
 
+    if (turboRunItems.length > 0) {
+      await this.draftsReadyNotifications?.notifyDraftsReady({
+        brandId: dto.brandId,
+        draftCount: turboRunItems.length,
+        organizationId: orgId,
+        turboRunId: turboRun.id,
+        userId,
+      });
+    }
+
     return this.summaryService.toTurboRunSummary(turboRun);
   }
 
@@ -297,6 +310,7 @@ export class TurboRunCreationService {
       await this.createManualReviewItems(dto, userId, orgId);
 
     const duplicatePostIds: string[] = [];
+    let freshCount = 0;
     let turboRun: TurboRunWithConfig;
     try {
       turboRun = await this.prisma.$transaction(async (tx) => {
@@ -323,6 +337,7 @@ export class TurboRunCreationService {
           (item) =>
             !item.sourceActionId || !existingSources.has(item.sourceActionId),
         );
+        freshCount = freshItems.length;
         duplicatePostIds.push(
           ...appendedItems
             .filter((item) => !freshItems.includes(item))
@@ -394,6 +409,16 @@ export class TurboRunCreationService {
       itemCount: appendedItems.length,
       orgId,
     });
+
+    if (freshCount > 0) {
+      await this.draftsReadyNotifications?.notifyDraftsReady({
+        brandId: dto.brandId,
+        draftCount: freshCount,
+        organizationId: orgId,
+        turboRunId,
+        userId,
+      });
+    }
 
     return this.summaryService.toTurboRunSummary(turboRun);
   }

@@ -81,11 +81,36 @@ The inbox and overview-metrics changes only run independent reads in parallel.
 On a local database the round trips cost nothing, so the suite shows no
 difference for them; the win appears where the database is a network hop away.
 
+## Period analytics history (whale, PostgreSQL 18, p50 / p95)
+
+The shared `history` CTE resolved destinations and baselines with a LATERAL
+subquery per snapshot, so its cost grew with the square of the tenant's rows.
+It now runs as set-based passes (`analytics-period-sql.ts`).
+
+| Query | 10x before | 10x after | 100x before | 100x after |
+|---|---|---|---|---|
+| analytics.overview | 937 / 1488 ms | 22 / 96 ms | over 30 s | 100 / 182 ms |
+| analytics.series | 2041 / 2234 ms | 48 / 245 ms | over 30 s | 83 / 243 ms |
+| analytics.ranked-content | 586 / 2071 ms | 50 / 206 ms | over 30 s | 90 / 164 ms |
+| analytics.accounts | 661 / 2722 ms | 94 / 193 ms | over 30 s | 446 / 689 ms |
+
+At 1000x (60,000 posts, 180,000 snapshots in the window) every query exceeded
+the 30 s timeout before and completes now, in 1 to 7 s depending on the load of
+the machine. These runs shared a busy machine, so trust the ratios and buffer
+counts over the absolute times.
+
+These queries join through row estimates of 1, where an equality on
+`organizationId` next to the id lets the planner read a whole brand per row.
+Compare tenant columns with `sameTenant` when joining `posts` to their output.
+
 Still over budget at 1000x, deliberately left for follow-up:
 
-- `analytics.overview` and `analytics.top-content` (whale): the history CTE
-  with a LATERAL baseline scales with the whale's `post_analytics` rows. Needs
+- `analytics.overview`, `analytics.series`, `analytics.ranked-content` and
+  `analytics.accounts` (whale): linear in the window's `post_analytics` rows, so
+  180,000 of them still take seconds. No index shortens that; going lower needs
   a rollup table.
+- `analytics.top-content` (whale): does not use the history CTE and also scales
+  with the whale's `post_analytics` rows.
 - `library.list.search` (whale): ILIKE over joined metadata and prompts. A
   `pg_trgm` index would help but adds an extension, so it needs a decision.
 - `library.list.*` (whale): offset pagination plus `count(*)` over 67k to 135k

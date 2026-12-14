@@ -1058,6 +1058,38 @@ describe('HarnessGenerationService#resolveSnapshotBrief', () => {
     },
   );
 
+  it('rejects a pack accessor before it can read private data while stripping rule marks', async () => {
+    const { service, packs, formatter } = snapshotService();
+    const input = generationInput();
+    const read = vi.fn(() => ['private content']);
+    const contribution = Object.defineProperty(
+      { ruleMarks: [] },
+      'styleDirectives',
+      {
+        get: read,
+        enumerable: true,
+      },
+    );
+    packs.composeBriefLayers.mockResolvedValue([
+      [{ id: 'pack', version: 'v1' }, contribution],
+    ]);
+    await expect(
+      service.resolveSnapshotBrief(
+        input,
+        snapshot(),
+        [],
+        [],
+        formatter,
+        baselineLearning(),
+        {},
+        snapshotInitiatingActor(input),
+      ),
+    ).rejects.toThrow(
+      new TypeError('Invalid harness pack contribution (accessor)'),
+    );
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it('consumes historical A without mutable Brand lookup and composes packs without duplicate profile or learning', async () => {
     const { service, packs, profile, brand, formatter } = snapshotService();
     profile.resolveContributionForBrand.mockResolvedValue({

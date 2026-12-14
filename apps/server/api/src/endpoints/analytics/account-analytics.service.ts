@@ -568,8 +568,9 @@ export class AccountAnalyticsService {
         SUM(g."totalShares") AS shares, 0 AS "prevShares",
         SUM(g."totalSaves") AS saves, 0 AS "prevSaves"
       FROM post_gains g INNER JOIN posts p ON p.id = g."postId"
-      INNER JOIN LATERAL (SELECT h."totalViews", h."totalLikes" FROM history h
-        WHERE h."postId" = g."postId" AND h.platform = g.platform ORDER BY h.date DESC LIMIT 1) latest ON true
+      INNER JOIN (SELECT DISTINCT ON ("postId", platform) "postId", platform, "totalViews", "totalLikes"
+        FROM history ORDER BY "postId", platform, "date" DESC) latest
+        ON latest."postId" = g."postId" AND latest.platform = g.platform
       WHERE p."organizationId" = ${organizationId} AND p."isDeleted" = false
         AND p."credentialId" IN (${Prisma.join(credentialIds)})
       GROUP BY p."credentialId"

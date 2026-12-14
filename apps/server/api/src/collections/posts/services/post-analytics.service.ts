@@ -25,10 +25,13 @@ import {
   CREDENTIAL_PLATFORM,
   type InstagramPostMetrics,
   type LinkedInPostMetrics,
+  type MastodonPostMetrics,
   mapBreakoutExposureMetrics,
   mapDailyPostMetrics,
   mapInstagramPostMetrics,
   mapLinkedInPostMetrics,
+  mapMastodonPostMetrics,
+  mapRedditPostMetrics,
   mapTikTokPostMetrics,
   mapTwitterPostMetrics,
   mapYouTubePostMetrics,
@@ -57,6 +60,7 @@ import type {
   PostAnalytics,
   Prisma,
 } from '@genfeedai/prisma';
+import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
@@ -303,11 +307,9 @@ export class PostAnalyticsService extends BaseService<
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // Find yesterday's analytics to calculate increments
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
 
-    // Fetch post to get required fields for upsert
     const post = await this.postsService.findOne({
       id: postId,
       organizationId: context.organizationId,
@@ -395,31 +397,32 @@ export class PostAnalyticsService extends BaseService<
         fromPrismaCredentialPlatform(platform)
     )
       throw new Error('Outlier analytics credential is unavailable');
-    await admitAnalyticsCollection(authorization);
-    const result = await this.prisma.postAnalytics.upsert({
-      create: {
-        brandId: owner.brandId,
-        date: today,
-        engagementRate,
-        organizationId: owner.organizationId,
-        platform,
-        postId,
-        userId: owner.userId,
-        ...attributedMetrics,
-        ...increments,
-      } as Prisma.PostAnalyticsUncheckedCreateInput,
-      update: {
-        engagementRate,
-        ...attributedMetrics,
-        ...increments,
-      } as Prisma.PostAnalyticsUpdateInput,
-      where: {
-        postId_platform_date: { date: today, platform, postId },
-        organizationId: owner.organizationId,
-        isDeleted: false,
-      },
-    });
+    const write = () =>
+      this.prisma.postAnalytics.upsert({
+        create: {
+          brandId: owner.brandId,
+          date: today,
+          engagementRate,
+          organizationId: owner.organizationId,
+          platform,
+          postId,
+          userId: owner.userId,
+          ...attributedMetrics,
+          ...increments,
+        } as Prisma.PostAnalyticsUncheckedCreateInput,
+        update: {
+          engagementRate,
+          ...attributedMetrics,
+          ...increments,
+        } as Prisma.PostAnalyticsUpdateInput,
+        where: {
+          postId_platform_date: { date: today, platform, postId },
+          organizationId: owner.organizationId,
+          isDeleted: false,
+        },
+      });
 
+    const result = await this.upsertDailySnapshot(write, authorization);
     await this.persistExposureObservation(
       postId,
       platform,
@@ -436,6 +439,22 @@ export class PostAnalyticsService extends BaseService<
     );
     await admitAnalyticsCollection(authorization);
     return result ? new PostAnalyticsEntity(result as PostAnalytics) : null;
+  }
+
+  private async upsertDailySnapshot(
+    write: () => Promise<PostAnalytics>,
+    authorization?: AnalyticsCollectionAuthorization,
+  ) {
+    await admitAnalyticsCollection(authorization);
+    try {
+      return await write();
+    } catch (error: unknown) {
+      // A concurrent collector can insert the daily row between Prisma's
+      // scoped lookup and create. Retry once with the same ownership filters.
+      if (!isRecord(error) || error.code !== 'P2002') throw error;
+      await admitAnalyticsCollection(authorization);
+      return write();
+    }
   }
 
   async getPostAnalyticsSummary(
@@ -823,21 +842,29 @@ export class PostAnalyticsService extends BaseService<
     }
   }
 
+  async processRedditAnalytics(
+    postId: string,
+    analytics: { score: number; comments: number },
+    context: AnalyticsPersistenceContext,
+    authorization?: AnalyticsCollectionAuthorization,
+  ): Promise<void> {
+    await admitAnalyticsCollection(authorization);
+    await this.updateTodayAnalytics(
+      postId,
+      CREDENTIAL_PLATFORM.REDDIT,
+      mapRedditPostMetrics(analytics),
+      context,
+      authorization,
+    );
+  }
+
   /**
    * Process Mastodon analytics and update post analytics
    * Note: Mastodon API does not expose view counts — views default to 0
    */
   async processMastodonAnalytics(
     postId: string,
-    analytics: {
-      learningMetrics?: LearningMetrics;
-      isPinned?: boolean | null;
-      isPromoted?: boolean | null;
-      views: number;
-      likes: number;
-      comments: number;
-      boosts: number;
-    },
+    analytics: MastodonPostMetrics,
     context: AnalyticsPersistenceContext,
     authorization?: AnalyticsCollectionAuthorization,
   ): Promise<void> {
@@ -846,14 +873,7 @@ export class PostAnalyticsService extends BaseService<
       await this.updateTodayAnalytics(
         postId,
         CREDENTIAL_PLATFORM.MASTODON,
-        {
-          learningMetrics: analytics.learningMetrics,
-          totalComments: analytics.comments,
-          totalLikes: analytics.likes,
-          totalShares: analytics.boosts,
-          metricAvailability: { views: 'unavailable' },
-          totalViews: 0, // Mastodon does not expose view counts
-        },
+        mapMastodonPostMetrics(analytics),
         context,
         authorization,
       );

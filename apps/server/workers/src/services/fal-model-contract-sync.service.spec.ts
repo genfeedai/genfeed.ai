@@ -13,15 +13,30 @@ const fixtureDir = fileURLToPath(
 const imageOpenapi = JSON.parse(
   readFileSync(join(fixtureDir, 'image-openapi.json'), 'utf8'),
 ) as Record<string, unknown>;
+const videoOpenapi = JSON.parse(
+  readFileSync(join(fixtureDir, 'video-openapi.json'), 'utf8'),
+) as Record<string, unknown>;
 const pricingFixture = JSON.parse(
   readFileSync(join(fixtureDir, 'pricing.json'), 'utf8'),
 ) as { prices: Array<Record<string, unknown>> };
 
-function providerModel(endpoint = 'fal-ai/per-image'): IFalModel {
+/** The image fixture without its image_size input: no pricing selector. */
+const flatImageOpenapi = structuredClone(imageOpenapi);
+const flatInput = (
+  flatImageOpenapi.components as {
+    schemas: { ModernImageEditInput: { properties: Record<string, unknown> } };
+  }
+).schemas.ModernImageEditInput;
+delete flatInput.properties.image_size;
+
+function providerModel(
+  endpoint = 'fal-ai/per-image',
+  openapi: Record<string, unknown> = flatImageOpenapi,
+): IFalModel {
   return {
     endpoint_id: endpoint,
     metadata: { category: 'image-to-image', status: 'active' },
-    openapi: imageOpenapi,
+    openapi,
   };
 }
 
@@ -129,6 +144,52 @@ describe('FalModelContractSyncService', () => {
       where: { id: 'model-1' },
     });
     expect(model.update.mock.calls[0]?.[0].data).not.toHaveProperty('isActive');
+  });
+
+  it('holds a new endpoint whose one flat price leaves a pricing selector unpriced', async () => {
+    const { model, modelProviderContract, service } = harness();
+
+    const result = await service.synchronizeModel(
+      {
+        endpoint: 'fal-ai/per-image',
+        id: 'model-1',
+        isActive: false,
+        provider: ModelProvider.FAL,
+        reviewedProviderContractVersion: null,
+      },
+      // image_size makes resolution a pricing selector once approved.
+      providerModel('fal-ai/per-image', imageOpenapi),
+      price('fal-ai/per-image'),
+    );
+
+    expect(result).toMatchObject({ drifted: false, quarantined: true });
+    expect(modelProviderContract.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          mappingStatus: 'quarantined',
+          reviewStatus: 'quarantined',
+          unsupportedReason: 'flat_price_with_pricing_selectors',
+        }),
+      }),
+    );
+    expect(model.update.mock.calls[0]?.[0].data.providerSyncStatus).toBe(
+      'quarantined',
+    );
+  });
+
+  it('still offers a reviewed model its price change when the schema has a pricing selector', async () => {
+    const { service } = harness({
+      ...reviewedContract,
+      pricing: [{ ...reviewedContract.pricing[0], unitPrice: '0.02' }],
+    });
+
+    const result = await service.synchronizeModel(
+      reviewedModel,
+      providerModel('fal-ai/per-image', imageOpenapi),
+      price('fal-ai/per-image'),
+    );
+
+    expect(result).toMatchObject({ drifted: true, quarantined: false });
   });
 
   it('keeps the reviewed rate and reports old and new prices when the provider changes a price', async () => {
@@ -253,6 +314,92 @@ describe('FalModelContractSyncService', () => {
     expect(update.data).toMatchObject({ providerSyncStatus: 'failed' });
     expect(update.data).not.toHaveProperty('pendingProviderContractVersion');
     expect(update.data).not.toHaveProperty('isActive');
+  });
+
+  it('fails the refresh with the exact reason when fal tiers on a field the schema lacks', async () => {
+    const { model, modelProviderContract, service } = harness(reviewedContract);
+
+    const result = await service.synchronizeModel(
+      reviewedModel,
+      providerModel(),
+      [
+        ...price('fal-ai/per-image'),
+        { ...price('fal-ai/per-image')[0], resolution: '1080p' },
+      ],
+    );
+
+    expect(result.refreshFailure?.code).toBe(
+      'rates_unavailable:unmapped_pricing_dimension:resolution',
+    );
+    expect(modelProviderContract.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          mappingStatus: 'quarantined',
+          unsupportedReason: 'unmapped_pricing_dimension:resolution',
+        }),
+      }),
+    );
+    expect(model.update.mock.calls[0]?.[0].data).toMatchObject({
+      providerSyncStatus: 'failed',
+    });
+  });
+
+  it('drafts resolution-tiered fal prices as a pending contract for review, never approved', async () => {
+    const { model, modelProviderContract, service } = harness();
+    const endpoint = 'fal-ai/modern-video/image-to-video';
+    const now = new Date('2026-08-22T10:00:00.000Z');
+    const tier = (unitPrice: string, resolution: string) => ({
+      currency: 'USD',
+      endpoint_id: endpoint,
+      resolution,
+      unit: 'video_second',
+      unit_price: unitPrice,
+    });
+
+    const result = await service.synchronizeModel(
+      {
+        endpoint,
+        id: 'model-1',
+        isActive: false,
+        provider: ModelProvider.FAL,
+        reviewedProviderContractVersion: null,
+      },
+      {
+        endpoint_id: endpoint,
+        metadata: { category: 'image-to-video', status: 'active' },
+        openapi: videoOpenapi,
+      },
+      [tier('0.17', '720p'), tier('0.29', '1080p')],
+      now,
+    );
+
+    expect(result).toMatchObject({ drifted: false, quarantined: false });
+    const create = modelProviderContract.upsert.mock.calls[0]?.[0].create;
+    expect(create).toMatchObject({
+      billingUnit: 'video_second',
+      currency: 'USD',
+      mappingStatus: 'supported',
+      pricingType: 'conditional',
+      reviewStatus: 'pending',
+      unitPrice: null,
+      unitPriceMicros: null,
+      unsupportedReason: null,
+    });
+    expect(create.pricing).toMatchObject({
+      rates: [
+        { unitPriceUsd: 0.17, when: { resolution: '720p' } },
+        { unitPriceUsd: 0.29, when: { resolution: '1080p' } },
+      ],
+      source: 'fal-pricing-api',
+      verifiedAt: now.toISOString(),
+    });
+    expect(model.update).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        pendingProviderContractVersion: result.version,
+        providerSyncStatus: 'review_required',
+      }),
+      where: { id: 'model-1' },
+    });
   });
 
   it('preserves a legacy active endpoint until its first contract is reviewed', async () => {

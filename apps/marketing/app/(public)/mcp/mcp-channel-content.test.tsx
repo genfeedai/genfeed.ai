@@ -71,6 +71,9 @@ describe('McpChannelContent', () => {
     const { container, rerender } = render(
       <McpChannelContent page={buildMcpChannelPage('tiktok')} />,
     );
+    expect(
+      screen.getByRole('button', { name: 'Play video' }),
+    ).toBeInTheDocument();
     expect(container.querySelector('video')).not.toBeNull();
 
     rerender(<McpChannelContent page={buildMcpChannelPage('linkedin')} />);
