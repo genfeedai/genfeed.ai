@@ -356,7 +356,8 @@ describe('buildTrendDigestMessage', () => {
       {},
     );
 
-    expect(message.isWellFormed()).toBe(true);
+    // A cut through an emoji would leave half a surrogate pair.
+    expect(message).not.toMatch(/\p{Surrogate}/u);
     expect(message).toContain('🚀...');
   });
 
