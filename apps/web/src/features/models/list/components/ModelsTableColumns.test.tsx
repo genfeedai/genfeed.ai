@@ -128,6 +128,50 @@ function renderColumn(
 }
 
 describe('buildModelsTableColumns', () => {
+  describe('token-priced text models', () => {
+    const textModel = (overrides: Partial<IModel> = {}) =>
+      buildModel({
+        category: ModelCategory.TEXT,
+        cost: 0,
+        inputCostPerMillionTokens: 3,
+        outputCostPerMillionTokens: 15,
+        ...overrides,
+      });
+
+    it('shows the input and output rates per million tokens to admins', () => {
+      renderColumn('Cost', textModel(), true);
+
+      expect(
+        screen.getByText('Input / output: $3 USD / $15 USD per 1M tokens'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Unresolved')).not.toBeInTheDocument();
+    });
+
+    it('keeps a stored credit price beside the token rates', () => {
+      renderColumn('Cost', textModel({ cost: 2 }), true);
+
+      expect(screen.getByText('2')).toBeInTheDocument();
+      expect(screen.getByText(/per 1M tokens/)).toBeInTheDocument();
+    });
+
+    it('stays unresolved when a rate is missing', () => {
+      renderColumn(
+        'Cost',
+        textModel({ outputCostPerMillionTokens: undefined }),
+        true,
+      );
+
+      expect(screen.getByText('Unresolved')).toBeInTheDocument();
+      expect(screen.queryByText(/per 1M tokens/)).not.toBeInTheDocument();
+    });
+
+    it('does not show vendor token rates outside the admin', () => {
+      renderColumn('Cost', textModel({ cost: 2 }));
+
+      expect(screen.queryByText(/per 1M tokens/)).not.toBeInTheDocument();
+    });
+  });
+
   it('shows a quality bar and pricing symbol instead of a Value label', () => {
     const columns = buildModelsTableColumns({
       handleAdminToggle: vi.fn(),

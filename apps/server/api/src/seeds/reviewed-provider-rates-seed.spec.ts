@@ -5,6 +5,7 @@ import {
 } from '@api/seeds/reviewed-provider-rates-seed';
 import {
   applyMargin,
+  classifyModelPricingAttention,
   hashReviewedProviderRates,
   hashReviewedRateSheetEntry,
   quoteModelBillablePricing,
@@ -1004,4 +1005,67 @@ describe('direct-provider (HeyGen, ElevenLabs) rate sheet entries', () => {
       expect(quote()).toMatchObject({ status: 'unresolved' });
     },
   );
+});
+
+/**
+ * Only the fal and Replicate contract syncs observe a provider schema, so an
+ * entry from any other provider is promoted from a shipped fixture or not at
+ * all.
+ */
+describe('rate sheet entries without a schema-observing scanner', () => {
+  const entries = REVIEWED_RATE_SHEET_ENTRIES.filter(
+    (entry) => entry.provider !== 'replicate' && entry.provider !== 'fal',
+  );
+
+  it.each(
+    entries.map((entry) => [entry.provider, entry.endpoint, entry] as const),
+  )('prices %s %s with nothing observed', async (provider, endpoint, entry) => {
+    const row = modelRow({
+      endpoint,
+      key: endpoint,
+      provider,
+      providerInputSchema: null,
+    });
+    const prisma = harness(row, undefined, []);
+
+    expect(await seedReviewedProviderRates(prisma as never, [entry])).toBe(1);
+
+    const create =
+      prisma.modelProviderContract.upsert.mock.calls[0]?.[0].create;
+    expect(create.outputSchema).toMatchObject({ type: 'object' });
+    const profile = projectModelBillablePricingProfile(
+      {
+        ...row,
+        cost: 0,
+        costPerUnit: null,
+        isActive: true,
+        isDeleted: false,
+        minCost: null,
+        pendingProviderContractVersion: null,
+        pricingType: 'flat',
+        providerCostUsd: null,
+        providerInputSchema: create.inputSchema,
+        reviewedProviderContractVersion: create.version,
+      } as never,
+      [
+        {
+          ...create,
+          discoveredAt: new Date(create.discoveredAt),
+          lastSeenAt: new Date(create.lastSeenAt),
+        },
+      ],
+    );
+    expect(
+      classifyModelPricingAttention({
+        category: 'video',
+        isActive: true,
+        isFree: false,
+        margin: 3.33,
+        now: new Date('2026-12-31T00:00:00Z'),
+        profile,
+        provider,
+        providerSyncStatus: 'fresh',
+      }),
+    ).toEqual([]);
+  });
 });
