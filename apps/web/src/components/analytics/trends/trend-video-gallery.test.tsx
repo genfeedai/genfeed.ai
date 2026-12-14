@@ -44,6 +44,25 @@ describe('TrendVideoGallery', () => {
     expect(screen.getByTestId('player')).toHaveTextContent('Video a');
   });
 
+  it('has no timeframe switch of its own; the page header owns the range', () => {
+    const legacyTimeframeProps = {
+      onTimeframeChange: vi.fn(),
+      timeframe: '72h',
+    } as object;
+    render(
+      <TrendVideoGallery
+        {...legacyTimeframeProps}
+        isLoading={false}
+        onClearHashtag={vi.fn()}
+        onVideoClick={vi.fn()}
+        selectedHashtag=""
+        videos={[video('a', 'https://cdn.example.com/a.jpg')]}
+      />,
+    );
+
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+  });
+
   it('tells each player its platform so an expired cover can fall back to the platform mark', () => {
     render(
       <TrendVideoGallery

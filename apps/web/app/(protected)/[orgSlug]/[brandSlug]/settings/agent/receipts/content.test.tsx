@@ -258,6 +258,13 @@ describe('mounted saved receipt customer read flow', () => {
     for (const action of [mocks.generate, mocks.evaluate, mocks.publish])
       expect(action).not.toHaveBeenCalled();
   });
+  it('reloads through the header refresh icon, not a text button in the body', async () => {
+    render(<GenerationReceiptsContent />);
+    await screen.findByRole('link', { name: /Text draft receipt$/ });
+    const reload = screen.getByRole('button', { name: 'Reload saved details' });
+    expect(reload).not.toHaveTextContent('Reload saved details');
+    expect(screen.queryByText('Reload saved details')).not.toBeInTheDocument();
+  });
   it('renders a Studio image receipt with its kind, status, model and recorded credit cost', async () => {
     const studioImage = {
       ...metadata(),
