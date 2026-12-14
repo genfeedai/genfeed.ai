@@ -10,6 +10,7 @@ import {
 import {
   buildHiddenSystemWorkflowMetadata,
   HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
+  SYSTEM_WORKFLOW_PRINCIPAL_ID,
 } from '@genfeedai/contracts/interfaces';
 import { WorkflowExecutionStatus as PrismaWorkflowExecutionStatus } from '@genfeedai/prisma';
 import { WORKFLOW_EXECUTION_TERMINAL_EVENT } from '../constants/workflow-execution-events.constants';
@@ -186,6 +187,59 @@ describe('WorkflowExecutionsService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('persists an admitted execution after an eight-second version read', async () => {
+    const { prisma, service } = makeService();
+    const principal = {
+      organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
+      userId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
+    };
+    prisma.$transaction.mockImplementationOnce(
+      async (callback, options?: { timeout?: number }) => {
+        const deadline = options?.timeout ?? 5_000;
+        let elapsed = 0;
+        return callback({
+          workflowVersion: {
+            findFirst: async () => {
+              elapsed += 8_000;
+              return {
+                ...principal,
+                workflow: {
+                  ...principal,
+                  metadata: {
+                    sourceType: HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
+                    systemWorkflow: buildHiddenSystemWorkflowMetadata({
+                      canonicalId: 'agent.turn.execute',
+                    }),
+                  },
+                },
+              };
+            },
+          },
+          workflowExecution: {
+            create: async () => {
+              if (elapsed >= deadline)
+                throw new Error(
+                  'Transaction expired before execution creation',
+                );
+              return { id: 'execution-1' };
+            },
+          },
+        });
+      },
+    );
+
+    await expect(
+      service.createExecution('user-1', 'org-1', {
+        workflowId: 'workflow-1',
+        workflowVersionId: 'version-1',
+        admission: {
+          selection: { mode: 'full', respectLocks: true },
+          trigger: { data: {}, platform: 'internal', type: 'manual' },
+        },
+      }),
+    ).resolves.toMatchObject({ id: 'execution-1' });
   });
 
   it('writes Prisma workflow execution statuses with database enum casing', async () => {
