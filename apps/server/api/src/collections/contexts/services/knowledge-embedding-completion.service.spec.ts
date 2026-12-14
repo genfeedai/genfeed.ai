@@ -128,6 +128,7 @@ function fixture() {
     $executeRaw: vi.fn().mockResolvedValue(1),
   };
   const prisma = {
+    contextEmbeddingJob: { findFirst: vi.fn() },
     $transaction: vi.fn().mockImplementation(async (work) => {
       inTransaction = true;
       try {
@@ -141,20 +142,18 @@ function fixture() {
     contentHash: (text: string) =>
       createHash('sha256').update(text).digest('hex'),
     assertActor: vi.fn().mockResolvedValue(undefined),
-    writeInTransaction: vi
+    writeKnowledgeChunksInTransaction: vi
       .fn()
-      .mockImplementation(async (client, _input, model, generation) => {
+      .mockImplementation(async (client, admission) => {
         expect(client).toBe(tx);
         expect(inTransaction).toBe(true);
-        return {
-          entry,
-          job: {
+        return [
+          {
             id: 'intent',
-            organizationId: 'org',
-            generation,
-            modelIdentifier: model,
+            organizationId: admission.organizationId,
+            generation: admission.generation,
           },
-        };
+        ];
       }),
   };
   const provider = {
@@ -165,7 +164,7 @@ function fixture() {
     stored: vi.fn(),
   };
   const queue = {
-    enqueue: vi.fn().mockImplementation(async () => {
+    enqueueMany: vi.fn().mockImplementation(async () => {
       expect(inTransaction).toBe(false);
     }),
   };
@@ -214,29 +213,28 @@ describe('sealed Knowledge embedding generations', () => {
         orderedChunksHash: f.manifest.orderedChunksHash,
       }),
     });
-    expect(f.writer.writeInTransaction).toHaveBeenCalledWith(
+    expect(f.writer.writeKnowledgeChunksInTransaction).toHaveBeenCalledWith(
       f.tx,
       expect.objectContaining({
-        principal: { origin: 'ACTOR', actor: f.actor },
+        actor: f.actor,
+        chunks: f.input.chunks,
+        generation: 1,
+        manifestId: 'new-manifest',
+        modelIdentifier: 'pinned-model',
       }),
-      'pinned-model',
-      1,
-      { id: 'new-manifest', index: 0 },
     );
-    expect(f.queue.enqueue).toHaveBeenCalledExactlyOnceWith({
-      jobId: 'intent',
-      organizationId: 'org',
-      generation: 1,
-    });
+    expect(f.queue.enqueueMany).toHaveBeenCalledExactlyOnceWith([
+      { jobId: 'intent', organizationId: 'org', generation: 1 },
+    ]);
     expect(f.provider.stored).not.toHaveBeenCalled();
   });
   it('replays a failed execution without resetting its generation or attempts', async () => {
     const f = fixture();
     f.manifest.failedAt = new Date();
     await expect(f.service.stage(f.input)).resolves.toBe(f.manifest);
-    expect(f.writer.writeInTransaction).not.toHaveBeenCalled();
+    expect(f.writer.writeKnowledgeChunksInTransaction).not.toHaveBeenCalled();
     expect(f.tx.knowledgeEmbeddingManifest.create).not.toHaveBeenCalled();
-    expect(f.queue.enqueue).not.toHaveBeenCalled();
+    expect(f.queue.enqueueMany).not.toHaveBeenCalled();
   });
   it('reuses a matching pending generation from another execution', async () => {
     const f = fixture();
@@ -244,7 +242,7 @@ describe('sealed Knowledge embedding generations', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(f.manifest);
     await expect(f.service.stage(f.input)).resolves.toBe(f.manifest);
-    expect(f.writer.writeInTransaction).not.toHaveBeenCalled();
+    expect(f.writer.writeKnowledgeChunksInTransaction).not.toHaveBeenCalled();
   });
   it('allows a distinct explicit retry to advance one failed generation while preserving its manifest', async () => {
     const f = fixture();
@@ -259,12 +257,9 @@ describe('sealed Knowledge embedding generations', () => {
       }),
     ).resolves.toMatchObject({ generation: 2 });
     expect(f.tx.knowledgeEmbeddingManifest.updateMany).not.toHaveBeenCalled();
-    expect(f.writer.writeInTransaction).toHaveBeenCalledWith(
+    expect(f.writer.writeKnowledgeChunksInTransaction).toHaveBeenCalledWith(
       f.tx,
-      expect.anything(),
-      'pinned-model',
-      2,
-      { id: 'new-manifest', index: 0 },
+      expect.objectContaining({ generation: 2, manifestId: 'new-manifest' }),
     );
   });
   it('rejects a changed immutable chunk snapshot without creating jobs', async () => {
@@ -275,8 +270,57 @@ describe('sealed Knowledge embedding generations', () => {
         chunks: [{ content: 'changed', metadata: {} }],
       }),
     ).rejects.toThrow('conflicts');
-    expect(f.writer.writeInTransaction).not.toHaveBeenCalled();
-    expect(f.queue.enqueue).not.toHaveBeenCalled();
+    expect(f.writer.writeKnowledgeChunksInTransaction).not.toHaveBeenCalled();
+    expect(f.queue.enqueueMany).not.toHaveBeenCalled();
+  });
+  function settledJob(f: ReturnType<typeof fixture>) {
+    f.prisma.contextEmbeddingJob.findFirst.mockImplementation(
+      async ({ where }) =>
+        where.id
+          ? {
+              contextEntry: {
+                knowledgeEmbeddingManifestId: f.manifest.id,
+                knowledgeSourceId: f.source.id,
+                knowledgeSourceVersionId: f.version.id,
+              },
+            }
+          : null,
+    );
+    return { jobId: 'intent', organizationId: 'org', generation: 1 };
+  }
+
+  it('promotes once when concurrent workers both see the last job settled', async () => {
+    const f = fixture();
+    const payload = settledJob(f);
+    await Promise.all([
+      f.service.completeWhenSettled(payload),
+      f.service.completeWhenSettled(payload),
+    ]);
+    expect(
+      f.tx.knowledgeSourceVersion.updateMany,
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ processingState: 'READY' }),
+      }),
+    );
+    expect(f.prisma.$transaction).toHaveBeenCalledOnce();
+  });
+  it('leaves the manifest alone while a sibling job is unfinished', async () => {
+    const f = fixture();
+    const payload = settledJob(f);
+    f.prisma.contextEmbeddingJob.findFirst.mockResolvedValueOnce({
+      contextEntry: {
+        knowledgeEmbeddingManifestId: f.manifest.id,
+        knowledgeSourceId: f.source.id,
+        knowledgeSourceVersionId: f.version.id,
+      },
+    });
+    f.prisma.contextEmbeddingJob.findFirst.mockResolvedValueOnce({
+      id: 'sibling',
+    });
+    await f.service.completeWhenSettled(payload);
+    expect(f.prisma.$transaction).not.toHaveBeenCalled();
+    expect(f.tx.knowledgeSourceVersion.updateMany).not.toHaveBeenCalled();
   });
   it('keeps Knowledge processing queued when even one vector has an older generation', async () => {
     const f = fixture();

@@ -25,4 +25,28 @@ describe('durable context embedding queue transport', () => {
       },
     );
   });
+  it('offers a committed batch in order with the same deduplicated identities', async () => {
+    const queue = { addBulk: vi.fn().mockResolvedValue([]) };
+    const service = new ContextEmbeddingQueueService(
+      queue as unknown as Queue<ContextEmbeddingJobData>,
+    );
+    const jobs = ['first', 'second'].map((jobId) => ({
+      jobId,
+      organizationId: 'org',
+      generation: 2,
+    }));
+    await service.enqueueMany(jobs);
+    expect(queue.addBulk).toHaveBeenCalledExactlyOnceWith(
+      jobs.map((data) => ({
+        name: 'embed',
+        data,
+        opts: {
+          attempts: 1,
+          jobId: `context-embedding-${data.jobId}-2`,
+          removeOnComplete: true,
+          removeOnFail: true,
+        },
+      })),
+    );
+  });
 });
