@@ -8,7 +8,10 @@ const TOKEN_PATTERN = /^[A-Za-z0-9_-]{1,64}\.[A-Za-z0-9_-]{43}$/;
  * subject id instead of a stored, expiring secret. Each purpose is a separate
  * domain so a click token can never act as an unsubscribe token.
  */
-export type NewsletterTokenPurpose = 'unsubscribe' | 'click';
+export type NewsletterTokenPurpose =
+  | 'unsubscribe'
+  | 'issue-unsubscribe'
+  | 'click';
 
 function sign(
   secret: string,

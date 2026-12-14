@@ -84,6 +84,29 @@ export const OVERLAP_QUERY_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
+      'Get recent news stories for a brand, best first: the RSS feeds it follows plus a news search on its niche (its keywords, hashtags, categories or description). Each story has a title, link, source, date and the niche terms it matches. Read-only; to react to one, draft a post from its title and link. A brand with no niche gets its feeds only and a note saying what to fill in.',
+    name: 'get_news',
+    parameters: {
+      properties: {
+        brandId: {
+          description:
+            "Brand whose news to read. Omit to use the thread's brand, or the organization's only brand; with several brands and no thread brand, the call asks for one.",
+          type: 'string',
+        },
+        timeframe: {
+          default: '7d',
+          description: 'Only stories published within this window.',
+          enum: ['24h', '72h', '7d'],
+          type: 'string',
+        },
+      },
+      type: 'object',
+    },
+    requiredRole: 'user',
+  },
+  {
+    creditCost: 0,
+    description:
       "Get trending topics and content ideas for the brand's niche (its keywords, hashtags, categories or description), across social media and news. A brand with no niche, or no match, gets an empty list and a note saying what to fill in, never the shared market feed; pass relevance=market for that feed. Also returns the outlier library: public TikTok, Instagram and X posts that beat their creator's typical post, with the multiple, a link and the date the counts were read. Outliers are posts of the last 45 days, ranked by their multiple up to a cap and then by views, and ignore timeframe. They open on the brand's niche when its keywords name one; narrow them with outlierNiche, outlierType, outlierTier and outlierAccountSize, and read on with outlierPage.",
     name: 'get_trends',
     parameters: {

@@ -56,7 +56,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_insights',
     description:
-      'Read performance: overview (metric daily_brief for today’s coaching brief, organic_search for Google Search Console queries, pages, audits and article briefs), content and video analytics, LinkedIn analytics, performance analysis, trending topics and what worked for the brand. Read-only.',
+      'Read performance: overview (metric daily_brief for today’s coaching brief, organic_search for Google Search Console queries, pages, audits and article briefs), content and video analytics, LinkedIn analytics, performance analysis, trending topics, brand niche news and what worked for the brand. Read-only.',
     claudeActions: [
       'overview',
       'content',
@@ -64,6 +64,7 @@ export const MCP_CATALOG_TOOLS = [
       'linkedin',
       'performance',
       'trends',
+      'news',
       'worked',
     ],
     operations: [
@@ -73,6 +74,7 @@ export const MCP_CATALOG_TOOLS = [
       { action: 'linkedin', executes: 'get_linkedin_analytics' },
       { action: 'performance', executes: 'analyze_performance' },
       { action: 'trends', executes: 'get_trends' },
+      { action: 'news', executes: 'get_news' },
       { action: 'worked', executes: 'get_what_worked' },
     ],
   },

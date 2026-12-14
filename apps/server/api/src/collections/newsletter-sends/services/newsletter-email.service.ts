@@ -238,8 +238,11 @@ export class NewsletterEmailService {
     };
   }
 
-  unsubscribeUrl(subscriberId: string): string {
-    return `${this.apiV1()}/public/newsletter/unsubscribe/${this.sign('unsubscribe', subscriberId)}`;
+  unsubscribeUrl(
+    subject: string,
+    purpose: 'unsubscribe' | 'issue-unsubscribe' = 'unsubscribe',
+  ): string {
+    return `${this.apiV1()}/public/newsletter/unsubscribe/${this.sign(purpose, subject)}`;
   }
 
   clickUrl(recipientId: string, index: number): string {
@@ -276,11 +279,12 @@ export class NewsletterEmailService {
     return this.config.get('TOKEN_ENCRYPTION_KEY') ?? '';
   }
 
-  private attributionUrl(brandSlug: string): string {
+  attributionUrl(brandSlug: string, issueId?: string): string {
     const url = new URL(this.publicSiteUrl());
     url.searchParams.set('utm_source', NEWSLETTER_ATTRIBUTION_SOURCE);
     url.searchParams.set('utm_medium', 'email');
     url.searchParams.set('utm_campaign', brandSlug);
+    if (issueId) url.searchParams.set('utm_content', issueId);
     return url.toString();
   }
 

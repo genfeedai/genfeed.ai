@@ -184,32 +184,36 @@ export class ReplicateModelContractSyncService {
       // contradict the reviewed sheet; the reviewed rate stays as reviewed.
       return { drifted: false, quarantined, version: contract.version };
 
+    if (
+      reviewed &&
+      candidate.billingFailure === REPLICATE_PROMOTIONAL_PRICE_FAILURE
+    ) {
+      // A deliberate hold, not a failed refresh: the approved rate keeps
+      // charging, and a pending rate an earlier refresh read from a
+      // promotional page is not a price to approve.
+      await this.markFresh(model.id, now);
+      await this.recordPromotionalBlock(
+        model.id,
+        endpoint,
+        reviewed,
+        candidate.version,
+        now,
+      );
+      return { drifted: false, quarantined, version: contract.version };
+    }
+
     if (reviewed) {
       // Reviewed rates exist but this refresh produced none we can read.
       const code = `rates_unavailable:${candidate.billingFailure ?? 'no_billing_observation'}`;
       // tenant-scope-ignore: provider model rows are platform catalog data matched by the id just read in this sync, not tenant data
       await prisma.model.update({
         data: {
-          // A pending rate an earlier refresh read from a promotional page is
-          // not a price to approve: drop it, the approved rate keeps charging.
-          ...(candidate.billingFailure === REPLICATE_PROMOTIONAL_PRICE_FAILURE
-            ? { pendingProviderContractVersion: null }
-            : {}),
           providerSyncFailedAt: now,
           providerSyncFailureCode: code,
           providerSyncStatus: 'failed',
         },
         where: { id: model.id },
       });
-      if (candidate.billingFailure === REPLICATE_PROMOTIONAL_PRICE_FAILURE) {
-        await this.recordPromotionalBlock(
-          model.id,
-          endpoint,
-          reviewed,
-          candidate.version,
-          now,
-        );
-      }
       return {
         drifted: false,
         quarantined,

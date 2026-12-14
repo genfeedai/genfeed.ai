@@ -78,6 +78,7 @@ describe.skipIf(!connectionString)(
     });
     afterEach(async () => {
       const where = { organizationId: { in: [organizationId, foreignOrg] } };
+      await db().creatorSubscription.deleteMany({ where });
       await db().newsletterLinkClick.deleteMany({ where });
       await db().newsletterSendRecipient.deleteMany({ where });
       await db().newsletterSend.deleteMany({ where });
@@ -206,6 +207,61 @@ describe.skipIf(!connectionString)(
       },
     );
 
+    it('attributes paid readers to their last same-brand click within seven days', async () => {
+      const early = await send();
+      const last = await send();
+      const other = await send(middle, { brandId: otherBrand });
+      const reader = await subscriber({ userId });
+      for (const [index, issue] of [early, last, other].entries()) {
+        const copy = await db().newsletterSendRecipient.create({
+          data: {
+            organizationId,
+            sendId: issue.id,
+            subscriberId: reader.id,
+            recipientHash: reader.emailHash,
+            clickedAt: middle,
+          },
+        });
+        await click(issue.id, copy.id, new Date(middle.getTime() + index));
+      }
+      try {
+        await db().creatorSubscription.create({
+          data: {
+            organizationId,
+            brandId,
+            payerOrganizationId: foreignOrg,
+            payerUserId: userId,
+            priceCredits: 50,
+            firstChargeTransferId: randomUUID(),
+            currentPeriodStart: middle,
+            currentPeriodEnd: after,
+            createdAt: new Date(middle.getTime() + 3),
+          },
+        });
+        const result = await report();
+        expect(result.sends.find((row) => row.id === early.id)).toMatchObject({
+          paidConversions: 0,
+        });
+        expect(result.sends.find((row) => row.id === last.id)).toMatchObject({
+          paidConversions: 1,
+          uniqueClicks: 1,
+          totalClicks: 1,
+        });
+        await db().creatorSubscription.updateMany({
+          where: { organizationId, brandId },
+          data: { createdAt: new Date('2026-03-15T12:00:00Z') },
+        });
+        expect((await report()).sends).toMatchObject([
+          { paidConversions: 0 },
+          { paidConversions: 0 },
+        ]);
+      } finally {
+        await db().creatorSubscription.deleteMany({
+          where: { organizationId, brandId },
+        });
+      }
+    });
+
     it('includes engagement on older sends without adding those sends to the delivery cohort', async () => {
       const old = await send(before, { subject: 'Older issue' });
       const reader = await recipient(old.id, {
@@ -329,6 +385,8 @@ describe.skipIf(!connectionString)(
           id: issue.id,
           sent: 3,
           delivered: 2,
+          openRate: 1,
+          clickRate: 1,
           uniqueOpens: 2,
           totalOpens: 4,
           uniqueClicks: 2,
@@ -362,7 +420,10 @@ describe.skipIf(!connectionString)(
           url: 'https://example.test/article',
         },
       ]);
-      expect(result.sources).toEqual([{ count: 1, source: 'profile' }]);
+      expect(result.sources).toMatchObject([
+        { count: 1, source: 'profile', net: 1 },
+        { count: 0, source: 'manual', unsubscribed: 1, net: -1 },
+      ]);
       expect(
         result.growth.find((point) => point.date === '2026-03-05'),
       ).toEqual({ date: '2026-03-05', subscribed: 1, unsubscribed: 1, net: 0 });
@@ -370,6 +431,49 @@ describe.skipIf(!connectionString)(
         result.recentActivity.filter((item) => item.type === 'opened'),
       ).toHaveLength(1);
       expect(JSON.stringify(result)).not.toContain('@example.test');
+    });
+
+    it('reports daily growth and paid conversions for the originating issue without exposing subscriber input', async () => {
+      const issue = await send();
+      await subscriber({
+        source: 'archive',
+        sourceRef: issue.newsletterId,
+        userId,
+        confirmedAt: middle,
+      });
+      await subscriber({
+        source: 'post',
+        sourceRef: 'private@example.test',
+        confirmedAt: before,
+        unsubscribedAt: middle,
+      });
+      await db().creatorSubscription.create({
+        data: {
+          organizationId,
+          brandId,
+          payerOrganizationId: foreignOrg,
+          payerUserId: userId,
+          priceCredits: 50,
+          firstChargeTransferId: randomUUID(),
+          currentPeriodStart: middle,
+          currentPeriodEnd: after,
+          createdAt: new Date(middle.getTime() + 1),
+        },
+      });
+      const result = await report();
+      expect(result.totals).toMatchObject({ netGrowth: 0 });
+      expect(result.sources).toMatchObject([
+        {
+          source: 'archive',
+          label: 'Issue',
+          count: 1,
+          net: 1,
+          paid: 1,
+          growth: [{ date: '2026-03-05', net: 1 }],
+        },
+        { source: 'post', count: 0, unsubscribed: 1, net: -1, paid: 0 },
+      ]);
+      expect(JSON.stringify(result)).not.toContain('private@example.test');
     });
 
     it('returns the newest 20 activities across kinds in occurrence order', async () => {
