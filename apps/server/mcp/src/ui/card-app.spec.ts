@@ -463,6 +463,9 @@ it.each([
     video.dispatchEvent(new Event('loadedmetadata', { bubbles: true }));
     await vi.advanceTimersByTimeAsync(0);
     const frame = video.closest<HTMLElement>('[data-testid="media-frame"]');
+    // The control row needs its own space outside the picture's aspect ratio.
+    expect(frame?.classList.contains('box-content')).toBe(true);
+    expect(frame?.classList.contains('pb-12')).toBe(true);
     const [numerator, denominator = '1'] =
       frame?.style.aspectRatio.split('/') ?? [];
     expect(Number(numerator) / Number(denominator)).toBeCloseTo(width / height);
