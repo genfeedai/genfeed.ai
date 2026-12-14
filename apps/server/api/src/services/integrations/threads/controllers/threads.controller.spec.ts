@@ -180,6 +180,26 @@ describe('ThreadsController', () => {
       });
     });
 
+    it('asks for keyword search only when the caller requests it', async () => {
+      mockBrandsService.findOne.mockResolvedValue({
+        id: mockBrandId,
+        organizationId: mockOrganizationId,
+        userId: mockUserId,
+      });
+      mockCredentialsService.beginOAuthForBrand.mockResolvedValue({
+        state: 'opaque-oauth-state',
+      });
+
+      const result = (await controller.connect(mockRequest, mockUser, {
+        brandId: mockBrandId,
+        isKeywordSearchRequested: true,
+      })) as unknown as { url: string };
+
+      expect(new URL(result.url).searchParams.get('scope')).toBe(
+        'threads_basic,threads_content_publish,threads_manage_insights,threads_manage_replies,threads_read_replies,threads_keyword_search',
+      );
+    });
+
     it.each([
       ['THREADS_CLIENT_ID', undefined],
       ['THREADS_CLIENT_SECRET', undefined],

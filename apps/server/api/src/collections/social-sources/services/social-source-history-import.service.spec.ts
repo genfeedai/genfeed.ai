@@ -195,23 +195,26 @@ describe('SocialSourceHistoryImportService', () => {
     expect(queue.queueSystemWorkflow).not.toHaveBeenCalled();
   });
 
-  it('skips platforms without a source collector', async () => {
-    credential.findFirst.mockResolvedValue({
-      ...connectedCredential,
-      platform: 'FACEBOOK',
-    });
+  it.each(['FACEBOOK', 'THREADS'])(
+    'skips %s, which has no timeline collector',
+    async (platform) => {
+      credential.findFirst.mockResolvedValue({
+        ...connectedCredential,
+        platform,
+      });
 
-    const result = await service.scheduleForCredential({
-      credentialId: 'cred-1',
-      organizationId: 'org-1',
-    });
+      const result = await service.scheduleForCredential({
+        credentialId: 'cred-1',
+        organizationId: 'org-1',
+      });
 
-    expect(result).toEqual({
-      skipReason: 'unsupported_platform',
-      status: 'skipped',
-    });
-    expect(queue.queueSystemWorkflow).not.toHaveBeenCalled();
-  });
+      expect(result).toEqual({
+        skipReason: 'unsupported_platform',
+        status: 'skipped',
+      });
+      expect(queue.queueSystemWorkflow).not.toHaveBeenCalled();
+    },
+  );
 
   it('revives a tombstoned own-account source instead of duplicating it', async () => {
     const tombstone = {

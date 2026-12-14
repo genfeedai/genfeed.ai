@@ -1,6 +1,7 @@
 import {
   buildProfileUrl,
   normalizeHandle,
+  resolveSourceType,
   resolveXListId,
   toSocialSourcePlatform,
 } from '@api/collections/social-sources/utils/social-source-handle.util';
@@ -201,6 +202,42 @@ describe('social-source-handle.util', () => {
       expect(() =>
         normalizeHandle(SocialSourcePlatform.TWITTER, listUrl),
       ).toThrow('points to an X List');
+    });
+  });
+
+  describe('Threads keyword searches', () => {
+    const platform = SocialSourcePlatform.THREADS;
+
+    it('gives a phrase one spelling and links its public search page', () => {
+      expect(normalizeHandle(platform, '  AI \n Video ')).toBe('ai video');
+      expect(buildProfileUrl(platform, 'ai & video')).toBe(
+        'https://www.threads.com/search?q=ai%20%26%20video',
+      );
+    });
+
+    it.each(['   ', 'https://www.threads.com/@genfeed'])(
+      'refuses %j as a phrase',
+      (input) => {
+        expect(() => normalizeHandle(platform, input)).toThrow(
+          BadRequestException,
+        );
+      },
+    );
+
+    it('stores every Threads source, and nothing else, as a search', () => {
+      expect(resolveSourceType(platform)).toBe(SocialSourceType.SEARCH);
+      expect(() =>
+        resolveSourceType(platform, SocialSourceType.ACCOUNT),
+      ).toThrow('followed by keyword');
+      expect(() =>
+        resolveSourceType(
+          SocialSourcePlatform.TWITTER,
+          SocialSourceType.SEARCH,
+        ),
+      ).toThrow('Only Threads');
+      expect(resolveSourceType(SocialSourcePlatform.TWITTER)).toBe(
+        SocialSourceType.ACCOUNT,
+      );
     });
   });
 });

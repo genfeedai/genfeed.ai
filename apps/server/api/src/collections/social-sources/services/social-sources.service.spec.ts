@@ -1,4 +1,8 @@
-import { HttpStatus, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpStatus,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 
 vi.mock('@genfeedai/prisma', async () => {
   const { canonicalPrismaMock } = await import(
@@ -33,6 +37,7 @@ describe('SocialSourcesService', () => {
   const sourceCollector = {
     collectList: vi.fn(),
     collectPost: vi.fn(),
+    collectSearch: vi.fn(),
     collectTimeline: vi.fn(),
     resolveListName: vi.fn(),
   };
@@ -1107,7 +1112,7 @@ describe('SocialSourcesService', () => {
       ]) {
         await expect(
           service.updateScoped('source-1', dto, scope),
-        ).rejects.toThrow('An X List keeps its list id');
+        ).rejects.toThrow('cannot become another source');
       }
       expect(socialSource.update).not.toHaveBeenCalled();
 
@@ -1154,6 +1159,141 @@ describe('SocialSourcesService', () => {
       ]) {
         expect(data[field]).toBeUndefined();
       }
+    });
+  });
+
+  describe('Threads keyword searches', () => {
+    const scope = { brandId: 'brand-1', organizationId: 'org-1' };
+    const searchSource = {
+      ...scope,
+      displayName: 'ai video',
+      handle: 'ai video',
+      id: 'source-1',
+      platform: SocialSourcePlatform.THREADS,
+      profileUrl: 'https://www.threads.com/search?q=ai%20video',
+      sourceType: SocialSourceType.SEARCH,
+      userId: 'user-1',
+    };
+
+    beforeEach(() => {
+      brand.findFirst.mockResolvedValue({ id: 'brand-1' });
+      socialSource.findFirst.mockResolvedValue(searchSource);
+      socialSource.update.mockResolvedValue(searchSource);
+    });
+
+    it('follows a phrase as a search, named after the phrase', async () => {
+      socialSource.create.mockResolvedValue(searchSource);
+
+      await service.createScoped(
+        {
+          displayName: 'Somebody',
+          handle: '  AI   Video ',
+          platform: SocialSourcePlatform.THREADS,
+          profileUrl: 'https://www.threads.com/@somebody',
+        },
+        { ...scope, userId: 'user-1' },
+      );
+
+      expect(socialSource.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          displayName: 'ai video',
+          handle: 'ai video',
+          profileUrl: 'https://www.threads.com/search?q=ai%20video',
+          sourceType: SocialSourceType.SEARCH,
+        }),
+      });
+    });
+
+    it('validates a phrase nobody used yet', async () => {
+      sourceCollector.collectSearch.mockResolvedValue({ posts: [] });
+
+      await expect(
+        service.validateSource('threads', 'AI video', scope),
+      ).resolves.toEqual({
+        displayName: 'ai video',
+        handle: 'ai video',
+        platform: SocialSourcePlatform.THREADS,
+        profileUrl: 'https://www.threads.com/search?q=ai%20video',
+        sourceType: SocialSourceType.SEARCH,
+        valid: true,
+      });
+      expect(sourceCollector.collectSearch).toHaveBeenCalledWith(
+        'ai video',
+        expect.objectContaining(scope),
+      );
+      expect(sourceCollector.collectTimeline).not.toHaveBeenCalled();
+    });
+
+    it('says what to connect when the brand cannot search', async () => {
+      sourceCollector.collectSearch.mockRejectedValue(
+        new BadRequestException('Connect a Threads account'),
+      );
+
+      await expect(
+        service.validateSource('threads', 'ai video', scope),
+      ).resolves.toEqual({
+        error: 'Connect a Threads account',
+        valid: false,
+      });
+    });
+
+    it('does not turn a search into another source, or an account into a search', async () => {
+      for (const dto of [
+        { handle: 'other words' },
+        { sourceType: SocialSourceType.ACCOUNT },
+      ]) {
+        await expect(
+          service.updateScoped('source-1', dto, scope),
+        ).rejects.toThrow('cannot become another source');
+      }
+      socialSource.findFirst.mockResolvedValue({
+        ...searchSource,
+        handle: 'genfeed',
+        platform: SocialSourcePlatform.TWITTER,
+        sourceType: SocialSourceType.ACCOUNT,
+      });
+      for (const dto of [
+        { sourceType: SocialSourceType.SEARCH },
+        { platform: SocialSourcePlatform.THREADS },
+      ]) {
+        await expect(
+          service.updateScoped('source-1', dto, scope),
+        ).rejects.toThrow('cannot become another source');
+      }
+      expect(socialSource.update).not.toHaveBeenCalled();
+    });
+
+    it('syncs the search and keeps its name instead of an author’s', async () => {
+      sourceCollector.collectSearch.mockResolvedValue({
+        handle: 'ai video',
+        platform: SocialSourcePlatform.THREADS,
+        posts: [
+          {
+            authorDisplayName: 'An author',
+            authorUsername: 'author',
+            id: '99',
+            platform: SocialSourcePlatform.THREADS,
+            text: 'ai video is here',
+          },
+        ],
+        provider: 'brand-oauth',
+      });
+      sourcePostsService.upsertCollectedPosts.mockResolvedValue({
+        posts: [{ externalId: '99', id: 'post-1' }],
+        rejectedCount: 0,
+      });
+
+      await service.syncSource('source-1', scope);
+
+      expect(sourceCollector.collectSearch).toHaveBeenCalledWith(
+        'ai video',
+        expect.objectContaining(scope),
+      );
+      expect(sourceCollector.collectTimeline).not.toHaveBeenCalled();
+      const data = socialSource.update.mock.calls.at(-1)?.[0].data;
+      expect(data).toMatchObject({ lastPostExternalId: '99' });
+      expect(data.displayName).toBeUndefined();
+      expect(data.profileUrl).toBeUndefined();
     });
   });
 });
