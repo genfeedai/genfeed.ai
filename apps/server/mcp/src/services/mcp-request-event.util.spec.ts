@@ -1,5 +1,6 @@
 import {
   describeMcpRequest,
+  describeMcpToolFailure,
   describeToolArguments,
 } from './mcp-request-event.util';
 
@@ -63,5 +64,22 @@ describe('describeToolArguments', () => {
   it('gives no keys for arguments that are not an object', () => {
     expect(describeToolArguments(undefined)).toEqual({ argumentKeys: [] });
     expect(describeToolArguments(['x'])).toEqual({ argumentKeys: [] });
+  });
+});
+
+describe('describeMcpToolFailure', () => {
+  it('only emits known codes or failure reasons', () => {
+    expect(
+      describeMcpToolFailure({
+        code: 'private',
+        failure: { reason: 'TIMEOUT', detail: 'private' },
+      }),
+    ).toEqual({ mcp: { is_error: true, error_code: 'timeout' } });
+    expect(
+      describeMcpToolFailure({
+        code: 'private',
+        failure: { reason: 'private' },
+      }),
+    ).toEqual({ mcp: { is_error: true, error_code: 'unknown' } });
   });
 });

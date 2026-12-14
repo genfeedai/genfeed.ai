@@ -9,7 +9,7 @@ import type {
   McpApprovalDecision,
   McpApprovalResource,
 } from '@mcp/shared/interfaces/approval.interface';
-import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
+import { McpGenerationTimeoutError } from '@mcp/tools/mcp-tool-error';
 import type { BaseApiClient } from './base-api-client';
 
 /**
@@ -41,8 +41,11 @@ export class AgentClient {
       },
       (error) => {
         const recovery = agentToolTimeoutRecovery(name);
-        if (recovery && this.base.isTimeout(error))
-          throw new McpUpstreamError(recovery, {});
+        if (
+          recovery &&
+          (this.base.isTimeout(error) || error.response?.status === 408)
+        )
+          throw new McpGenerationTimeoutError(recovery);
         return this.base.failWithDetail(`Failed to execute ${name}`)(error);
       },
     );

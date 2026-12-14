@@ -509,6 +509,13 @@ by ID when several calls are in flight. A `429` with `retryAfterSeconds` gives
 the wait before retrying. If a write times out without a response, check its
 state before retrying to avoid duplicate drafts or uploads.
 
+For media generation, media transforms and text drafts, the API waits up to
+50 seconds and the MCP server allows 55 seconds for the API response. A
+timeout can arrive as HTTP `200` with `isError: true` and
+`structuredContent.failure.reason` set to `TIMEOUT`. The work may still
+finish and spend credits. Check the Library or recent drafts before sending
+another request. If you have a job ID, use `check_job` to follow it.
+
 A gating failure is a tool result with `isError: true`. `structuredContent`
 is the contract below, not a generic 500 and not a bare string. The same
 object is `error.data` on the JSON-RPC response when the Streamable HTTP

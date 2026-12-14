@@ -1,6 +1,6 @@
 import { MCP_CATALOG_TOOL_NAMES } from '@genfeedai/actions';
+import { GENERATION_TOOL_TIMEOUT_MS } from '@genfeedai/mcp-kit';
 import { LoggerService } from '@libs/logger/logger.service';
-import { GENERATION_TOOL_TIMEOUT_MS } from '@mcp/services/agent-tool-timeouts';
 import { ClientService } from '@mcp/services/client.service';
 import {
   asMergedToolCall,

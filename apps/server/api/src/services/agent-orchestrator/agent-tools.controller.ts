@@ -3,6 +3,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { UsersService } from '@api/collections/users/services/users.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { RequestTimeout } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -43,6 +44,7 @@ import {
   isAgentUntrustedContentSource,
   readAgentUntrustedContentSource,
 } from '@genfeedai/contracts/interfaces';
+import { agentToolApiTimeoutMs } from '@genfeedai/mcp-kit';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
   BadRequestException,
@@ -77,6 +79,7 @@ export class AgentToolsController {
   ) {}
 
   @Post(':name/execute')
+  @RequestTimeout(({ name }) => agentToolApiTimeoutMs(name))
   @ApiKeyReadAccess()
   @ApiOperation({
     summary: 'Execute a canonical agent tool by name',

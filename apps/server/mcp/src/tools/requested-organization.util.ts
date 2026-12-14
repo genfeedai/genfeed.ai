@@ -1,9 +1,11 @@
 import { formatAgentError } from '@genfeedai/agent/server';
+import { AgentFailureReason } from '@genfeedai/contracts';
 import type { OrganizationOption } from '@genfeedai/contracts/interfaces';
 import type { ClientService } from '@mcp/services/client.service';
 import { matchOrganization } from '@mcp/tools/account-management.tool';
 import {
   MCP_ORGANIZATION_BOUND,
+  McpGenerationTimeoutError,
   McpUpstreamError,
   toMcpToolErrorResult,
 } from '@mcp/tools/mcp-tool-error';
@@ -55,6 +57,13 @@ export function mcpToolFailureResult(error: unknown) {
         ...formatAgentError(
           error instanceof Error ? error.message : String(error),
         ),
+        ...(error instanceof McpGenerationTimeoutError
+          ? {
+              reason: AgentFailureReason.TIMEOUT,
+              isRetryable: false,
+              recovery: error.message,
+            }
+          : {}),
         detail: null,
         ...(error instanceof McpUpstreamError && error.report?.causeCode
           ? { causeCode: error.report.causeCode }
