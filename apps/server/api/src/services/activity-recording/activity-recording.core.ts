@@ -26,6 +26,7 @@ import {
   type ActivityAlertPolicy,
   type AlertChannel,
   defaultInAppNotificationPreference,
+  defaultPushNotificationPreference,
   getActivityAlertPolicy,
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
@@ -46,7 +47,12 @@ export type RecordingClient = Pick<
   | 'notificationEvent'
   | 'notificationPreference'
   | 'organization'
->;
+> & {
+  notificationDevice?: Pick<
+    Prisma.TransactionClient['notificationDevice'],
+    'findFirst'
+  >;
+};
 
 export interface RecordingLogger {
   warn(message: string, context?: Record<string, unknown>): void;
@@ -54,6 +60,7 @@ export interface RecordingLogger {
 
 const IN_APP_PROVIDER = 'inbox';
 const EMAIL_PROVIDER = 'resend';
+const EXPO_PUSH_PROVIDER = 'expo';
 const CHANNEL_MESSAGE_PROVIDER = 'notifications';
 
 function emptyCommit(activities: ActivityDocument[] = []): RecordingCommit {
@@ -319,7 +326,7 @@ async function raiseAlert(
 
     if (route.recipient === 'operator') {
       for (const channel of channels) {
-        if (channel === 'in_app') continue;
+        if (channel === 'in_app' || channel === 'push') continue;
         const message = alert?.operatorMessages?.[channel];
         if (!message) {
           logger?.warn('Operator alert has no rendered message', {
@@ -395,6 +402,21 @@ async function raiseAlert(
           channel,
           idempotencyKey,
           provider: EMAIL_PROVIDER,
+          topic: policy.topic,
+          userId,
+        });
+      } else if (channel === 'push') {
+        if (
+          (await isPushDisabled(transaction, userId, policy.topic)) ||
+          (transaction.notificationDevice &&
+            !(await hasActivePushDevice(transaction, organizationId, userId)))
+        ) {
+          continue;
+        }
+        add({
+          channel,
+          idempotencyKey,
+          provider: EXPO_PUSH_PROVIDER,
           topic: policy.topic,
           userId,
         });
@@ -493,4 +515,31 @@ async function isInAppDisabled(
     where: { channel: 'in_app', isDeleted: false, topic, userId },
   });
   return !(preference?.isEnabled ?? defaultInAppNotificationPreference(topic));
+}
+
+async function isPushDisabled(
+  transaction: RecordingClient,
+  userId: string,
+  topic: string,
+): Promise<boolean> {
+  const preference = await transaction.notificationPreference.findFirst({
+    select: { isEnabled: true },
+    where: { channel: 'push', isDeleted: false, topic, userId },
+  });
+  return !(preference?.isEnabled ?? defaultPushNotificationPreference(topic));
+}
+
+async function hasActivePushDevice(
+  transaction: RecordingClient,
+  organizationId: string,
+  userId: string,
+): Promise<boolean> {
+  if (!transaction.notificationDevice) {
+    return true;
+  }
+  const device = await transaction.notificationDevice.findFirst({
+    select: { id: true },
+    where: scopedWhere(organizationId, { userId }),
+  });
+  return Boolean(device);
 }

@@ -20,6 +20,24 @@ describe('getNotificationRoute', () => {
     expect(getNotificationRoute({ type: 'approval_decision' })).toBeNull();
   });
 
+  it('routes growth desk topics by type or topic field', () => {
+    expect(
+      getNotificationRoute({ id: 'run_1', topic: 'publishing.drafts_ready' }),
+    ).toEqual({ path: '/content' });
+    expect(getNotificationRoute({ type: 'discovery.news' })).toEqual({
+      path: '/content',
+    });
+    expect(getNotificationRoute({ topic: 'analytics.daily_brief' })).toEqual({
+      path: '/analytics',
+    });
+    expect(getNotificationRoute({ topic: 'publishing.status' })).toEqual({
+      path: '/content',
+    });
+    expect(getNotificationRoute({ topic: 'trends.summary' })).toEqual({
+      path: '/analytics',
+    });
+  });
+
   it('ignores unknown notification types', () => {
     expect(getNotificationRoute({ type: 'unknown' })).toBeNull();
     expect(getNotificationRoute({})).toBeNull();

@@ -12,12 +12,17 @@ function makeRecorder(
   options: {
     members?: string[];
     disabledInApp?: boolean;
+    disabledPush?: boolean;
     hasEmailOptIn?: boolean;
+    pushDeviceUsers?: string[];
     existingEvent?: { activityId: string | null; id: string } | null;
     existingActivity?: Row | null;
   } = {},
 ) {
   const members = new Set(options.members ?? ['user-1', 'owner-1']);
+  const pushDeviceUsers = options.pushDeviceUsers
+    ? new Set(options.pushDeviceUsers)
+    : null;
   const deliveries: Row[] = [];
   const events: Row[] = [];
   const tx = {
@@ -46,6 +51,13 @@ function makeRecorder(
         return { id: `delivery-${deliveries.length}`, status: create.status };
       }),
     },
+    notificationDevice: {
+      findFirst: vi.fn(async ({ where }: { where: { userId: string } }) =>
+        pushDeviceUsers === null || pushDeviceUsers.has(where.userId)
+          ? { id: `device-${where.userId}` }
+          : null,
+      ),
+    },
     notificationEvent: {
       findFirst: vi.fn(async () => options.existingEvent ?? null),
       upsert: vi.fn(async ({ create }: { create: Row }) => {
@@ -57,6 +69,9 @@ function makeRecorder(
       findFirst: vi.fn(async ({ where }: { where: { channel: string } }) => {
         if (where.channel === 'email') {
           return options.hasEmailOptIn ? { isEnabled: true } : null;
+        }
+        if (where.channel === 'push') {
+          return options.disabledPush ? { isEnabled: false } : null;
         }
         return options.disabledInApp ? { isEnabled: false } : null;
       }),
@@ -544,5 +559,39 @@ describe('ActivityRecorderService', () => {
     ).resolves.toBeUndefined();
     expect(logger.error).toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalled();
+  });
+
+  it('enqueues push deliveries for drafts-ready alerts only for users with active devices and push enabled', async () => {
+    const withDevice = makeRecorder({ pushDeviceUsers: ['user-1'] });
+    await withDevice.recorder.record({
+      ...base,
+      key: ActivityKey.DRAFTS_READY_FOR_REVIEW,
+      value: 'run-1',
+    });
+
+    const pushDeliveries = withDevice.deliveries.filter(
+      (delivery) => delivery.channel === 'push',
+    );
+    expect(pushDeliveries).toEqual([
+      expect.objectContaining({
+        channel: 'push',
+        provider: 'expo',
+        topic: 'publishing.drafts_ready',
+        userId: 'user-1',
+      }),
+    ]);
+
+    const disabledPush = makeRecorder({
+      disabledPush: true,
+      pushDeviceUsers: ['user-1', 'owner-1'],
+    });
+    await disabledPush.recorder.record({
+      ...base,
+      key: ActivityKey.DRAFTS_READY_FOR_REVIEW,
+      value: 'run-2',
+    });
+    expect(
+      disabledPush.deliveries.filter((delivery) => delivery.channel === 'push'),
+    ).toEqual([]);
   });
 });

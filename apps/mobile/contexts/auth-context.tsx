@@ -12,6 +12,7 @@ import {
   type MobileAuthUser,
   mobileAuthService,
 } from '@/services/auth.service';
+import { notificationsService } from '@/services/notifications.service';
 
 interface MobileAuthContextValue {
   getToken: () => Promise<string | null>;
@@ -154,6 +155,16 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     sessionEpochRef.current += 1;
+    if (cookieHeader && notificationsService.getExpoPushToken()) {
+      try {
+        const authToken = await mobileAuthService.getJwt(cookieHeader);
+        if (authToken) {
+          await notificationsService.unregisterToken(authToken);
+        }
+      } catch {
+        // Best-effort unregister; sign-out must still complete offline or with expired tokens.
+      }
+    }
     await mobileAuthService.signOut(cookieHeader);
     setCookieHeader(null);
     setUser(null);

@@ -850,6 +850,7 @@ contentLearningOperations ContentLearningOperation[]
   notificationInboxItems    NotificationInboxItem[]
   notificationPreferences   NotificationPreference[]
   notificationDeliveries    NotificationDelivery[]
+  notificationDevices       NotificationDevice[]
   contentVersionPins        ContentVersionPin[]
   publishApprovals          PublishApproval[]
   studioLooks               StudioLook[]
@@ -992,6 +993,7 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   workspaceInboxReads           WorkspaceInboxRead[]
   notificationInboxItems        NotificationInboxItem[]
   notificationDeliveries        NotificationDelivery[]
+  notificationDevices           NotificationDevice[]
   contentRuns                   ContentRun[]
   bots                          Bot[]
   livestreamBotSessions         LivestreamBotSession[]
@@ -4019,6 +4021,27 @@ model NotificationPreference {
   @@unique([userId, topic, channel], map: "notification_preferences_user_topic_channel_key")
   @@index([userId, isDeleted], map: "notification_preferences_user_deleted_idx")
   @@map("notification_preferences")
+}
+
+/// Registered mobile push device token scoped to a user and organization (#6313).
+model NotificationDevice {
+  id             String       @id @default(cuid())
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  /// Mobile OS platform (`ios` or `android`); pinned by notification_devices_platform_check.
+  platform       String
+  token          String
+  lastSeenAt     DateTime     @default(now())
+  isDeleted      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, userId, token], map: "notification_devices_org_user_token_key")
+  @@index([organizationId, userId, isDeleted], map: "notification_devices_org_user_deleted_idx")
+  @@index([token, isDeleted], map: "notification_devices_token_deleted_idx")
+  @@map("notification_devices")
 }
 
 /// Durable per-recipient delivery state. Redis jobs only wake this record up.

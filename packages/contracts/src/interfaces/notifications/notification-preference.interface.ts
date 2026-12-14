@@ -128,7 +128,20 @@ export function defaultInAppNotificationPreference(topic: string): boolean {
   );
 }
 
-export const NOTIFICATION_CHANNELS = ['email', 'in_app'] as const;
+/**
+ * Mobile push topics default on when a user has registered a device; an
+ * explicit disabled row opts the user out for that topic.
+ */
+export function defaultPushNotificationPreference(_topic: string): boolean {
+  return true;
+}
+
+export const NOTIFICATION_CHANNELS = [
+  'email',
+  'in_app',
+  'desktop',
+  'push',
+] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
 
 export interface INotificationPreference extends IBaseEntity {

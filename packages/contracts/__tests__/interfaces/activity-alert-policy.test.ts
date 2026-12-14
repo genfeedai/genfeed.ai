@@ -212,8 +212,8 @@ describe('activity alert policy map (#5197)', () => {
     expect(getActivityAlertPolicy(ActivityKey.DRAFTS_READY_FOR_REVIEW)).toEqual(
       {
         recipients: [
-          { channels: ['in_app'], recipient: 'actor' },
-          { channels: ['in_app'], recipient: 'organization-owner' },
+          { channels: ['in_app', 'push'], recipient: 'actor' },
+          { channels: ['in_app', 'push'], recipient: 'organization-owner' },
         ],
         severity: 'info',
         topic: 'publishing.drafts_ready',

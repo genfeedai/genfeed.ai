@@ -9,6 +9,7 @@ import { DevModule } from '@notifications/controllers/dev.module';
 import { ChannelDeliveriesModule } from '@notifications/services/channel-deliveries/channel-deliveries.module';
 import { ChatBotModule } from '@notifications/services/chatbot/chatbot.module';
 import { DiscordModule } from '@notifications/services/discord/discord.module';
+import { ExpoPushModule } from '@notifications/services/expo-push/expo-push.module';
 import { GenFeedModule } from '@notifications/services/genfeed/genfeed.module';
 import { ResendModule } from '@notifications/services/resend/resend.module';
 import { SlackNotificationModule } from '@notifications/services/slack/slack.module';
@@ -37,6 +38,7 @@ import { WebhooksModule } from '@notifications/webhooks/webhooks.module';
     // Services
     ChannelDeliveriesModule,
     DiscordModule,
+    ExpoPushModule,
     ResendModule,
     SlackNotificationModule,
     TelegramModule,
