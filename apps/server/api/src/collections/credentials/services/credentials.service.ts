@@ -18,7 +18,7 @@ import { UpdateCredentialDto } from '@api/collections/credentials/dto/update-cre
 import { CredentialCryptoService } from '@api/collections/credentials/services/credential-crypto.service';
 import {
   patchCredentialsWithLearning,
-  patchCredentialWithLearning,
+  prepareCredentialPatch,
   reconcileCredentialWithLearning,
   removeCredentialWithLearning,
 } from '@api/collections/credentials/services/credential-learning-mutation.util';
@@ -257,17 +257,15 @@ export class CredentialsService
     const include = this.populateToInclude(populate) as
       | Prisma.CredentialInclude
       | undefined;
+    const patch = await prepareCredentialPatch(
+      this.prisma,
+      this.learningMutationContext(),
+      id,
+      data as Prisma.CredentialUncheckedUpdateInput,
+      include,
+    );
     const updated = await retryTransactionStart(() =>
-      runFencedLearningMutation(this.prisma, (tx, scope) =>
-        patchCredentialWithLearning(
-          tx,
-          this.learningMutationContext(),
-          id,
-          data as Prisma.CredentialUncheckedUpdateInput,
-          scope,
-          include,
-        ),
-      ),
+      runFencedLearningMutation(this.prisma, patch),
     );
     await this.invalidateCredentialMutationCache();
     if (isBootstrapCredentialWrite(updateDto))
