@@ -18,6 +18,7 @@ import {
   analyticsTopPostSerializerConfig,
   analyticsTrendSerializerConfig,
   analyticsWinnerPostSerializerConfig,
+  dailyCoachSerializerConfig,
   fleetEvaluationPolicySerializerConfig,
   xGrowthReportSerializerConfig,
 } from '@serializers/configs';
@@ -112,6 +113,10 @@ export const { AccountAnalyticsDetailSerializer } = buildSerializer(
   accountAnalyticsDetailSerializerConfig,
 );
 
+export const { DailyCoachSerializer } = buildSerializer(
+  'server',
+  dailyCoachSerializerConfig,
+);
 export const { FleetEvaluationPolicySerializer } = buildSerializer(
   'server',
   fleetEvaluationPolicySerializerConfig,

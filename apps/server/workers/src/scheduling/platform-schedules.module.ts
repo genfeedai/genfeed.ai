@@ -1,3 +1,5 @@
+import { DailyCoachService } from '@api/analytics/daily-coach.service';
+import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 import { AgentTransferRollupModule } from '@api/collections/agent-transfers/agent-transfer-rollup.module';
 import { BrandRelocationJobsModule } from '@api/collections/brands/brand-relocation-jobs.module';
 import { ContextEmbeddingCoreModule } from '@api/collections/contexts/context-embedding-core.module';
@@ -18,6 +20,7 @@ import { GenerationJudgeModule } from '@api/services/generation-judge/generation
 import { CrunModule } from '@api/services/integrations/crun/crun.module';
 import { GoogleSearchConsoleModule } from '@api/services/integrations/google-search-console/google-search-console.module';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import { NotificationsModule } from '@api/services/notifications/notifications.module';
 import { WorkspaceTaskRollupModule } from '@api/services/task-orchestration/workspace-task-rollup.module';
 import { VideoCompletionCoreModule } from '@api/services/video-completion/video-completion-core.module';
 import {
@@ -80,6 +83,7 @@ import { ProviderModelFetchService } from '@workers/scheduling/provider-model-fe
 import { PublishSweepsProcessor } from '@workers/scheduling/publish-sweeps.processor';
 import { WorkflowContinuationReconcileService } from '@workers/scheduling/workflow-continuation-reconcile.service';
 import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
+import { DailyBriefScheduleService } from './daily-brief-schedule.service';
 
 @Module({
   imports: [
@@ -99,6 +103,8 @@ import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
     IngredientsModule,
     VideoCompletionCoreModule,
     WebhooksCoreModule,
+    BrandAccessModule,
+    NotificationsModule,
     AdminRecapModule,
     WorkspaceTaskRollupModule,
     AgentTransferRollupModule,
@@ -173,6 +179,8 @@ import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
     PlatformScheduleRegistryService,
     PlatformMediaTaskHandlers,
     PlatformPublishingTaskHandlers,
+    DailyBriefScheduleService,
+    DailyCoachService,
     PlatformAccountTaskHandlers,
     PlatformSchedulesProcessor,
     ProviderModelFetchService,

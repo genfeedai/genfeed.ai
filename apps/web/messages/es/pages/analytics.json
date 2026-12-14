@@ -1,4 +1,19 @@
 {
+  "dailyCoach": {
+    "title": "Resumen de hoy",
+    "retry": "Reintentar",
+    "hit": "Mejor resultado",
+    "flop": "Peor resultado",
+    "nextPost": "Qué publicar después",
+    "description": "Compara los comentarios de las últimas 24 horas. Este resumen sustituye el de cualquier otra marca.",
+    "pending": "El resumen aparecerá después de las {time} ({timezone}).",
+    "time": "Hora local",
+    "save": "Guardar hora",
+    "enable": "Activar resumen diario",
+    "disable": "Desactivar",
+    "email": "Por correo y aquí en Analíticas.",
+    "failed": "No se pudo guardar el horario. Inténtalo de nuevo."
+  },
   "topVideos": {
     "title": "Mejores vídeos",
     "timeframe": "Periodo",

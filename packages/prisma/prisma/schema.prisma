@@ -670,6 +670,7 @@ enum SocialWarmupSignalSource {
 // ═══════════════════════════════════════════════════════════════
 
 model User {
+  dailyCoach AnalyticsDailyCoach?
   postFollowUpsCreated PostFollowUp[] @relation("post_follow_up_creator")
   postFollowUpsApproved PostFollowUp[] @relation("post_follow_up_approver")
   contextEmbeddingAdmissions ContextEmbeddingJob[] @relation("ContextEmbeddingActor")
@@ -1156,6 +1157,7 @@ model McpApproval {
 }
 
 model Brand {
+  dailyCoaches AnalyticsDailyCoach[]
   relocations BrandRelocation[]
   postFollowUps PostFollowUp[]
   postExposureObservations PostExposureObservation[]
@@ -3806,6 +3808,29 @@ model PostAnalytics {
   @@index([credentialId, date(sort: Desc)])
   @@index([organizationId, credentialId, date(sort: Desc)])
   @@map("post_analytics")
+}
+
+/// One scheduled brand per user. Keep the delivered text stable across new observations.
+model AnalyticsDailyCoach {
+  userId         String   @id
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId String
+  brandId        String
+  brand          Brand    @relation(fields: [brandId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  timezone       String
+  localTime      String   @default("22:00")
+  isEnabled      Boolean  @default(false)
+  lastDay        String?
+  hit            String?
+  flop           String?
+  nextPost       String?
+  queuedAt       DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId, brandId])
+  @@index([isEnabled, userId])
+  @@map("analytics_daily_coaches")
 }
 
 model AccountAnalyticsSnapshot {
