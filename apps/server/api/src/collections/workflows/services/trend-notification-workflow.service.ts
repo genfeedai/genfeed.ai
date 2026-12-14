@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import { AUTOMATION_WORKFLOW_IDS } from '@api/collections/workflows/services/automation-workflow-definitions';
 import type { TrendNotificationCadence } from '@api/collections/workflows/templates/trend-notification-workflows.template';
+import { addTrendDigestAngles } from '@api/collections/workflows/utils/trend-digest-angles.util';
 import {
   readSentDigestKeys,
   rememberSentDigestKeys,
@@ -16,13 +17,10 @@ import {
   TrendNotificationFrequency,
 } from '@genfeedai/contracts';
 import {
+  assembleTrendDigest,
   buildTrendDigestHtml,
-  buildTrendDigestItems,
   buildTrendDigestMessage,
   buildTrendDigestSubject,
-  type RawTrendHashtag,
-  type RawTrendSound,
-  type RawTrendVideo,
   type TrendDigestItem,
   trendDigestItemKey,
 } from '@genfeedai/helpers';
@@ -48,6 +46,9 @@ const CADENCE_TO_FREQUENCY: Record<
   hourly: TrendNotificationFrequency.HOURLY,
   weekly: TrendNotificationFrequency.WEEKLY,
 };
+
+/** Most topics one summary lists, after the ones already sent are left out. */
+const SUMMARY_ITEM_LIMIT = 10;
 
 type DeliveryChannels = {
   email: boolean;
@@ -136,52 +137,54 @@ export class TrendNotificationWorkflowService {
     };
   }
 
+  /**
+   * The videos and topics that match the niche of the organization's default
+   * brand. A brand without a niche gets no summary, never the global chart.
+   */
   async readTrendSummaryVideos(
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     const state = this.readRecord(input.state);
-    return {
-      trends:
-        state.status === 'prepared'
-          ? await this.getViralVideos(
-              typeof state.minViralScore === 'number'
-                ? state.minViralScore
-                : 70,
-            )
-          : [],
-    };
+    if (state.status !== 'prepared') return { trends: [] };
+    const minViralScore =
+      typeof state.minViralScore === 'number' ? state.minViralScore : 70;
+    try {
+      const sources = await this.trendsService.getBrandDigestSources(
+        this.requiredString(state.organizationId, 'organizationId'),
+        { minViralScore },
+      );
+      if (!sources) return { reason: 'brand_niche_missing', trends: [] };
+      return {
+        ...(sources.brand.description
+          ? { brandDescription: sources.brand.description }
+          : {}),
+        brandLabel: sources.brand.label,
+        trends: assembleTrendDigest(
+          {
+            hashtags: [],
+            sounds: [],
+            topics: sources.topics,
+            videos: sources.videos,
+          },
+          { minViralScore },
+        ).items,
+      };
+    } catch (error) {
+      this.logger.error(
+        `${this.logContext} failed to read the brand niche trends`,
+        error,
+      );
+      return { trends: [] };
+    }
   }
 
-  async readTrendSummaryHashtags(
-    input: Record<string, unknown>,
-  ): Promise<Record<string, unknown>> {
-    const state = this.readRecord(input.state);
-    return {
-      trends:
-        state.status === 'prepared'
-          ? await this.getTrendingHashtags(
-              typeof state.minViralScore === 'number'
-                ? state.minViralScore
-                : 70,
-            )
-          : [],
-    };
-  }
-
-  async readTrendSummarySounds(
-    input: Record<string, unknown>,
-  ): Promise<Record<string, unknown>> {
-    const state = this.readRecord(input.state);
-    return {
-      trends:
-        state.status === 'prepared'
-          ? await this.getTrendingSounds(
-              typeof state.minViralScore === 'number'
-                ? state.minViralScore
-                : 70,
-            )
-          : [],
-    };
+  /**
+   * Organizations run a pinned version of the summary workflow, which has one
+   * node for hashtags and one for sounds. Neither is something to post about,
+   * so a niche summary has none and both nodes return an empty list.
+   */
+  readNothingToPostAbout(): Record<string, unknown> {
+    return { trends: [] };
   }
 
   async renderTrendSummaryNotifications(
@@ -189,18 +192,14 @@ export class TrendNotificationWorkflowService {
   ): Promise<Record<string, unknown>> {
     const state = this.readRecord(input.state);
     if (state.status !== 'prepared') return state;
-    const found = ['videos', 'hashtags', 'sounds'].flatMap((key) => {
-      const result = this.readRecord(input[key]);
-      return Array.isArray(result.trends)
-        ? (result.trends as TrendDigestItem[])
-        : [];
-    });
-    const minViralScore =
-      typeof state.minViralScore === 'number' ? state.minViralScore : 70;
+    const source = this.readRecord(input.videos);
+    const found = Array.isArray(source.trends)
+      ? (source.trends as TrendDigestItem[])
+      : [];
     if (found.length === 0) {
       return {
         ...state,
-        reason: 'no_trends',
+        reason: typeof source.reason === 'string' ? source.reason : 'no_trends',
         status: 'skipped',
         trends: found,
       };
@@ -213,15 +212,15 @@ export class TrendNotificationWorkflowService {
     const sentKeys = organizationId
       ? await readSentDigestKeys(this.cacheService, organizationId)
       : new Set<string>();
-    const trends = found.filter(
-      (item) => !sentKeys.has(trendDigestItemKey(item)),
-    );
-    if (trends.length === 0) {
+    const fresh = found
+      .filter((item) => !sentKeys.has(trendDigestItemKey(item)))
+      .slice(0, SUMMARY_ITEM_LIMIT);
+    if (fresh.length === 0) {
       return {
         ...state,
         reason: 'no_new_trends',
         status: 'skipped',
-        trends,
+        trends: fresh,
       };
     }
     const acquired = await this.cacheService.acquireLock(
@@ -235,20 +234,33 @@ export class TrendNotificationWorkflowService {
         ...state,
         reason: 'notification_window_already_sent',
         status: 'skipped',
-        trends,
+        trends: fresh,
       };
     }
     if (organizationId) {
-      await rememberSentDigestKeys(this.cacheService, organizationId, trends);
+      await rememberSentDigestKeys(this.cacheService, organizationId, fresh);
     }
+    // Written only now: a summary that is not sent must not pay for ideas.
+    const brandLabel =
+      typeof source.brandLabel === 'string' ? source.brandLabel : undefined;
+    const trends = brandLabel
+      ? await addTrendDigestAngles(this.trendsService, fresh, {
+          description:
+            typeof source.brandDescription === 'string'
+              ? source.brandDescription
+              : undefined,
+          label: brandLabel,
+        })
+      : fresh;
+    const options = {
+      appUrl: String(this.configService.get('GENFEEDAI_APP_URL') ?? ''),
+      brandLabel,
+    };
     return {
       ...state,
       trends,
-      summaryMessage: buildTrendDigestMessage(trends, { minViralScore }),
-      summaryHtml: buildTrendDigestHtml(trends, {
-        appUrl: String(this.configService.get('GENFEEDAI_APP_URL') ?? ''),
-        minViralScore,
-      }),
+      summaryMessage: buildTrendDigestMessage(trends, options),
+      summaryHtml: buildTrendDigestHtml(trends, options),
       status: 'rendered',
     };
   }
@@ -331,7 +343,7 @@ export class TrendNotificationWorkflowService {
                 typeof state.minViralScore === 'number'
                   ? state.minViralScore
                   : 70,
-              trends: trends.slice(0, 10),
+              trends,
             },
           },
           key: ActivityKey.TREND_SUMMARY_READY,
@@ -433,61 +445,6 @@ export class TrendNotificationWorkflowService {
         setting.isTrendNotificationsTelegram &&
         Boolean(setting.trendNotificationsTelegramChatId),
     };
-  }
-
-  private async getViralVideos(
-    minViralScore: number,
-  ): Promise<TrendDigestItem[]> {
-    const videos = await this.safeFetch<RawTrendVideo>(
-      () => this.trendsService.getViralVideos({ limit: 10, minViralScore }),
-      'viral videos',
-    );
-
-    return buildTrendDigestItems(
-      { hashtags: [], sounds: [], videos },
-      { minViralScore },
-    );
-  }
-
-  private async getTrendingHashtags(
-    minViralScore: number,
-  ): Promise<TrendDigestItem[]> {
-    const hashtags = await this.safeFetch<RawTrendHashtag>(
-      () => this.trendsService.getTrendingHashtags({ limit: 10 }),
-      'trending hashtags',
-    );
-
-    return buildTrendDigestItems(
-      { hashtags, sounds: [], videos: [] },
-      { minViralScore },
-    );
-  }
-
-  private async getTrendingSounds(
-    minViralScore: number,
-  ): Promise<TrendDigestItem[]> {
-    const sounds = await this.safeFetch<RawTrendSound>(
-      () => this.trendsService.getTrendingSounds({ limit: 10 }),
-      'trending sounds',
-    );
-
-    return buildTrendDigestItems(
-      { hashtags: [], sounds, videos: [] },
-      { minViralScore },
-    );
-  }
-
-  /** One dead source must not cost the digest the other two. */
-  private async safeFetch<T>(
-    fetcher: () => Promise<unknown>,
-    label: string,
-  ): Promise<T[]> {
-    try {
-      return ((await fetcher()) as T[]) ?? [];
-    } catch (error) {
-      this.logger.error(`${this.logContext} failed to get ${label}`, error);
-      return [];
-    }
   }
 
   private idempotencyKey(

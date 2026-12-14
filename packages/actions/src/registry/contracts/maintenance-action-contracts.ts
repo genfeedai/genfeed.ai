@@ -253,7 +253,16 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
   'streak.sweep.discover-organizations': contract(REQUEST_INPUT, ITEMS_OUTPUT),
   'tiktok.status.discover': contract(REQUEST_INPUT, ITEMS_OUTPUT),
   'tiktok.status.reconcile': contract(REQUEST_INPUT, BOOLEAN_SCHEMA),
-  'trends.maintenance.discover-scoped': contract(REQUEST_INPUT, ITEMS_OUTPUT),
+  'trends.maintenance.discover-scoped': contract(
+    closedObjectSchema(
+      {
+        dataset: enumSchema(['niche-videos']),
+        request: JSON_DOCUMENT_SCHEMA,
+      },
+      ['request'],
+    ),
+    ITEMS_OUTPUT,
+  ),
   'trends.maintenance.expire-hashtags': contract(
     closedObjectSchema(
       { previous: JSON_DOCUMENT_SCHEMA, request: JSON_DOCUMENT_SCHEMA },
