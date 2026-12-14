@@ -9,6 +9,7 @@ export const postFollowUpAttributes = createEntityAttributes([
   'commentary',
   'delayMinutes',
   'delivery',
+  'destinationBrandId',
   'destinationCredentialId',
   'dueAt',
   'externalId',

@@ -4,6 +4,7 @@ import type { UpdatePostFollowUpDto } from '@api/collections/post-follow-ups/dto
 import { computePostFollowUpFingerprint } from '@api/collections/post-follow-ups/services/post-follow-up.util';
 import { XQuoteEntitlementService } from '@api/collections/post-follow-ups/services/x-quote-entitlement.service';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
+import { isXPlatform } from '@api/common/subscriptions/x-posting-billing-gate.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -25,6 +26,7 @@ import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
 } from '@nestjs/common';
 
@@ -38,6 +40,17 @@ type SourceForSupport = Pick<
   | 'publishedAt'
   | 'targetExecutionState'
 > & { ingredientLinks: Array<{ id: string }> };
+
+function assertBrandAccess(
+  allowed: readonly string[] | undefined,
+  ...ids: string[]
+) {
+  if (allowed && ids.some((id) => !allowed.includes(id))) {
+    throw new ForbiddenException(
+      'Access to both follow-up brands is required.',
+    );
+  }
+}
 
 /**
  * Plans, reviews and cancels follow-ups: a quote, repost, reshare or Story
@@ -57,6 +70,7 @@ export class PostFollowUpsService {
     organizationId: string,
     userId: string,
     dto: CreatePostFollowUpDto,
+    allowed?: readonly string[],
   ): Promise<IPostFollowUp> {
     if (dto.idempotencyKey) {
       const existing = await this.prisma.postFollowUp.findFirst({
@@ -65,6 +79,11 @@ export class PostFollowUpsService {
         }),
       });
       if (existing) {
+        assertBrandAccess(
+          allowed,
+          existing.brandId,
+          existing.destinationBrandId,
+        );
         return this.toView(existing, await this.loadSource(existing));
       }
     }
@@ -86,14 +105,17 @@ export class PostFollowUpsService {
     }
 
     const source = await this.requireSource(organizationId, dto.sourcePostId);
+    assertBrandAccess(allowed, source.brandId);
     const sourceState = evaluatePostFollowUpSource(this.sourceFacts(source));
     if (sourceState.kind === 'dead') {
       throw new BadRequestException(sourceState.reason);
     }
-    await this.requireDestination(
+    const destinationBrandId = await this.requireDestination(
       organizationId,
-      source.brandId,
+      source,
+      dto.action,
       dto.destinationCredentialId,
+      allowed,
     );
 
     const row = await this.prisma.postFollowUp.create({
@@ -103,6 +125,7 @@ export class PostFollowUpsService {
         commentary,
         createdByUserId: userId,
         delayMinutes,
+        destinationBrandId,
         destinationCredentialId: dto.destinationCredentialId,
         dueAt: scheduledAt,
         idempotencyKey: dto.idempotencyKey ?? null,
@@ -127,7 +150,9 @@ export class PostFollowUpsService {
       sourcePostId?: string;
       status?: PostFollowUpStatus;
     },
+    allowed?: readonly string[],
   ): Promise<IPostFollowUp[]> {
+    assertBrandAccess(allowed, filter.brandId);
     const rows = await this.prisma.postFollowUp.findMany({
       orderBy: [
         { dueAt: { nulls: 'last', sort: 'asc' } },
@@ -136,6 +161,7 @@ export class PostFollowUpsService {
       take: 200,
       where: scopedWhere(organizationId, {
         brandId: filter.brandId,
+        ...(allowed ? { destinationBrandId: { in: [...allowed] } } : {}),
         ...(filter.sourcePostId ? { sourcePostId: filter.sourcePostId } : {}),
         ...(filter.status ? { status: filter.status } : {}),
       }),
@@ -143,8 +169,12 @@ export class PostFollowUpsService {
     return this.toViews(organizationId, rows);
   }
 
-  async get(organizationId: string, id: string): Promise<IPostFollowUp> {
-    const row = await this.requireRow(organizationId, id);
+  async get(
+    organizationId: string,
+    id: string,
+    allowed?: readonly string[],
+  ): Promise<IPostFollowUp> {
+    const row = await this.requireRow(organizationId, id, allowed);
     return this.toView(row, await this.loadSource(row));
   }
 
@@ -157,8 +187,9 @@ export class PostFollowUpsService {
     organizationId: string,
     id: string,
     dto: UpdatePostFollowUpDto,
+    allowed?: readonly string[],
   ): Promise<IPostFollowUp> {
-    const row = await this.requireOpenRow(organizationId, id);
+    const row = await this.requireOpenRow(organizationId, id, allowed);
 
     const scheduledAt =
       dto.scheduledAt === undefined
@@ -194,13 +225,16 @@ export class PostFollowUpsService {
     if (planIssue) {
       throw new BadRequestException(planIssue);
     }
-    if (destinationCredentialId !== row.destinationCredentialId) {
-      await this.requireDestination(
-        organizationId,
-        row.brandId,
-        destinationCredentialId,
-      );
-    }
+    const destinationBrandId =
+      destinationCredentialId === row.destinationCredentialId
+        ? row.destinationBrandId
+        : await this.requireDestination(
+            organizationId,
+            await this.loadSource(row),
+            row.action,
+            destinationCredentialId,
+            allowed,
+          );
 
     const next = {
       action: row.action,
@@ -220,6 +254,7 @@ export class PostFollowUpsService {
       data: {
         commentary,
         delayMinutes,
+        destinationBrandId,
         destinationCredentialId,
         // A delay is counted from when the source went live; a change to it
         // is counted again.
@@ -250,7 +285,7 @@ export class PostFollowUpsService {
         'The follow-up changed while you were editing it. Reload it and try again.',
       );
     }
-    return this.get(organizationId, id);
+    return this.get(organizationId, id, allowed);
   }
 
   /**
@@ -263,8 +298,9 @@ export class PostFollowUpsService {
     userId: string,
     id: string,
     reviewFingerprint: string,
+    allowed?: readonly string[],
   ): Promise<IPostFollowUp> {
-    const row = await this.requireOpenRow(organizationId, id);
+    const row = await this.requireOpenRow(organizationId, id, allowed);
     if (row.status === PostFollowUpStatus.MANUAL_TASK) {
       throw new BadRequestException(
         'This follow-up is a manual task. Post it by hand and mark it done.',
@@ -310,6 +346,7 @@ export class PostFollowUpsService {
         // fields in the write itself, even for edits in the same millisecond.
         commentary: row.commentary,
         delayMinutes: row.delayMinutes,
+        destinationBrandId: row.destinationBrandId,
         destinationCredentialId: row.destinationCredentialId,
         missedTimePolicy: row.missedTimePolicy,
         missedTimeWindowMinutes: row.missedTimeWindowMinutes,
@@ -324,12 +361,16 @@ export class PostFollowUpsService {
         'The follow-up is not waiting for approval any more.',
       );
     }
-    return this.get(organizationId, id);
+    return this.get(organizationId, id, allowed);
   }
 
   /** Cancels a follow-up that has not published. It never sends anything. */
-  async cancel(organizationId: string, id: string): Promise<IPostFollowUp> {
-    const row = await this.requireOpenRow(organizationId, id);
+  async cancel(
+    organizationId: string,
+    id: string,
+    allowed?: readonly string[],
+  ): Promise<IPostFollowUp> {
+    const row = await this.requireOpenRow(organizationId, id, allowed);
     const updated = await this.prisma.postFollowUp.updateMany({
       data: { heldReason: null, status: PostFollowUpStatus.CANCELLED },
       where: scopedWhere(organizationId, {
@@ -343,7 +384,7 @@ export class PostFollowUpsService {
         'This follow-up changed before cancellation. Reload it to check its status.',
       );
     }
-    return this.get(organizationId, id);
+    return this.get(organizationId, id, allowed);
   }
 
   /**
@@ -354,8 +395,9 @@ export class PostFollowUpsService {
     organizationId: string,
     id: string,
     outcome: ManualFollowUpOutcome,
+    allowed?: readonly string[],
   ): Promise<IPostFollowUp> {
-    const row = await this.requireRow(organizationId, id);
+    const row = await this.requireRow(organizationId, id, allowed);
     if (row.status !== PostFollowUpStatus.MANUAL_TASK) {
       throw new BadRequestException(
         'Only a manual task can be closed this way.',
@@ -386,12 +428,13 @@ export class PostFollowUpsService {
         'This manual task changed. Reload it to check the outcome.',
       );
     }
-    return this.get(organizationId, id);
+    return this.get(organizationId, id, allowed);
   }
 
   private async requireRow(
     organizationId: string,
     id: string,
+    allowed?: readonly string[],
   ): Promise<PostFollowUp> {
     const row = await this.prisma.postFollowUp.findFirst({
       where: scopedWhere(organizationId, { id }),
@@ -399,14 +442,16 @@ export class PostFollowUpsService {
     if (!row) {
       throw new NotFoundException('Post follow-up', id);
     }
+    assertBrandAccess(allowed, row.brandId, row.destinationBrandId);
     return row;
   }
 
   private async requireOpenRow(
     organizationId: string,
     id: string,
+    allowed?: readonly string[],
   ): Promise<PostFollowUp> {
-    const row = await this.requireRow(organizationId, id);
+    const row = await this.requireRow(organizationId, id, allowed);
     if (
       !POST_FOLLOW_UP_OPEN_STATUSES.includes(row.status as PostFollowUpStatus)
     ) {
@@ -442,18 +487,31 @@ export class PostFollowUpsService {
 
   private async requireDestination(
     organizationId: string,
-    brandId: string,
+    source: SourceForSupport,
+    action: string,
     credentialId: string,
-  ): Promise<void> {
+    allowed?: readonly string[],
+  ): Promise<string> {
     const credential = await this.prisma.credential.findFirst({
-      select: { id: true },
-      where: scopedWhere(organizationId, { brandId, id: credentialId }),
+      select: { brandId: true, platform: true, isConnected: true },
+      where: scopedWhere(organizationId, { id: credentialId }),
     });
-    if (!credential) {
+    if (
+      !credential?.brandId ||
+      (credential.brandId !== source.brandId &&
+        !(
+          action === PostFollowUpAction.QUOTE &&
+          isXPlatform(source.platform) &&
+          credential.isConnected &&
+          isXPlatform(credential.platform)
+        ))
+    ) {
       throw new BadRequestException(
-        'The destination account is not connected to this brand.',
+        'The destination account is not connected to this brand or eligible for an X quote.',
       );
     }
+    assertBrandAccess(allowed, credential.brandId);
+    return credential.brandId;
   }
 
   private async loadSource(row: PostFollowUp): Promise<SourceForSupport> {
@@ -569,6 +627,7 @@ export class PostFollowUpsService {
       createdAt: row.createdAt.toISOString(),
       delayMinutes: row.delayMinutes,
       delivery: support.delivery,
+      destinationBrandId: row.destinationBrandId,
       destinationCredentialId: row.destinationCredentialId,
       dueAt: row.dueAt?.toISOString() ?? null,
       externalId: row.externalId,
