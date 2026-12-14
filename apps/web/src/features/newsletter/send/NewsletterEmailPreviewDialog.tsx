@@ -31,7 +31,7 @@ const THEME_ATTR_PATTERN = /\s+data-gf-theme\s*=\s*(?:"[^"]*"|'[^']*')/gi;
  * so the in-app preview switches light/dark cleanly regardless of the host OS
  * color scheme.
  */
-export function applyEmailPreviewTheme(
+function applyEmailPreviewTheme(
   html: string,
   theme: NewsletterPreviewTheme,
 ): string {
@@ -151,7 +151,7 @@ export default function NewsletterEmailPreviewDialog({
             </Card>
           ) : (
             <Pre
-              className="h-[70dvh] overflow-auto whitespace-pre-wrap break-words rounded-md border border-border bg-muted/30 p-4 font-mono text-sm leading-relaxed text-foreground"
+              className="h-[70dvh] overflow-auto whitespace-pre-wrap break-words rounded-md border border-border bg-muted/20 p-4 font-mono text-sm leading-relaxed text-foreground"
               data-testid="newsletter-preview-plain-text"
             >
               {preview.text}
