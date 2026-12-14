@@ -15,7 +15,7 @@ vi.mock('replicate', () => ({
   },
 }));
 
-type TextCompletion = ReplicateService['generateTextCompletionSync'];
+type TextCompletion = ReplicateService['generateTextCompletionWithUsage'];
 
 const schema = z.object({
   score: z.number(),
@@ -49,11 +49,11 @@ describe('ReplicateService.generateStructuredTextSync', () => {
 
     service = module.get(ReplicateService);
     completion = vi.fn<TextCompletion>();
-    service.generateTextCompletionSync = completion;
+    service.generateTextCompletionWithUsage = completion;
   });
 
   it('puts the JSON schema in the prompt and returns validated data', async () => {
-    completion.mockResolvedValue('{"score":80,"suggested":["#ai"]}');
+    completion.mockResolvedValue({ text: '{"score":80,"suggested":["#ai"]}' });
 
     const result = await service.generateStructuredTextSync('owner/model', {
       input: { max_completion_tokens: 512 },
@@ -72,9 +72,9 @@ describe('ReplicateService.generateStructuredTextSync', () => {
   });
 
   it('unwraps a markdown-fenced answer rather than failing on transport', async () => {
-    completion.mockResolvedValue(
-      '```json\n{"score":80,"suggested":["#ai"]}\n```',
-    );
+    completion.mockResolvedValue({
+      text: '```json\n{"score":80,"suggested":["#ai"]}\n```',
+    });
 
     const result = await service.generateStructuredTextSync('owner/model', {
       input: {},
@@ -87,10 +87,26 @@ describe('ReplicateService.generateStructuredTextSync', () => {
     expect(completion).toHaveBeenCalledTimes(1);
   });
 
-  it('repairs once and bills every attempt', async () => {
+  it('repairs once and bills every attempt at the usage each one reported', async () => {
+    const firstUsage = {
+      completion_tokens: 12,
+      cost: 0.0004,
+      prompt_tokens: 90,
+    };
+    const repairUsage = {
+      completion_tokens: 9,
+      cost: 0.0006,
+      prompt_tokens: 140,
+    };
     completion
-      .mockResolvedValueOnce('{"score":"high","suggested":[]}')
-      .mockResolvedValueOnce('{"score":80,"suggested":["#ai"]}');
+      .mockResolvedValueOnce({
+        text: '{"score":"high","suggested":[]}',
+        usage: firstUsage,
+      })
+      .mockResolvedValueOnce({
+        text: '{"score":80,"suggested":["#ai"]}',
+        usage: repairUsage,
+      });
     const onAttempt = vi.fn();
 
     const result = await service.generateStructuredTextSync('owner/model', {
@@ -104,10 +120,12 @@ describe('ReplicateService.generateStructuredTextSync', () => {
     expect(result).toEqual({ score: 80, suggested: ['#ai'] });
     expect(completion).toHaveBeenCalledTimes(2);
     expect(onAttempt).toHaveBeenCalledTimes(2);
+    expect(onAttempt.mock.calls[0]?.[2]).toBe(firstUsage);
+    expect(onAttempt.mock.calls[1]?.[2]).toBe(repairUsage);
   });
 
   it('throws the typed error when the repair also fails', async () => {
-    completion.mockResolvedValue('{"score":"high","suggested":[]}');
+    completion.mockResolvedValue({ text: '{"score":"high","suggested":[]}' });
 
     await expect(
       service.generateStructuredTextSync('owner/model', {
@@ -134,7 +152,9 @@ describe('ReplicateService.generateStructuredTextSync', () => {
     expect(completion).not.toHaveBeenCalled();
   });
   it('requires fresh admission for a repair after one billed attempt', async () => {
-    completion.mockResolvedValue('{"score":"invalid","suggested":[]}');
+    completion.mockResolvedValue({
+      text: '{"score":"invalid","suggested":[]}',
+    });
     const admission = vi
       .fn()
       .mockResolvedValueOnce(undefined)

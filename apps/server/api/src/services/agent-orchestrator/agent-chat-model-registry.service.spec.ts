@@ -667,4 +667,20 @@ describe('AgentChatModelRegistryService round pricing', () => {
     );
     expect(estimates[AGENT_CHAT_MODEL_KEYS.OPENROUTER_FREE]).toBe(0);
   });
+
+  it('holds a free-router round at its paid fallback so a fallback is billed, not waived', async () => {
+    const service = await createService();
+
+    await expect(
+      service.getRoundCredits(AGENT_CHAT_MODEL_KEYS.OPENROUTER_FREE),
+    ).resolves.toBe(0);
+    await expect(
+      service.getMaximumRoundCredits(AGENT_CHAT_MODEL_KEYS.OPENROUTER_FREE),
+    ).resolves.toBe(
+      await service.getRoundCredits(AGENT_CHAT_MODEL_KEYS.DEEPSEEK_V4_1_FLASH),
+    );
+    await expect(
+      service.getMaximumRoundCredits(AGENT_CHAT_MODEL_KEYS.OPENROUTER_FREE),
+    ).resolves.toBeGreaterThan(0);
+  });
 });

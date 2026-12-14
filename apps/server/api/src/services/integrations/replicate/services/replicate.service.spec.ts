@@ -921,6 +921,37 @@ describe('ReplicateService', () => {
     });
   });
 
+  describe('generateTextCompletionWithUsage', () => {
+    it('returns the usage OpenRouter reported with the text', async () => {
+      const usage = {
+        completion_tokens: 40,
+        cost: 0.0012,
+        prompt_tokens: 300,
+      };
+      const chatCompletion = vi.fn().mockResolvedValue({
+        choices: [{ message: { content: '  Billed tweet  ' } }],
+        usage,
+      });
+      const { service } = createHarness({}, { chatCompletion });
+
+      await expect(
+        service.generateTextCompletionWithUsage(
+          MODEL_KEYS.OPENROUTER_XAI_GROK_4_FAST,
+          { prompt: 'Write a tweet' },
+        ),
+      ).resolves.toEqual({ text: 'Billed tweet', usage });
+    });
+
+    it('reports no usage for a Replicate prediction', async () => {
+      const { service } = createHarness();
+      wait.mockResolvedValueOnce({ id: 'pred-1', output: 'done' });
+
+      await expect(
+        service.generateTextCompletionWithUsage('owner/llm', {}),
+      ).resolves.toEqual({ text: 'done' });
+    });
+  });
+
   describe('getAspectRatio', () => {
     it('defaults to landscape when a dimension is missing', () => {
       const { service } = createHarness();

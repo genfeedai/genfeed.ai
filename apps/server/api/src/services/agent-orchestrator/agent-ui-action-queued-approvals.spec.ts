@@ -60,7 +60,7 @@ describe('queued plan approvals', () => {
     const recorder = new AgentThreadEventRecorderService(engine);
     const planService = new AgentOrchestratorUiActionPlanService(
       {
-        getRoundCredits: vi.fn().mockResolvedValue(1),
+        getMaximumRoundCredits: vi.fn().mockResolvedValue(1),
       } as unknown as AgentChatModelRegistryService,
       recorder,
       engine,

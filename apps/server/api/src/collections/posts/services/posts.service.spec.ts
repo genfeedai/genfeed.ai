@@ -804,6 +804,56 @@ describe('PostsService batchSchedule', () => {
     expect(post.update).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['itself', 'post-1', []],
+    [
+      'one of its replies',
+      'reply-1',
+      [
+        {
+          id: 'reply-1',
+          brandId: null,
+          organizationId: 'org-1',
+          parentId: 'post-1',
+        },
+      ],
+    ],
+  ])('rejects placing a post under %s', async (_case, parentId, parents) => {
+    const { post, service } = makeService();
+    post.findFirst.mockResolvedValue({
+      id: 'post-1',
+      brandId: null,
+      credentialId: null,
+      isDeleted: false,
+      parentId: null,
+      targetExecutionState: TargetExecutionState.DRAFT,
+      visibility: PostVisibility.PUBLIC,
+      ingredients: [],
+      _count: { children: 0, ingredientLinks: 0 },
+      ingredientLinks: [],
+      organizationId: 'org-1',
+      publishApprovalId: null,
+    });
+    post.findMany.mockResolvedValue(
+      parentId === 'post-1'
+        ? [
+            {
+              id: 'post-1',
+              brandId: null,
+              organizationId: 'org-1',
+              parentId: null,
+            },
+          ]
+        : parents,
+    );
+
+    await expect(service.patch('post-1', { parentId }, [])).rejects.toThrow(
+      'A post cannot be placed under itself or under one of its replies.',
+    );
+    expect(post.update).not.toHaveBeenCalled();
+    expect(post.updateMany).not.toHaveBeenCalled();
+  });
+
   it('keeps thread children on the root publishing target when scheduling', async () => {
     const { credential, post, service } = makeService();
     post.findFirst.mockResolvedValue({

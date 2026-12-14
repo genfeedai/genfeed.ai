@@ -123,7 +123,7 @@ function setup() {
     { checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true) },
     {
       getDefaultModelKey: vi.fn().mockResolvedValue('test-model'),
-      getRoundCredits: vi.fn().mockResolvedValue(1),
+      getMaximumRoundCredits: vi.fn().mockResolvedValue(1),
     },
     context,
     { tryHandlePlanModeTurnStream: vi.fn().mockResolvedValue(false) },

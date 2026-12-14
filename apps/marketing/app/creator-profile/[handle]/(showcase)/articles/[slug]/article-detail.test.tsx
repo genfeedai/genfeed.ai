@@ -15,10 +15,6 @@ const trackPublicView = vi.hoisted(() => vi.fn(async () => 1284));
 
 vi.mock('@data/public-views', () => ({ trackPublicView }));
 
-vi.mock('./article-content', () => ({
-  default: () => <div>article body</div>,
-}));
-
 vi.mock('@web-components/creator/article-cover', () => ({
   default: () => <div>cover</div>,
 }));
@@ -226,5 +222,50 @@ describe('Genfeed article resources', () => {
     expect(
       screen.queryByRole('link', { name: 'Get the free skill' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('article navigation and actions', () => {
+  it.each(['analysis', 'essay', 'news', 'review', undefined])(
+    'keeps section links without a guide pitch for %s',
+    (category) => {
+      render(
+        <ArticleDetail
+          article={
+            {
+              id: 'a',
+              label: 'Compute',
+              category,
+              content: '<h2>Hardware</h2><p>Costs</p>',
+            } as Article
+          }
+          handle="author"
+          isPreview={false}
+        />,
+      );
+      expect(
+        screen.queryByRole('link', { name: /apply this guide/i }),
+      ).toBeNull();
+      expect(screen.queryByText(/read the guide/i)).toBeNull();
+      const summary = screen.getByText('On this page', { selector: 'summary' });
+      expect(summary.closest('details')).not.toHaveAttribute('open');
+      summary.click();
+      expect(
+        within(
+          screen.getByRole('navigation', { name: 'Article sections' }),
+        ).getByRole('link', { name: 'Hardware' }),
+      ).toHaveAttribute('href', '#hardware');
+    },
+  );
+  it.each(['guide', 'tutorial'])('keeps apply for %s', (category) => {
+    render(
+      <ArticleDetail
+        article={{ id: 'a', label: 'Learn', category } as Article}
+        isPreview={false}
+      />,
+    );
+    expect(
+      screen.getByRole('link', { name: /apply this guide/i }),
+    ).toBeInTheDocument();
   });
 });

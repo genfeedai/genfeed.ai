@@ -1,3 +1,4 @@
+import type { ReportedTextUsage } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import type { ZodType } from 'zod';
 
 /**
@@ -11,10 +12,14 @@ export interface ReplicateStructuredTextParams<TResult> {
   input: Record<string, unknown>;
   /** Admission runs before every provider call, including a repair. */
   beforeAttempt?: (input: Record<string, unknown>) => Promise<void> | void;
-  /** Fires after every model call, first attempt and repair alike, for billing. */
+  /**
+   * Fires after every model call, first attempt and repair alike, for billing.
+   * `usage` is what the provider reported (OpenRouter), else undefined.
+   */
   onAttempt?: (
     input: Record<string, unknown>,
     output: string,
+    usage?: ReportedTextUsage,
   ) => Promise<void> | void;
   /** The prompt for the first attempt; the repair turn appends to it. */
   prompt: string;

@@ -31,6 +31,7 @@ describe('EvaluationsOperationsService', () => {
   let _promptBuilderService: PromptBuilderService;
   let loggerService: LoggerService;
 
+  const textCompletion = vi.fn();
   const mockServices = {
     filesClientService: {
       deleteStoredObject: vi.fn(),
@@ -66,7 +67,12 @@ describe('EvaluationsOperationsService', () => {
       buildPrompt: vi.fn(),
     },
     replicateService: {
-      generateTextCompletionSync: vi.fn(),
+      // Completions answer from textCompletion; usage-aware calls report no usage.
+      generateTextCompletionWithUsage: vi.fn(
+        async (...args: Parameters<typeof textCompletion>) => ({
+          text: await textCompletion(...args),
+        }),
+      ),
     },
   };
 
@@ -119,9 +125,7 @@ describe('EvaluationsOperationsService', () => {
       mockServices.promptBuilderService.buildPrompt.mockResolvedValue({
         input: { prompt: 'built prompt' },
       });
-      mockServices.replicateService.generateTextCompletionSync.mockResolvedValue(
-        JSON.stringify({ overallScore: 70 }),
-      );
+      textCompletion.mockResolvedValue(JSON.stringify({ overallScore: 70 }));
     });
 
     it("dispatches on the org's key and bills nothing", async () => {
@@ -135,9 +139,7 @@ describe('EvaluationsOperationsService', () => {
         { keys: { [ByokProvider.OPENROUTER]: 'org-or-key' } },
       );
 
-      expect(
-        mockServices.replicateService.generateTextCompletionSync,
-      ).toHaveBeenCalledWith(
+      expect(textCompletion).toHaveBeenCalledWith(
         DEFAULT_TEXT_MODEL,
         expect.any(Object),
         'org-or-key',
@@ -155,9 +157,11 @@ describe('EvaluationsOperationsService', () => {
         onBilling,
       );
 
-      expect(
-        mockServices.replicateService.generateTextCompletionSync,
-      ).toHaveBeenCalledWith(DEFAULT_TEXT_MODEL, expect.any(Object), undefined);
+      expect(textCompletion).toHaveBeenCalledWith(
+        DEFAULT_TEXT_MODEL,
+        expect.any(Object),
+        undefined,
+      );
       expect(onBilling).toHaveBeenCalledWith(expect.any(Number));
     });
   });
@@ -185,9 +189,7 @@ describe('EvaluationsOperationsService', () => {
       mockServices.promptBuilderService.buildPrompt.mockResolvedValue({
         input: { prompt: 'built prompt' },
       });
-      mockServices.replicateService.generateTextCompletionSync.mockResolvedValue(
-        JSON.stringify({ overallScore: 70 }),
-      );
+      textCompletion.mockResolvedValue(JSON.stringify({ overallScore: 70 }));
     });
 
     it('samples at the stored duration without probing the whole video', async () => {
@@ -222,9 +224,7 @@ describe('EvaluationsOperationsService', () => {
       expect(
         mockServices.filesClientService.generateThumbnail,
       ).not.toHaveBeenCalled();
-      expect(
-        mockServices.replicateService.generateTextCompletionSync,
-      ).not.toHaveBeenCalled();
+      expect(textCompletion).not.toHaveBeenCalled();
       expect(onBilling).not.toHaveBeenCalled();
     });
 
@@ -244,8 +244,7 @@ describe('EvaluationsOperationsService', () => {
         organizationId,
       );
 
-      const [, input] =
-        mockServices.replicateService.generateTextCompletionSync.mock.calls[0];
+      const [, input] = textCompletion.mock.calls[0];
       expect(input.images).toEqual(
         frameIds().map((id) => `https://cdn.test/${id}.jpg?signature=signed`),
       );
@@ -352,9 +351,7 @@ describe('EvaluationsOperationsService', () => {
     });
 
     it('deletes frames when the model call fails', async () => {
-      mockServices.replicateService.generateTextCompletionSync.mockRejectedValue(
-        new Error('provider down'),
-      );
+      textCompletion.mockRejectedValue(new Error('provider down'));
 
       await expect(
         service.evaluateVideo(
@@ -390,9 +387,7 @@ describe('EvaluationsOperationsService', () => {
       mockServices.promptBuilderService.buildPrompt.mockResolvedValue({
         input: { prompt: 'built prompt' },
       });
-      mockServices.replicateService.generateTextCompletionSync.mockResolvedValue(
-        JSON.stringify({ overallScore: 70 }),
-      );
+      textCompletion.mockResolvedValue(JSON.stringify({ overallScore: 70 }));
 
       await service.evaluateVideo(
         'https://example.com/video.mp4',
@@ -409,8 +404,7 @@ describe('EvaluationsOperationsService', () => {
         expect(call[0]).toBe('https://example.com/video.mp4');
         expect(call[1]).toMatch(/^evaluation-frame-/);
       }
-      const [model, input] =
-        mockServices.replicateService.generateTextCompletionSync.mock.calls[0];
+      const [model, input] = textCompletion.mock.calls[0];
       expect(model).toBe(DEFAULT_TEXT_MODEL);
       expect(input).not.toHaveProperty('videos');
       expect(input.images).toEqual(
@@ -434,9 +428,7 @@ describe('EvaluationsOperationsService', () => {
           onBilling,
         ),
       ).rejects.toThrow(ExternalServiceException);
-      expect(
-        mockServices.replicateService.generateTextCompletionSync,
-      ).not.toHaveBeenCalled();
+      expect(textCompletion).not.toHaveBeenCalled();
       expect(onBilling).not.toHaveBeenCalled();
     });
 
@@ -459,9 +451,7 @@ describe('EvaluationsOperationsService', () => {
         templateVersion: null,
       });
 
-      mockServices.replicateService.generateTextCompletionSync.mockResolvedValue(
-        JSON.stringify(mockAiResponse),
-      );
+      textCompletion.mockResolvedValue(JSON.stringify(mockAiResponse));
 
       const result = await service.evaluateVideo(
         'https://example.com/video.mp4',
@@ -474,9 +464,7 @@ describe('EvaluationsOperationsService', () => {
       );
 
       expect(mockServices.promptBuilderService.buildPrompt).toHaveBeenCalled();
-      expect(
-        mockServices.replicateService.generateTextCompletionSync,
-      ).toHaveBeenCalled();
+      expect(textCompletion).toHaveBeenCalled();
       expect(result).toHaveProperty('overallScore', 85);
     });
 
@@ -506,9 +494,7 @@ describe('EvaluationsOperationsService', () => {
         templateUsed: null,
         templateVersion: null,
       });
-      mockServices.replicateService.generateTextCompletionSync.mockRejectedValue(
-        error,
-      );
+      textCompletion.mockRejectedValue(error);
 
       await expect(
         service.evaluateVideo(
@@ -544,9 +530,7 @@ describe('EvaluationsOperationsService', () => {
         templateUsed: null,
         templateVersion: null,
       });
-      mockServices.replicateService.generateTextCompletionSync.mockResolvedValue(
-        JSON.stringify(mockAiResponse),
-      );
+      textCompletion.mockResolvedValue(JSON.stringify(mockAiResponse));
 
       const result = (await service.evaluateVideo(
         'https://example.com/video.mp4',
@@ -586,9 +570,7 @@ describe('EvaluationsOperationsService', () => {
         templateUsed: null,
         templateVersion: null,
       });
-      mockServices.replicateService.generateTextCompletionSync.mockResolvedValue(
-        JSON.stringify(mockAiResponse),
-      );
+      textCompletion.mockResolvedValue(JSON.stringify(mockAiResponse));
 
       const result = (await service.evaluateVideo(
         'https://example.com/video.mp4',
@@ -625,9 +607,7 @@ describe('EvaluationsOperationsService', () => {
         templateVersion: null,
       });
 
-      mockServices.replicateService.generateTextCompletionSync.mockResolvedValue(
-        JSON.stringify(mockAiResponse),
-      );
+      textCompletion.mockResolvedValue(JSON.stringify(mockAiResponse));
 
       const result = await service.evaluateImage(
         'https://example.com/image.jpg',
@@ -640,9 +620,7 @@ describe('EvaluationsOperationsService', () => {
       );
 
       expect(mockServices.promptBuilderService.buildPrompt).toHaveBeenCalled();
-      expect(
-        mockServices.replicateService.generateTextCompletionSync,
-      ).toHaveBeenCalled();
+      expect(textCompletion).toHaveBeenCalled();
       expect(result).toHaveProperty('overallScore', 90);
     });
 
@@ -653,9 +631,7 @@ describe('EvaluationsOperationsService', () => {
         templateUsed: null,
         templateVersion: null,
       });
-      mockServices.replicateService.generateTextCompletionSync.mockRejectedValue(
-        error,
-      );
+      textCompletion.mockRejectedValue(error);
 
       await expect(
         service.evaluateImage(
@@ -672,9 +648,7 @@ describe('EvaluationsOperationsService', () => {
       mockServices.promptBuilderService.buildPrompt.mockResolvedValue({
         input: { prompt: 'Evaluate article' },
       });
-      mockServices.replicateService.generateTextCompletionSync.mockResolvedValue(
-        JSON.stringify({ overallScore: 70 }),
-      );
+      textCompletion.mockResolvedValue(JSON.stringify({ overallScore: 70 }));
       const result = await service.evaluateArticle(
         'Article',
         {},
@@ -688,7 +662,7 @@ describe('EvaluationsOperationsService', () => {
       mockServices.promptBuilderService.buildPrompt.mockResolvedValue({
         input: { prompt: 'Evaluate article' },
       });
-      mockServices.replicateService.generateTextCompletionSync.mockResolvedValue(
+      textCompletion.mockResolvedValue(
         JSON.stringify({ strengths: ['Clear'] }),
       );
       await expect(
@@ -717,9 +691,7 @@ describe('EvaluationsOperationsService', () => {
         templateVersion: null,
       });
 
-      mockServices.replicateService.generateTextCompletionSync.mockResolvedValue(
-        JSON.stringify(mockAiResponse),
-      );
+      textCompletion.mockResolvedValue(JSON.stringify(mockAiResponse));
 
       const result = await service.evaluateArticle(
         'Test article content',
@@ -731,9 +703,7 @@ describe('EvaluationsOperationsService', () => {
       );
 
       expect(mockServices.promptBuilderService.buildPrompt).toHaveBeenCalled();
-      expect(
-        mockServices.replicateService.generateTextCompletionSync,
-      ).toHaveBeenCalled();
+      expect(textCompletion).toHaveBeenCalled();
       expect(result).toHaveProperty('overallScore', 88);
     });
   });
@@ -742,7 +712,7 @@ describe('EvaluationsOperationsService', () => {
       mockServices.promptBuilderService.buildPrompt.mockResolvedValue({
         input: { prompt: 'DB template without persuasion rubric' },
       });
-      mockServices.replicateService.generateTextCompletionSync.mockResolvedValue(
+      textCompletion.mockResolvedValue(
         JSON.stringify({
           overallScore: 72,
           scores: {
@@ -811,7 +781,7 @@ describe('EvaluationsOperationsService', () => {
       },
     );
     it('derives absent provider overall without changing other scores', async () => {
-      mockServices.replicateService.generateTextCompletionSync.mockResolvedValue(
+      textCompletion.mockResolvedValue(
         JSON.stringify({
           overallScore: 72,
           scores: {
@@ -836,7 +806,7 @@ describe('EvaluationsOperationsService', () => {
     it.each([undefined, 'high', null])(
       'drops malformed provider layer %s while retaining other scores',
       async (value) => {
-        mockServices.replicateService.generateTextCompletionSync.mockResolvedValue(
+        textCompletion.mockResolvedValue(
           JSON.stringify({
             overallScore: 72,
             scores: {
