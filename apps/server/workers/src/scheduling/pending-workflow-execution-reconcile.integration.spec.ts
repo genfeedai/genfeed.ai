@@ -59,6 +59,16 @@ function createMockLogger() {
   };
 }
 
+/** No user-scope (`isSystemAction: false`) candidates: these suites cover system runs. */
+function emptyUserCohorts() {
+  return {
+    findManyAncientUser: vi.fn().mockResolvedValue([]),
+    findManyUser: vi.fn().mockResolvedValue([]),
+    findUpperBoundaryAncientUser: vi.fn().mockResolvedValue(undefined),
+    findUpperBoundaryUser: vi.fn().mockResolvedValue(undefined),
+  };
+}
+
 describe.skipIf(!redisAvailable)(
   'PendingWorkflowExecutionReconcileService (BullMQ + Redis, #5252 review)',
   () => {
@@ -94,6 +104,7 @@ describe.skipIf(!redisAvailable)(
           .fn()
           .mockResolvedValue({ createdAt: new Date(), id: executionId }),
         findUpperBoundaryAncient: vi.fn().mockResolvedValue(undefined),
+        ...emptyUserCohorts(),
       };
       const logger = createMockLogger();
       const service = new PendingWorkflowExecutionReconcileService(
@@ -124,6 +135,7 @@ describe.skipIf(!redisAvailable)(
           .fn()
           .mockResolvedValue({ createdAt: new Date(), id: executionId }),
         findUpperBoundaryAncient: vi.fn().mockResolvedValue(undefined),
+        ...emptyUserCohorts(),
       };
       const logger = createMockLogger();
       const service = new PendingWorkflowExecutionReconcileService(
@@ -159,6 +171,7 @@ describe.skipIf(!redisAvailable)(
         findUpperBoundaryAncient: vi
           .fn()
           .mockResolvedValue({ createdAt: new Date(), id: executionId }),
+        ...emptyUserCohorts(),
       };
       const logger = createMockLogger();
       const service = new PendingWorkflowExecutionReconcileService(
@@ -175,6 +188,50 @@ describe.skipIf(!redisAvailable)(
         'org-1',
       );
       expect(workflowExecutions.completeExecution).not.toHaveBeenCalled();
+    });
+
+    it('fails a stale-pending user run that never got a job and leaves one with a live job', async () => {
+      const orphanId = 'user-run-never-dispatched';
+      const liveId = 'user-run-live-job';
+      await queue.add(
+        'system-run',
+        { type: 'system-run' },
+        { jobId: `system-workflow-${liveId}` },
+      );
+
+      const workflowExecutions = {
+        completeExecution: vi.fn().mockResolvedValue({ status: 'FAILED' }),
+      };
+      const staleExecutionFinder = {
+        findMany: vi.fn().mockResolvedValue([]),
+        findManyAncient: vi.fn().mockResolvedValue([]),
+        findManyAncientUser: vi.fn().mockResolvedValue([]),
+        findManyUser: vi.fn().mockResolvedValue([
+          { id: orphanId, organizationId: 'org-1' },
+          { id: liveId, organizationId: 'org-1' },
+        ]),
+        findUpperBoundary: vi.fn().mockResolvedValue(undefined),
+        findUpperBoundaryAncient: vi.fn().mockResolvedValue(undefined),
+        findUpperBoundaryAncientUser: vi.fn().mockResolvedValue(undefined),
+        findUpperBoundaryUser: vi
+          .fn()
+          .mockResolvedValue({ createdAt: new Date(), id: liveId }),
+      };
+      const service = new PendingWorkflowExecutionReconcileService(
+        workflowExecutions as never,
+        staleExecutionFinder as never,
+        queueService,
+        createMockLogger() as never,
+      );
+
+      await service.reconcile();
+
+      expect(workflowExecutions.completeExecution).toHaveBeenCalledTimes(1);
+      expect(workflowExecutions.completeExecution).toHaveBeenCalledWith(
+        orphanId,
+        'org-1',
+        expect.stringContaining('never started'),
+      );
     });
   },
 );

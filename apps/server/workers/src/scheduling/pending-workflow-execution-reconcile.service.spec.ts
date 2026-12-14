@@ -8,6 +8,8 @@ interface FakeRow {
   organizationId: string;
   createdAt: Date;
   cancelRequestedAt?: Date | null;
+  /** Defaults to `true`; `false` models a user (non-system) workflow run. */
+  isSystemAction?: boolean;
 }
 
 interface FakeQueryOptions {
@@ -40,8 +42,20 @@ class FakeStaleExecutionFinder {
     for (const row of rows) this.rows.set(row.id, row);
   }
 
+  private matchingUser(predicate: (row: FakeRow) => boolean): FakeRow[] {
+    return this.matchingScope(false, predicate);
+  }
+
   private matching(predicate: (row: FakeRow) => boolean): FakeRow[] {
+    return this.matchingScope(true, predicate);
+  }
+
+  private matchingScope(
+    isSystemAction: boolean,
+    predicate: (row: FakeRow) => boolean,
+  ): FakeRow[] {
     return [...this.rows.values()]
+      .filter((row) => (row.isSystemAction ?? true) === isSystemAction)
       .filter(predicate)
       .sort(tupleCompare)
       .map(({ id, organizationId, createdAt, cancelRequestedAt }) => ({
@@ -125,6 +139,54 @@ class FakeStaleExecutionFinder {
       createdBefore: Date,
     ): Promise<{ createdAt: Date; id: string } | undefined> => {
       const matches = this.matching((row) => row.createdAt < createdBefore);
+      const last = matches[matches.length - 1];
+      return last ? { createdAt: last.createdAt, id: last.id } : undefined;
+    },
+  );
+
+  findManyUser = vi.fn(
+    async (
+      staleBefore: Date,
+      createdAfter: Date,
+      options: FakeQueryOptions = {},
+    ): Promise<FakeRow[]> =>
+      this.page(
+        this.matchingUser(
+          (row) => row.createdAt >= createdAfter && row.createdAt < staleBefore,
+        ),
+        options,
+      ),
+  );
+
+  findManyAncientUser = vi.fn(
+    async (
+      createdBefore: Date,
+      options: FakeQueryOptions = {},
+    ): Promise<FakeRow[]> =>
+      this.page(
+        this.matchingUser((row) => row.createdAt < createdBefore),
+        options,
+      ),
+  );
+
+  findUpperBoundaryUser = vi.fn(
+    async (
+      staleBefore: Date,
+      createdAfter: Date,
+    ): Promise<{ createdAt: Date; id: string } | undefined> => {
+      const matches = this.matchingUser(
+        (row) => row.createdAt >= createdAfter && row.createdAt < staleBefore,
+      );
+      const last = matches[matches.length - 1];
+      return last ? { createdAt: last.createdAt, id: last.id } : undefined;
+    },
+  );
+
+  findUpperBoundaryAncientUser = vi.fn(
+    async (
+      createdBefore: Date,
+    ): Promise<{ createdAt: Date; id: string } | undefined> => {
+      const matches = this.matchingUser((row) => row.createdAt < createdBefore);
       const last = matches[matches.length - 1];
       return last ? { createdAt: last.createdAt, id: last.id } : undefined;
     },
@@ -1006,6 +1068,120 @@ describe('PendingWorkflowExecutionReconcileService', () => {
       await service.reconcile();
 
       expect(workflowExecutions.cancelExecution).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('user workflow runs stuck in PENDING (#12737)', () => {
+    const DAY_MS = 24 * 60 * 60_000;
+
+    function seedUserRun(id: string, ageMs: number): void {
+      staleExecutionFinder.seed([
+        {
+          createdAt: new Date(Date.now() - ageMs),
+          id,
+          isSystemAction: false,
+          organizationId: 'org-1',
+        },
+      ]);
+    }
+
+    it('fails a recent user run that never got a job, with a user-facing message', async () => {
+      seedUserRun('user-run-recent', 10 * 60_000);
+
+      await service.reconcile();
+
+      expect(workflowExecutions.completeExecution).toHaveBeenCalledTimes(1);
+      expect(workflowExecutions.completeExecution).toHaveBeenCalledWith(
+        'user-run-recent',
+        'org-1',
+        expect.stringContaining('never started'),
+      );
+      expect(workflowExecutions.cancelExecution).not.toHaveBeenCalled();
+    });
+
+    it('silently cancels an ancient (>24h) user run that never got a job', async () => {
+      seedUserRun('user-run-ancient', 3 * DAY_MS);
+
+      await service.reconcile();
+
+      expect(workflowExecutions.cancelExecution).toHaveBeenCalledWith(
+        'user-run-ancient',
+        'org-1',
+      );
+      expect(workflowExecutions.cancelExecution).toHaveBeenCalledTimes(1);
+      expect(workflowExecutions.completeExecution).not.toHaveBeenCalled();
+    });
+
+    it('leaves a user run alone when a live claimable job exists for it', async () => {
+      seedUserRun('user-run-recent-live', 10 * 60_000);
+      seedUserRun('user-run-ancient-live', 3 * DAY_MS);
+      queueService.hasClaimableSystemWorkflowJob.mockResolvedValue(true);
+
+      await service.reconcile();
+
+      expect(queueService.hasClaimableSystemWorkflowJob).toHaveBeenCalledWith(
+        'system-workflow-user-run-recent-live',
+      );
+      expect(workflowExecutions.completeExecution).not.toHaveBeenCalled();
+      expect(workflowExecutions.cancelExecution).not.toHaveBeenCalled();
+    });
+
+    it('leaves a user run alone while it is younger than the staleness bound', async () => {
+      seedUserRun('user-run-fresh', 60_000);
+
+      await service.reconcile();
+
+      expect(queueService.hasClaimableSystemWorkflowJob).not.toHaveBeenCalled();
+      expect(workflowExecutions.completeExecution).not.toHaveBeenCalled();
+      expect(workflowExecutions.cancelExecution).not.toHaveBeenCalled();
+    });
+
+    it('closes a user run silently when the deploy drain recorded a cancel intent', async () => {
+      staleExecutionFinder.seed([
+        {
+          cancelRequestedAt: new Date(),
+          createdAt: new Date(Date.now() - 10 * 60_000),
+          id: 'user-run-drained',
+          isSystemAction: false,
+          organizationId: 'org-1',
+        },
+      ]);
+
+      await service.reconcile();
+
+      expect(workflowExecutions.cancelExecution).toHaveBeenCalledWith(
+        'user-run-drained',
+        'org-1',
+      );
+      expect(workflowExecutions.completeExecution).not.toHaveBeenCalled();
+    });
+
+    it('does not end an agent thread for a user run, but still does for a system run', async () => {
+      const recoveryEvents = { recordExecutionEnded: vi.fn() };
+      const serviceWithThreads = new PendingWorkflowExecutionReconcileService(
+        workflowExecutions as never,
+        staleExecutionFinder as never,
+        queueService as never,
+        logger as never,
+        recoveryEvents as never,
+      );
+      seedUserRun('user-run', 10 * 60_000);
+      staleExecutionFinder.seed([
+        {
+          createdAt: new Date(Date.now() - 10 * 60_000),
+          id: 'system-run',
+          organizationId: 'org-1',
+        },
+      ]);
+
+      await serviceWithThreads.reconcile();
+
+      expect(recoveryEvents.recordExecutionEnded).toHaveBeenCalledTimes(1);
+      expect(recoveryEvents.recordExecutionEnded).toHaveBeenCalledWith(
+        'system-run',
+        expect.objectContaining({ type: 'failed' }),
+      );
+      expect(workflowExecutions.completeExecution).toHaveBeenCalledTimes(2);
     });
   });
 });

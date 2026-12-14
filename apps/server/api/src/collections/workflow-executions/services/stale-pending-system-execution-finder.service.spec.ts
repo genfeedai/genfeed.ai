@@ -414,4 +414,75 @@ describe('StalePendingSystemExecutionFinderService', () => {
       });
     });
   });
+
+  describe('user workflow executions (#12737)', () => {
+    function build() {
+      const findMany = vi.fn().mockResolvedValue([]);
+      const service = new StalePendingSystemExecutionFinderService({
+        workflowExecution: { findMany },
+      } as never);
+      return { findMany, service };
+    }
+    const staleBefore = new Date('2026-09-26T11:55:00.000Z');
+    const createdAfter = new Date('2026-09-25T11:55:00.000Z');
+
+    it('findManyUser queries PENDING non-system rows in the recent window', async () => {
+      const { findMany, service } = build();
+
+      await service.findManyUser(staleBefore, createdAfter);
+
+      expect(findMany.mock.calls[0][0].where).toEqual(
+        expect.objectContaining({
+          createdAt: { gte: createdAfter, lt: staleBefore },
+          isDeleted: false,
+          isSystemAction: false,
+          status: 'PENDING',
+        }),
+      );
+    });
+
+    it('findManyAncientUser queries PENDING non-system rows older than the bound', async () => {
+      const { findMany, service } = build();
+
+      await service.findManyAncientUser(createdAfter);
+
+      expect(findMany.mock.calls[0][0].where).toEqual(
+        expect.objectContaining({
+          createdAt: { lt: createdAfter },
+          isSystemAction: false,
+          status: 'PENDING',
+        }),
+      );
+    });
+
+    it('scopes both user upper boundaries to non-system rows and the system ones to system rows', async () => {
+      const { findMany, service } = build();
+
+      await service.findUpperBoundaryUser(staleBefore, createdAfter);
+      await service.findUpperBoundaryAncientUser(createdAfter);
+      await service.findUpperBoundary(staleBefore, createdAfter);
+      await service.findUpperBoundaryAncient(createdAfter);
+
+      expect(
+        findMany.mock.calls.map(([args]) => args.where.isSystemAction),
+      ).toEqual([false, false, true, true]);
+    });
+
+    it('keeps the cursor and boundary keyset filters on the user query', async () => {
+      const { findMany, service } = build();
+      const cursor = {
+        createdAt: new Date('2026-09-26T00:00:00.000Z'),
+        id: 'a',
+      };
+
+      await service.findManyUser(staleBefore, createdAfter, {
+        cursor,
+        upperBoundary: cursor,
+      });
+
+      const { where } = findMany.mock.calls[0][0];
+      expect(where.AND).toHaveLength(3);
+      expect(where.AND[0].isSystemAction).toBe(false);
+    });
+  });
 });
