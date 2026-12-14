@@ -36,6 +36,22 @@ export function hasShowableMedia(
 function mediaKey(item: McpCard): string {
   return item.url || item.thumbnailUrl || '';
 }
+/**
+ * The host call that reads a job again. Hosts list, and let a card call, only
+ * the merged tools, and the server refuses the retired `get_job_status` name,
+ * so the card asks `check_job` like the model does. `organization` stays at the
+ * top level, where the server scopes the call to the card's organization.
+ */
+export function jobStatusCall(jobId: string, organization?: string) {
+  return {
+    name: 'check_job',
+    arguments: {
+      action: 'job',
+      input: { jobId },
+      ...(organization ? { organization } : {}),
+    },
+  };
+}
 /** Reads the asset again through the host; undefined when it cannot be read. */
 export async function readFreshCard(
   bridge: PreviewBridge,
@@ -46,10 +62,10 @@ export async function readFreshCard(
   if (!next.id) return undefined;
   try {
     const fresh = readCard(
-      await bridge.request('tools/call', {
-        name: 'get_job_status',
-        arguments: { jobId: next.id, organization: item.organization },
-      }),
+      await bridge.request(
+        'tools/call',
+        jobStatusCall(next.id, item.organization),
+      ),
     );
     return fresh ? mergeFresh(item, next, fresh) : undefined;
   } catch {
@@ -59,7 +75,9 @@ export async function readFreshCard(
 /**
  * A file that will not load. The first failure re-reads the asset once for a
  * fresh link; if that does not help, or there is no id to read, the card says
- * the preview is unavailable and offers a manual reload.
+ * the preview is unavailable and offers a manual reload. A manual reload that
+ * reads the asset shows the player again even on the same address, since the
+ * person asked for another try; only a failed read keeps the notice.
  */
 export function useMediaFailure(
   current: McpCard,
@@ -71,14 +89,15 @@ export function useMediaFailure(
   const autoRetriedFor = useRef<string | null>(null);
   const isReloadingRef = useRef(false);
   const reload = useCallback(
-    async (failing: string) => {
+    async (failing: string, isManual: boolean) => {
       isReloadingRef.current = true;
       setIsReloading(true);
       const fresh = await refresh();
       isReloadingRef.current = false;
       setIsReloading(false);
-      if (!fresh || mediaKey(fresh) === failing) setFailedKey(failing);
-      else setFailedKey(null);
+      const isStillFailing =
+        !fresh || (!isManual && mediaKey(fresh) === failing);
+      setFailedKey(isStillFailing ? failing : null);
       resize();
     },
     [refresh, resize],
@@ -88,7 +107,7 @@ export function useMediaFailure(
     if (isReloadingRef.current) return;
     if (current.id && autoRetriedFor.current !== current.id) {
       autoRetriedFor.current = current.id;
-      void reload(key);
+      void reload(key, false);
       return;
     }
     setFailedKey(key);
@@ -98,6 +117,6 @@ export function useMediaFailure(
     hasError: failedKey !== null && failedKey === key,
     isReloading,
     onError,
-    onReload: current.id ? () => void reload(key) : undefined,
+    onReload: current.id ? () => void reload(key, true) : undefined,
   };
 }
