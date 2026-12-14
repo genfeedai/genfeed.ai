@@ -107,7 +107,7 @@ export function GiftDisplay({ page }: { page: GiftPage }) {
           ))}
         </div>
       ) : (
-        example && <GiftNote locale={locale} />
+        page.kind === 'recipient' && <GiftNote locale={locale} />
       )}
     </main>
   );

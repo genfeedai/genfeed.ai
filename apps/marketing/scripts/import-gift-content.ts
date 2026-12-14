@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { parseGiftManifest } from '../src/data/gift-manifest';
@@ -41,11 +47,17 @@ export async function importGiftContent(
   const display = JSON.stringify(manifest);
   if (redactSensitiveString(display) !== display)
     throw new Error('Invalid display content');
-  mkdirSync(join(directory, 'content'), { recursive: true });
-  writeFileSync(join(directory, 'content', 'gifts.json'), display, {
-    flag: 'wx',
-    mode: 0o600,
-  });
+  const content = join(directory, 'content');
+  mkdirSync(content, { recursive: true });
+  const staging = mkdtempSync(join(content, '.gift-import-'));
+  try {
+    const file = join(staging, 'display');
+    writeFileSync(file, display, { flag: 'wx', mode: 0o600 });
+    // Publish only complete bytes, without replacing another import.
+    linkSync(file, join(content, 'gifts.json'));
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
 }
 if (import.meta.main) {
   try {

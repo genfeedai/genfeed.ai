@@ -141,16 +141,20 @@ export default function SitemapContent(): React.ReactElement {
                 {section.title}
               </Text>
               <ul className="mt-5 space-y-3">
-                {section.links.map((link) => (
-                  <li key={link.href}>
-                    <Link
-                      className="text-sm text-foreground transition-colors hover:text-primary"
-                      href={link.href}
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
+                {section.links.map((link) => {
+                  // Leave the document containing public analytics behind.
+                  const Destination = publicGifts.has(link.href) ? 'a' : Link;
+                  return (
+                    <li key={link.href}>
+                      <Destination
+                        className="text-sm text-foreground transition-colors hover:text-primary"
+                        href={link.href}
+                      >
+                        {link.label}
+                      </Destination>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}

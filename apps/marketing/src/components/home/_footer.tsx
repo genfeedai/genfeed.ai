@@ -80,7 +80,7 @@ export default function HomeFooter({
   locale?: MarketingLocale;
 }): React.ReactElement {
   const sections = getWebsiteSections(locale);
-  if (giftHub) sections[0].links.push(giftHub);
+  if (giftHub) sections[0].links.push({ ...giftHub, reloadDocument: true });
   return (
     <SiteFooter
       locale={locale}

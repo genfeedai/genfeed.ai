@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GiftDisplay } from '@web-components/gifts/gift-display';
@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { importGiftContent } from '../../scripts/import-gift-content';
 import { readGiftContent } from './gift-content';
 import { parseGiftManifest } from './gift-manifest';
-import { giftPages, giftSitemap } from './gift-pages';
+import { giftPages, giftPreview, giftSitemap } from './gift-pages';
 import { giftRoutes } from './gift-routes';
 
 const recipient = { title: 'Recipient title', prompt: 'Question' };
@@ -43,6 +43,7 @@ describe('optional display content', () => {
     expect(giftSitemap(giftPages(empty))).toEqual([]);
   });
   it.each([
+    { ...item, locales: { en: { ...en, example: 'a'.repeat(500000) } } },
     { ...item, slug: 'christmas' },
     { ...item, slug: '../api' },
     { ...item, dates: ['2027-02-29'] },
@@ -138,6 +139,22 @@ describe('optional display content', () => {
     const html = renderToStaticMarkup(<GiftDisplay page={page} />);
     expect(html).toContain('dir="rtl"');
     expect(html).toContain('عنوان');
+    expect(html).not.toContain('<textarea');
+    expect(giftPreview(page)).toEqual({
+      title: 'عنوان',
+      subtitle: en.description,
+      locale: 'ar',
+    });
+    const child = giftPages(parse(item)).get('/valentines-day/partner');
+    if (!child) throw new Error('Missing recipient');
+    expect(giftPreview(child)).toEqual({
+      title: en.title,
+      subtitle: recipient.title,
+      locale: 'en',
+    });
+    expect(renderToStaticMarkup(<GiftDisplay page={child} />)).toContain(
+      '<textarea',
+    );
     expect(html).toContain('2027-02-14');
     expect(html).not.toMatch(/checkout|<audio|@example|christmas/i);
   });
@@ -182,6 +199,8 @@ describe('optional display content', () => {
       await expect(
         importGiftContent(directory, source, request),
       ).rejects.toThrow();
+      expect(readdirSync(join(directory, 'content'))).toEqual(['gifts.json']);
+      expect(readGiftContent(directory)).toEqual(parse(item));
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

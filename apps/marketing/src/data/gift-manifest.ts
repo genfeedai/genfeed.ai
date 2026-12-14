@@ -6,11 +6,11 @@ const publicText = z
   .string()
   .trim()
   .min(1)
-  .max(1200)
+  .max(1200, { abort: true })
   .refine((value) => !NON_DISPLAY.test(value));
 const image = z
   .string()
-  .max(512)
+  .max(512, { abort: true })
   .regex(
     /^(?:https:\/\/cdn\.genfeed\.ai)?\/assets\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:png|jpg|jpeg)$/,
   )

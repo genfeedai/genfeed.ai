@@ -12,6 +12,7 @@ const hubTitles = {
   ta: 'பரிசுகள்',
 };
 export interface GiftPage {
+  kind: 'hub' | 'occasion' | 'recipient';
   path: string;
   locale: GiftLocale;
   title: string;
@@ -45,6 +46,7 @@ export function giftPages({ occasions }: GiftManifest) {
       const children = Object.entries(copy.recipients).map(([key, r]) => {
         const child = giftPath(locale, slug, key);
         add(`${slug}/${key}`, {
+          kind: 'recipient',
           path: child,
           title: r.title,
           subtitle: r.prompt,
@@ -58,6 +60,7 @@ export function giftPages({ occasions }: GiftManifest) {
         return { path: child, title: r.title, description: r.prompt };
       });
       add(slug, {
+        kind: 'occasion',
         path,
         title: copy.title,
         subtitle: copy.description,
@@ -72,6 +75,7 @@ export function giftPages({ occasions }: GiftManifest) {
     }
     if (links.length)
       add('gifts', {
+        kind: 'hub',
         ...hub,
         locale,
         dates: [],
@@ -84,6 +88,13 @@ export function giftPages({ occasions }: GiftManifest) {
   }
   return pages;
 }
+export function giftPreview(page: GiftPage) {
+  const { title, subtitle, locale } = page;
+  return page.kind === 'recipient' && page.parent
+    ? { title: page.parent.title, subtitle: title, locale }
+    : { title, subtitle, locale };
+}
+
 export function giftSitemap(pages: Map<string, GiftPage>) {
   return Array.from(pages.values(), (page) => ({
     url: `https://genfeed.ai${page.path}`,
