@@ -149,7 +149,6 @@ export class AgentToolsController {
         userId,
         body.context,
       );
-      const localTurnRef = localTurn?.ref ?? null;
 
       const context: ToolExecutionContext = {
         generationEntry: getActionOriginContext().generationEntry,
@@ -210,15 +209,14 @@ export class AgentToolsController {
         userId,
       );
       if (gated.outcome === 'withheld') {
-        const withheld: AgentToolResult = {
+        return {
           success: false,
           error: UNTRUSTED_CONTENT_WITHHELD_NOTICE,
           creditsUsed: result.creditsUsed,
-        };
-        return withheld;
+        } satisfies AgentToolResult;
       }
-      if (localTurnRef && result.nextActions?.length) {
-        await this.localTurn.keep(localTurnRef, result.nextActions, brandId);
+      if (localTurn?.ref && result.nextActions?.length) {
+        await this.localTurn.keep(localTurn.ref, result.nextActions, brandId);
       }
       return result;
     } catch (error: unknown) {

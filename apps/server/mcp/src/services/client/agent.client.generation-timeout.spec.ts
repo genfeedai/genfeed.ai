@@ -87,7 +87,7 @@ describe('an agent tool that waits on a model', () => {
       data: { text: 'generated' },
     });
     await expect(transform(GENERATION_TOOL_TIMEOUT_MS + 1)).rejects.toThrow(
-      McpUpstreamError,
+      /Do not send it again.*Library/,
     );
   });
 
