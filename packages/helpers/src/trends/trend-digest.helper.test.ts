@@ -56,48 +56,6 @@ describe('escapeTrendHtml', () => {
   });
 });
 
-describe('buildTrendDigestMessage', () => {
-  it('groups trends by type and includes the threshold', () => {
-    const message = buildTrendDigestMessage(sampleTrends, {
-      minViralScore: 70,
-    });
-    expect(message).toContain('viral score >= 70');
-    expect(message).toContain('Viral Videos:');
-    expect(message).toContain('Trending Hashtags:');
-    expect(message).toContain('Trending Sounds:');
-    // hashtags/sounds render usageCount in the message; videos render score
-    expect(message).toContain('23.4K posts');
-    expect(message).toContain('score: 92');
-  });
-
-  it('lists topic-corpus rows with their mention count', () => {
-    const message = buildTrendDigestMessage(
-      [
-        {
-          platform: 'youtube',
-          topic: 'Launch thread',
-          type: 'topic',
-          usageCount: 2_400,
-          viralScore: 88,
-        },
-      ],
-      { minViralScore: 70 },
-    );
-
-    expect(message).toContain('Trending Topics:');
-    expect(message).toContain('Launch thread (youtube, score: 88)');
-    expect(message).toContain('2.4K mentions');
-  });
-
-  it('honors a custom header title', () => {
-    const message = buildTrendDigestMessage(sampleTrends, {
-      headerTitle: 'Daily Trends',
-      minViralScore: 50,
-    });
-    expect(message).toContain('*Daily Trends*');
-  });
-});
-
 const leadTrend: TrendDigestItem = {
   angle: 'Your buyers compare AI and studio output.',
   matchedTerms: ['ai video', 'ugc'],
@@ -141,7 +99,6 @@ describe('buildTrendDigestHtml', () => {
     const html = buildTrendDigestHtml([leadTrend, postTrend], {
       appUrl: 'https://app.genfeed.ai',
       brandLabel: 'Genfeed',
-      minViralScore: 70,
     });
 
     expect(html).toContain('Lead story');
@@ -155,9 +112,7 @@ describe('buildTrendDigestHtml', () => {
   });
 
   it('lists drafts ready to post, then the other topics with the post as a card', () => {
-    const html = buildTrendDigestHtml([leadTrend, postTrend], {
-      minViralScore: 70,
-    });
+    const html = buildTrendDigestHtml([leadTrend, postTrend], {});
 
     expect(html).toContain('Ready to post today');
     expect(html).toContain('Also moving in your niche');
@@ -168,9 +123,7 @@ describe('buildTrendDigestHtml', () => {
   });
 
   it('shows each post idea once: the lead in its card, the rest as drafts', () => {
-    const html = buildTrendDigestHtml([leadTrend, postTrend], {
-      minViralScore: 70,
-    });
+    const html = buildTrendDigestHtml([leadTrend, postTrend], {});
 
     expect(html.split('We made the same ad twice.')).toHaveLength(2);
     expect(html.split('Run a full AI studio on your own server.')).toHaveLength(
@@ -181,7 +134,6 @@ describe('buildTrendDigestHtml', () => {
   it('brands each card with the platform logo served from the app', () => {
     const html = buildTrendDigestHtml([leadTrend, postTrend], {
       appUrl: 'https://app.genfeed.ai',
-      minViralScore: 70,
     });
 
     expect(html).toContain(
@@ -196,7 +148,6 @@ describe('buildTrendDigestHtml', () => {
   it('shows the platform name without a logo when there is no app url', () => {
     const html = buildTrendDigestHtml([leadTrend, postTrend], {
       appUrl: '',
-      minViralScore: 70,
     });
 
     expect(html).not.toContain('/assets/email/platforms/');
@@ -204,7 +155,7 @@ describe('buildTrendDigestHtml', () => {
   });
 
   it('never prints a score badge', () => {
-    const html = buildTrendDigestHtml([leadTrend], { minViralScore: 70 });
+    const html = buildTrendDigestHtml([leadTrend], {});
 
     expect(html).not.toContain('Score:');
   });
@@ -212,7 +163,7 @@ describe('buildTrendDigestHtml', () => {
   it('drops a thumbnail that is not an http(s) image', () => {
     const html = buildTrendDigestHtml(
       [{ ...leadTrend, thumbnailUrl: 'javascript:alert(1)' }],
-      { minViralScore: 70 },
+      {},
     );
 
     expect(html).not.toContain('javascript:');
@@ -235,7 +186,7 @@ describe('buildTrendDigestHtml', () => {
           ],
         },
       ],
-      { minViralScore: 70 },
+      {},
     );
 
     expect(html).not.toContain('<script>');
@@ -245,7 +196,7 @@ describe('buildTrendDigestHtml', () => {
   it('drops a row link that is not a safe http(s) target', () => {
     const html = buildTrendDigestHtml(
       [{ ...leadTrend, url: 'mailto:someone@example.com' }],
-      { minViralScore: 70 },
+      {},
     );
 
     expect(html).not.toContain('mailto:');
@@ -253,7 +204,7 @@ describe('buildTrendDigestHtml', () => {
   });
 
   it('renders rows without ideas or media, for callers that only have scores', () => {
-    const html = buildTrendDigestHtml(sampleTrends, { minViralScore: 70 });
+    const html = buildTrendDigestHtml(sampleTrends, {});
 
     expect(html).toContain('Dancing cats');
     expect(html).toContain('1.5M views');
@@ -263,11 +214,10 @@ describe('buildTrendDigestHtml', () => {
   it('links the footer when appUrl is set and omits it when empty', () => {
     const withUrl = buildTrendDigestHtml([leadTrend], {
       appUrl: 'https://app.genfeed.ai',
-      minViralScore: 70,
     });
     const withoutUrl = buildTrendDigestHtml(
       [{ ...leadTrend, thumbnailUrl: undefined, url: undefined }],
-      { appUrl: '', minViralScore: 70 },
+      { appUrl: '' },
     );
 
     expect(withUrl).toContain('href="https://app.genfeed.ai"');
@@ -278,7 +228,6 @@ describe('buildTrendDigestHtml', () => {
   it("has one primary button, the lead card's Create this post", () => {
     const html = buildTrendDigestHtml([leadTrend, postTrend], {
       appUrl: 'https://app.genfeed.ai',
-      minViralScore: 70,
     });
 
     expect(html.match(/Create this post/g)).toHaveLength(1);
@@ -288,10 +237,133 @@ describe('buildTrendDigestHtml', () => {
   });
 
   it('renders an empty digest without crashing', () => {
-    const html = buildTrendDigestHtml([], { minViralScore: 70 });
+    const html = buildTrendDigestHtml([], {});
 
     expect(html).toContain('Your Trend Summary');
     expect(html).not.toContain('Lead story');
+  });
+});
+
+describe('buildTrendDigestMessage', () => {
+  it('sends the same digest as the email: lead, post ideas and the other topics', () => {
+    const message = buildTrendDigestMessage(
+      [
+        leadTrend,
+        postTrend,
+        {
+          ...leadTrend,
+          angle: undefined,
+          postIdea: undefined,
+          topic: 'Quiet topic',
+          url: undefined,
+        },
+      ],
+      { appUrl: 'https://app.genfeed.ai', brandLabel: 'Genfeed' },
+    );
+
+    expect(message).toBe(
+      [
+        '*Your Trend Summary*',
+        '3 topics moving in the Genfeed niche, 2 posts ready for today.',
+        '',
+        '*Lead story*',
+        '[AI UGC ads beat studio shoots](https://tiktok.com/@a/video/1)',
+        'TikTok · 2.4M views',
+        'Your buyers compare AI and studio output.',
+        '',
+        'Post idea · Video · 30s',
+        '*We made the same ad twice.*',
+        'Left: two days. Right: four minutes.',
+        '[Create this post](https://app.genfeed.ai)',
+        '',
+        '*Ready to post today*',
+        'Post idea · Thread · 5 posts',
+        '*Run a full AI studio on your own server.*',
+        'The stack and what a clip costs.',
+        'From: [Open source video models close the gap](https://x.com/lenabuilds/status/1) (X)',
+        '',
+        '*Also moving in your niche*',
+        '• Quiet topic (TikTok · 2.4M views)',
+      ].join('\n'),
+    );
+  });
+
+  it('honors a custom header title and counts each type in its own unit', () => {
+    const message = buildTrendDigestMessage(sampleTrends, {
+      headerTitle: 'Daily Trends',
+    });
+
+    expect(message).toContain('*Daily Trends*\n3 topics trending today.');
+    expect(message).toContain('• #trendingnow (Instagram · 23.4K posts)');
+    expect(message).toContain('12K uses');
+    expect(message).not.toContain('score');
+  });
+
+  it('escapes scraped text that Telegram would read as an unclosed marker', () => {
+    const message = buildTrendDigestMessage(
+      [
+        {
+          ...leadTrend,
+          angle: 'Use snake_case and `code',
+          postIdea: {
+            caption: 'One * star [open',
+            format: 'Video',
+            hook: 'A *bold_ claim',
+          },
+          topic: 'Best [2026] tools_list',
+          url: 'https://example.com/a_(b)',
+        },
+        {
+          platform: 'tiktok',
+          topic: 'my_topic',
+          type: 'topic',
+          viralScore: 80,
+        },
+      ],
+      { brandLabel: 'My_Brand' },
+    );
+
+    expect(message).toContain('My\\_Brand');
+    expect(message).toContain('Use snake\\_case and \\`code');
+    expect(message).toContain('*A bold_ claim*');
+    expect(message).toContain('One \\* star \\[open');
+    expect(message).toContain(
+      '[Best 2026 tools_list](https://example.com/a_%28b%29)',
+    );
+    expect(message).toContain('• my\\_topic (TikTok)');
+  });
+
+  it('leaves out the last entries rather than exceed one Telegram message', () => {
+    const long = 'word '.repeat(200);
+    const trends = Array.from({ length: 20 }, (_, index) => ({
+      ...leadTrend,
+      angle: long,
+      postIdea: { caption: long, format: 'Video', hook: long },
+      topic: `Topic ${index}`,
+    }));
+
+    const message = buildTrendDigestMessage(trends, { brandLabel: 'Genfeed' });
+
+    expect(message.length).toBeLessThanOrEqual(4096);
+    expect(message).toContain('Topic 0');
+    expect(message).toContain('Topic 1');
+    expect(message).not.toContain('Topic 19');
+  });
+
+  it('never cuts an emoji in half', () => {
+    const message = buildTrendDigestMessage(
+      [{ ...leadTrend, topic: '🚀'.repeat(300) }],
+      {},
+    );
+
+    expect(message.isWellFormed()).toBe(true);
+    expect(message).toContain('🚀...');
+  });
+
+  it('renders an empty digest without crashing', () => {
+    expect(buildTrendDigestMessage([], {})).toBe(
+      '*Your Trend Summary*\n0 topics trending today.',
+    );
   });
 });
 

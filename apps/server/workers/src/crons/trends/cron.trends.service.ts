@@ -4,10 +4,12 @@ import {
 } from '@api/collections/trends/services/modules/trend-refresh-health.service';
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import {
+  buildNicheTrendsRefreshWorkflowDefinition,
   buildScopedTrendsRefreshWorkflowDefinition,
   buildScopedTrendTaskWorkflowDefinition,
   buildTrendDatasetTaskWorkflowDefinition,
   buildTrendsRefreshWorkflowDefinition,
+  NICHE_REFRESH_START_DELAY_MS,
   SCOPED_REFRESH_START_DELAY_MS,
   type ScopedTrendRefreshTask,
   TRENDS_MAINTENANCE_ACTION_IDS,
@@ -67,17 +69,28 @@ export class CronTrendsService implements OnModuleInit {
     this.workflowRunner.registerWorkflow(
       buildScopedTrendsRefreshWorkflowDefinition(),
     );
+    this.workflowRunner.registerWorkflow(
+      buildNicheTrendsRefreshWorkflowDefinition(),
+    );
   }
 
   /**
-   * The platform schedule fires at 00:15 UTC every day; the refresh and its
-   * health check run only on every third UTC day (#11564), counted from the
-   * Unix epoch, so the gap is exactly 3 days across month and year ends. On
-   * the other days nothing is queued and no window closes, so no incident is
-   * raised for a day without a scheduled run.
+   * The platform schedule fires at 00:15 UTC every day and the brand niche
+   * search runs on each of them (#13149). The shared corpus, the native trends
+   * and their health check run only on every third UTC day (#11564), counted
+   * from the Unix epoch, so the gap is exactly 3 days across month and year
+   * ends. No health window closes on the other days, so no incident is raised
+   * for a day without a scheduled run.
    */
   async refreshGlobalTrends(now = new Date()): Promise<void> {
     if (!this.configService.isDevSchedulersEnabled) return;
+    await this.enqueue(
+      buildNicheTrendsRefreshWorkflowDefinition(),
+      'scheduled-niche-trends-refresh',
+      `trends-niche-refresh-${now.toISOString().slice(0, 10)}`,
+      now,
+      NICHE_REFRESH_START_DELAY_MS,
+    );
     if (!isTrendRefreshDay(now)) return;
     try {
       await this.ingestionHealth.checkMissedWindows(now);
@@ -153,7 +166,10 @@ export class CronTrendsService implements OnModuleInit {
     );
     this.workflowRunner.registerAction(
       TRENDS_MAINTENANCE_ACTION_IDS.DISCOVER_SCOPED,
-      () => this.discoverScopedTrendTasks(),
+      ({ input }) =>
+        input.dataset === 'niche-videos'
+          ? this.discoverNicheVideoTasks()
+          : this.discoverNativeTrendTasks(),
     );
     this.workflowRunner.registerAction(
       TRENDS_MAINTENANCE_ACTION_IDS.FETCH_SCOPED,
@@ -189,88 +205,18 @@ export class CronTrendsService implements OnModuleInit {
     };
   }
 
-  private async discoverScopedTrendTasks(): Promise<{
+  private async discoverNativeTrendTasks(): Promise<{
     items: ScopedTrendRefreshTask[];
   }> {
-    const [credentials, preferences] = await Promise.all([
-      this.prisma.credential.findMany({
-        distinct: ['organizationId', 'brandId', 'platform'],
-        select: { brandId: true, organizationId: true, platform: true },
-        where: {
-          brandId: { not: null },
-          isConnected: true,
-          isDeleted: false,
-          organizationId: { not: null },
-          platform: {
-            in: [
-              PrismaCredentialPlatform.INSTAGRAM,
-              PrismaCredentialPlatform.LINKEDIN,
-              PrismaCredentialPlatform.PINTEREST,
-              PrismaCredentialPlatform.REDDIT,
-              PrismaCredentialPlatform.TIKTOK,
-              PrismaCredentialPlatform.TWITTER,
-              PrismaCredentialPlatform.YOUTUBE,
-            ],
-          },
-        },
-      }),
-      // tenant-scope-ignore: trend preferences are read for every organization to plan one platform-wide search
-      this.prisma.trendPreferences.findMany({
-        select: { brandId: true, config: true, organizationId: true },
-        where: { brandId: { not: null }, isDeleted: false },
-      }),
+    const credentials = await this.findConnectedBrandCredentials([
+      PrismaCredentialPlatform.INSTAGRAM,
+      PrismaCredentialPlatform.LINKEDIN,
+      PrismaCredentialPlatform.PINTEREST,
+      PrismaCredentialPlatform.REDDIT,
+      PrismaCredentialPlatform.TIKTOK,
+      PrismaCredentialPlatform.TWITTER,
+      PrismaCredentialPlatform.YOUTUBE,
     ]);
-
-    // A brand is searched on TikTok when it set niche keywords, hashtags or
-    // categories, or has a connected TikTok account (then its description
-    // supplies the query). Never every brand: each run is billed.
-    const nicheBrands = new Map<string, ScopedTrendRefreshTask>();
-    for (const preference of preferences) {
-      if (
-        preference.brandId &&
-        preference.organizationId &&
-        this.hasNicheSignals(preference.config)
-      ) {
-        nicheBrands.set(preference.brandId, {
-          brandId: preference.brandId,
-          dataset: 'niche-videos',
-          organizationId: preference.organizationId,
-          platform: 'tiktok',
-        });
-      }
-    }
-    for (const credential of credentials) {
-      if (
-        credential.platform === PrismaCredentialPlatform.TIKTOK &&
-        credential.brandId &&
-        credential.organizationId &&
-        !nicheBrands.has(credential.brandId)
-      ) {
-        nicheBrands.set(credential.brandId, {
-          brandId: credential.brandId,
-          dataset: 'niche-videos',
-          organizationId: credential.organizationId,
-          platform: 'tiktok',
-        });
-      }
-    }
-
-    // The search is billed per run, so only a brand that read its trends in the
-    // last seven days keeps it. The first read of any other brand starts one
-    // search (TrendsService.noteBrandRead), so an idle brand costs nothing.
-    const unreadNicheBrands = (
-      await Promise.all(
-        [...nicheBrands.values()].map(async (task) =>
-          (await this.trendsService.hasBrandReadRecently(
-            task.organizationId,
-            task.brandId,
-          ))
-            ? null
-            : task.brandId,
-        ),
-      )
-    ).filter((brandId): brandId is string => brandId !== null);
-    for (const brandId of unreadNicheBrands) nicheBrands.delete(brandId);
 
     // A platform missing from this line was never scheduled; compare it with
     // the connected scopes the missed-window check counts for that platform.
@@ -284,28 +230,91 @@ export class CronTrendsService implements OnModuleInit {
     }
     this.loggerService.log('Discovered scoped trend refresh tasks', {
       context: this.context,
-      nicheVideoBrands: nicheBrands.size,
-      nicheVideoBrandsSkippedUnread: unreadNicheBrands.length,
       scheduledByPlatform,
     });
 
     return {
-      items: [
-        ...credentials.flatMap((credential) => {
-          const platform = fromPrismaCredentialPlatform(credential.platform);
-          return credential.organizationId && credential.brandId && platform
-            ? [
-                {
-                  brandId: credential.brandId,
-                  organizationId: credential.organizationId,
-                  platform,
-                },
-              ]
-            : [];
-        }),
-        ...nicheBrands.values(),
-      ],
+      items: credentials.flatMap((credential) => {
+        const platform = fromPrismaCredentialPlatform(credential.platform);
+        return credential.organizationId && credential.brandId && platform
+          ? [
+              {
+                brandId: credential.brandId,
+                organizationId: credential.organizationId,
+                platform,
+              },
+            ]
+          : [];
+      }),
     };
+  }
+
+  /**
+   * A brand is searched on TikTok when it set niche keywords, hashtags or
+   * categories, or has a connected TikTok account (then its description
+   * supplies the query). Never every brand: each run is billed.
+   */
+  private async discoverNicheVideoTasks(): Promise<{
+    items: ScopedTrendRefreshTask[];
+  }> {
+    const [credentials, preferences] = await Promise.all([
+      this.findConnectedBrandCredentials([PrismaCredentialPlatform.TIKTOK]),
+      // tenant-scope-ignore: trend preferences are read for every organization to plan one platform-wide search
+      this.prisma.trendPreferences.findMany({
+        select: { brandId: true, config: true, organizationId: true },
+        where: { brandId: { not: null }, isDeleted: false },
+      }),
+    ]);
+
+    const nicheBrands = new Map<string, ScopedTrendRefreshTask>();
+    for (const { brandId, organizationId } of [
+      ...credentials,
+      ...preferences.filter(({ config }) => this.hasNicheSignals(config)),
+    ]) {
+      if (brandId && organizationId) {
+        nicheBrands.set(brandId, {
+          brandId,
+          dataset: 'niche-videos',
+          organizationId,
+          platform: 'tiktok',
+        });
+      }
+    }
+
+    // The search is billed per run, so only a brand that read its trends in the
+    // last seven days keeps it. The first read of any other brand starts one
+    // search (TrendsService.noteBrandRead), so an idle brand costs nothing.
+    const tasks = [...nicheBrands.values()];
+    const isRead = await Promise.all(
+      tasks.map((task) =>
+        this.trendsService.hasBrandReadRecently(
+          task.organizationId,
+          task.brandId,
+        ),
+      ),
+    );
+    const items = tasks.filter((_task, index) => isRead[index]);
+    this.loggerService.log('Discovered brand niche refresh tasks', {
+      context: this.context,
+      nicheVideoBrands: items.length,
+      nicheVideoBrandsSkippedUnread: tasks.length - items.length,
+    });
+
+    return { items };
+  }
+
+  private findConnectedBrandCredentials(platforms: PrismaCredentialPlatform[]) {
+    return this.prisma.credential.findMany({
+      distinct: ['organizationId', 'brandId', 'platform'],
+      select: { brandId: true, organizationId: true, platform: true },
+      where: {
+        brandId: { not: null },
+        isConnected: true,
+        isDeleted: false,
+        organizationId: { not: null },
+        platform: { in: platforms },
+      },
+    });
   }
 
   private hasNicheSignals(config: unknown): boolean {
@@ -328,6 +337,13 @@ export class CronTrendsService implements OnModuleInit {
     }
 
     if (task.dataset === 'niche-videos') {
+      // A retried refresh, or a search the first read already started, must not
+      // buy the same brand twice.
+      const isClaimed = await this.trendsService.claimBrandNicheRefresh(
+        task.organizationId,
+        task.brandId,
+      );
+      if (!isClaimed) return { count: 0, platform: task.platform };
       return {
         count: await this.trendsService.fetchAndCacheBrandNicheVideos(
           task.organizationId,

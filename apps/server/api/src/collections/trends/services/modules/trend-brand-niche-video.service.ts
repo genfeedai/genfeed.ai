@@ -16,7 +16,7 @@ const BRAND_NICHE_VIDEOS_LIMIT = 45;
  */
 const BRAND_NICHE_DATE_FILTER = 'PAST_MONTH';
 const BRAND_NICHE_CACHE_PREFIX = 'trends:brand-niche-videos';
-// The scoped refresh runs once per interval; keep the snapshot across a missed run.
+// The niche refresh runs once a day; keep the snapshot across missed runs.
 const BRAND_NICHE_TTL_SECONDS = TREND_ITEM_TTL_MS / 1000;
 
 /**

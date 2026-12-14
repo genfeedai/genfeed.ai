@@ -14,6 +14,7 @@ import { SocialAdapterFactory } from '@api/collections/workflows/services/adapte
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import type { TriggerEvent } from '@api/collections/workflows/services/workflow-executor.types';
+import { addTrendDigestAngles } from '@api/collections/workflows/utils/trend-digest-angles.util';
 import {
   readSentDigestKeys,
   rememberSentDigestKeys,
@@ -44,7 +45,6 @@ import {
   buildTrendDigestSubject,
   type RawTrendTopic,
   type RawTrendVideo,
-  type TrendDigestItem,
 } from '@genfeedai/helpers';
 import type {
   DigestTrendsLookup,
@@ -470,7 +470,6 @@ export class WorkflowTrendPublishExecutorRegistrarService {
         appUrl,
         brandLabel: options.brandLabel,
         headerTitle: options.headerTitle,
-        minViralScore: options.minViralScore,
       }),
       subject: buildTrendDigestSubject(items),
     }));
@@ -875,40 +874,8 @@ export class WorkflowTrendPublishExecutorRegistrarService {
       alreadySentCount: assembly.alreadySentCount,
       brandLabel: sources.brand.label,
       sourceTopicCount: assembly.sourceTopicCount,
-      trends: await this.addAngles(trends, assembly.items, sources.brand),
+      trends: await addTrendDigestAngles(trends, assembly.items, sources.brand),
     };
-  }
-
-  /** A failed or partial answer leaves those rows without an idea; it never drops them. */
-  private async addAngles(
-    trends: TrendsService,
-    items: TrendDigestItem[],
-    brand: { description?: string; label: string },
-  ): Promise<TrendDigestItem[]> {
-    if (
-      items.length === 0 ||
-      typeof trends.generateDigestAngles !== 'function'
-    ) {
-      return items;
-    }
-    const angles = await trends.generateDigestAngles(items, {
-      description: brand.description,
-      label: brand.label,
-    });
-    return items.map((item, index) => {
-      const angle = angles.get(index);
-      return angle
-        ? {
-            ...item,
-            angle: angle.angle,
-            postIdea: {
-              caption: angle.caption,
-              format: angle.format,
-              hook: angle.hook,
-            },
-          }
-        : item;
-    });
   }
 
   private async findTrendFromSocialKeywordMatch(params: {

@@ -1,6 +1,6 @@
 /**
  * Trend digest builder — pure render/format helpers shared by:
- *  - the per-user trend-summary cron (apps/server/workers)
+ *  - the per-user trend summary workflow
  *  - the workflow-backed `trendDigest` node (injected into the engine via the API adapter)
  *
  * Pure functions only: no I/O, no `process.env`, no service access. All inputs
@@ -19,6 +19,9 @@ import { buildEmailStatRow } from '../email/system-email-blocks.helper';
 const TRAILING_ZERO_DECIMAL_PATTERN = /\.0$/;
 const TRAILING_SLASH_PATTERN = /\/$/;
 const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
+const WHITESPACE_RUN_PATTERN = /\s+/g;
+const CHAT_MARKER_PATTERN = /[_*[`]/g;
+const BRACKET_PATTERN = /[[\]]/g;
 
 export type TrendDigestItemType = 'video' | 'hashtag' | 'sound' | 'topic';
 
@@ -59,13 +62,11 @@ export interface TrendDigestItem {
 }
 
 export interface TrendDigestOptions {
-  /** Minimum virality score the trends were filtered for (shown in the subtitle). */
-  minViralScore: number;
   /** Absolute URL the email footer links back to. Empty string omits the link. */
   appUrl?: string;
   /** Heading text. Defaults to "Your Trend Summary". */
   headerTitle?: string;
-  /** Brand the topics were chosen for. Shown in the email intro. */
+  /** Brand the topics were chosen for. Shown in the intro. */
   brandLabel?: string;
 }
 
@@ -85,72 +86,6 @@ export function formatTrendCount(num: number): string {
 /** Escapes a string for safe interpolation into the digest HTML. */
 export function escapeTrendHtml(text: string): string {
   return escapeSystemEmailHtml(text);
-}
-
-/** Markdown summary (used for chat/Telegram channels). */
-export function buildTrendDigestMessage(
-  trends: TrendDigestItem[],
-  options: TrendDigestOptions,
-): string {
-  const { minViralScore } = options;
-  const lines: string[] = [
-    `*${options.headerTitle ?? DEFAULT_HEADER_TITLE}*`,
-    `_Filtered for viral score >= ${minViralScore}_`,
-    ``,
-  ];
-
-  const videos = trends.filter((trend) => trend.type === 'video');
-  const hashtags = trends.filter((trend) => trend.type === 'hashtag');
-  const sounds = trends.filter((trend) => trend.type === 'sound');
-  const topics = trends.filter((trend) => trend.type === 'topic');
-
-  if (videos.length > 0) {
-    lines.push(`*Viral Videos:*`);
-    videos.slice(0, 5).forEach((video, index) => {
-      lines.push(
-        `${index + 1}. ${video.topic} (${video.platform}, score: ${video.viralScore})`,
-      );
-    });
-    lines.push(``);
-  }
-
-  if (hashtags.length > 0) {
-    lines.push(`*Trending Hashtags:*`);
-    hashtags.slice(0, 5).forEach((hashtag, index) => {
-      const count = hashtag.usageCount
-        ? ` - ${formatTrendCount(hashtag.usageCount)} posts`
-        : '';
-      lines.push(`${index + 1}. ${hashtag.topic}${count}`);
-    });
-    lines.push(``);
-  }
-
-  if (sounds.length > 0) {
-    lines.push(`*Trending Sounds:*`);
-    sounds.slice(0, 5).forEach((sound, index) => {
-      const count = sound.usageCount
-        ? ` - ${formatTrendCount(sound.usageCount)} uses`
-        : '';
-      lines.push(`${index + 1}. ${sound.topic}${count}`);
-    });
-  }
-
-  if (topics.length > 0) {
-    lines.push(`*Trending Topics:*`);
-    topics.slice(0, 5).forEach((topic, index) => {
-      const count = topic.usageCount
-        ? ` - ${formatTrendCount(topic.usageCount)} mentions`
-        : '';
-      lines.push(
-        `${index + 1}. ${topic.topic} (${topic.platform}, score: ${topic.viralScore})${count}`,
-      );
-    });
-  }
-
-  lines.push(``);
-  lines.push(`_Use these trends to create viral content!_`);
-
-  return lines.join('\n');
 }
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -252,10 +187,24 @@ function linked(
     : inner;
 }
 
+const USAGE_UNITS: Record<TrendDigestItemType, string> = {
+  hashtag: 'posts',
+  sound: 'uses',
+  topic: 'mentions',
+  video: 'views',
+};
+
+function usageLabel(trend: TrendDigestItem): string | null {
+  return trend.usageCount
+    ? `${formatTrendCount(trend.usageCount)} ${USAGE_UNITS[trend.type]}`
+    : null;
+}
+
 function metaHtml(trend: TrendDigestItem, appUrl: string): string {
   const parts = [platformBadgeHtml(trend.platform, appUrl, 20)];
-  if (trend.usageCount) {
-    parts.push(`${formatTrendCount(trend.usageCount)} views`);
+  const usage = usageLabel(trend);
+  if (usage) {
+    parts.push(usage);
   }
   return `<div style="color:${COLORS.mute};font-size:12px;line-height:18px;">${parts.join(' &middot; ')}</div>`;
 }
@@ -402,6 +351,14 @@ function queuedDrafts(rest: TrendDigestItem[]): TrendDigestItem[] {
   return rest.filter((trend) => trend.postIdea).slice(0, DIGEST_DRAFT_LIMIT);
 }
 
+function digestIntro(trends: TrendDigestItem[], brandLabel?: string): string {
+  const readyPosts = readyPostCount(trends);
+  const topicCount = `${trends.length} ${trends.length === 1 ? 'topic' : 'topics'}`;
+  return brandLabel
+    ? `${topicCount} moving in the ${brandLabel} niche${readyPosts > 0 ? `, ${readyPosts} ${readyPosts === 1 ? 'post' : 'posts'} ready for today` : ''}.`
+    : `${topicCount} trending today.`;
+}
+
 export type TrendDigestCadence = 'daily' | 'hourly' | 'weekly';
 
 const CADENCE_PERIOD_LABELS: Record<TrendDigestCadence, string> = {
@@ -433,10 +390,7 @@ export function buildTrendDigestHtml(
   const [lead, ...rest] = trends;
   const drafts = queuedDrafts(rest);
   const readyPosts = readyPostCount(trends);
-  const topicCount = `${trends.length} ${trends.length === 1 ? 'topic' : 'topics'}`;
-  const intro = options.brandLabel
-    ? `${topicCount} moving in the ${options.brandLabel} niche${readyPosts > 0 ? `, ${readyPosts} ${readyPosts === 1 ? 'post' : 'posts'} ready for today` : ''}.`
-    : `${topicCount} trending today.`;
+  const intro = digestIntro(trends, options.brandLabel);
 
   const platforms = new Set(trends.map((trend) => trend.platform.toLowerCase()))
     .size;
@@ -487,4 +441,129 @@ export function buildTrendDigestHtml(
     preheader: lead ? (lead.angle ?? lead.topic) : intro,
     title: headerTitle,
   });
+}
+
+/** Telegram refuses a longer text message. */
+const CHAT_MESSAGE_LIMIT = 4096;
+const CHAT_TOPIC_LIMIT = 140;
+const CHAT_COPY_LIMIT = 400;
+
+/** One line of scraped or generated text, cut to a length that keeps the message readable. */
+function chatLine(text: string, limit: number): string {
+  const line = text.replace(WHITESPACE_RUN_PATTERN, ' ').trim();
+  // Cut by character, so an emoji is never split in half.
+  const characters = [...line];
+  return characters.length > limit
+    ? `${characters.slice(0, limit - 3).join('')}...`
+    : line;
+}
+
+/** Telegram's legacy Markdown: an unescaped marker makes it refuse the message. */
+function chatText(text: string, limit: number = CHAT_COPY_LIMIT): string {
+  return chatLine(text, limit).replace(CHAT_MARKER_PATTERN, '\\$&');
+}
+
+/** Escapes do not work inside bold or a link, so the closing marker is removed. */
+function chatBold(text: string): string {
+  return `*${chatLine(text, CHAT_TOPIC_LIMIT).replaceAll('*', '')}*`;
+}
+
+function chatLink(text: string, url: string): string {
+  const label = chatLine(text, CHAT_TOPIC_LIMIT).replace(BRACKET_PATTERN, '');
+  return `[${label}](${url.replaceAll('(', '%28').replaceAll(')', '%29')})`;
+}
+
+/** The trend's own link, else the first post that carries it. */
+function chatTopic(trend: TrendDigestItem): string {
+  const url = safeUrl(trend.url) ?? safeUrl(trend.posts?.[0]?.url);
+  return url
+    ? chatLink(trend.topic, url)
+    : chatText(trend.topic, CHAT_TOPIC_LIMIT);
+}
+
+function chatMeta(trend: TrendDigestItem): string {
+  return [chatText(platformLabel(trend.platform)), usageLabel(trend)]
+    .filter((part): part is string => Boolean(part))
+    .join(' · ');
+}
+
+function chatLead(trend: TrendDigestItem, appUrl: string): string {
+  const url = safeUrl(appUrl);
+  return [
+    '*Lead story*',
+    chatTopic(trend),
+    chatMeta(trend),
+    trend.angle ? chatText(trend.angle) : null,
+    trend.postIdea ? `\n${chatIdea(trend.postIdea)}` : null,
+    trend.postIdea && url ? chatLink('Create this post', url) : null,
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
+}
+
+function chatIdea(idea: TrendDigestPostIdea): string {
+  return [
+    `Post idea · ${chatText(idea.format)}`,
+    chatBold(idea.hook),
+    chatText(idea.caption),
+  ].join('\n');
+}
+
+function chatDraft(trend: TrendDigestItem): string {
+  return [
+    trend.postIdea ? chatIdea(trend.postIdea) : null,
+    `From: ${chatTopic(trend)} (${chatMeta(trend)})`,
+    trend.angle ? chatText(trend.angle) : null,
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
+}
+
+function chatRow(trend: TrendDigestItem): string {
+  return [
+    `• ${chatTopic(trend)} (${chatMeta(trend)})`,
+    trend.angle ? chatText(trend.angle) : null,
+    trend.postIdea
+      ? `${chatText(trend.postIdea.format)}: ${chatText(trend.postIdea.hook)}`
+      : null,
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
+}
+
+/** A heading travels with its first entry, so a cut never leaves it alone. */
+function chatSection(title: string, entries: string[]): string[] {
+  return entries.map((entry, index) =>
+    index === 0 ? `*${title}*\n${entry}` : entry,
+  );
+}
+
+/**
+ * The same digest as the email, as Telegram Markdown. Entries that do not fit
+ * one message are left out from the end.
+ */
+export function buildTrendDigestMessage(
+  trends: TrendDigestItem[],
+  options: TrendDigestOptions,
+): string {
+  const [lead, ...rest] = trends;
+  const drafts = queuedDrafts(rest);
+  const blocks = [
+    ...(lead ? [chatLead(lead, options.appUrl ?? '')] : []),
+    ...chatSection('Ready to post today', drafts.map(chatDraft)),
+    ...chatSection(
+      'Also moving in your niche',
+      rest.filter((trend) => !drafts.includes(trend)).map(chatRow),
+    ),
+  ];
+
+  let message = `${chatBold(options.headerTitle ?? DEFAULT_HEADER_TITLE)}\n${chatText(digestIntro(trends, options.brandLabel))}`;
+  for (const block of blocks) {
+    const next = `${message}\n\n${block}`;
+    if (next.length > CHAT_MESSAGE_LIMIT) {
+      break;
+    }
+    message = next;
+  }
+  return message;
 }
