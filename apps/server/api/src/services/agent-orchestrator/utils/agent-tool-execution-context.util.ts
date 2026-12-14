@@ -1,0 +1,62 @@
+import type { ExecuteToolRoundParams } from '@api/services/agent-orchestrator/interfaces/agent-turn-round-runner.interface';
+import type { PreparedAgentToolCall } from '@api/services/agent-orchestrator/tools/agent-tool-confirmation.service';
+import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { hasGenerationHoldIntent } from '@api/services/agent-orchestrator/utils/agent-generation-hold-intent.util';
+
+/** What one tool call of a round may know about its turn. */
+export function buildToolExecutionContext(
+  params: ExecuteToolRoundParams,
+  confirmationContext: PreparedAgentToolCall['confirmationContext'],
+  currentOperatorMessage: string | null,
+): ToolExecutionContext {
+  const {
+    attachmentUrls,
+    context,
+    generationPriority,
+    policy,
+    thinkingModel,
+    threadId,
+  } = params;
+  return {
+    isProactive: params.source === 'proactive',
+    ...(context.agentBrief ? { agentBrief: context.agentBrief } : {}),
+    apiKeyContext: context.apiKeyContext,
+    initiatingPrincipal: context.initiatingPrincipal,
+    attachmentUrls,
+    autonomyMode: context.autonomyMode ?? policy.autonomyMode,
+    ...(context.creditBudget !== undefined
+      ? {
+          creditBudget: Math.max(
+            0,
+            context.creditBudget - params.state.totalCreditsUsed,
+          ),
+        }
+      : {}),
+    brandId: policy.brandId,
+    creditGovernance: policy.creditGovernance,
+    generationModelOverride: policy.generationModelOverride,
+    generationMode: context.generationMode,
+    generationEntry: context.generationEntry,
+    generationPriority,
+    generationSettings: context.generationSettings,
+    knowledgeSelection: context.knowledgeSelection,
+    ...(context.requestedSkillSlugs?.length
+      ? { requestedSkillSlugs: context.requestedSkillSlugs }
+      : {}),
+    organizationId: context.organizationId,
+    platform: policy.platform,
+    qualityTier: policy.qualityTier,
+    reviewModelOverride: policy.reviewModelOverride,
+    runId: context.executionId,
+    hostSupportsApproval: context.hostSupportsApproval ?? true,
+    ...(confirmationContext ?? {}),
+    ...(hasGenerationHoldIntent(currentOperatorMessage)
+      ? { isGenerationReviewRequested: true }
+      : {}),
+    strategyId: context.strategyId,
+    thinkingModel,
+    threadId,
+    userId: context.userId,
+    validatedScope: policy.scope,
+  };
+}
