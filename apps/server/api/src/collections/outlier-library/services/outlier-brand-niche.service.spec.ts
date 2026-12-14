@@ -48,7 +48,7 @@ describe('OutlierBrandNicheService', () => {
         where: {
           isDeleted: false,
           OR: [{ brandId: null }, { brand: { is: { isDeleted: false } } }],
-          organization: { isDeleted: false },
+          organization: { is: { isDeleted: false } },
         },
       }),
     );

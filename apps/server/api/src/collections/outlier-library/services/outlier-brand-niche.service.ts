@@ -36,6 +36,7 @@ export class OutlierBrandNicheService {
   constructor(private readonly prisma: PrismaService) {}
 
   async listNiches(): Promise<OutlierNiche[]> {
+    // tenant-scope-ignore: platform sweep over every organization's preferences; only fixed niche keys are returned
     const preferences = await this.prisma.trendPreferences.findMany({
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
       select: { config: true },
@@ -43,7 +44,7 @@ export class OutlierBrandNicheService {
       where: {
         isDeleted: false,
         OR: [{ brandId: null }, { brand: { is: { isDeleted: false } } }],
-        organization: { isDeleted: false },
+        organization: { is: { isDeleted: false } },
       },
     });
     const niches = new Set<OutlierNiche>();

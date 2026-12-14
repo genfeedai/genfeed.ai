@@ -6,11 +6,7 @@ import {
 } from '@api/server.dependencies';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { TwitterMediaSource } from '@api/services/integrations/twitter/services/twitter-media-download.util';
-import type {
-  TwitterTimelinePost,
-  TwitterTimelineResponse,
-} from '@api/services/integrations/twitter/services/twitter-native-timeline.types';
-import { mapTwitterTimeline } from '@api/services/integrations/twitter/services/twitter-native-timeline.util';
+import type { TwitterTimelinePost } from '@api/services/integrations/twitter/services/twitter-native-timeline.types';
 import {
   isTwitterAuthorizationError,
   isTwitterRateLimitError,
@@ -43,12 +39,12 @@ import {
 import {
   TwitterReadService,
   type TwitterResolvedUser,
+  type TwitterUserTimelineOptions,
 } from './twitter-read.service';
 import {
   type TwitterAnalyticsResult,
   TwitterResponseMapper,
   type TwitterTrendResult,
-  type TwitterUserResponse,
 } from './twitter-response.mapper';
 import {
   shouldRefreshTwitterAccessToken,
@@ -66,8 +62,6 @@ export {
   resolveTwitterReplySettings,
   TwitterArticleMediaScopeError,
 } from './twitter-publishing.service';
-
-const LEADING_AT_SIGN_PATTERN = /^@/;
 
 /**
  * Catalog reply-policy values translated to Twitter's `reply_settings`
@@ -376,73 +370,9 @@ export class TwitterService {
    */
   public async getUserTimelineByUsername(
     username: string,
-    options: {
-      captureBreakoutEvidence?: boolean;
-      maxResults?: number;
-      excludeReplies?: boolean;
-      excludeRetweets?: boolean;
-      sinceId?: string;
-      /** Decrypted OAuth2 user access token (brand credential). */
-      accessToken?: string;
-    } = {},
+    options: TwitterUserTimelineOptions = {},
   ): Promise<TwitterTimelinePost[]> {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    const cleanUsername = username.replace(LEADING_AT_SIGN_PATTERN, '');
-    const maxResults = Math.min(Math.max(options.maxResults ?? 25, 5), 100);
-    const client = options.accessToken
-      ? new TwitterApi(options.accessToken)
-      : this.twitterClient;
-
-    try {
-      const userResult = (await client.v2.get(
-        `users/by/username/${encodeURIComponent(cleanUsername)}`,
-        { 'user.fields': 'public_metrics,profile_image_url' },
-      )) as TwitterUserResponse;
-      const user = this.responseMapper.mapUser(userResult);
-      if (!user) {
-        return [];
-      }
-
-      const exclude: string[] = [];
-      if (options.excludeReplies) {
-        exclude.push('replies');
-      }
-      if (options.excludeRetweets) {
-        exclude.push('retweets');
-      }
-
-      const params: Record<string, string | number | string[]> = {
-        expansions: 'author_id,attachments.media_keys',
-        max_results: maxResults,
-        'media.fields': 'type,url,preview_image_url,variants',
-        'tweet.fields':
-          options.captureBreakoutEvidence && options.accessToken
-            ? 'created_at,public_metrics,organic_metrics,author_id,referenced_tweets,in_reply_to_user_id,attachments'
-            : 'created_at,public_metrics,author_id,referenced_tweets,in_reply_to_user_id,attachments',
-        'user.fields': 'username,name,public_metrics,profile_image_url',
-      };
-      if (exclude.length > 0) {
-        params.exclude = exclude;
-      }
-      if (options.sinceId) {
-        params.since_id = options.sinceId;
-      }
-
-      const result = (await client.v2.get(
-        `users/${user.id}/tweets`,
-        params,
-      )) as TwitterTimelineResponse;
-
-      return mapTwitterTimeline(
-        result,
-        user,
-        this.responseMapper,
-        Boolean(options.captureBreakoutEvidence),
-      );
-    } catch (error: unknown) {
-      this.loggerService.error(`${caller} failed for @${cleanUsername}`, error);
-      throw error;
-    }
+    return this.readService.getUserTimelineByUsername(username, options);
   }
 
   /**
