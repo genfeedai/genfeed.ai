@@ -13,26 +13,55 @@ vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
 vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
   useConnectorsModalHref: () => () => '/connect',
 }));
+const outage = vi.hoisted(() => ({ active: false }));
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => ({
-    searchReport: async ({ brandId }: { brandId: string }) => ({
-      properties: ['sc-domain:example.com'],
-      report: {
-        startDate: '2026-10-01',
-        endDate: '2026-10-28',
-        opportunities: [
-          {
-            query: 'photo restyle',
-            reason: 'ranking',
-            position: 8,
-            clicks: 2,
-            impressions: 56,
-            page: 'https://example.com',
-            brief: `Restyle guide for ${brandId}`,
+    searchReport: async ({
+      brandId,
+      propertiesOnly,
+      archive,
+      siteUrl,
+    }: {
+      brandId: string;
+      propertiesOnly?: boolean;
+      archive?: boolean;
+      siteUrl?: string;
+    }) => {
+      if (outage.active) {
+        if (propertiesOnly) return { properties: ['sc-domain:example.com'] };
+        if (archive && siteUrl === 'sc-domain:example.com')
+          return { archive: [] };
+        throw new Error('Google unavailable');
+      }
+      return {
+        properties: ['sc-domain:example.com'],
+        report: {
+          siteUrl: 'sc-domain:example.com',
+          current: { clicks: 20, impressions: 100, ctr: 0.2, position: 4 },
+          previous: { clicks: 10, impressions: 100, ctr: 0.1, position: 5 },
+          generativeAi: {
+            current: { clicks: 3, impressions: 12, ctr: 0.25 },
+            previous: null,
           },
-        ],
-      },
-    }),
+          queries: [],
+          sitemaps: [],
+          audits: [],
+          startDate: '2026-10-01',
+          endDate: '2026-10-28',
+          opportunities: [
+            {
+              query: 'photo restyle',
+              reason: 'ranking',
+              position: 8,
+              clicks: 2,
+              impressions: 56,
+              page: 'https://example.com',
+              brief: `Restyle guide for ${brandId}`,
+            },
+          ],
+        },
+      };
+    },
   }),
 }));
 vi.mock('next-intl', () => ({
@@ -49,4 +78,27 @@ it('turns the selected brand opportunity into an editable brief only on request'
   expect(draft).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'use' }));
   expect(draft).toHaveBeenCalledWith('Restyle guide for brand');
+});
+
+it('separates AI metrics and exposes daily history on the analytics view', async () => {
+  render(<OrganicSearchPanel />, { wrapper: queryClientWrapper() });
+  fireEvent.click(screen.getByText('title'));
+  expect(await screen.findByText('aiSearch')).toBeInTheDocument();
+  expect(screen.getByText('25%')).toBeInTheDocument();
+  expect(screen.getByText('20%')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'archive' }));
+  expect(await screen.findByText('noArchive')).toBeInTheDocument();
+});
+
+it('keeps archive downloads available when the first live report fails', async () => {
+  outage.active = true;
+  try {
+    render(<OrganicSearchPanel />, { wrapper: queryClientWrapper() });
+    fireEvent.click(screen.getByText('title'));
+    expect(await screen.findByText('failed')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'archive' }));
+    expect(await screen.findByText('noArchive')).toBeInTheDocument();
+  } finally {
+    outage.active = false;
+  }
 });

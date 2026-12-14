@@ -96,6 +96,7 @@ export class GoogleSearchConsoleService {
           `${this.BASE_URL}/sites/${encodeURIComponent(params.siteUrl)}/searchAnalytics/query`,
           {
             dimensions,
+            ...(params.scope === 'generativeAi' ? { scope: params.scope } : {}),
             endDate: params.endDate,
             rowLimit,
             startDate: params.startDate,

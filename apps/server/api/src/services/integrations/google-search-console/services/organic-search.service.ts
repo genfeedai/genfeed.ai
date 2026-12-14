@@ -1,6 +1,7 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { CacheService } from '@api/services/cache/cache.service';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type {
   GoogleSearchConsoleDimension,
@@ -18,12 +19,24 @@ import {
 } from './organic-search.util';
 import { auditSearchPage, isPropertyPage } from './search-page-audit.util';
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+interface SearchBinding {
+  organizationId: string;
+  userId: string;
+  brandId: string;
+  credentialId: string;
+  siteUrl: string;
+}
+
 interface SearchScope {
   organizationId: string;
   userId: string;
   brandId: string;
   siteUrl?: string;
   days?: number;
+  archive?: boolean;
+  propertiesOnly?: boolean;
 }
 @Traced()
 @Injectable()
@@ -32,6 +45,7 @@ export class OrganicSearchService {
     private readonly credentials: CredentialsService,
     private readonly google: GoogleSearchConsoleService,
     private readonly cache: CacheService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async read(
@@ -69,6 +83,7 @@ export class OrganicSearchService {
     const properties = accounts.flatMap((account) =>
       account.externalId ? [account.externalId] : [],
     );
+    if (scope.propertiesOnly) return { properties };
     const selected =
       siteUrl ?? (properties.length === 1 ? properties[0] : undefined);
     if (!selected) return { properties };
@@ -77,9 +92,51 @@ export class OrganicSearchService {
       throw new BadRequestException(
         'Choose a connected Search Console property.',
       );
+    const binding = {
+      organizationId,
+      brandId,
+      userId,
+      credentialId: account.id,
+      siteUrl: selected,
+    };
+    if (scope.archive) {
+      const archive: NonNullable<OrganicSearchResult['archive']> = [];
+      const batchSize = 1000;
+      for (;;) {
+        const last = archive.at(-1);
+        const batch = await this.prisma.searchDailyMetric.findMany({
+          take: batchSize,
+          ...(last
+            ? {
+                cursor: {
+                  credentialId_organizationId_brandId_userId_siteUrl_day_generativeAi:
+                    {
+                      ...binding,
+                      day: last.day,
+                      generativeAi: last.generativeAi,
+                    },
+                },
+                skip: 1,
+              }
+            : {}),
+          where: binding,
+          select: {
+            day: true,
+            generativeAi: true,
+            clicks: true,
+            impressions: true,
+            position: true,
+          },
+          orderBy: [{ day: 'asc' }, { generativeAi: 'asc' }],
+        });
+        archive.push(...batch);
+        if (batch.length < batchSize) break;
+      }
+      return { properties, archive };
+    }
     const window = searchWindows(days, now);
     const key = JSON.stringify([
-      'organic-search',
+      'organic-search-v2',
       organizationId,
       brandId,
       userId,
@@ -93,9 +150,18 @@ export class OrganicSearchService {
       await this.cache.get<NonNullable<OrganicSearchResult['weeklyReview']>>(
         weeklyKey,
       );
-    const cached = await this.cache.get<OrganicSearchReport>(reportKey);
+    const cached = scheduled
+      ? undefined
+      : await this.cache.get<OrganicSearchReport>(reportKey);
     const report =
-      cached ?? (await this.freshReport(account, scope, selected, window));
+      cached ??
+      (await this.freshReport(
+        account,
+        scope,
+        selected,
+        window,
+        scheduled ? binding : undefined,
+      ));
     if (!cached) await this.cache.set(reportKey, report, { ttl: 86400 });
     if (
       scheduled &&
@@ -116,6 +182,7 @@ export class OrganicSearchService {
     scope: SearchScope,
     selected: string,
     window: ReturnType<typeof searchWindows>,
+    archive?: SearchBinding,
   ) {
     const { organizationId, userId, brandId } = scope;
     if (!account.accessToken)
@@ -142,12 +209,18 @@ export class OrganicSearchService {
         throw new BadRequestException('Reconnect Search Console.');
       token = refreshed.accessToken;
     }
-    return this.collect(EncryptionUtil.decrypt(token), selected, window);
+    return this.collect(
+      EncryptionUtil.decrypt(token),
+      selected,
+      window,
+      archive,
+    );
   }
   private async collect(
     token: string,
     siteUrl: string,
     window: ReturnType<typeof searchWindows>,
+    archive?: SearchBinding,
   ): Promise<OrganicSearchReport> {
     const rows = async (
       dimensions: GoogleSearchConsoleDimension[],
@@ -163,9 +236,64 @@ export class OrganicSearchService {
           endDate: previous ? window.previousEndDate : window.endDate,
         })
       ).rows;
-    const [daily, before, pages, priorPages] = await Promise.all([
-      rows(['date']),
-      rows(['date'], true),
+    // Date-only requests fit Google's entire retention window in one page.
+    const dated = async (generativeAi: boolean) => {
+      const start = new Date(window.endDate);
+      start.setUTCMonth(start.getUTCMonth() - 16, 1);
+      const { rows: history } = await this.google.getSearchAnalytics(token, {
+        siteUrl,
+        dimensions: ['date'],
+        rowLimit: 1000,
+        startDate: archive
+          ? start.toISOString().slice(0, 10)
+          : window.previousStartDate,
+        endDate: window.endDate,
+        ...(generativeAi ? { scope: 'generativeAi' as const } : {}),
+      });
+      return history.filter(
+        (row) => row.date && DAY.test(row.date) && row.date <= window.endDate,
+      );
+    };
+    const [history, ai] = await Promise.all([
+      dated(false),
+      dated(true).catch(() => null),
+    ]);
+    if (archive) {
+      const data = [history, ai ?? []].flatMap((series, index) =>
+        series.map((row) => ({
+          ...archive,
+          day: row.date as string,
+          generativeAi: index === 1,
+          clicks: row.clicks,
+          impressions: row.impressions,
+          position: index === 1 ? null : row.position,
+        })),
+      );
+      if (data.length)
+        await this.prisma.searchDailyMetric.createMany({
+          data,
+          skipDuplicates: true,
+        });
+    }
+    const period = (series: typeof history, previous = false) =>
+      series.filter(
+        ({ date }) =>
+          date &&
+          (previous
+            ? date >= window.previousStartDate && date <= window.previousEndDate
+            : date >= window.startDate),
+      );
+    const daily = period(history);
+    const before = period(history, true);
+    const aiTotals = (series: typeof history) => {
+      if (!series.length) return null;
+      const { clicks, impressions, ctr } = searchTotals(series);
+      return { clicks, impressions, ctr };
+    };
+    const generativeAi = ai
+      ? { current: aiTotals(period(ai)), previous: aiTotals(period(ai, true)) }
+      : null;
+    const [pages, priorPages] = await Promise.all([
       rows(['page']),
       rows(['page'], true),
     ]);
@@ -199,6 +327,7 @@ export class OrganicSearchService {
     return {
       siteUrl,
       ...window,
+      generativeAi,
       current: searchTotals(daily),
       previous: searchTotals(before),
       daily,

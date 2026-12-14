@@ -310,6 +310,12 @@ export const FIRST_ORDER_TARGETS: readonly FirstOrderCascadeTarget[] = [
     orgField: 'organizationId',
   },
   {
+    delegate: 'searchDailyMetric',
+    table: 'search_daily_metrics',
+    brandField: 'brandId',
+    orgField: 'organizationId',
+  },
+  {
     delegate: 'accountAnalyticsSnapshot',
     table: 'account_analytics_snapshots',
     brandField: 'brandId',

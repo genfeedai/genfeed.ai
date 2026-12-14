@@ -1,5 +1,12 @@
 {
   "organicSearch": {
+    "aiSearch": "Google Übersichten mit KI und KI-Modus",
+    "archive": "Tagesverlauf herunterladen (CSV)",
+    "noArchive": "Der Verlauf erscheint nach der ersten Synchronisierung mit Daten.",
+    "citations": "KI-Zitate und Erwähnungen",
+    "importHint": "Öffne eine CSV von Bing oder Clarity oder bereite ChatGPT Business Hub-Daten mit den Spalten Date, Mentions und Website Clicks vor. Die Datei bleibt in diesem Tab.",
+    "invalidCsv": "CSV bis 2 MB mit Datum, Seite, Thema oder Anfrage und ganzzahligen Zitaten, Erwähnungen oder Klicks. Englische Spaltennamen verwenden.",
+    "topRows": "Erste {count} von {total} Zeilen nach der ersten Kennzahl",
     "title": "Organische Suche",
     "briefs": "Suchpotenzial",
     "property": "Property auswählen",
