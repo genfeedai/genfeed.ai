@@ -756,6 +756,75 @@ async function observationHarness() {
   return { ...h, context, metrics };
 }
 describe('C4 daily upsert, committed physical capture and awaited refresh', () => {
+  it('applies the daily metrics to a concurrent winner in the same scope', async () => {
+    const h = await observationHarness();
+    const winner = { id: 'winner', totalLikes: 0 };
+    h.upsert
+      .mockRejectedValueOnce({ code: 'P2002' })
+      .mockImplementation(async ({ where, update }) => {
+        expect(where).toEqual({
+          postId_platform_date: {
+            postId: 'post_1',
+            platform: TWITTER,
+            date: expect.any(Date),
+          },
+          organizationId: 'org_1',
+          isDeleted: false,
+        });
+        return Object.assign(winner, update);
+      });
+
+    await h.service.updateTodayAnalytics(
+      'post_1',
+      TWITTER,
+      h.metrics,
+      h.context,
+      analyticsCollectionAuthorizationFixture,
+    );
+    expect(winner.totalLikes).toBe(h.metrics.totalLikes);
+  });
+
+  it('leaves the winning row untouched if collection access expires before retry', async () => {
+    const h = await observationHarness();
+    let revoked = false;
+    const winner = { id: 'winner', totalLikes: 0 };
+    h.upsert
+      .mockImplementationOnce(async () => {
+        revoked = true;
+        throw Object.assign(new Error('Daily row exists'), { code: 'P2002' });
+      })
+      .mockImplementation(async ({ update }) => Object.assign(winner, update));
+
+    await expect(
+      h.service.updateTodayAnalytics('post_1', TWITTER, h.metrics, h.context, {
+        ...analyticsCollectionAuthorizationFixture,
+        admit: async () => {
+          if (revoked) throw new Error('Collection access expired');
+        },
+      }),
+    ).rejects.toThrow('Collection access expired');
+    expect(winner.totalLikes).toBe(0);
+  });
+
+  it.each(['P2002', 'P2024'])(
+    'surfaces persistent %s without capturing a snapshot',
+    async (code) => {
+      const h = await observationHarness();
+      const error = { code };
+      h.upsert.mockRejectedValue(error);
+      await expect(
+        h.service.updateTodayAnalytics(
+          'post_1',
+          TWITTER,
+          h.metrics,
+          h.context,
+          analyticsCollectionAuthorizationFixture,
+        ),
+      ).rejects.toBe(error);
+      expect(h.capture).not.toHaveBeenCalled();
+    },
+  );
+
   it('awaits upsert then capture commitment before scoped account read and notification', async () => {
     const h = await observationHarness(),
       trace: string[] = [];
