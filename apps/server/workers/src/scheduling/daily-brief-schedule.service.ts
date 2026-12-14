@@ -30,11 +30,13 @@ export class DailyBriefScheduleService {
       const rows = await this.prisma.analyticsDailyCoach.findMany({
         where: {
           isEnabled: true,
-          user: { isDeleted: false },
+          user: { is: { isDeleted: false } },
           brand: {
-            isDeleted: false,
-            isActive: true,
-            organization: { isDeleted: false },
+            is: {
+              isDeleted: false,
+              isActive: true,
+              organization: { is: { isDeleted: false } },
+            },
           },
           ...(cursor ? { userId: { gt: cursor } } : {}),
         },

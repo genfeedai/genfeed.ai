@@ -126,11 +126,13 @@ export class DailyCoachService {
         brandId,
         isDeleted: false,
         post: {
-          organizationId,
-          brandId,
-          isDeleted: false,
-          status: 'published',
-          publishedAt: { gte: new Date(now.getTime() - 86400000), lte: now },
+          is: {
+            organizationId,
+            brandId,
+            isDeleted: false,
+            status: 'published',
+            publishedAt: { gte: new Date(now.getTime() - 86400000), lte: now },
+          },
         },
       },
       orderBy: [{ date: 'desc' }, { postId: 'asc' }],
