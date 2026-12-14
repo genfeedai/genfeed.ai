@@ -172,7 +172,10 @@ export function classifyModelPricingAttention(
         {
           ...identity,
           ...quantities,
-          // A duration-priced variant is quoted for its own duration.
+          // Use the measured quantities represented by this variant.
+          width: selectorNumber(selectors.width) ?? quantities.width,
+          height: selectorNumber(selectors.height) ?? quantities.height,
+          ...(selectors.hasVideoInput === false ? { inputDuration: 0 } : {}),
           ...(selectorNumber(selectors.duration) !== null
             ? { duration: selectorNumber(selectors.duration) as number }
             : {}),
