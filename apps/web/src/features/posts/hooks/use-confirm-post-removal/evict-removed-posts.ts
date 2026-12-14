@@ -1,6 +1,5 @@
 import { updateCachedQueries } from '@hooks/auth/update-cached-queries/update-cached-queries';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
-import { PUBLISHING_LIBRARY_QUERY_KEY } from '@/features/posts/library/publishing-content-library.helpers';
 import type { PublishingContentCollections } from '@/features/posts/library/use-publishing-in-flight-overlay';
 
 /** The other cached reads that list posts or releases, matched by their first key. */
@@ -25,7 +24,7 @@ function isPostListQuery(queryKey: QueryKey): boolean {
  * The library without the removed posts. A release leaves with its last
  * target: the server lists no release whose posts are all deleted.
  */
-export function withoutRemovedPosts(
+function withoutRemovedPosts(
   collections: PublishingContentCollections,
   removedIds: ReadonlySet<string>,
 ): PublishingContentCollections {
@@ -60,7 +59,7 @@ export async function evictRemovedPosts(
     return;
   }
   const removed = new Set(removedIds);
-  const libraryFilters = { queryKey: [PUBLISHING_LIBRARY_QUERY_KEY] };
+  const libraryFilters = { queryKey: ['publishing-posts-library'] };
 
   await updateCachedQueries<PublishingContentCollections>(
     queryClient,

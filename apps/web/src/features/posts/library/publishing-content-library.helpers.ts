@@ -21,9 +21,6 @@ import type {
   PublishingContentMedia,
 } from '@/features/posts/props/publishing-content-entry.props';
 
-/** First key of the Posts library read; the shared delete flow patches it. */
-export const PUBLISHING_LIBRARY_QUERY_KEY = 'publishing-posts-library';
-
 const SEPARATORS_PATTERN = /[_-]/g;
 
 const PUBLISHING_CONTENT_TYPES = ['post', 'article', 'newsletter'] as const;

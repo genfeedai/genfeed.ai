@@ -35,7 +35,7 @@ function build(options: {
 }) {
   const posts = options.posts.map((post) => ({ ...post }));
   /** Releases by id, live unless deleted, from the posts' `groupId`. */
-  const releases = new Map(
+  const releases = new Map<string, { isDeleted: boolean }>(
     options.posts.flatMap((row) =>
       row.groupId ? [[row.groupId, { isDeleted: false }] as const] : [],
     ),

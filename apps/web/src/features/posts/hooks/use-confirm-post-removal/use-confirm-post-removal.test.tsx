@@ -296,8 +296,8 @@ describe('useConfirmPostRemoval', () => {
       newsletters: [],
       posts: [failed, kept],
       releases: [
-        { id: 'release-1', targets: [failed] },
-        { id: 'release-2', targets: [failed, kept] },
+        { id: 'release-1', targets: [{ id: failed.id }] },
+        { id: 'release-2', targets: [{ id: failed.id }, { id: kept.id }] },
       ] as IReleaseGroup[],
     });
     client.setQueryData(listKey, [failed, kept]);
