@@ -230,10 +230,17 @@ function buildCase({ outputs, requests, seed, variantIndex }: Draw): Case {
       dimensions[key] = pick(seed, key, min, max);
     }
   }
-  // `duration` is both an option and a billed quantity: they must agree.
-  if (typeof variant.rate.when.duration === 'number') {
-    dimensions.duration = variant.rate.when.duration;
+  // Measured dimensions must agree with the selected tariff.
+  const when = variant.rate.when;
+  for (const key of ['duration', 'width', 'height', 'framesPerSecond']) {
+    if (typeof when[key] === 'number') dimensions[key] = when[key];
   }
+  if (when.hasVideoInput === false) dimensions.inputDuration = 0;
+  // A flat reference fee still needs the output component's resolution.
+  const output = variant.entry.rates.find(
+    (rate) => rate.component === 'output',
+  );
+  const selectors = Object.keys(when).length ? when : (output?.when ?? when);
   const dispatchInput = variant.entry.variantRules
     ? dispatchInputFor(variant.entry.variantRules, variant.rate.when)
     : {};
@@ -247,7 +254,7 @@ function buildCase({ outputs, requests, seed, variantIndex }: Draw): Case {
       outputs,
       provider: variant.profile.provider,
       requests,
-      selectors: { ...variant.rate.when },
+      selectors: { ...selectors },
     } as ModelBillableQuoteRequest,
     requests,
     variant,

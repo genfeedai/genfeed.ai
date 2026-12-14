@@ -5,6 +5,7 @@ import type {
   AgentUiActionOf,
 } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
+import type { AgentGeneratedAsset } from '@genfeedai/agent/services/agent-api.types';
 import { normalizeAgentAssetHref } from '@genfeedai/agent/utils/normalize-agent-app-href';
 import {
   ButtonSize,
@@ -20,8 +21,10 @@ import {
 } from '@genfeedai/contracts/constants';
 import { collectConnectPlatforms } from '@genfeedai/contracts/interfaces';
 import { keyListItems } from '@genfeedai/helpers/ui/list/key-list-items';
+import { buildGenerationEtaSnapshot } from '@helpers/generation-eta.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
+import GenerationPlaceholder from '@ui/feedback/generation-placeholder/GenerationPlaceholder';
 import GenerationStatus from '@ui/feedback/generation-status/GenerationStatus';
 import GenerationFeedback from '@ui/generation-receipts/GenerationFeedback';
 import KnowledgeReceiptList from '@ui/knowledge/KnowledgeReceiptList';
@@ -226,6 +229,8 @@ function ContentPreview({
   const [reconciledUrl, setReconciledUrl] = useState<string>();
   const [assetStatus, setAssetStatus] = useState<string>();
   const [reconciliationError, setReconciliationError] = useState<string>();
+  const [pendingAsset, setPendingAsset] = useState<AgentGeneratedAsset>();
+  const [mountedAt] = useState(() => Date.now());
 
   // use-effect-audit: ignore abortable asset reconciliation polling
   useEffect(() => {
@@ -249,6 +254,7 @@ function ContentPreview({
         if (controller.signal.aborted) return;
         const status = asset.status.toLowerCase();
         setAssetStatus(status);
+        setPendingAsset(asset);
         if (UNAVAILABLE_ASSET_STATUSES.has(status)) return;
         if (asset.url && status !== 'processing') {
           setReconciledUrl(asset.url);
@@ -306,6 +312,15 @@ function ContentPreview({
     (hasNoMedia &&
       !isUnavailable &&
       Boolean(apiService && action.assetId && action.assetKind));
+  const isVisualAsset =
+    action.assetKind === 'image' || action.assetKind === 'video';
+  // Until the asset reports its size, images hold a square and videos 16:9.
+  const pendingAspectRatio =
+    pendingAsset?.width && pendingAsset.height
+      ? `${pendingAsset.width} / ${pendingAsset.height}`
+      : action.assetKind === 'video'
+        ? '16 / 9'
+        : '1 / 1';
   const assetKindLabel =
     action.assetKind === 'video'
       ? 'Video'
@@ -416,19 +431,40 @@ function ContentPreview({
           title={previewTitle}
         />
       )}
-      {/* Skeleton placeholder when card has no media yet (processing state) */}
-      {hasNoMedia && isProcessing && (
+      {/* The media's tile, with an estimated percentage, until the asset is ready */}
+      {hasNoMedia && isProcessing && isVisualAsset && (
+        <GenerationPlaceholder
+          label={`${assetKindLabel} generation in progress`}
+          startedAt={pendingAsset?.createdAt ?? mountedAt}
+          estimatedDurationMs={
+            buildGenerationEtaSnapshot({
+              type: action.assetKind === 'video' ? 'video' : 'image',
+              model: pendingAsset?.model,
+              width: pendingAsset?.width,
+              height: pendingAsset?.height,
+            })?.estimatedDurationMs
+          }
+          progress={pendingAsset?.generationProgress}
+          aspectRatio={pendingAspectRatio}
+        >
+          <GenerationStatus
+            status="generating"
+            assetLabel={assetKindLabel.toLowerCase()}
+            compact
+            isStacked
+          />
+        </GenerationPlaceholder>
+      )}
+      {hasNoMedia && isProcessing && !isVisualAsset && (
         <div
           aria-label={`${assetKindLabel} generation in progress`}
-          className="grid grid-cols-3 gap-2"
+          className="rounded-lg border border-border bg-muted/20"
           role="status"
         >
-          <div className="col-span-3 flex aspect-video items-center justify-center rounded-lg border border-border bg-muted/20">
-            <GenerationStatus
-              status="generating"
-              assetLabel={assetKindLabel.toLowerCase()}
-            />
-          </div>
+          <GenerationStatus
+            status="generating"
+            assetLabel={assetKindLabel.toLowerCase()}
+          />
         </div>
       )}
       {hasNoMedia && isUnavailable && (

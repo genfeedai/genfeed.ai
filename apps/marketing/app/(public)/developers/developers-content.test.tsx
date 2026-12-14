@@ -28,6 +28,14 @@ vi.mock('@web-components/PageLayout', () => ({
 }));
 
 describe('DevelopersContent', () => {
+  it('offers playback for the example output with both video formats', () => {
+    const { container } = render(<DevelopersContent />);
+    expect(
+      screen.getByRole('button', { name: 'Play video' }),
+    ).toBeInTheDocument();
+    expect(container.querySelectorAll('video source')).toHaveLength(2);
+  });
+
   it('has one H1 and H2 sections, not only H3s', () => {
     render(<DevelopersContent />);
 

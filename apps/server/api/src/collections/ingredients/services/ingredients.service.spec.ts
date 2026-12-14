@@ -482,6 +482,36 @@ describe('IngredientsService', () => {
   });
 
   describe('patchAll', () => {
+    it('returns only IDs claimed by the guarded bulk write when another worker won a row', async () => {
+      ingredientDelegate.findMany.mockResolvedValue([
+        { organizationId, id: 'won' },
+        { organizationId, id: 'lost' },
+      ]);
+      const updateManyAndReturn = vi.fn().mockResolvedValue([{ id: 'won' }]);
+      Object.assign(ingredientDelegate, { updateManyAndReturn });
+      const result = await service.patchAll(
+        { id: { in: ['won', 'lost'] }, status: IngredientStatus.PROCESSING },
+        { status: IngredientStatus.FAILED },
+        { returnIds: true },
+      );
+      expect(result).toEqual({ modifiedCount: 1, modifiedIds: ['won'] });
+      expect(updateManyAndReturn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            organizationId,
+            isDeleted: false,
+            AND: [
+              expect.objectContaining({
+                status: 'PROCESSING',
+                id: { in: ['won', 'lost'] },
+              }),
+            ],
+          }),
+          select: { id: true },
+        }),
+      );
+    });
+
     it('rejects relation updates that Prisma updateMany cannot apply', async () => {
       const tagId = testId('tag');
 
@@ -522,7 +552,7 @@ describe('IngredientsService', () => {
     });
   });
 
-  describe('patchAll', () => {
+  describe('patchAll generation transitions', () => {
     it('stamps the completion time only on the edge out of processing (#11704)', async () => {
       ingredientDelegate.updateMany.mockResolvedValue({ count: 1 });
       ingredientDelegate.findMany.mockResolvedValue([
@@ -673,6 +703,51 @@ describe('IngredientsService', () => {
         expect.objectContaining({ where: { id: 'ing-2' } }),
       );
     });
+
+    it.each([true, false])(
+      'keeps tenant and user filters on the bulk write (returnIds=%s)',
+      async (returnIds) => {
+        ingredientDelegate.findMany.mockResolvedValue([
+          { ...mockIngredient, organizationId: null },
+          mockIngredient,
+        ]);
+        const updateManyAndReturn = vi.fn(async (args: unknown) => {
+          guard('updateManyAndReturn')(args);
+          return [{ id: ingredientId }];
+        });
+        Object.assign(ingredientDelegate, { updateManyAndReturn });
+        const result = await runWithTenantContext({ organizationId }, () =>
+          service.patchAll(
+            { id: { in: [ingredientId] }, organizationId, userId },
+            { status: IngredientStatus.FAILED },
+            { returnIds },
+          ),
+        );
+        const write = returnIds
+          ? updateManyAndReturn
+          : ingredientDelegate.updateMany;
+        expect(write).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({
+              organizationId,
+              isDeleted: false,
+              AND: [
+                expect.objectContaining({
+                  organizationId,
+                  userId,
+                  id: { in: [ingredientId] },
+                }),
+              ],
+            }),
+          }),
+        );
+        expect(result).toEqual(
+          returnIds
+            ? { modifiedCount: 1, modifiedIds: [ingredientId] }
+            : { modifiedCount: 1 },
+        );
+      },
+    );
 
     it('never writes platform rows from a request, only the tenant-owned ones', async () => {
       ingredientDelegate.findMany.mockResolvedValue([

@@ -96,6 +96,8 @@ export class FFmpegEffectsService {
       `scale=${safeWidth}:${safeHeight}:force_original_aspect_ratio=increase,crop=${safeWidth}:${safeHeight},zoompan=z='min(zoom+0.0015,${safeZoom})':d=${safeFps * safeDuration}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`,
       '-c:v',
       'libx264',
+      '-preset',
+      'fast',
       '-pix_fmt',
       'yuv420p',
       '-y',
@@ -139,6 +141,10 @@ export class FFmpegEffectsService {
       inputPath,
       '-vf',
       `zoompan=z='${zoomFactor}':${zoomDirection}:d=${frameDuration},scale=${dimensions.width}:${dimensions.height},fps=${fps}`,
+      '-c:v',
+      'libx264',
+      '-preset',
+      'fast',
       '-t',
       duration.toString(),
       '-y',
@@ -247,6 +253,8 @@ export class FFmpegEffectsService {
     args.push(
       '-c:v',
       'libx264',
+      '-preset',
+      'fast',
       '-t',
       totalDuration.toString(),
       '-y',
@@ -320,7 +328,16 @@ export class FFmpegEffectsService {
       args.push('-filter_complex', '[0:a][1:a]amix=inputs=2[a]', '-map', '[a]');
     }
 
-    args.push('-c:v', 'libx264', '-c:a', 'aac', '-y', validatedOutputPath);
+    args.push(
+      '-c:v',
+      'libx264',
+      '-preset',
+      'fast',
+      '-c:a',
+      'aac',
+      '-y',
+      validatedOutputPath,
+    );
 
     await this.core.executeFFmpeg(args);
   }
@@ -389,6 +406,8 @@ export class FFmpegEffectsService {
     args.push(
       '-c:v',
       'libx264',
+      '-preset',
+      'fast',
       '-pix_fmt',
       'yuv420p',
       '-c:a',
@@ -426,6 +445,8 @@ export class FFmpegEffectsService {
       '[v]',
       '-c:v',
       'libx264',
+      '-preset',
+      'fast',
       '-an',
       '-y',
       outputPath,
@@ -483,6 +504,10 @@ export class FFmpegEffectsService {
       inputPath,
       '-vf',
       `drawtext=fontfile='${fontFile}':text='${escapedText}':expansion=none:fontcolor=${fontColor}:fontsize=${fontSize}:x=(w-text_w)/2:y=${yPosition}:box=1:boxcolor=black@0.5:boxborderw=10`,
+      '-c:v',
+      'libx264',
+      '-preset',
+      'fast',
       '-codec:a',
       'copy',
       '-y',
@@ -641,7 +666,7 @@ export class FFmpegEffectsService {
       args.push('-filter_complex', filters.join(';'));
     }
 
-    args.push('-c:v', videoCodec);
+    args.push('-c:v', videoCodec, '-preset', 'fast');
 
     if (includeAudio && audioPath) {
       args.push('-c:a', audioCodec);
@@ -714,7 +739,17 @@ export class FFmpegEffectsService {
 
     args.push('-filter_complex', filters.join(';'));
     args.push('-map', '[vFinal]', '-map', '[mix]');
-    args.push('-c:v', 'libx264', '-c:a', 'aac', '-shortest', '-y', outputPath);
+    args.push(
+      '-c:v',
+      'libx264',
+      '-preset',
+      'fast',
+      '-c:a',
+      'aac',
+      '-shortest',
+      '-y',
+      outputPath,
+    );
 
     await this.core.executeFFmpeg(args);
   }

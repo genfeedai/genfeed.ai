@@ -12,6 +12,11 @@ export interface OutlierBaselinePostInput extends OutlierBaselineScope {
   isDeleted: boolean;
   isPinned: boolean | null;
   isPromoted: boolean | null;
+  /**
+   * A reply or a self-reply thread segment. Replies are comments, not posts:
+   * they never enter the median and are never ranked.
+   */
+  isReply?: boolean;
 }
 
 export interface OutlierBaselineOptions {
@@ -22,14 +27,23 @@ export interface OutlierBaselineOptions {
   breakoutThreshold: number;
 }
 
+/**
+ * Why a post stays out of an account's baseline. A reply is a comment, not a
+ * post, so it never counts toward the median and is never ranked.
+ */
+export const OUTLIER_BASELINE_EXCLUSION_REASONS = [
+  'soft_deleted',
+  'pinned',
+  'promoted',
+  'immature',
+  'invalid_publish_date',
+  'invalid_views',
+  'outside_window',
+  'reply',
+] as const;
+
 export type OutlierBaselineExclusionReason =
-  | 'soft_deleted'
-  | 'pinned'
-  | 'promoted'
-  | 'immature'
-  | 'invalid_publish_date'
-  | 'invalid_views'
-  | 'outside_window';
+  (typeof OUTLIER_BASELINE_EXCLUSION_REASONS)[number];
 
 export interface OutlierBaselinePostResult {
   id: string;

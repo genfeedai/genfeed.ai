@@ -1,3 +1,4 @@
+import { readTwitterHttpStatus } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -203,6 +204,10 @@ export class TwitterAnalyticsService {
       throw error;
     }
 
+    if (readTwitterHttpStatus(error) === 401) {
+      this.loggerService.warn(`${url} rejected the access token`);
+      throw error;
+    }
     this.loggerService.error(`${url} failed`, errorObject?.data || errorObject);
     throw error;
   }

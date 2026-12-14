@@ -154,6 +154,13 @@ export interface VersionSplitProps
   /** Reads the asset again for a fresh link; absent when there is no id. */
   onReload?: VoidFunction;
 }
+export interface PendingPreviewProps {
+  current: McpCard;
+  /** The job has no id, so nothing will poll it. */
+  isUntrackable: boolean;
+  /** What happens next when the job can be followed. */
+  waitingNotice: string;
+}
 export interface ReloadPreviewButtonProps {
   isReloading: boolean;
   /** Absent when there is no asset id to read again. */

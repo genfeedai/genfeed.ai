@@ -327,7 +327,7 @@ describe('OrganizationsOperationsService', () => {
             currentCount: SINGLE_ORGANIZATION_LIMIT,
             limit: SINGLE_ORGANIZATION_LIMIT,
             resource: 'organizations',
-            upgradeTier: SubscriptionTier.SCALE,
+            upgradeTier: SubscriptionTier.TEAM,
           },
         },
         status: HttpStatus.FORBIDDEN,

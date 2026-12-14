@@ -822,11 +822,11 @@ describe('FirstDraftsOnboarding', () => {
         'acme.co',
         expect.any(AbortSignal),
       );
-      expect(screen.getAllByRole('radio')).toHaveLength(4);
+      expect(screen.getAllByRole('radio')).toHaveLength(5);
       expect(
         screen.getByRole('radio', { name: /Start with \$5/ }),
       ).toBeChecked();
-      for (const name of [/^Creator/, /^Pro/, /^Scale/])
+      for (const name of [/^Creator/, /^Pro/, /^Team/, /^Scale/])
         expect(screen.getByRole('radio', { name })).toBeInTheDocument();
       for (const platform of ['twitter', 'instagram', 'linkedin'])
         expect(
@@ -875,23 +875,29 @@ describe('FirstDraftsOnboarding', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('opens with the plan picked before signup selected', async () => {
-      mocks.isNeverPaid = true;
-      localStorage.setItem(ONBOARDING_STORAGE_KEYS.selectedPlan, 'price_pro');
-      render(<FirstDraftsOnboarding />);
-      await chooseGenfeedHere();
-      await startFromLink('acme.co', 'Continue');
-      await screen.findByRole('heading', { name: 'Start your trial' });
-      expect(screen.getByRole('radio', { name: /^Pro/ })).toBeChecked();
-      expect(
-        within(screen.getByTestId('onboarding-plan-pro')).getByText(
-          'Your pick',
-        ),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole('radio', { name: /Start with \$5/ }),
-      ).not.toBeChecked();
-    });
+    it.each(['pro', 'team'])(
+      'opens with %s picked before signup selected',
+      async (tier) => {
+        mocks.isNeverPaid = true;
+        localStorage.setItem(
+          ONBOARDING_STORAGE_KEYS.selectedPlan,
+          `price_${tier}`,
+        );
+        render(<FirstDraftsOnboarding />);
+        await chooseGenfeedHere();
+        await startFromLink('acme.co', 'Continue');
+        await screen.findByRole('heading', { name: 'Start your trial' });
+        expect(screen.getByTestId(`onboarding-plan-${tier}`)).toBeChecked();
+        expect(
+          within(screen.getByTestId(`onboarding-plan-${tier}`)).getByText(
+            'Your pick',
+          ),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole('radio', { name: /Start with \$5/ }),
+        ).not.toBeChecked();
+      },
+    );
 
     it('has no Skip until the payment: only Pay, and a way to sign out', async () => {
       mocks.isNeverPaid = true;

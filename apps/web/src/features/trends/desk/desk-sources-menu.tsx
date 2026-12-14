@@ -47,6 +47,8 @@ function SourceRow({
 }) {
   const translateDesk = useTranslations('common.trends.desk');
   const isImportContainer = source.sourceType === SocialSourceType.POST;
+  const isList = source.sourceType === SocialSourceType.LIST;
+  const isSearch = source.sourceType === SocialSourceType.SEARCH;
   const syncStatus = source.lastSyncStatus ?? null;
   const statusLabel =
     syncStatus === 'failed'
@@ -69,8 +71,20 @@ function SourceRow({
         <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
           {getPlatformIcon(source.platform, 'h-4 w-4')}
           <span className="truncate">
-            @{source.handle || source.displayName || 'source'}
+            {isList || isSearch
+              ? (source.displayName ?? source.handle)
+              : `@${source.handle || source.displayName || 'source'}`}
           </span>
+          {isList ? (
+            <Badge variant="secondary">
+              {translateDesk('sourcesMenu.list')}
+            </Badge>
+          ) : null}
+          {isSearch ? (
+            <Badge variant="secondary">
+              {translateDesk('sourcesMenu.search')}
+            </Badge>
+          ) : null}
           {isImportContainer ? (
             <Badge variant="secondary">
               {translateDesk('sourcesMenu.imported')}

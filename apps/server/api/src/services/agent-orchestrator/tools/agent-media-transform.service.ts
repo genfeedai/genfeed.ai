@@ -15,6 +15,7 @@ import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tool
 import {
   findInapplicableMediaTransformParameters,
   isDigitalTwinTransformOperation,
+  isFalTransform,
   isMediaTransformOperation,
   MEDIA_MERGE_TRANSITION_EASE_UNSUPPORTED,
   MEDIA_MERGE_ZOOM_UNSUPPORTED,
@@ -29,6 +30,7 @@ import { createLibraryAssetRoute } from '@genfeedai/contracts/constants';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { Inject, Injectable } from '@nestjs/common';
+import { AgentFalTransformService } from './agent-fal-transform.service';
 
 const MERGE_OPTIONAL_PARAMETERS = [
   'beatSyncCutStrategy',
@@ -81,6 +83,7 @@ export class AgentMediaTransformService {
     private readonly avatarTwins: AgentAvatarTwinToolHandler,
     @Inject(AGENT_VIDEO_UPSCALE_GATEWAY)
     private readonly upscaleGateway: IAgentVideoUpscaleGateway,
+    private readonly falTransforms: AgentFalTransformService,
   ) {}
 
   async transformMedia(
@@ -115,6 +118,14 @@ export class AgentMediaTransformService {
     }
 
     const { operation: _operation, ...rest } = params;
+    if (isFalTransform(operation)) {
+      const scope = await this.assetGeneration.resolveMediaBrandContext(
+        rest,
+        ctx,
+      );
+      if ('error' in scope) return scope.error;
+      return this.falTransforms.run(operation, rest, scope.context);
+    }
     if (operation === MEDIA_UPSCALE_QUOTE_OPERATION) {
       return this.upscaleQuote(rest, ctx);
     }

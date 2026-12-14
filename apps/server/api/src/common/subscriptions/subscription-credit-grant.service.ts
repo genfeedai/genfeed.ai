@@ -136,6 +136,7 @@ export class SubscriptionCreditGrantService {
     const configuredTiers = [
       ['STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY', SubscriptionTier.CREATOR],
       ['STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY', SubscriptionTier.PRO],
+      ['STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY', SubscriptionTier.TEAM],
       ['STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY', SubscriptionTier.SCALE],
       [
         'STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY',

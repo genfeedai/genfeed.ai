@@ -107,19 +107,12 @@ vi.mock('@ui/primitives/tooltip', () => ({
   TooltipTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
-const apps = vi.hoisted(() => ({ hasAppsBeyondDashboard: true }));
-
-vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => apps.hasAppsBeyondDashboard,
-}));
-
 import RailAccount from './RailAccount';
 
 describe('RailAccount', () => {
   beforeEach(() => {
     orgScope.brandSlug = '';
     orgScope.orgSlug = 'acme';
-    apps.hasAppsBeyondDashboard = true;
     route.pathname = '/acme/~/workspace/overview';
     connectors.open.mockReset();
     settings.open.mockReset();
@@ -147,11 +140,7 @@ describe('RailAccount', () => {
   it('turns every link off during onboarding and keeps only the account menu', () => {
     render(<RailAccount isOnboarding />);
 
-    for (const testId of [
-      'app-rail-apps',
-      'app-rail-connectors',
-      'app-rail-settings',
-    ]) {
+    for (const testId of ['app-rail-connectors', 'app-rail-settings']) {
       const link = screen.getByTestId(testId);
       expect(link).toHaveAttribute('aria-disabled', 'true');
       expect(link).not.toHaveAttribute('href');
@@ -177,29 +166,14 @@ describe('RailAccount', () => {
     ).toEqual(['Sign out']);
   });
 
-  it('opens the Apps page from the rail and marks it current there', () => {
-    const { rerender } = render(<RailAccount />);
-
-    const link = screen.getByRole('link', { name: 'Apps' });
-    expect(link).toHaveAttribute('href', '/acme/~/apps');
-    expect(link).not.toHaveAttribute('aria-current');
-
-    route.pathname = '/acme/~/apps';
-    rerender(<RailAccount />);
-
-    expect(screen.getByRole('link', { name: 'Apps' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-  });
-
-  it('has no Apps link while the organization has nothing beyond the dashboard', () => {
-    apps.hasAppsBeyondDashboard = false;
-
+  it('leaves the Apps page to the More menu', () => {
     render(<RailAccount />);
 
     expect(
       screen.queryByRole('link', { name: 'Apps' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Apps' }),
     ).not.toBeInTheDocument();
   });
 

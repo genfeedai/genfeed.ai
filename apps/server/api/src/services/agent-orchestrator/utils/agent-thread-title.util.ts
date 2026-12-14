@@ -102,14 +102,6 @@ function readEnvelopeText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/**
- * Splits a reply into the prose around its title/content/plan envelope and the
- * envelope itself. A model asked for JSON often opens with a sentence ("I'll
- * check your review queue first.") and then the object; the object must not
- * reach the transcript as text. A reply that is only JSON keeps the old rule
- * (anything with a `content` string unwraps); an object after prose counts as
- * an envelope only when every key belongs to one.
- */
 function isReplyEnvelope(parsed: ReplyEnvelope): boolean {
   return (
     Object.keys(parsed).every((key) => REPLY_ENVELOPE_KEYS.has(key)) &&
@@ -117,10 +109,15 @@ function isReplyEnvelope(parsed: ReplyEnvelope): boolean {
   );
 }
 
-function splitReplyEnvelope(
-  assistantContent: string,
-  options: { isLenient: boolean },
-): {
+/**
+ * Splits a reply into the prose around its title/content/plan envelope and the
+ * envelope itself. Nothing asks a chat reply for this envelope, but a model
+ * still writes one at times, alone or after a sentence ("I'll check your review
+ * queue first."), and the object must not reach the transcript as text. It
+ * counts as an envelope only when every key belongs to one, so JSON the user
+ * asked for survives.
+ */
+function splitReplyEnvelope(assistantContent: string): {
   envelope: ReplyEnvelope | null;
   prose: string;
 } {
@@ -131,7 +128,7 @@ function splitReplyEnvelope(
   if (candidate.startsWith('{') && candidate.endsWith('}')) {
     try {
       const parsed = JSON.parse(candidate) as ReplyEnvelope;
-      return options.isLenient || isReplyEnvelope(parsed)
+      return isReplyEnvelope(parsed)
         ? { envelope: parsed, prose: '' }
         : { envelope: null, prose: trimmed };
     } catch {
@@ -156,13 +153,10 @@ export function extractThreadEnvelope(params: {
   assistantContent: string;
   prompt: string;
   seedTitle: string;
+  /** The title the model wrote in its title tag, when it wrote one. */
+  taggedTitle: string | null;
 }): { content: string; title: string | null } {
-  // The first reply is asked for a title/content envelope, so any JSON object
-  // with a `content` string unwraps. Later replies only lose an object that is
-  // shaped like an envelope, so JSON the user asked for survives.
-  const { envelope, prose } = splitReplyEnvelope(params.assistantContent, {
-    isLenient: Boolean(params.seedTitle.trim()),
-  });
+  const { envelope, prose } = splitReplyEnvelope(params.assistantContent);
   const envelopeText = readEnvelopeText(envelope?.content);
   const content = envelope
     ? [
@@ -181,12 +175,13 @@ export function extractThreadEnvelope(params: {
     return { content, title: null };
   }
 
-  const parsedTitle = readEnvelopeText(envelope?.title);
+  const generatedTitle =
+    params.taggedTitle || readEnvelopeText(envelope?.title);
 
   return {
     content,
-    title: parsedTitle
-      ? sanitizeGeneratedThreadTitle(parsedTitle, params.prompt)
+    title: generatedTitle
+      ? sanitizeGeneratedThreadTitle(generatedTitle, params.prompt)
       : buildFallbackThreadTitle(params.prompt),
   };
 }

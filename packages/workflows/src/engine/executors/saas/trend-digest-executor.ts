@@ -84,7 +84,6 @@ export type DigestCreditsChecker = (
 export type DigestRenderer = (
   trends: TrendDigestEntry[],
   options: {
-    minViralScore: number;
     appUrl?: string;
     brandLabel?: string;
     headerTitle?: string;
@@ -266,7 +265,6 @@ export class TrendDigestExecutor extends BaseExecutor {
       appUrl,
       brandLabel: lookup.brandLabel,
       headerTitle,
-      minViralScore,
     });
 
     const output: TrendDigestReadyOutput = {

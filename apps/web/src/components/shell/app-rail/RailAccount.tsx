@@ -1,7 +1,6 @@
 'use client';
 
 import { ButtonVariant } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthUser } from '@genfeedai/hooks/auth/use-auth-user/use-auth-user';
@@ -13,17 +12,11 @@ import {
   TooltipTrigger,
 } from '@ui/primitives/tooltip';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
-import { type LucideIcon, Plug, Puzzle, Settings } from 'lucide-react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { type LucideIcon, Plug, Settings } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import UserDropdown from '@/components/menus/user-dropdown/UserDropdown';
-import { useHasAppsBeyondDashboard } from '@/components/shell/use-available-rail-apps';
 import { useConnectorsModal } from '@/features/connectors/modal/use-connectors-modal';
 import { useSettingsModal } from '@/features/settings/modal/use-settings-modal';
-
-/** `/:org/~/apps` and `/:org/:brand/apps`, the page that lists every app. */
-const APPS_PATH_PATTERN = /^\/[^/]+\/[^/]+\/apps(?:\/|$)/;
 
 function resolveDisplayName(
   fullName: string | null | undefined,
@@ -56,8 +49,6 @@ interface RailAccountAvatarProps {
 }
 
 interface RailLinkProps {
-  /** A page to go to. Without it the icon is a button and `onClick` runs. */
-  href?: string;
   icon: LucideIcon;
   isActive?: boolean;
   /** Onboarding: the link shows but does nothing until onboarding is done. */
@@ -67,9 +58,8 @@ interface RailLinkProps {
   testId: string;
 }
 
-/** One icon link in the rail's bottom group, with its label as the tooltip. */
+/** One icon button in the rail's bottom group, with its label as the tooltip. */
 function RailLink({
-  href,
   icon: Icon,
   isActive = false,
   isDisabled = false,
@@ -91,30 +81,18 @@ function RailLink({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        {href && !isDisabled ? (
-          <Link
-            aria-current={isActive ? 'page' : undefined}
-            aria-label={label}
-            className={className}
-            data-testid={testId}
-            href={href}
-          >
-            {icon}
-          </Link>
-        ) : (
-          <Button
-            ariaLabel={label}
-            aria-disabled={isDisabled || undefined}
-            aria-pressed={isDisabled ? undefined : isActive}
-            className={className}
-            data-testid={testId}
-            onClick={isDisabled ? undefined : onClick}
-            variant={ButtonVariant.UNSTYLED}
-            withWrapper={false}
-          >
-            {icon}
-          </Button>
-        )}
+        <Button
+          ariaLabel={label}
+          aria-disabled={isDisabled || undefined}
+          aria-pressed={isDisabled ? undefined : isActive}
+          className={className}
+          data-testid={testId}
+          onClick={isDisabled ? undefined : onClick}
+          variant={ButtonVariant.UNSTYLED}
+          withWrapper={false}
+        >
+          {icon}
+        </Button>
       </TooltipTrigger>
       <TooltipContent side="right" sideOffset={10}>
         {isDisabled ? translate('onboardingLockedLink', { label }) : label}
@@ -154,9 +132,8 @@ export function RailAccountAvatar({
 }
 
 /**
- * Bottom of the app rail, Codex-style: Apps, Connectors, Settings, Help and
- * the signed-in avatar. Apps is the page that lists every app the organization
- * has, shown once there is any beyond the dashboard. Connectors is where
+ * Bottom of the app rail, Codex-style: Connectors, Settings and the signed-in
+ * avatar. The Apps page is linked from the More menu's header. Connectors is where
  * everything a workspace connects lives (a brand's social accounts, agents, AI
  * providers, API keys, webhooks). The avatar opens
  * the account menu. During onboarding every link shows but stays off; only the
@@ -166,10 +143,7 @@ export default function RailAccount({
   isOnboarding = false,
 }: RailAccountProps = {}) {
   const translate = useTranslations('common.appRail');
-  const pathname = usePathname();
-  const { brandSlug, orgHref, orgSlug } = useOrgUrl();
-  const hasAppsBeyondDashboard = useHasAppsBeyondDashboard();
-  const isAppsActive = APPS_PATH_PATTERN.test(pathname ?? '');
+  const { brandSlug, orgSlug } = useOrgUrl();
   const connectors = useConnectorsModal();
   const settings = useSettingsModal();
   // Socials are a brand's own accounts: Connectors opens on them once a brand is
@@ -181,16 +155,6 @@ export default function RailAccount({
       className="flex flex-col items-center gap-1"
       data-testid="app-rail-account"
     >
-      {orgSlug && hasAppsBeyondDashboard ? (
-        <RailLink
-          isDisabled={isOnboarding}
-          href={orgHref(APP_ROUTES.APPS.ROOT)}
-          icon={Puzzle}
-          isActive={isAppsActive}
-          label={translate('apps')}
-          testId="app-rail-apps"
-        />
-      ) : null}
       <RailLink
         isDisabled={isOnboarding}
         icon={Plug}

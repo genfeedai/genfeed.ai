@@ -104,8 +104,14 @@ describe('handleAccountManagementTool', () => {
     const result = await call(client, 'get_orgs', {});
 
     const text = textOf(result.content[0]);
-    expect(text).toContain('must name the organization it acts in');
+    expect(text).toContain('names the organization and brand');
     expect(text).not.toContain('reconnect');
+    expect(text).toContain('Acme Main');
+    expect(text).toContain('Beta Studio');
+    for (const routing of ['org-a', 'org-b', 'brand-a', 'brand-b']) {
+      expect(text).not.toContain(routing);
+    }
+    expect(text).not.toMatch(/brandId|structured result|slug/);
     expect(result.structuredContent?.data).toMatchObject({
       canSwitchOrganizations: true,
     });
@@ -193,4 +199,24 @@ describe('handleAccountManagementTool', () => {
       );
     },
   );
+});
+
+it('polls a scoped transform receipt and exposes the finished download', async () => {
+  const jobId = 'fal1.brand.video_sfx.req-1.signature';
+  const url = 'https://output.example/effects.wav';
+  const executeAgentTool = vi.fn().mockResolvedValue({
+    success: true,
+    data: { id: jobId, kind: 'audio', url, status: 'COMPLETED' },
+  });
+  const result = await handleAccountManagementTool(
+    { executeAgentTool } as never,
+    'get_job_status',
+    { jobId },
+  );
+  expect(executeAgentTool).toHaveBeenCalledWith(
+    'transform_media',
+    { operation: 'transform_status', brandId: 'brand', jobId },
+    { brandId: 'brand' },
+  );
+  expect(textOf(result.content[0])).toContain(url);
 });

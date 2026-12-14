@@ -295,6 +295,25 @@ nothing falls back to a platform account.
   for a saved voice, or `externalVoiceId` to first save a voice from the
   connected account) makes the voice the brand default.
 
+## Segment media and generate synchronized effects
+
+Use `find_tools(name=generate_media)` and choose `action=transform`. These operations send an owned Library asset to fal and bill the organization's connected fal key directly. Obtain approval for the external charge before starting. There is no Genfeed credit charge or platform key fallback.
+
+- `segment_image` takes `imageId`. SAM 3 returns a PNG cutout by default. Use `applyMask: false` for a mask.
+- `segment_video` takes `videoId` and tracks the selection through the video. Request a WebM cutout with `applyMask: true` or an MP4 mask with `false`.
+- Both take a text `prompt`, `pointPrompts`, `boxPrompts` or a combination. Coordinates use original source pixels from the top left. Label 0 excludes a point and 1 includes it. Share an `objectId` to refine one object.
+- `video_sfx` takes `videoId` and optional sound direction in `prompt`. Mirelo SFX 2.0 generates one WAV timed to the video. Set `soundDuration` in seconds (1–600, default 10, capped at clip length).
+
+```json
+{"action":"transform","input":{"operation":"segment_image","brandId":"BRAND","imageId":"IMAGE","pointPrompts":[{"x":94,"y":110,"label":1}],"boxPrompts":[{"xMin":40,"yMin":50,"xMax":160,"yMax":210}],"applyMask":false}}
+```
+
+Poll `check_job(action=job, input={jobId})` with the returned receipt as the same user and organization. On completion, download the temporary URL promptly. Use `upload_media` to retain the result in the Library. A changed fal key invalidates the receipt. If submission times out, check fal before submitting again.
+
+## Custom motion graphics and 3D scenes
+
+Check `get_generation_catalog(action=visual_code_catalog)` for availability. Quote the [Motion composition](/guides/visual-code) with `visual_code_quote` and approve its maximum credits before calling `generate_media(action=visual_code)`. Poll `check_job(action=visual_code_project)` for previews, diagnostics and Library outputs. Use `visual_code_revise` and `visual_code_export` with a fresh quote and the expected revision. The separate `model_3d` action creates a model from an image.
+
 ## Video upscale
 
 `generate_media(action=transform)` upscales a finished Library video the same way the
@@ -465,13 +484,43 @@ connection that has no Page (an account made before Pages were chosen, or one
 used only for Meta Ads) cannot publish: reconnect and choose a Page. A Facebook
 post takes one photo or one video.
 
+## Concurrent connections and rate limits
+
+Genfeed counts anonymous OAuth challenges by IP address and authenticated
+startup messages by credential. With the default one-minute window, each IP
+can make 120 challenge requests and each credential can send 360 startup
+messages. Startup includes `initialize`, `notifications/initialized`, and the
+list methods for tools, resources, resource templates, and prompts.
+
+Tool calls and resource reads keep their separate default limit of 60 requests
+per minute. A batch uses the ordinary request limit. Internal identity checks
+from the verified MCP server have their own allowance and still require an
+active credential and API access.
+
+If connection setup returns HTTP `429`, keep the stored credential and wait
+at least the number of seconds in `Retry-After` before retrying. When starting
+several clients, stagger retries so they do not all reconnect at once.
+
 ## Tool errors
+
+For a single JSON-RPC request, Genfeed echoes the request ID even when
+authentication or rate limiting stops the call before dispatch. Match errors
+by ID when several calls are in flight. A `429` with `retryAfterSeconds` gives
+the wait before retrying. If a write times out without a response, check its
+state before retrying to avoid duplicate drafts or uploads.
+
+For media generation, media transforms and text drafts, the API waits up to
+50 seconds and the MCP server allows 55 seconds for the API response. A
+timeout can arrive as HTTP `200` with `isError: true` and
+`structuredContent.failure.reason` set to `TIMEOUT`. The work may still
+finish and spend credits. Check the Library or recent drafts before sending
+another request. If you have a job ID, use `check_job` to follow it.
 
 A gating failure is a tool result with `isError: true`. `structuredContent`
 is the contract below, not a generic 500 and not a bare string. The same
 object is `error.data` on the JSON-RPC response when the Streamable HTTP
 transport rejects the request before a tool runs (missing credential, or the
-shared `RateLimitService` window). JSON-RPC `error.code` stays numeric.
+applicable `RateLimitService` window). JSON-RPC `error.code` stays numeric.
 
 | `code` | When | `nextStepUrl` | Extra fields |
 | --- | --- | --- | --- |
@@ -508,10 +557,10 @@ member, so credit-spending calls such as `generate_media(action=media)` run stra
 or admin can turn it on in Settings, Organization, and a member can turn it on
 for themselves in Settings, Personal. A call waits in the approvals queue as soon
 as either switch is on. Credit balance checks and quotes always apply, and
-sending messages, replies and outreach always wait for approval, whatever these
-switches say.
+sending messages, replies, outreach and [newsletters](#newsletters) always wait for
+approval, whatever these switches say.
 
-Publishing never uses the web approvals queue. `schedule_release` (a dated
+Publishing posts and articles never uses the web approvals queue. `schedule_release` (a dated
 release, or an update to one), `control_release` (`publish-now`, `resume`, `reopen` with a
 `scheduledDate`, and `publish`) and article publication are confirmed with the person in the
 conversation. The first call changes nothing and returns `confirmation_required`;
@@ -618,12 +667,12 @@ listed.
 | `generate_media` | `media`, `transform`, `model_3d`, `visual_code*`, `plan_*` and `start_*` for video, slideshow and long form |
 | `check_job` | `job`, `model3d`, `visual_code_project`, `workflow_run`, `workflow_status` |
 | `get_generation_catalog` | `options`, `presets`, `preset`, `storyboard_capabilities`, `visual_code_catalog`, `visual_code_quote` |
-| `get_content` | `posts`, `release`, `articles`, `article_preview` |
-| `save_post` | `post`, `article`, `article_update`, `campaign`, `track_link` |
-| `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `remove_post`, `remove_asset`, `move_assets` |
+| `get_content` | `posts`, `release`, `articles`, `article_preview`, `newsletters` |
+| `save_post` | `post`, `article`, `article_update`, `campaign`, `track_link`, `newsletter`, `newsletter_update` |
+| `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `remove_post`, `remove_asset`, `move_assets`, `newsletter_send` |
 | `check_channel` | `capabilities`, `validate`, `readiness`, `music`, `connection_status`, `linkedin_connection` |
 | `upload_media` | `request`, `complete`, `make_character`; organize the Library: `rename`, `move`, `tag`, `trash`, `restore`, `folders`, `new_folder`, `rename_folder`, `delete_folder` |
-| `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok and Instagram videos that beat their creator's typical post) |
+| `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok, Instagram and X posts that beat their creator's typical post), `news` (recent stories from the brand's RSS feeds and a news search on its niche, ranked), `worked`, `newsletter_subscribers`, `newsletter_results` |
 | `get_ads` | Meta, Google and TikTok accounts, campaigns, insights, top performers, research |
 | `get_knowledge`, `manage_knowledge` | read and search; capture, assign purpose, archive, retry |
 | `get_workspace`, `manage_workspace` | tasks, activity, inbox, review queue, conversations; new task, task update, chat |
@@ -808,6 +857,25 @@ assets in no folder), `q` matches asset names, and `sort` orders the list by
 `newest` (default), `oldest`, `updated` or `name`. To take an asset off every
 post at once, use `control_release(action=remove_asset)`; to move assets to
 another brand, use `control_release(action=move_assets)`.
+
+## Newsletters
+
+Newsletter actions work on one brand. With several brands, pass `brandId`; a brand
+you cannot use is refused.
+
+| Action | Input | Runs |
+| --- | --- | --- |
+| `get_content(action=newsletters)` | `{ status?, search?, page?, limit? }` lists issues; `{ newsletterId }` reads one with its text | read-only |
+| `get_insights(action=newsletter_subscribers)` | `{ from?, to? }`: subscriber counts and growth, never addresses | read-only |
+| `get_insights(action=newsletter_results)` | `{ from?, to? }` for every send; `{ newsletterId }` for one sent issue | read-only |
+| `save_post(action=newsletter)` | `{ label, topic, angle?, summary?, content? }`: saves a draft on the Newsletter app's Issues page | at once |
+| `save_post(action=newsletter_update)` | `{ newsletterId, label?, topic?, angle?, summary?, content? }`: edits an issue nobody has approved yet | at once |
+| `control_release(action=newsletter_send)` | `{ newsletterId, title, expectedUpdatedAt, scheduledFor? }`: emails the issue to active subscribers now, or at `scheduledFor` | after [approval](#approvals) |
+
+For a send, read the issue first and pass its label as `title` and its `updatedAt` as
+`expectedUpdatedAt`. If the issue changes or the scheduled time passes before a person
+approves, nothing is sent and you ask again. Subscriber import and export stay in
+the app.
 
 ## Interactive content cards
 

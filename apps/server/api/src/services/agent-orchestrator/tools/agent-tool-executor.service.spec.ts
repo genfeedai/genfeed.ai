@@ -1028,7 +1028,9 @@ describe('AgentToolExecutorService', () => {
       trendsService as never,
       { listChoices: vi.fn().mockResolvedValue([]) } as never,
       {
-        listOutliers: vi.fn().mockResolvedValue([]),
+        listOutlierPage: vi
+          .fn()
+          .mockResolvedValue({ docs: [], limit: 10, page: 1, totalDocs: 0 }),
       } as never,
     );
     const generationGateway = {
@@ -1192,6 +1194,7 @@ describe('AgentToolExecutorService', () => {
       new AgentMediaTransformService(
         assetGenerationService,
         generationGateway as never,
+        {} as never,
         {} as never,
         {} as never,
       ),
@@ -5293,6 +5296,7 @@ describe('AgentToolExecutorService', () => {
       count: 2,
       newestUpdatedAt: updatedAt.toISOString(),
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
+      outlierPaging: { niche: null, page: 1, pageSize: 10, total: 0 },
       outliers: [],
       relevance: 'market',
       timeframe: '24h',
@@ -5412,6 +5416,7 @@ describe('AgentToolExecutorService', () => {
       count: 0,
       newestUpdatedAt: null,
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
+      outlierPaging: { niche: null, page: 1, pageSize: 10, total: 0 },
       outliers: [],
       relevance: 'market',
       timeframe: '24h',
@@ -6315,6 +6320,134 @@ describe('AgentToolExecutorService', () => {
     },
   );
 
+  describe('newsletter tools', () => {
+    const sendParameters = {
+      brandId: 'brand-A',
+      expectedUpdatedAt: '2026-12-01T09:00:00.000Z',
+      newsletterId: 'issue-1',
+      title: 'Launch week',
+    };
+    const withNewsletterHandler = (mode?: 'auto') => {
+      const fixture = createService(mode);
+      const execute = vi
+        .fn()
+        .mockResolvedValue({ creditsUsed: 0, data: {}, success: true });
+      Object.assign(fixture.service, { newsletterHandler: { execute } });
+      return { ...fixture, execute };
+    };
+
+    it.each([
+      ['create_newsletter_draft', { label: 'Launch week', topic: 'Launch' }],
+      ['update_newsletter_draft', { label: 'New', newsletterId: 'issue-1' }],
+      ['get_newsletters', {}],
+      ['get_newsletter_subscribers', {}],
+      ['get_newsletter_results', {}],
+      ['send_newsletter', sendParameters],
+    ] as const)(
+      '%s works in a brand the member can use and is refused in any other',
+      async (toolName, parameters) => {
+        const { approvals, execute, service, systemWorkflowRunner } =
+          withNewsletterHandler('auto');
+        approvals.createPending.mockResolvedValue({
+          id: 'newsletter-approval-1',
+          status: 'PENDING',
+          toolName,
+        });
+        const allowed = await service.executeTool(
+          toolName,
+          { ...parameters, brandId: 'brand-A' },
+          { ...scopedContext('brand-A'), hostSupportsApproval: true },
+        );
+        expect(allowed.error).toBeUndefined();
+        execute.mockClear();
+        approvals.createPending.mockClear();
+        systemWorkflowRunner.runWorkflow.mockClear();
+
+        Object.assign(service, {
+          brandAccessService: brandAccessFixture({
+            member: {
+              findFirst: vi
+                .fn()
+                .mockResolvedValue({ role: { key: 'admin' }, brands: [] }),
+            },
+            brand: { findFirst: vi.fn().mockResolvedValue(null) },
+          } as never),
+        });
+
+        const result = await service.executeTool(
+          toolName,
+          { ...parameters, brandId: 'foreign-brand' },
+          { organizationId: testId('org'), userId: testId('user') },
+        );
+
+        expect(result).toMatchObject({
+          creditsUsed: 0,
+          error: 'Brand access denied',
+          success: false,
+        });
+        expect(systemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
+        expect(approvals.createPending).not.toHaveBeenCalled();
+        expect(execute).not.toHaveBeenCalled();
+      },
+    );
+
+    it('saves a draft at once', async () => {
+      const { execute, service } = withNewsletterHandler('auto');
+      const parameters = {
+        brandId: 'brand-A',
+        label: 'Launch week',
+        topic: 'Launch',
+      };
+
+      const result = await service.executeTool(
+        'create_newsletter_draft',
+        parameters,
+        scopedContext('brand-A'),
+      );
+
+      expect(result).toMatchObject({ success: true });
+      expect(execute).toHaveBeenCalledExactlyOnceWith(
+        'create_newsletter_draft',
+        parameters,
+        expect.objectContaining({ organizationId: testId('org') }),
+      );
+    });
+
+    it('holds a send for a person even in Auto, then runs the approved one', async () => {
+      const { approvals, execute, executeApprovedTool, service } =
+        withNewsletterHandler('auto');
+      approvals.createPending.mockResolvedValue({
+        id: 'newsletter-approval-1',
+        status: 'PENDING',
+        toolName: 'send_newsletter',
+      });
+      const context = {
+        ...scopedContext('brand-A'),
+        hostSupportsApproval: true,
+      };
+
+      const held = await service.executeTool(
+        'send_newsletter',
+        { ...sendParameters, confirmed: true },
+        context,
+      );
+
+      expect(held).toMatchObject({
+        approvalId: 'newsletter-approval-1',
+        requiresConfirmation: true,
+      });
+      expect(execute).not.toHaveBeenCalled();
+
+      await executeApprovedTool('send_newsletter', sendParameters, context);
+
+      expect(execute).toHaveBeenCalledExactlyOnceWith(
+        'send_newsletter',
+        sendParameters,
+        expect.anything(),
+      );
+    });
+  });
+
   it('preserves brand parameter isolation for other tools', async () => {
     const { loggerService, service } = createService();
     expect(
@@ -6543,7 +6676,11 @@ describe('AgentToolExecutorService', () => {
           getTrends: vi.fn().mockResolvedValue([]),
         } as never,
         { listChoices: vi.fn().mockResolvedValue([]) } as never,
-        { listOutliers: vi.fn().mockResolvedValue([]) } as never,
+        {
+          listOutlierPage: vi
+            .fn()
+            .mockResolvedValue({ docs: [], limit: 10, page: 1, totalDocs: 0 }),
+        } as never,
       ),
       new AgentProactiveToolHandler(
         loggerService,

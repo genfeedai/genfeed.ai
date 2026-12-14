@@ -2,6 +2,7 @@
 
 import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
 import { ButtonSize, ButtonVariant, ViewType } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { AdsChannel, AdsPlatform } from '@genfeedai/contracts/interfaces';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
@@ -20,6 +21,7 @@ import { Columns2, Eye, Megaphone, Table } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import ResearchScanBadge from '@/features/research/scans/ResearchScanBadge';
 import ResearchScanLimitAlert from '@/features/research/scans/ResearchScanLimitAlert';
@@ -38,6 +40,11 @@ import { useAdsDiscoveryTiles } from './useAdsDiscoveryTiles';
 import { useAdsResearchPageClient } from './useAdsResearchPageClient';
 import { useAdsResearchWatchlist } from './useAdsResearchWatchlist';
 import XAdsDsaNotice from './XAdsDsaNotice';
+
+// Suggestions come from the brand's saved competitors, so the agent saves its
+// findings there and they return here as one-click picks.
+const FIND_COMPETITORS_PROMPT =
+  "Search the web for the current brand's 5 to 8 closest direct competitors that run paid social ads. Base the search on the brand profile: product, audience and market. For each one give the name, website and one line on why it competes. Show me the list to confirm. Once I confirm, save the names I keep as the brand's strategy competitors with save_brand_voice_profile, keeping any competitors already saved and leaving every other field unchanged. Do not watch competitors or spend ad scans.";
 
 /** What the saved-ads search says about its own result, above the wall. */
 function AdsDiscoveryNotes({
@@ -165,6 +172,7 @@ export default function AdsResearchPageClient() {
     setViewType,
   } = useAdsResearchPageClient();
   const connectorsHref = useConnectorsModalHref();
+  const isAgentAvailable = useIsAppAvailable('agent');
   // Called after the research hook so the ads queries keep their identity;
   // the watchlist is an independent concern layered on the same page.
   const watchlist = useAdsResearchWatchlist(refetch);
@@ -275,6 +283,21 @@ export default function AdsResearchPageClient() {
   // state asks to review them instead of choosing new ones.
   const isCoverageFailure =
     watchlist.advertisers.length > 0 && hasSourceFailure;
+  // A brand with no saved competitors has nothing to pick from, so the agent
+  // researches them instead of the user typing names from memory.
+  const findCompetitorsHref =
+    isAgentAvailable &&
+    !hasLoadFailure &&
+    !hasActiveFilters &&
+    source !== 'saved' &&
+    source !== 'my_accounts' &&
+    !watchlist.isLoading &&
+    watchlist.advertisers.length === 0 &&
+    watchlist.suggestions.length === 0
+      ? href(
+          `${APP_ROUTES.AGENT.NEW}?agentMode=manual&prompt=${encodeURIComponent(FIND_COMPETITORS_PROMPT)}`,
+        )
+      : undefined;
   const headerRight = (
     <SubbarControls
       secondaryActions={
@@ -542,7 +565,24 @@ export default function AdsResearchPageClient() {
         <EmptyState
           title={emptyTitle}
           actions={
-            !hasLoadFailure && !hasActiveFilters && source === 'my_accounts' ? (
+            findCompetitorsHref ? (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button asChild size={ButtonSize.SM}>
+                  <Link href={findCompetitorsHref}>
+                    {translate('overview.findCompetitors')}
+                  </Link>
+                </Button>
+                <Button
+                  variant={ButtonVariant.GHOST}
+                  size={ButtonSize.SM}
+                  onClick={() => setIsWatchlistOpen(true)}
+                >
+                  {translate('overview.addCompetitor')}
+                </Button>
+              </div>
+            ) : !hasLoadFailure &&
+              !hasActiveFilters &&
+              source === 'my_accounts' ? (
               <Button asChild size={ButtonSize.SM}>
                 <Link href={credentialsHref}>
                   {translate('overview.manageConnections')}
@@ -561,7 +601,11 @@ export default function AdsResearchPageClient() {
                     ? translate('overview.ownedDescription')
                     : isCoverageFailure
                       ? translate('overview.unavailableDescription')
-                      : translate('overview.archiveDescription')
+                      : findCompetitorsHref
+                        ? translate('overview.findCompetitorsDescription')
+                        : watchlist.advertisers.length === 0
+                          ? undefined
+                          : translate('overview.archiveDescription')
           }
           action={{
             label: hasLoadFailure

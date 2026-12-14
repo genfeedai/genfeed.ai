@@ -263,6 +263,23 @@ describe('LongFormDeliveriesService', () => {
       expect(postGroupsService.create).not.toHaveBeenCalled();
     });
 
+    it.each(['publish', 'schedule'] as const)(
+      'checks the article before queuing a %s release',
+      async (mode) => {
+        prisma.article.findFirst.mockResolvedValue(
+          makeArticle({ content: 'word '.repeat(401) }),
+        );
+        await expect(
+          service.deliverArticle(ctx, 'article-1', {
+            credentialId: 'credential-1',
+            mode,
+            scheduledDate: '2099-12-01T10:00:00Z',
+          }),
+        ).rejects.toThrow(/H2/);
+        expect(postGroupsService.create).not.toHaveBeenCalled();
+      },
+    );
+
     it('rejects an article without content', async () => {
       prisma.article.findFirst.mockResolvedValue(
         makeArticle({ content: '   ' }),

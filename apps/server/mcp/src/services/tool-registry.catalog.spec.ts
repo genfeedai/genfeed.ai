@@ -33,6 +33,31 @@ describe('ToolRegistryService real catalog listing', () => {
     expect(names(build('superadmin').getTools())).toEqual(user);
   });
 
+  it('exposes selection and video sound controls on the merged transform action', () => {
+    const tool = build('user')
+      .getTools()
+      .find(({ name }) => name === 'generate_media');
+    expect(tool?.description).toContain('Three.js');
+    expect(tool?.inputSchema.properties.input).toMatchObject({
+      anyOf: expect.arrayContaining([
+        expect.objectContaining({
+          properties: expect.objectContaining({
+            operation: expect.objectContaining({
+              enum: expect.arrayContaining([
+                'segment_image',
+                'segment_video',
+                'video_sfx',
+              ]),
+            }),
+            pointPrompts: expect.objectContaining({ type: 'array' }),
+            boxPrompts: expect.objectContaining({ type: 'array' }),
+            applyMask: expect.objectContaining({ type: 'boolean' }),
+            soundDuration: expect.objectContaining({ maximum: 600 }),
+          }),
+        }),
+      ]),
+    });
+  });
   it('advertises media selection in the public skill creation schema', () => {
     const tool = build('user')
       .getTools()

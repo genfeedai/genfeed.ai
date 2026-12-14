@@ -1,4 +1,19 @@
 {
+  "dailyCoach": {
+    "title": "Resumen de hoy",
+    "retry": "Reintentar",
+    "hit": "Mejor resultado",
+    "flop": "Peor resultado",
+    "nextPost": "Qué publicar después",
+    "description": "Compara los comentarios de las últimas 24 horas. Este resumen sustituye el de cualquier otra marca.",
+    "pending": "El resumen aparecerá después de las {time} ({timezone}).",
+    "time": "Hora local",
+    "save": "Guardar hora",
+    "enable": "Activar resumen diario",
+    "disable": "Desactivar",
+    "email": "Por correo y aquí en Analíticas.",
+    "failed": "No se pudo guardar el horario. Inténtalo de nuevo."
+  },
   "topVideos": {
     "title": "Mejores vídeos",
     "timeframe": "Periodo",
@@ -104,6 +119,16 @@
     "breakoutsOnly": "Solo éxitos virales",
     "label": "Filtro de atípicos",
     "outliersFirst": "Atípicos primero"
+  },
+  "breakdown": {
+    "heading": "Por qué destacó esta publicación",
+    "views": "{delta} vistas por encima de la mediana de {count} publicaciones comparables.",
+    "impressions": "{delta} impresiones por encima de la mediana de {count} publicaciones comparables.",
+    "organic": "El aumento fue orgánico. Compara el inicio con una publicación típica del mismo formato.",
+    "uncertain": "La promoción o la ubicación pudieron influir. El efecto del inicio es una hipótesis.",
+    "videoTest": "Prueba el primer fotograma. Muestra el resultado antes del contexto y compara las vistas con un vídeo similar.",
+    "carouselTest": "Prueba la portada. Muestra primero el beneficio y conserva el orden de las demás diapositivas.",
+    "textTest": "Mantén el tema y cambia solo la primera frase. Compara la exposición durante el mismo periodo."
   },
   "outliers": {
     "analyzeHook": "Analizar el gancho",
@@ -239,13 +264,6 @@
       "trendingHashtags": "Hashtags en tendencia",
       "trendingSounds": "Sonidos en tendencia",
       "subtitle": "Temas, vídeos, hashtags y sonidos públicos en tendencia en todas las plataformas"
-    },
-    "header": {
-      "latestObserved": "Última fuente observada {date}",
-      "tracking": "Siguiendo {videoCount} vídeos destacados en {platformCount} plataformas",
-      "highestVolume": "Término con más volumen:",
-      "mentions": "({count} menciones)",
-      "keywords": "{count} palabras clave activas supervisadas"
     },
     "columns": {
       "platform": "Plataforma",
@@ -608,6 +626,18 @@
   },
   "topPosts": {
     "topPosts": "Mejores publicaciones"
+  },
+  "hookLibrary": {
+    "title": "Ganchos por recurso",
+    "all": "Todos",
+    "curiosity": "Curiosidad",
+    "practical": "Consejos prácticos",
+    "avoidance": "Evitar errores",
+    "urgency": "Urgencia",
+    "specificity": "Cifras",
+    "other": "Otros",
+    "metrics": "{views} vistas de media · {count, plural, one {# publicación} other {# publicaciones}}",
+    "use": "Usar este gancho"
   },
   "hooks": {
     "topPerformingHookPatterns": "Patrones de gancho con mejor rendimiento",

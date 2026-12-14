@@ -115,6 +115,8 @@ export class FilesCaptionsService extends FilesService {
       '0:a?',
       '-c:v',
       'libx264',
+      '-preset',
+      'fast',
       '-c:a',
       'aac',
       '-y',

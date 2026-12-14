@@ -559,29 +559,53 @@ describe('ModelCatalogSeedService', () => {
       },
     );
 
-    // The two shapes an operator demotion takes: the hide flag, or a row the
-    // operator already moved to RETIRED.
+    it('keeps an operator hidden row hidden when the catalog says AVAILABLE', async () => {
+      const entry = { ...gptImage2, isDefault: false };
+      prisma.model.findUnique.mockResolvedValue({
+        cost: entry.cost,
+        id: 'existing',
+        isLegacy: true,
+        lifecycle: ModelLifecycle.LEGACY,
+      });
+
+      await service.reconcileCatalog([entry]);
+
+      const call = callForKey(entry.key);
+      expect(call?.update).not.toHaveProperty('lifecycle');
+      expect(call?.update).not.toHaveProperty('isLegacy');
+      expect(call?.create).toMatchObject({
+        lifecycle: ModelLifecycle.AVAILABLE,
+      });
+    });
+
     it.each([
-      { isLegacy: true, lifecycle: ModelLifecycle.LEGACY },
-      { isLegacy: false, lifecycle: ModelLifecycle.RETIRED },
+      {
+        lifecycle: ModelLifecycle.LEGACY,
+        cost: gptImage2.cost,
+        isDefault: false,
+      },
+      { lifecycle: ModelLifecycle.AVAILABLE, cost: 0, isDefault: false },
+      { lifecycle: ModelLifecycle.RECOMMENDED, cost: 0, isDefault: true },
     ])(
-      'keeps an operator demotion %j when the catalog still says AVAILABLE',
-      async (flags) => {
-        const entry = { ...gptImage2, isDefault: false };
-        prisma.model.findUnique.mockResolvedValue({
-          cost: entry.cost,
-          id: 'existing',
-          ...flags,
-        });
+      'leaves a retired row unchanged when the catalog offers it as %s',
+      async ({ lifecycle, cost, isDefault }) => {
+        const entry = { ...gptImage2, isActive: true, isDefault, lifecycle };
+        const stored = {
+          id: 'retired',
+          lifecycle: ModelLifecycle.RETIRED,
+          isLegacy: false,
+          isActive: false,
+          isPublic: false,
+          isDefault: false,
+          cost,
+        };
+        prisma.model.findUnique.mockResolvedValue(stored);
 
-        await service.reconcileCatalog([entry]);
+        const result = await service.reconcileCatalog([entry]);
 
-        const call = callForKey(entry.key);
-        expect(call?.update).not.toHaveProperty('lifecycle');
-        expect(call?.update).not.toHaveProperty('isLegacy');
-        expect(call?.create).toMatchObject({
-          lifecycle: ModelLifecycle.AVAILABLE,
-        });
+        expect({ ...stored, ...callForKey(entry.key)?.update }).toEqual(stored);
+        expect(result).toEqual({ unchanged: 1, written: 0 });
+        expect(prisma.model.updateMany).not.toHaveBeenCalled();
       },
     );
 

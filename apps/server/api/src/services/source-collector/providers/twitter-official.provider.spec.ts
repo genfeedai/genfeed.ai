@@ -6,7 +6,7 @@ import {
 import { SocialSourcePlatform } from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
-function fixture() {
+function fixture(hasBearer = true) {
   const resolveToken = vi.fn(async () => 'test-token');
   const timeline = vi.fn(
     async (
@@ -36,6 +36,7 @@ function fixture() {
     ],
   );
   const service = {
+    hasAppBearer: () => hasBearer,
     resolveBrandUserAccessToken: resolveToken,
     getUserTimelineByUsername: timeline,
   } as unknown as TwitterService;
@@ -121,6 +122,15 @@ describe('official X timeline prospective exposure metadata', () => {
     );
   });
 
+  it('offers the app bearer only when one is set', async () => {
+    expect(
+      await fixture(true).bearer.canCollect(SocialSourcePlatform.TWITTER),
+    ).toBe(true);
+    expect(
+      await fixture(false).bearer.canCollect(SocialSourcePlatform.TWITTER),
+    ).toBe(false);
+  });
+
   it('carries the timeline media onto the collected post so signal cards can show it', async () => {
     const h = fixture();
     h.timeline.mockResolvedValueOnce([
@@ -147,6 +157,41 @@ describe('official X timeline prospective exposure metadata', () => {
       contentType: 'video',
       mediaUrls: ['https://video.twimg.com/high.mp4'],
       thumbnailUrl: 'https://pbs.twimg.com/poster.jpg',
+    });
+  });
+
+  it('reads a list with the app bearer and keeps each post with its author', async () => {
+    const getListTimeline = vi.fn(async () => [
+      {
+        authorId: 'member-1',
+        authorUsername: 'member',
+        id: '99',
+        inReplyToId: null,
+        isRetweet: false,
+        language: 'en',
+        text: 'From a list member',
+      },
+    ]);
+    const provider = new TwitterAppBearerProvider({
+      getListTimeline,
+    } as unknown as TwitterService);
+
+    const result = await provider.collectList('42', {
+      includeReposts: false,
+      limit: 10,
+      sinceId: '90',
+    });
+
+    expect(getListTimeline).toHaveBeenCalledWith('42', {
+      excludeRetweets: true,
+      maxResults: 10,
+      sinceId: '90',
+    });
+    expect(result).toMatchObject({
+      handle: '42',
+      platform: SocialSourcePlatform.TWITTER,
+      posts: [{ authorUsername: 'member', id: '99', language: 'en' }],
+      provider: 'app-bearer',
     });
   });
 });

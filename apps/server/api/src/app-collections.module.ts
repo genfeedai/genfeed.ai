@@ -76,6 +76,8 @@ import { MetadataModule } from '@api/collections/metadata/metadata.module';
 import { ModelsModule } from '@api/collections/models/models.module';
 import { MoodBoardsModule } from '@api/collections/mood-boards/mood-boards.module';
 import { MusicsModule } from '@api/collections/musics/musics.module';
+import { NewsDraftsModule } from '@api/collections/news-radar/news-drafts.module';
+import { NewsRadarModule } from '@api/collections/news-radar/news-radar.module';
 import { NewsletterAnalyticsModule } from '@api/collections/newsletter-analytics/newsletter-analytics.module';
 import { NewsletterSendsModule } from '@api/collections/newsletter-sends/newsletter-sends.module';
 import { NewsletterSubscribersModule } from '@api/collections/newsletter-subscribers/newsletter-subscribers.module';
@@ -230,6 +232,8 @@ import { Module } from '@nestjs/common';
     NewsletterAnalyticsModule,
     NewsletterSendsModule,
     NewsletterSubscribersModule,
+    NewsDraftsModule,
+    NewsRadarModule,
     NewslettersModule,
     OptimizersModule,
     OrganizationSettingsModule,

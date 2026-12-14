@@ -5,7 +5,10 @@ import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { getBrandEntityId } from '@genfeedai/contexts/user/brand-context/brand-context.helpers';
 import { useOptionalUser } from '@genfeedai/contexts/user/user-context/user-context';
 import { PlatformRole } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  createOrganizationAppRoute,
+} from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -18,7 +21,10 @@ import {
 } from '@/components/shell/generation-unseen.store';
 import { useRailPreferencesContext } from '@/components/shell/rail-preferences.provider';
 import { resolveShellScope } from '@/components/shell/shell-scope';
-import { useAvailableRailApps } from '@/components/shell/use-available-rail-apps';
+import {
+  useAvailableRailApps,
+  useHasAppsBeyondDashboard,
+} from '@/components/shell/use-available-rail-apps';
 import { useMessagesUnreadCount } from '@/components/shell/use-messages-unread-count';
 import { useWorkspaceInboxCount } from '@/hooks/data/tasks/use-workspace-inbox-count';
 import { useFeatureFlagContext } from '@/hooks/feature-flags/provider';
@@ -52,6 +58,7 @@ function AppProtectedRailContent({
     modulePreferences,
     releaseVisibility,
   } = useAvailableRailApps();
+  const hasAppsBeyondDashboard = useHasAppsBeyondDashboard();
   const { isAssetGateLocked, isSuperAdmin } = useAccessState();
   const isDesktop = useIsDesktopClient();
   const hasPlatformRole =
@@ -73,6 +80,12 @@ function AppProtectedRailContent({
       resolvedOrgSlug,
       selectedBrand,
     });
+  // The Apps page lists every app; More links to it once there is any beyond
+  // the dashboard.
+  const appsHref =
+    effectiveOrgSlug && hasAppsBeyondDashboard
+      ? createOrganizationAppRoute(effectiveOrgSlug, APP_ROUTES.APPS.ROOT)
+      : undefined;
   const workspaceCount = useWorkspaceInboxCount();
   const unseenGenerations = useUnseenGenerationCount();
   const isLibraryAssetsOpen = Boolean(
@@ -194,6 +207,7 @@ function AppProtectedRailContent({
       onNavigationEvent={handleNavigationEvent}
       onReorderEvent={captureAppRailReorder}
       footer={<RailAccount />}
+      appsHref={appsHref}
       badges={{
         workspace: {
           count: workspaceCount,

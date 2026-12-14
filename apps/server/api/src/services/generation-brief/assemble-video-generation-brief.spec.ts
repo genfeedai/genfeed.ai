@@ -3,6 +3,12 @@ import { resolveVideoGenerationFidelityMode } from '@api/services/generation-bri
 import { describe, expect, it } from 'vitest';
 
 describe('assembleVideoGenerationBrief', () => {
+  it('explains a missing video prompt before compiling the brief', () => {
+    expect(() =>
+      assembleVideoGenerationBrief({ fidelityMode: 'guided', objective: '  ' }),
+    ).toThrow('Enter a video prompt');
+  });
+
   it('preserves semantic run references across every clip brief', () => {
     const brief = assembleVideoGenerationBrief({
       fidelityMode: 'guided',

@@ -34,6 +34,9 @@ describe('GatedArticleBody', () => {
     getSignedInBetterAuthToken.mockResolvedValue(null);
     renderBody();
 
+    expect(
+      screen.queryByRole('link', { name: /apply this guide/i }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText('Free opening.')).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -67,6 +70,9 @@ describe('GatedArticleBody', () => {
     renderBody();
 
     expect(await screen.findByText('Paid ending.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /apply this guide/i }),
+    ).toHaveAttribute('href', 'https://app.genfeed.ai/agent/new');
     expect(
       screen.queryByRole('link', { name: 'Keep reading' }),
     ).not.toBeInTheDocument();

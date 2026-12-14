@@ -44,6 +44,8 @@ function freshCreator(id: string): Row {
     id,
     isDeleted: false,
     lastReadAttemptAt: null,
+    // Only the later creator is in a niche a brand has.
+    nicheTags: id === 'b' ? ['fitness'] : [],
     platform: Platform.TIKTOK,
     readClaimId: null,
     readClaimedUntil: null,
@@ -69,6 +71,12 @@ function matches(row: Row, where: Row): boolean {
       if (operator === 'lt') {
         return (
           value instanceof Date && value.getTime() < (operand as Date).getTime()
+        );
+      }
+      if (operator === 'hasSome') {
+        return (
+          Array.isArray(value) &&
+          (operand as unknown[]).some((item) => value.includes(item))
         );
       }
       throw new Error(`The model does not know the filter ${key}.${operator}.`);
@@ -244,7 +252,12 @@ function scenarioOf(
   };
 }
 
-function realWorker(sim: Simulation, world: World, name: string): Worker {
+function realWorker(
+  sim: Simulation,
+  world: World,
+  name: string,
+  preferredNiches?: string[],
+): Worker {
   const service = new OutlierReadClaimService(
     prismaDouble(sim, world) as never,
   );
@@ -257,6 +270,7 @@ function realWorker(sim: Simulation, world: World, name: string): Worker {
         claimId: name,
         leaseMs: LEASE_MS,
         now: NOW,
+        preferredNiches,
       }),
     (id) => service.complete(id, name, { missed: false }),
   );
@@ -369,6 +383,17 @@ function leaseOnlyWorker(sim: Simulation, world: World, name: string): Worker {
 describe('outlier weekly read claim, every order of two workers', () => {
   it('never records a creator twice, never passes the cap and never loses a creator', async () => {
     const { schedules, violation } = await explore(scenarioOf(realWorker));
+
+    expect(violation).toBeNull();
+    expect(schedules).toBeGreaterThan(1);
+  });
+
+  it('holds the same when the brands are in a niche and its creator goes first', async () => {
+    const { schedules, violation } = await explore(
+      scenarioOf((sim, world, name) =>
+        realWorker(sim, world, name, ['fitness']),
+      ),
+    );
 
     expect(violation).toBeNull();
     expect(schedules).toBeGreaterThan(1);

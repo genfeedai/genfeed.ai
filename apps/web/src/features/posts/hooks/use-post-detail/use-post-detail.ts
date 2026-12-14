@@ -25,6 +25,8 @@ import { usePostDetailThread } from '@/features/posts/hooks/use-post-detail/use-
 export interface UsePostDetailOptions {
   postId: string;
   scope: PageScope;
+  /** Runs once the post is deleted, e.g. to close a side panel. */
+  onDeleted?: () => void;
 }
 
 export interface UsePostDetailReturn {
@@ -86,7 +88,7 @@ export interface UsePostDetailReturn {
   handleApproveHeld: () => Promise<void>;
   handleRetryPublish: () => Promise<void>;
   handlePublishViaTikTokApp: () => Promise<void>;
-  handleAddToThread: () => Promise<void>;
+  handleAddReply: (text: string) => Promise<void>;
   handleAddThreadPosts: (descriptions: string[]) => Promise<void>;
   handleSetGrokQuestion: (question: string) => Promise<void>;
   handleDraftThread: (
@@ -166,6 +168,7 @@ export interface UsePostDetailReturn {
 export function usePostDetail({
   postId,
   scope,
+  onDeleted,
 }: UsePostDetailOptions): UsePostDetailReturn {
   // 1. Core state, fetch, computed values
   const state = usePostDetailState({ postId, scope });
@@ -218,6 +221,7 @@ export function usePostDetail({
     isContentDirty: drafts.isContentDirty,
     isScheduleDirty: drafts.isScheduleDirty,
     notificationsService: state.notificationsService,
+    onDeleted,
     post: state.post,
     router: state.router,
     scheduleDraft: drafts.scheduleDraft,
@@ -259,7 +263,7 @@ export function usePostDetail({
     focusedPostId: state.focusedPostId,
     getPostsService: state.getPostsService,
     handleAddThreadPosts: thread.handleAddThreadPosts,
-    handleAddToThread: thread.handleAddToThread,
+    handleAddReply: thread.handleAddReply,
     handleDraftThread: actions.handleDraftThread,
     handleContentSave: actions.handleContentSave,
     handleDeleteChild: thread.handleDeleteChild,

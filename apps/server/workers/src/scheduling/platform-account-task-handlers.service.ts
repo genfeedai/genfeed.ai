@@ -3,47 +3,62 @@ import { Injectable } from '@nestjs/common';
 import { CronCredentialsService } from '@workers/crons/credentials/cron.credentials.service';
 import { CronCreditsService } from '@workers/crons/credits/cron.credits.service';
 import { CronLifecycleEmailsService } from '@workers/crons/lifecycle-emails/cron.lifecycle-emails.service';
+import { CronListeningTopicsService } from '@workers/crons/listening-topics/cron.listening-topics.service';
 import { CronNotificationRetentionService } from '@workers/crons/notification-retention/cron.notification-retention.service';
 import { CronOAuthClientCleanupService } from '@workers/crons/oauth-client-cleanup/cron.oauth-client-cleanup.service';
+import { EditorRenderBacklogService } from '@workers/monitoring/editor-render-backlog.service';
 import { QueueMetricsService } from '@workers/monitoring/queue-metrics.service';
+import { ChannelHistoryService } from '@workers/scheduling/channel-history.service';
 import {
   PLATFORM_SCHEDULED_TASKS,
   type PlatformTaskHandler,
 } from '@workers/scheduling/platform-schedules.constants';
 import { PlatformSearchSchedulesService } from '@workers/scheduling/platform-search-schedules.service';
+import { DailyBriefScheduleService } from './daily-brief-schedule.service';
 
-/** Billing, credential, email, admin recap, notification-retention and queue-metrics tasks. */
+/** Billing, credential, email, admin recap, social listening, notification-retention and queue-metrics tasks. */
 @Injectable()
 export class PlatformAccountTaskHandlers {
   constructor(
+    private readonly brief: DailyBriefScheduleService,
     private readonly credits: CronCreditsService,
     private readonly credentials: CronCredentialsService,
     private readonly lifecycleEmails: CronLifecycleEmailsService,
     private readonly notificationRetention: CronNotificationRetentionService,
     private readonly oauthClientCleanup: CronOAuthClientCleanupService,
     private readonly queueMetrics: QueueMetricsService,
+    private readonly editorRenderBacklog: EditorRenderBacklogService,
     private readonly adminRecap: AdminRecapService,
     private readonly search: PlatformSearchSchedulesService,
+    private readonly history: ChannelHistoryService,
+    private readonly listeningTopics: CronListeningTopicsService,
   ) {}
 
   createHandlers() {
     return {
+      [PLATFORM_SCHEDULED_TASKS.ANALYTICS_DAILY_BRIEF]: () =>
+        this.brief.sweep(),
       [PLATFORM_SCHEDULED_TASKS.ADMIN_WEEKLY_RECAP]: () =>
         this.adminRecap.sendWeeklyRecap(),
       [PLATFORM_SCHEDULED_TASKS.LIFECYCLE_EMAILS]: () =>
         this.lifecycleEmails.processLifecycleEmails(),
       [PLATFORM_SCHEDULED_TASKS.CREATOR_SUBSCRIPTION_RENEWAL]: () =>
         this.credits.renewCreatorSubscriptions(),
+      [PLATFORM_SCHEDULED_TASKS.CHANNEL_HISTORY]: () => this.history.capture(),
       [PLATFORM_SCHEDULED_TASKS.ORGANIC_SEARCH_SYNC]: () =>
         this.search.syncOrganicSearch(),
       [PLATFORM_SCHEDULED_TASKS.CREDENTIAL_TOKEN_REFRESH]: () =>
         this.credentials.refreshExpiringTokens(),
       [PLATFORM_SCHEDULED_TASKS.LIFETIME_DEAL_CREDIT_GRANT]: () =>
         this.credits.grantLifetimeDealCredits(),
+      [PLATFORM_SCHEDULED_TASKS.LISTENING_TOPIC_COLLECTION]: () =>
+        this.listeningTopics.collectDueTopics(),
       [PLATFORM_SCHEDULED_TASKS.NOTIFICATION_RETENTION]: () =>
         this.notificationRetention.purgeExpiredNotifications(),
       [PLATFORM_SCHEDULED_TASKS.OAUTH_CLIENT_CLEANUP]: () =>
         this.oauthClientCleanup.deleteAbandonedClients(),
+      [PLATFORM_SCHEDULED_TASKS.EDITOR_RENDER_BACKLOG_PUBLISH]: () =>
+        this.editorRenderBacklog.publishBacklog(),
       [PLATFORM_SCHEDULED_TASKS.QUEUE_METRICS_PUBLISH]: () =>
         this.queueMetrics.publishQueueMetrics(),
       [PLATFORM_SCHEDULED_TASKS.REFERRAL_REWARD_SETTLEMENT]: () =>

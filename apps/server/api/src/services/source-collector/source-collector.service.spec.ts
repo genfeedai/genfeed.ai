@@ -6,7 +6,11 @@ import type {
   SourceCollectResult,
 } from '@api/services/source-collector/source-collector.types';
 import { SocialSourcePlatform } from '@genfeedai/contracts';
-import { HttpStatus, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpStatus,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('SourceCollectorService', () => {
@@ -27,7 +31,9 @@ describe('SourceCollectorService', () => {
     name: 'app-bearer',
     platforms: [SocialSourcePlatform.TWITTER],
     canCollect: vi.fn(),
+    collectList: vi.fn(),
     collectPost: vi.fn(),
+    resolveListName: vi.fn(),
     collectTimeline: vi.fn(),
   };
 
@@ -86,6 +92,8 @@ describe('SourceCollectorService', () => {
     collectTimeline: vi.fn(),
   };
 
+  const threadsKeywordSearch = { name: 'brand-oauth', search: vi.fn() };
+
   let service: SourceCollectorService;
 
   beforeEach(() => {
@@ -108,6 +116,7 @@ describe('SourceCollectorService', () => {
       youtubePublic as never,
       linkedinOfficial as never,
       apify as never,
+      threadsKeywordSearch as never,
     );
   });
 
@@ -947,6 +956,104 @@ describe('SourceCollectorService', () => {
         context,
       );
       expect(appBearer.canCollect).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Threads keyword search', () => {
+    const context = { brandId: 'brand-1', organizationId: 'org-1' };
+
+    it('reads a phrase with the Threads search only', async () => {
+      const collected = {
+        handle: 'ai video',
+        platform: SocialSourcePlatform.THREADS,
+        posts: [],
+        provider: 'brand-oauth',
+      };
+      threadsKeywordSearch.search.mockResolvedValue(collected);
+
+      await expect(service.collectSearch('ai video', context)).resolves.toBe(
+        collected,
+      );
+      expect(threadsKeywordSearch.search).toHaveBeenCalledWith(
+        'ai video',
+        context,
+      );
+    });
+
+    it('keeps the message that says what to connect', async () => {
+      const missing = new BadRequestException('Connect a Threads account');
+      threadsKeywordSearch.search.mockRejectedValue(missing);
+
+      await expect(service.collectSearch('ai video', context)).rejects.toBe(
+        missing,
+      );
+    });
+
+    it('reports the reason when Threads fails, and starts no scraper', async () => {
+      threadsKeywordSearch.search.mockRejectedValue(
+        Object.assign(new Error('Too many requests'), { code: 429 }),
+      );
+
+      const error = await service
+        .collectSearch('ai video', context)
+        .catch((reason: unknown) => reason);
+
+      expect(error).toBeInstanceOf(SourceCollectionFailedException);
+      expect((error as SourceCollectionFailedException).failures).toEqual([
+        expect.objectContaining({
+          provider: 'brand-oauth',
+          reason: 'rate_limited',
+        }),
+      ]);
+      expect(apify.collectTimeline).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('X Lists', () => {
+    it('reads a list through the app bearer', async () => {
+      const collected = {
+        handle: '42',
+        platform: SocialSourcePlatform.TWITTER,
+        posts: [],
+        provider: 'app-bearer',
+      };
+      appBearer.canCollect.mockResolvedValue(true);
+      appBearer.collectList.mockResolvedValue(collected);
+
+      await expect(service.collectList('42', { limit: 10 })).resolves.toBe(
+        collected,
+      );
+      expect(appBearer.collectList).toHaveBeenCalledWith('42', { limit: 10 });
+    });
+
+    it('fails without calling X or a scraper when the app bearer is missing', async () => {
+      appBearer.canCollect.mockResolvedValue(false);
+
+      await expect(service.collectList('42')).rejects.toThrow(
+        'X List 42 could not be read',
+      );
+      expect(appBearer.collectList).not.toHaveBeenCalled();
+      expect(apify.collectTimeline).not.toHaveBeenCalled();
+    });
+
+    it('reports the reason when X refuses the list, and starts no scraper', async () => {
+      appBearer.canCollect.mockResolvedValue(true);
+      appBearer.resolveListName.mockRejectedValue(
+        Object.assign(new Error('Too many requests'), { code: 429 }),
+      );
+
+      const error = await service
+        .resolveListName('42')
+        .catch((reason: unknown) => reason);
+
+      expect(error).toBeInstanceOf(SourceCollectionFailedException);
+      expect((error as SourceCollectionFailedException).failures).toEqual([
+        expect.objectContaining({
+          provider: 'app-bearer',
+          reason: 'rate_limited',
+        }),
+      ]);
+      expect(apify.collectTimeline).not.toHaveBeenCalled();
     });
   });
 });

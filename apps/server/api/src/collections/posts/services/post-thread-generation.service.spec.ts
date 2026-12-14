@@ -233,7 +233,7 @@ describe('PostThreadGenerationService', () => {
     expect(replies).toEqual({ posts: ['Reply one'] });
   });
 
-  it('completes generated children in order with activities and websocket evidence', async () => {
+  it('completes generated children in order with one summary activity and websocket evidence', async () => {
     await service.expandThread(
       originalPost,
       childPosts,
@@ -265,7 +265,9 @@ describe('PostThreadGenerationService', () => {
       expect.any(String),
       expect.objectContaining({ status: Status.COMPLETED }),
     );
-    expect(activitiesService.record).toHaveBeenCalledTimes(3);
+    // The replies are part of the original post: only the run's own activity is
+    // recorded, so no per-reply toast links to a reply on its own.
+    expect(activitiesService.record).toHaveBeenCalledTimes(1);
     expect(activitiesService.update).toHaveBeenCalledWith(
       expect.objectContaining({ id: activity.id }),
       expect.objectContaining({ key: ActivityKey.POST_GENERATED }),

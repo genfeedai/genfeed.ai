@@ -5,6 +5,7 @@ import {
   buildContentPreview,
   isGatedContent,
 } from '@api/collections/articles/utils/article-preview.util';
+import { assertArticleIsReaderCopy } from '@api/collections/articles/utils/article-reader-copy.util';
 import type { CreateArticleDeliveryDto } from '@api/collections/long-form-deliveries/dto/create-article-delivery.dto';
 import type { CreateNewsletterDeliveryDto } from '@api/collections/long-form-deliveries/dto/create-newsletter-delivery.dto';
 import { NewslettersService } from '@api/collections/newsletters/services/newsletters.service';
@@ -141,6 +142,7 @@ export class LongFormDeliveriesService {
     }
 
     const mode = dto.mode ?? 'publish';
+    if (mode !== 'draft') assertArticleIsReaderCopy(html);
     const scheduledDate =
       mode === 'schedule'
         ? this.parseFutureDate(

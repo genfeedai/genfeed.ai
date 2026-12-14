@@ -117,15 +117,14 @@ test.describe('Website Christmas page', () => {
       expect(overflow).toBeLessThanOrEqual(0);
 
       // Use the hero's own button, even when the sticky bar is visible.
-      const cta = page
+      await page
         .locator('[data-landing-hero-cta]')
-        .getByRole('button', { name: start });
-      await expect(async () => {
-        await cta.click();
-        await expect(
-          page.getByRole('dialog').getByRole('radiogroup'),
-        ).toBeVisible({ timeout: 1500 });
-      }).toPass({ timeout: 10000 });
+        .getByRole('link', { name: start })
+        .click();
+      await expect(page).toHaveURL(
+        new RegExp(`${locale}/christmas/start\\?recipient=partner$`),
+      );
+      await expect(page.getByRole('radiogroup')).toBeVisible();
     });
   }
 
@@ -321,12 +320,25 @@ test.describe('Website Christmas page', () => {
     await page.goto('/christmas/partner');
 
     await page
-      .getByRole('button', { name: 'Create my free poster' })
+      .getByRole('link', { name: 'Create my free poster' })
       .first()
       .click();
+    const recipients = page.getByRole('radiogroup');
+    await expect(recipients).toBeVisible();
+    await expect(page).toHaveURL(/\/christmas\/start\?recipient=partner$/);
+
+    // Each question is a step in the address: Back returns to the last one,
+    // and a reload keeps the answers.
+    await recipients.getByRole('radio').nth(1).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(/step=2$/);
+    await page.reload();
+    await expect(page).toHaveURL(/step=2$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/step=1$/);
     await expect(
-      page.getByRole('dialog').getByRole('radiogroup'),
-    ).toBeVisible();
+      page.getByRole('radiogroup').getByRole('radio').nth(1),
+    ).toBeChecked();
     expect(errors).toEqual([]);
   });
 

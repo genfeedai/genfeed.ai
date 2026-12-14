@@ -239,6 +239,38 @@ describe('StripeSubscriptionWebhookHandler', () => {
       ]);
     });
 
+    it('activates Team and reconciles the software price when an add-on comes first', async () => {
+      await handler.handleSubscriptionCreated(
+        stripeSubscription({
+          items: {
+            data: [
+              { price: { id: 'price_addon' } },
+              {
+                current_period_end: PERIOD_END,
+                current_period_start: PERIOD_START,
+                price: {
+                  id: 'price_team',
+                  metadata: {
+                    genfeed_software_tier: 'team',
+                    included_monthly_credits: '15000',
+                  },
+                  recurring: { interval: 'month' },
+                },
+              },
+            ],
+          },
+        }),
+        'test',
+      );
+
+      expect(organizationTiers.get('org_1')).toBe(SubscriptionTier.TEAM);
+      expect(reconciled[0].subscription).toMatchObject({
+        plan: SubscriptionPlan.MONTHLY,
+        stripePriceId: 'price_team',
+      });
+      expect(notifications[0].planLabel).toBe('Team');
+    });
+
     it('ignores a service-scoped subscription', async () => {
       await handler.handleSubscriptionCreated(
         stripeSubscription({ metadata: { billing_scope: 'service' } }),

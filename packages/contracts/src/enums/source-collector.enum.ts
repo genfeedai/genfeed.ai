@@ -6,7 +6,19 @@ export enum SocialSourcePlatform {
   YOUTUBE = 'youtube',
   /** Own-account history only (LinkedIn UGC posts); no public timeline collector. */
   LINKEDIN = 'linkedin',
+  /** Keyword searches only ({@link SocialSourceType.SEARCH}); no timelines. */
+  THREADS = 'threads',
 }
+
+/**
+ * Platforms that can import what a connected account already published.
+ * Threads is followed by keyword only, so it has no history to import.
+ */
+export const SOCIAL_HISTORY_IMPORT_PLATFORMS: ReadonlySet<string> = new Set(
+  Object.values(SocialSourcePlatform).filter(
+    (platform) => platform !== SocialSourcePlatform.THREADS,
+  ),
+);
 
 export enum SocialSourceType {
   ACCOUNT = 'account',
@@ -20,6 +32,16 @@ export enum SocialSourceType {
    * seed the brand's performance dataset.
    */
   OWN_ACCOUNT = 'own-account',
+  /**
+   * A public X List: posts by every member of the list. The handle holds the
+   * list id, and the display name holds the list's own name.
+   */
+  LIST = 'list',
+  /**
+   * A keyword search: newest public posts that contain a phrase. The handle
+   * holds the phrase. Threads only.
+   */
+  SEARCH = 'search',
 }
 
 export enum SocialSourceHistoryImportStatus {
@@ -37,6 +59,7 @@ export enum ListeningSourcePlatform {
   INSTAGRAM = 'instagram',
   LINKEDIN = 'linkedin',
   YOUTUBE = 'youtube',
+  THREADS = 'threads',
 }
 
 export enum ListeningEvidenceType {

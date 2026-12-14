@@ -120,6 +120,7 @@ export const WEB_FETCH_TOOLS: ReadonlySet<string> = new Set<string>([
   'get_ad_research_detail',
   'get_ads_research',
   'get_articles',
+  'get_news',
   'get_outlier_posts',
   'get_trends',
   'get_what_worked',

@@ -44,6 +44,30 @@ describe('FFmpegTransformService', () => {
     service = module.get<FFmpegTransformService>(FFmpegTransformService);
   });
 
+  describe('encode preset', () => {
+    const [input, output] = ['/in/video.mp4', '/out/video.mp4'];
+    const size = { height: 1920, width: 1080 };
+
+    it.each<[string, () => Promise<unknown>]>([
+      ['resizeVideo', () => service.resizeVideo(input, output, 1080, 1920)],
+      [
+        'convertToPortrait',
+        () => service.convertToPortrait(input, output, size),
+      ],
+      ['reverseVideo', () => service.reverseVideo(input, output)],
+      ['mirrorVideo', () => service.mirrorVideo(input, output)],
+      ['applyPortraitBlur', () => service.applyPortraitBlur(input, output)],
+      [
+        'createPortraitWithBlur',
+        () => service.createPortraitWithBlur(input, output, size),
+      ],
+    ])('%s encodes with the fast preset', async (_name, run) => {
+      await run();
+      const [args] = mockCore.executeFFmpeg.mock.calls[0] as [string[]];
+      expect(args.join(' ')).toContain('-c:v libx264 -preset fast');
+    });
+  });
+
   describe('resizeVideo', () => {
     it('should call core.executeFFmpeg with scale filter args', async () => {
       await service.resizeVideo('/in/video.mp4', '/out/video.mp4', 1920, 1080);

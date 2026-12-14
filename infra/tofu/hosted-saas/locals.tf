@@ -75,11 +75,12 @@ locals {
     ]
   }
   # service name => the caller keys injected into it: all of them for the api,
-  # only its own for a caller, none for every other service.
+  # only its own for a caller, none for every other service. The render service
+  # is the files app, so it calls the api as files.
   service_internal_caller_secrets = {
     for service in keys(local.services) : service => flatten([
       for caller, entries in local.internal_caller_task_secrets : entries
-      if service == "api" || caller == service
+      if service == "api" || caller == trimsuffix(service, "-render")
     ])
   }
   task_secrets = [
@@ -165,8 +166,8 @@ locals {
 
   # ── Service catalogue ─────────────────────────────────────────────────
   # Fargate launch type: cpu/mem MUST be valid Fargate task pairs (256→512-2048,
-  # 512→1024-4096, 1024→2048-8192, 2048→4096-16384). Each task gets its own ENI from the private
-  # subnets (NAT egress) — no per-instance ENI cap. Every service registers in
+  # 512→1024-4096, 1024→2048-8192, 2048→4096-16384, 4096→8192-30720). Each task
+  # gets its own ENI from the private subnets (NAT egress) — no per-instance ENI cap. Every service registers in
   # Cloud Map for internal DNS; api/mcp/notifications are also behind the public
   # ALB. (Tune api/workers cpu up if boot/throughput needs it — these are lean
   # starting points.)
@@ -185,6 +186,17 @@ locals {
     files         = { filter = "@genfeedai/files", port = 3012, cpu = 512, mem = 2048, capacity_provider = "FARGATE_SPOT", alb = false, health_grace = 60, desired = 1 }
     mcp           = { filter = "@genfeedai/mcp", port = 3014, cpu = 256, mem = 512, capacity_provider = "FARGATE", alb = true, health_grace = 60, desired = 1 }
     notifications = { filter = "@genfeedai/notifications", port = 3011, cpu = 256, mem = 512, capacity_provider = "FARGATE_SPOT", alb = true, health_grace = 60, desired = 1 }
+    # Editor exports only, started by the render backlog and stopped when it is
+    # empty (editor-render.tf). On demand: a Spot reclaim restarts a render from
+    # its first frame. One tab per vCPU, and 8 GB holds four 1080p tabs.
+    "files-render" = { filter = "@genfeedai/files", port = 3012, cpu = 4096, mem = 8192, capacity_provider = "FARGATE", alb = false, health_grace = 60, desired = 0 }
+  }
+
+  # The files image drains every queue unless a script narrows it: files takes
+  # the media jobs and files-render takes editor exports.
+  service_start_scripts = {
+    "files"        = "start:prod:media-jobs"
+    "files-render" = "start:prod:editor-render"
   }
 
   # Brief one-off deploy/seed tasks (reference-data-sync, articles-seed) keep

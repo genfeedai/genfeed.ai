@@ -11,6 +11,10 @@ import type {
   AgentWhatWorkedItem,
   SourcePostMetrics,
 } from '@genfeedai/contracts/interfaces';
+import {
+  classifySourcePostPublication,
+  isReplyPublication,
+} from '@genfeedai/helpers';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -56,6 +60,7 @@ interface ImportedSourcePostRow {
   metrics: unknown;
   platform: string;
   publishedAt: Date | null;
+  raw: unknown;
   sourceUrl: string | null;
   text: string | null;
 }
@@ -249,6 +254,7 @@ export class WhatWorkedService {
         metrics: true,
         platform: true,
         publishedAt: true,
+        raw: true,
         sourceUrl: true,
         text: true,
       },
@@ -278,10 +284,14 @@ export class WhatWorkedService {
     rows: ImportedSourcePostRow[],
     rankedPostIds: ReadonlySet<string>,
   ): Promise<WorkedCandidate[]> {
-    if (rows.length === 0) return [];
-    const heldAs = await this.readHeldPosts(organizationId, rows);
+    // Replies are comments, not posts: they are never a reference.
+    const posts = rows.filter(
+      (row) => !isReplyPublication(classifySourcePostPublication(row)),
+    );
+    if (posts.length === 0) return [];
+    const heldAs = await this.readHeldPosts(organizationId, posts);
     const candidates: WorkedCandidate[] = [];
-    for (const row of rows) {
+    for (const row of posts) {
       const postId = heldAs.get(importKey(row.platform, row.externalId));
       if (postId && rankedPostIds.has(postId)) continue;
       const importFormat = readImportFormat(row);

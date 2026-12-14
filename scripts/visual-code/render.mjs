@@ -15,6 +15,8 @@ const allowed = new Set([
   'react/jsx-runtime',
   'react/jsx-dev-runtime',
   'remotion',
+  'three',
+  'three/addons/renderers/SVGRenderer.js',
 ]);
 
 // Runs inside the credential-free runsc container. The defaults are the image
@@ -72,7 +74,7 @@ export async function renderVisualComposition(
                         !allowed.has(request.request)
                       )
                         throw new Error(
-                          'Only preinstalled React and Remotion imports are allowed.',
+                          'Only preinstalled React, Remotion, Three.js and its SVGRenderer imports are allowed.',
                         );
                     },
                   );

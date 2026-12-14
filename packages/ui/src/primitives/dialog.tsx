@@ -105,7 +105,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       ref={ref}
       className={cn(
-        'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/70 backdrop-blur-sm data-[state=closed]:animate-out data-[state=open]:animate-in', // design-system-allow-content-color -- modal scrim
+        'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] data-[state=closed]:animate-out data-[state=open]:animate-in', // design-system-allow-content-color -- modal scrim
         className,
       )}
       {...props}
@@ -115,7 +115,7 @@ function DialogOverlay({
 DialogOverlay.displayName =
   DialogPrimitive.Overlay.displayName ?? 'DialogOverlay';
 
-type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full';
+type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full' | 'window';
 
 const DIALOG_SIZE_CLASSES: Record<DialogSize, string> = {
   full: 'h-[90vh] max-w-[95vw]',
@@ -124,6 +124,8 @@ const DIALOG_SIZE_CLASSES: Record<DialogSize, string> = {
   sm: 'max-w-sm',
   xl: 'max-w-4xl',
   '2xl': 'max-w-6xl',
+  // One fixed window for content modals: it keeps its size from page to page.
+  window: 'h-[min(760px,88dvh)] max-w-[min(1120px,calc(100vw-2rem))]',
 };
 
 type DialogPlacement = 'center' | 'left';
@@ -144,7 +146,11 @@ interface DialogContentProps
    */
   placement?: DialogPlacement;
   showCloseButton?: boolean;
-  /** Width preset; `full` also fixes the height so a body can own the scroll. */
+  /**
+   * Width preset. `window` is the fixed 1120×760 window of a content modal
+   * (settings, connectors); it and `full` also fix the height so a body can own
+   * the scroll.
+   */
   size?: DialogSize;
 }
 
@@ -296,7 +302,8 @@ function DialogBody({
   const sizePreset = use(DialogSizeContext);
   // In place, the page scrolls; a dialog's body never scrolls on its own.
   const isScrollable =
-    !use(InlineDialogContext) && (scrollable || sizePreset === 'full');
+    !use(InlineDialogContext) &&
+    (scrollable || sizePreset === 'full' || sizePreset === 'window');
 
   return (
     <div

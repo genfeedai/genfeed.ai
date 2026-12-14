@@ -7,11 +7,13 @@ import {
   APP_ROUTES,
   type ArtifactEditorType,
 } from '@genfeedai/contracts/constants';
+import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { ArticlesService } from '@services/content/articles.service';
 import { NewslettersService } from '@services/content/newsletters.service';
 import { useQuery } from '@tanstack/react-query';
+import { redirect } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import PostDetailSkeleton from '@/features/posts/detail/components/PostDetailSkeleton';
@@ -74,6 +76,13 @@ export default function PublishingContentEditorPage({
     retry: false,
     staleTime: 60_000,
   });
+
+  // A thread reply or first comment has no page of its own: it opens as part
+  // of the post it belongs to.
+  const parentPostId = postQuery.data?.parentId;
+  if (parentPostId) {
+    redirect(href(getPublishingPostHref(parentPostId)));
+  }
 
   if (isPost) {
     return <PublishingContentEditorByKind contentId={contentId} kind="post" />;

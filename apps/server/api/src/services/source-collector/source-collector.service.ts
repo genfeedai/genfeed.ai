@@ -3,6 +3,7 @@ import { ApifySocialProvider } from '@api/services/source-collector/providers/ap
 import { InstagramBusinessDiscoveryProvider } from '@api/services/source-collector/providers/instagram-business-discovery.provider';
 import { InstagramOfficialProvider } from '@api/services/source-collector/providers/instagram-official.provider';
 import { LinkedinOfficialProvider } from '@api/services/source-collector/providers/linkedin-official.provider';
+import { ThreadsKeywordSearchProvider } from '@api/services/source-collector/providers/threads-keyword-search.provider';
 import { TiktokOfficialProvider } from '@api/services/source-collector/providers/tiktok-official.provider';
 import {
   TwitterAppBearerProvider,
@@ -25,7 +26,11 @@ import type { SocialPostUrlReference } from '@genfeedai/contracts';
 import { isPlatform, SocialSourcePlatform } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 
 function hasExternalPostId(
   post: CollectedSourcePost,
@@ -44,6 +49,9 @@ function hasExternalPostId(
  *     `YOUTUBE_API_KEY`). No Apify fallback: YouTube's API policy bars scraped
  *     data, so a read the API cannot serve fails with the provider's own error.
  * LinkedIn: brand OAuth (own account history) → Apify (public feed)
+ * X Lists: app bearer only (see {@link SourceCollectorService.collectList})
+ * Threads keyword search: brand OAuth only (see
+ *     {@link SourceCollectorService.collectSearch})
  *
  * A successful native result — including an empty upload list — ends the
  * chain; Apify is never started after a native provider already succeeded.
@@ -66,6 +74,7 @@ export class SourceCollectorService {
     private readonly youtubePublic: YoutubePublicProvider,
     private readonly linkedinOfficial: LinkedinOfficialProvider,
     private readonly apifySocial: ApifySocialProvider,
+    private readonly threadsKeywordSearch: ThreadsKeywordSearchProvider,
   ) {
     // Priority order matters.
     this.providers = [
@@ -246,5 +255,99 @@ export class SourceCollectorService {
       `All single-post collectors failed for ${reference.platform} post ${reference.postId}`,
       failures,
     );
+  }
+
+  /**
+   * Newest posts by the members of one public X List. Only the app bearer
+   * reads lists, so there is no provider chain and no scraper fallback. An
+   * empty result means the list has nothing newer than `sinceId`.
+   */
+  async collectList(
+    listId: string,
+    context: SourceCollectContext = {},
+  ): Promise<SourceCollectResult> {
+    const result = await this.readXList(listId, () =>
+      this.twitterAppBearer.collectList(listId, context),
+    );
+    this.logger.log('SourceCollector collected list', {
+      count: result.posts.length,
+      listId,
+      provider: result.provider,
+    });
+    return result;
+  }
+
+  /** The list's own name, or null when X does not show the list publicly. */
+  async resolveListName(listId: string): Promise<string | null> {
+    return this.readXList(listId, () =>
+      this.twitterAppBearer.resolveListName(listId),
+    );
+  }
+
+  /**
+   * Newest public Threads posts that contain a phrase. Only the brand's own
+   * Threads account can search, so there is no provider chain and no scraper
+   * fallback. An empty result means nothing newer than `sinceId` matched. A
+   * missing account or permission keeps its own message, which tells the user
+   * what to connect.
+   */
+  async collectSearch(
+    phrase: string,
+    context: SourceCollectContext = {},
+  ): Promise<SourceCollectResult> {
+    try {
+      const result = await this.threadsKeywordSearch.search(phrase, context);
+      this.logger.log('SourceCollector collected search', {
+        count: result.posts.length,
+        phrase,
+        provider: result.provider,
+      });
+      return result;
+    } catch (error: unknown) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      const failure = classifySourceCollectorFailure(
+        this.threadsKeywordSearch.name,
+        error,
+      );
+      this.logger.warn('SourceCollector search failed', {
+        error: (error as Error)?.message ?? 'unknown error',
+        phrase,
+        reason: failure.reason,
+        status: failure.status,
+      });
+      throw new SourceCollectionFailedException(
+        `Threads search "${phrase}" could not be read`,
+        [failure],
+      );
+    }
+  }
+
+  private async readXList<T>(
+    listId: string,
+    read: () => Promise<T>,
+  ): Promise<T> {
+    const subject = `X List ${listId} could not be read`;
+    if (
+      !(await this.twitterAppBearer.canCollect(SocialSourcePlatform.TWITTER))
+    ) {
+      throw new SourceCollectionFailedException(subject, []);
+    }
+    try {
+      return await read();
+    } catch (error: unknown) {
+      const failure = classifySourceCollectorFailure(
+        this.twitterAppBearer.name,
+        error,
+      );
+      this.logger.warn('SourceCollector list read failed', {
+        error: (error as Error)?.message ?? 'unknown error',
+        listId,
+        reason: failure.reason,
+        status: failure.status,
+      });
+      throw new SourceCollectionFailedException(subject, [failure]);
+    }
   }
 }

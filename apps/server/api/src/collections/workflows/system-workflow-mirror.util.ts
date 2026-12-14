@@ -9,7 +9,7 @@ import {
   SYSTEM_WORKFLOW_TEMPLATE_VERSION,
 } from '@api/collections/workflows/system-workflow.contract';
 import type { SystemWorkflowGraphDefinition } from '@api/collections/workflows/system-workflow-runner.service';
-import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
+import { retryAbortedTransaction } from '@api/collections/workflows/utils/serializable-retry.util';
 import {
   buildWorkflowVersionDefinition,
   createVersionedWorkflow,
@@ -47,7 +47,9 @@ export async function ensureHiddenSystemWorkflowMirror(
     if (current && isMirrorCurrent(current, definition)) {
       return current;
     }
-    return await runSerializableWithRetry(prisma, async (transaction) => {
+    // The per-definition lock serializes writers. Read the committed winner
+    // after acquiring it, before choosing the next immutable version.
+    const reconcile = async (transaction: Prisma.TransactionClient) => {
       await transaction.$executeRaw`
         SELECT pg_advisory_xact_lock(
           hashtextextended(${`hidden-system-workflow:${definition.canonicalId}`}, 0)
@@ -146,7 +148,10 @@ export async function ensureHiddenSystemWorkflowMirror(
         },
         definition.definition,
       );
-    });
+    };
+    return retryAbortedTransaction(() =>
+      prisma.$transaction(reconcile, { isolationLevel: 'ReadCommitted' }),
+    );
   });
 }
 

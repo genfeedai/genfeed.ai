@@ -16,7 +16,13 @@ The model selector uses your organization's available text models and default. M
 3. Choose MP4, PNG, JPEG or a set of still frames. Review the cost estimate and approve its ceiling.
 4. Watch status, preview frames and diagnostics. Completed outputs appear in Library; video outputs can open in Editor as media.
 
-Limits are 256–1920 even dimensions, at most 1920×1080 pixels, 24 or 30 fps, 900 frames and 30 seconds, 12 source assets and 8 outputs. One MP4 per request is supported. Prompts are bounded to 8 KiB, source to 256 KiB and props JSON to 16 KiB. Use frame-driven Remotion animation rather than wall-clock or CSS timing. Only the preinstalled React and Remotion packages are available.
+Limits are 256–1920 even dimensions, at most 1920×1080 pixels, 24 or 30 fps, 900 frames and 30 seconds, 12 source assets and 8 outputs. One MP4 per request is supported. Prompts are bounded to 8 KiB, source to 256 KiB and props JSON to 16 KiB. Use frame-driven Remotion animation rather than wall-clock or CSS timing. The isolated renderer includes React, Remotion, Three.js and `three/addons/renderers/SVGRenderer.js`.
+
+## Compose a 3D shot
+
+Export a named `VisualComposition`. Read `useCurrentFrame()` for the camera and object transforms. In a React layout effect, build a Three.js scene with geometry, a light and a perspective camera, render it with `SVGRenderer`, then replace the mount element's children with `renderer.domElement`. Set the renderer size from `useVideoConfig()`. Dispose geometry and materials on cleanup. Keep meshes simple for the CPU renderer. WebGL, arbitrary addons and external model downloads are outside this workflow.
+
+Use the same quote, preview and revision flow as other Motion projects. Export an MP4 for a finished shot or PNG frames for inspection.
 
 ## Brand fonts
 

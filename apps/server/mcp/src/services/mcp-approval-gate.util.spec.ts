@@ -15,6 +15,7 @@ describe('isMcpApprovalGated', () => {
     'transform_media',
     'publish_article',
     'send_social_dm',
+    'send_newsletter',
     'delete_post',
     'delete_asset',
   ])('gates %s: media generation, posting and deletion', (name) => {

@@ -92,7 +92,7 @@ export function useTaskDetail({
     { comment: TaskComment; taskId: string }[]
   >([]);
 
-  const detailQuery = useAuthedQuery<TasksService, Task>({
+  const detailQuery = useAuthedQuery<TasksService, Task | null>({
     queryFn: (service) =>
       reportingFailure(
         () =>

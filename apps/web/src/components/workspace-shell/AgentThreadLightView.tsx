@@ -764,17 +764,18 @@ export default function AgentThreadLightView({
             maxWidth="full"
             topContent={
               isPlanDocked && displayedPlan ? (
+                // Notices sit above the plan: the plan tucks under the prompt.
                 <>
+                  {planDecisionError ? (
+                    <div className="pb-2">{planDecisionError}</div>
+                  ) : null}
+                  {steerNotice}
                   <AgentPlanCard
                     key={displayedPlan.id}
                     decision={planDecision}
                     placement="dock"
                     plan={displayedPlan}
                   />
-                  {planDecisionError ? (
-                    <div className="pb-2">{planDecisionError}</div>
-                  ) : null}
-                  {steerNotice}
                 </>
               ) : (
                 steerNotice

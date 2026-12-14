@@ -138,6 +138,18 @@ function makeHarness(options: {
       return execution ? { id: where.id, ...execution } : null;
     }),
     findOneSelect: delegateFindOneSelect(),
+    findRollupSnapshots: vi.fn(async (ids: string[]) =>
+      ids.flatMap((id) => {
+        const execution = options.executions[id];
+        return execution ? [{ id, ...execution }] : [];
+      }),
+    ),
+    findStatusesByIds: vi.fn(async (ids: string[]) =>
+      ids.flatMap((id) => {
+        const execution = options.executions[id];
+        return execution ? [{ id, status: execution.status }] : [];
+      }),
+    ),
   };
   const quality = {
     assess: vi.fn().mockResolvedValue({
@@ -372,16 +384,16 @@ describe('TaskOrchestratorService rollup', () => {
       const h = makeHarness({
         executions: { 'execution-1': completed, 'execution-2': completed },
       });
-      const findExecution = h.workflowExecutionsService.findOne;
+      const findExecutions = h.workflowExecutionsService.findRollupSnapshots;
       let isRaced = false;
       // Handler A has read the task (in progress) and is computing progress
       // when handler B completes the whole rollup.
-      findExecution.mockImplementation(async (where: { id: string }) => {
+      findExecutions.mockImplementation(async (ids: string[]) => {
         if (!isRaced) {
           isRaced = true;
           await h.service.handleExecutionCompletion('execution-2', 'org-1');
         }
-        return { id: where.id, ...completed };
+        return ids.map((id) => ({ id, ...completed }));
       });
 
       await h.service.handleExecutionCompletion('execution-1', 'org-1');
@@ -422,6 +434,39 @@ describe('TaskOrchestratorService rollup', () => {
 
       expect(h.task.status).toBe('in_progress');
       expect(h.events).toEqual(['execution_completed']);
+      expect(h.tasksService.acquireRollupLease).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('linked executions', () => {
+    const summarised = (summary: string) => ({
+      metadata: { summary },
+      status: WorkflowExecutionStatus.COMPLETED,
+    });
+
+    it('assesses their summaries in the order they were linked', async () => {
+      const h = makeHarness({
+        executions: {
+          'execution-b': summarised('first'),
+          'execution-a': summarised('second'),
+        },
+      });
+
+      await h.service.handleExecutionCompletion('execution-a', 'org-1');
+
+      expect(h.quality.assess).toHaveBeenCalledWith(
+        expect.objectContaining({ summaries: ['first', 'second'] }),
+        'org-1',
+      );
+    });
+
+    it('does not roll up while one of them no longer resolves', async () => {
+      const h = makeHarness({ executions: { 'execution-1': completed } });
+      h.task.linkedExecutionIds.push('execution-deleted');
+
+      await h.service.handleExecutionCompletion('execution-1', 'org-1');
+
+      expect(h.task.status).toBe('in_progress');
       expect(h.tasksService.acquireRollupLease).not.toHaveBeenCalled();
     });
   });

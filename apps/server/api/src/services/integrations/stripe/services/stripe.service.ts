@@ -270,6 +270,7 @@ export class StripeService {
     const subscriptionPriceIds = [
       this.configService.get('STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY'),
       this.configService.get('STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY'),
+      this.configService.get('STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY'),
       this.configService.get('STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY'),
       this.configService.get('STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY'),
     ].filter(Boolean);
@@ -716,6 +717,8 @@ export class StripeService {
         '']: 'creator',
       [this.configService.get('STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY') || '']:
         'pro',
+      [this.configService.get('STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY') || '']:
+        'team',
       [this.configService.get('STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY') || '']:
         'scale',
       [this.configService.get('STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY') ||
@@ -939,6 +942,7 @@ export class StripeService {
       const subscriptionItem = requireSoftwareSubscriptionItem(subscription, [
         this.configService.get('STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY'),
         this.configService.get('STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY'),
+        this.configService.get('STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY'),
         this.configService.get('STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY'),
         this.configService.get('STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY'),
       ]);

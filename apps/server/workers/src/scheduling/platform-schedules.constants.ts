@@ -26,11 +26,13 @@ import type { Job } from 'bullmq';
  * as a wire-level contract shared with the API.
  */
 export const PLATFORM_SCHEDULED_TASKS = {
+  EDITOR_RENDER_BACKLOG_PUBLISH: 'editor-render-backlog-publish',
   ADMIN_WEEKLY_RECAP: 'admin-weekly-recap',
   CONTEXT_EMBEDDING_SWEEP: 'context-embedding-sweep',
   KNOWLEDGE_CONFLICT_SWEEP: 'knowledge-conflict-sweep',
   BRAND_RELOCATION_RECOVERY: 'brand-relocation-recovery',
   PROACTIVE_AGENT_STRATEGIES: 'proactive-agent-strategies',
+  ANALYTICS_DAILY_BRIEF: 'analytics-daily-brief',
   ANALYTICS_COLLECT: 'analytics-collect',
   ANALYTICS_SYNC: 'analytics-sync',
   BRANDED_DISPATCH_RECOVERY: 'branded-dispatch-recovery',
@@ -44,6 +46,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
   BEATAPI_MODEL_DISCOVERY: 'beatapi-model-discovery',
   CREATOR_SUBSCRIPTION_RENEWAL: 'creator-subscription-renewal',
   ORGANIC_SEARCH_SYNC: 'organic-search-sync',
+  CHANNEL_HISTORY: 'channel-history',
   CREDENTIAL_TOKEN_REFRESH: 'credential-token-refresh',
   CRUN_TASK_RECONCILE: 'crun-task-reconcile',
   CRUN_CONTRACT_SYNC: 'crun-contract-sync',
@@ -56,6 +59,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
   INGREDIENT_METADATA_REFRESH: 'ingredient-metadata-refresh',
   INGREDIENT_PROCESSING_RECONCILE: 'ingredient-processing-reconcile',
   LIFECYCLE_EMAILS: 'lifecycle-emails',
+  LISTENING_TOPIC_COLLECTION: 'listening-topic-collection',
   MEDIA_DELIVERY_RECOVERY: 'media-delivery-recovery',
   MEDIA_PERCEPTION_SWEEP: 'media-perception-sweep',
   MODEL_DEPRECATION: 'model-deprecation',
@@ -146,6 +150,10 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   },
   // Collects metrics from the platforms for every organization with a published
   // post whose collection is due (#11097); X posts are due every half hour.
+  [PLATFORM_SCHEDULED_TASKS.ANALYTICS_DAILY_BRIEF]: {
+    pattern: '* * * * *',
+    timezone: 'UTC',
+  },
   [PLATFORM_SCHEDULED_TASKS.ANALYTICS_COLLECT]: {
     pattern: '*/30 * * * *',
     timezone: 'UTC',
@@ -179,6 +187,10 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   },
   [PLATFORM_SCHEDULED_TASKS.ORGANIC_SEARCH_SYNC]: {
     pattern: '25 9 * * *',
+    timezone: 'UTC',
+  },
+  [PLATFORM_SCHEDULED_TASKS.CHANNEL_HISTORY]: {
+    pattern: '55 23 * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.CREDENTIAL_TOKEN_REFRESH]: {
@@ -236,6 +248,11 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   },
   [PLATFORM_SCHEDULED_TASKS.INGREDIENT_PROCESSING_RECONCILE]: {
     pattern: '*/10 * * * *',
+    timezone: 'UTC',
+  },
+  // Daily, after the own-account resync and the outlier library read.
+  [PLATFORM_SCHEDULED_TASKS.LISTENING_TOPIC_COLLECTION]: {
+    pattern: '50 4 * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.MEDIA_DELIVERY_RECOVERY]: {
@@ -314,6 +331,12 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   // A quote, repost, reshare or Story promotion goes out when its source is
   // live and its reviewed time has come, so it is checked every minute.
   [PLATFORM_SCHEDULED_TASKS.POSTS_FOLLOW_UPS]: {
+    pattern: '* * * * *',
+    timezone: 'UTC',
+  },
+  // The hosted render service starts from zero on this number, so the interval
+  // is part of how long a first export waits.
+  [PLATFORM_SCHEDULED_TASKS.EDITOR_RENDER_BACKLOG_PUBLISH]: {
     pattern: '* * * * *',
     timezone: 'UTC',
   },

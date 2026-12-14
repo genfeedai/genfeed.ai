@@ -53,12 +53,14 @@ export function isApifyActorDeferral(error: unknown): boolean {
 export const APIFY_ACTOR_NOT_FOUND_STATUS = 404;
 
 /**
- * `validateStatus` for the actor-start request: a 404 is a classified result
+ * `validateStatus` for the actor-start request: 402 and 404 are classified results
  * the caller handles, not a transport error for the shared interceptor.
  */
 export function isApifyStartAccepted(status: number): boolean {
   return (
-    (status >= 200 && status < 300) || status === APIFY_ACTOR_NOT_FOUND_STATUS
+    (status >= 200 && status < 300) ||
+    status === 402 ||
+    status === APIFY_ACTOR_NOT_FOUND_STATUS
   );
 }
 

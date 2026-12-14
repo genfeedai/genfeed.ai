@@ -130,6 +130,7 @@ describe('tool credit pricing', () => {
     'send_social_dm',
     'post_social_reply',
     'publish_article',
+    'send_newsletter',
   ])('asks for an MCP approval on %s', (name) => {
     expect(requiresMcpApproval(getToolByName(name))).toBe(true);
   });

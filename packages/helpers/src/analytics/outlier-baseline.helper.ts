@@ -99,6 +99,7 @@ function exclusionReasons(
   if (post.isDeleted) reasons.push('soft_deleted');
   if (post.isPinned) reasons.push('pinned');
   if (post.isPromoted) reasons.push('promoted');
+  if (post.isReply) reasons.push('reply');
   if (!isValidTimestampMs(post.publishedAtMs)) {
     reasons.push('invalid_publish_date');
   } else if (nowMs - post.publishedAtMs < maturityMs) {

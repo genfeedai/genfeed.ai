@@ -371,7 +371,7 @@ export class HarnessGenerationService {
       ];
     const section = renderSnapshotHarnessContribution(
       profile.contribution,
-      true,
+      'profile',
     );
     const layer = brandGenerationLayerReceiptV1Schema.parse({
       kind: 'harness_profile',
@@ -703,14 +703,13 @@ export class HarnessGenerationService {
           [],
           [],
         ];
-      // A platform pack marks which of its lines are restrictions. The marks
-      // only steer the legacy brief's overrides and are never prompt text, so
-      // they stop here; the snapshot compiler keeps rejecting every other
-      // field it does not know.
-      const { ruleMarks: _ruleMarks, ...promptContribution } = contribution;
+      // Strip legacy rule marks without evaluating getters or hiding
+      // non-enumerable fields from the snapshot validator.
+      const { ruleMarks: _marks, ...fields } =
+        Object.getOwnPropertyDescriptors(contribution);
       const section = renderSnapshotHarnessContribution(
-        promptContribution,
-        false,
+        Object.defineProperties({}, fields),
+        'pack',
       );
       return [
         { ...base, version: metadata.version },

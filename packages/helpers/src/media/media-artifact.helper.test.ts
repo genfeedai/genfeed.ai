@@ -112,3 +112,24 @@ describe('media artifact helper', () => {
     expect(result.content.every((part) => part.type !== 'image')).toBe(true);
   });
 });
+
+it.each([
+  ['video', 'webm', 'video/webm'],
+  ['audio', 'wav', 'audio/wav'],
+])(
+  'reports the %s transform file type on signed downloads',
+  (kind, extension, mimeType) => {
+    const url = `https://cdn.example.com/result.${extension}?signature=x`;
+    const result = toMcpMediaToolResult({
+      id: 'job',
+      kind,
+      url,
+      status: 'COMPLETED',
+    });
+    expect(result.content[1]).toMatchObject({
+      type: 'resource_link',
+      uri: url,
+      mimeType,
+    });
+  },
+);

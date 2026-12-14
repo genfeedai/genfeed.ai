@@ -37,7 +37,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'upload_media',
     description:
-      'Upload and organize Library media for the selected brand. request reserves a pending asset and returns uploadUrl, assetId, method and constraints. PUT sends bytes with returned headers; POST_JSON sends localUpload with base64 bytes in localUpload.source.data. Then complete finalizes the upload and returns assetId and any hosted URL; complete with publicImage true also returns a permanent publicUrl for an image that an article uses as its cover or inline image. Uploading does not attach media to anything; publicImage makes that one image publicly readable. make_character saves a completed Library image of the brand (a character sheet or photo) as a character with a handle and label, free; read it back with get_assets type character. rename, move (into a folder), tag, trash and restore change up to 50 assets from get_assets per call; folders, new_folder, rename_folder and delete_folder keep the Library folders. trash and delete_folder wait for approval in the Genfeed review inbox; repeat the same call once it is approved. Ids outside your organization or brand fail and are never changed. Read back with get_assets (folderId, sort, q). To delete an asset from every post at once use control_release(action=remove_asset); to move assets to another brand use control_release(action=move_assets).',
+      'Upload and organize Library media for the selected brand. request reserves a pending asset and returns uploadUrl, assetId, method and constraints. PUT sends bytes with returned headers; POST_JSON sends localUpload with base64 bytes in localUpload.source.data. Then complete finalizes the upload and returns assetId and any hosted URL; complete with publicImage true also returns a permanent publicUrl for an image that an article uses as its cover or inline image. Uploading does not attach media to anything; publicImage makes that one image publicly readable. make_character saves a completed Library image of the brand (a character sheet or photo) as a character with a handle and label, free; read it back with get_assets type character. rename, move (into a folder), tag, trash and restore change up to 50 assets from get_assets per call; folders, new_folder, rename_folder and delete_folder keep the Library folders. trash and delete_folder wait for approval in the Genfeed review inbox; repeat the same call once it is approved. Library actions name the brand with input.brandId when the organization has several; ids outside your organization or that brand fail and are never changed. Read back with get_assets (folderId, sort, q). To delete an asset from every post at once use control_release(action=remove_asset); to move assets to another brand use control_release(action=move_assets).',
     operations: [
       { action: 'request', executes: 'request_media_upload' },
       { action: 'complete', executes: 'complete_media_upload' },
@@ -56,7 +56,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_insights',
     description:
-      'Read performance: overview (metric organic_search for Google Search Console queries, pages, audits and article briefs), content and video analytics, LinkedIn analytics, performance analysis, trending topics and what worked for the brand. Read-only.',
+      'Read performance: overview (metric daily_brief for today’s coaching brief, organic_search for Google Search Console queries, pages, audits and article briefs), content and video analytics, LinkedIn analytics, performance analysis, trending topics, brand niche news, what worked for the brand, and newsletter subscribers and results. Read-only.',
     claudeActions: [
       'overview',
       'content',
@@ -64,6 +64,7 @@ export const MCP_CATALOG_TOOLS = [
       'linkedin',
       'performance',
       'trends',
+      'news',
       'worked',
     ],
     operations: [
@@ -73,13 +74,19 @@ export const MCP_CATALOG_TOOLS = [
       { action: 'linkedin', executes: 'get_linkedin_analytics' },
       { action: 'performance', executes: 'analyze_performance' },
       { action: 'trends', executes: 'get_trends' },
+      { action: 'news', executes: 'get_news' },
       { action: 'worked', executes: 'get_what_worked' },
+      {
+        action: 'newsletter_subscribers',
+        executes: 'get_newsletter_subscribers',
+      },
+      { action: 'newsletter_results', executes: 'get_newsletter_results' },
     ],
   },
   {
     name: 'get_content',
     description:
-      'Read posts, scheduled releases, articles and article previews. Read-only.',
+      'Read posts, scheduled releases, articles, article previews and newsletter issues. Read-only.',
     claudeActions: ['posts', 'release', 'articles', 'article_preview'],
     operations: [
       {
@@ -101,6 +108,7 @@ export const MCP_CATALOG_TOOLS = [
         summary:
           'Get an expiring signed preview URL for an owned article; treat it as a bearer credential and never send it to analytics or logs.',
       },
+      { action: 'newsletters', executes: 'get_newsletters' },
     ],
   },
   {
@@ -318,7 +326,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'save_post',
     description:
-      'Save content for review. Never publishes or schedules. post saves a reviewable draft from text or media, and with postId edits that draft’s text, title or media in place instead of saving another; article imports reviewed HTML unchanged as an unpublished article draft in the chosen brand; article_update edits an existing article (label, slug, summary, HTML content with inline images, cover image, publication date) without publishing; campaign manages native content campaigns; track_link tracks an already published X or YouTube post by URL.',
+      'Save content for review. Never publishes or schedules. post saves a reviewable draft from text or media, and with postId edits that draft’s text, title or media in place instead of saving another; article imports reviewed HTML unchanged as an unpublished article draft in the chosen brand; article_update edits an existing article (label, slug, summary, HTML content with inline images, cover image, publication date) without publishing; campaign manages native content campaigns; track_link tracks an already published X or YouTube post by URL; newsletter saves a newsletter issue as a draft on the brand’s Issues page; newsletter_update edits an unapproved issue.',
     claudeActions: ['post', 'article', 'article_update'],
     operations: [
       { action: 'post', executes: 'create_post' },
@@ -326,6 +334,8 @@ export const MCP_CATALOG_TOOLS = [
       { action: 'article_update', executes: 'update_article_draft' },
       { action: 'campaign', executes: 'manage_campaign' },
       { action: 'track_link', executes: 'track_post_link' },
+      { action: 'newsletter', executes: 'create_newsletter_draft' },
+      { action: 'newsletter_update', executes: 'update_newsletter_draft' },
     ],
   },
   {
@@ -342,7 +352,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'control_release',
     description:
-      'Control a release. control requests cancel, reopen (undo a cancel on the same release), pause, resume or publish-now of a scheduled release; publish publishes an owned, reviewed article publicly; remove_post deletes a post from Genfeed, a published one included, with deleteMedia the Library media only it uses, and with deleteOnPlatform the copy on its network first (X and Mastodon only, refused elsewhere; without it the network copy stays live); remove_asset deletes one Library asset by assetId from every post that uses it; move_assets moves up to 100 Library assets by assetIds to targetBrandId, which may be a brand of another organization the person belongs to. Review first with get_content, and check_channel(action=validate) before publish-now. publish-now, resume, publish, remove_post, remove_asset and move_assets change nothing on the first call: show the person what returns, and after they agree in this conversation repeat it with confirmed true in the input. cancel and pause need no confirmation. After a delete or a move read back with get_content(action=posts) and get_assets.',
+      'Control a release. control requests cancel, reopen (undo a cancel on the same release), pause, resume or publish-now of a scheduled release; publish publishes an owned, reviewed article publicly; remove_post deletes a post from Genfeed, a published one included, with deleteMedia the Library media only it uses, and with deleteOnPlatform the copy on its network first (X and Mastodon only, refused elsewhere; without it the network copy stays live); remove_asset deletes one Library asset by assetId from every post that uses it; move_assets moves up to 100 Library assets by assetIds to targetBrandId, which may be a brand of another organization the person belongs to; newsletter_send emails or schedules a newsletter issue to the brand’s subscribers. Review first with get_content, and check_channel(action=validate) before publish-now. publish-now, resume, publish, remove_post, remove_asset and move_assets change nothing on the first call: show the person what returns, and after they agree in this conversation repeat it with confirmed true in the input. cancel and pause need no confirmation. newsletter_send takes no confirmed input: it waits in Genfeed until a person approves it there, and nothing is emailed before that. After a delete or a move read back with get_content(action=posts) and get_assets.',
     claudeActions: ['control', 'publish'],
     operations: [
       { action: 'control', executes: 'control_scheduled_release' },
@@ -350,6 +360,7 @@ export const MCP_CATALOG_TOOLS = [
       { action: 'remove_post', executes: 'delete_post' },
       { action: 'remove_asset', executes: 'delete_asset' },
       { action: 'move_assets', executes: 'move_library_assets' },
+      { action: 'newsletter_send', executes: 'send_newsletter' },
     ],
   },
   {
@@ -407,7 +418,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'generate_media',
     description:
-      'Generate and transform media; every action that renders spends credits, so check get_generation_catalog first and poll check_job until the job ends. brief shows the brief for a video or image before anything renders and renders nothing; media makes an image, voice or music, or one video clip (a video of more than one clip is a plan: use plan_video, because a further clip of a piece with no approved plan is refused); sourceVideoId with Kling 4.0/Flash edits that owned Library video and preserves its length and aspect ratio, while videoReferences borrow motion; versions shows the versions made from a brief as one card; transform edits existing media; model_3d makes a 3D model; visual_code, visual_code_revise, visual_code_retry, visual_code_export and visual_code_cancel run coded visuals; plan_video (also for one continuous take, as a plan with one shot), plan_slideshow and plan_long_form plan a piece and start_video, start_slideshow and start_long_form run the approved plan.',
+      'Generate and transform media; renders spend credits or bill a connected provider, so check get_generation_catalog first and poll check_job until the job ends. brief shows the brief for a video or image before anything renders and renders nothing; media makes an image, voice or music, or one video clip (a video of more than one clip is a plan: use plan_video, because a further clip of a piece with no approved plan is refused); sourceVideoId with Kling 4.0/Flash edits that owned Library video and preserves its length and aspect ratio, while videoReferences borrow motion; versions shows the versions made from a brief as one card; transform edits media, including SAM 3 image segmentation, video object tracking, masks and cutouts (segment_image, segment_video) and Mirelo frame-synchronized sound effects (video_sfx), billed to your fal key; model_3d makes a 3D model; visual_code, visual_code_revise, visual_code_retry, visual_code_export and visual_code_cancel run custom motion graphics and Three.js 3D scenes through Remotion; plan_video (also for one continuous take, as a plan with one shot), plan_slideshow and plan_long_form plan a piece and start_video, start_slideshow and start_long_form run the approved plan.',
     operations: [
       { action: 'brief', executes: 'propose_brief' },
       { action: 'media', executes: 'generate' },

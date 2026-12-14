@@ -30,6 +30,7 @@ function createHarness(analytics = new Map<string, unknown>()) {
     processInstagramAnalytics: vi.fn().mockResolvedValue(undefined),
     processLinkedInAnalytics: vi.fn().mockResolvedValue(undefined),
     processMastodonAnalytics: vi.fn().mockResolvedValue(undefined),
+    processRedditAnalytics: vi.fn().mockResolvedValue(undefined),
     processPinterestAnalytics: vi.fn().mockResolvedValue(undefined),
     processTikTokAnalytics: vi.fn().mockResolvedValue(undefined),
     processYouTubeAnalytics: vi.fn().mockResolvedValue(undefined),
@@ -40,6 +41,7 @@ function createHarness(analytics = new Map<string, unknown>()) {
     processTwitterAnalytics: vi.fn().mockResolvedValue(undefined),
   } satisfies ServerPostAnalytics;
   const twitter = {
+    refreshToken: vi.fn().mockResolvedValue({ accessToken: 'rotated' }),
     getMediaAnalyticsBatch: vi.fn().mockResolvedValue(analytics),
     getValidCredential: vi
       .fn<ServerTwitterAnalytics['getValidCredential']>()
@@ -143,6 +145,70 @@ describe('AnalyticsTwitterCollectionService', () => {
     expect(h.collectionState.markReadyBatch).not.toHaveBeenCalled();
     expect(h.accountSnapshots.upsertDailySnapshot).not.toHaveBeenCalled();
   });
+
+  it.each(['read', 'refresh'])(
+    'stops recovery if brand access is revoked during %s',
+    async (stage) => {
+      const h = createHarness();
+      const denied = new Error('brand_revoked');
+      let revoked = false;
+      const authorization = {
+        ...analyticsCollectionAuthorizationFixture,
+        admit: vi.fn(async (brandId?: string) => {
+          if (revoked && brandId === 'brand-1') throw denied;
+        }),
+      };
+      h.twitter.getMediaAnalyticsBatch.mockImplementationOnce(async () => {
+        revoked = stage === 'read';
+        throw Object.assign(new Error('Unauthorized'), { code: 401 });
+      });
+      h.twitter.refreshToken.mockImplementationOnce(async () => {
+        revoked = true;
+        return { accessToken: 'rotated' };
+      });
+      await expect(h.service.collect(input(), authorization)).rejects.toBe(
+        denied,
+      );
+      expect(h.twitter.refreshToken).toHaveBeenCalledTimes(
+        stage === 'read' ? 0 : 1,
+      );
+      expect(h.twitter.getMediaAnalyticsBatch).toHaveBeenCalledOnce();
+      expect(h.collectionState.markFailedBatch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refreshes a rejected user token once and saves only the successful read', async () => {
+    const h = createHarness(new Map([['tweet-1', { views: 42 }]]));
+    h.twitter.getMediaAnalyticsBatch.mockRejectedValueOnce({ code: 401 });
+    await h.service.collect(input(), analyticsCollectionAuthorizationFixture);
+    expect(h.twitter.refreshToken).toHaveBeenCalledWith(
+      'org-1',
+      'brand-1',
+      'credential-1',
+    );
+    expect(h.twitter.getMediaAnalyticsBatch).toHaveBeenLastCalledWith(
+      ['tweet-1'],
+      'rotated',
+    );
+    expect(h.postAnalytics.processTwitterAnalytics).toHaveBeenCalledOnce();
+    expect(h.collectionState.markFailedBatch).not.toHaveBeenCalled();
+  });
+
+  it.each([401, 403])(
+    'bounds failed authorization recovery for %s',
+    async (code) => {
+      const h = createHarness();
+      const failure = Object.assign(new Error('refused'), { code });
+      h.twitter.getMediaAnalyticsBatch.mockRejectedValue(failure);
+      await expect(
+        h.service.collect(input(), analyticsCollectionAuthorizationFixture),
+      ).rejects.toBe(failure);
+      expect(h.twitter.refreshToken).toHaveBeenCalledTimes(
+        code === 401 ? 1 : 0,
+      );
+      expect(h.postAnalytics.processTwitterAnalytics).not.toHaveBeenCalled();
+    },
+  );
 
   it('collects and finalizes exactly one action item', async () => {
     const harness = createHarness(

@@ -1,10 +1,15 @@
 import { summarizeMcpApproval } from '@api/collections/mcp-approvals/utils/mcp-approval-summary.util';
 import { readAvatarTwinPayload } from '@api/services/notifications/inbox/inbox-avatar-twin.util';
 import {
+  breakoutRepurposeAction,
+  readBreakoutRemixPayload,
+} from '@api/services/notifications/inbox/inbox-breakout.util';
+import {
   collaborationInboxItem,
   inboxSourceHref,
   readCollaborationPayload,
 } from '@api/services/notifications/inbox/inbox-collaboration.util';
+import { readDraftsReadyPayload } from '@api/services/notifications/inbox/inbox-drafts-ready.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { MemberRole } from '@genfeedai/contracts';
@@ -15,7 +20,6 @@ import {
   createPublishingApprovalsRoute,
 } from '@genfeedai/contracts/constants';
 import {
-  BREAKOUT_REMIX_NOTIFICATION_TOPIC,
   buildReviewInboxItemId,
   getActivityAlertPolicy,
   type INotificationInboxActivity,
@@ -191,38 +195,6 @@ function readSocialReplyPayload(
   };
 }
 
-type BreakoutRemixInboxPayload = {
-  brandId: string;
-  /** Query that opens the remix for the post the offer is about. */
-  remixQuery: string;
-};
-
-function readBreakoutRemixPayload(
-  topic: string,
-  payload: Prisma.JsonValue,
-): BreakoutRemixInboxPayload | null {
-  if (
-    topic !== BREAKOUT_REMIX_NOTIFICATION_TOPIC ||
-    !payload ||
-    typeof payload !== 'object' ||
-    Array.isArray(payload) ||
-    payload.kind !== 'breakout_remix_offer' ||
-    payload.version !== 1 ||
-    typeof payload.brandId !== 'string'
-  ) {
-    return null;
-  }
-  const postId = typeof payload.postId === 'string' ? payload.postId : null;
-  const sourcePostId =
-    typeof payload.sourcePostId === 'string' ? payload.sourcePostId : null;
-  const remixQuery = postId
-    ? `remixPostId=${encodeURIComponent(postId.slice(0, 200))}`
-    : sourcePostId
-      ? `remixSourcePostId=${encodeURIComponent(sourcePostId.slice(0, 200))}`
-      : null;
-  return remixQuery ? { brandId: payload.brandId, remixQuery } : null;
-}
-
 /** An item that links into one brand, or lists without a link outside it. */
 function brandLinkInboxItem<
   A,
@@ -308,6 +280,7 @@ async function loadInboxBrandSlugs(input: {
       readSocialReplyPayload(row.topic, row.event.payload) ??
       readBreakoutRemixPayload(row.topic, row.event.payload) ??
       readAvatarTwinPayload(row.topic, row.event.payload) ??
+      readDraftsReadyPayload(row.topic, row.event.payload) ??
       readCollaborationPayload(row.topic, row.event.payload);
     return payload?.brandId ? [payload.brandId] : [];
   });
@@ -509,13 +482,27 @@ function payloadInboxItem<
     row,
   });
   if (collaboration) return collaboration;
+  const draftsReady = readDraftsReadyPayload(row.topic, row.event.payload);
+  if (draftsReady) {
+    return brandLinkInboxItem({
+      activity,
+      brandSlug: brandSlugs.get(draftsReady.brandId),
+      orgSlug,
+      outcome: 'completed',
+      path: createPublishingApprovalsRoute(
+        draftsReady.turboRunId ? { run: draftsReady.turboRunId } : undefined,
+      ),
+      row,
+    });
+  }
   const remix = readBreakoutRemixPayload(row.topic, row.event.payload);
   const twin = readAvatarTwinPayload(row.topic, row.event.payload);
   const brandId = remix?.brandId ?? twin?.brandId;
   if (!brandId) return null;
-  return brandLinkInboxItem({
+  const brandSlug = brandSlugs.get(brandId);
+  const item = brandLinkInboxItem({
     activity,
-    brandSlug: brandSlugs.get(brandId),
+    brandSlug,
     orgSlug,
     outcome: remix ? 'completed' : readInboxOutcome(row.event.eventKey),
     path: remix
@@ -523,6 +510,9 @@ function payloadInboxItem<
       : APP_ROUTES.LIBRARY.AVATAR_TWIN,
     row,
   });
+  return remix
+    ? { ...item, action: breakoutRepurposeAction(remix, orgSlug, brandSlug) }
+    : item;
 }
 
 @Traced()

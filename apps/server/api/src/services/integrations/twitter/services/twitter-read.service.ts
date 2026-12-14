@@ -2,6 +2,13 @@ import {
   classifyTrendProviderError,
   recordTrendProviderOutcome,
 } from '@api/collections/trends/utils/trend-refresh-evidence.util';
+import type {
+  TwitterListResponse,
+  TwitterListTimelineOptions,
+  TwitterTimelinePost,
+  TwitterTimelineResponse,
+} from '@api/services/integrations/twitter/services/twitter-native-timeline.types';
+import { mapTwitterTimeline } from '@api/services/integrations/twitter/services/twitter-native-timeline.util';
 import type { ITwitterSearchResult } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -17,6 +24,14 @@ import {
 } from './twitter-response.mapper';
 
 const LEADING_AT_SIGN_PATTERN = /^@/;
+const TIMELINE_TWEET_FIELDS =
+  'created_at,public_metrics,author_id,referenced_tweets,in_reply_to_user_id,attachments,lang';
+const TIMELINE_FIELDS = {
+  expansions: 'author_id,attachments.media_keys',
+  'media.fields': 'type,url,preview_image_url,variants',
+  'tweet.fields': TIMELINE_TWEET_FIELDS,
+  'user.fields': 'username,name,public_metrics,profile_image_url',
+} as const;
 
 interface TwitterApiErrorShape {
   code?: number;
@@ -32,6 +47,16 @@ export interface TwitterResolvedUser {
   name?: string;
   profileImageUrl?: string;
   username: string;
+}
+
+export interface TwitterUserTimelineOptions {
+  captureBreakoutEvidence?: boolean;
+  maxResults?: number;
+  excludeReplies?: boolean;
+  excludeRetweets?: boolean;
+  sinceId?: string;
+  /** Decrypted OAuth2 user access token (brand credential). */
+  accessToken?: string;
 }
 
 export class TwitterReadService {
@@ -99,6 +124,120 @@ export class TwitterReadService {
       return this.responseMapper.mapUser(result);
     } catch (error: unknown) {
       this.loggerService.error(`${caller} failed`, error);
+      throw error;
+    }
+  }
+
+  @Traced()
+  async getUserTimelineByUsername(
+    username: string,
+    options: TwitterUserTimelineOptions = {},
+  ): Promise<TwitterTimelinePost[]> {
+    const caller = `TwitterService ${CallerUtil.getCallerName()}`;
+    const cleanUsername = username.replace(LEADING_AT_SIGN_PATTERN, '');
+    const maxResults = Math.min(Math.max(options.maxResults ?? 25, 5), 100);
+    const client = options.accessToken
+      ? new TwitterApi(options.accessToken)
+      : this.resolveClient();
+
+    try {
+      const userResult = (await client.v2.get(
+        `users/by/username/${encodeURIComponent(cleanUsername)}`,
+        { 'user.fields': 'public_metrics,profile_image_url' },
+      )) as TwitterUserResponse;
+      const user = this.responseMapper.mapUser(userResult);
+      if (!user) {
+        return [];
+      }
+
+      const exclude: string[] = [];
+      if (options.excludeReplies) {
+        exclude.push('replies');
+      }
+      if (options.excludeRetweets) {
+        exclude.push('retweets');
+      }
+
+      const params: Record<string, string | number | string[]> = {
+        ...TIMELINE_FIELDS,
+        max_results: maxResults,
+        ...(options.captureBreakoutEvidence && options.accessToken
+          ? { 'tweet.fields': `${TIMELINE_TWEET_FIELDS},organic_metrics` }
+          : {}),
+      };
+      if (exclude.length > 0) {
+        params.exclude = exclude;
+      }
+      if (options.sinceId) {
+        params.since_id = options.sinceId;
+      }
+
+      const result = (await client.v2.get(
+        `users/${user.id}/tweets`,
+        params,
+      )) as TwitterTimelineResponse;
+
+      return mapTwitterTimeline(
+        result,
+        user,
+        this.responseMapper,
+        Boolean(options.captureBreakoutEvidence),
+      );
+    } catch (error: unknown) {
+      this.loggerService.error(`${caller} failed for @${cleanUsername}`, error);
+      throw error;
+    }
+  }
+
+  /** The name of a public list, or null when X does not show the list. */
+  @Traced()
+  async getListName(listId: string): Promise<string | null> {
+    const caller = `TwitterService ${CallerUtil.getCallerName()}`;
+
+    try {
+      const result = (await this.resolveClient().v2.get(
+        `lists/${encodeURIComponent(listId)}`,
+      )) as TwitterListResponse;
+      return result.data?.name ?? null;
+    } catch (error: unknown) {
+      this.loggerService.error(`${caller} failed for list ${listId}`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Newest posts by the members of a public list. The list endpoint takes
+   * neither `since_id` nor `exclude`, so both are applied to the response.
+   */
+  @Traced()
+  async getListTimeline(
+    listId: string,
+    options: TwitterListTimelineOptions = {},
+  ): Promise<TwitterTimelinePost[]> {
+    const caller = `TwitterService ${CallerUtil.getCallerName()}`;
+
+    try {
+      const result = (await this.resolveClient().v2.get(
+        `lists/${encodeURIComponent(listId)}/tweets`,
+        {
+          ...TIMELINE_FIELDS,
+          max_results: Math.min(Math.max(options.maxResults ?? 25, 1), 100),
+        },
+      )) as TwitterTimelineResponse;
+      const sinceId = options.sinceId ? BigInt(options.sinceId) : null;
+
+      return mapTwitterTimeline(
+        result,
+        null,
+        this.responseMapper,
+        false,
+      ).filter(
+        (post) =>
+          !(options.excludeRetweets && post.isRetweet) &&
+          (sinceId === null || BigInt(post.id) > sinceId),
+      );
+    } catch (error: unknown) {
+      this.loggerService.error(`${caller} failed for list ${listId}`, error);
       throw error;
     }
   }

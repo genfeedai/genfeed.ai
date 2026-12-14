@@ -6,7 +6,8 @@
  *   Pay As You Go (free)                   → FREE               → API at 60/min, solo, 1 org
  *   Creator                                → CREATOR            → API at 120/min, solo, 1 org, monthly credits, no BYOK
  *   Pro                                    → PRO                → API at 300/min, solo, 1 org, monthly credits
- *   Scale                               → SCALE              → API, unlimited seats/orgs
+ *   Team                                   → TEAM               → API at 450/min, 5 seats, 3 orgs, monthly credits
+ *   Scale                                  → SCALE              → API, unlimited seats/orgs
  *   Enterprise                             → ENTERPRISE         → custom API, unlimited seats/orgs
  *
  * Enforcement lives in the API:
@@ -81,6 +82,16 @@ export const CREATOR_API_RATE_LIMIT = 120;
 /** API ceiling for the Pro tier, in requests per minute. */
 export const PRO_API_RATE_LIMIT = 300;
 
+/** API ceiling for the Team tier, in requests per minute. */
+export const TEAM_API_RATE_LIMIT = 450;
+
+/** Team seat cap: a small team sharing one plan. */
+export const TEAM_SEAT_LIMIT = 5;
+
+export const TEAM_CLIENT_WORKSPACE_LIMIT = 3;
+/** The shared billing account also counts the team's own workspace. */
+const TEAM_ORGANIZATION_LIMIT = 1 + TEAM_CLIENT_WORKSPACE_LIMIT;
+
 /** Fixed API ceiling for the Scale tier. */
 export const SCALE_API_RATE_LIMIT = 600;
 
@@ -88,7 +99,7 @@ export const SCALE_API_RATE_LIMIT = 600;
  * Exhaustive tier → cloud entitlement map. The free and Pro tiers are solo
  * workspaces (API at 60/min and 300/min; BYOK from Pro up); every tier has
  * unlimited brands and channels so credits remain the output meter instead of account topology.
- * Multi-organization workflows start at Scale.
+ * Team adds 5 seats and 3 client workspaces; Scale lifts both caps.
  */
 export const TIER_PLAN_ENTITLEMENTS: Record<
   SubscriptionTier,
@@ -122,6 +133,16 @@ export const TIER_PLAN_ENTITLEMENTS: Record<
     channelLimit: PLAN_LIMIT_UNLIMITED,
     organizationLimit: SINGLE_ORGANIZATION_LIMIT,
     seatLimit: FREE_SEAT_LIMIT,
+    trainingAccess: false,
+  },
+  [SubscriptionTier.TEAM]: {
+    apiAccess: true,
+    apiRateLimit: TEAM_API_RATE_LIMIT,
+    brandLimit: PLAN_LIMIT_UNLIMITED,
+    byokAccess: true,
+    channelLimit: PLAN_LIMIT_UNLIMITED,
+    organizationLimit: TEAM_ORGANIZATION_LIMIT,
+    seatLimit: TEAM_SEAT_LIMIT,
     trainingAccess: false,
   },
   [SubscriptionTier.SCALE]: {
@@ -265,31 +286,50 @@ export function getOrganizationLimitForTier(
   return getPlanEntitlementForTier(tier).organizationLimit;
 }
 
+/** Paid tiers in upgrade order; each lifts more of the finite caps. */
+const UPGRADE_ORDER: readonly SubscriptionTier[] = [
+  SubscriptionTier.FREE,
+  SubscriptionTier.CREATOR,
+  SubscriptionTier.PRO,
+  SubscriptionTier.TEAM,
+  SubscriptionTier.SCALE,
+  SubscriptionTier.ENTERPRISE,
+];
+
 /**
  * Next tier that lifts the given finite resource cap. Used for upgrade prompts.
+ * Seats and organizations step up to Team, then to Scale once Team's caps are
+ * reached.
  */
 export function getUpgradeTierForLimit(
   resource: LimitedPlanResource,
   tier: string | null | undefined,
 ): SubscriptionTier | null {
+  if (resource !== 'seats' && resource !== 'organizations') {
+    return null;
+  }
+
   const currentTier =
     tier && tier in TIER_PLAN_ENTITLEMENTS
       ? (tier as SubscriptionTier)
       : SubscriptionTier.FREE;
+  const limitOf = (candidate: SubscriptionTier): TierLimit =>
+    resource === 'seats'
+      ? TIER_PLAN_ENTITLEMENTS[candidate].seatLimit
+      : TIER_PLAN_ENTITLEMENTS[candidate].organizationLimit;
+  const currentLimit = limitOf(currentTier);
 
-  if (
-    resource === 'seats' &&
-    ![SubscriptionTier.SCALE, SubscriptionTier.ENTERPRISE].includes(currentTier)
-  ) {
-    return SubscriptionTier.SCALE;
+  if (currentLimit === PLAN_LIMIT_UNLIMITED) {
+    return null;
   }
 
-  if (
-    resource === 'organizations' &&
-    ![SubscriptionTier.SCALE, SubscriptionTier.ENTERPRISE].includes(currentTier)
-  ) {
-    return SubscriptionTier.SCALE;
-  }
-
-  return null;
+  const currentIndex = UPGRADE_ORDER.indexOf(currentTier);
+  return (
+    UPGRADE_ORDER.slice(currentIndex + 1).find((candidate) => {
+      const candidateLimit = limitOf(candidate);
+      return (
+        candidateLimit === PLAN_LIMIT_UNLIMITED || candidateLimit > currentLimit
+      );
+    }) ?? null
+  );
 }

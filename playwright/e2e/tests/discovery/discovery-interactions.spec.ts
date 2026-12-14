@@ -260,6 +260,20 @@ test.describe('Discovery — deep interactions', () => {
       authenticatedPage.getByRole('link', { name: 'Open original' }),
     ).toHaveCount(0);
 
+    // An X post has no embedded player, so its text and creator show instead.
+    await authenticatedPage
+      .getByRole('row', { name: /We deleted half the product/ })
+      .click();
+    await expect(authenticatedPage.getByRole('figure')).toContainText(
+      '@founderlog',
+    );
+    await expect(
+      authenticatedPage.getByRole('link', { name: 'Open original' }),
+    ).toHaveAttribute(
+      'href',
+      'https://x.com/founderlog/status/1990000000000000000',
+    );
+
     await assertNoErrorBoundaryFallback(authenticatedPage, `${BASE}/feed`);
   });
 

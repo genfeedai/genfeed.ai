@@ -535,10 +535,16 @@ describe('AgentThreadsPanel', () => {
 
       await user.click(await screen.findByRole('button', { name: 'Approve' }));
 
-      expect(
-        await screen.findByText('Could not send your decision. Try again.'),
-      ).toBeVisible();
+      const notice = await screen.findByText(
+        'Could not send your decision. Try again.',
+      );
+      expect(notice).toBeVisible();
       expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+      // The plan tucks under the prompt, so the notice reads above it.
+      expect(
+        notice.compareDocumentPosition(screen.getByTestId('agent-plan-dock')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     });
 
     it('offers no decision on a resolved thread', async () => {

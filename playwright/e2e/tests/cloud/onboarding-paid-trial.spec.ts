@@ -77,9 +77,14 @@ test.describe('Paid trial onboarding', () => {
     await expect(
       page.getByRole('heading', { name: 'Start your trial' }),
     ).toBeVisible();
+    const plans = page.getByRole('radiogroup', { name: 'Plan' });
+    await expect(plans.getByRole('radio')).toHaveCount(5);
     await expect(
-      page.getByRole('radiogroup', { name: 'Plan' }).getByRole('radio'),
-    ).toHaveCount(4);
+      plans.getByRole('radio', { name: /^Start with \$5/ }),
+    ).toBeChecked();
+    for (const name of [/^Creator\b/, /^Pro\b/, /^Team\b/, /^Scale\b/]) {
+      await expect(plans.getByRole('radio', { name })).toBeVisible();
+    }
     for (const platform of ['twitter', 'instagram', 'linkedin'])
       await expect(page.getByTestId(`onboarding-slot-${platform}`)).toHaveCount(
         0,

@@ -14,6 +14,7 @@ import {
   REVIEWED_RATE_SHEET_ENTRIES,
   UNPRICED_MODELS,
 } from './index';
+import { unpricedReason } from './unpriced-models';
 
 function profileFor(
   entry: (typeof REVIEWED_RATE_SHEET_ENTRIES)[number],
@@ -131,7 +132,8 @@ describe('reviewed rate sheet', () => {
       const hasEntry = Boolean(
         findReviewedRateSheetEntry(model.provider, endpoint),
       );
-      if (!hasEntry && !UNPRICED_MODELS[model.key]) uncovered.push(model.key);
+      if (!hasEntry && !unpricedReason(model.provider, model.key))
+        uncovered.push(model.key);
     }
     expect(uncovered).toEqual([]);
   });
@@ -250,6 +252,28 @@ describe('reviewed rate sheet', () => {
     },
   );
 
+  // Read from each model page on 2026-12-14.
+  it.each([
+    ['fal-ai/flux-2/klein/4b', { height: 1000, width: 1000 }, 0.005],
+    [
+      'recraft/v4.1/flash/v2/text-to-image',
+      { height: 2048, width: 2048 },
+      0.007,
+    ],
+    ['sand-ai/magi-2/text-to-video', { duration: 5 }, 0.5],
+  ])('prices fal %s at the page rate', (endpoint, request, expected) => {
+    const entry = findReviewedRateSheetEntry('fal', endpoint);
+    if (!entry) throw new Error(`missing fal entry for ${endpoint}`);
+    const quote = quoteModelBillablePricing(
+      profileFor(entry),
+      { ...request, modelKey: entry.endpoint, provider: 'fal' },
+      1,
+      entry.verifiedAt,
+    );
+    if (quote.status !== 'priced') throw new Error(quote.reason);
+    expect(quote.snapshot.providerCostUsd).toBeCloseTo(expected, 10);
+  });
+
   it.each([
     ['fal-ai/kling-video/v3/pro/text-to-video', false, 0.56],
     ['fal-ai/kling-video/v3/pro/image-to-video', true, 0.84],
@@ -361,9 +385,145 @@ describe('reviewed rate sheet', () => {
     },
   );
 
+  it('keeps the Higgsfield estimate separate from the fal price', () => {
+    const endpoint = 'bytedance/seedance-2.5/image-to-video';
+    expect(unpricedReason('higgsfield', endpoint)).toContain('Higgsfield');
+    expect(findReviewedRateSheetEntry('higgsfield', endpoint)).toBeUndefined();
+    expect(findReviewedRateSheetEntry('fal', endpoint)).toBeDefined();
+  });
+
+  it('charges only documented Klein sizes and rejects conflicting selectors', () => {
+    const entry = findReviewedRateSheetEntry(
+      'fal',
+      'blackforestlabs/flux-3/klein/edit-image/lora',
+    );
+    if (!entry) throw new Error('Missing fal rate');
+    const quote = (
+      width?: number,
+      height?: number,
+      selectors?: Record<string, number>,
+    ) =>
+      quoteModelBillablePricing(
+        profileFor(entry),
+        {
+          modelKey: entry.endpoint,
+          provider: 'fal',
+          width,
+          height,
+          selectors,
+          outputs: 2,
+        },
+        1.5,
+        entry.verifiedAt,
+      );
+    expect(quote(2048, 2048)).toMatchObject({
+      status: 'priced',
+      snapshot: { providerCostUsd: 0.0374 },
+    });
+    expect(quote(768, 1024).status).toBe('unresolved');
+    expect(quote(4096, 4096, { width: 768, height: 768 }).status).toBe(
+      'unresolved',
+    );
+    expect(
+      quote(undefined, undefined, { width: 768, height: 768 }).status,
+    ).toBe('unresolved');
+  });
+
+  it.each([
+    [
+      'alibaba/happy-wan/prime/reference-to-video',
+      '720p',
+      { inputDuration: 5 },
+      1.12,
+    ],
+    ['minimax/h3/reference-to-video', '768P', { references: 6 }, 0.38],
+    [
+      'minimax/h3-max-turbo/reference-to-video',
+      '768P',
+      { inputTokens: 5096 },
+      0.224,
+    ],
+    ['blackforestlabs/flux-3.1/fast/image-to-video', '2160p', {}, 1.95],
+  ] as const)(
+    'meters fal %s at the selected tier',
+    (endpoint, resolution, usage, cost) => {
+      const entry = findReviewedRateSheetEntry('fal', endpoint);
+      if (!entry) throw new Error(endpoint);
+      const quote = quoteModelBillablePricing(
+        profileFor(entry),
+        {
+          modelKey: endpoint,
+          provider: 'fal',
+          duration: 5,
+          selectors: { resolution },
+          ...usage,
+        },
+        1.5,
+        entry.verifiedAt,
+      );
+      expect(quote).toMatchObject({
+        status: 'priced',
+        snapshot: { providerCostUsd: cost },
+      });
+    },
+  );
+
+  it('uses the Seedance reference tariff for both durations only with measured video input', () => {
+    const entry = findReviewedRateSheetEntry(
+      'fal',
+      'bytedance/seedance-2.5/reference-to-video',
+    );
+    if (!entry) throw new Error('Missing fal rate');
+    const model = profileFor(entry);
+    const pricing = model.reviewedPricing;
+    if (!pricing) throw new Error(entry.endpoint);
+    const quote = (
+      video_urls: string[],
+      inputDuration: number,
+      framesPerSecond = 24,
+    ) =>
+      quoteModelBillablePricing(
+        {
+          ...model,
+          reviewedPricing: {
+            ...pricing,
+            variantRules: entry.variantRules,
+          },
+        },
+        {
+          modelKey: entry.endpoint,
+          provider: 'fal',
+          duration: 5,
+          inputDuration,
+          referenceEvidenceHash: 'a'.repeat(64),
+          width: 1280,
+          height: 720,
+          framesPerSecond,
+          selectors: { resolution: '720p' },
+        },
+        1.5,
+        entry.verifiedAt,
+        { kind: 'dispatch', input: { video_urls } },
+      );
+    expect(quote([], 0)).toMatchObject({
+      status: 'priced',
+      snapshot: { providerCostUsd: 2.3112 },
+    });
+    expect(quote(['video'], 2)).toMatchObject({
+      status: 'priced',
+      snapshot: { providerCostUsd: 1.93536 },
+    });
+    expect(quote(['video'], 0).status).toBe('unresolved');
+    expect(quote([], 2).status).toBe('unresolved');
+    expect(quote([], 0, 12).status).toBe('unresolved');
+  });
+
   it('never lists a model as both priced and unpriced', () => {
     for (const entry of REVIEWED_RATE_SHEET_ENTRIES)
-      expect(UNPRICED_MODELS[entry.endpoint], entry.endpoint).toBeUndefined();
+      expect(
+        unpricedReason(entry.provider, entry.endpoint),
+        entry.endpoint,
+      ).toBeUndefined();
   });
   it.each([
     [3, 0.63],

@@ -14,6 +14,7 @@ import type { AgentKnowledgeToolHandler } from '@api/services/agent-orchestrator
 import type { AgentLivestreamToolHandler } from '@api/services/agent-orchestrator/tools/agent-livestream-tool-handler.service';
 import type { AgentMediaGenerationToolHandler } from '@api/services/agent-orchestrator/tools/agent-media-generation-tool-handler.service';
 import type { AgentMemoryGoalsToolHandler } from '@api/services/agent-orchestrator/tools/agent-memory-goals-tool-handler.service';
+import type { AgentNewsToolHandler } from '@api/services/agent-orchestrator/tools/agent-news-tool-handler.service';
 import type { AgentOnboardingBrandSetupToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-brand-setup-tool-handler.service';
 import type { AgentOnboardingToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-tool-handler.service';
 import { proposePageChanges } from '@api/services/agent-orchestrator/tools/agent-page-control-change.util';
@@ -50,6 +51,7 @@ export type AgentToolDispatchHandlers = {
   livestreamHandler: AgentLivestreamToolHandler;
   mediaGenerationHandler: AgentMediaGenerationToolHandler;
   memoryGoalsHandler: AgentMemoryGoalsToolHandler;
+  newsHandler: AgentNewsToolHandler;
   onboardingBrandSetupHandler: AgentOnboardingBrandSetupToolHandler;
   onboardingHandler: AgentOnboardingToolHandler;
   prepBriefHandler: AgentPrepBriefToolHandler;
@@ -300,6 +302,8 @@ function dispatchInsightsFamily(
       return handlers.connectionHandler.resolveHandle(params, ctx);
     case 'connect_social_account':
       return handlers.connectionHandler.connectSocialAccount(params, ctx);
+    case 'get_news':
+      return handlers.newsHandler.getNews(params, ctx);
     case 'get_trends':
       return handlers.trendsHandler.getTrends(params, ctx);
     case 'get_ads_research':

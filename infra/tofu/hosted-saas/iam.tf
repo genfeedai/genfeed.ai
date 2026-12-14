@@ -97,6 +97,39 @@ resource "aws_iam_role_policy" "task" {
   policy = data.aws_iam_policy_document.task.json
 }
 
+# ── Render task role (editor render workers only) ────────────────────
+# files-render runs the same app runtime as files, plus scale-in protection
+# for its own task while a render runs, so scaling the render service to zero
+# cannot stop it mid-export
+# (apps/server/files/src/processors/render-task-protection.service.ts).
+# No other service can protect tasks: they keep the shared task role.
+resource "aws_iam_role" "render_task" {
+  name                 = "${local.name_prefix}-render-task"
+  assume_role_policy   = data.aws_iam_policy_document.ecs_assume.json
+  permissions_boundary = local.permissions_boundary_arn
+}
+
+resource "aws_iam_role_policy" "render_task_runtime" {
+  name   = "app-runtime"
+  role   = aws_iam_role.render_task.id
+  policy = data.aws_iam_policy_document.task.json
+}
+
+data "aws_iam_policy_document" "render_task_protection" {
+  statement {
+    sid       = "ProtectOwnTaskFromScaleIn"
+    effect    = "Allow"
+    actions   = ["ecs:GetTaskProtection", "ecs:UpdateTaskProtection"]
+    resources = ["arn:aws:ecs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:task/${aws_ecs_cluster.main.name}/*"]
+  }
+}
+
+resource "aws_iam_role_policy" "render_task_protection" {
+  name   = "render-task-protection"
+  role   = aws_iam_role.render_task.id
+  policy = data.aws_iam_policy_document.render_task_protection.json
+}
+
 # Internet-facing mcp/notifications must not inherit the CDN Get/Put/Delete
 # role. They keep an assumable task role so ECS can launch them, with no
 # extra runtime permissions.

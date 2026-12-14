@@ -2614,6 +2614,29 @@ describe('PostGroupsService', () => {
     );
   });
 
+  it('rejects a manual retry of rejected content before approving it', async () => {
+    prisma.postGroup.findFirst.mockResolvedValue(
+      makeGroup({ id: 'group-1', status: ReleaseStatus.FAILED }),
+    );
+    prisma.post.findFirst.mockResolvedValue(
+      makeTarget({
+        groupId: 'group-1',
+        id: 'target-1',
+        targetExecutionState: TargetExecutionState.FAILED,
+        targetError: {
+          code: 'content_rejected',
+          isRetryable: false,
+          message: 'Rejected',
+        },
+      }),
+    );
+    await expect(
+      service.updateTarget('org-1', 'user-1', 'group-1', 'target-1', {
+        executionState: TargetExecutionState.SCHEDULED,
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
   it('requeues a failed target through the canonical publish worker path', async () => {
     const failedTarget = makeTarget({
       groupId: 'group-1',

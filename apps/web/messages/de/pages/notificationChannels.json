@@ -1,0 +1,27 @@
+{
+  "channels": {
+    "desktop": "Desktop",
+    "email": "E-Mail",
+    "in_app": "In der App",
+    "push": "Push"
+  },
+  "description": "Wähle aus, wo du Updates zu Entwürfen, Neuigkeiten und täglichen Briefings erhältst.",
+  "loadError": "Benachrichtigungskanal-Einstellungen konnten nicht geladen werden.",
+  "retry": "Erneut versuchen",
+  "saveError": "Deine Benachrichtigungskanal-Einstellung konnte nicht gespeichert werden. Bitte versuche es erneut.",
+  "title": "Benachrichtigungskanäle",
+  "topics": {
+    "analyticsDailyBrief": {
+      "description": "Dein täglicher Leistungsbericht über verbundene Kanäle.",
+      "label": "Tägliches Analyse-Briefing"
+    },
+    "discoveryNews": {
+      "description": "Relevante Branchenneuigkeiten und Signale für deine Marken.",
+      "label": "Discovery-Neuigkeiten"
+    },
+    "publishingDraftsReady": {
+      "description": "Wenn geplante oder generierte Entwürfe in Freigaben eingehen.",
+      "label": "Entwürfe zur Prüfung bereit"
+    }
+  }
+}

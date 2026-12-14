@@ -1,3 +1,7 @@
+import {
+  ARTICLE_SECTION_GUIDANCE,
+  needsArticleSections,
+} from '@genfeedai/contracts/constants';
 import { BadRequestException } from '@nestjs/common';
 
 /**
@@ -122,4 +126,11 @@ export function assertArticleIsReaderCopy(
       `A published article cannot link to ${legacyLink}: that path no longer exists. Link to https://genfeed.ai/@<handle>/articles/<slug> instead.`,
     );
   }
+
+  assertArticleSections(html);
+}
+
+export function assertArticleSections(html?: string | null): void {
+  if (needsArticleSections(html))
+    throw new BadRequestException(ARTICLE_SECTION_GUIDANCE);
 }

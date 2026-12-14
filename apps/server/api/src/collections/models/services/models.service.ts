@@ -26,6 +26,7 @@ import {
   getModelProviderConfig,
   projectRegistryModelDocument,
 } from '@api/collections/models/utils/model-reviewed-pricing.util';
+import { isOpenRouterTokenRateContract } from '@api/collections/models/utils/openrouter-token-rate.util';
 import { toPublicModelCatalogDocument } from '@api/collections/models/utils/public-model-catalog-document.util';
 import type { TrainingDocument } from '@api/collections/trainings/schemas/training.schema';
 import { ValidationException } from '@api/exceptions/validation.exception';
@@ -753,7 +754,7 @@ export class ModelsService extends BaseService<
 
     const now = new Date();
     const pendingVersion = existing.pendingProviderContractVersion;
-    const pendingContract = pendingVersion
+    const stored = pendingVersion
       ? await this.prisma.modelProviderContract.findUnique({
           where: {
             provider_endpoint_version: {
@@ -764,9 +765,15 @@ export class ModelsService extends BaseService<
           },
         })
       : null;
+    // A pending OpenRouter list price is approved on the pricing page, never as
+    // part of the model: it carries no schema and stays pending here.
+    const isTokenRatePending = isOpenRouterTokenRateContract(stored);
+    const pendingContract = isTokenRatePending ? null : stored;
 
     const crunContract = validateProviderApprovalAndResolveCrunContract(
-      existing,
+      isTokenRatePending
+        ? { ...existing, pendingProviderContractVersion: null }
+        : existing,
       pendingContract,
       updateDto.category,
     );

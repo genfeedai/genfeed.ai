@@ -1,22 +1,107 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { buildGenerationEtaSnapshot } from '@helpers/generation-eta.helper';
 import type { McpCardAction } from '@mcp/shared/interfaces/mcp-app.interface';
 import type {
   FactValueProps,
   FollowUpState,
   MetricListProps,
   OrganizationSwitcherProps,
+  PendingPreviewProps,
   ReloadPreviewButtonProps,
   StatusBadgeProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
+import GenerationPlaceholder from '@ui/feedback/generation-placeholder/GenerationPlaceholder';
 import { Badge } from '@ui/primitives/badge';
 import { getBadgeStatus } from '@ui/primitives/badge.status';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
+import { Progress } from '@ui/primitives/progress';
 import { SelectField } from '@ui/primitives/select';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
+import { useState } from 'react';
+
+const UNTRACKABLE_NOTICE =
+  'Status unavailable. Ask your assistant to check this job.';
+
+/**
+ * A media job that has no file yet. An image or video holds its frame with
+ * the dotted placeholder and a percentage: the job's own when it reports one,
+ * otherwise an estimate from the model's usual duration. Other kinds, and a
+ * job nothing can follow, keep the stage line.
+ */
+export function PendingPreview({
+  current,
+  isUntrackable,
+  waitingNotice,
+}: PendingPreviewProps) {
+  const [mountedAt] = useState(() => Date.now());
+  const stage = current.stage || 'Generating';
+  const notice = (
+    <Text as="p" size="sm" color="muted" className="notice">
+      {isUntrackable ? UNTRACKABLE_NOTICE : waitingNotice}
+    </Text>
+  );
+  const visualKind =
+    current.kind === 'image' || current.kind === 'video'
+      ? current.kind
+      : undefined;
+  if (visualKind && (!isUntrackable || current.progress !== undefined)) {
+    const createdAt = Date.parse(current.date);
+    return (
+      <div className="pending flex flex-col gap-3">
+        <GenerationPlaceholder
+          aspectRatio={visualKind === 'video' ? '16 / 9' : '1 / 1'}
+          estimatedDurationMs={
+            buildGenerationEtaSnapshot({ type: visualKind })
+              ?.estimatedDurationMs
+          }
+          label={`${visualKind === 'video' ? 'Video' : 'Image'} generation in progress`}
+          progress={current.progress}
+          startedAt={
+            Number.isFinite(createdAt) && createdAt <= mountedAt
+              ? createdAt
+              : mountedAt
+          }
+        >
+          <Text
+            as="p"
+            role="status"
+            aria-live="polite"
+            size="xs"
+            color="muted"
+            className="rounded-full bg-background/80 px-3 py-1"
+          >
+            {stage}
+          </Text>
+        </GenerationPlaceholder>
+        {notice}
+      </div>
+    );
+  }
+  const isIndeterminate = current.progress === undefined && !isUntrackable;
+  return (
+    <div className="pending flex flex-col gap-3">
+      <Text as="p" role="status" aria-live="polite" size="xs" color="muted">
+        {stage}
+        {current.progress !== undefined && (
+          <span className="ml-2 tabular-nums">{current.progress}%</span>
+        )}
+      </Text>
+      {(!isUntrackable || current.progress !== undefined) && (
+        <Progress
+          isIndeterminate={isIndeterminate}
+          value={current.progress}
+          aria-label="Generation progress"
+          className={`bar ${isIndeterminate ? 'indeterminate' : ''}`}
+        />
+      )}
+      {notice}
+    </div>
+  );
+}
 
 /** Asks the host for a fresh link when a preview would not load. */
 export function ReloadPreviewButton({

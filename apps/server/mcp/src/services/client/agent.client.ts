@@ -3,11 +3,13 @@ import type {
   AgentUntrustedContentGateResult,
 } from '@genfeedai/contracts/interfaces';
 import { AGENT_UNTRUSTED_CONTENT_GATE_OUTCOMES } from '@genfeedai/contracts/interfaces';
+import { agentToolTimeoutRecovery } from '@mcp/services/agent-tool-timeouts';
 import type {
   McpApprovalCreateOptions,
   McpApprovalDecision,
   McpApprovalResource,
 } from '@mcp/shared/interfaces/approval.interface';
+import { McpGenerationTimeoutError } from '@mcp/tools/mcp-tool-error';
 import type { BaseApiClient } from './base-api-client';
 
 /**
@@ -37,7 +39,24 @@ export class AgentClient {
           : await http.post(url, body);
         return response.data as AgentToolResult;
       },
-      this.base.failWithDetail(`Failed to execute ${name}`),
+      (error) => {
+        const recovery = agentToolTimeoutRecovery(name);
+        if (
+          recovery &&
+          (this.base.isTimeout(error) || error.response?.status === 408)
+        ) {
+          const isStatusRead =
+            name === 'transform_media' &&
+            parameters.operation === 'transform_status';
+          throw new McpGenerationTimeoutError(
+            isStatusRead
+              ? 'The status check timed out. Repeat check_job with the same job ID. Do not start a new transform.'
+              : recovery,
+            isStatusRead,
+          );
+        }
+        return this.base.failWithDetail(`Failed to execute ${name}`)(error);
+      },
     );
   }
 

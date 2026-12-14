@@ -20,7 +20,11 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { PlanChoice } from '@/features/onboarding/props/plan-choice.props';
 import { cameraDestination } from '@/lib/onboarding/camera-workflow';
-import { PlanChoiceTiles, usePlanChoice } from './plan-choice';
+import {
+  PlanChoiceTiles,
+  readStoredPlanChoice,
+  usePlanChoice,
+} from './plan-choice';
 
 const SKILLS_REPOSITORY_URL = 'https://github.com/genfeedai/skills';
 /**
@@ -44,7 +48,7 @@ function PlanChoiceScreen() {
     useAccessState();
   const { brands, selectedBrand } = useBrand();
   const { options, startCheckout } = usePlanChoice();
-  const [choice, setChoice] = useState<PlanChoice>('starter');
+  const [choice, setChoice] = useState<PlanChoice>(readStoredPlanChoice);
   const [isStartingCheckout, setIsStartingCheckout] = useState(false);
 
   const draftsHref =

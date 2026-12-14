@@ -130,6 +130,73 @@ describe('outlier account history adapters', () => {
       platform: 'TWITTER',
     });
   });
+  it('marks replies and thread segments from imports and analytics, whichever source wins', async () => {
+    const h = inputHarness();
+    const at = new Date('2026-01-01');
+    const imported = (externalId: string, raw: unknown, text = 'Hello') => ({
+      id: `sp-${externalId}`,
+      sourceId: 'source',
+      externalId,
+      contentType: 'tweet',
+      publishedAt: at,
+      metrics: { views: 100 },
+      raw,
+      text,
+      updatedAt: at,
+      collectedAt: at,
+    });
+    h.sourcePost.findMany.mockResolvedValue([
+      imported('standalone', { authorId: 'me', inReplyToId: null }),
+      imported('reply', { authorId: 'me', inReplyToId: 'someone' }),
+      imported('segment', { authorId: 'me', inReplyToId: 'me' }),
+      // Analytics is newer and carries no reply state of its own.
+      imported('merged', { authorId: 'me', inReplyToId: 'someone' }),
+    ]);
+    const analytics = (
+      externalId: string,
+      post: { parentId: string | null; targetSettings: unknown },
+    ) => ({
+      id: `analytics-${externalId}`,
+      credentialId: 'account',
+      totalViews: 200,
+      metricAvailability: { views: 'observed' },
+      isPinned: null,
+      isPromoted: null,
+      updatedAt: new Date('2026-01-02'),
+      post: {
+        id: `post-${externalId}`,
+        credentialId: 'account',
+        externalId,
+        category: 'TEXT',
+        publishedAt: at,
+        publicationDate: null,
+        ...post,
+      },
+    });
+    h.postAnalytics.findMany.mockResolvedValue([
+      analytics('captured', {
+        parentId: null,
+        targetSettings: { extensionCapture: { publicationKind: 'reply' } },
+      }),
+      analytics('child', { parentId: 'parent', targetSettings: null }),
+      analytics('merged', { parentId: null, targetSettings: null }),
+    ]);
+    const result = await h.service.read(account);
+    const replyState = Object.fromEntries(
+      result.map((observation) => [observation.id, observation.isReply]),
+    );
+    expect(replyState).toEqual({
+      'twitter:captured': true,
+      'twitter:child': true,
+      'twitter:merged': true,
+      'twitter:reply': true,
+      'twitter:segment': true,
+      'twitter:standalone': false,
+    });
+    expect(h.postAnalytics.findMany.mock.calls[0][0].select.post).toEqual({
+      select: expect.objectContaining({ parentId: true, targetSettings: true }),
+    });
+  });
   it('uses latest observations and keeps unavailable views and missing dates invalid', async () => {
     const h = inputHarness();
     h.postAnalytics.findMany.mockResolvedValue(

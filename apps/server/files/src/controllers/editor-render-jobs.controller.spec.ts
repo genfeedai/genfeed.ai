@@ -1,8 +1,7 @@
 import { EditorRenderJobsController } from '@files/controllers/editor-render-jobs.controller';
-import type { VideoQueueService } from '@files/queues/video-queue.service';
+import type { EditorRenderQueueService } from '@files/queues/editor-render-queue.service';
 import type { RemotionRenderCancellationService } from '@files/services/remotion/remotion-render-cancellation.service';
 import type { RemotionRenderJobService } from '@files/services/remotion/remotion-render-job.service';
-import { FILE_JOB_TYPES as JOB_TYPES } from '@genfeedai/contracts/queue';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
@@ -12,11 +11,7 @@ const REQUESTED_AT = '2026-11-05T12:00:00.000Z';
  * The cancel endpoint over a queue holding one job, a durable cancellation
  * marker store, the cancellation broadcast, and a logger that keeps warnings.
  */
-function controllerWith(job: {
-  name?: string;
-  removeFails?: boolean;
-  state: string;
-}) {
+function controllerWith(job: { removeFails?: boolean; state: string }) {
   const world = {
     broadcasts: [] as Array<[string, string]>,
     markers: [] as Array<[string, string]>,
@@ -29,7 +24,6 @@ function controllerWith(job: {
       ? {
           getState: async () => stored.state,
           id,
-          name: stored.name ?? JOB_TYPES.RENDER_EDITOR_COMPOSITION,
           remove: async () => {
             if (stored.removeFails) {
               throw new Error('locked');
@@ -42,7 +36,7 @@ function controllerWith(job: {
   const controller = new EditorRenderJobsController(
     {
       getJob: async (id: string) => queuedJob(id),
-    } as unknown as VideoQueueService,
+    } as unknown as EditorRenderQueueService,
     {
       requestCancellation: async (
         cancelled: { id: string },
@@ -143,13 +137,10 @@ describe('EditorRenderJobsController', () => {
     },
   );
 
-  it.each([
-    ['an unknown job', 'job-missing', undefined],
-    ['a job that is not an editor render', 'job-123', 'render-video'],
-  ])('answers 404 for %s', async (_case, jobId, name) => {
-    const { controller, world } = controllerWith({ name, state: 'waiting' });
+  it('answers 404 for an unknown job', async () => {
+    const { controller, world } = controllerWith({ state: 'waiting' });
 
-    expect(await cancelFailure(controller.cancel(jobId))).toEqual({
+    expect(await cancelFailure(controller.cancel('job-missing'))).toEqual({
       message: 'Editor render job not found',
       status: HttpStatus.NOT_FOUND,
     });

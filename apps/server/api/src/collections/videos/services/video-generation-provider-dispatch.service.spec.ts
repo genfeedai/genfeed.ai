@@ -16,7 +16,7 @@ describe('VideoGenerationProviderDispatchService', () => {
   const fliqService = { submitVideo: vi.fn() };
   const beatApiService = { submitVideo: vi.fn() };
   const falService = {
-    submitVideo: vi.fn(),
+    submitQueuedMedia: vi.fn(),
   };
   const klingAIService = {
     queueGenerateTextToVideo: vi.fn(),
@@ -136,12 +136,12 @@ describe('VideoGenerationProviderDispatchService', () => {
       undefined,
       undefined,
     );
-    expect(falService.submitVideo).not.toHaveBeenCalled();
+    expect(falService.submitQueuedMedia).not.toHaveBeenCalled();
     expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
   });
 
   it('routes FAL models and retains the accepted request', async () => {
-    falService.submitVideo.mockResolvedValue(
+    falService.submitQueuedMedia.mockResolvedValue(
       'https://fal.example.com/video.mp4',
     );
     const params = buildParams({ model: MODEL_KEYS.FAL_KLING_VIDEO_V3_PRO });
@@ -152,7 +152,7 @@ describe('VideoGenerationProviderDispatchService', () => {
       provider: 'fal',
     });
 
-    expect(falService.submitVideo).toHaveBeenCalledWith(
+    expect(falService.submitQueuedMedia).toHaveBeenCalledWith(
       MODEL_KEYS.FAL_KLING_VIDEO_V3_PRO,
       {
         duration: 8,
@@ -167,7 +167,7 @@ describe('VideoGenerationProviderDispatchService', () => {
   });
 
   it('forwards a resolved BYOK apiKeyOverride to the Fal dispatch call (#5294)', async () => {
-    falService.submitVideo.mockResolvedValue(
+    falService.submitQueuedMedia.mockResolvedValue(
       'https://fal.example.com/video.mp4',
     );
     const params = buildParams({
@@ -177,7 +177,7 @@ describe('VideoGenerationProviderDispatchService', () => {
 
     await service.dispatch(params);
 
-    expect(falService.submitVideo).toHaveBeenCalledWith(
+    expect(falService.submitQueuedMedia).toHaveBeenCalledWith(
       MODEL_KEYS.FAL_KLING_VIDEO_V3_PRO,
       expect.anything(),
       'org-fal-key',
@@ -186,7 +186,7 @@ describe('VideoGenerationProviderDispatchService', () => {
   });
 
   it('omits absent optional FAL inputs', async () => {
-    falService.submitVideo.mockResolvedValue('fal-job');
+    falService.submitQueuedMedia.mockResolvedValue('fal-job');
 
     await service.dispatch(
       buildParams({
@@ -196,7 +196,7 @@ describe('VideoGenerationProviderDispatchService', () => {
       }),
     );
 
-    expect(falService.submitVideo).toHaveBeenCalledWith(
+    expect(falService.submitQueuedMedia).toHaveBeenCalledWith(
       MODEL_KEYS.FAL_PIXVERSE_V6,
       {
         prompt: 'A cinematic sunrise',
@@ -207,7 +207,9 @@ describe('VideoGenerationProviderDispatchService', () => {
   });
 
   it('routes a non-prefix Fal partner endpoint by provider identity', async () => {
-    falService.submitVideo.mockResolvedValue('https://fal.example.com/h3.mp4');
+    falService.submitQueuedMedia.mockResolvedValue(
+      'https://fal.example.com/h3.mp4',
+    );
 
     await service.dispatch(
       buildParams({
@@ -217,7 +219,7 @@ describe('VideoGenerationProviderDispatchService', () => {
       }),
     );
 
-    expect(falService.submitVideo).toHaveBeenCalledWith(
+    expect(falService.submitQueuedMedia).toHaveBeenCalledWith(
       'minimax/h3/text-to-video',
       expect.objectContaining({ prompt: 'A cinematic sunrise' }),
       undefined,
@@ -243,7 +245,7 @@ describe('VideoGenerationProviderDispatchService', () => {
       undefined,
       undefined,
     );
-    expect(falService.submitVideo).not.toHaveBeenCalled();
+    expect(falService.submitQueuedMedia).not.toHaveBeenCalled();
   });
 
   it('uses Replicate as the fallback with the existing prompt parameters', async () => {
@@ -262,7 +264,7 @@ describe('VideoGenerationProviderDispatchService', () => {
       undefined,
       undefined,
     );
-    expect(falService.submitVideo).not.toHaveBeenCalled();
+    expect(falService.submitQueuedMedia).not.toHaveBeenCalled();
     expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
   });
 
@@ -309,7 +311,7 @@ describe('VideoGenerationProviderDispatchService', () => {
       prompt: 'A cinematic sunrise',
     });
     expect(higgsFieldService.waitForVideoCompletion).not.toHaveBeenCalled();
-    expect(falService.submitVideo).not.toHaveBeenCalled();
+    expect(falService.submitQueuedMedia).not.toHaveBeenCalled();
     expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
     expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
   });
@@ -330,6 +332,6 @@ describe('VideoGenerationProviderDispatchService', () => {
     });
     expect(heyGenService.submitModelVideo).toHaveBeenCalled();
     expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
-    expect(falService.submitVideo).not.toHaveBeenCalled();
+    expect(falService.submitQueuedMedia).not.toHaveBeenCalled();
   });
 });

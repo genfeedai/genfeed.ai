@@ -1,5 +1,6 @@
 import type { ArticleDocument } from '@api/collections/articles/schemas/article.schema';
 import type { PersistGeneratedArticleParams } from '@api/collections/articles/services/articles-content.types';
+import { assertArticleSections } from '@api/collections/articles/utils/article-reader-copy.util';
 import type { CreateTagDto } from '@api/collections/tags/dto/create-tag.dto';
 import { TagsService } from '@api/collections/tags/services/tags.service';
 import { ArticleStatus, TagCategory } from '@genfeedai/contracts';
@@ -77,6 +78,7 @@ export class ArticleContentPersistenceService {
   async persistGeneratedArticle(
     params: PersistGeneratedArticleParams,
   ): Promise<ArticleDocument> {
+    assertArticleSections(params.draft.content);
     const tagIds = await this.resolveGeneratedTagIds({
       brandId: params.brandId,
       labels: params.tagLabels,

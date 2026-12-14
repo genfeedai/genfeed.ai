@@ -530,7 +530,7 @@ describe('VideosController', () => {
         {
           provide: FalService,
           useValue: {
-            submitVideo: vi
+            submitQueuedMedia: vi
               .fn()
               .mockResolvedValue('fal-request:fal-ai/video:request-1'),
           },
@@ -1744,9 +1744,9 @@ describe('VideosController', () => {
         await controller.create(mockRequest, dto, mockUser);
 
         // Primary output + 2 additional outputs all dispatch to FAL.
-        expect(testingModule.get(FalService).submitVideo).toHaveBeenCalledTimes(
-          3,
-        );
+        expect(
+          testingModule.get(FalService).submitQueuedMedia,
+        ).toHaveBeenCalledTimes(3);
         expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
       },
     );

@@ -92,7 +92,9 @@ describe('TrendDigestExecutor', () => {
   });
 
   it('produces a ready payload on the happy path (no charge in node)', async () => {
-    const result = await executor.execute(makeInput({ creditCost: 5 }));
+    const result = await executor.execute(
+      makeInput({ creditCost: 5, headerTitle: 'Morning brief' }),
+    );
     const data = result.data as TrendDigestReadyOutput;
     expect(data.skipped).toBe(false);
     expect(data).toMatchObject({
@@ -105,7 +107,7 @@ describe('TrendDigestExecutor', () => {
     });
     expect(mocks.renderer).toHaveBeenCalledWith(
       SAMPLE_TRENDS,
-      expect.objectContaining({ minViralScore: 70 }),
+      expect.objectContaining({ headerTitle: 'Morning brief' }),
     );
   });
 

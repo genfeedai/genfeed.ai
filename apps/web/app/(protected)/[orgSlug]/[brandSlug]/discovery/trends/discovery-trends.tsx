@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant, CardGap, Timeframe } from '@genfeedai/contracts';
+import { CardGap, Timeframe } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
@@ -9,9 +9,7 @@ import Container from '@ui/layout/container/Container';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
-import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { MetaLine } from '@ui/typography/meta-line';
 import { Flame } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -22,7 +20,6 @@ import TrendVideoGallery from '@/components/analytics/trends/trend-video-gallery
 import HookRemixModal from '@/features/trends/list/components/HookRemixModal';
 import CorpusHealthButton from '@/features/trends/shared/corpus-health-button';
 import TrendingTopicsSection from './TrendingTopicsSection';
-import TrendsPageHeader from './TrendsPageHeader';
 import { useDiscoveryTrends } from './useDiscoveryTrends';
 
 const LEADING_HASH_PATTERN = /^#/;
@@ -41,7 +38,6 @@ export default function DiscoveryTrends() {
     setSelectedHashtag,
     error,
     reload,
-    formattedLastSyncedAt,
     handleRemixClose,
     handleVideoClick,
     hashtagPlatform,
@@ -50,11 +46,9 @@ export default function DiscoveryTrends() {
     isLoadingSounds,
     isLoadingTrends,
     isLoadingVideos,
-    leadingPlatform,
     remixVideo,
     setHashtagPlatform,
     setVideoTimeframe,
-    totalTrackedTopics,
     trendingHashtags,
     trendingSounds,
     trendingTopics,
@@ -152,65 +146,9 @@ export default function DiscoveryTrends() {
       />
 
       <Container bodyClassName="space-y-8" moduleChrome={false}>
-        <fieldset className="flex gap-2" aria-label={discovery('scopeLabel')}>
-          <Button
-            aria-pressed={relevance === 'brand'}
-            variant={ButtonVariant.SECONDARY}
-            onClick={() => setRelevance('brand')}
-          >
-            {discovery('forBrand')}
-          </Button>
-          <Button
-            aria-pressed={relevance === 'market'}
-            variant={ButtonVariant.SECONDARY}
-            onClick={() => setRelevance('market')}
-          >
-            {discovery('marketView')}
-          </Button>
-        </fieldset>
-        <p className="text-sm text-muted-foreground">
-          {discovery('popularNow', { window: videoTimeframe })}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {relevance === 'brand'
-            ? discovery('brandDescription')
-            : discovery('marketDescription')}
-        </p>
         {error ? (
           <InlineMessage tone="error">{discovery('loadError')}</InlineMessage>
         ) : null}
-        {corpusHealth ? (
-          <div className="space-y-1 text-sm text-muted-foreground">
-            <p>
-              {discovery('coverage', {
-                fresh: corpusHealth.summary.freshSegments,
-                total: corpusHealth.summary.totalSegments,
-              })}
-            </p>
-            {corpusHealth.providerFailures.map((failure) => (
-              <MetaLine
-                as="p"
-                key={`${failure.platform}:${failure.provider}:${failure.reason}`}
-                isInline
-                items={[
-                  failure.platform,
-                  <>
-                    {failure.provider}
-                    {': '}
-                    {failure.message}
-                  </>,
-                ]}
-              />
-            ))}
-          </div>
-        ) : null}
-        <TrendsPageHeader
-          formattedLastSyncedAt={formattedLastSyncedAt}
-          videoCount={viralVideos.length}
-          platformCount={corpusHealth?.summary.platforms.length ?? 0}
-          leadingPlatform={leadingPlatform}
-          totalTrackedTopics={totalTrackedTopics}
-        />
 
         <section>
           <Card

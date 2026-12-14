@@ -372,6 +372,10 @@ describe('FilesService', () => {
 
       expect(fs.writeFileSync).toHaveBeenCalled();
       expect(result).toContain('text_overlay.mp4');
+
+      expect(
+        ((spawn as Mock).mock.calls[0][1] as string[]).join(' '),
+      ).toContain('-c:v libx264 -preset fast');
       expect(execFile).not.toHaveBeenCalled();
     });
 
@@ -418,6 +422,10 @@ describe('FilesService', () => {
       );
 
       expect(result).toContain('reversed.mp4');
+
+      expect(
+        ((spawn as Mock).mock.calls[0][1] as string[]).join(' '),
+      ).toContain('-c:v libx264 -preset fast');
     });
 
     it('rethrows and logs when ffmpeg fails', async () => {
@@ -445,6 +453,10 @@ describe('FilesService', () => {
       );
 
       expect(result).toContain('mirrored.mp4');
+
+      expect(
+        ((spawn as Mock).mock.calls[0][1] as string[]).join(' '),
+      ).toContain('-c:v libx264 -preset fast');
     });
 
     it('rethrows and logs when ffmpeg fails', async () => {
@@ -468,6 +480,10 @@ describe('FilesService', () => {
       );
 
       expect(result).toContain('portrait.mp4');
+
+      expect(
+        ((spawn as Mock).mock.calls[0][1] as string[]).join(' '),
+      ).toContain('-c:v libx264 -preset fast');
     });
 
     it('accepts custom dimensions', async () => {

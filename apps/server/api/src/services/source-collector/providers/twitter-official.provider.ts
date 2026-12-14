@@ -117,7 +117,10 @@ export class TwitterAppBearerProvider implements SourceTimelineProvider {
   constructor(private readonly twitterService: TwitterService) {}
 
   async canCollect(platform: SocialSourcePlatform): Promise<boolean> {
-    return platform === SocialSourcePlatform.TWITTER;
+    return (
+      platform === SocialSourcePlatform.TWITTER &&
+      this.twitterService.hasAppBearer()
+    );
   }
 
   async collectTimeline(
@@ -138,6 +141,29 @@ export class TwitterAppBearerProvider implements SourceTimelineProvider {
       posts: posts.map(mapOfficialTweet),
       provider: 'app-bearer',
     };
+  }
+
+  /** Public lists only: the app's own bearer cannot open a private list. */
+  async collectList(
+    listId: string,
+    context: SourceCollectContext,
+  ): Promise<SourceCollectResult> {
+    const posts = await this.twitterService.getListTimeline(listId, {
+      excludeRetweets: !context.includeReposts,
+      maxResults: context.limit ?? 25,
+      sinceId: context.sinceId,
+    });
+
+    return {
+      handle: listId,
+      platform: SocialSourcePlatform.TWITTER,
+      posts: posts.map(mapOfficialTweet),
+      provider: 'app-bearer',
+    };
+  }
+
+  async resolveListName(listId: string): Promise<string | null> {
+    return this.twitterService.getListName(listId);
   }
 
   async collectPost(
@@ -203,7 +229,13 @@ function mapOfficialTweet(tweet: {
   authorFollowersCount?: number;
   isRetweet: boolean;
   inReplyToId: string | null;
-  metrics?: { likes: number; comments: number; shares: number };
+  language?: string;
+  metrics?: {
+    likes: number;
+    comments: number;
+    shares: number;
+    views?: number;
+  };
 }): CollectedSourcePost {
   return {
     authorAvatarUrl: tweet.authorAvatarUrl,
@@ -228,6 +260,7 @@ function mapOfficialTweet(tweet: {
     id: tweet.id,
     inReplyToId: tweet.inReplyToId,
     isRepost: tweet.isRetweet,
+    ...(tweet.language ? { language: tweet.language } : {}),
     mediaUrls: tweet.mediaUrls,
     metrics: tweet.metrics,
     platform: SocialSourcePlatform.TWITTER,

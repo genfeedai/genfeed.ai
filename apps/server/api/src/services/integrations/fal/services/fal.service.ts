@@ -166,14 +166,8 @@ export class FalService {
     }
   }
 
-  /**
-   * Generate a video using a fal.ai model (e.g. Kling)
-   *
-   * @param modelId - fal.ai model ID (e.g. 'fal-ai/kling-video')
-   * @param input - Model input params
-   * @returns Video result with URL
-   */
-  async submitVideo(
+  /** Submit once and return the endpoint and request id needed for polling. */
+  async submitQueuedMedia(
     modelId: string,
     input: Record<string, unknown>,
     apiKeyOverride?: string,
@@ -202,60 +196,9 @@ export class FalService {
     externalId: string,
     apiKeyOverride?: string,
   ): Promise<VideoProviderRequestState> {
-    const ref = parseFalRequestRef(externalId);
-    if (!ref) throw new Error('Invalid fal video request reference');
-    const apiKey =
-      apiKeyOverride ?? this.configService.get<string>('FAL_API_KEY');
-    if (!apiKey) throw new Error('fal is not configured');
-    const base = this.requestUrl(ref);
-    const options = {
-      headers: { Authorization: `Key ${apiKey}` },
-      timeout: 30_000,
-    };
-    const response = await firstValueFrom(
-      this.httpService.get(`${base}/status`, options),
-    );
-    const status = z
-      .object({ status: z.string(), error: z.string().optional() })
-      .parse(response.data);
-    if (['FAILED', 'CANCELLED', 'CANCELED'].includes(status.status))
-      return {
-        state: 'failed',
-        reason: status.error ?? 'fal video generation failed',
-      };
-    if (status.status !== 'COMPLETED') return { state: 'pending' };
-    if (status.error) return { state: 'failed', reason: status.error };
-    const result = await firstValueFrom(
-      this.httpService.get(base, options),
-    ).catch((error: unknown) => {
-      if (isAxiosError(error)) {
-        const failure = z
-          .object({ detail: z.unknown(), error_type: z.string().optional() })
-          .safeParse(error.response?.data);
-        if (
-          failure.success &&
-          ([422, 499].includes(error.response?.status ?? 0) ||
-            ([500, 504].includes(error.response?.status ?? 0) &&
-              failure.data.error_type === 'request_timeout'))
-        )
-          return { data: { error: 'fal could not render this video' } };
-      }
-      throw error;
-    });
-    const failure = z.object({ error: z.string() }).safeParse(result.data);
-    if (failure.success) return { state: 'failed', reason: failure.data.error };
-    const asset = z
-      .object({ url: z.url({ protocol: HTTPS_PROTOCOL }) })
-      .passthrough();
-    const body = z
-      .object({
-        video: asset.optional(),
-        videos: z.array(asset).optional(),
-        url: z.string().optional(),
-      })
-      .passthrough()
-      .parse(result.data);
-    const output = body.video ?? body.videos?.[0] ?? asset.parse(body);
+    const result = await this.readQueuedMedia(externalId, apiKeyOverride);
+    if (result.state !== 'completed') return result;
+    const { asset: output } = result;
     const quantities = z
       .object({
         width: z.number().int().positive(),
@@ -268,6 +211,47 @@ export class FalService {
       videoUrl: output.url,
       ...(quantities.success ? { quantities: quantities.data } : {}),
     };
+  }
+
+  async readQueuedMedia(
+    externalId: string,
+    apiKeyOverride?: string,
+    kind: 'image' | 'video' | 'audio' = 'video',
+  ): Promise<
+    | { state: 'pending' }
+    | { state: 'failed'; reason: string }
+    | { state: 'completed'; asset: { url: string } }
+  > {
+    const ref = parseFalRequestRef(externalId);
+    if (!ref) throw new Error('Invalid fal video request reference');
+    const apiKey =
+      apiKeyOverride ?? this.configService.get<string>('FAL_API_KEY');
+    if (typeof apiKey !== 'string' || !apiKey)
+      throw new Error('fal is not configured');
+    const result = await this.readQueueResult(ref, apiKey);
+    if (result.state !== 'completed') return result;
+    const asset = z
+      .object({ url: z.url({ protocol: HTTPS_PROTOCOL }) })
+      .passthrough();
+    const body = z
+      .object({
+        image: asset.nullish(),
+        masks: z.array(asset).optional(),
+        audio: z.array(asset).optional(),
+        video: asset.optional(),
+        videos: z.array(asset).optional(),
+      })
+      .passthrough()
+      .parse(result.data);
+    const output =
+      kind === 'image'
+        ? (body.image ?? body.masks?.[0])
+        : kind === 'audio'
+          ? body.audio?.[0]
+          : (body.video ?? body.videos?.[0] ?? asset.safeParse(body).data);
+    return output
+      ? { state: 'completed', asset: output }
+      : { state: 'failed', reason: 'Missing media output' };
   }
 
   async generateVideo(
@@ -516,6 +500,55 @@ export class FalService {
     return resultRes.data;
   }
 
+  /** Share the provider verdict without assuming a particular media output shape. */
+  private async readQueueResult(
+    ref: FalRequestRef,
+    apiKey: string,
+  ): Promise<
+    | { state: 'pending' }
+    | { state: 'failed'; reason: string }
+    | { state: 'completed'; data: FalResponseData }
+  > {
+    const base = this.requestUrl(ref);
+    const options = {
+      headers: { Authorization: `Key ${apiKey}` },
+      timeout: 30_000,
+    };
+    const response = await firstValueFrom(
+      this.httpService.get(`${base}/status`, options),
+    );
+    const status = z
+      .object({ status: z.string(), error: z.string().nullish() })
+      .parse(response.data);
+    if (['FAILED', 'CANCELLED', 'CANCELED'].includes(status.status))
+      return {
+        state: 'failed',
+        reason: status.error ?? 'fal video generation failed',
+      };
+    if (status.status !== 'COMPLETED') return { state: 'pending' };
+    if (status.error) return { state: 'failed', reason: status.error };
+    const result = await firstValueFrom(
+      this.httpService.get(base, options),
+    ).catch((error: unknown) => {
+      if (isAxiosError(error)) {
+        const failure = z
+          .object({ detail: z.unknown(), error_type: z.string().optional() })
+          .safeParse(error.response?.data);
+        if (
+          failure.success &&
+          ([422, 499].includes(error.response?.status ?? 0) ||
+            ([500, 504].includes(error.response?.status ?? 0) &&
+              failure.data.error_type === 'request_timeout'))
+        )
+          return { data: { error: 'fal could not render this video' } };
+      }
+      throw error;
+    });
+    const failure = z.object({ error: z.string() }).safeParse(result.data);
+    if (failure.success) return { state: 'failed', reason: failure.data.error };
+    return { state: 'completed', data: result.data as FalResponseData };
+  }
+
   /**
    * Our wait for a request ran out, which says nothing about the request.
    * Ask fal what became of it so the caller is not left guessing:
@@ -528,25 +561,16 @@ export class FalService {
     apiKey: string,
     timeoutError: Error,
   ): Promise<FalResponseData> {
-    const base = this.requestUrl(ref);
-    const headers = { Authorization: `Key ${apiKey}` };
     try {
-      const status = (
-        await firstValueFrom(
-          this.httpService.get(`${base}/status`, { headers }),
-        )
-      ).data as { status?: string; error?: string; error_type?: string };
-      if (status?.status === 'COMPLETED') {
-        if (status.error) {
-          throw new FalRequestFailedError(
-            ref.endpoint,
-            ref.requestId,
-            `failed: ${status.error}`,
-          );
-        }
-        return (await firstValueFrom(this.httpService.get(base, { headers })))
-          .data as FalResponseData;
+      const result = await this.readQueueResult(ref, apiKey);
+      if (result.state === 'failed') {
+        throw new FalRequestFailedError(
+          ref.endpoint,
+          ref.requestId,
+          `failed: ${result.reason}`,
+        );
       }
+      if (result.state === 'completed') return result.data;
     } catch (error: unknown) {
       if (error instanceof FalRequestFailedError) throw error;
       this.loggerService.warn(

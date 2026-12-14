@@ -1012,6 +1012,7 @@
     "webhooks": "Webhooks",
     "ads": "Publicités",
     "feed": "Flux",
+    "news": "Actualités",
     "trends": "Tendances",
     "assets": "Ressources",
     "imported": "Importés",
@@ -1066,6 +1067,7 @@
   },
   "appRail": {
     "apps": "Applications",
+    "allApps": "Toutes les applications",
     "search": "Rechercher des applications",
     "noApps": "Aucune application installée pour le moment.",
     "noMatches": "Aucune application correspondante.",
@@ -1379,11 +1381,9 @@
     "unavailable": "Indisponible pour le moment."
   },
   "appsMenu": {
-    "trigger": "Applications",
+    "trigger": "CLI et connecteur MCP",
     "desktop": {
-      "title": "Application de bureau",
-      "subtitle": "Mac · Apple Silicon",
-      "download": "Télécharger"
+      "downloadForMac": "Télécharger pour Mac"
     },
     "mcp": {
       "title": "Connecteur MCP",
@@ -1396,6 +1396,7 @@
     },
     "cli": {
       "title": "CLI",
+      "get": "Obtenir la CLI",
       "subtitle": "Exécutez Genfeed depuis votre terminal",
       "install": "Installer",
       "hide": "Masquer",
@@ -1404,10 +1405,6 @@
       "npm": "npm",
       "copy": "Copier la commande d’installation",
       "next": "Exécutez ensuite genfeed login et approuvez l’accès dans votre navigateur."
-    },
-    "more": {
-      "label": "Plus d’applications dans votre espace de travail",
-      "action": "Ouvrir Applications"
     }
   },
   "navigationProgress": {
@@ -1629,6 +1626,9 @@
     },
     "breakout": {
       "remix_offered": "Une publication décolle. Remixez-la"
+    },
+    "publishing": {
+      "drafts_ready": "Brouillons prêts à être validés"
     },
     "approval": {
       "requested": "Approbation d'outil requise"
@@ -3051,8 +3051,8 @@
     },
     "followModal": {
       "byAuthor": "par @{author}",
-      "description": "Recherchez un identifiant pour suivre des comptes sur X, Instagram et TikTok, ou collez un lien de publication pour importer exactement cette publication.",
-      "emptyHint": "Essayez un identifiant public pour suivre des comptes, ou collez un lien de publication (X, Instagram ou TikTok) pour importer exactement cette publication.",
+      "description": "Recherchez un identifiant pour suivre des comptes sur X, Instagram et TikTok, saisissez quelques mots pour suivre une recherche par mots-clés sur Threads, collez le lien d'une liste X publique pour suivre tous ses membres, ou collez un lien de publication pour importer exactement cette publication.",
+      "emptyHint": "Essayez un identifiant public pour suivre des comptes, quelques mots pour suivre une recherche par mots-clés sur Threads, le lien d'une liste X publique pour suivre tous ses membres, ou un lien de publication (X, Instagram ou TikTok) pour importer exactement cette publication.",
       "following": "Suivi",
       "lookingUp": "Recherche de comptes sur les plateformes…",
       "noAccounts": "Aucun compte trouvé pour cet identifiant.",
@@ -3067,7 +3067,11 @@
         "tiktok": "TikTok",
         "twitter": "X",
         "youtube": "YouTube"
-      }
+      },
+      "list": "Liste",
+      "listHint": "Suivre une liste collecte les dernières publications de tous ses membres.",
+      "search": "Recherche",
+      "searchHint": "Suivre une recherche collecte les dernières publications publiques de Threads qui contiennent ces mots."
     },
     "manage": {
       "empty": "Aucune source suivie pour l'instant.",
@@ -3448,7 +3452,9 @@
         "manageSources": "Gérer les sources",
         "syncAll": "Tout synchroniser",
         "manageSourcesDescription": "{count, plural, one {# source suivie pour cette marque.} other {# sources suivies pour cette marque.}}",
-        "noSourcesFollowed": "Aucune source suivie pour l'instant."
+        "noSourcesFollowed": "Aucune source suivie pour l'instant.",
+        "list": "Liste",
+        "search": "Recherche"
       },
       "tableHeaders": {
         "select": "Sélectionner",
@@ -3482,8 +3488,8 @@
       "overviewDescription": "Sujets de marque, sources suivies et références enregistrées. Classement selon les compteurs disponibles depuis la publication, sans mesure de croissance.",
       "browseMarket": "Voir les tendances du marché",
       "editContext": "Modifier le contexte de marque",
-      "sourceFailureTitle": "Certaines sources suivies n’ont pas pu se synchroniser",
-      "sourceFailureDescription": "{sources}. Ouvrez Sources pour consulter la dernière tentative. Les observations disponibles restent visibles.",
+      "sourceFailureTitle": "{count, plural, one {# source suivie n’a pas pu se synchroniser} other {# sources suivies n’ont pas pu se synchroniser}}",
+      "sourceFailureDescription": "{sources}. Leurs publications précédentes restent dans le fil ; reconnectez-les depuis Sources.",
       "readiness": {
         "coverage": "Couverture des sources",
         "locked": "Sources verrouillées",
@@ -3522,22 +3528,24 @@
         "tier": "Ampleur du succès",
         "type": "Type"
       },
-      "footnote": "Le multiple correspond aux vues d'une vidéo divisées par la publication typique de son créateur : la médiane de ses 20 dernières publications datant de plus de 48 heures (le nombre entre parenthèses). Genfeed le calcule à partir des compteurs publics de la plateforme. YouTube s'ajoutera une fois son étape de conformité terminée.",
+      "footnote": "Le multiple correspond aux vues d'une publication divisées par la publication typique de son créateur : la médiane de ses 20 dernières publications datant de plus de 48 heures (le nombre entre parenthèses). Genfeed le calcule à partir des compteurs publics de la plateforme. YouTube s'ajoutera une fois son étape de conformité terminée.",
       "groups": {
         "creator": "Créateur",
         "none": "Aucun regroupement"
       },
-      "intro": "Vidéos récentes qui dépassent la publication typique de leur créateur. Cliquez sur une ligne pour la regarder.",
+      "intro": "Publications récentes qui dépassent la publication typique de leur créateur. Cliquez sur une ligne pour l'ouvrir.",
       "loadError": "Impossible de charger la liste des outliers",
       "openOriginal": "Ouvrir l'original",
       "platforms": {
         "instagram": "Instagram",
         "tiktok": "TikTok",
-        "youtube": "YouTube"
+        "youtube": "YouTube",
+        "twitter": "X"
       },
       "player": {
         "summary": "{multiple} leur niveau habituel : {views} vues contre {median} en temps normal",
-        "terms": "Lue dans le lecteur propre à {platform}, avec sa marque et le nom du créateur. Genfeed conserve le lien et les chiffres, jamais le fichier vidéo. Chiffres relevés le {date}."
+        "terms": "Lue dans le lecteur propre à {platform}, avec sa marque et le nom du créateur. Genfeed conserve le lien et les chiffres, jamais le fichier vidéo. Chiffres relevés le {date}.",
+        "textTerms": "Les publications {platform} s'ouvrent sur {platform}, au nom du créateur. Genfeed conserve le lien, le début du texte et les chiffres. Chiffres relevés le {date}."
       },
       "columns": {
         "multiple": "Multiple",
@@ -3546,19 +3554,19 @@
         "posted": "Publié",
         "tier": "Palier",
         "typical": "Publication typique",
-        "video": "Vidéo",
+        "post": "Publication",
         "views": "Vues"
       },
       "remix": "Remixer pour ma marque",
       "searchLabel": "Rechercher des outliers",
       "searchPlaceholder": "Rechercher des outliers",
-      "tableLabel": "Vidéos outliers",
+      "tableLabel": "Publications outliers",
       "tiers": {
         "breakout": "Breakout, 10x ou plus",
         "outlier": "Outlier, 3x ou plus"
       },
       "totalLabel": "outliers",
-      "videoBy": "Vidéo de {handle}",
+      "postBy": "Publication de {handle}",
       "niches": {
         "ai": "IA",
         "beauty": "Beauté",
@@ -3764,6 +3772,9 @@
     "openDetails": "Voir les détails",
     "unavailable": "Source indisponible",
     "loadMore": "Charger les notifications plus anciennes",
+    "actions": {
+      "repurpose": "Réutiliser sur {platform}"
+    },
     "socialReply": {
       "title": "{count, plural, one {# nouvelle réponse} other {# nouvelles réponses}} à vos publications",
       "titleWithHandle": "{count, plural, one {# nouvelle réponse} other {# nouvelles réponses}} sur @{handle}",

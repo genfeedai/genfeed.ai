@@ -160,6 +160,7 @@ export function ChristmasFlowProvider({
       setUploadId(result.uploadId);
       setUploadState('uploaded');
       trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_PHOTO_UPLOADED, {
+        locale,
         product: 'photos',
         surface: 'flow',
       });
@@ -191,6 +192,7 @@ export function ChristmasFlowProvider({
         throw new Error('Checkout URL missing');
       }
       trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_CHECKOUT_STARTED, {
+        locale,
         product: 'photos',
         ...packValue(config, photos, locale),
         lookCount: selected.length,

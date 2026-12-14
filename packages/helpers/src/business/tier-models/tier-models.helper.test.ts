@@ -24,6 +24,15 @@ describe('tier-models.helper', () => {
       ]);
     });
 
+    it('should give TEAM tier all quality tiers', () => {
+      expect(TIER_QUALITY_ACCESS[SubscriptionTier.TEAM]).toEqual([
+        QualityTier.BASIC,
+        QualityTier.STANDARD,
+        QualityTier.HIGH,
+        QualityTier.ULTRA,
+      ]);
+    });
+
     it('should give SCALE tier all quality tiers', () => {
       expect(TIER_QUALITY_ACCESS[SubscriptionTier.SCALE]).toEqual([
         QualityTier.BASIC,
@@ -94,6 +103,7 @@ describe('tier-models.helper', () => {
   describe('resolveSubscriptionTier', () => {
     it('keeps known tiers', () => {
       expect(resolveSubscriptionTier('pro')).toBe(SubscriptionTier.PRO);
+      expect(resolveSubscriptionTier('team')).toBe(SubscriptionTier.TEAM);
       expect(resolveSubscriptionTier('scale')).toBe(SubscriptionTier.SCALE);
       expect(resolveSubscriptionTier('enterprise')).toBe(
         SubscriptionTier.ENTERPRISE,

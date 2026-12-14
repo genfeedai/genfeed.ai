@@ -96,4 +96,32 @@ describe('ToolRegistryService cards from the app', () => {
       cards: [{ title: 'Trends loaded' }],
     });
   });
+
+  it('gives the news read under get_insights its card', async () => {
+    client.executeAgentTool.mockResolvedValue({
+      creditsUsed: 0,
+      data: { count: 1, items: [] },
+      nextActions: [
+        {
+          id: 'news-brand-1',
+          outcomeBullets: ['A roaster opens · Coffee Weekly'],
+          primaryCta: { href: '/discovery/news', label: 'Open news' },
+          summaryText: 'Found 1 story.',
+          title: 'News loaded',
+          type: 'completion_summary_card',
+        },
+      ],
+      success: true,
+    });
+
+    const result = await registry().handleToolCall({
+      arguments: { action: 'news', input: {} },
+      name: 'get_insights',
+    });
+
+    expect(structuredOf(result)?.genfeedCards).toMatchObject({
+      title: 'News',
+      cards: [{ title: 'News loaded' }],
+    });
+  });
 });

@@ -753,7 +753,7 @@ describe('BillingAccountsService', () => {
             currentCount: 1,
             limit: 1,
             resource: 'organizations',
-            upgradeTier: SubscriptionTier.SCALE,
+            upgradeTier: SubscriptionTier.TEAM,
           },
         },
       });

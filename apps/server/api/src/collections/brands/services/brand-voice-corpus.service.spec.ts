@@ -173,6 +173,26 @@ describe('BrandVoiceCorpusService', () => {
       ).toBe('original');
     });
 
+    it('treats a numeric replied-to id from another account as a reply', () => {
+      expect(
+        classifyOwnAccountPost(
+          ownRow('r', 'agreed, shipping it this week', {
+            raw: { authorId: 4242, inReplyToId: 1717 },
+          }),
+        ),
+      ).toBe('reply');
+    });
+
+    it('treats a numeric reply to the account itself as a thread original', () => {
+      expect(
+        classifyOwnAccountPost(
+          ownRow('s', 'part three of the thread', {
+            raw: { authorId: 4242, inReplyToId: 4242 },
+          }),
+        ),
+      ).toBe('original');
+    });
+
     it('rejects empty text', () => {
       expect(classifyOwnAccountPost(ownRow('e', '   '))).toBeNull();
       expect(classifyOwnAccountPost(ownRow('n', null))).toBeNull();

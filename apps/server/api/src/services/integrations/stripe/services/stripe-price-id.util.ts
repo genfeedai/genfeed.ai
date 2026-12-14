@@ -10,6 +10,7 @@ export function isStripePriceId(value: unknown): value is string {
 export const OPTIONAL_TIER_PRICE_KEYS = [
   ['pro', 'STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY'],
   ['creator', 'STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY'],
+  ['team', 'STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY'],
 ] as const;
 
 type TierPriceKey =

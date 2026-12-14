@@ -2,16 +2,21 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
+import { calculateTweetLength } from '@helpers/formatting/tweet-length/tweet-length.helper';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { SelectField } from '@ui/primitives/select';
+import { Textarea } from '@ui/primitives/textarea';
 import { MessageSquarePlus, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type React from 'react';
 import { useState } from 'react';
 import LazyRichTextEditor from '@/components/editors/LazyRichTextEditor';
 import { GROK_FEEDBACK_QUESTIONS } from '@/features/posts/hooks/use-post-detail/use-post-detail-state';
+
+const TWEET_LIMIT = 280;
 
 export interface PostDetailThreadFooterProps {
   /** X: replies and the closing @grok question. */
@@ -25,7 +30,8 @@ export interface PostDetailThreadFooterProps {
   isTogglingFirstComment: boolean;
   firstCommentPost: IPost | null;
   childDescriptions: Map<string, string>;
-  handleAddToThread: () => Promise<void>;
+  /** Adds the typed reply; rejects (already reported) when it fails. */
+  handleAddReply: (text: string) => Promise<void>;
   handleToggleGrokFeedback: (
     checked: boolean,
     question?: string,
@@ -55,7 +61,7 @@ export default function PostDetailThreadFooter({
   isTogglingFirstComment,
   firstCommentPost,
   childDescriptions,
-  handleAddToThread,
+  handleAddReply,
   handleToggleGrokFeedback,
   handleSetGrokQuestion,
   handleToggleFirstComment,
@@ -69,6 +75,29 @@ export default function PostDetailThreadFooter({
   const [pendingQuestion, setPendingQuestion] = useState<string>(
     GROK_FEEDBACK_QUESTIONS[0] ?? '',
   );
+  const [replyDraft, setReplyDraft] = useState('');
+  const [isAddingReply, setIsAddingReply] = useState(false);
+  const replyText = replyDraft.trim();
+  const replyLength = calculateTweetLength(replyText);
+  const isReplyOverLimit = replyLength > TWEET_LIMIT;
+  const canSubmitReply =
+    replyText.length > 0 && !isReplyOverLimit && !isAddingReply;
+
+  const submitReply = async () => {
+    if (!canSubmitReply) {
+      return;
+    }
+    setIsAddingReply(true);
+    try {
+      await handleAddReply(replyText);
+      setReplyDraft('');
+    } catch {
+      // Reported by the hook; the draft stays so nothing typed is lost.
+    } finally {
+      setIsAddingReply(false);
+    }
+  };
+
   const question =
     isLastChildGrokTweet && grokQuestion ? grokQuestion : pendingQuestion;
 
@@ -97,18 +126,48 @@ export default function PostDetailThreadFooter({
             />
           </div>
           {activeTab === 'reply' ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 p-3">
-              <p className="text-xs text-muted-foreground">
-                {translate('replyHint')}
-              </p>
-              <Button
-                label={translate('addReply')}
-                icon={<Plus className="size-4" />}
-                variant={ButtonVariant.SECONDARY}
-                size={ButtonSize.SM}
-                textTransform="none"
-                onClick={() => void handleAddToThread()}
+            <div className="grid gap-2 p-3">
+              <Textarea
+                name="thread-reply"
+                aria-label={translate('replyAria')}
+                placeholder={translate('replyPlaceholder')}
+                rows={3}
+                value={replyDraft}
+                isDisabled={isAddingReply}
+                onChange={(event) => setReplyDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === 'Enter' &&
+                    (event.metaKey || event.ctrlKey)
+                  ) {
+                    event.preventDefault();
+                    void submitReply();
+                  }
+                }}
               />
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="flex-1 text-xs text-muted-foreground">
+                  {translate('replyHint')}
+                </p>
+                <InlineMessage
+                  as="span"
+                  role="none"
+                  size="xs"
+                  tone={isReplyOverLimit ? 'error' : 'muted'}
+                >
+                  {replyLength} / {TWEET_LIMIT}
+                </InlineMessage>
+                <Button
+                  label={translate('addReply')}
+                  icon={<Plus className="size-4" />}
+                  variant={ButtonVariant.SECONDARY}
+                  size={ButtonSize.SM}
+                  textTransform="none"
+                  isDisabled={!canSubmitReply}
+                  isLoading={isAddingReply}
+                  onClick={() => void submitReply()}
+                />
+              </div>
             </div>
           ) : (
             <div className="grid gap-3 p-3">

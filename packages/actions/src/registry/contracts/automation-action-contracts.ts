@@ -243,9 +243,29 @@ const CHANNELS = closedObjectSchema(
   },
   ['email', 'inApp', 'telegram'],
 );
+const TREND_POST_IDEA = closedObjectSchema(
+  { caption: STRING_SCHEMA, format: STRING_SCHEMA, hook: STRING_SCHEMA },
+  ['caption', 'format', 'hook'],
+);
+const TREND_SOURCE_POST = closedObjectSchema(
+  {
+    authorHandle: STRING_SCHEMA,
+    likes: NUMBER_SCHEMA,
+    platform: STRING_SCHEMA,
+    text: STRING_SCHEMA,
+    url: STRING_SCHEMA,
+    views: NUMBER_SCHEMA,
+  },
+  ['platform', 'url'],
+);
 const TREND_ITEM = closedObjectSchema(
   {
+    angle: STRING_SCHEMA,
+    matchedTerms: arraySchema(STRING_SCHEMA),
     platform: STRING_SCHEMA,
+    postIdea: TREND_POST_IDEA,
+    posts: arraySchema(TREND_SOURCE_POST),
+    thumbnailUrl: STRING_SCHEMA,
     topic: STRING_SCHEMA,
     type: enumSchema(['hashtag', 'sound', 'topic', 'video'] as const),
     url: STRING_SCHEMA,
@@ -273,9 +293,15 @@ const TREND_STATE = closedObjectSchema(
   },
   ['cadence', 'organizationId', 'status'],
 );
-const TREND_LIST = closedObjectSchema({ trends: arraySchema(TREND_ITEM) }, [
-  'trends',
-]);
+const TREND_LIST = closedObjectSchema(
+  {
+    brandDescription: STRING_SCHEMA,
+    brandLabel: STRING_SCHEMA,
+    reason: STRING_SCHEMA,
+    trends: arraySchema(TREND_ITEM),
+  },
+  ['trends'],
+);
 const AGENT_REPORT_DELIVERY = closedObjectSchema(
   { deliveryId: STRING_SCHEMA, status: STRING_SCHEMA },
   ['deliveryId', 'status'],

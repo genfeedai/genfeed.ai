@@ -96,7 +96,15 @@ describe('ensureHiddenSystemWorkflowMirror', () => {
       },
     };
     prisma = {
-      $transaction: async (callback: (tx: typeof transaction) => unknown) => {
+      $transaction: async (
+        callback: (tx: typeof transaction) => unknown,
+        options: { isolationLevel: string },
+      ) => {
+        // The advisory lock SELECT establishes a serializable snapshot before waiting.
+        const snapshot = structuredClone(row);
+        if (options.isolationLevel === 'Serializable')
+          transaction.workflow.findFirst = async () =>
+            structuredClone(snapshot);
         transactionsStarted += 1;
         return callback(transaction);
       },

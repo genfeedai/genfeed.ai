@@ -3438,7 +3438,7 @@ test('prepared owner revisions retain only the exact approved source hashes', ()
         entry.path ===
         'apps/server/api/src/services/harness/branded-generation-compiler.spec.ts',
     )?.sha256,
-    '84290368b90512bf6532ac09add5f810f14fc1848e4eda4e02e5fd5218361859',
+    'e925f98263655e4a07588cefde86b71710471b962988512447f5d9792595e928',
   );
   assert.equal(
     BASELINE_SOURCE_CONTRACT.sourceInputs[0].sha256,

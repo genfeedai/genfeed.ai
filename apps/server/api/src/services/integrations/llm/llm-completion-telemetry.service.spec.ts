@@ -152,6 +152,38 @@ describe('LlmCompletionTelemetryService', () => {
     expect(properties).not.toHaveProperty('$ai_output_choices');
   });
 
+  it('prices cached prompt tokens at the cache rates and reports them', async () => {
+    await createService().recordCompletion({
+      ...event,
+      cacheReadTokens: 8_000,
+      cacheWriteTokens: 1_000,
+      completionTokens: 0,
+      model: 'anthropic/claude-sonnet-5.5',
+      promptTokens: 10_000,
+    });
+    await createService().recordCompletion({
+      ...event,
+      completionTokens: 0,
+      model: 'anthropic/claude-sonnet-5.5',
+      promptTokens: 2_650,
+    });
+
+    expect(ledgerRows[0]?.promptTokens).toBe(10_000);
+    expect(ledgerRows[0]?.vendorCostMicros).toBe(
+      ledgerRows[1]?.vendorCostMicros,
+    );
+    await vi.waitFor(() => {
+      expect(captured.bodies).toHaveLength(2);
+    });
+    expect(capturedEvents()[0]?.properties).toEqual(
+      expect.objectContaining({
+        $ai_cache_creation_input_tokens: 1_000,
+        $ai_cache_read_input_tokens: 8_000,
+        $ai_input_tokens: 10_000,
+      }),
+    );
+  });
+
   it('records BYOK tokens with vendorCostMicros 0 and skips our COGS', async () => {
     await createService().recordCompletion({ ...event, isByok: true });
 

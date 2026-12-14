@@ -10,9 +10,15 @@ interface OpenRouterToolFunction {
   parameters: Record<string, unknown>;
 }
 
+/** Explicit prompt-cache breakpoint, read by Anthropic models. */
+export interface OpenRouterCacheControl {
+  type: 'ephemeral';
+}
+
 export interface OpenRouterTool {
   type: 'function';
   function: OpenRouterToolFunction;
+  cache_control?: OpenRouterCacheControl;
 }
 
 export interface OpenRouterToolCallResponse {
@@ -37,6 +43,7 @@ export interface OpenRouterMessageContentPart {
   type: string;
   text?: string;
   image_url?: { url: string };
+  cache_control?: OpenRouterCacheControl;
 }
 
 export interface OpenRouterMessage {
@@ -131,6 +138,12 @@ export interface OpenRouterChatCompletionEvidence {
   generationMetadata: unknown | null;
 }
 
+/** Cache reads and writes, both already counted in `prompt_tokens`. */
+export interface OpenRouterPromptTokensDetails {
+  cached_tokens?: number;
+  cache_write_tokens?: number;
+}
+
 export interface OpenRouterChatCompletionResponse {
   id: string;
   model?: string;
@@ -152,6 +165,7 @@ export interface OpenRouterChatCompletionResponse {
     cost_source?: 'generation' | 'usage';
     cost_details?: { upstream_inference_cost?: number };
     is_byok?: boolean;
+    prompt_tokens_details?: OpenRouterPromptTokensDetails;
   };
 }
 
@@ -178,6 +192,7 @@ export interface OpenRouterStreamChunk {
     completion_tokens: number;
     total_tokens: number;
     cost?: number;
+    prompt_tokens_details?: OpenRouterPromptTokensDetails;
   };
 }
 

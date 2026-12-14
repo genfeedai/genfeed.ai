@@ -242,7 +242,10 @@ describe('StudioPlaygroundCard', () => {
   it('stacks the in-flight label, timer and cancel instead of one cramped row', () => {
     const { container } = render(
       <StudioPlaygroundCard
-        assetActions={buildAssetActions()}
+        assetActions={{
+          ...buildAssetActions(),
+          onCancelGeneration: vi.fn(),
+        }}
         job={{
           ...generatedJob,
           ingredientId: 'ingredient-1',
@@ -259,6 +262,13 @@ describe('StudioPlaygroundCard', () => {
     const status = container.querySelector('[data-generation-status]');
     expect(status).toHaveClass('text-center');
     expect(status?.firstElementChild).toHaveClass('flex-col');
+    // The tile shows an estimated percentage, and Cancel stays outside the
+    // progressbar so it remains an operable control.
+    const progress = screen.getByRole('progressbar');
+    expect(progress).toHaveAttribute('aria-valuenow');
+    expect(progress).not.toContainElement(
+      screen.getByRole('button', { name: /cancel/i }),
+    );
   });
 
   it('uses asset identity when a legacy row has no recorded original intent', () => {

@@ -24,6 +24,7 @@ import { getInsightActionContract } from './insight-action-contracts';
 import { getKnowledgeSourceActionContract } from './knowledge-source-action-contracts';
 import { getKnowledgeToolActionContract } from './knowledge-tool-action-contracts';
 import { getLifecycleEmailActionContract } from './lifecycle-email-action-contracts';
+import { getListeningTopicActionContract } from './listening-topic-action-contracts';
 import { getMaintenanceActionContract } from './maintenance-action-contracts';
 import { getMotionControlActionContract } from './motion-control-action-contracts';
 import { getNewsletterActionContract } from './newsletter-action-contracts';
@@ -75,6 +76,7 @@ const CONTRACT_RESOLVERS = [
   getTwitterPipelineActionContract,
   getSocialInboxActionContract,
   getSocialReplyCampaignActionContract,
+  getListeningTopicActionContract,
   getSocialSourceActionContract,
   getSystemActionContract,
   getMaintenanceActionContract,

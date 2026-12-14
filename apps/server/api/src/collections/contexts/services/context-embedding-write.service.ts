@@ -14,6 +14,7 @@ import type {
   ContextEmbeddingAdmissionPrincipal,
   ContextEmbeddingWriteInput,
   ContextMemoryCaptureAuthority,
+  KnowledgeChunkAdmissionInput,
 } from '@api/collections/contexts/interfaces/context-embedding-write.interface';
 import { ContextEmbeddingProviderService } from '@api/collections/contexts/services/context-embedding-provider.service';
 import { ContextEmbeddingQueueService } from '@api/collections/contexts/services/context-embedding-queue.service';
@@ -221,12 +222,80 @@ export class ContextEmbeddingWriteService {
     return jobs;
   }
 
+  /**
+   * Admits a sealed Knowledge manifest's chunks in bulk: the actor and context
+   * base are authorized once for the whole set. Jobs return in chunk order.
+   */
+  async writeKnowledgeChunksInTransaction(
+    tx: Prisma.TransactionClient,
+    input: KnowledgeChunkAdmissionInput,
+  ): Promise<ContextEmbeddingJob[]> {
+    const { chunks, contextBaseId, generation, organizationId } = input;
+    if (chunks.length === 0) return [];
+    if (chunks.some((chunk) => !chunk.content.trim()))
+      throw new ForbiddenException(
+        'Context admission requires content and provenance',
+      );
+    const principal: ContextEmbeddingAdmissionPrincipal = {
+      origin: 'ACTOR',
+      actor: input.actor,
+    };
+    const base = await this.lockBase(tx, contextBaseId, organizationId);
+    await this.assertPrincipal(tx, principal, organizationId, base);
+    const entries = await tx.contextEntry.createManyAndReturn({
+      data: chunks.map((chunk, index) => ({
+        contextBaseId,
+        organizationId,
+        knowledgeSourceId: input.sourceId,
+        knowledgeSourceVersionId: input.versionId,
+        knowledgeEmbeddingManifestId: input.manifestId,
+        knowledgeChunkIndex: index,
+        embeddingGeneration: generation,
+        embeddingStoredGeneration: 0,
+        data: this.entryData(chunk.content, chunk.metadata),
+      })),
+      select: { id: true, knowledgeChunkIndex: true },
+    });
+    // RETURNING order is not guaranteed; the chunk index is.
+    const entryIds = new Map(
+      entries.map((entry) => [entry.knowledgeChunkIndex, entry.id]),
+    );
+    const admissions = chunks.map((chunk, index) => {
+      const contextEntryId = entryIds.get(index);
+      if (!contextEntryId)
+        throw new Error('Knowledge chunk admission is incomplete');
+      return {
+        organizationId,
+        contextEntryId,
+        generation,
+        contentHash: this.contentHash(chunk.content),
+        modelIdentifier: input.modelIdentifier,
+        ...this.principalData(principal),
+      };
+    });
+    const jobs = await tx.contextEmbeddingJob.createManyAndReturn({
+      data: admissions,
+    });
+    await this.addToEntryCount(
+      tx,
+      contextBaseId,
+      organizationId,
+      chunks.length,
+    );
+    const chunkOrder = new Map(
+      admissions.map((job, index) => [job.contextEntryId, index]),
+    );
+    return jobs.sort(
+      (left, right) =>
+        (chunkOrder.get(left.contextEntryId) ?? 0) -
+        (chunkOrder.get(right.contextEntryId) ?? 0),
+    );
+  }
+
   async writeInTransaction(
     tx: Prisma.TransactionClient,
     input: ContextEmbeddingWriteInput,
     modelIdentifier: string,
-    generation = 1,
-    manifest?: { id: string; index: number },
   ) {
     if (!input.principal || !input.dto.content.trim())
       throw new ForbiddenException(
@@ -239,17 +308,11 @@ export class ContextEmbeddingWriteService {
       input.organizationId,
       input.dto.content,
     );
-    await tx.$queryRaw(
-      Prisma.sql`SELECT "id" FROM "context_bases" WHERE "id" = ${input.contextBaseId} AND "organizationId" = ${input.organizationId} AND "isDeleted" = false FOR UPDATE`,
+    const base = await this.lockBase(
+      tx,
+      input.contextBaseId,
+      input.organizationId,
     );
-    const base = await tx.contextBase.findFirst({
-      where: {
-        id: input.contextBaseId,
-        organizationId: input.organizationId,
-        isDeleted: false,
-      },
-    });
-    if (!base) throw new ForbiddenException('Context access denied');
     await this.assertPrincipal(
       tx,
       input.principal,
@@ -257,23 +320,12 @@ export class ContextEmbeddingWriteService {
       base,
       input.dto.content,
     );
-    const metadata = record(input.dto.metadata);
-    const kind =
-      typeof metadata.kind === 'string' && metadata.kind.trim()
-        ? metadata.kind.trim()
-        : undefined;
     const entry = await tx.contextEntry.create({
       data: {
         contextBaseId: input.contextBaseId,
         organizationId: input.organizationId,
         ...(input.knowledgeLink ?? {}),
-        embeddingGeneration: generation,
-        ...(manifest
-          ? {
-              knowledgeEmbeddingManifestId: manifest.id,
-              knowledgeChunkIndex: manifest.index,
-            }
-          : {}),
+        embeddingGeneration: 1,
         embeddingStoredGeneration: 0,
         ...(snapshot
           ? {
@@ -284,19 +336,18 @@ export class ContextEmbeddingWriteService {
                 : {}),
             }
           : {}),
-        data: toPrismaJson({
-          content: input.dto.content,
-          ...(kind ? { kind } : {}),
-          metadata,
-          relevanceWeight: input.dto.relevanceWeight || 1.0,
-        }),
+        data: this.entryData(
+          input.dto.content,
+          input.dto.metadata,
+          input.dto.relevanceWeight,
+        ),
       },
     });
     const job = await tx.contextEmbeddingJob.create({
       data: {
         organizationId: input.organizationId,
         contextEntryId: entry.id,
-        generation,
+        generation: 1,
         contentHash: this.contentHash(input.dto.content),
         modelIdentifier,
         ...this.principalData(input.principal),
@@ -305,11 +356,54 @@ export class ContextEmbeddingWriteService {
           : {}),
       },
     });
-    await tx.$executeRaw(Prisma.sql`
-        UPDATE "context_bases" SET "data" = jsonb_set(COALESCE("data", '{}'::jsonb), ARRAY['entryCount'], to_jsonb(GREATEST(0, COALESCE("data"->>'entryCount', '0')::int + 1)))
-        WHERE "id" = ${input.contextBaseId} AND "organizationId" = ${input.organizationId} AND "isDeleted" = false
-      `);
+    await this.addToEntryCount(
+      tx,
+      input.contextBaseId,
+      input.organizationId,
+      1,
+    );
     return { entry, job };
+  }
+
+  private async lockBase(
+    tx: Prisma.TransactionClient,
+    contextBaseId: string,
+    organizationId: string,
+  ): Promise<ContextBase> {
+    await tx.$queryRaw(
+      Prisma.sql`SELECT "id" FROM "context_bases" WHERE "id" = ${contextBaseId} AND "organizationId" = ${organizationId} AND "isDeleted" = false FOR UPDATE`,
+    );
+    const base = await tx.contextBase.findFirst({
+      where: { id: contextBaseId, organizationId, isDeleted: false },
+    });
+    if (!base) throw new ForbiddenException('Context access denied');
+    return base;
+  }
+
+  private entryData(content: string, value: unknown, relevanceWeight?: number) {
+    const metadata = record(value);
+    const kind =
+      typeof metadata.kind === 'string' && metadata.kind.trim()
+        ? metadata.kind.trim()
+        : undefined;
+    return toPrismaJson({
+      content,
+      ...(kind ? { kind } : {}),
+      metadata,
+      relevanceWeight: relevanceWeight || 1.0,
+    });
+  }
+
+  private async addToEntryCount(
+    tx: Prisma.TransactionClient,
+    contextBaseId: string,
+    organizationId: string,
+    added: number,
+  ): Promise<void> {
+    await tx.$executeRaw(Prisma.sql`
+        UPDATE "context_bases" SET "data" = jsonb_set(COALESCE("data", '{}'::jsonb), ARRAY['entryCount'], to_jsonb(GREATEST(0, COALESCE("data"->>'entryCount', '0')::int + ${added}::int)))
+        WHERE "id" = ${contextBaseId} AND "organizationId" = ${organizationId} AND "isDeleted" = false
+      `);
   }
 
   async backfill(
@@ -364,12 +458,7 @@ export class ContextEmbeddingWriteService {
           JOIN "context_entries" e ON e."sourceAgentMemoryId" = m."id" AND e."organizationId" = m."organizationId"
           WHERE e."organizationId" = ${organizationId} AND e."id" IN (${Prisma.join(selectedIds)}) ORDER BY m."id" FOR UPDATE OF m`);
       }
-      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "context_bases" WHERE "id" = ${contextBaseId}
-        AND "organizationId" = ${organizationId} AND "isDeleted" = false FOR UPDATE`);
-      const base = await tx.contextBase.findFirst({
-        where: { id: contextBaseId, organizationId, isDeleted: false },
-      });
-      if (!base) throw new ForbiddenException('Context access denied');
+      const base = await this.lockBase(tx, contextBaseId, organizationId);
       await this.assertPrincipal(
         tx,
         { origin: 'ACTOR', actor },

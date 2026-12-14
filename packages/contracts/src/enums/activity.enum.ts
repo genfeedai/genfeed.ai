@@ -162,6 +162,8 @@ export enum ActivityKey {
   TREND_SUMMARY_READY = 'trend-summary-ready',
   /** A post is breaking out of the account's baseline: offer a remix of it. */
   BREAKOUT_REMIX_OFFERED = 'breakout-remix-offered',
+  /** Passive drafts landed in Publishing > Approvals for review. */
+  DRAFTS_READY_FOR_REVIEW = 'drafts-ready-for-review',
   /** An MCP tool call is waiting for approval. */
   MCP_APPROVAL_REQUESTED = 'mcp-approval-requested',
   /** Audit: a post moved between lifecycle states. */

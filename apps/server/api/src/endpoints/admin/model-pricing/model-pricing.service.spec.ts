@@ -4,6 +4,11 @@ import {
 } from '@api/collections/models/testing/cloud-guarded-delegate';
 import { projectModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import {
+  buildOpenRouterTokenRatePricing,
+  OPENROUTER_TOKEN_RATE_FAMILY,
+  openRouterTokenRateVersion,
+} from '@api/collections/models/utils/openrouter-token-rate.util';
+import {
   AdminModelPricingService,
   projectAdminModelPricing,
 } from '@api/endpoints/admin/model-pricing/model-pricing.service';
@@ -279,6 +284,8 @@ describe('operator model pricing projection', () => {
       expect(row.pendingRateChanges).toMatchObject([
         { newPriceUsd: 0.21, oldPriceUsd: 0.19 },
       ]);
+      expect(row.reviewed?.rates).toEqual(rates);
+      expect(row.pending?.rates).toEqual(changed);
       expect(row.isRateApprovalAvailable).toBe(true);
       expect(row.effectiveSampleCredits).toBe(64);
     });
@@ -791,6 +798,180 @@ describe('operator model pricing projection', () => {
   });
 });
 
+describe('OpenRouter list price changes', () => {
+  const observed = { inputUsdPerMillion: 2, outputUsdPerMillion: 8 };
+  const version = openRouterTokenRateVersion(observed);
+  const textModel = {
+    ...model,
+    category: 'text',
+    defaultDuration: null,
+    durations: [],
+    endpoint: 'acme/chat',
+    inputCostPerMillionTokens: 1,
+    key: 'acme/chat',
+    operatorOverriddenFields: ['label'],
+    outputCostPerMillionTokens: 4,
+    pendingProviderContractVersion: version,
+    pricingType: 'flat',
+    provider: 'openrouter',
+    providerSyncStatus: 'review_required',
+  } as unknown as Model;
+  const tokenContract = {
+    ...contract,
+    billingUnit: null,
+    endpoint: 'acme/chat',
+    pricing: buildOpenRouterTokenRatePricing(
+      observed,
+      'https://openrouter.ai/api/v1/models',
+      new Date(retrievedAt),
+    ),
+    provider: 'openrouter',
+    reviewStatus: 'pending',
+    schemaFamily: OPENROUTER_TOKEN_RATE_FAMILY,
+    unitPrice: null,
+    version,
+  } as unknown as ModelProviderContract;
+
+  function serviceFor(row: Model) {
+    const modelUpdate = vi.fn().mockResolvedValue({ count: 1 });
+    const contractUpdate = vi.fn().mockResolvedValue({});
+    const transaction = {
+      model: {
+        findFirst: vi
+          .fn()
+          .mockResolvedValue({ ...row, providerContracts: [tokenContract] }),
+        updateMany: modelUpdate,
+      },
+      modelProviderContract: { update: contractUpdate },
+      platformSetting: {
+        findFirst: vi
+          .fn()
+          .mockResolvedValue({ marginMultiplierGeneration: 3.33 }),
+      },
+    };
+    const service = new AdminModelPricingService({
+      $transaction: async (
+        fn: (client: typeof transaction) => Promise<unknown>,
+      ) => fn(transaction),
+    } as never);
+    return { contractUpdate, modelUpdate, service };
+  }
+
+  it('shows a changed price as orange with old and new rates to approve', () => {
+    const row = projectAdminModelPricing(
+      textModel,
+      [tokenContract],
+      3.33,
+      retrievedAt,
+    );
+
+    expect(row.attentionLevel).toBe('orange');
+    expect(row.attention.map((item) => item.code)).toEqual([
+      'price_change_pending',
+    ]);
+    expect(row.isRateApprovalAvailable).toBe(true);
+    expect(row.pendingRateChanges).toEqual([
+      {
+        component: 'input',
+        newPriceUsd: 0.000002,
+        oldPriceUsd: 0.000001,
+        unit: 'input-token',
+        variant: 'input tokens',
+      },
+      {
+        component: 'output',
+        newPriceUsd: 0.000008,
+        oldPriceUsd: 0.000004,
+        unit: 'output-token',
+        variant: 'output tokens',
+      },
+    ]);
+    expect(row.pending?.sourceUrl).toBe('https://openrouter.ai/api/v1/models');
+    expect(row.inputCostPerMillionTokens).toBe(1);
+    expect(row.outputCostPerMillionTokens).toBe(4);
+  });
+
+  it('writes the token columns only on approval and pins them against the seed', async () => {
+    const { contractUpdate, modelUpdate, service } = serviceFor(textModel);
+
+    await service.approveRates('model', 'user-1', version);
+
+    const update = modelUpdate.mock.calls[0]?.[0];
+    expect(update.where).toMatchObject({
+      id: 'model',
+      operatorOverriddenFields: { equals: ['label'] },
+      providerSyncStatus: 'review_required',
+      pendingProviderContractVersion: version,
+    });
+    expect(update.data).toEqual({
+      inputCostPerMillionTokens: 2,
+      operatorOverriddenFields: [
+        'label',
+        'inputCostPerMillionTokens',
+        'outputCostPerMillionTokens',
+      ],
+      outputCostPerMillionTokens: 8,
+      pendingProviderContractVersion: null,
+      providerSyncFailedAt: null,
+      providerSyncFailureCode: null,
+      providerSyncStatus: 'fresh',
+      reviewedAt: expect.any(Date),
+      reviewedBy: 'user-1',
+    });
+    expect(contractUpdate).toHaveBeenCalledWith({
+      data: {
+        reviewStatus: 'approved',
+        reviewedAt: expect.any(Date),
+        reviewedBy: 'user-1',
+      },
+      where: {
+        provider_endpoint_version: {
+          endpoint: 'acme/chat',
+          provider: 'openrouter',
+          version,
+        },
+      },
+    });
+  });
+
+  it('keeps the delisting warning when a pending token rate is approved', async () => {
+    const delisted = {
+      ...textModel,
+      providerSyncStatus: 'delisted',
+      providerSyncFailureCode: 'delisted_by_provider',
+    };
+    const { service, modelUpdate } = serviceFor(delisted);
+    await service.approveRates('model', 'user-1', version);
+    expect({
+      ...delisted,
+      ...modelUpdate.mock.calls[0]?.[0].data,
+    }).toMatchObject({
+      providerSyncStatus: 'delisted',
+      providerSyncFailureCode: 'delisted_by_provider',
+      pendingProviderContractVersion: null,
+    });
+  });
+
+  it('refuses a price the operator did not review', async () => {
+    const { modelUpdate, service } = serviceFor(textModel);
+
+    await expect(
+      service.approveRates('model', 'user-1', 'openrouter-token-rates:old'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(modelUpdate).not.toHaveBeenCalled();
+  });
+
+  it('offers nothing to approve on a retired model', async () => {
+    const retired = { ...textModel, lifecycle: 'RETIRED' } as unknown as Model;
+    const { modelUpdate, service } = serviceFor(retired);
+
+    await expect(
+      service.approveRates('model', 'user-1', version),
+    ).rejects.toThrow('No pending provider rates differ');
+    expect(modelUpdate).not.toHaveBeenCalled();
+  });
+});
+
 describe('derived reviewed variant report samples', () => {
   it('reports canonical reviewed sample prices while admission separately requires dispatch evidence', () => {
     const row = projectAdminModelPricing(
@@ -851,6 +1032,39 @@ describe('derived reviewed variant report samples', () => {
   });
 });
 
+describe('token-priced text models in the pricing report', () => {
+  const textModel = {
+    ...model,
+    category: 'text',
+    inputCostPerMillionTokens: 3,
+    outputCostPerMillionTokens: 15,
+    pricingType: 'per-token',
+  } as unknown as Model;
+
+  it('verifies an active text row with positive token rates', () => {
+    const row = projectAdminModelPricing(textModel, [], 3.33, retrievedAt);
+
+    expect(row.status).toBe('verified');
+    expect(row.reasons).toEqual([]);
+    expect(row.attentionLevel).toBeNull();
+  });
+
+  it.each([
+    ['no input rate', { inputCostPerMillionTokens: null }],
+    ['a zero output rate', { outputCostPerMillionTokens: 0 }],
+    ['a switched-off row', { isActive: false }],
+  ])('leaves a text row with %s unresolved', (_label, overrides) => {
+    const row = projectAdminModelPricing(
+      { ...textModel, ...overrides } as Model,
+      [],
+      3.33,
+      retrievedAt,
+    );
+
+    expect(row.status).toBe('unresolved');
+  });
+});
+
 describe('inactive models in the pricing report', () => {
   const sheetContract = {
     ...contract,
@@ -900,6 +1114,46 @@ describe('inactive models in the pricing report', () => {
     expect(row.attentionLevel).toBe('red');
   });
 
+  it('does not flag a switched-off draft awaiting its first review, such as one from a provider with no price API', () => {
+    const row = projectAdminModelPricing(
+      { ...inactive, reviewStatus: 'pending' } as Model,
+      [],
+      3.33,
+      retrievedAt,
+    );
+
+    expect(row.attentionLevel).toBeNull();
+    expect(row.status).toBe('unresolved');
+  });
+
+  it('keeps a draft approvable without alerting while its rates wait for review', () => {
+    const row = projectAdminModelPricing(
+      {
+        ...inactive,
+        pendingProviderContractVersion: 'sheet-v1',
+        reviewStatus: 'pending',
+      } as Model,
+      [{ ...sheetContract, reviewStatus: 'pending' }],
+      3.33,
+      retrievedAt,
+    );
+
+    expect(row.attentionLevel).toBeNull();
+    expect(row.isRateApprovalAvailable).toBe(true);
+    expect(row.pending?.rates).toHaveLength(1);
+  });
+
+  it('still flags a switched-on row awaiting review that cannot quote', () => {
+    const row = projectAdminModelPricing(
+      { ...inactive, isActive: true, reviewStatus: 'pending' } as Model,
+      [],
+      3.33,
+      retrievedAt,
+    );
+
+    expect(row.attentionLevel).toBe('red');
+  });
+
   it('does not flag a switched-off draft whose provider publishes no readable rate: nothing to approve', () => {
     const row = projectAdminModelPricing(
       {
@@ -923,6 +1177,28 @@ describe('inactive models in the pricing report', () => {
         providerSyncFailureCode: 'rates_unavailable:no_billing_config',
         providerSyncStatus: 'quarantined',
       } as Model,
+      [],
+      3.33,
+      retrievedAt,
+    );
+
+    expect(row.attentionLevel).toBe('red');
+  });
+
+  it('does not flag a switched-off row a reviewer rejected: that decision is recorded', () => {
+    const row = projectAdminModelPricing(
+      { ...inactive, reviewStatus: 'rejected' } as Model,
+      [],
+      3.33,
+      retrievedAt,
+    );
+
+    expect(row.attentionLevel).toBeNull();
+  });
+
+  it('still flags a rejected row that is switched on', () => {
+    const row = projectAdminModelPricing(
+      { ...inactive, isActive: true, reviewStatus: 'rejected' } as Model,
       [],
       3.33,
       retrievedAt,

@@ -18,6 +18,7 @@ function handler() {
 }
 
 describe('PlatformSchedulesProcessor', () => {
+  const brief = { sweep: handler() };
   const config = { isDevSchedulersEnabled: true };
   const contextEmbeddings = { sweep: handler() };
   const knowledgeConflicts = { sweep: handler() };
@@ -26,6 +27,7 @@ describe('PlatformSchedulesProcessor', () => {
     reconcileSettlementShortfalls: handler(),
     resumeStrandedTurboRuns: handler(),
   };
+  const history = { capture: handler() };
   const search = { syncOrganicSearch: handler() };
   const credentials = {
     refreshExpiringTokens: handler(),
@@ -55,6 +57,7 @@ describe('PlatformSchedulesProcessor', () => {
   const patterns = { computeDailyPatterns: handler() };
   const posts = { publishScheduledPosts: handler() };
   const manualPostReminders = { sendDueReminders: handler() };
+  const editorRenderBacklog = { publishBacklog: handler() };
   const queueMetrics = { publishQueueMetrics: handler() };
   const credits = {
     grantLifetimeDealCredits: handler(),
@@ -64,6 +67,7 @@ describe('PlatformSchedulesProcessor', () => {
   const reviewGate = { resolveTimedOutReviewGates: handler() };
   const rss = { pollEnabledSources: handler() };
   const socialSourceResync = { resyncDueSources: handler() };
+  const listeningTopics = { collectDueTopics: handler() };
   const adminRecap = { sendWeeklyRecap: handler() };
   const lifecycleEmails = { processLifecycleEmails: handler() };
   const threadComments = { publishDueThreadComments: handler() };
@@ -97,7 +101,9 @@ describe('PlatformSchedulesProcessor', () => {
 
   const cases: Array<[PlatformScheduledTaskName, ReturnType<typeof handler>]> =
     [
+      [PLATFORM_SCHEDULED_TASKS.CHANNEL_HISTORY, history.capture],
       [PLATFORM_SCHEDULED_TASKS.ORGANIC_SEARCH_SYNC, search.syncOrganicSearch],
+      [PLATFORM_SCHEDULED_TASKS.ANALYTICS_DAILY_BRIEF, brief.sweep],
       [PLATFORM_SCHEDULED_TASKS.ADMIN_WEEKLY_RECAP, adminRecap.sendWeeklyRecap],
       [
         PLATFORM_SCHEDULED_TASKS.CONTEXT_EMBEDDING_SWEEP,
@@ -236,6 +242,10 @@ describe('PlatformSchedulesProcessor', () => {
         manualPostReminders.sendDueReminders,
       ],
       [
+        PLATFORM_SCHEDULED_TASKS.EDITOR_RENDER_BACKLOG_PUBLISH,
+        editorRenderBacklog.publishBacklog,
+      ],
+      [
         PLATFORM_SCHEDULED_TASKS.QUEUE_METRICS_PUBLISH,
         queueMetrics.publishQueueMetrics,
       ],
@@ -263,6 +273,10 @@ describe('PlatformSchedulesProcessor', () => {
       [
         PLATFORM_SCHEDULED_TASKS.SOCIAL_SOURCE_OWN_ACCOUNT_RESYNC,
         socialSourceResync.resyncDueSources,
+      ],
+      [
+        PLATFORM_SCHEDULED_TASKS.LISTENING_TOPIC_COLLECTION,
+        listeningTopics.collectDueTopics,
       ],
       [PLATFORM_SCHEDULED_TASKS.STREAK_MAINTENANCE, streaks.processStreaks],
       [
@@ -393,14 +407,18 @@ describe('PlatformSchedulesProcessor', () => {
         brandedDispatchRecovery as never,
       ),
       new PlatformAccountTaskHandlers(
+        brief as never,
         credits as never,
         credentials as never,
         lifecycleEmails as never,
         notificationRetention as never,
         oauthClientCleanup as never,
         queueMetrics as never,
+        editorRenderBacklog as never,
         adminRecap as never,
         search as never,
+        history as never,
+        listeningTopics as never,
       ),
     );
   });

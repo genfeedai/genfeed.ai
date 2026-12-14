@@ -298,29 +298,19 @@ describe('AnthropicService', () => {
       ]);
     });
 
-    it('should omit tools when tool_choice is none', async () => {
+    it('keeps the tools and forbids a call when tool_choice is none', async () => {
+      // Dropping the tools would change the prefix and lose the cached rounds.
       mockCreate.mockResolvedValue(mockAnthropicResponse);
 
-      const params: OpenRouterChatCompletionParams = {
-        messages: [{ content: 'Hello', role: 'user' }],
-        model: 'anthropic/claude-sonnet-5',
-        tool_choice: 'none',
-        tools: [
-          {
-            function: {
-              description: 'Get weather',
-              name: 'get_weather',
-              parameters: { properties: {}, type: 'object' },
-            },
-            type: 'function' as const,
-          },
-        ],
-      };
-
-      await service.chatCompletion(params);
+      await service.chatCompletion(
+        makeRichParams({ tool_choice: 'none' as const }),
+      );
 
       expect(mockCreate).toHaveBeenCalledWith(
-        expect.not.objectContaining({ tools: expect.anything() }),
+        expect.objectContaining({
+          tool_choice: { type: 'none' },
+          tools: [expect.objectContaining({ name: 'lookup' })],
+        }),
       );
     });
 
@@ -458,7 +448,13 @@ describe('AnthropicService', () => {
         unknown
       >;
       expect(requestParams.model).toBe('claude-sonnet-5');
-      expect(requestParams.system).toBe('System prompt');
+      expect(requestParams.system).toEqual([
+        {
+          cache_control: { type: 'ephemeral' },
+          text: 'System prompt',
+          type: 'text',
+        },
+      ]);
       expect(requestParams.max_tokens).toBe(1024);
       expect(requestParams.tool_choice).toEqual({
         name: 'lookup',
@@ -466,6 +462,7 @@ describe('AnthropicService', () => {
       });
       expect(requestParams.tools).toEqual([
         {
+          cache_control: { type: 'ephemeral' },
           description: 'Lookup records',
           input_schema: {
             properties: {
@@ -579,7 +576,7 @@ describe('AnthropicService', () => {
           max_tokens: 1024,
           messages: expect.any(Array),
           model: 'claude-opus-5',
-          system: 'System prompt',
+          system: [expect.objectContaining({ text: 'System prompt' })],
           tools: [expect.objectContaining({ name: 'lookup' })],
         }),
       );
@@ -648,7 +645,7 @@ describe('AnthropicService', () => {
           max_tokens: 1024,
           messages: expect.any(Array),
           model: 'claude-sonnet-5',
-          system: 'System prompt',
+          system: [expect.objectContaining({ text: 'System prompt' })],
           tools: [expect.objectContaining({ name: 'lookup' })],
         }),
       );
@@ -673,6 +670,118 @@ describe('AnthropicService', () => {
       await expect(service.streamChatCompletion(defaultParams)).rejects.toThrow(
         'Missing provider key: ANTHROPIC_API_KEY',
       );
+    });
+  });
+
+  describe('prompt caching', () => {
+    const cacheControl = { type: 'ephemeral' };
+    const sentRequest = () =>
+      mockCreate.mock.calls[0]?.[0] as Record<string, unknown>;
+
+    it('marks the tools, the system prompt and the end of the conversation', async () => {
+      mockCreate.mockResolvedValue(mockAnthropicResponse);
+
+      await service.chatCompletion(
+        makeRichParams({
+          messages: [
+            { content: 'System prompt', role: 'system' },
+            { content: 'Saved memories', role: 'system' },
+            { content: 'Make a post', role: 'user' },
+          ],
+          tool_choice: 'auto',
+        }),
+      );
+
+      expect(sentRequest().system).toEqual([
+        {
+          cache_control: cacheControl,
+          text: 'System prompt\n\nSaved memories',
+          type: 'text',
+        },
+      ]);
+      expect(sentRequest().tools).toEqual([
+        expect.objectContaining({ cache_control: cacheControl }),
+      ]);
+      expect(sentRequest().messages).toEqual([
+        {
+          content: [
+            { cache_control: cacheControl, text: 'Make a post', type: 'text' },
+          ],
+          role: 'user',
+        },
+      ]);
+    });
+
+    it('keeps the system prompt when a note arrives mid-conversation', async () => {
+      mockCreate.mockResolvedValue(mockAnthropicResponse);
+
+      await service.chatCompletion(
+        makeRichParams({
+          messages: [
+            { content: 'System prompt', role: 'system' },
+            { content: 'Make a post', role: 'user' },
+            { content: 'Draft', role: 'assistant' },
+            { content: 'Produce the drafts', role: 'system' },
+          ],
+        }),
+      );
+
+      expect(sentRequest().system).toEqual([
+        expect.objectContaining({ text: 'System prompt' }),
+      ]);
+      expect(sentRequest().messages).toEqual([
+        { content: 'Make a post', role: 'user' },
+        { content: 'Draft', role: 'assistant' },
+        {
+          content: [
+            {
+              cache_control: cacheControl,
+              text: 'Produce the drafts',
+              type: 'text',
+            },
+          ],
+          role: 'user',
+        },
+      ]);
+    });
+
+    it('sends no breakpoints for a single-shot call', async () => {
+      mockCreate.mockResolvedValue(mockAnthropicResponse);
+
+      await service.chatCompletion({
+        ...defaultParams,
+        messages: [
+          { content: 'System prompt', role: 'system' },
+          { content: 'Hello', role: 'user' },
+        ],
+      });
+
+      expect(sentRequest().system).toBe('System prompt');
+      expect(JSON.stringify(sentRequest())).not.toContain('cache_control');
+    });
+
+    it('counts cached reads and writes as prompt tokens and reports them', async () => {
+      mockCreate.mockResolvedValue({
+        ...mockAnthropicResponse,
+        usage: {
+          cache_creation_input_tokens: 500,
+          cache_read_input_tokens: 8_000,
+          input_tokens: 100,
+          output_tokens: 5,
+        },
+      });
+
+      const result = await service.chatCompletion(defaultParams);
+
+      expect(result.usage).toEqual({
+        completion_tokens: 5,
+        prompt_tokens: 8_600,
+        prompt_tokens_details: {
+          cache_write_tokens: 500,
+          cached_tokens: 8_000,
+        },
+        total_tokens: 8_605,
+      });
     });
   });
 

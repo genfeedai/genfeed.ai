@@ -17,7 +17,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { paginatedQueryCacheTag } from '@api/shared/utils/query-cache/query-cache.util';
+import { buildWriteCacheTags } from '@api/shared/services/base/base-cache-tags.util';
 import { getChannelCapability } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import { describeCaptionLengthRule } from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
 import { sourcePostVariationCredits } from '@genfeedai/contracts/constants';
@@ -125,13 +125,11 @@ export class PostVariationService {
     );
 
     // The direct prisma.post.updateMany writes bypass BaseService, so bust the
-    // post collection/query caches (plus the public `posts` tag) explicitly.
-    // Never invalidate GLOBAL_PAGINATED_QUERY_CACHE_TAG here.
+    // post collection/query caches, the organization's own copies of them and
+    // the public `posts` tag explicitly. Never invalidate
+    // GLOBAL_PAGINATED_QUERY_CACHE_TAG here.
     await this.cacheInvalidationService.invalidateByTags([
-      'post',
-      'collection:post',
-      'query:post',
-      paginatedQueryCacheTag('post'),
+      ...buildWriteCacheTags('post', params.organizationId),
       'posts',
     ]);
 

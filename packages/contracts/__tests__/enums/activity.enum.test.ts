@@ -196,6 +196,7 @@ describe('activity.enum', () => {
         'WORKFLOW_REPORT_DELIVERED',
         'TREND_SUMMARY_READY',
         'BREAKOUT_REMIX_OFFERED',
+        'DRAFTS_READY_FOR_REVIEW',
         'MCP_APPROVAL_REQUESTED',
         'POST_LIFECYCLE_TRANSITION',
         'BRAND_OS_EXPORT_DOWNLOAD',
@@ -229,6 +230,9 @@ describe('activity.enum', () => {
         'model-training-completed',
       );
       expect(ActivityKey.BREAKOUT_REMIX_OFFERED).toBe('breakout-remix-offered');
+      expect(ActivityKey.DRAFTS_READY_FOR_REVIEW).toBe(
+        'drafts-ready-for-review',
+      );
       expect(ActivityKey.SOCIAL_INTEGRATION_FAILED).toBe(
         'integration-social-failed',
       );

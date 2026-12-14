@@ -5,6 +5,7 @@ import type {
   ProcessVideoRequestBody,
   ProcessYoutubeRequestBody,
 } from '@files/controllers/files-job-request.interface';
+import { EditorRenderQueueService } from '@files/queues/editor-render-queue.service';
 import { FileQueueService } from '@files/queues/file-queue.service';
 import { ImageQueueService } from '@files/queues/image-queue.service';
 import { VideoQueueService } from '@files/queues/video-queue.service';
@@ -38,6 +39,8 @@ import type { Job } from 'bullmq';
 export class FilesController {
   constructor(
     private readonly configService: ConfigService,
+    @Inject(EditorRenderQueueService)
+    private readonly editorRenderQueueService: EditorRenderQueueService,
     @Inject(FileQueueService)
     private readonly fileQueueService: FileQueueService,
     @Inject(HookRemixService)
@@ -134,7 +137,10 @@ export class FilesController {
           job = await this.videoQueueService.addHookRemixJob(jobData);
           break;
         case JOB_TYPES.RENDER_EDITOR_COMPOSITION:
-          job = await this.videoQueueService.addEditorCompositionJob(jobData);
+          job =
+            await this.editorRenderQueueService.addEditorCompositionJob(
+              jobData,
+            );
           break;
 
         default:
@@ -390,16 +396,15 @@ export class FilesController {
   async getJobStatus(@Param('jobId') jobId: string) {
     try {
       // Try to find the job in all queues (in parallel for better performance)
-      const [videoJob, imageJob, fileJob, youtubeJob] = await Promise.all([
+      const candidates = await Promise.all([
+        this.editorRenderQueueService.getJob(jobId),
         this.videoQueueService.getJob(jobId),
         this.imageQueueService.getJob(jobId),
         this.fileQueueService.getJob(jobId),
         this.youtubeQueueService.getJob(jobId),
       ]);
 
-      const jobs = [videoJob, imageJob, fileJob, youtubeJob].filter(
-        (job) => job != null,
-      );
+      const jobs = candidates.filter((job) => job != null);
       if (jobs.length > 1) {
         throw new HttpException(
           'Job ID is ambiguous across processing queues',
@@ -443,13 +448,16 @@ export class FilesController {
   @Get('stats')
   async getQueueStats() {
     try {
-      const [videoCounts, imageCounts, fileCounts] = await Promise.all([
-        this.videoQueueService.getJobCounts(),
-        this.imageQueueService.getJobCounts(),
-        this.fileQueueService.getJobCounts(),
-      ]);
+      const [editorRenderCounts, videoCounts, imageCounts, fileCounts] =
+        await Promise.all([
+          this.editorRenderQueueService.getJobCounts(),
+          this.videoQueueService.getJobCounts(),
+          this.imageQueueService.getJobCounts(),
+          this.fileQueueService.getJobCounts(),
+        ]);
 
       return {
+        editorRender: editorRenderCounts,
         file: fileCounts,
         image: imageCounts,
         timestamp: new Date(),

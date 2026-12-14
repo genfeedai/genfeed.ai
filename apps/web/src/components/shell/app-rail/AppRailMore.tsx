@@ -10,7 +10,7 @@ import {
   PopoverTrigger,
 } from '@ui/primitives/popover';
 import { SidebarRowHighlight } from '@ui/primitives/sidebar-active-highlight';
-import { Ellipsis, Pin } from 'lucide-react';
+import { ArrowRight, Ellipsis, Pin } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -19,13 +19,15 @@ import type { AppRailMoreProps } from '@/props/ui/app-rail.props';
 /**
  * The overflow entry, ChatGPT-style: apps that do not fit the rail's height,
  * apps the member installed but did not put on the rail, and core apps the
- * member took off it, one click from opening or pinning. It takes the active
- * fill while the open app waits inside it, and a dot while one of them has an
- * unread count.
+ * member took off it, one click from opening or pinning. Its header links to
+ * the Apps page. It takes the active fill while the open app waits inside it
+ * or the Apps page is open, and a dot while one of them has an unread count.
  */
 export function AppRailMore({
   activeAppId = null,
+  appsHref,
   badges,
+  isAppsActive = false,
   isPinned,
   items,
   onOpen,
@@ -33,7 +35,8 @@ export function AppRailMore({
 }: AppRailMoreProps) {
   const t = useTranslations('common.appRail');
   const [isOpen, setIsOpen] = useState(false);
-  const isActive = items.some((item) => item.app.id === activeAppId);
+  const isActive =
+    isAppsActive || items.some((item) => item.app.id === activeAppId);
   const unreadLabels = items.flatMap((item) => {
     const badge = badges?.[item.app.id];
     return badge && badge.count > 0 ? [`${item.label}: ${badge.label}`] : [];
@@ -77,6 +80,23 @@ export function AppRailMore({
         side="right"
         sideOffset={10}
       >
+        {appsHref ? (
+          <div className="flex items-center justify-between gap-2 border-b border-border px-2 pb-1.5 pt-0.5">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t('apps')}
+            </span>
+            <Link
+              aria-current={isAppsActive ? 'page' : undefined}
+              className="flex items-center gap-1 rounded-sm text-xs font-medium text-foreground hover:underline"
+              data-testid="app-rail-more-apps"
+              href={appsHref}
+              onClick={() => setIsOpen(false)}
+            >
+              {t('allApps')}
+              <ArrowRight aria-hidden="true" className="size-3.5" />
+            </Link>
+          </div>
+        ) : null}
         {items.length === 0 ? (
           <p className="px-2 py-1.5 text-sm text-muted-foreground">
             {t('noMoreApps')}

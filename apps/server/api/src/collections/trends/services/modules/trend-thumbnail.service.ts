@@ -16,7 +16,9 @@ const THUMBNAIL_UPLOAD_TYPE = 'trend-thumbnails';
 const EXTERNAL_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** The stored cover of a trend row, or null when it still points at the platform. */
-function readStoredThumbnail(data: unknown): StoredTrendThumbnail | null {
+export function readStoredThumbnail(
+  data: unknown,
+): StoredTrendThumbnail | null {
   if (typeof data !== 'object' || data === null) {
     return null;
   }
@@ -76,44 +78,58 @@ export class TrendThumbnailService {
       return video;
     }
 
-    const stored = storedThumbnails.get(trendKey(platform, externalId));
-    if (stored) {
-      return { ...video, ...stored };
+    const existing = storedThumbnails.get(trendKey(platform, externalId));
+    if (existing) {
+      return { ...video, ...existing };
     }
-    if (typeof thumbnailUrl !== 'string' || !isHttpsUrl(thumbnailUrl)) {
+    if (typeof thumbnailUrl !== 'string') {
       return video;
     }
 
+    const stored = await this.uploadCover(platform, externalId, thumbnailUrl);
+    // When the copy fails the scraped link still works for now; the next scrape retries.
+    return stored ? { ...video, ...stored } : video;
+  }
+
+  /**
+   * Copies one cover to Genfeed storage under `<platform>/<name>`. Returns
+   * null when the copy fails, after logging why.
+   */
+  async uploadCover(
+    platform: string,
+    name: string,
+    coverUrl: string,
+  ): Promise<StoredTrendThumbnail | null> {
+    if (!EXTERNAL_ID_PATTERN.test(name) || !isHttpsUrl(coverUrl)) {
+      return null;
+    }
     try {
-      assertUrlNotPrivate(thumbnailUrl);
+      assertUrlNotPrivate(coverUrl);
       const metadata = await this.filesClientService.uploadToS3(
-        `${platform}/${externalId}`,
+        `${platform}/${name}`,
         THUMBNAIL_UPLOAD_TYPE,
-        { type: FileInputType.URL, url: thumbnailUrl },
+        { type: FileInputType.URL, url: coverUrl },
       );
       if (!metadata.publicUrl) {
-        return video;
+        return null;
       }
       return {
-        ...video,
         thumbnailStorageKey:
-          metadata.s3Key ??
-          `${THUMBNAIL_UPLOAD_TYPE}/${platform}/${externalId}`,
+          metadata.s3Key ?? `${THUMBNAIL_UPLOAD_TYPE}/${platform}/${name}`,
         thumbnailUrl: metadata.publicUrl,
       };
     } catch (error: unknown) {
-      // The scraped link still works for now; the next scrape retries.
       this.logger.warn('Failed to store trend thumbnail', {
         error: error instanceof Error ? error.message : 'unknown',
-        externalId,
+        name,
         platform,
       });
-      return video;
+      return null;
     }
   }
 }
 
-function isHttpsUrl(value: string): boolean {
+export function isHttpsUrl(value: string): boolean {
   try {
     return new URL(value).protocol === 'https:';
   } catch {

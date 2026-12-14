@@ -146,7 +146,7 @@ describe('hosted SaaS Vercel deployment contract', () => {
       `NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY=%s\\n`,
     );
     expect(vercel).toContain(
-      `NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY)=/`,
+      `NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY|NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY)=/`,
     );
     expect(vercel).toContain('Production Scale checkout is not configured.');
     expect(vercel).toContain(
@@ -173,6 +173,24 @@ describe('hosted SaaS Vercel deployment contract', () => {
     expect(vercel).toContain('Production Creator checkout is misconfigured.');
     expect(vercel).not.toContain(
       'echo "$STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY"',
+    );
+  });
+
+  test('passes the Team price to the app only when it is a valid price id', async () => {
+    const vercel = await workflow('_deploy-hosted-saas-vercel.yml');
+
+    expect(vercel).toContain(
+      `STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY: \${{ vars.STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY }}`,
+    );
+    expect(vercel).toContain(
+      `NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY=%s\\n`,
+    );
+    expect(vercel).toContain(
+      `printf '%s' "$STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY" | grep -Eq '^price_[A-Za-z0-9]+$'`,
+    );
+    expect(vercel).toContain('Production Team checkout is misconfigured.');
+    expect(vercel).not.toContain(
+      'echo "$STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY"',
     );
   });
 });
@@ -690,6 +708,108 @@ describe('hosted SaaS cost hygiene contract', () => {
     expect(filesMemMb).toBeGreaterThanOrEqual(2048);
   });
 
+  test('runs the editor render service on demand and scaled between zero and one', async () => {
+    const tofu = (file: string): Promise<string> =>
+      Bun.file(`../../../infra/tofu/hosted-saas/${file}`).text();
+    const locals = await tofu('locals.tf');
+    const scaling = await tofu('editor-render.tf');
+    const core = await workflow('_deploy-hosted-saas-core.yml');
+
+    // Always deployed: exports must never depend on a switch to get a consumer.
+    expect(await tofu('variables.tf')).not.toContain('editor_render');
+    expect(core).not.toContain('EDITOR_RENDER');
+    expect(scaling).not.toMatch(/\bcount\s*=/);
+    expect(locals).toMatch(
+      /"files-render"\s*=\s*\{[^}]*cpu = 4096[^}]*mem = 8192[^}]*capacity_provider = "FARGATE"[^}]*desired = 0/,
+    );
+    expect(scaling).toMatch(/min_capacity\s*= 0\s*max_capacity\s*= 1\s/);
+  });
+
+  test('starts the render service on the metric workers publishes and on scripts files has', async () => {
+    const locals = await Bun.file(
+      '../../../infra/tofu/hosted-saas/locals.tf',
+    ).text();
+    const scaling = await Bun.file(
+      '../../../infra/tofu/hosted-saas/editor-render.tf',
+    ).text();
+    const publisher = await Bun.file(
+      '../../../apps/server/workers/src/monitoring/editor-render-backlog.service.ts',
+    ).text();
+    const filesPackage = await Bun.file(
+      '../../../apps/server/files/package.json',
+    ).json();
+
+    const metric = scaling.match(/metric_name\s*= "(\w+)"/)?.[1];
+    const namespace = scaling.match(/namespace\s*= "(Genfeed\/\w+)"/)?.[1];
+    expect(publisher).toContain(`MetricName: '${metric}'`);
+    expect(publisher).toContain(`Namespace: '${namespace}'`);
+
+    const scripts = [...locals.matchAll(/"(start:prod:[\w-]+)"/g)].map(
+      ([, script]) => script,
+    );
+    expect(scripts).toHaveLength(2);
+    for (const script of scripts) {
+      expect(filesPackage.scripts).toHaveProperty([script]);
+    }
+  });
+
+  test('lets only the render worker protect its own task from scale-in', async () => {
+    const iam = await Bun.file('../../../infra/tofu/hosted-saas/iam.tf').text();
+    const services = await Bun.file(
+      '../../../infra/tofu/hosted-saas/services.tf',
+    ).text();
+    const worker = await Bun.file(
+      '../../../apps/server/files/src/processors/render-task-protection.service.ts',
+    ).text();
+
+    // The shared task role, used by every other private service, cannot
+    // protect tasks.
+    const sharedPolicy = iam.slice(
+      iam.indexOf('data "aws_iam_policy_document" "task"'),
+      iam.indexOf('resource "aws_iam_role_policy" "task"'),
+    );
+    expect(sharedPolicy).toContain('CdnBucket');
+    expect(sharedPolicy).not.toContain('TaskProtection');
+
+    // One grant, on its own policy, attached to the render role alone.
+    expect(iam.match(/ecs:UpdateTaskProtection/g)).toHaveLength(1);
+    const protection = iam.slice(
+      iam.indexOf('data "aws_iam_policy_document" "render_task_protection"'),
+    );
+    expect(protection).toMatch(
+      /actions\s*= \["ecs:GetTaskProtection", "ecs:UpdateTaskProtection"\]\s*resources\s*= \["arn:aws:ecs:[^"]*:task\/\$\{aws_ecs_cluster\.main\.name\}\/\*"\]/,
+    );
+    expect(
+      iam.match(
+        /policy\s*= data\.aws_iam_policy_document\.render_task_protection\.json/g,
+      ),
+    ).toHaveLength(1);
+    expect(
+      protection.slice(
+        protection.indexOf(
+          'resource "aws_iam_role_policy" "render_task_protection"',
+        ),
+      ),
+    ).toMatch(/role\s*= aws_iam_role\.render_task\.id/);
+
+    // files-render, and no other service, runs as the render role.
+    expect(services.match(/aws_iam_role\.render_task\.arn/g)).toHaveLength(1);
+    expect(services).toMatch(
+      /each\.key == "files-render" \? aws_iam_role\.render_task\.arn :/,
+    );
+    expect(worker).toContain('/task-protection/v1/state');
+  });
+
+  test('passes the task memory to the container so a render can read its limit', async () => {
+    const serviceModule = await Bun.file(
+      '../../../infra/tofu/modules/service/main.tf',
+    ).text();
+
+    expect(
+      serviceModule.slice(serviceModule.indexOf('container_definitions')),
+    ).toMatch(/memory\s*= var\.memory/);
+  });
+
   test('enables deletion protection on the shared production ALB', async () => {
     const alb = await Bun.file('../../../infra/tofu/hosted-saas/alb.tf').text();
 
@@ -722,7 +842,7 @@ describe('hosted SaaS cost hygiene contract', () => {
     ).text();
 
     expect(services).toContain(
-      'ephemeral_storage_gib = each.key == "files" ? 30 : null',
+      'ephemeral_storage_gib = contains(["files", "files-render"], each.key) ? 30 : null',
     );
     expect(serviceModule).toContain('dynamic "ephemeral_storage"');
     expect(serviceModule).toContain('ignore_changes = [desired_count]');

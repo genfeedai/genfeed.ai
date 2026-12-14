@@ -27,6 +27,18 @@ vi.mock(
   () => ({ useTrendVideoPlayback: () => prepareVideo }),
 );
 
+const repairCover = vi.hoisted(() => vi.fn());
+
+vi.mock(
+  '@/features/trends/hooks/use-trend-cover-repair/use-trend-cover-repair',
+  () => ({
+    useTrendCoverRepair: ({ thumbnail }: { thumbnail?: string | null }) => ({
+      cover: thumbnail ?? null,
+      repairCover,
+    }),
+  }),
+);
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ orgHref: (path: string) => `/acme${path}` }),
 }));
@@ -150,6 +162,15 @@ describe('TikTok and Instagram playback in the app', () => {
     expect(fallback.tagName).not.toBe('IMG');
     expect(fallback.querySelector('svg')).not.toBeNull();
     expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('asks for a lasting cover when the TikTok cover link has expired', () => {
+    repairCover.mockClear();
+    render(<SocialMediaPlayer {...tiktok} platform="tiktok" />);
+
+    fireEvent.error(screen.getByRole('img', { name: 'Dance' }));
+
+    expect(repairCover).toHaveBeenCalledTimes(1);
   });
 
   it('shows the platform mark when the trend has no cover at all', () => {

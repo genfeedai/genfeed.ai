@@ -75,8 +75,12 @@ function setup() {
     },
   };
   const resolver = {
-    resolve: vi.fn(async (value: string) =>
-      value.startsWith('http') ? value : `https://cdn.example/images/${value}`,
+    resolveMany: vi.fn(async (inputs: { value: string }[]) =>
+      inputs.map(({ value }) =>
+        value.startsWith('http')
+          ? value
+          : `https://cdn.example/images/${value}`,
+      ),
     ),
   };
   const admissionPlan = { quoteRun: vi.fn() };
@@ -229,11 +233,11 @@ describe('BatchWorkflowExecutionService', () => {
         'parent-execution-1',
       );
 
-      expect(resolver.resolve).toHaveBeenCalledWith(
-        'asset-1',
-        'image',
+      expect(resolver.resolveMany).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          { inputKey: 'sourceImage', type: 'image', value: 'asset-1' },
+        ]),
         'org-1',
-        'sourceImage',
       );
       expect(queued[0]?.execution).toMatchObject({
         inputValues: {

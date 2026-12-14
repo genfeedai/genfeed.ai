@@ -19,15 +19,19 @@ export const TRENDS_MAINTENANCE_ACTION_IDS = {
   PRECOMPUTE_PREVIEW: 'trends.maintenance.precompute-preview',
 } as const;
 
-// The scoped refresh is queued by the same 00:15/12:15 tick as the global
-// refresh and the */5 content-learning reconcile. Delaying it by a minute
+// The scoped and niche refreshes are queued by the same 00:15 tick as the global
+// refresh and the */5 content-learning reconcile. Delaying them by a minute
 // that is not a multiple of 5 and running fewer tenants at once keeps the
 // transaction pool from being exhausted in that minute (#5961).
 export const SCOPED_REFRESH_START_DELAY_MS = 7 * 60 * 1000;
 export const SCOPED_REFRESH_MAX_CONCURRENCY = 2;
+// Later than the scoped refresh, so that the two do not add up to twice the
+// tenants at once on a day when both run.
+export const NICHE_REFRESH_START_DELAY_MS = 14 * 60 * 1000;
 
 export const TRENDS_MAINTENANCE_WORKFLOW_IDS = {
   DATASET_TASK: 'trends.maintenance.dataset-task',
+  NICHE_REFRESH: 'trends.maintenance.niche-refresh',
   REFRESH: 'trends.maintenance.refresh',
   SCOPED_REFRESH: 'trends.maintenance.scoped-refresh',
   SCOPED_TASK: 'trends.maintenance.scoped-task',
@@ -235,9 +239,14 @@ export function buildScopedTrendTaskWorkflowDefinition(): SystemWorkflowGraphDef
   };
 }
 
-export function buildScopedTrendsRefreshWorkflowDefinition(): SystemWorkflowGraphDefinition {
+function scopedRefreshDefinition(options: {
+  canonicalId: string;
+  description: string;
+  discoverParameters?: Record<string, unknown>;
+  label: string;
+}): SystemWorkflowGraphDefinition {
   return {
-    canonicalId: TRENDS_MAINTENANCE_WORKFLOW_IDS.SCOPED_REFRESH,
+    canonicalId: options.canonicalId,
     definition: {
       edges: [
         {
@@ -262,6 +271,7 @@ export function buildScopedTrendsRefreshWorkflowDefinition(): SystemWorkflowGrap
           'discover-scoped',
           0,
           ['request'],
+          options.discoverParameters,
         ),
         actionNode('workflow.for-each-tenant', 'refresh-scoped', 180, [], {
           childWorkflowId: TRENDS_MAINTENANCE_WORKFLOW_IDS.SCOPED_TASK,
@@ -274,11 +284,29 @@ export function buildScopedTrendsRefreshWorkflowDefinition(): SystemWorkflowGrap
         }),
       ],
     },
-    description:
-      'Discovers connected social accounts and schedules tenant-isolated native trend refreshes.',
-    label: 'Scoped Native Trends Refresh',
+    description: options.description,
+    label: options.label,
     resultNodeId: 'refresh-scoped',
     retention: SystemWorkflowRetention.BACKGROUND,
     version: 1,
   };
+}
+
+export function buildScopedTrendsRefreshWorkflowDefinition(): SystemWorkflowGraphDefinition {
+  return scopedRefreshDefinition({
+    canonicalId: TRENDS_MAINTENANCE_WORKFLOW_IDS.SCOPED_REFRESH,
+    description:
+      'Discovers connected social accounts and schedules tenant-isolated native trend refreshes.',
+    label: 'Scoped Native Trends Refresh',
+  });
+}
+
+export function buildNicheTrendsRefreshWorkflowDefinition(): SystemWorkflowGraphDefinition {
+  return scopedRefreshDefinition({
+    canonicalId: TRENDS_MAINTENANCE_WORKFLOW_IDS.NICHE_REFRESH,
+    description:
+      'Discovers brands that read their trends this week and schedules one niche video search for each.',
+    discoverParameters: { dataset: 'niche-videos' },
+    label: 'Brand Niche Trends Refresh',
+  });
 }

@@ -228,6 +228,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       ],
       spec: 'collections/library-auto-sort/services/library-auto-sort.service.spec.ts',
     },
+    {
+      // The brand is looked up inside the caller's organization before anything
+      // is generated: a brand of another organization is refused, never swapped
+      // for the caller's own, and no draft is stored or queued.
+      fields: ['CreateNewsDraftDto.brandId'],
+      spec: 'collections/news-radar/services/news-draft.service.spec.ts',
+    },
   ];
 
 export const COVERED_FOREIGN_ID_FIELDS: readonly string[] =

@@ -37,7 +37,7 @@ module "service" {
   cluster_id        = aws_ecs_cluster.main.id
   capacity_provider = each.value.capacity_provider
   image             = local.image
-  command           = ["bun", "--filter", each.value.filter, "start:prod"]
+  command           = ["bun", "--filter", each.value.filter, lookup(local.service_start_scripts, each.key, "start:prod")]
   cpu               = each.value.cpu
   memory            = each.value.mem
   cpu_architecture  = var.cpu_architecture
@@ -45,7 +45,11 @@ module "service" {
   region            = var.region
 
   execution_role_arn = aws_iam_role.execution.arn
-  task_role_arn      = contains(local.public_backend_service_names, each.key) ? aws_iam_role.public_task.arn : aws_iam_role.task.arn
+  task_role_arn = (
+    contains(local.public_backend_service_names, each.key) ? aws_iam_role.public_task.arn :
+    each.key == "files-render" ? aws_iam_role.render_task.arn :
+    aws_iam_role.task.arn
+  )
 
   subnets            = local.private_subnet_ids
   security_group_ids = [aws_security_group.ecs.id]
@@ -67,11 +71,11 @@ module "service" {
   # files + workers run multi-minute BullMQ jobs. Give SIGTERM drain 120s
   # (AWS container stopTimeout max) so a deploy does not SIGKILL mid-job
   # and stall the lock. Other services keep the module default of 30s.
-  stop_timeout = contains(["files", "workers"], each.key) ? 120 : 30
+  stop_timeout = contains(["files", "files-render", "workers"], each.key) ? 120 : 30
 
   # Give files 30 GiB ephemeral disk (+10 GiB over the 20 GiB Fargate default,
   # ~$0.80/mo) so concurrent FFmpeg/watermark/Remotion temp files have headroom.
-  ephemeral_storage_gib = each.key == "files" ? 30 : null
+  ephemeral_storage_gib = contains(["files", "files-render"], each.key) ? 30 : null
 
   # Keep internal Cloud Map records present during deployments. Workers verify
   # dependent service DNS at startup, so stop-then-start rolls can race.

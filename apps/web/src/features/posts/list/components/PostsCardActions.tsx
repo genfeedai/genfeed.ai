@@ -3,6 +3,7 @@
 import { PageScope, PostStatus } from '@genfeedai/contracts';
 import { ACCOUNT_GENERATION_POST_SOURCE } from '@genfeedai/contracts/constants';
 import type { IPost } from '@genfeedai/contracts/interfaces';
+import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import type { PostCardAction } from '@/features/posts/list/components/PostsGrid';
 import { postCardIcons } from '@/features/posts/list/components/posts-grid.helpers';
 
@@ -79,7 +80,10 @@ export function buildPostsCardActions({
             : []),
           {
             icon: postCardIcons.retry,
-            isVisible: (post: IPost) => post.status === PostStatus.FAILED,
+            isVisible: (post: IPost) =>
+              post.status === PostStatus.FAILED &&
+              (post.source === ACCOUNT_GENERATION_POST_SOURCE ||
+                !publishRecovery(post.targetError)),
             key: 'retry',
             label: (post: IPost) =>
               post.source === ACCOUNT_GENERATION_POST_SOURCE

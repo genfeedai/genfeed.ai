@@ -31,7 +31,8 @@ export interface SettingsRowProps {
 /**
  * One setting: its name and help on the left, its control on the right. On a
  * narrow screen the control drops under the label. The row has no border or
- * background, and the section above it owns the spacing between rows.
+ * background of its own: the section's surface pads it and rules it from the
+ * next row.
  */
 export default function SettingsRow({
   badge,

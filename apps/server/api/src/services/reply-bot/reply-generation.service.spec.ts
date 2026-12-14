@@ -8,6 +8,7 @@ import {
 } from '@api/exceptions/business-logic.exception';
 import { TextGenerationCreditsService } from '@api/services/byok/text-generation-credits.service';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
+import type { ReplicateTextCompletion } from '@api/services/integrations/replicate/dto/replicate-text-completion.dto';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import {
@@ -39,8 +40,16 @@ describe('ReplyGenerationService', () => {
     buildPrompt: vi.fn(),
   };
 
+  const textCompletion = vi.fn();
   const mockReplicateService = {
-    generateTextCompletionSync: vi.fn(),
+    // Completions answer from textCompletion; usage-aware calls report no usage.
+    generateTextCompletionWithUsage: vi.fn(
+      async (
+        ...args: Parameters<typeof textCompletion>
+      ): Promise<ReplicateTextCompletion> => ({
+        text: await textCompletion(...args),
+      }),
+    ),
   };
 
   const mockCreditsUtilsService = {
@@ -116,9 +125,7 @@ describe('ReplyGenerationService', () => {
       mockPromptBuilderService.buildPrompt.mockResolvedValue({
         input: { prompt: 'Context' },
       });
-      mockReplicateService.generateTextCompletionSync.mockResolvedValue(
-        'A useful reply',
-      );
+      textCompletion.mockResolvedValue('A useful reply');
       await service.generateReply({
         organizationId: 'org-1',
         userId: 'user-1',
@@ -152,6 +159,32 @@ describe('ReplyGenerationService', () => {
     },
   );
 
+  it('settles the reply at the charge OpenRouter reported, not the character estimate', async () => {
+    mockPromptBuilderService.buildPrompt.mockResolvedValue({
+      input: { prompt: 'Context' },
+    });
+    mockReplicateService.generateTextCompletionWithUsage.mockResolvedValueOnce({
+      text: 'A useful reply',
+      usage: { completion_tokens: 900, cost: 0.00125, prompt_tokens: 4_000 },
+    });
+
+    await service.generateReply({
+      conversationType: SocialConversationType.DM,
+      length: ReplyLength.MEDIUM,
+      organizationId: 'org-1',
+      platform: 'linkedin',
+      tone: ReplyTone.FRIENDLY,
+      tweetAuthor: 'Taylor',
+      tweetContent: 'Help?',
+      userId: 'user-1',
+    });
+
+    // $0.00125 reported, x2.0 margin, at $0.01 per credit.
+    expect(mockCreditsUtilsService.settleReservation).toHaveBeenCalledWith(
+      expect.objectContaining({ actualAmount: 0.25, reservationId: 'hold-1' }),
+    );
+  });
+
   it('puts instructions before escaped, bounded conversation data and honors tone and length', async () => {
     mockCreditsUtilsService.checkOrganizationCreditsAvailable.mockResolvedValue(
       true,
@@ -159,7 +192,7 @@ describe('ReplyGenerationService', () => {
     mockPromptBuilderService.buildPrompt.mockResolvedValue({
       input: { prompt: 'Context' },
     });
-    mockReplicateService.generateTextCompletionSync.mockResolvedValue('Reply');
+    textCompletion.mockResolvedValue('Reply');
     await service.generateReply({
       organizationId: 'org-1',
       userId: 'user-1',
@@ -214,18 +247,14 @@ describe('ReplyGenerationService', () => {
       mockPromptBuilderService.buildPrompt.mockResolvedValue({
         input: { prompt: 'built prompt' },
       });
-      mockReplicateService.generateTextCompletionSync.mockResolvedValue(
-        '  AI generated reply  ',
-      );
+      textCompletion.mockResolvedValue('  AI generated reply  ');
 
       const result = await service.generateReply(baseOptions);
 
       expect(result).toEqual({ text: 'AI generated reply' });
       expect(mockTemplatesService.getRenderedPrompt).toHaveBeenCalled();
       expect(mockPromptBuilderService.buildPrompt).toHaveBeenCalled();
-      expect(
-        mockReplicateService.generateTextCompletionSync,
-      ).toHaveBeenCalled();
+      expect(textCompletion).toHaveBeenCalled();
     });
 
     it("dispatches on the org's own key and skips the credit floor and charge for a BYOK org", async () => {
@@ -236,9 +265,7 @@ describe('ReplyGenerationService', () => {
         'rendered prompt',
       );
       mockPromptBuilderService.buildPrompt.mockResolvedValue({ input: {} });
-      mockReplicateService.generateTextCompletionSync.mockResolvedValue(
-        'reply',
-      );
+      textCompletion.mockResolvedValue('reply');
 
       await service.generateReply({
         ...baseOptions,
@@ -249,9 +276,11 @@ describe('ReplyGenerationService', () => {
       expect(
         mockTextGenerationCreditsService.resolveDispatch,
       ).toHaveBeenCalledWith('org-123', [DEFAULT_TEXT_MODEL]);
-      expect(
-        mockReplicateService.generateTextCompletionSync,
-      ).toHaveBeenCalledWith(DEFAULT_TEXT_MODEL, {}, 'org-or-key');
+      expect(textCompletion).toHaveBeenCalledWith(
+        DEFAULT_TEXT_MODEL,
+        {},
+        'org-or-key',
+      );
       expect(
         mockCreditsUtilsService.checkOrganizationCreditsAvailable,
       ).not.toHaveBeenCalled();
@@ -275,9 +304,7 @@ describe('ReplyGenerationService', () => {
         InsufficientCreditsException,
       );
 
-      expect(
-        mockReplicateService.generateTextCompletionSync,
-      ).not.toHaveBeenCalled();
+      expect(textCompletion).not.toHaveBeenCalled();
     });
 
     it('gives the hold back when generation fails', async () => {
@@ -301,9 +328,7 @@ describe('ReplyGenerationService', () => {
         'rendered prompt',
       );
       mockPromptBuilderService.buildPrompt.mockResolvedValue({ input: {} });
-      mockReplicateService.generateTextCompletionSync.mockResolvedValue(
-        'reply',
-      );
+      textCompletion.mockResolvedValue('reply');
 
       await service.generateReply({
         ...baseOptions,
@@ -329,9 +354,7 @@ describe('ReplyGenerationService', () => {
         'rendered prompt',
       );
       mockPromptBuilderService.buildPrompt.mockResolvedValue({ input: {} });
-      mockReplicateService.generateTextCompletionSync.mockResolvedValue(
-        'default reply',
-      );
+      textCompletion.mockResolvedValue('default reply');
 
       const result = await service.generateReply({
         ...baseOptions,
@@ -350,9 +373,7 @@ describe('ReplyGenerationService', () => {
         'rendered prompt',
       );
       mockPromptBuilderService.buildPrompt.mockResolvedValue({ input: {} });
-      mockReplicateService.generateTextCompletionSync.mockResolvedValue(
-        'brand reply',
-      );
+      textCompletion.mockResolvedValue('brand reply');
 
       const result = await service.generateReply({
         ...baseOptions,
@@ -407,9 +428,7 @@ describe('ReplyGenerationService', () => {
 
     it('should generate a DM using AI services', async () => {
       mockPromptBuilderService.buildPrompt.mockResolvedValue({ input: {} });
-      mockReplicateService.generateTextCompletionSync.mockResolvedValue(
-        '  Hey! Thanks for engaging  ',
-      );
+      textCompletion.mockResolvedValue('  Hey! Thanks for engaging  ');
 
       const result = await service.generateDm(dmOptions);
 
@@ -429,9 +448,7 @@ describe('ReplyGenerationService', () => {
 
     it('should include context and custom instructions in prompt when provided', async () => {
       mockPromptBuilderService.buildPrompt.mockResolvedValue({ input: {} });
-      mockReplicateService.generateTextCompletionSync.mockResolvedValue(
-        'DM text',
-      );
+      textCompletion.mockResolvedValue('DM text');
 
       await service.generateDm({
         ...dmOptions,

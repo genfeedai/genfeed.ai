@@ -7,7 +7,7 @@ import {
   classifyModelPricingAttention,
   enumerateReviewedVariantSelectors,
   isModelPricingRed,
-  isUnreadableRateDraft,
+  isUnapprovedDraft,
   type ModelPricingAttentionInput,
   needsModelPricingFix,
 } from './model-pricing-attention';
@@ -70,6 +70,20 @@ const base: ModelPricingAttentionInput = {
 describe('classifyModelPricingAttention', () => {
   it('needs nothing from a reviewed model whose every variant prices, however old the verification', () => {
     expect(classifyModelPricingAttention(base)).toEqual([]);
+  });
+
+  it('says an OpenRouter model left the catalogue, and keeps the fal wording for other providers', () => {
+    const reasonFor = (provider: string) =>
+      classifyModelPricingAttention({
+        ...base,
+        provider,
+        providerSyncStatus: 'delisted',
+      }).find((item) => item.code === 'provider_delisted')?.reason;
+
+    expect(reasonFor('openrouter')).toBe(
+      'OpenRouter no longer lists this model; the approved rate keeps charging until an operator retires it',
+    );
+    expect(reasonFor('fal')).toContain('took the price page down');
   });
 
   it('is red when a variant model has no reviewed rates', () => {
@@ -372,7 +386,7 @@ describe('refresh that cannot read a provider rate', () => {
   });
 });
 
-describe('isUnreadableRateDraft', () => {
+describe('isUnapprovedDraft', () => {
   it.each([
     [{ isActive: false, providerSyncStatus: 'quarantined' }, true],
     [
@@ -392,7 +406,18 @@ describe('isUnreadableRateDraft', () => {
       false,
     ],
     [{ isActive: false, providerSyncStatus: 'review_required' }, false],
+    [{ isActive: false, reviewStatus: 'pending' }, true],
+    [{ isActive: true, reviewStatus: 'pending' }, false],
+    [
+      {
+        isActive: false,
+        reviewStatus: 'pending',
+        reviewedProviderContractVersion: 'rates:sha256:a',
+      },
+      false,
+    ],
+    [{ isActive: false, reviewStatus: 'approved' }, false],
   ])('%j is %s', (input, expected) => {
-    expect(isUnreadableRateDraft(input)).toBe(expected);
+    expect(isUnapprovedDraft(input)).toBe(expected);
   });
 });

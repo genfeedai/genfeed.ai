@@ -13,10 +13,8 @@ it.each(['light', 'dark', 'system'] as const)(
       : theme === 'dark';
 
     await render(
-      <div
-        data-theme={system ? undefined : theme}
-        style={{ colorScheme: system ? 'light dark' : theme }}
-      >
+      // No color-scheme: the app never sets one, so the fill must not depend on it.
+      <div data-theme={system ? undefined : theme}>
         <PromptBarComposer>
           <button type="button">Send</button>
         </PromptBarComposer>

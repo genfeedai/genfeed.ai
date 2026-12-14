@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   assembleTrendDigest,
-  buildTrendDigestItems,
   type RawTrendHashtag,
   type RawTrendSound,
   type RawTrendVideo,
@@ -31,9 +30,9 @@ const sound: RawTrendSound = {
   viralityScore: 88,
 };
 
-describe('buildTrendDigestItems brand digest', () => {
+describe('assembleTrendDigest brand digest', () => {
   it('breaks a tie on views when every score is saturated at 100', () => {
-    const items = buildTrendDigestItems(
+    const { items } = assembleTrendDigest(
       {
         hashtags: [],
         sounds: [],
@@ -52,7 +51,9 @@ describe('buildTrendDigestItems brand digest', () => {
   });
 
   it('keeps the niche terms a video matched', () => {
-    const [item] = buildTrendDigestItems(
+    const {
+      items: [item],
+    } = assembleTrendDigest(
       {
         hashtags: [],
         sounds: [],
@@ -65,9 +66,11 @@ describe('buildTrendDigestItems brand digest', () => {
   });
 });
 
-describe('buildTrendDigestItems', () => {
+describe('assembleTrendDigest items', () => {
   it('maps the stored document fields the ingest actually writes', () => {
-    const [item] = buildTrendDigestItems(
+    const {
+      items: [item],
+    } = assembleTrendDigest(
       { hashtags: [], sounds: [], videos: [video] },
       { minViralScore: 70 },
     );
@@ -83,7 +86,7 @@ describe('buildTrendDigestItems', () => {
   });
 
   it('drops entries with no usable topic instead of emitting a placeholder', () => {
-    const items = buildTrendDigestItems(
+    const { items } = assembleTrendDigest(
       {
         hashtags: [{ ...hashtag, hashtag: undefined }],
         sounds: [{ ...sound, soundName: undefined }],
@@ -96,7 +99,9 @@ describe('buildTrendDigestItems', () => {
   });
 
   it('falls back to the video description when there is no title', () => {
-    const [item] = buildTrendDigestItems(
+    const {
+      items: [item],
+    } = assembleTrendDigest(
       {
         hashtags: [],
         sounds: [],
@@ -109,7 +114,7 @@ describe('buildTrendDigestItems', () => {
   });
 
   it('keeps sounds that clear the score gate', () => {
-    const items = buildTrendDigestItems(
+    const { items } = assembleTrendDigest(
       { hashtags: [], sounds: [sound], videos: [] },
       { minViralScore: 70 },
     );
@@ -127,7 +132,7 @@ describe('buildTrendDigestItems', () => {
   });
 
   it('applies one score gate across every trend type', () => {
-    const items = buildTrendDigestItems(
+    const { items } = assembleTrendDigest(
       {
         hashtags: [{ ...hashtag, viralityScore: 40 }],
         sounds: [{ ...sound, viralityScore: 40 }],
@@ -140,7 +145,7 @@ describe('buildTrendDigestItems', () => {
   });
 
   it('never invents a score for an unscored entry', () => {
-    const items = buildTrendDigestItems(
+    const { items } = assembleTrendDigest(
       {
         hashtags: [],
         sounds: [{ ...sound, viralityScore: undefined }],
@@ -153,7 +158,7 @@ describe('buildTrendDigestItems', () => {
   });
 
   it('drops unscored entries even when the threshold is zero', () => {
-    const items = buildTrendDigestItems(
+    const { items } = assembleTrendDigest(
       {
         hashtags: [{ ...hashtag, viralityScore: undefined }],
         sounds: [{ ...sound, viralityScore: undefined }],
@@ -166,7 +171,7 @@ describe('buildTrendDigestItems', () => {
   });
 
   it('keeps a genuinely zero-scored entry when the threshold is zero', () => {
-    const items = buildTrendDigestItems(
+    const { items } = assembleTrendDigest(
       { hashtags: [], sounds: [], videos: [{ ...video, viralScore: 0 }] },
       { minViralScore: 0 },
     );
@@ -175,7 +180,7 @@ describe('buildTrendDigestItems', () => {
   });
 
   it('rejects non-viral trends and strictly ranks calibrated scores', () => {
-    const items = buildTrendDigestItems(
+    const { items } = assembleTrendDigest(
       {
         hashtags: [{ ...hashtag, viralityScore: 82 }],
         sounds: [{ ...sound, viralityScore: 68 }],
@@ -197,7 +202,7 @@ describe('buildTrendDigestItems', () => {
   });
 
   it('honours the limit after ranking', () => {
-    const items = buildTrendDigestItems(
+    const { items } = assembleTrendDigest(
       {
         hashtags: [hashtag],
         sounds: [sound],
@@ -210,7 +215,7 @@ describe('buildTrendDigestItems', () => {
   });
 
   it('restricts to the requested platforms when given', () => {
-    const items = buildTrendDigestItems(
+    const { items } = assembleTrendDigest(
       { hashtags: [hashtag], sounds: [], videos: [video] },
       { minViralScore: 70, platforms: ['tiktok'] },
     );
@@ -219,7 +224,7 @@ describe('buildTrendDigestItems', () => {
   });
 
   it('keeps topic-corpus rows get_trends would list when they clear the threshold', () => {
-    const items = buildTrendDigestItems(
+    const { items } = assembleTrendDigest(
       {
         hashtags: [],
         sounds: [],
@@ -259,7 +264,9 @@ describe('buildTrendDigestItems', () => {
   });
 
   it('reads a video score stored as viralityScore instead of viralScore', () => {
-    const [item] = buildTrendDigestItems(
+    const {
+      items: [item],
+    } = assembleTrendDigest(
       {
         hashtags: [],
         sounds: [],

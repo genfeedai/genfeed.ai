@@ -12,6 +12,16 @@ export interface INotificationInboxActivity {
   createdAt: string;
 }
 
+/**
+ * A follow-up an inbox item offers beside its main link (#13088): a breakout on
+ * one channel offers to repurpose the post for `platform`.
+ */
+export interface INotificationInboxAction {
+  kind: 'repurpose';
+  href: string;
+  platform: string;
+}
+
 export interface INotificationInboxItem {
   id: string;
   topic: string;
@@ -27,6 +37,8 @@ export interface INotificationInboxItem {
   severity?: AlertSeverity | null;
   /** The source activity; null for alerts recorded before #5197. */
   activity?: INotificationInboxActivity | null;
+  /** A secondary action, linked beside `sourceHref`; absent on most items. */
+  action?: INotificationInboxAction | null;
 }
 export interface INotificationInboxPage {
   items: INotificationInboxItem[];

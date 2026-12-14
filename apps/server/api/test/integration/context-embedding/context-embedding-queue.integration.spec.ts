@@ -195,24 +195,15 @@ async function promotionCandidate(world: EmbeddingWorld, empty = false) {
           },
         })),
   };
+  // These cases drive promotion themselves, so hold back the workers' trigger.
+  const trigger = vi
+    .spyOn(runtime.completion, 'completeWhenSettled')
+    .mockResolvedValue();
   const manifest = await runtime.completion.stage(input);
   await waitFor(
-    async () =>
-      (await runtime.db.contextEmbeddingJob.count({
-        where: {
-          organizationId: world.organizationId,
-          isDeleted: false,
-          status: { not: 'SUCCEEDED' },
-          contextEntry: {
-            is: {
-              knowledgeSourceVersionId: candidate.id,
-              organizationId: world.organizationId,
-              isDeleted: false,
-            },
-          },
-        },
-      })) === 0,
+    () => trigger.mock.settledResults.length === input.chunks.length,
   );
+  trigger.mockRestore();
   const entries = await runtime.db.contextEntry.findMany({
     where: {
       organizationId: world.organizationId,
@@ -943,6 +934,34 @@ describe('real context embedding database and WorkerHost acceptance', () => {
     ).toBe(2);
   });
 
+  it('promotes a document to READY when its last embedding lands, without the sweep', async () => {
+    const world = await runtime.world();
+    const stamp = randomUUID();
+    const item = await knowledge(world, [
+      'worker promoted first ' + stamp,
+      'worker promoted second ' + stamp,
+    ]);
+    await waitFor(
+      async () =>
+        (
+          await runtime.db.knowledgeSourceVersion.findFirstOrThrow({
+            where: {
+              id: item.version.id,
+              organizationId: world.organizationId,
+            },
+          })
+        ).processingState === 'READY',
+    );
+    await expect(
+      runtime.db.knowledgeEmbeddingManifest.findFirstOrThrow({
+        where: {
+          id: item.manifest.id,
+          organizationId: world.organizationId,
+          isDeleted: false,
+        },
+      }),
+    ).resolves.toMatchObject({ finalizedAt: expect.any(Date) });
+  });
   it('preserves failed execution history and admits one new generation only for a distinct explicit retry', async () => {
     const world = await runtime.world();
     const text = 'explicit-retry-' + randomUUID();

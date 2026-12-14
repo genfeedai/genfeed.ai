@@ -194,7 +194,7 @@ describe('AccountAnalyticsService', () => {
           },
         ];
       }
-      if (text.includes('LATERAL')) {
+      if (text.includes('AS post_id')) {
         return [
           {
             comments: 2,

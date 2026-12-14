@@ -32,6 +32,7 @@ const TIER_LABELS: Record<SubscriptionTier, string> = {
   [SubscriptionTier.FREE]: 'Free',
   [SubscriptionTier.CREATOR]: 'Creator',
   [SubscriptionTier.PRO]: 'Pro',
+  [SubscriptionTier.TEAM]: 'Team',
   [SubscriptionTier.SCALE]: 'Scale',
   [SubscriptionTier.ENTERPRISE]: 'Enterprise',
 };
@@ -40,6 +41,7 @@ const TIER_PRICES: Record<SubscriptionTier, string> = {
   [SubscriptionTier.FREE]: '$0',
   [SubscriptionTier.CREATOR]: '$19',
   [SubscriptionTier.PRO]: '$49',
+  [SubscriptionTier.TEAM]: '$149',
   [SubscriptionTier.SCALE]: '$499',
   [SubscriptionTier.ENTERPRISE]: 'Custom',
 };
@@ -48,6 +50,7 @@ const TIER_ORDER = [
   SubscriptionTier.FREE,
   SubscriptionTier.CREATOR,
   SubscriptionTier.PRO,
+  SubscriptionTier.TEAM,
   SubscriptionTier.SCALE,
   SubscriptionTier.ENTERPRISE,
 ];

@@ -140,9 +140,11 @@ export {
 export {
   DIGITAL_TWIN_TRANSFORM_OPERATIONS,
   type DigitalTwinTransformOperation,
+  type FalTransform,
   findInapplicableMediaTransformParameters,
   getMediaTransformOperation,
   isDigitalTwinTransformOperation,
+  isFalTransform,
   isFreeMediaTransformOperation,
   isMediaTransformOperation,
   MEDIA_MERGE_TRANSITION_EASE_UNSUPPORTED,
@@ -164,6 +166,11 @@ export {
   toolRequiresMutationPolicy,
 } from './registry/mutation-policy';
 export { LIBRARY_ASSET_BATCH_LIMIT } from './registry/source/overlap-library.tools';
+export {
+  NEWSLETTER_LABEL_MAX_LENGTH,
+  NEWSLETTER_LIST_LIMIT,
+  NEWSLETTER_SUMMARY_MAX_LENGTH,
+} from './registry/source/overlap-newsletter.tools';
 export {
   describeAvatarVideoPricing,
   estimateToolCreditCost,

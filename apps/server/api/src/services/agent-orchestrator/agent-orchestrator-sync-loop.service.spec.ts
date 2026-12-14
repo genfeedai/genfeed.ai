@@ -4,6 +4,8 @@ import { AgentTurnRoundRunnerService } from '@api/services/agent-orchestrator/ag
 import { RouterPriority } from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
+const SEED_TITLE = 'Draft this week';
+
 function setup() {
   const provider = {
     chatCompletion: vi.fn().mockResolvedValue({
@@ -58,6 +60,15 @@ function setup() {
   };
   const routing = { resolve: vi.fn() };
   const messages = { addMessage: vi.fn() };
+  const thread = { title: SEED_TITLE };
+  const threads = {
+    findOne: vi.fn(async () => ({ ...thread })),
+    updateThreadMetadata: vi.fn(
+      async (_threadId: string, _orgId: string, next: { title: string }) => {
+        thread.title = next.title;
+      },
+    ),
+  };
   const recorder = {
     recordThreadTurnStarted: vi.fn(),
     recordRunFailed: vi.fn(),
@@ -67,7 +78,7 @@ function setup() {
   const service = new AgentOrchestratorSyncLoopService(
     provider as never,
     registry as never,
-    {} as never,
+    threads as never,
     messages as never,
     credits as never,
     runner as never,
@@ -82,7 +93,11 @@ function setup() {
     recorder as never,
     routing as never,
   );
-  const run = (creditBudget: number, approvedPlan?: Record<string, unknown>) =>
+  const run = (
+    creditBudget: number,
+    approvedPlan?: Record<string, unknown>,
+    seedTitle = '',
+  ) =>
     service.executeSynchronousChatLoop({
       approvedPlan,
       context: {
@@ -97,10 +112,19 @@ function setup() {
       policy: {} as never,
       request: { content: 'Draft this week', source: 'proactive' },
       resolvedMemories: [],
-      seedTitle: '',
+      seedTitle,
       turnCost: 5,
     });
-  return { provider, credits, routing, runner, run, messages, recorder };
+  return {
+    provider,
+    credits,
+    routing,
+    runner,
+    run,
+    messages,
+    recorder,
+    thread,
+  };
 }
 
 describe('LLM round credit caps', () => {
@@ -172,6 +196,32 @@ describe('approved plan recovery metadata', () => {
     expect(result.message.metadata.proposedPlan).toEqual(approvedPlan);
     expect(messages.addMessage.mock.invocationCallOrder[0]).toBeLessThan(
       recorder.recordRunCompleted.mock.invocationCallOrder[0],
+    );
+  });
+});
+
+describe('first reply of a new thread', () => {
+  it('names the thread and keeps the title tag out of the reply', async () => {
+    const { run, provider, messages, thread } = setup();
+    provider.chatCompletion.mockResolvedValue({
+      id: 'reply',
+      usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+      choices: [
+        {
+          message: {
+            content:
+              '<thread_title>Weekly Content Drafts</thread_title>\n\nHere is the week.',
+            role: 'assistant',
+          },
+        },
+      ],
+    });
+
+    await run(90, undefined, SEED_TITLE);
+
+    expect(thread.title).toBe('Weekly Content Drafts');
+    expect(messages.addMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ content: 'Here is the week.' }),
     );
   });
 });

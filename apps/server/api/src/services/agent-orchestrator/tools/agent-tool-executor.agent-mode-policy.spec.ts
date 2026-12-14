@@ -75,7 +75,7 @@ function createWorkflowRunner() {
 }
 
 describe('AgentToolExecutorService — #4672 agent-mode confirmation matrix', () => {
-  const logger = { error: vi.fn(), log: vi.fn() };
+  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
   const publishHandler = {
     createPost: vi.fn(),
     schedulePost: vi.fn(),
@@ -482,6 +482,11 @@ describe('AgentToolExecutorService — #4672 agent-mode confirmation matrix', ()
 
       expect(result.success).toBe(false);
       expect(result.error).toContain('Ask before building this video');
+      expect(logger.error).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('Ask before building this video'),
+        expect.any(String),
+      );
       expect(mediaGenerationHandler.generate).not.toHaveBeenCalled();
     });
 

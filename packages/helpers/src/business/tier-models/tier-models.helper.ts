@@ -20,6 +20,12 @@ export const TIER_QUALITY_ACCESS: Record<SubscriptionTier, QualityTier[]> = {
     QualityTier.HIGH,
     QualityTier.ULTRA,
   ],
+  [SubscriptionTier.TEAM]: [
+    QualityTier.BASIC,
+    QualityTier.STANDARD,
+    QualityTier.HIGH,
+    QualityTier.ULTRA,
+  ],
   [SubscriptionTier.SCALE]: [
     QualityTier.BASIC,
     QualityTier.STANDARD,

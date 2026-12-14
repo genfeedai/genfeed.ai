@@ -386,6 +386,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     annotationHint: 'non-destructive-write',
     category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'create_library_folder',
     surfaces: ['agent', 'mcp'],
@@ -397,6 +398,15 @@ export const CURATED_ACTION_CATALOG = [
     name: 'create_livestream_bot',
     surfaces: ['agent'],
     toolset: 'engagement',
+  },
+  {
+    annotationHint: 'non-destructive-write',
+    category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'direct',
+    name: 'create_newsletter_draft',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'content',
   },
   {
     category: 'campaign',
@@ -490,6 +500,7 @@ export const CURATED_ACTION_CATALOG = [
     annotationHint: 'destructive',
     category: 'content',
     mcpApproval: 'removal',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'approval-required',
     name: 'delete_library_folder',
     surfaces: ['agent', 'mcp'],
@@ -1071,6 +1082,7 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
     name: 'get_library_folders',
     surfaces: ['agent', 'mcp'],
     toolset: 'content',
@@ -1144,6 +1156,35 @@ export const CURATED_ACTION_CATALOG = [
     name: 'get_model3d',
     surfaces: ['mcp'],
     toolset: 'models3d',
+  },
+  {
+    category: 'analytics',
+    claudeAccess: 'agent',
+    mcpCardKind: 'summary',
+    name: 'get_news',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'insights',
+  },
+  {
+    category: 'analytics',
+    mcpBrandRequiredWhenMultiple: true,
+    name: 'get_newsletter_results',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'analytics',
+  },
+  {
+    category: 'analytics',
+    mcpBrandRequiredWhenMultiple: true,
+    name: 'get_newsletter_subscribers',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'analytics',
+  },
+  {
+    category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
+    name: 'get_newsletters',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'content',
   },
   {
     category: 'other',
@@ -1574,6 +1615,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     annotationHint: 'non-destructive-write',
     category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'move_assets_to_folder',
     surfaces: ['agent', 'mcp'],
@@ -1776,6 +1818,7 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'rename_assets',
     surfaces: ['agent', 'mcp'],
@@ -1792,6 +1835,7 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'rename_library_folder',
     surfaces: ['agent', 'mcp'],
@@ -1881,6 +1925,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     annotationHint: 'non-destructive-write',
     category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'restore_assets',
     surfaces: ['agent', 'mcp'],
@@ -2061,6 +2106,18 @@ export const CURATED_ACTION_CATALOG = [
     name: 'send_chat_message',
     surfaces: ['mcp'],
     toolset: 'agent-chat',
+  },
+  {
+    actionClass: 'outbound',
+    annotationHint: 'destructive',
+    category: 'content',
+    isPublishingApprovalRequired: true,
+    mcpApproval: 'posting',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'approval-required',
+    name: 'send_newsletter',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'content',
   },
   {
     actionClass: 'outbound',
@@ -2267,6 +2324,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     annotationHint: 'non-destructive-write',
     category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
     name: 'tag_assets',
     surfaces: ['agent', 'mcp'],
@@ -2310,6 +2368,7 @@ export const CURATED_ACTION_CATALOG = [
     annotationHint: 'destructive',
     category: 'content',
     mcpApproval: 'removal',
+    mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'approval-required',
     name: 'trash_assets',
     surfaces: ['agent', 'mcp'],
@@ -2329,6 +2388,14 @@ export const CURATED_ACTION_CATALOG = [
     name: 'update_goal',
     surfaces: ['agent'],
     toolset: 'goals',
+  },
+  {
+    category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'direct',
+    name: 'update_newsletter_draft',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'content',
   },
   {
     category: 'other',

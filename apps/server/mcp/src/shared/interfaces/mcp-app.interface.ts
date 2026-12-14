@@ -223,6 +223,8 @@ export interface McpCard {
   /** 0–100 when the generation reports progress. */
   progress?: number;
   stage?: string;
+  /** Why a failed media job produced no file, as the generation recorded it. */
+  failureReason?: string;
 }
 
 export interface McpCalendarDay {

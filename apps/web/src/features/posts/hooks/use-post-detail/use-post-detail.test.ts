@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePostDetail } from '@/features/posts/hooks/use-post-detail/use-post-detail';
 import { usePostDetailQuery } from './use-post-detail-query';
 
+const mockConfirmRemoval = vi.fn();
 const mockFindOne = vi.fn();
 const mockGetPostsService = vi.fn();
 
@@ -30,7 +31,7 @@ vi.mock('@hooks/utils/use-socket-manager/use-socket-manager', () => ({
 
 vi.mock(
   '@/features/posts/hooks/use-confirm-post-removal/use-confirm-post-removal',
-  () => ({ useConfirmPostRemoval: vi.fn(() => vi.fn()) }),
+  () => ({ useConfirmPostRemoval: () => mockConfirmRemoval }),
 );
 
 vi.mock(
@@ -97,6 +98,48 @@ describe('usePostDetail', () => {
     (useAuthedService as ReturnType<typeof vi.fn>).mockReturnValue(
       mockGetPostsService,
     );
+  });
+
+  it('saves a typed reply as a child of the loaded X post', async () => {
+    const save = vi
+      .fn()
+      .mockResolvedValue({ ...post, id: 'reply-1', description: 'My reply' });
+    mockGetPostsService.mockResolvedValue({ findOne: mockFindOne, post: save });
+    const { result } = renderHook(
+      () => usePostDetail({ postId: post.id, scope: PageScope.PUBLISHING }),
+      { wrapper: queryClientWrapper() },
+    );
+    await waitFor(() => expect(result.current.canAddThread).toBe(true));
+    await act(async () => {
+      await result.current.handleAddReply('My reply');
+    });
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({ parentId: post.id, description: 'My reply' }),
+    );
+    expect(result.current.childDescriptions.get('reply-1')).toBe('My reply');
+  });
+
+  it('keeps the panel open until removal succeeds and then dismisses it', async () => {
+    let open = true;
+    const { result } = renderHook(
+      () =>
+        usePostDetail({
+          onDeleted: () => {
+            open = false;
+          },
+          postId: post.id,
+          scope: PageScope.PUBLISHING,
+        }),
+      { wrapper: queryClientWrapper() },
+    );
+    await waitFor(() => expect(result.current.post?.id).toBe(post.id));
+    act(() => result.current.handleDeletePost());
+    expect(open).toBe(true);
+    const onRemoved = mockConfirmRemoval.mock.lastCall?.[1];
+    await act(async () => {
+      await onRemoved([post.id]);
+    });
+    expect(open).toBe(false);
   });
 
   it('loads post data on mount', async () => {

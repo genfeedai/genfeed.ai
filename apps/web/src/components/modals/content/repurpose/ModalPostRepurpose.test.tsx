@@ -109,6 +109,41 @@ describe('ModalPostRepurpose', () => {
     });
   });
 
+  it('preselects the channel a breakout notice suggests', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(
+      <ModalPostRepurpose
+        onSubmit={onSubmit}
+        source={{
+          id: 'source-1',
+          initialPlatform: Platform.LINKEDIN,
+          platform: Platform.INSTAGRAM,
+        }}
+      />,
+    );
+
+    expect(screen.getByRole('radio', { name: 'LinkedIn' })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Create draft' }));
+
+    await vi.waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        Platform.LINKEDIN,
+        PostRepurposeMode.DETERMINISTIC,
+      );
+    });
+  });
+
+  it('preselects nothing when the suggested channel is the source channel', () => {
+    render(
+      <ModalPostRepurpose
+        {...baseProps}
+        source={{ ...baseProps.source, initialPlatform: Platform.LINKEDIN }}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Create draft' })).toBeDisabled();
+  });
+
   it('keeps AI rewrite unavailable for a channel the agent cannot write for', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     render(<ModalPostRepurpose {...baseProps} onSubmit={onSubmit} />);

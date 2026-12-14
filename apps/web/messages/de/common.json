@@ -1012,6 +1012,7 @@
     "webhooks": "Webhooks",
     "ads": "Anzeigen",
     "feed": "Feed",
+    "news": "News",
     "trends": "Trends",
     "assets": "Assets",
     "imported": "Importiert",
@@ -1066,6 +1067,7 @@
   },
   "appRail": {
     "apps": "Apps",
+    "allApps": "Alle Apps",
     "search": "Apps durchsuchen",
     "noApps": "Noch keine Apps installiert.",
     "noMatches": "Keine passenden Apps.",
@@ -1379,11 +1381,9 @@
     "unavailable": "Derzeit nicht verfügbar."
   },
   "appsMenu": {
-    "trigger": "Apps",
+    "trigger": "CLI und MCP-Konnektor",
     "desktop": {
-      "title": "Desktop-App",
-      "subtitle": "Mac · Apple Silicon",
-      "download": "Herunterladen"
+      "downloadForMac": "Für Mac herunterladen"
     },
     "mcp": {
       "title": "MCP-Konnektor",
@@ -1396,6 +1396,7 @@
     },
     "cli": {
       "title": "CLI",
+      "get": "CLI holen",
       "subtitle": "Genfeed aus Ihrem Terminal ausführen",
       "install": "Installieren",
       "hide": "Ausblenden",
@@ -1404,10 +1405,6 @@
       "npm": "npm",
       "copy": "Installationsbefehl kopieren",
       "next": "Führen Sie danach genfeed login aus und genehmigen Sie den Zugriff in Ihrem Browser."
-    },
-    "more": {
-      "label": "Weitere Apps in Ihrem Arbeitsbereich",
-      "action": "Apps öffnen"
     }
   },
   "navigationProgress": {
@@ -1629,6 +1626,9 @@
     },
     "breakout": {
       "remix_offered": "Ein Beitrag legt stark zu. Remixen Sie ihn"
+    },
+    "publishing": {
+      "drafts_ready": "Entwürfe zur Freigabe bereit"
     },
     "approval": {
       "requested": "Tool-Freigabe erforderlich"
@@ -3051,8 +3051,8 @@
     },
     "followModal": {
       "byAuthor": "von @{author}",
-      "description": "Suchen Sie ein Handle, um Konten auf X, Instagram und TikTok zu folgen – oder fügen Sie einen Beitragslink ein, um genau diesen Beitrag zu importieren.",
-      "emptyHint": "Probieren Sie ein öffentliches Handle, um Konten zu folgen, oder fügen Sie einen Beitragslink (X, Instagram oder TikTok) ein, um genau diesen Beitrag zu importieren.",
+      "description": "Suchen Sie ein Handle, um Konten auf X, Instagram und TikTok zu folgen, geben Sie einige Wörter ein, um einer Threads-Stichwortsuche zu folgen, fügen Sie den Link einer öffentlichen X-Liste ein, um allen Mitgliedern zu folgen, oder fügen Sie einen Beitragslink ein, um genau diesen Beitrag zu importieren.",
+      "emptyHint": "Probieren Sie ein öffentliches Handle, um Konten zu folgen, einige Wörter, um einer Threads-Stichwortsuche zu folgen, den Link einer öffentlichen X-Liste, um allen Mitgliedern zu folgen, oder einen Beitragslink (X, Instagram oder TikTok), um genau diesen Beitrag zu importieren.",
       "following": "Gefolgt",
       "lookingUp": "Konten werden plattformübergreifend gesucht…",
       "noAccounts": "Für dieses Handle wurden keine Konten gefunden.",
@@ -3067,7 +3067,11 @@
         "tiktok": "TikTok",
         "twitter": "X",
         "youtube": "YouTube"
-      }
+      },
+      "list": "Liste",
+      "listHint": "Wenn Sie einer Liste folgen, werden die neuesten Beiträge aller Mitglieder gesammelt.",
+      "search": "Suche",
+      "searchHint": "Wenn Sie einer Suche folgen, werden die neuesten öffentlichen Threads-Beiträge mit diesen Wörtern gesammelt."
     },
     "manage": {
       "empty": "Noch keine gefolgten Quellen.",
@@ -3448,7 +3452,9 @@
         "manageSources": "Quellen verwalten",
         "syncAll": "Alle synchronisieren",
         "manageSourcesDescription": "{count, plural, one {# Quelle für diese Marke gefolgt.} other {# Quellen für diese Marke gefolgt.}}",
-        "noSourcesFollowed": "Noch keine Quellen gefolgt."
+        "noSourcesFollowed": "Noch keine Quellen gefolgt.",
+        "list": "Liste",
+        "search": "Suche"
       },
       "tableHeaders": {
         "select": "Auswählen",
@@ -3482,8 +3488,8 @@
       "overviewDescription": "Markenthemen, gefolgte Quellen und gespeicherte Referenzen. Nach verfügbaren Zählerständen seit Veröffentlichung sortiert, ohne gemessenes Wachstum.",
       "browseMarket": "Markttrends ansehen",
       "editContext": "Markenkontext bearbeiten",
-      "sourceFailureTitle": "Einige gefolgte Quellen konnten nicht synchronisiert werden",
-      "sourceFailureDescription": "{sources}. Unter Quellen finden Sie den letzten Versuch. Verfügbare Beobachtungen bleiben sichtbar.",
+      "sourceFailureTitle": "{count, plural, one {# gefolgte Quelle konnte nicht synchronisiert werden} other {# gefolgte Quellen konnten nicht synchronisiert werden}}",
+      "sourceFailureDescription": "{sources}. Frühere Beiträge bleiben im Feed; verbinden Sie sie unter Quellen neu.",
       "readiness": {
         "coverage": "Quellenabdeckung",
         "locked": "Gesperrte Quellen",
@@ -3522,22 +3528,24 @@
         "tier": "Größe des Erfolgs",
         "type": "Typ"
       },
-      "footnote": "Der Faktor sind die Aufrufe eines Videos geteilt durch den typischen Beitrag seines Creators: der Median seiner letzten 20 Beiträge, die älter als 48 Stunden sind (die Zahl in Klammern). Genfeed berechnet ihn aus den öffentlichen Zahlen der Plattform. YouTube kommt hinzu, sobald der Richtlinienschritt abgeschlossen ist.",
+      "footnote": "Der Faktor sind die Aufrufe eines Beitrags geteilt durch den typischen Beitrag seines Creators: der Median seiner letzten 20 Beiträge, die älter als 48 Stunden sind (die Zahl in Klammern). Genfeed berechnet ihn aus den öffentlichen Zahlen der Plattform. YouTube kommt hinzu, sobald der Richtlinienschritt abgeschlossen ist.",
       "groups": {
         "creator": "Creator",
         "none": "Keine Gruppierung"
       },
-      "intro": "Aktuelle Videos, die den typischen Beitrag ihres Creators übertreffen. Klicken Sie auf eine Zeile, um es anzusehen.",
+      "intro": "Aktuelle Beiträge, die den typischen Beitrag ihres Creators übertreffen. Klicken Sie auf eine Zeile, um ihn zu öffnen.",
       "loadError": "Die Ausreißer-Liste konnte nicht geladen werden",
       "openOriginal": "Original öffnen",
       "platforms": {
         "instagram": "Instagram",
         "tiktok": "TikTok",
-        "youtube": "YouTube"
+        "youtube": "YouTube",
+        "twitter": "X"
       },
       "player": {
         "summary": "{multiple} des Üblichen: {views} Aufrufe gegenüber typischen {median}",
-        "terms": "Wird im eigenen Player von {platform} abgespielt, mit dessen Branding und dem Namen des Creators. Genfeed speichert den Link und die Zahlen, nie die Videodatei. Zahlen abgelesen am {date}."
+        "terms": "Wird im eigenen Player von {platform} abgespielt, mit dessen Branding und dem Namen des Creators. Genfeed speichert den Link und die Zahlen, nie die Videodatei. Zahlen abgelesen am {date}.",
+        "textTerms": "Beiträge von {platform} öffnen sich auf {platform}, unter dem Namen des Creators. Genfeed speichert den Link, den Textanfang und die Zahlen. Zahlen abgelesen am {date}."
       },
       "columns": {
         "multiple": "Faktor",
@@ -3546,19 +3554,19 @@
         "posted": "Gepostet",
         "tier": "Stufe",
         "typical": "Typischer Beitrag",
-        "video": "Video",
+        "post": "Beitrag",
         "views": "Aufrufe"
       },
       "remix": "Für meine Marke remixen",
       "searchLabel": "Ausreißer durchsuchen",
       "searchPlaceholder": "Ausreißer durchsuchen",
-      "tableLabel": "Ausreißer-Videos",
+      "tableLabel": "Ausreißer-Beiträge",
       "tiers": {
         "breakout": "Breakout, 10x oder mehr",
         "outlier": "Ausreißer, 3x oder mehr"
       },
       "totalLabel": "Ausreißer",
-      "videoBy": "Video von {handle}",
+      "postBy": "Beitrag von {handle}",
       "niches": {
         "ai": "KI",
         "beauty": "Beauty",
@@ -3764,6 +3772,9 @@
     "openDetails": "Details ansehen",
     "unavailable": "Quelle nicht verfügbar",
     "loadMore": "Ältere Benachrichtigungen laden",
+    "actions": {
+      "repurpose": "Für {platform} wiederverwenden"
+    },
     "socialReply": {
       "title": "{count, plural, one {# neue Antwort} other {# neue Antworten}} auf Ihre Beiträge",
       "titleWithHandle": "{count, plural, one {# neue Antwort} other {# neue Antworten}} auf @{handle}",

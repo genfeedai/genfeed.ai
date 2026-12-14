@@ -25,6 +25,12 @@ export function buildLlmGenerationTelemetryProperties(
     vendor_cost_micros: costs.vendorCostMicros,
   };
 
+  if (event.cacheReadTokens !== undefined) {
+    properties.$ai_cache_read_input_tokens = event.cacheReadTokens;
+  }
+  if (event.cacheWriteTokens !== undefined) {
+    properties.$ai_cache_creation_input_tokens = event.cacheWriteTokens;
+  }
   if (event.organizationId) {
     properties.organization_id = event.organizationId;
   }

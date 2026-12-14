@@ -509,6 +509,34 @@ describe('truthful analytics and replay locations', () => {
       ),
     ).toBe('eligible');
   });
+  it('accepts Reddit submission ids with or without the t3_ prefix', () => {
+    for (const id of ['abc123', 't3_abc123']) {
+      expect(
+        extensionPublicationAnalyticsAvailability(
+          id,
+          'credential',
+          'reddit',
+          'post',
+        ),
+      ).toBe('eligible');
+    }
+    expect(
+      extensionPublicationAnalyticsAvailability(
+        't1_abc123',
+        'credential',
+        'reddit',
+        'post',
+      ),
+    ).toBe('provider-id-unresolved');
+    expect(
+      extensionPublicationAnalyticsAvailability(
+        'abc123',
+        'credential',
+        'reddit',
+        'reply',
+      ),
+    ).toBe('unsupported-publication-kind');
+  });
   it('keeps the positive action-platform intersection aligned with collector build definitions', () => {
     const source = readFileSync(
       'src/collections/workflows/services/analytics-sync-workflow.service.ts',

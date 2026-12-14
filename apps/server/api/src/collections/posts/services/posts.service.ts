@@ -56,9 +56,9 @@ import {
   BaseService,
   type PopulateInput,
 } from '@api/shared/services/base/base.service';
+import { buildWriteCacheTags } from '@api/shared/services/base/base-cache-tags.util';
 import { pickDefinedFields } from '@api/shared/utils/object/pick-defined-fields.util';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
-import { paginatedQueryCacheTag } from '@api/shared/utils/query-cache/query-cache.util';
 import { TimezoneUtil } from '@api/shared/utils/timezone/timezone.util';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import {
@@ -253,7 +253,8 @@ export class PostsService extends BaseService<
             prismaWriteData as unknown as CreatePostDto,
             populate,
           );
-    if (cadenceAdmission) await this.invalidatePostMutationCache();
+    if (cadenceAdmission)
+      await this.invalidatePostMutationCache(created.organizationId);
     if (childTimezoneLog) this.logger.log(childTimezoneLog);
     await this.bindScheduledPublish(created, dto.userId);
     return created;
@@ -274,7 +275,7 @@ export class PostsService extends BaseService<
         ),
       ),
     );
-    await this.invalidatePostMutationCache();
+    await this.invalidatePostMutationCache(result.createdPost.organizationId);
     for (const emit of result.afterCommit) emit();
     return result.createdPost;
   }
@@ -357,7 +358,7 @@ export class PostsService extends BaseService<
       ),
     );
     const { updatedPost, currentPost, isPublishingPost } = result;
-    await this.invalidatePostMutationCache();
+    await this.invalidatePostMutationCache(updatedPost.organizationId);
     for (const args of result.logs) this.logger.log(...args);
     for (const emit of result.afterCommit) emit();
     if (
@@ -420,7 +421,8 @@ export class PostsService extends BaseService<
       input,
       scope,
     );
-    if (result.created) await this.invalidatePostMutationCache();
+    if (result.created)
+      await this.invalidatePostMutationCache(scope.organizationId);
     return result;
   }
 
@@ -447,17 +449,21 @@ export class PostsService extends BaseService<
       input,
       scope,
     );
-    await this.invalidatePostMutationCache();
+    await this.invalidatePostMutationCache(scope.organizationId);
     return result;
   }
 
-  private async invalidatePostMutationCache(): Promise<void> {
-    await this.cacheService?.invalidateByTags([
-      this.collectionName,
-      `collection:${this.collectionName}`,
-      `query:${this.collectionName}`,
-      paginatedQueryCacheTag(this.collectionName),
-    ]);
+  /**
+   * Paths that write through Prisma directly skip BaseService's invalidation.
+   * Reads scoped to an organization cache under its org-suffixed tags, so the
+   * bare tags alone would leave that organization's post lists stale.
+   */
+  private async invalidatePostMutationCache(
+    organizationId: string,
+  ): Promise<void> {
+    await this.cacheService?.invalidateByTags(
+      buildWriteCacheTags(this.collectionName, organizationId),
+    );
   }
 
   private async assertCampaignMembership(dto: PostCreateInput): Promise<void> {
@@ -548,12 +554,7 @@ export class PostsService extends BaseService<
       {
         actorUserId,
         cacheService: this.cacheService,
-        cacheTags: [
-          this.collectionName,
-          `collection:${this.collectionName}`,
-          `query:${this.collectionName}`,
-          paginatedQueryCacheTag(this.collectionName),
-        ],
+        cacheTags: buildWriteCacheTags(this.collectionName, organizationId),
         logger: this.logger,
         normalizeData: (data) =>
           this.normalizeData(data) as Record<string, unknown>,
@@ -987,7 +988,7 @@ export class PostsService extends BaseService<
       this.logger.warn(`Post ${id} not found for deletion`);
       return null;
     }
-    await this.invalidatePostMutationCache();
+    await this.invalidatePostMutationCache(result.deletedPost.organizationId);
     this.logger.log('Post soft deleted successfully', {
       childrenDeleted: result.childrenDeleted,
       id,

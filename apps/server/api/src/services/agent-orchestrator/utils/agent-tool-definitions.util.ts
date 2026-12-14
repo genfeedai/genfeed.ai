@@ -4,6 +4,7 @@ import {
   resolveAgentRoutingPlugins,
   resolveAgentRoutingPolicy,
 } from '@api/services/agent-orchestrator/utils/agent-routing-policy.util';
+import { THREAD_TITLE_INSTRUCTION } from '@api/services/agent-orchestrator/utils/agent-thread-title-tag.util';
 import type {
   OpenRouterMessage,
   OpenRouterPlugin,
@@ -221,8 +222,7 @@ export function buildAgentChatCompletionParams(params: {
   const titleInstruction = params.seedTitle?.trim()
     ? [
         {
-          content:
-            'If you are ready to provide the final assistant reply for this new conversation and you are not making a tool call, respond with valid JSON only: {"title":"3 to 5 word title in title case","content":"full assistant reply"}. If you need to make a tool call, do that normally and ignore this formatting instruction until the final reply.',
+          content: THREAD_TITLE_INSTRUCTION,
           role: 'system' as const,
         },
       ]

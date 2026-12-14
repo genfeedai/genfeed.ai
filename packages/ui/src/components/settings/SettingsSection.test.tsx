@@ -6,19 +6,69 @@ import SettingsRow from './SettingsRow';
 import SettingsSection from './SettingsSection';
 
 describe('SettingsSection', () => {
-  it('names its region with the title and lists its rows without a surface', () => {
+  it('names its region with the title and groups its rows on one surface', () => {
     render(
       <SettingsSection title="Appearance" description="How the app looks">
         <SettingsRow label="Theme" htmlFor="theme">
           <Input id="theme" />
+        </SettingsRow>
+        <SettingsRow label="Density" htmlFor="density">
+          <Input id="density" />
         </SettingsRow>
       </SettingsSection>,
     );
 
     const region = screen.getByRole('region', { name: 'Appearance' });
     expect(within(region).getByText('How the app looks')).toBeTruthy();
-    expect(within(region).getByLabelText('Theme')).toBeTruthy();
     expect(region.className).not.toMatch(/\b(border|bg-)/);
+    const surfaces = region.querySelectorAll('[data-settings-surface]');
+    expect(surfaces).toHaveLength(1);
+    const surface = surfaces[0] as HTMLElement;
+    expect(surface).toHaveClass('divide-y', 'bg-gray-alpha-100');
+    expect(within(surface).getByLabelText('Theme')).toBeTruthy();
+    expect(within(surface).getByLabelText('Density')).toBeTruthy();
+    // The description stays on the page, above the surface.
+    expect(surface.textContent).not.toContain('How the app looks');
+  });
+
+  it('draws no second surface for a section or subsection inside one', () => {
+    render(
+      <SettingsSection title="Outer">
+        <SettingsSection title="Inner">
+          <SettingsRow label="Nested" htmlFor="nested">
+            <Input id="nested" />
+          </SettingsRow>
+        </SettingsSection>
+        <SettingsSection title="Group" variant="subsection">
+          <SettingsRow label="Grouped" htmlFor="grouped">
+            <Input id="grouped" />
+          </SettingsRow>
+        </SettingsSection>
+      </SettingsSection>,
+    );
+
+    const outer = screen.getByRole('region', { name: 'Outer' });
+    expect(outer.querySelectorAll('[data-settings-surface]')).toHaveLength(1);
+  });
+
+  it('draws no surface for a subsection on its own', () => {
+    render(
+      <SettingsSection title="Group" variant="subsection">
+        <SettingsRow label="Grouped" htmlFor="grouped">
+          <Input id="grouped" />
+        </SettingsRow>
+      </SettingsSection>,
+    );
+
+    const region = screen.getByRole('region', { name: 'Group' });
+    expect(region.querySelector('[data-settings-surface]')).toBeNull();
+  });
+
+  it('draws no surface when the section has no rows', () => {
+    render(<SettingsSection description="Only a note" title="Note" />);
+
+    const region = screen.getByRole('region', { name: 'Note' });
+    expect(region.querySelector('[data-settings-surface]')).toBeNull();
   });
 
   it('renders the action beside the title', () => {

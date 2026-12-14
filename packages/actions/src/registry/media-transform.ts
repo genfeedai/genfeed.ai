@@ -6,6 +6,17 @@
  */
 export const MEDIA_TRANSFORM_TOOL_NAME = 'transform_media';
 
+export const FAL_TRANSFORMS = [
+  'segment_image',
+  'segment_video',
+  'video_sfx',
+  'transform_status',
+] as const;
+export type FalTransform = (typeof FAL_TRANSFORMS)[number];
+export function isFalTransform(value: unknown): value is FalTransform {
+  return FAL_TRANSFORMS.some((operation) => operation === value);
+}
+
 export const MEDIA_TRANSFORM_OPERATIONS = [
   'edit',
   'reframe',
@@ -14,6 +25,7 @@ export const MEDIA_TRANSFORM_OPERATIONS = [
   'merge',
   'digital_twin',
   'digital_twin_consent',
+  ...FAL_TRANSFORMS,
 ] as const;
 
 export type MediaTransformOperation =
@@ -40,7 +52,9 @@ export const MEDIA_UPSCALE_QUOTE_OPERATION = 'upscale_quote' as const;
 
 export type MediaOutputTransformOperation = Exclude<
   MediaTransformOperation,
-  DigitalTwinTransformOperation | typeof MEDIA_UPSCALE_QUOTE_OPERATION
+  | FalTransform
+  | DigitalTwinTransformOperation
+  | typeof MEDIA_UPSCALE_QUOTE_OPERATION
 >;
 
 /** Video upscale targets the API accepts, one set for the quote and the charge. */
@@ -88,6 +102,29 @@ const SHARED_PARAMETERS = ['operation', 'brandId'] as const;
 export const MEDIA_TRANSFORM_OPERATION_PARAMETERS: Readonly<
   Record<MediaTransformOperation, ReadonlySet<string>>
 > = {
+  segment_image: new Set([
+    ...SHARED_PARAMETERS,
+    'imageId',
+    'prompt',
+    'pointPrompts',
+    'boxPrompts',
+    'applyMask',
+  ]),
+  segment_video: new Set([
+    ...SHARED_PARAMETERS,
+    'videoId',
+    'prompt',
+    'pointPrompts',
+    'boxPrompts',
+    'applyMask',
+  ]),
+  video_sfx: new Set([
+    ...SHARED_PARAMETERS,
+    'videoId',
+    'prompt',
+    'soundDuration',
+  ]),
+  transform_status: new Set([...SHARED_PARAMETERS, 'jobId']),
   edit: new Set([
     ...SHARED_PARAMETERS,
     'aspectRatio',

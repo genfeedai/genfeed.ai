@@ -9,6 +9,7 @@ import { FilesProcessingController } from '@files/controllers/files-processing.c
 import { FilesStorageController } from '@files/controllers/files-storage.controller';
 import { FilesTrendPlaybackController } from '@files/controllers/files-trend-playback.controller';
 import { TempFileCleanupCron } from '@files/cron/temp-file-cleanup.cron';
+import { EditorRenderQueueService } from '@files/queues/editor-render-queue.service';
 import { FileQueueService } from '@files/queues/file-queue.service';
 import { ImageQueueService } from '@files/queues/image-queue.service';
 import { VideoQueueService } from '@files/queues/video-queue.service';
@@ -111,6 +112,17 @@ describe('FilesController', () => {
     returnvalue: { success: true },
   };
 
+  const mockEditorRenderQueueService = {
+    addEditorCompositionJob: vi.fn().mockResolvedValue(mockJob),
+    getJob: vi.fn(),
+    getJobCounts: vi.fn().mockResolvedValue({
+      active: 1,
+      completed: 4,
+      failed: 0,
+      waiting: 2,
+    }),
+  };
+
   const mockVideoQueueService = {
     addCaptionsJob: vi.fn().mockResolvedValue(mockJob),
     addExtractFramesJob: vi.fn().mockResolvedValue(mockJob),
@@ -120,7 +132,6 @@ describe('FilesController', () => {
     addMergeJob: vi.fn().mockResolvedValue(mockJob),
     addMirrorJob: vi.fn().mockResolvedValue(mockJob),
     addPortraitConversionJob: vi.fn().mockResolvedValue(mockJob),
-    addEditorCompositionJob: vi.fn().mockResolvedValue(mockJob),
     addResizeJob: vi.fn().mockResolvedValue(mockJob),
     addReverseJob: vi.fn().mockResolvedValue(mockJob),
     addTextOverlayJob: vi.fn().mockResolvedValue(mockJob),
@@ -391,6 +402,10 @@ describe('FilesController', () => {
       ],
       providers: [
         { provide: ConfigService, useValue: mockConfigService },
+        {
+          provide: EditorRenderQueueService,
+          useValue: mockEditorRenderQueueService,
+        },
         { provide: FileQueueService, useValue: mockFileQueueService },
         { provide: FFmpegService, useValue: mockFFmpegService },
         { provide: FilesService, useValue: mockFilesService },
@@ -692,7 +707,9 @@ describe('FilesController', () => {
 
       const result = await controller.processVideo(body);
 
-      expect(videoQueueService.addEditorCompositionJob).toHaveBeenCalled();
+      expect(
+        mockEditorRenderQueueService.addEditorCompositionJob,
+      ).toHaveBeenCalled();
       expect(result.jobId).toBe('job_123');
     });
 
@@ -1071,6 +1088,19 @@ describe('FilesController', () => {
       expect(result.result).toEqual({ success: true });
     });
 
+    it('reports an editor export from its own render queue', async () => {
+      mockEditorRenderQueueService.getJob.mockResolvedValueOnce({
+        ...mockJob,
+        id: 'editor_export_1',
+      });
+      mockVideoQueueService.getJob.mockResolvedValueOnce(null);
+
+      const result = await controller.getJobStatus('editor_export_1');
+
+      expect(result.jobId).toBe('editor_export_1');
+      expect(result.state).toBe('waiting');
+    });
+
     it('should check image queue if not in video queue', async () => {
       mockVideoQueueService.getJob.mockResolvedValueOnce(null);
       mockImageQueueService.getJob.mockResolvedValueOnce(mockJob);
@@ -1184,6 +1214,12 @@ describe('FilesController', () => {
         active: 0,
         completed: 75,
         failed: 2,
+        waiting: 2,
+      });
+      expect(result.editorRender).toEqual({
+        active: 1,
+        completed: 4,
+        failed: 0,
         waiting: 2,
       });
       expect(result.timestamp).toBeDefined();

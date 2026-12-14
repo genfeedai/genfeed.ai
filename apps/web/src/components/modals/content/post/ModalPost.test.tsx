@@ -234,6 +234,29 @@ describe('ModalPost', () => {
     );
     expect(mocks.post).not.toHaveBeenCalled();
   });
+  it('seeds a new draft and lets the author edit before saving', async () => {
+    const user = userEvent.setup();
+    render(
+      <ModalPost
+        credentials={[]}
+        modalId={ModalEnum.POST_COMPOSE}
+        initialDescription="A useful hook"
+      />,
+    );
+    const editor = screen.getByRole('textbox', { name: 'Post content' });
+    expect(editor).toHaveValue('A useful hook');
+    await user.type(editor, ' revised');
+    expect(mocks.post).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(mocks.post).toHaveBeenCalledWith(
+        expect.objectContaining({
+          description: 'A useful hook revised',
+          targetExecutionState: 'draft',
+        }),
+      ),
+    );
+  });
   it('saves a manually written X draft without an account', async () => {
     const user = userEvent.setup();
     render(<ModalPost credentials={[]} modalId={ModalEnum.POST_COMPOSE} />);

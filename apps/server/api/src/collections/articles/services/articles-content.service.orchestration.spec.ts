@@ -256,7 +256,8 @@ describe('ArticlesContentService generation orchestration', () => {
       articleTextGenerationService.runTextGenerationStep,
     ).toHaveBeenCalledWith(
       expect.objectContaining({
-        basePrompt: 'rendered prompt',
+        basePrompt:
+          'rendered prompt\nFor articles over 400 words, add at least two distinct, descriptive H2 section headings. Use <h2> elements in the HTML body.',
         buildPromptOptions: expect.objectContaining({
           promptTemplate: PromptTemplateKey.TEXT_ARTICLE,
           systemPromptTemplate: SystemPromptKey.ARTICLE,
@@ -361,6 +362,9 @@ describe('ArticlesContentService generation orchestration', () => {
       articleTextGenerationService.runTextGenerationStep,
     ).toHaveBeenCalledWith(
       expect.objectContaining({
+        basePrompt: expect.stringContaining(
+          'Put the plain text titles in sections[].heading.',
+        ),
         buildPromptOptions: expect.objectContaining({
           promptTemplate: PromptTemplateKey.X_ARTICLE_GENERATE,
           systemPromptTemplate: SystemPromptKey.X_ARTICLE,

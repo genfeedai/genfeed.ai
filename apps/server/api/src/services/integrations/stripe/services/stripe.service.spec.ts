@@ -477,49 +477,52 @@ describe('StripeService', () => {
       expect(callArg).not.toHaveProperty('discounts');
     });
 
-    it('sells the Creator price as a subscription and refuses an unconfigured one', async () => {
-      const configGetMock = vi.fn((key: string) => {
-        const map: Record<string, string> = {
-          GENFEEDAI_APP_URL: 'http://localhost:3000',
-          STRIPE_API_VERSION: '2026-11-18.endive',
-          STRIPE_PRICE_PAYG: 'payg_id',
-          STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY: 'creator_id',
-          STRIPE_SECRET_KEY: 'sk_test',
-        };
-        return map[key];
-      });
-      const module: TestingModule = await Test.createTestingModule({
-        providers: [
-          StripeService,
-          { provide: ConfigService, useValue: { get: configGetMock } },
-          {
-            provide: LoggerService,
-            useValue: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
-          },
-        ],
-      }).compile();
-      const creatorService = module.get<StripeService>(StripeService);
-      const createSpy = vi
-        .spyOn(creatorService.stripe.checkout.sessions, 'create')
-        .mockResolvedValue(checkoutSessionResponse('sess_creator'));
+    it.each(['creator', 'team'])(
+      'sells the %s price as a subscription and refuses an unconfigured one',
+      async (tier) => {
+        const configGetMock = vi.fn((key: string) => {
+          const map: Record<string, string> = {
+            GENFEEDAI_APP_URL: 'http://localhost:3000',
+            STRIPE_API_VERSION: '2026-11-18.endive',
+            STRIPE_PRICE_PAYG: 'payg_id',
+            [`STRIPE_PRICE_SUBSCRIPTION_${tier.toUpperCase()}_MONTHLY`]: `price_${tier}`,
+            STRIPE_SECRET_KEY: 'sk_test',
+          };
+          return map[key];
+        });
+        const module: TestingModule = await Test.createTestingModule({
+          providers: [
+            StripeService,
+            { provide: ConfigService, useValue: { get: configGetMock } },
+            {
+              provide: LoggerService,
+              useValue: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
+            },
+          ],
+        }).compile();
+        const tierService = module.get<StripeService>(StripeService);
+        const createSpy = vi
+          .spyOn(tierService.stripe.checkout.sessions, 'create')
+          .mockResolvedValue(checkoutSessionResponse(`sess_${tier}`));
 
-      await creatorService.createPaymentSession(
-        'cust',
-        'creator_id',
-        'http://origin',
-      );
-      expect(createSpy.mock.calls[0][0]?.mode).toBe('subscription');
-
-      createSpy.mockClear();
-      await expect(
-        creatorService.createPaymentSession(
+        await tierService.createPaymentSession(
           'cust',
-          'price_not_configured',
+          `price_${tier}`,
           'http://origin',
-        ),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(createSpy).not.toHaveBeenCalled();
-    });
+        );
+        expect(createSpy.mock.calls[0][0]?.mode).toBe('subscription');
+
+        createSpy.mockClear();
+        await expect(
+          tierService.createPaymentSession(
+            'cust',
+            'price_not_configured',
+            'http://origin',
+          ),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(createSpy).not.toHaveBeenCalled();
+      },
+    );
 
     describe('Pro launch code', () => {
       async function createProService(): Promise<StripeService> {

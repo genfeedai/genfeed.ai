@@ -9,7 +9,6 @@ const state = vi.hoisted(() => ({
     status: 'unconfigured' as 'configured' | 'loading' | 'unconfigured',
     verifiedAt: null as string | null,
   },
-  hasAppsBeyondDashboard: false,
   isDesktopClient: false,
   isMacBrowser: true,
 }));
@@ -18,9 +17,6 @@ vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
   useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
 }));
 
-vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => state.hasAppsBeyondDashboard,
-}));
 vi.mock('@/hooks/ui/use-is-mac-browser/use-is-mac-browser', () => ({
   useIsMacBrowser: () => state.isMacBrowser,
 }));
@@ -57,9 +53,9 @@ vi.mock('next-intl', async () => {
 
 import TopbarAppsMenu from './TopbarAppsMenu';
 
-function openMenu() {
+function openMenu(triggerName: string) {
   render(<TopbarAppsMenu orgSlug="acme" />);
-  fireEvent.click(screen.getByRole('button', { name: 'Apps' }));
+  fireEvent.click(screen.getByRole('button', { name: triggerName }));
   return screen.getByTestId('apps-menu');
 }
 
@@ -70,26 +66,26 @@ describe('TopbarAppsMenu', () => {
       status: 'unconfigured',
       verifiedAt: null,
     };
-    state.hasAppsBeyondDashboard = false;
     state.isDesktopClient = false;
     state.isMacBrowser = true;
   });
 
-  it('uses the shared top bar icon size', () => {
+  it('downloads Desktop in one click on a Mac, beside a caret of the shared top bar size', () => {
     render(<TopbarAppsMenu orgSlug="acme" />);
 
+    expect(
+      screen.getByRole('link', { name: 'Download for Mac' }),
+    ).toHaveAttribute('href', 'https://genfeed.ai/download/mac');
     expect(screen.getByTestId('topbar-apps-menu')).toHaveClass(
       'size-8',
       'shrink-0',
     );
+    expect(screen.queryByText('Get the CLI')).not.toBeInTheDocument();
   });
 
-  it('offers the latest Desktop build, the MCP connector and the CLI on a Mac', () => {
-    const menu = openMenu();
+  it('opens the CLI and the MCP connector from the caret, install command folded', () => {
+    const menu = openMenu('CLI and MCP connector');
 
-    expect(
-      within(menu).getByRole('link', { name: 'Download' }),
-    ).toHaveAttribute('href', 'https://genfeed.ai/download/mac');
     expect(within(menu).getByRole('link', { name: 'Connect' })).toHaveAttribute(
       'href',
       '?connectors=agents',
@@ -97,27 +93,36 @@ describe('TopbarAppsMenu', () => {
     expect(
       within(menu).getByRole('button', { name: 'Install' }),
     ).toBeInTheDocument();
+    expect(
+      within(menu).queryByText('bun add -g @genfeedai/cli'),
+    ).not.toBeInTheDocument();
   });
 
-  it('leaves the Desktop download out on other systems', () => {
+  it('offers the CLI instead of Desktop on other systems, install command showing', () => {
     state.isMacBrowser = false;
 
-    const menu = openMenu();
+    const menu = openMenu('Get the CLI');
 
     expect(
-      within(menu).queryByRole('link', { name: 'Download' }),
+      screen.queryByRole('link', { name: 'Download for Mac' }),
     ).not.toBeInTheDocument();
+    expect(
+      within(menu).getByText('bun add -g @genfeedai/cli'),
+    ).toBeInTheDocument();
     expect(within(menu).getByText('MCP connector')).toBeInTheDocument();
   });
 
-  it('leaves the Desktop download out inside Desktop', () => {
+  it('offers the CLI instead of Desktop inside Desktop', () => {
     state.isDesktopClient = true;
 
-    const menu = openMenu();
+    const menu = openMenu('Get the CLI');
 
     expect(
-      within(menu).queryByRole('link', { name: 'Download' }),
+      screen.queryByRole('link', { name: 'Download for Mac' }),
     ).not.toBeInTheDocument();
+    expect(
+      within(menu).getByRole('button', { name: 'Hide' }),
+    ).toBeInTheDocument();
   });
 
   it('shows the connector as connected with the agent and a Manage action', () => {
@@ -127,7 +132,7 @@ describe('TopbarAppsMenu', () => {
       verifiedAt: '2026-11-24T10:00:00.000Z',
     };
 
-    const menu = openMenu();
+    const menu = openMenu('CLI and MCP connector');
 
     expect(within(menu).getByText('Connected')).toBeInTheDocument();
     expect(within(menu).getByText(/Codex/)).toBeInTheDocument();
@@ -141,7 +146,7 @@ describe('TopbarAppsMenu', () => {
   });
 
   it('reveals the install command for bun, then npm', () => {
-    const menu = openMenu();
+    const menu = openMenu('CLI and MCP connector');
 
     fireEvent.click(within(menu).getByRole('button', { name: 'Install' }));
     expect(
@@ -157,20 +162,11 @@ describe('TopbarAppsMenu', () => {
     ).toBeInTheDocument();
   });
 
-  it('ends with a link to the Apps page only when the organization has more apps', () => {
-    const withoutApps = openMenu();
+  it('no longer links to the Apps page, which lives in the rail More menu', () => {
+    const menu = openMenu('CLI and MCP connector');
+
     expect(
-      within(withoutApps).queryByRole('link', { name: 'Open Apps' }),
+      within(menu).queryByRole('link', { name: /Apps/ }),
     ).not.toBeInTheDocument();
-  });
-
-  it('links to the Apps page once an app beyond the dashboard is available', () => {
-    state.hasAppsBeyondDashboard = true;
-
-    const menu = openMenu();
-
-    expect(
-      within(menu).getByRole('link', { name: 'Open Apps' }),
-    ).toHaveAttribute('href', '/acme/~/apps');
   });
 });

@@ -114,6 +114,22 @@ describe('ArticleContentPersistenceService.persistGeneratedArticle', () => {
     summary: 'Summary',
   };
 
+  it('rejects generated long prose without sections before persisting a draft', async () => {
+    await expect(
+      service.persistGeneratedArticle({
+        brandId,
+        category: ArticleCategory.ARTICLE,
+        createArticleFn,
+        draft: { ...draft, content: 'word '.repeat(401) },
+        organizationId,
+        slug: 'long',
+        tagLabels: [],
+        userId,
+      }),
+    ).rejects.toThrow(/H2/);
+    expect(articles).toEqual([]);
+  });
+
   it('reuses org tags, creates missing ones once, and persists a draft', async () => {
     await service.persistGeneratedArticle({
       brandId,

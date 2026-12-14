@@ -201,6 +201,45 @@ describe('SettingsSubscriptionPage', () => {
     },
   );
 
+  it.each([
+    [SubscriptionTier.FREE, ['Get Pro', 'Get Team', 'Get Scale']],
+    [SubscriptionTier.CREATOR, ['Get Pro', 'Get Team', 'Get Scale']],
+    [SubscriptionTier.PRO, ['Get Team', 'Get Scale']],
+    [SubscriptionTier.TEAM, ['Get Scale']],
+  ])('offers only the plans above %s', (subscriptionTier, offers) => {
+    useBrandMock.mockReturnValue({
+      isReady: true,
+      organizationId: 'org-123',
+      settings: { subscriptionTier },
+    });
+
+    render(<SettingsSubscriptionPage />);
+
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Get / })
+        .map((button) => button.textContent?.trim()),
+    ).toEqual(offers);
+  });
+
+  it.each([
+    [SubscriptionTier.CREATOR, 'Creator'],
+    [SubscriptionTier.TEAM, 'Team'],
+  ])(
+    'names the %s plan instead of reading it as Free',
+    (subscriptionTier, label) => {
+      useBrandMock.mockReturnValue({
+        isReady: true,
+        organizationId: 'org-123',
+        settings: { subscriptionTier },
+      });
+
+      render(<SettingsSubscriptionPage />);
+
+      expect(screen.getByText(label)).toBeInTheDocument();
+    },
+  );
+
   it.each([SubscriptionTier.FREE, 'payg'])(
     'hides the period end on the %s plan, which has no renewal',
     (subscriptionTier) => {

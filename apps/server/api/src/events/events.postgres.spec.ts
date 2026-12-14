@@ -438,12 +438,15 @@ describe.skipIf(!connectionString)(
       });
       const params = sessionsCreate.mock.calls[0]?.[0] as unknown as {
         cancel_url: string;
+        locale: string;
         success_url: string;
       };
       expect(params.cancel_url).toBe(
         'https://genfeed.test/fr/christmas/photos',
       );
       expect(params.success_url).toContain('/fr/christmas/thanks?');
+      // Stripe's page reads in the language of the page the buyer came from.
+      expect(params.locale).toBe('fr');
     });
 
     it('refuses an unknown look, an unknown event and a missing photo', async () => {
@@ -615,26 +618,46 @@ describe.skipIf(!connectionString)(
     });
 
     it('sends the ready email again when the page is read after a failed send', async () => {
-      const { orderId } = await payFor([LOOK_A]);
-      await settle(orderId);
-      // The first send failed: the order is ready but no email is recorded.
-      await prisma.eventOrder.update({
-        data: { deliveryEmailSentAt: null },
-        where: { id: orderId },
-      });
-      sentEmails.length = 0;
-
-      await orders.view(links.tokenFor(orderId));
-      await vi.waitFor(
-        async () => {
-          const current = await prisma.eventOrder.findUniqueOrThrow({
-            where: { id: orderId },
-          });
-          expect(current.deliveryEmailSentAt).not.toBeNull();
-        },
-        { interval: 25, timeout: 10_000 },
+      vi.mocked(notifications.deliverEmail).mockRejectedValueOnce(
+        new Error('Delivery failed'),
       );
-      expect(sentEmails).toHaveLength(1);
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const attachment = vi
+        .spyOn(library, 'attachReadyOrder')
+        .mockImplementationOnce(() => pending);
+      try {
+        const { orderId } = await payFor([LOOK_A]);
+        // The first email failed, but generation is still attaching the photos.
+        await vi.waitFor(
+          () => expect(attachment).toHaveBeenCalledWith(orderId),
+          { interval: 25, timeout: 10_000 },
+        );
+        const order = await prisma.eventOrder.findUniqueOrThrow({
+          where: { id: orderId },
+        });
+        expect(order.status).toBe('ready');
+        expect(order.deliveryEmailSentAt).toBeNull();
+
+        const token = links.tokenFor(orderId);
+        await Promise.all([orders.view(token), orders.view(token)]);
+        await vi.waitFor(
+          async () => {
+            const current = await prisma.eventOrder.findUniqueOrThrow({
+              where: { id: orderId },
+            });
+            expect(current.deliveryEmailSentAt).not.toBeNull();
+          },
+          { interval: 25, timeout: 10_000 },
+        );
+        expect(sentEmails).toHaveLength(1);
+        expect(sentEmails[0].idempotencyKey).toBe(`events/ready/${orderId}/1`);
+      } finally {
+        release();
+        attachment.mockRestore();
+      }
     });
 
     it('removes old unpaid photos and unpaid orders but keeps a paid order photo', async () => {
@@ -1049,8 +1072,21 @@ describe.skipIf(!connectionString)(
       });
       const params = sessionsCreate.mock.calls[0]?.[0] as unknown as {
         line_items: Array<{ price_data: { currency: string } }>;
+        locale: string;
       };
       expect(params.line_items[0].price_data.currency).toBe('eur');
+      expect(params.locale).toBe('en');
+
+      // Without a page language, the further pack reads in the order's.
+      sessionsCreate.mockClear();
+      await checkout.addLooks(links.tokenFor(orderId), {
+        lookKeys: [LOOK_A, LOOK_B],
+        photos: 3,
+      });
+      const fallback = sessionsCreate.mock.calls[0]?.[0] as unknown as {
+        locale: string;
+      };
+      expect(fallback.locale).toBe('fr');
     });
 
     it('puts every purchase of an address on one named Stripe customer and one named product', async () => {

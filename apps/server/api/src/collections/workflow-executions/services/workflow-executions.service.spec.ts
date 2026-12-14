@@ -10,6 +10,7 @@ import {
 import {
   buildHiddenSystemWorkflowMetadata,
   HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
+  SYSTEM_WORKFLOW_PRINCIPAL_ID,
 } from '@genfeedai/contracts/interfaces';
 import { WorkflowExecutionStatus as PrismaWorkflowExecutionStatus } from '@genfeedai/prisma';
 import { WORKFLOW_EXECUTION_TERMINAL_EVENT } from '../constants/workflow-execution-events.constants';
@@ -186,6 +187,59 @@ describe('WorkflowExecutionsService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('persists an admitted execution after an eight-second version read', async () => {
+    const { prisma, service } = makeService();
+    const principal = {
+      organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
+      userId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
+    };
+    prisma.$transaction.mockImplementationOnce(
+      async (callback, options?: { timeout?: number }) => {
+        const deadline = options?.timeout ?? 5_000;
+        let elapsed = 0;
+        return callback({
+          workflowVersion: {
+            findFirst: async () => {
+              elapsed += 8_000;
+              return {
+                ...principal,
+                workflow: {
+                  ...principal,
+                  metadata: {
+                    sourceType: HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
+                    systemWorkflow: buildHiddenSystemWorkflowMetadata({
+                      canonicalId: 'agent.turn.execute',
+                    }),
+                  },
+                },
+              };
+            },
+          },
+          workflowExecution: {
+            create: async () => {
+              if (elapsed >= deadline)
+                throw new Error(
+                  'Transaction expired before execution creation',
+                );
+              return { id: 'execution-1' };
+            },
+          },
+        });
+      },
+    );
+
+    await expect(
+      service.createExecution('user-1', 'org-1', {
+        workflowId: 'workflow-1',
+        workflowVersionId: 'version-1',
+        admission: {
+          selection: { mode: 'full', respectLocks: true },
+          trigger: { data: {}, platform: 'internal', type: 'manual' },
+        },
+      }),
+    ).resolves.toMatchObject({ id: 'execution-1' });
   });
 
   it('writes Prisma workflow execution statuses with database enum casing', async () => {
@@ -1523,4 +1577,88 @@ describe('WorkflowExecutionsService', () => {
       );
     },
   );
+
+  describe('task rollup reads', () => {
+    type ExecutionWhere = {
+      id: { in: string[] };
+      isDeleted: boolean;
+      organizationId: string;
+    };
+
+    const rows = [
+      { id: 'mine-2', organizationId: 'org-1', summary: 'second' },
+      { id: 'mine-1', organizationId: 'org-1', summary: 'first' },
+      { id: 'theirs', organizationId: 'org-2', summary: 'other org' },
+      {
+        id: 'deleted',
+        isDeleted: true,
+        organizationId: 'org-1',
+        summary: 'deleted',
+      },
+    ];
+    const requested = ['mine-1', 'theirs', 'deleted', 'mine-2'];
+
+    const makeRollupService = () => {
+      const harness = makeService();
+      harness.prisma.workflowExecution.findMany.mockImplementation(
+        async ({ where }: { where: ExecutionWhere }) =>
+          rows
+            .filter(
+              (row) =>
+                where.id.in.includes(row.id) &&
+                row.organizationId === where.organizationId &&
+                (row.isDeleted ?? false) === where.isDeleted,
+            )
+            .map((row) => ({
+              id: row.id,
+              progress: 40,
+              result: { metadata: { summary: row.summary } },
+              status: PrismaWorkflowExecutionStatus.COMPLETED,
+              workflow: { label: `${row.id} workflow` },
+            })),
+      );
+      return harness.service;
+    };
+
+    it("returns the organization's live executions in the order asked for", async () => {
+      const snapshots = await makeRollupService().findRollupSnapshots(
+        requested,
+        'org-1',
+      );
+
+      expect(
+        snapshots.map((execution) => ({
+          id: execution.id,
+          label: (execution.workflow as { label?: string }).label,
+          progress: execution.progress,
+          summary: execution.metadata?.summary,
+        })),
+      ).toEqual([
+        {
+          id: 'mine-1',
+          label: 'mine-1 workflow',
+          progress: 40,
+          summary: 'first',
+        },
+        {
+          id: 'mine-2',
+          label: 'mine-2 workflow',
+          progress: 40,
+          summary: 'second',
+        },
+      ]);
+    });
+
+    it("reads statuses of the organization's live executions only", async () => {
+      const statuses = await makeRollupService().findStatusesByIds(
+        requested,
+        'org-1',
+      );
+
+      expect(statuses.map((execution) => execution.id).sort()).toEqual([
+        'mine-1',
+        'mine-2',
+      ]);
+    });
+  });
 });

@@ -84,8 +84,6 @@
       "stale_source_preview": "Les aperçus de sources sont obsolètes.",
       "refresh_failed": "Échec de la collecte."
     },
-    "brandDescription": "Sujets et vidéos associés à cette marque, avec les hashtags et les sons observés dans ces vidéos. Les preuves manquantes ou expirées restent vides.",
-    "marketDescription": "Tendances globales du marché, toutes marques confondues. Les hashtags et les sons sont observés dans les vidéos de la période sélectionnée.",
     "noScopedHashtags": "Aucun hashtag observé pour ces filtres. Essayez une autre plateforme, une autre période ou le Marché.",
     "noScopedSounds": "Aucun son TikTok observé pour ces filtres. Essayez une autre plateforme, une autre période ou le Marché.",
     "platformFilter": "Plateforme de la tendance",
@@ -95,11 +93,27 @@
     "playbackUpgrade": "La lecture des vidéos TikTok et Instagram dans Genfeed est réservée aux offres payantes.",
     "viewPlans": "Voir les offres",
     "playbackUnavailable": "Cette vidéo ne peut pas être lue ici. Ouvrez-la sur la plateforme.",
-    "scopeLabel": "Périmètre de recherche",
-    "forBrand": "Pour cette marque",
-    "marketView": "Marché",
-    "popularNow": "Populaire actuellement · {window}. La couverture varie ; la croissance nécessite un historique mesuré.",
-    "coverage": "{fresh} segments de source à jour sur {total}."
+    "news": {
+      "title": "Actualités",
+      "description": "Des actualités issues de vos flux RSS et d’une recherche, classées selon la niche de cette marque. Le brouillon attend dans Approbations ; rien n’est publié d’ici.",
+      "ranked": "{shown} actualités sur {total}, classées selon {terms}",
+      "unranked": "{shown} actualités sur {total}, les plus récentes d’abord",
+      "noNiche": "Cette marque n’a pas de niche définie : les actualités sont classées par date. Ajoutez une niche dans les réglages de la marque pour les classer.",
+      "loadError": "Impossible de charger les actualités. Rechargez pour réessayer.",
+      "emptyTitle": "Aucune actualité sur cette période",
+      "emptyDescription": "Essayez 7 jours ou ajoutez un flux RSS qui couvre la niche de cette marque.",
+      "manageFeeds": "Gérer les flux RSS",
+      "draftFor": "Brouillon pour",
+      "timeframe": "Publiées depuis",
+      "draftPost": "Rédiger un post",
+      "draftArticle": "Rédiger un article",
+      "generateImage": "Générer une image",
+      "openPost": "Vérifier le post",
+      "openArticle": "Vérifier l’article",
+      "openImage": "Vérifier l’image",
+      "queued": "Brouillon ajouté aux Approbations.",
+      "draftError": "Impossible de créer le brouillon. Cliquez à nouveau pour réessayer."
+    }
   },
   "platformStatus": {
     "available": "Disponible",

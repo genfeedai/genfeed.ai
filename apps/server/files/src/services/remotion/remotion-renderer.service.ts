@@ -2,6 +2,10 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { RemotionRenderCancellationService } from '@files/services/remotion/remotion-render-cancellation.service';
 import {
+  readRenderMachine,
+  resolveRenderParallelism,
+} from '@files/services/remotion/render-parallelism.util';
+import {
   EDITOR_RENDER_TIMEOUT_MS,
   EDITOR_RENDERER_VERSION,
   type IEditorRenderJobParams,
@@ -91,17 +95,23 @@ export class RemotionRendererService {
           rejectLifecycle?.(new EditorRenderTimeoutError());
         }, EDITOR_RENDER_TIMEOUT_MS);
 
+        const machine = readRenderMachine();
+        const parallelism = resolveRenderParallelism(machine, composition);
+        this.logger.log('Rendering editor composition', {
+          ...machine,
+          ...parallelism,
+          jobId,
+        });
+
         await renderMedia({
+          ...parallelism,
           audioCodec: 'aac',
           cancelSignal: renderCancellation.cancelSignal,
           chromiumOptions: { enableMultiProcessOnLinux: true },
           codec: 'h264',
           composition,
-          concurrency: 1,
-          disallowParallelEncoding: true,
           inputProps,
           logLevel: 'warn',
-          offthreadVideoThreads: 1,
           onProgress: ({ progress }) => onProgress(progress),
           outputLocation,
           overwrite: true,

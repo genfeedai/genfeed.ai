@@ -8,6 +8,7 @@ import {
 describe('file queue contracts', () => {
   it('preserves the queue names consumed across the server boundary', () => {
     expect(FILE_QUEUE_NAMES).toEqual({
+      EDITOR_RENDER: 'editor-render',
       FILE_PROCESSING: 'file-processing',
       IMAGE_PROCESSING: 'image-processing',
       TASK_PROCESSING: 'task-processing',

@@ -15,8 +15,10 @@ import { formatDuration } from '@genfeedai/helpers/video-duration.helper';
 import { Image as IngredientImage } from '@genfeedai/models/ingredients/image.model';
 import { Video } from '@genfeedai/models/ingredients/video.model';
 import { getIngredientRecovery } from '@genfeedai/utils/media/ingredient-recovery.util';
+import { buildGenerationEtaSnapshot } from '@helpers/generation-eta.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { logger } from '@services/core/logger.service';
+import GenerationPlaceholder from '@ui/feedback/generation-placeholder/GenerationPlaceholder';
 import GenerationStatus from '@ui/feedback/generation-status/GenerationStatus';
 import BrandModeBadge from '@ui/ingredients/brand-mode-badge';
 import {
@@ -27,7 +29,6 @@ import MediaPlayer from '@ui/media-player/MediaPlayer';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { buttonVariants } from '@ui/primitives/button.variants';
-import { Skeleton } from '@ui/primitives/skeleton';
 import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
 import {
   Film,
@@ -174,6 +175,7 @@ export default function StudioPlaygroundCard({
 }: StudioPlaygroundCardProps): ReactElement {
   const translate = useTranslations('pages.studioPlayground');
   const translateRecovery = useTranslations('pages.library.recovery');
+  const translateStatus = useTranslations('ui.generationStatus');
   const { href } = useOrgUrl();
   const { label } = getStudioPlaygroundTypeConfig(job.type);
   const accessibleLabel = studioAssetAccessibleLabel(job);
@@ -643,11 +645,23 @@ export default function StudioPlaygroundCard({
           />
         ) : null}
         {isPending ? (
-          <>
-            <Skeleton
-              className="absolute inset-0 size-full rounded-card"
-              variant="rounded"
-            />
+          <GenerationPlaceholder
+            className="absolute inset-0"
+            estimatedDurationMs={
+              buildGenerationEtaSnapshot({
+                type: isVideo ? 'video' : isAudio ? 'music' : 'image',
+                model: job.modelKey ?? job.recipe?.modelKey,
+                width,
+                height,
+                resolution: job.recipe?.resolution,
+                durationSeconds: job.recipe?.duration,
+              })?.estimatedDurationMs
+            }
+            label={translateStatus('generating', {
+              asset: label.toLowerCase(),
+            })}
+            startedAt={job.createdAt || undefined}
+          >
             <GenerationStatus
               assetLabel={label.toLowerCase()}
               className="relative z-10"
@@ -662,7 +676,7 @@ export default function StudioPlaygroundCard({
               startedAt={job.createdAt || undefined}
               status={job.phase ?? 'generating'}
             />
-          </>
+          </GenerationPlaceholder>
         ) : null}
 
         {isFailed && job.phase === 'cancelled' ? (

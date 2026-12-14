@@ -1,8 +1,10 @@
 import {
+  buildNicheTrendsRefreshWorkflowDefinition,
   buildScopedTrendsRefreshWorkflowDefinition,
   buildScopedTrendTaskWorkflowDefinition,
   buildTrendDatasetTaskWorkflowDefinition,
   buildTrendsRefreshWorkflowDefinition,
+  NICHE_REFRESH_START_DELAY_MS,
   SCOPED_REFRESH_MAX_CONCURRENCY,
   SCOPED_REFRESH_START_DELAY_MS,
   TRENDS_MAINTENANCE_ACTION_IDS,
@@ -66,5 +68,28 @@ describe('trends maintenance workflow definitions', () => {
     expect(task.definition.nodes).toEqual([
       expect.objectContaining({ type: 'genfeedAction' }),
     ]);
+  });
+
+  it('asks only the niche refresh for brand niche searches', () => {
+    const discoverConfig = (
+      definition: ReturnType<typeof buildScopedTrendsRefreshWorkflowDefinition>,
+    ) =>
+      definition.definition.nodes.find((node) => node.id === 'discover-scoped')
+        ?.data.config;
+
+    expect(
+      discoverConfig(buildNicheTrendsRefreshWorkflowDefinition()),
+    ).toMatchObject({
+      actionId: TRENDS_MAINTENANCE_ACTION_IDS.DISCOVER_SCOPED,
+      parameters: { dataset: 'niche-videos' },
+    });
+    expect(
+      discoverConfig(buildScopedTrendsRefreshWorkflowDefinition()),
+    ).toMatchObject({ parameters: {} });
+    // Off the */5 ticks, and not in the minute the scoped refresh starts.
+    expect(NICHE_REFRESH_START_DELAY_MS % (5 * 60 * 1000)).not.toBe(0);
+    expect(NICHE_REFRESH_START_DELAY_MS).not.toBe(
+      SCOPED_REFRESH_START_DELAY_MS,
+    );
   });
 });

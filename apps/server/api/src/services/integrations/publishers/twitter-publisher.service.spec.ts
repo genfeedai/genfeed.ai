@@ -805,9 +805,30 @@ describe('TwitterPublisherService', () => {
             executionState: TargetExecutionState.FAILED,
             success: false,
           });
+          expect(logger.error).toHaveBeenCalledWith(
+            expect.stringContaining('quote post was not published'),
+            expect.objectContaining({ code: 'x_quoted_post_unavailable' }),
+          );
           expect(result.error).toBe(
             `The quoted X post ${quotedId} no longer exists (it may have been deleted), so this quote post was not published.`,
           );
+        });
+
+        it('explains an author or mention restriction without suggesting a plan upgrade', async () => {
+          mockTweet.mockRejectedValue(
+            Object.assign(new Error('Forbidden'), {
+              code: 403,
+              data: {
+                detail:
+                  'Quote denied. The account must be mentioned or be the author.',
+              },
+            }),
+          );
+          mockSingleTweet.mockResolvedValue({ data: { id: quotedId } });
+          const result = await service.publish(createPublishContext(quotePost));
+          expect(result.errorCode).toBe('x_quote_refused');
+          expect(result.error).toContain('mentions');
+          expect(result.error).not.toContain('Enterprise');
         });
 
         it('reports a 403 on a quote as X refusing the quote', async () => {
@@ -821,7 +842,17 @@ describe('TwitterPublisherService', () => {
 
           const result = await service.publish(createPublishContext(quotePost));
 
-          expect(result.errorCode).toBe('x_quote_refused');
+          expect(result).toMatchObject({
+            success: false,
+            executionState: TargetExecutionState.FAILED,
+            errorCode: 'x_quote_refused',
+            externalId: null,
+          });
+          expect(logger.warn).toHaveBeenCalledWith(
+            expect.stringContaining('quote post was not published'),
+            expect.objectContaining({ code: 'x_quote_refused' }),
+          );
+          expect(logger.error).not.toHaveBeenCalled();
           expect(result.error).toContain('Enterprise API plans');
           expect(result.error).toContain('Request failed with code 403');
         });

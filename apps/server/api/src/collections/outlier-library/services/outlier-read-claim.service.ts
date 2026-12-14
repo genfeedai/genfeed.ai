@@ -1,6 +1,7 @@
 import { startOfReadWeek } from '@api/collections/outlier-library/outlier-library-weekly-read.constants';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { OutlierLibraryPlatform } from '@genfeedai/contracts/interfaces';
+import type { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -32,7 +33,9 @@ export class OutlierReadClaimService {
 
   /**
    * Claims the creator whose last attempt is oldest, or returns null when
-   * none is due or the week's budget for the platform is spent.
+   * none is due or the week's budget for the platform is spent. A due creator
+   * in one of `preferredNiches` goes first, so a cap too small for everyone is
+   * spent on the niches brands are in; the rest follow when none is left.
    */
   async claimNext(
     platform: OutlierLibraryPlatform,
@@ -41,9 +44,10 @@ export class OutlierReadClaimService {
       claimId: string;
       leaseMs: number;
       now: Date;
+      preferredNiches?: readonly string[];
     },
   ): Promise<ClaimedOutlierCreator | null> {
-    const { cap, claimId, leaseMs, now } = options;
+    const { cap, claimId, leaseMs, now, preferredNiches = [] } = options;
     const weekStart = startOfReadWeek(now);
     if (cap <= 0) {
       return null;
@@ -80,14 +84,13 @@ export class OutlierReadClaimService {
     }
 
     for (;;) {
-      const candidate = await this.prisma.outlierCreator.findFirst({
-        orderBy: [
-          { lastReadAttemptAt: { nulls: 'first', sort: 'asc' } },
-          { id: 'asc' },
-        ],
-        select: { externalId: true, handle: true, id: true },
-        where: due,
-      });
+      const candidate =
+        (preferredNiches.length > 0
+          ? await this.findOldest({
+              ...due,
+              nicheTags: { hasSome: [...preferredNiches] },
+            })
+          : null) ?? (await this.findOldest(due));
       if (!candidate) {
         await this.refund(platform, weekStart);
         return null;
@@ -107,6 +110,17 @@ export class OutlierReadClaimService {
       }
       // Another worker took this creator first; look at the next one.
     }
+  }
+
+  private findOldest(where: Prisma.OutlierCreatorWhereInput) {
+    return this.prisma.outlierCreator.findFirst({
+      orderBy: [
+        { lastReadAttemptAt: { nulls: 'first', sort: 'asc' } },
+        { id: 'asc' },
+      ],
+      select: { externalId: true, handle: true, id: true },
+      where,
+    });
   }
 
   /**

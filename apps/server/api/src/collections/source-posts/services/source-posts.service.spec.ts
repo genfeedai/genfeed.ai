@@ -721,6 +721,35 @@ describe('SourcePostsService', () => {
     expect(result.draftId).toBe('draft-1');
   });
 
+  it('drafts from a Threads post for the Threads account, not for X', async () => {
+    sourcePost.findFirst.mockResolvedValue({
+      brandId: 'brand-1',
+      externalId: 'thread-1',
+      id: 'source-post-1',
+      organizationId: 'org-1',
+      platform: SocialSourcePlatform.THREADS,
+      text: 'Interesting AI post',
+    });
+    credentialsService.findOne.mockResolvedValue({
+      id: 'credential-1',
+      platform: 'threads',
+    });
+    post.create.mockResolvedValue({ id: 'draft-1' });
+
+    await service.createDraftFromPost(
+      'source-post-1',
+      { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
+      { actionType: SourcePostActionType.QUOTE },
+    );
+
+    expect(credentialsService.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({ platform: 'threads' }),
+    );
+    expect(post.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ quoteTweetId: null }),
+    });
+  });
+
   it('creates a native repost draft labeled distinctly from quote', async () => {
     sourcePost.findFirst.mockResolvedValue({
       authorHandle: 'genfeed',

@@ -17,6 +17,7 @@ import {
 import { cn } from '@genfeedai/helpers';
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import Card from '@ui/card/Card';
+import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -27,18 +28,7 @@ import FaqGrid from '@web-components/content/FaqGrid';
 import SectionHeader from '@web-components/marketing/SectionHeader';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { localizedPath } from '@website-src/i18n/locale-pages';
-import {
-  ArrowRight,
-  BookOpen,
-  Check,
-  type LucideIcon,
-  Mail,
-  Music,
-  Play,
-  Radio,
-  ShieldCheck,
-  UserPlus,
-} from 'lucide-react';
+import { ArrowRight, Check, Play, ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { filmDuration, formatPrice } from './christmas-format';
@@ -145,13 +135,8 @@ const INCLUDED: FilmPhrase[] = [
   'incMp4',
 ];
 
-const ADDON_ICONS: Record<FilmAddon, LucideIcon> = {
-  book: BookOpen,
-  extraPerson: UserPlus,
-  letter: Mail,
-  radio: Radio,
-  song: Music,
-};
+/** An illustration of each extra, drawn in the film's style. */
+const addonImage = (addon: FilmAddon) => film(`addons/${addon}.webp`);
 
 const FAQ: { answer: FilmPhrase; question: FilmPhrase }[] = [
   { answer: 'freeA', question: 'freeQ' },
@@ -200,16 +185,11 @@ function FilmCard({
       <figure className="relative rotate-1 rounded-3xl border border-border bg-card p-3 shadow-lg md:p-4">
         <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-muted">
           {CHRISTMAS_FILM.sampleUrl ? (
-            <video
-              className="size-full object-cover"
-              controls
-              playsInline
-              poster={scene('hero-tv')}
-              preload="metadata"
+            <VideoPlayer
               src={CHRISTMAS_FILM.sampleUrl}
-            >
-              <track kind="captions" />
-            </video>
+              mediaProps={{ poster: scene('hero-tv'), preload: 'metadata' }}
+              mediaClassName="object-cover"
+            />
           ) : (
             <>
               <Image
@@ -663,18 +643,25 @@ export function FilmOffer({ locale, recipient }: FilmLandingProps) {
           title={t('extras')}
         />
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {FILM_ADDONS.map((k) => {
-            const Icon = ADDON_ICONS[k];
-            return (
-              <Card
-                as="li"
-                className="flex flex-col"
-                key={k}
-                padding={CardPadding.LG}
-                variant={CardVariant.BORDERED}
-              >
-                <Icon aria-hidden="true" className={cn('size-6', EVERGREEN)} />
-                <Text as="p" className="mt-4 flex-1" weight="medium">
+          {FILM_ADDONS.map((k) => (
+            <Card
+              as="li"
+              className="flex flex-col overflow-hidden"
+              key={k}
+              padding={CardPadding.NONE}
+              variant={CardVariant.BORDERED}
+            >
+              <div className="relative aspect-square bg-card">
+                <Image
+                  alt=""
+                  className="object-cover"
+                  fill
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 20vw"
+                  src={addonImage(k)}
+                />
+              </div>
+              <div className="flex flex-1 flex-col p-5">
+                <Text as="p" className="flex-1" weight="medium">
                   {t(k)}
                 </Text>
                 <Text
@@ -685,9 +672,9 @@ export function FilmOffer({ locale, recipient }: FilmLandingProps) {
                 >
                   {formatPrice(CHRISTMAS_FILM.addons[k][currency], locale)}
                 </Text>
-              </Card>
-            );
-          })}
+              </div>
+            </Card>
+          ))}
         </ul>
       </section>
     </>

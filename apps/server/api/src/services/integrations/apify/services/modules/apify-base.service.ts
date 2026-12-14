@@ -393,13 +393,18 @@ export class ApifyBaseService {
 
     try {
       // The shared axios interceptor reports every rejected status as an
-      // error, so a 404 start is read as a response and classified here.
+      // error, so handle payment and missing-actor refusals here.
       const runResponse = await firstValueFrom(
         this.httpService.post<ApifyActorRunResponse>(url, input, {
           headers: this.buildAuthHeaders(token),
           validateStatus: isApifyStartAccepted,
         }),
       );
+      if (runResponse.status === 402) {
+        this.rejectPaymentRequired(scope, actorId, capability, {
+          response: runResponse,
+        });
+      }
       if (runResponse.status === APIFY_ACTOR_NOT_FOUND_STATUS) {
         const until = this.actorAvailability.markUnavailable(scope, actorId);
         this.loggerService.warn(
@@ -439,7 +444,10 @@ export class ApifyBaseService {
       });
       return items;
     } catch (error: unknown) {
-      if (error instanceof ApifyActorUnavailableException) {
+      if (
+        error instanceof ApifyActorUnavailableException ||
+        error instanceof ApifyAccountSuspendedException
+      ) {
         throw error;
       }
 
@@ -542,6 +550,34 @@ export class ApifyBaseService {
     return suspension;
   }
 
+  private rejectPaymentRequired(
+    scope: string,
+    actorId: string,
+    capability: string,
+    refusal: unknown,
+  ): never {
+    if (isApifyAccountLimitError(refusal)) {
+      throw this.buildAccountLimitException(
+        this.recordAccountLimit(scope, actorId, refusal),
+      );
+    }
+    // An actor may require a separate subscription. Keep other actors available.
+    const until = this.actorAvailability.markUnavailable(
+      scope,
+      actorId,
+      Date.now(),
+      ApifyBaseService.ACCOUNT_LIMIT_SUSPENSION_MS,
+      false,
+    );
+    this.loggerService.warn('Apify actor requires payment', {
+      actorId,
+      caller: currentApifyCaller(),
+      scope,
+      until,
+    });
+    throw new ApifyActorUnavailableException(capability, until, false);
+  }
+
   /**
    * Record a usage-limit refusal and surface it as one actionable line rather
    * than an anonymous axios stack on every scheduled call.
@@ -550,7 +586,7 @@ export class ApifyBaseService {
     scope: string,
     actorId: string,
     error: unknown,
-  ): void {
+  ): ApifyAccountLimitSuspension {
     const suspendedUntilMs =
       Date.now() + ApifyBaseService.ACCOUNT_LIMIT_SUSPENSION_MS;
 
@@ -567,6 +603,7 @@ export class ApifyBaseService {
       undefined,
       { actorId, scope, suspendedUntilMs },
     );
+    return suspension;
   }
 
   private buildAccountLimitException(

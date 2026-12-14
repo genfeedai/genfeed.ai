@@ -413,30 +413,17 @@ export class ModelCatalogSeedService {
     return activeDefault.key === entry.key;
   }
 
-  /**
-   * An operator demotion is `isLegacy` (the "hide this row" flag only
-   * `ModelsService.transitionLifecycle` sets — the catalog always seeds it
-   * false, so a curated LEGACY row stays selectable) or a row already sitting
-   * at RETIRED. That pair is exactly what the dropped `isDeprecated` column
-   * used to spell, since it was only ever written as `isLegacy || isRetired`.
-   */
-  // `lifecycle` arrives as Prisma's generated enum, a nominally distinct type
-  // from the domain `ModelLifecycle` even though the enum rule keeps both
-  // label sets identical. Typing the row's column as the persisted string and
-  // comparing against a domain member keeps the two in step without a cast.
+  // The operator's hide flag survives catalog updates, but still allows a
+  // further demotion to LEGACY or RETIRED.
   private isLifecyclePinnedByOperator(
-    existingRow: { isLegacy: boolean; lifecycle: string } | null,
+    existingRow: ExistingModelRow | null,
     entry: ModelCatalogSeedEntry,
   ): boolean {
-    if (!existingRow) {
-      return false;
-    }
-    const hasOperatorDemotion =
-      existingRow.isLegacy || existingRow.lifecycle === ModelLifecycle.RETIRED;
-    const isCatalogDemotion =
-      entry.lifecycle === ModelLifecycle.LEGACY ||
-      entry.lifecycle === ModelLifecycle.RETIRED;
-    return hasOperatorDemotion && !isCatalogDemotion;
+    return (
+      existingRow?.isLegacy === true &&
+      entry.lifecycle !== ModelLifecycle.LEGACY &&
+      entry.lifecycle !== ModelLifecycle.RETIRED
+    );
   }
 
   private async upsertEntry(
@@ -474,6 +461,10 @@ export class ModelCatalogSeedService {
       select: EXISTING_MODEL_SELECT,
       where: { key: entry.key },
     })) as ExistingModelRow | null;
+    // Retirement is terminal, even for a catalog default or a zero-cost
+    // draft that first curation would otherwise switch back on.
+    if (existingRow?.lifecycle === ModelLifecycle.RETIRED) return 'unchanged';
+
     // Fields an operator edited on this row stay theirs: the sync stops
     // writing them, so an approval or correction survives the next deploy.
     const sharedForUpdate = withoutOperatorOverrides(shared, existingRow);

@@ -49,6 +49,7 @@ describe('agent-thread-title.util', () => {
             '{"title":"This Is Untrusted User Generated","content":"Here is the plan."}',
           prompt: rawPrompt,
           seedTitle: rawPrompt,
+          taggedTitle: null,
         }).title,
       ).toBe('Launch Plan');
     });
@@ -78,6 +79,7 @@ describe('agent-thread-title.util', () => {
           assistantContent: 'Hello',
           prompt: 'hi',
           seedTitle: '',
+          taggedTitle: null,
         }),
       ).toEqual({ content: 'Hello', title: null });
     });
@@ -88,6 +90,7 @@ describe('agent-thread-title.util', () => {
           '{"title":"Launch Plan","content":"Here is the plan."}',
         prompt: 'draft a launch plan',
         seedTitle: 'draft a launch plan',
+        taggedTitle: null,
       });
       expect(result.content).toBe('Here is the plan.');
       expect(result.title).toBe('Launch Plan');
@@ -101,6 +104,7 @@ describe('agent-thread-title.util', () => {
         assistantContent: leakedReply,
         prompt: 'schedule my posts for the week',
         seedTitle: 'schedule my posts for the week',
+        taggedTitle: null,
       });
       expect(result.content).toBe(
         "I'll check your review queue for pending drafts first.\n\nI'll pull up your review queue to see what's ready to schedule.",
@@ -113,20 +117,40 @@ describe('agent-thread-title.util', () => {
         assistantContent: leakedReply,
         prompt: 'schedule my posts for the week',
         seedTitle: '',
+        taggedTitle: null,
       });
       expect(result.content).not.toContain('{');
       expect(result.title).toBeNull();
     });
 
-    it('leaves JSON the user asked for alone on a later reply', () => {
-      const reply = 'Here is the config:\n{"retries":3,"mode":"fast"}';
-      expect(
-        extractThreadEnvelope({
-          assistantContent: reply,
-          prompt: 'give me json',
-          seedTitle: '',
-        }).content,
-      ).toBe(reply);
+    it('prefers the tagged title over one in a leaked envelope', () => {
+      const result = extractThreadEnvelope({
+        assistantContent: leakedReply,
+        prompt: 'schedule my posts for the week',
+        seedTitle: 'schedule my posts for the week',
+        taggedTitle: 'Weekly Post Schedule',
+      });
+      expect(result.title).toBe('Weekly Post Schedule');
+      expect(result.content).not.toContain('{');
+    });
+
+    it.each([
+      ['a first reply', 'give me json'],
+      ['a later reply', ''],
+    ])('leaves JSON the user asked for alone on %s', (_name, seedTitle) => {
+      for (const reply of [
+        'Here is the config:\n{"retries":3,"mode":"fast"}',
+        '{"content":"Hello","retries":3}',
+      ]) {
+        expect(
+          extractThreadEnvelope({
+            assistantContent: reply,
+            prompt: 'give me json',
+            seedTitle,
+            taggedTitle: null,
+          }).content,
+        ).toBe(reply);
+      }
     });
   });
 

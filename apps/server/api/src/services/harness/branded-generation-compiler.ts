@@ -260,33 +260,43 @@ function copyJsonData(
   }
 }
 
+type ContributionSource = 'profile' | 'pack' | 'learning';
+
 function orderedContribution(
   contribution: ContentHarnessContribution,
-  untrusted: boolean,
+  source: ContributionSource,
 ): ContentHarnessContribution {
+  // Only fixed categories and the producer boundary may leave this validator.
+  const invalid = (category: string) =>
+    new TypeError(`Invalid harness ${source} contribution (${category})`);
   if (Object.getOwnPropertySymbols(contribution).length)
-    throw new TypeError('Invalid harness contribution fields');
+    throw invalid('symbol');
   const descriptors = Object.getOwnPropertyDescriptors(contribution);
   if (
     Object.keys(descriptors).some(
       (key) => !CONTRIBUTION_FIELDS.some((field) => field === key),
     )
   )
-    throw new TypeError('Invalid harness contribution fields');
+    throw invalid('unknown field');
   const output: ContentHarnessContribution = {};
   for (const field of CONTRIBUTION_FIELDS) {
     const descriptor = descriptors[field];
     if (!descriptor) continue;
-    if (!('value' in descriptor) || !descriptor.enumerable)
-      throw new TypeError('Invalid harness contribution fields');
+    if (!('value' in descriptor)) throw invalid('accessor');
+    if (!descriptor.enumerable) throw invalid('hidden field');
     const value: unknown = descriptor.value;
     if (value === undefined) continue;
-    const copied = copyJsonData(value, untrusted);
+    let copied: unknown;
+    try {
+      copied = copyJsonData(value, source === 'profile');
+    } catch {
+      throw invalid('invalid JSON');
+    }
     if (
       !Array.isArray(copied) ||
       (field !== 'sources' && copied.some((entry) => typeof entry !== 'string'))
     )
-      throw new TypeError('Invalid harness contribution fields');
+      throw invalid('invalid array');
     Object.defineProperty(output, field, { value: copied, enumerable: true });
   }
   return output;
@@ -294,9 +304,10 @@ function orderedContribution(
 
 export function renderSnapshotHarnessContribution(
   contribution: ContentHarnessContribution,
-  untrusted: boolean,
+  source: ContributionSource,
 ): BrandContextContribution | null {
-  const ordered = orderedContribution(contribution, untrusted);
+  const ordered = orderedContribution(contribution, source);
+  const untrusted = source === 'profile';
   if (!CONTRIBUTION_FIELDS.some((field) => ordered[field]?.length)) return null;
   return {
     header: '',
@@ -318,7 +329,7 @@ export function classifySnapshotLearningSource(
 ] {
   let actual: ContentHarnessContribution;
   try {
-    actual = orderedContribution(contribution, false);
+    actual = orderedContribution(contribution, 'learning');
   } catch {
     return [
       ContentLearningArm.BASELINE,
@@ -689,7 +700,7 @@ function prepareSnapshotLearningStage(
   if (learningFailure)
     return [learning, [], compatibilityDiagnostics, learningFailure];
   const learningSection = source
-    ? renderSnapshotHarnessContribution(contribution, false)
+    ? renderSnapshotHarnessContribution(contribution, 'learning')
     : null;
   const learningId =
     source === 'global_release'

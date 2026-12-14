@@ -16,6 +16,7 @@ import { TrendBrandNicheVideoService } from '@api/collections/trends/services/mo
 import { TrendBrandReadService } from '@api/collections/trends/services/modules/trend-brand-read.service';
 import { TrendContentIdeasService } from '@api/collections/trends/services/modules/trend-content-ideas.service';
 import { TrendCorpusFreshnessService } from '@api/collections/trends/services/modules/trend-corpus-freshness.service';
+import { TrendCoverService } from '@api/collections/trends/services/modules/trend-cover.service';
 import { TrendFetchService } from '@api/collections/trends/services/modules/trend-fetch.service';
 import { TrendFilteringService } from '@api/collections/trends/services/modules/trend-filtering.service';
 import { TrendPlaybackService } from '@api/collections/trends/services/modules/trend-playback.service';
@@ -171,6 +172,7 @@ import { Module } from '@nestjs/common';
     TrendBrandNicheVideoService,
     TrendBrandReadService,
     TrendBrandDigestService,
+    TrendCoverService,
     TrendPlaybackService,
     TrendThumbnailService,
     TrendVideoService,

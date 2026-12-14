@@ -172,11 +172,37 @@ export interface IBusinessAnalytics {
   comparisons: IBusinessAnalyticsComparisons;
 }
 
+export interface DailyBriefData {
+  isEnabled: boolean;
+  localTime: string;
+  timezone: string | null;
+  brief: { hit: string; flop: string; nextPost: string } | null;
+}
 export class AnalyticsService extends HTTPBaseService {
   constructor(token: string) {
     super(`${EnvironmentService.apiEndpoint}/analytics`, token);
   }
 
+  public static forOrganization(token: string, organizationId: string) {
+    const client = new AnalyticsService(token);
+    client.bindRequestOrganization(organizationId);
+    return client;
+  }
+  async dailyBrief(brandId: string, signal?: AbortSignal) {
+    const response = await this.instance.get<JsonApiResponseDocument>(
+      'daily-brief',
+      { params: { brandId }, signal },
+    );
+    return deserializeResource<DailyBriefData>(response.data);
+  }
+  async saveDailyBrief(body: {
+    brandId: string;
+    isEnabled: boolean;
+    localTime: string;
+    timezone: string;
+  }) {
+    await this.instance.patch('daily-brief', body);
+  }
   public static getInstance(token: string): AnalyticsService {
     return HTTPBaseService.getBaseServiceInstance(
       AnalyticsService,

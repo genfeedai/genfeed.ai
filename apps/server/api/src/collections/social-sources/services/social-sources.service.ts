@@ -12,6 +12,9 @@ import {
   buildProfileUrl,
   normalizeHandle,
   normalizePlatform,
+  resolveSourceType,
+  resolveXListId,
+  toSocialSourcePlatform,
 } from '@api/collections/social-sources/utils/social-source-handle.util';
 import type { SourcePostDocument } from '@api/collections/source-posts/schemas/source-post.schema';
 import { SourcePostsService } from '@api/collections/source-posts/services/source-posts.service';
@@ -25,10 +28,12 @@ import {
 import { SourceCollectorService } from '@api/services/source-collector/source-collector.service';
 import type {
   CollectedSourcePost,
+  SourceCollectContext,
   SourceCollectResult,
 } from '@api/services/source-collector/source-collector.types';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  buildXListUrl,
   parseSocialPostUrl,
   SocialSourcePlatform,
   SocialSourceType,
@@ -84,7 +89,12 @@ export class SocialSourcesService {
     await this.ensureBrandAccess(context.organizationId, context.brandId);
 
     const platform = normalizePlatform(dto.platform);
-    const handle = normalizeHandle(platform, dto.handle);
+    const listId = resolveXListId(platform, dto.handle, dto.sourceType);
+    const handle = listId ?? normalizeHandle(platform, dto.handle);
+    const sourceType = listId
+      ? SocialSourceType.LIST
+      : resolveSourceType(platform, dto.sourceType);
+    const isSearch = sourceType === SocialSourceType.SEARCH;
     await this.ensureCredentialAccess(dto.credentialId, context, platform);
     const source = await this.prisma.socialSource.create({
       data: {
@@ -92,7 +102,7 @@ export class SocialSourcesService {
         bio: dto.bio ?? null,
         brandId: context.brandId,
         credentialId: dto.credentialId ?? null,
-        displayName: dto.displayName ?? null,
+        displayName: isSearch ? handle : (dto.displayName ?? null),
         externalId: dto.externalId ?? null,
         followersCount: dto.followersCount ?? null,
         handle,
@@ -100,8 +110,12 @@ export class SocialSourcesService {
         metadata: {},
         organizationId: context.organizationId,
         platform,
-        profileUrl: dto.profileUrl ?? buildProfileUrl(platform, handle),
-        sourceType: dto.sourceType ?? SocialSourceType.ACCOUNT,
+        profileUrl: listId
+          ? buildXListUrl(listId)
+          : isSearch
+            ? buildProfileUrl(platform, handle)
+            : (dto.profileUrl ?? buildProfileUrl(platform, handle)),
+        sourceType,
         userId: context.userId,
       },
     });
@@ -207,6 +221,11 @@ export class SocialSourcesService {
       throw new BadRequestException(
         'Connected timelines are managed through Following.',
       );
+    if (changesFixedIdentity(existing, dto)) {
+      throw new BadRequestException(
+        'An X List or a keyword search cannot become another source. Remove it and follow the new one instead.',
+      );
+    }
     const platform = dto.platform
       ? normalizePlatform(dto.platform)
       : normalizePlatform(existing.platform);
@@ -279,9 +298,41 @@ export class SocialSourcesService {
     context: Pick<RequestContext, 'organizationId' | 'brandId'>,
   ): Promise<SocialSourceValidationResult> {
     const platform = normalizePlatform(platformInput);
-    const handle = normalizeHandle(platform, handleInput);
+    const listId = resolveXListId(platform, handleInput);
+    const handle = listId ?? normalizeHandle(platform, handleInput);
     try {
       await this.ensureBrandAccess(context.organizationId, context.brandId);
+      if (listId) {
+        const displayName = await this.sourceCollector.resolveListName(listId);
+        return displayName
+          ? {
+              displayName,
+              externalId: listId,
+              handle: listId,
+              platform,
+              profileUrl: buildXListUrl(listId),
+              sourceType: SocialSourceType.LIST,
+              valid: true,
+            }
+          : { error: 'List not found, or it is private', valid: false };
+      }
+      if (platform === SocialSourcePlatform.THREADS) {
+        // A phrase nobody used today is still worth following, so only a
+        // refused search is invalid.
+        await this.sourceCollector.collectSearch(handle, {
+          brandId: context.brandId,
+          limit: 1,
+          organizationId: context.organizationId,
+        });
+        return {
+          displayName: handle,
+          handle,
+          platform,
+          profileUrl: buildProfileUrl(platform, handle),
+          sourceType: SocialSourceType.SEARCH,
+          valid: true,
+        };
+      }
       // Following validates with replies included so reply-heavy accounts still match.
       const collected = await this.sourceCollector.collectTimeline(
         platform,
@@ -592,28 +643,38 @@ export class SocialSourcesService {
       // Own-account sources collect as their credential so the official
       // provider serves them; a history import walks the whole window
       // instead of stopping at the last seen post.
-      const collected = await this.sourceCollector.collectTimeline(
-        normalizePlatform(source.platform),
-        source.handle,
-        {
-          ...(source.sourceType === SocialSourceType.OWN_ACCOUNT
-            ? { captureBreakoutEvidence: true }
-            : {}),
-          brandId: source.brandId,
-          credentialId: source.credentialId ?? undefined,
-          includeReplies: true,
-          includeReposts: false,
-          limit: Math.min(
-            options.isHistoryImport ? 500 : 100,
-            Math.max(1, options.limit ?? 25),
-          ),
-          organizationId: source.organizationId,
-          since: options.since,
-          sinceId: options.isHistoryImport
-            ? undefined
-            : (source.lastPostExternalId ?? undefined),
-        },
-      );
+      const isList = source.sourceType === SocialSourceType.LIST;
+      const isSearch = source.sourceType === SocialSourceType.SEARCH;
+      const collectContext: SourceCollectContext = {
+        ...(source.sourceType === SocialSourceType.OWN_ACCOUNT
+          ? { captureBreakoutEvidence: true }
+          : {}),
+        brandId: source.brandId,
+        credentialId: source.credentialId ?? undefined,
+        includeReplies: true,
+        includeReposts: false,
+        limit: Math.min(
+          options.isHistoryImport ? 500 : 100,
+          Math.max(1, options.limit ?? 25),
+        ),
+        organizationId: source.organizationId,
+        since: options.since,
+        sinceId: options.isHistoryImport
+          ? undefined
+          : (source.lastPostExternalId ?? undefined),
+      };
+      const collected = isList
+        ? await this.sourceCollector.collectList(source.handle, collectContext)
+        : isSearch
+          ? await this.sourceCollector.collectSearch(
+              source.handle,
+              collectContext,
+            )
+          : await this.sourceCollector.collectTimeline(
+              normalizePlatform(source.platform),
+              source.handle,
+              collectContext,
+            );
       this.logger.log('Social source collected', {
         count: collected.posts.length,
         provider: collected.provider,
@@ -639,14 +700,24 @@ export class SocialSourcesService {
           : null;
       const updatedSource = await this.prisma.socialSource.update({
         data: {
-          avatarUrl: latestPost?.authorAvatarUrl ?? source.avatarUrl,
-          displayName:
-            latestPost?.authorDisplayName ??
-            source.displayName ??
-            source.handle,
-          externalId: latestPost?.authorId ?? source.externalId,
-          followersCount:
-            latestPost?.authorFollowersCount ?? source.followersCount,
+          // A list or a search is no account: its newest post's author says
+          // nothing about the source, so its own name and link stay.
+          ...(isList || isSearch
+            ? {}
+            : {
+                avatarUrl: latestPost?.authorAvatarUrl ?? source.avatarUrl,
+                displayName:
+                  latestPost?.authorDisplayName ??
+                  source.displayName ??
+                  source.handle,
+                externalId: latestPost?.authorId ?? source.externalId,
+                followersCount:
+                  latestPost?.authorFollowersCount ?? source.followersCount,
+                profileUrl: buildProfileUrl(
+                  source.platform,
+                  latestPost?.authorHandle || source.handle,
+                ),
+              }),
           lastPostExternalId:
             latestPost?.externalId ?? source.lastPostExternalId,
           lastSyncError:
@@ -656,10 +727,6 @@ export class SocialSourcesService {
               : null),
           lastSyncStatus: posts.length === 0 ? 'empty' : 'success',
           lastSyncedAt: new Date(),
-          profileUrl: buildProfileUrl(
-            source.platform,
-            latestPost?.authorHandle || source.handle,
-          ),
         },
         where: scopedWhere(source.organizationId, {
           brandId: source.brandId,
@@ -807,6 +874,36 @@ function normalizeCollectedPost(
     thumbnailUrl: item.thumbnailUrl ?? null,
     userId: source.userId,
   };
+}
+
+/**
+ * A list is its id and a search is its phrase, so neither can be edited into
+ * another source, and no account can be edited into one of them.
+ */
+function changesFixedIdentity(
+  existing: SocialSourceDocument,
+  dto: UpdateSocialSourceDto,
+): boolean {
+  if (isFixedIdentity(existing.sourceType)) {
+    return (
+      (dto.sourceType !== undefined &&
+        dto.sourceType !== existing.sourceType) ||
+      dto.handle !== undefined ||
+      dto.platform !== undefined ||
+      dto.profileUrl !== undefined
+    );
+  }
+  return (
+    isFixedIdentity(dto.sourceType) ||
+    toSocialSourcePlatform(dto.platform) === SocialSourcePlatform.THREADS
+  );
+}
+
+function isFixedIdentity(sourceType: string | null | undefined): boolean {
+  return (
+    sourceType === SocialSourceType.LIST ||
+    sourceType === SocialSourceType.SEARCH
+  );
 }
 
 function hasStableCollectedPostIdentifier(

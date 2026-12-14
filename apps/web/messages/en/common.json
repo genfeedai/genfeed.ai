@@ -208,6 +208,9 @@
     "breakout": {
       "remix_offered": "A post is breaking out. Remix it"
     },
+    "publishing": {
+      "drafts_ready": "Drafts ready for review"
+    },
     "approval": {
       "requested": "Tool approval needed"
     },
@@ -2580,8 +2583,8 @@
     },
     "followModal": {
       "byAuthor": "by @{author}",
-      "description": "Search a handle to follow accounts on X, Instagram, and TikTok — or paste a post link to import that exact post.",
-      "emptyHint": "Try a public handle to follow accounts, or paste a post link (X, Instagram, or TikTok) to import that exact post.",
+      "description": "Search a handle to follow accounts on X, Instagram, and TikTok, enter a few words to follow a Threads keyword search, paste a public X List link to follow everyone on it, or paste a post link to import that exact post.",
+      "emptyHint": "Try a public handle to follow accounts, a few words to follow a Threads keyword search, a public X List link to follow everyone on it, or a post link (X, Instagram, or TikTok) to import that exact post.",
       "following": "Following",
       "lookingUp": "Looking up accounts across platforms…",
       "noAccounts": "No accounts found for that handle.",
@@ -2596,7 +2599,11 @@
         "tiktok": "TikTok",
         "twitter": "X",
         "youtube": "YouTube"
-      }
+      },
+      "list": "List",
+      "listHint": "Following a list collects the newest posts by all of its members.",
+      "search": "Search",
+      "searchHint": "Following a search collects the newest public Threads posts that contain these words."
     },
     "manage": {
       "empty": "No followed sources yet.",
@@ -2977,7 +2984,9 @@
         "manageSources": "Manage sources",
         "syncAll": "Sync all",
         "manageSourcesDescription": "{count, plural, one {# source followed for this brand.} other {# sources followed for this brand.}}",
-        "noSourcesFollowed": "No sources followed yet."
+        "noSourcesFollowed": "No sources followed yet.",
+        "list": "List",
+        "search": "Search"
       },
       "tableHeaders": {
         "select": "Select",
@@ -3011,8 +3020,8 @@
       "overviewDescription": "Brand topics, followed sources and saved references. Ranked by available counts since publication, not measured growth.",
       "browseMarket": "Browse market trends",
       "editContext": "Edit brand context",
-      "sourceFailureTitle": "Some followed sources couldn’t sync",
-      "sourceFailureDescription": "{sources}. Open Sources to inspect the last attempt. Available observations remain visible.",
+      "sourceFailureTitle": "{count, plural, one {# followed source couldn’t sync} other {# followed sources couldn’t sync}}",
+      "sourceFailureDescription": "{sources}. Their earlier posts stay in the feed; reconnect them from Sources.",
       "readiness": {
         "coverage": "Source coverage",
         "locked": "Locked sources",
@@ -3051,22 +3060,24 @@
         "tier": "Size of the win",
         "type": "Type"
       },
-      "footnote": "Multiple is a video's views divided by its creator's typical post: the median of their last 20 posts older than 48 hours (the number in brackets). Genfeed calculates it from the platform's public counts. YouTube joins once its policy step is done.",
+      "footnote": "Multiple is a post's views divided by its creator's typical post: the median of their last 20 posts older than 48 hours (the number in brackets). Genfeed calculates it from the platform's public counts. YouTube joins once its policy step is done.",
       "groups": {
         "creator": "Creator",
         "none": "No grouping"
       },
-      "intro": "Recent videos that beat their own creator's typical post. Click a row to watch it.",
+      "intro": "Recent posts that beat their own creator's typical post. Click a row to open it.",
       "loadError": "The outlier list could not be loaded",
       "openOriginal": "Open original",
       "platforms": {
         "instagram": "Instagram",
         "tiktok": "TikTok",
-        "youtube": "YouTube"
+        "youtube": "YouTube",
+        "twitter": "X"
       },
       "player": {
         "summary": "{multiple} their usual: {views} views against a typical {median}",
-        "terms": "Plays in {platform}'s own player, with its branding and the creator's name. Genfeed keeps the link and the numbers, never the video file. Numbers read on {date}."
+        "terms": "Plays in {platform}'s own player, with its branding and the creator's name. Genfeed keeps the link and the numbers, never the video file. Numbers read on {date}.",
+        "textTerms": "{platform} posts open on {platform}, under the creator's name. Genfeed keeps the link, the start of the text and the numbers. Numbers read on {date}."
       },
       "columns": {
         "multiple": "Multiple",
@@ -3075,19 +3086,19 @@
         "posted": "Posted",
         "tier": "Tier",
         "typical": "Typical post",
-        "video": "Video",
+        "post": "Post",
         "views": "Views"
       },
       "remix": "Remix for my brand",
       "searchLabel": "Search outliers",
       "searchPlaceholder": "Search outliers",
-      "tableLabel": "Outlier videos",
+      "tableLabel": "Outlier posts",
       "tiers": {
         "breakout": "Breakout, 10x or more",
         "outlier": "Outlier, 3x or more"
       },
       "totalLabel": "outliers",
-      "videoBy": "Video by {handle}",
+      "postBy": "Post by {handle}",
       "niches": {
         "ai": "AI",
         "beauty": "Beauty",
@@ -3293,6 +3304,9 @@
     "openDetails": "View details",
     "unavailable": "Source unavailable",
     "loadMore": "Load older notifications",
+    "actions": {
+      "repurpose": "Repurpose to {platform}"
+    },
     "socialReply": {
       "title": "{count, plural, one {# new reply} other {# new replies}} to your posts",
       "titleWithHandle": "{count, plural, one {# new reply} other {# new replies}} on @{handle}",
@@ -3445,11 +3459,9 @@
     "unavailable": "Unavailable right now."
   },
   "appsMenu": {
-    "trigger": "Apps",
+    "trigger": "CLI and MCP connector",
     "desktop": {
-      "title": "Desktop app",
-      "subtitle": "Mac · Apple Silicon",
-      "download": "Download"
+      "downloadForMac": "Download for Mac"
     },
     "mcp": {
       "title": "MCP connector",
@@ -3462,6 +3474,7 @@
     },
     "cli": {
       "title": "CLI",
+      "get": "Get the CLI",
       "subtitle": "Run Genfeed from your terminal",
       "install": "Install",
       "hide": "Hide",
@@ -3470,14 +3483,11 @@
       "npm": "npm",
       "copy": "Copy install command",
       "next": "Then run genfeed login and approve access in your browser."
-    },
-    "more": {
-      "label": "More apps in your workspace",
-      "action": "Open Apps"
     }
   },
   "appRail": {
     "apps": "Apps",
+    "allApps": "All apps",
     "search": "Search apps",
     "noApps": "No apps installed yet.",
     "noMatches": "No matching apps.",
@@ -3773,6 +3783,7 @@
     "webhooks": "Webhooks",
     "ads": "Ads",
     "feed": "Feed",
+    "news": "News",
     "trends": "Trends",
     "assets": "Assets",
     "imported": "Imported",

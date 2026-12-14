@@ -718,3 +718,36 @@ export function shouldDisplayEta(
   const durationMs = eta?.remainingDurationMs ?? eta?.estimatedDurationMs ?? 0;
   return durationMs >= FIVE_SECONDS_MS;
 }
+
+/** The highest percentage an estimate may show: only the finished asset reads 100. */
+const ESTIMATED_PERCENT_CEILING = 99;
+/** At the estimated duration the curve reads 90%, then slows toward the ceiling. */
+const ESTIMATED_PERCENT_RATE = Math.log(10);
+
+/**
+ * The percentage a generation placeholder shows. Providers rarely report real
+ * progress, so elapsed time against the model's estimated duration drives an
+ * eased curve that never reaches 100 before the result arrives. A reported
+ * progress value wins when it is ahead of the estimate.
+ */
+export function estimateGenerationPercent(input: {
+  elapsedMs: number;
+  estimatedDurationMs?: number;
+  progress?: number;
+}): number {
+  const reported =
+    typeof input.progress === 'number' && Number.isFinite(input.progress)
+      ? clamp(input.progress, 0, ESTIMATED_PERCENT_CEILING)
+      : 0;
+  const durationMs = input.estimatedDurationMs ?? 0;
+  const estimated =
+    durationMs > 0 && Number.isFinite(durationMs)
+      ? ESTIMATED_PERCENT_CEILING *
+        (1 -
+          Math.exp(
+            (-ESTIMATED_PERCENT_RATE * Math.max(0, input.elapsedMs)) /
+              durationMs,
+          ))
+      : 0;
+  return Math.floor(Math.max(reported, estimated));
+}

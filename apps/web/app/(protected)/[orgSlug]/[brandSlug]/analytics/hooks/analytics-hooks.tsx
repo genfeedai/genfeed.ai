@@ -28,6 +28,7 @@ import type { AnalyticsHooksProps } from '@/features/analytics/props/analytics-h
 import { useClientPagination } from '@/hooks/data/pagination/use-client-pagination/use-client-pagination';
 
 import HookAnalysisSection from './HookAnalysisSection';
+import HookLibrary from './HookLibrary';
 import HookStatCards from './HookStatCards';
 import PlatformPerformanceSection from './PlatformPerformanceSection';
 
@@ -227,6 +228,11 @@ export default function AnalyticsHooks({
           />
         </section>
 
+        <HookLibrary
+          key={brandId}
+          hooks={analysisData.hookEffectiveness}
+          videos={videos ?? EMPTY_VIDEOS}
+        />
         <HookAnalysisSection analysisData={analysisData} />
       </div>
     </div>
