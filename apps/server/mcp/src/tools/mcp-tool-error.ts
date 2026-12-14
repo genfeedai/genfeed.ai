@@ -29,6 +29,10 @@ import type {
 } from '@mcp/shared/interfaces/approval.interface';
 import { HttpException } from '@nestjs/common';
 import { ZodError } from 'zod';
+import {
+  classifyMediaFailure,
+  isProviderOutOfCredit,
+} from './media-generation-failure';
 
 const DIGITS_ONLY_PATTERN = /^\d+$/;
 const VALIDATION_FAILED_ERROR_PATTERN = /validation failed/i;
@@ -45,6 +49,7 @@ export const MCP_TOOL_ERROR_CODES = [
   'unauthorized',
   'plan_required',
   'insufficient_credits',
+  'provider_out_of_credit',
   'rate_limited',
   'validation_failed',
   'approval_pending',
@@ -806,6 +811,9 @@ export function classifyMcpToolFailure(
     });
   }
 
+  const mediaFailure = classifyMediaFailure(title, message);
+  if (mediaFailure) return compactToolError(mediaFailure);
+
   // Cloud has no free tier: an organization that never paid cannot schedule
   // or publish. A plan or a credit pack fixes it, so the plans page is the
   // next step, not the credits page.
@@ -920,7 +928,9 @@ export function isYoutubeApprovalRequired(error: unknown): boolean {
  * empty wallet, so this is how its first refused generation shows.
  */
 export function isInsufficientCreditsFailure(error: unknown): boolean {
-  const { domainCode, message, status } = readMcpToolFailureSignals(error);
+  const signals = readMcpToolFailureSignals(error);
+  if (isProviderOutOfCredit(signals.title, signals.message)) return false;
+  const { domainCode, message, status } = signals;
   return (
     domainCode === 'INSUFFICIENT_CREDITS' ||
     status === 402 ||
