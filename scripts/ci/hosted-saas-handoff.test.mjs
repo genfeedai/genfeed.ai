@@ -408,8 +408,19 @@ test('injects each internal caller key only into the service that owns it', () =
     'utf8',
   );
 
-  for (const caller of ['FILES', 'NOTIFICATIONS']) {
-    assert.match(localsTf, new RegExp(`"GENFEEDAI_API_KEY_${caller}"`));
+  for (const caller of [
+    'FILES',
+    'NOTIFICATIONS',
+    'DISCORD',
+    'SLACK',
+    'TELEGRAM',
+  ]) {
+    assert.match(
+      localsTf,
+      new RegExp(
+        `${caller.toLowerCase()}\\s*=\\s*"GENFEEDAI_API_KEY_${caller}"`,
+      ),
+    );
   }
   assert.match(
     localsTf,
@@ -418,8 +429,8 @@ test('injects each internal caller key only into the service that owns it', () =
   );
   assert.match(
     localsTf,
-    /excluded_ssm_secret_names\s*=\s*setunion\([\s\S]*?toset\(local\.undeployed_caller_key_secret_names\)/,
-    'undeployed bot caller keys must not ride the recursive SSM injection',
+    /for caller, secret_name in local.internal_caller_key_secret_names/,
+    'the API must receive parked caller keys too so the shared key cannot authorize bot routes',
   );
   assert.doesNotMatch(
     localsTf,
