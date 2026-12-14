@@ -87,6 +87,7 @@ const pricingModelSelect = {
   hasResolutionOptions: true,
   reviewedProviderContractVersion: true,
   pendingProviderContractVersion: true,
+  reviewStatus: true,
   providerInputSchema: true,
   providerSyncStatus: true,
   providerSyncFailureCode: true,
@@ -122,6 +123,7 @@ type PricingModel = Pick<
   | 'hasResolutionOptions'
   | 'reviewedProviderContractVersion'
   | 'pendingProviderContractVersion'
+  | 'reviewStatus'
   | 'providerInputSchema'
   | 'providerSyncStatus'
   | 'providerSyncFailureCode'
@@ -208,13 +210,15 @@ export function projectAdminModelPricing(
   // bills (dispatch stops on it), and an inactive row the rate
   // sheet deliberately leaves unpriced has its reason recorded already. A draft
   // whose provider publishes no readable rate has nothing to approve, so it is
-  // not an alert either.
+  // not an alert either, and neither is a row a reviewer rejected: that
+  // decision is recorded and the row is never switched on without a new review.
   const pricingModel = {
     ...model,
     isActive:
       String(model.lifecycle) !== ModelLifecycle.RETIRED &&
       (model.isActive ||
         (!Object.hasOwn(UNPRICED_MODELS, model.key) &&
+          model.reviewStatus !== 'rejected' &&
           !isUnreadableRateDraft(model))),
   };
   const profile = projectModelBillablePricingProfile(pricingModel, contracts);
