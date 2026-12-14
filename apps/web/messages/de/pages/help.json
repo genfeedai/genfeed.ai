@@ -163,6 +163,10 @@
     "title": "Trends",
     "body": "Themen, virale Videos, Hashtags und Sounds, die plattformübergreifend an Fahrt gewinnen, mit dem Zustand jeder Trendquelle."
   },
+  "discoveryNews": {
+    "title": "News",
+    "body": "Nachrichten aus Ihren RSS-Feeds und einer Nachrichtensuche, sortiert nach der Nische Ihrer Marke. Erstellen Sie aus einer Meldung einen Beitrag, einen Artikel oder ein Bild; der Entwurf wartet in den Freigaben."
+  },
   "discoveryAds": {
     "title": "Anzeigenrecherche",
     "body": "Anzeigen von Wettbewerbern und Kategorien, zur Inspiration gesammelt. Filtern Sie nach Plattform und Format."

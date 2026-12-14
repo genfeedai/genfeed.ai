@@ -29,6 +29,7 @@ describe('Claude MCP access policy', () => {
       'get_linkedin_analytics',
       'get_linkedin_connection_status',
       'get_trends',
+      'get_news',
       // The MCP instructions send Claude to get_insights(action=worked) before any media.
       'get_what_worked',
     ])
@@ -77,6 +78,7 @@ describe('Claude MCP access policy', () => {
         'get_linkedin_analytics',
         'get_linkedin_connection_status',
         'get_trends',
+        'get_news',
         'get_assets',
         'scan_brand_url',
         'save_onboarding_answers',
