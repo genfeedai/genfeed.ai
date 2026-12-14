@@ -83,6 +83,7 @@ import {
   WORKFLOW_CONTROL_TOOL_NAMES,
 } from '@mcp/services/tool-executor-kinds';
 import type { McpApprovalAnswer } from '@mcp/shared/interfaces/approval.interface';
+import type { CardDirectAnswers } from '@mcp/shared/interfaces/mcp-card-direct-answer.interface';
 import type { McpResource } from '@mcp/shared/interfaces/mcp-resource.interface';
 import type { SchedulerToolOptions } from '@mcp/shared/interfaces/scheduler-tool.interface';
 import {
@@ -229,6 +230,9 @@ export class ToolRegistryService implements OnModuleInit {
     // The thread and turn of a conversation on the caller's own CLI: the API
     // keeps the cards of each agent tool call for them.
     @Optional() private readonly localTurn?: McpLocalTurn,
+    // Tickets for the card to answer over HTTPS instead of a host tool call
+    // (#13248); absent unless the flag is on and the caller used an API key.
+    @Optional() private readonly cardDirectAnswers?: CardDirectAnswers,
   ) {}
 
   /** What a call awaiting the person's yes reads. A getter: es2022 field initialisers run before parameter properties. */
@@ -645,6 +649,7 @@ export class ToolRegistryService implements OnModuleInit {
   private get approvals(): McpApprovalRunner {
     this.approvalRunner ??= new McpApprovalRunner({
       cardApprovalProofs: this.cardApprovalProofs,
+      cardDirectAnswers: this.cardDirectAnswers,
       client: this.clientService,
       executeTool: (name, args, approvalId, options) =>
         this.executeTool(name, args, approvalId, options),
@@ -752,6 +757,10 @@ export class ToolRegistryService implements OnModuleInit {
                   ) || '',
                 ],
                 `${new URL(SATOSHI_FONT_RESOURCE_PATH, getPublicMcpUrl()).href}?v=${MCP_CARD_RESOURCE_HASH}`,
+                // The card POSTs its answer to this server (#13248).
+                this.configService?.isCardDirectAnswerEnabled === true
+                  ? [new URL(getPublicMcpUrl()).origin]
+                  : [],
               ),
               uri,
             },

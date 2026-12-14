@@ -38,6 +38,7 @@ import {
 } from '@mcp/tools/mcp-tool-error';
 import {
   CARD_APPROVAL_PROOF_META_KEY,
+  CARD_DIRECT_ANSWER_META_KEY,
   SCHEDULE_REVIEW_DIGEST_META_KEY,
 } from '@mcp/ui/card-approval-proof';
 import { withApprovalCard } from '@mcp/ui/card-data';
@@ -309,7 +310,13 @@ export class McpApprovalRunner {
     // `_meta` reaches the card view and stays out of the model's context.
     return proof === undefined
       ? result
-      : { ...result, _meta: { [CARD_APPROVAL_PROOF_META_KEY]: proof } };
+      : {
+          ...result,
+          _meta: {
+            [CARD_APPROVAL_PROOF_META_KEY]: proof,
+            ...this.directAnswerMeta(approval.id),
+          },
+        };
   }
 
   /**
@@ -356,8 +363,18 @@ export class McpApprovalRunner {
       _meta: {
         [CARD_APPROVAL_PROOF_META_KEY]: proof,
         [SCHEDULE_REVIEW_DIGEST_META_KEY]: review.digest,
+        ...this.directAnswerMeta(approval.id, review.digest),
       },
     };
+  }
+
+  /**
+   * The ticket the card answers with over HTTPS instead of a host tool call
+   * (#13248), beside the proof; nothing when this session has none.
+   */
+  private directAnswerMeta(approvalId: string, reviewDigest?: string) {
+    const ticket = this.deps.cardDirectAnswers?.mint(approvalId, reviewDigest);
+    return ticket ? { [CARD_DIRECT_ANSWER_META_KEY]: ticket } : {};
   }
 
   /** Whether this connection draws approval cards the person can answer. */
