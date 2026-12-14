@@ -374,6 +374,27 @@ describe('PostLifecycleService', () => {
       } as typeof target;
     }
 
+    it('prevents rescheduling a refused quote through a direct transition', async () => {
+      const transaction = createTransaction({
+        current: failedTarget('x_quote_refused'),
+      });
+      const service = new PostLifecycleService(
+        {} as never,
+        { warn: vi.fn() } as never,
+      );
+      await expect(
+        service.transition(
+          {
+            nextState: TargetExecutionState.SCHEDULED,
+            organizationId: 'org-1',
+            postId: 'post-1',
+          },
+          transaction as never,
+        ),
+      ).rejects.toThrow('Post the quote manually');
+      expect(transaction.post.updateMany).not.toHaveBeenCalled();
+    });
+
     it.each([TargetExecutionState.PUBLISHED, TargetExecutionState.SKIPPED])(
       'moves a refused X quote from FAILED to %s',
       async (nextState) => {

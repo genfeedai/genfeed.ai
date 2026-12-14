@@ -57,6 +57,41 @@ describe('PostRetryService', () => {
     claims.clear();
   });
 
+  it('rejects a duplicate before scheduling it again', async () => {
+    postsService.findOne.mockResolvedValueOnce({
+      ...failedPost,
+      targetError: {
+        ...targetError,
+        code: 'duplicate_content',
+        isRetryable: false,
+      },
+    });
+    await expect(
+      service.retryPost(postId, organizationId, actor),
+    ).rejects.toMatchObject({ status: HttpStatus.CONFLICT });
+    expect(postsService.patch).not.toHaveBeenCalled();
+  });
+
+  it('allows a manual retry for an unclassified provider failure', async () => {
+    postsService.findOne.mockResolvedValueOnce({
+      ...failedPost,
+      targetError: {
+        ...targetError,
+        code: 'provider_error',
+        isRetryable: false,
+      },
+    });
+    postsService.patch.mockResolvedValueOnce({
+      ...failedPost,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    });
+    await expect(
+      service.retryPost(postId, organizationId, actor),
+    ).resolves.toMatchObject({
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    });
+  });
+
   it('re-arms and queues once when two retries overlap', async () => {
     const stored = { ...failedPost };
     let rearmWrites = 0;

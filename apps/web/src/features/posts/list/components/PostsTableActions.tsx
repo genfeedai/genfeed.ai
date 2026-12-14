@@ -3,6 +3,7 @@
 import { PageScope, PostStatus } from '@genfeedai/contracts';
 import { ACCOUNT_GENERATION_POST_SOURCE } from '@genfeedai/contracts/constants';
 import type { IPost } from '@genfeedai/contracts/interfaces';
+import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import type { TableAction } from '@props/ui/display/table.props';
 import {
   CalendarClock,
@@ -77,7 +78,10 @@ export function buildPostsTableActions({
       : []),
     {
       icon: () => <RefreshCw />,
-      isVisible: (post: IPost) => post.status === PostStatus.FAILED,
+      isVisible: (post: IPost) =>
+        post.status === PostStatus.FAILED &&
+        (post.source === ACCOUNT_GENERATION_POST_SOURCE ||
+          !publishRecovery(post.targetError)),
       onClick: onRetry,
       tooltip: (post: IPost) =>
         post.source === ACCOUNT_GENERATION_POST_SOURCE
