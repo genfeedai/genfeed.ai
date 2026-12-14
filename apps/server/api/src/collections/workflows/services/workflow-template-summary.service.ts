@@ -5,6 +5,10 @@ import {
 } from '@api/collections/workflows/templates/workflow-templates';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import {
+  NANO_BANANA_DEFAULT_RESOLUTION,
+  normalizeNanoBananaResolution,
+} from '@genfeedai/contracts/constants/nano-banana-resolution.constant';
+import {
   estimateWorkflowTemplateCredits,
   searchWorkflowTemplates,
   summarizeWorkflowTemplate,
@@ -112,12 +116,19 @@ export class WorkflowTemplateSummaryService {
   private dimensionsFor(
     node: WorkflowTemplateMediaNodeSummary,
   ): ModelCreditQuoteInput {
+    const defaultTier =
+      node.model && Object.hasOwn(NANO_BANANA_DEFAULT_RESOLUTION, node.model)
+        ? NANO_BANANA_DEFAULT_RESOLUTION[node.model]
+        : undefined;
+    const resolution = defaultTier
+      ? node.resolution
+        ? normalizeNanoBananaResolution(node.resolution)
+        : defaultTier
+      : node.resolution;
     return {
       ...(node.duration !== undefined ? { duration: node.duration } : {}),
       ...(node.height !== undefined ? { height: node.height } : {}),
-      ...(node.resolution
-        ? { providerInput: { resolution: node.resolution } }
-        : {}),
+      ...(resolution ? { providerInput: { resolution } } : {}),
       outputs: 1,
       requests: 1,
       ...(node.width !== undefined ? { width: node.width } : {}),
