@@ -68,7 +68,10 @@ describe.skipIf(!connectionString)(
           .mockResolvedValue({ data: [{ embedding: vector, index: 0 }] }),
       } as never,
     );
-    const queue = { enqueue: vi.fn().mockResolvedValue(undefined) };
+    const queue = {
+      enqueue: vi.fn().mockResolvedValue(undefined),
+      enqueueMany: vi.fn().mockResolvedValue(undefined),
+    };
     const writer = new ContextEmbeddingWriteService(
       prisma,
       brandAccess,
@@ -82,7 +85,13 @@ describe.skipIf(!connectionString)(
       provider,
       queue as never,
     );
-    const execution = new ContextEmbeddingService(prisma, writer, provider);
+    const execution = new ContextEmbeddingService(
+      prisma,
+      writer,
+      provider,
+      completion,
+      logger,
+    );
     const contexts = new ContextsService(prisma, logger, provider, writer);
     const retrieval = new KnowledgeContentRetrievalService(
       prisma,
