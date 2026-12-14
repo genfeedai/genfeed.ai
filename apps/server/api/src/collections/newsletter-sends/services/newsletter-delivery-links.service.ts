@@ -7,9 +7,11 @@ import {
   type NewsletterTokenPurpose,
 } from '@api/collections/newsletter-sends/utils/newsletter-token.util';
 import { ConfigService } from '@libs/config/config.service';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 /** Capabilities issued only for scoped mail and previews, never a public archive. */
+@Traced()
 @Injectable()
 export class NewsletterDeliveryLinksService {
   constructor(
