@@ -28,6 +28,7 @@ function createHarness() {
     processInstagramAnalytics: vi.fn().mockResolvedValue(undefined),
     processLinkedInAnalytics: vi.fn().mockResolvedValue(undefined),
     processMastodonAnalytics: vi.fn().mockResolvedValue(undefined),
+    processRedditAnalytics: vi.fn().mockResolvedValue(undefined),
     processPinterestAnalytics: vi.fn().mockResolvedValue(undefined),
     processTikTokAnalytics: vi.fn().mockResolvedValue(undefined),
     processTwitterAnalytics: vi.fn().mockResolvedValue(undefined),
@@ -78,6 +79,7 @@ function createHarness() {
     credentials,
     logger,
     accountSnapshots as never,
+    { getPostAnalytics: async () => ({ score: 7, comments: 2 }) },
   );
   return {
     accountSnapshots,
@@ -110,6 +112,29 @@ function input(
 }
 
 describe('AnalyticsSocialCollectionService', () => {
+  it('attributes Reddit scores to the selected account', async () => {
+    const h = createHarness();
+    h.findOne.mockResolvedValue({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      id: 'cred-1',
+      platform: 'REDDIT',
+    });
+    await h.service.collect(
+      input(CredentialPlatform.REDDIT),
+      analyticsCollectionAuthorizationFixture,
+    );
+    expect(h.postAnalytics.processRedditAnalytics).toHaveBeenCalledWith(
+      'post-1',
+      { score: 7, comments: 2 },
+      expect.objectContaining({
+        credentialId: 'cred-1',
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+      }),
+      analyticsCollectionAuthorizationFixture,
+    );
+  });
   it.each([
     CredentialPlatform.INSTAGRAM,
     CredentialPlatform.TIKTOK,

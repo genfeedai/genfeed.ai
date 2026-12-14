@@ -46,6 +46,7 @@ import {
   withoutBrandLogos,
   words,
 } from '@mcp/ui/card-fields';
+import { CARD_MEDIA_MAX } from '@mcp/ui/card-preview-data';
 import {
   postScheduleReview,
   readScheduleReview,
@@ -188,7 +189,7 @@ function mediaKind(row: Record<string, unknown>): McpMediaKind | undefined {
  */
 function postMedia(row: Record<string, unknown>): Partial<McpCard> {
   if (!Array.isArray(row.media)) return {};
-  const items = row.media.slice(0, 10).map(record);
+  const items = row.media.slice(0, CARD_MEDIA_MAX).map(record);
   const attachments = items.flatMap((item) => {
     const kind = mediaKind(item);
     return kind ? [kind] : [];

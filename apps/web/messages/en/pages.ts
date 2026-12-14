@@ -60,6 +60,7 @@ import ingredientTabs from './pages/ingredientTabs.json';
 import library from './pages/library.json';
 import livestreamBots from './pages/livestreamBots.json';
 import models from './pages/models.json';
+import notificationChannels from './pages/notificationChannels.json';
 import onboarding from './pages/onboarding.json';
 import organizationLanding from './pages/organizationLanding.json';
 import organizationRouting from './pages/organizationRouting.json';
@@ -155,6 +156,7 @@ const pages = {
   outreachCampaign,
   platformFlags,
   platformSettings,
+  notificationChannels,
   platforms,
   posts,
   productEmailPreferences,

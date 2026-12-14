@@ -21,6 +21,7 @@ const SAFE_IDENTIFIER_PATTERN = /^[a-zA-Z0-9_-]+$/;
 const NUMERIC_ID_PATTERN = /^[0-9]+$/;
 const LINKEDIN_POST_URN_PATTERN = /^urn:li:(share|ugcPost):[0-9]+$/;
 const FACEBOOK_POST_ID_PATTERN = /^[0-9]+_[0-9]+$/;
+const REDDIT_SUBMISSION_ID_PATTERN = /^(t3_)?[a-z0-9]+$/i;
 const LEADING_AT_SIGN_PATTERN = /^@/;
 
 const MAX_PUBLICATION_BYTES = 1048576;
@@ -411,6 +412,7 @@ export function extensionPublicationAnalyticsAvailability(
     ![
       'twitter',
       'linkedin',
+      'reddit',
       'youtube',
       'instagram',
       'facebook',
@@ -430,7 +432,9 @@ export function extensionPublicationAnalyticsAvailability(
         ? FACEBOOK_POST_ID_PATTERN.test(externalId)
         : platform === 'youtube'
           ? externalId.trim().length > 0
-          : NUMERIC_ID_PATTERN.test(externalId);
+          : platform === 'reddit'
+            ? REDDIT_SUBMISSION_ID_PATTERN.test(externalId)
+            : NUMERIC_ID_PATTERN.test(externalId);
   if (!compatible) return 'provider-id-unresolved';
   if (!credentialId) return 'missing-credential';
   return 'eligible';

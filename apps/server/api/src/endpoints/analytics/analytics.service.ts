@@ -7,6 +7,7 @@ import {
   analyticsPeriodTotalsSql,
   analyticsPostPeriodSql,
   analyticsSelectionSql,
+  sameTenant,
 } from '@api/endpoints/analytics/analytics-period-sql';
 import {
   type AnalyticsBestPostingTime,
@@ -444,8 +445,8 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     includeHistoricalUncollected: boolean,
   ): Promise<RawAnalyticsRow[]> {
     const postJoin = source
-      ? Prisma.sql`INNER JOIN "posts" p ON p.id = pa."postId" AND p."organizationId" = pa."organizationId" AND p."brandId" = pa."brandId" AND p."isDeleted" = false`
-      : Prisma.sql`LEFT JOIN "posts" p ON p.id = pa."postId" AND p."organizationId" = pa."organizationId" AND p."brandId" = pa."brandId" AND p."isDeleted" = false`;
+      ? Prisma.sql`INNER JOIN "posts" p ON p.id = pa."postId" AND ${sameTenant('p', 'pa')} AND p."isDeleted" = false`
+      : Prisma.sql`LEFT JOIN "posts" p ON p.id = pa."postId" AND ${sameTenant('p', 'pa')} AND p."isDeleted" = false`;
     const brandJoin = source
       ? Prisma.sql`INNER JOIN "brands" b ON b.id = pa."brandId" AND b."organizationId" = pa."organizationId" AND b."isDeleted" = false`
       : Prisma.sql`LEFT JOIN "brands" b ON b.id = pa."brandId" AND b."organizationId" = pa."organizationId" AND b."isDeleted" = false`;
