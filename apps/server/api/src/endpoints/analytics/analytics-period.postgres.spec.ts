@@ -1,7 +1,11 @@
+import { AccountAnalyticsService } from '@api/endpoints/analytics/account-analytics.service';
 import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import {
   analyticsAccountPeriodSeriesSql,
   analyticsAccountTopPostsSql,
+  analyticsPeriodEngagementSql,
+  analyticsPeriodGrowthSeriesSql,
+  analyticsPeriodPlatformComparisonSql,
   analyticsPeriodSeriesSql,
   analyticsPeriodTotalsSql,
 } from '@api/endpoints/analytics/analytics-period-sql';
@@ -386,5 +390,275 @@ describe.skipIf(!connectionString)('period measurements on PostgreSQL', () => {
         postId: 'foreign',
       }),
     ).toMatchObject({ totalViews: 0, eligibleDestinations: 0 });
+  });
+
+  describe('history across gaps, baselines, destinations and platforms', () => {
+    interface Counters {
+      comments?: number;
+      impressions?: number | null;
+      likes?: number;
+      platform?: string;
+      saves?: number;
+      shares?: number;
+      views?: number | null;
+    }
+
+    async function measure(id: string, date: string, counters: Counters) {
+      const { views = null } = counters;
+      await client.query(
+        `INSERT INTO post_analytics ("postId",platform,date,"organizationId","brandId","totalViews",impressions,"metricAvailability","totalLikes","totalComments","totalShares","totalSaves")
+         VALUES ($1,$2,$3,'org','brand',$4,$5,$6,$7,$8,$9,$10)`,
+        [
+          id,
+          counters.platform ?? 'TWITTER',
+          date,
+          views ?? 0,
+          counters.impressions ?? null,
+          JSON.stringify({
+            views: views === null ? 'unavailable' : 'observed',
+          }),
+          counters.likes ?? 0,
+          counters.comments ?? 0,
+          counters.shares ?? 0,
+          counters.saves ?? 0,
+        ],
+      );
+    }
+
+    /** Native post plus extension import of the same platform publication. */
+    async function duplicatedPost(native: string, imported: string) {
+      await post(native);
+      await post(imported);
+      await client.query(
+        `UPDATE posts SET "externalId" = 'same' WHERE id = ANY($1)`,
+        [[native, imported]],
+      );
+      await client.query(
+        `UPDATE posts SET source = 'extension' WHERE id = $1`,
+        [imported],
+      );
+    }
+
+    const numeric = (value: unknown) => (value == null ? null : Number(value));
+    const seriesRows = async () =>
+      (await run(analyticsPeriodSeriesSql(scope)))
+        .map((row) => [
+          row.day,
+          row.platform,
+          ...[row.views, row.impressions, row.likes].map(numeric),
+        ])
+        .sort((a, b) => `${a[0]}${a[1]}`.localeCompare(`${b[0]}${b[1]}`));
+
+    it('carries each metric from its own last measurement, through the window and before it', async () => {
+      await post('gap');
+      // Each metric's baseline is a different pre-window row.
+      await measure('gap', '2025-12-10', { impressions: 900, views: 40 });
+      await measure('gap', '2025-12-20', { impressions: 1000, likes: 5 });
+      await measure('gap', '2025-12-30', { likes: 7 });
+      await measure('gap', '2026-01-02', { impressions: 1100, likes: 8 });
+      await measure('gap', '2026-01-03', { likes: 6, views: 70 });
+      await measure('gap', '2026-01-04', {
+        impressions: 1150,
+        likes: 10,
+        views: 75,
+      });
+      expect(await seriesRows()).toEqual([
+        ['2026-01-02', 'TWITTER', null, 100, 1],
+        ['2026-01-03', 'TWITTER', 30, null, 0],
+        ['2026-01-04', 'TWITTER', 5, 50, 4],
+      ]);
+    });
+
+    it('uses the last measurement, not the highest, after a counter reset', async () => {
+      await post('reset');
+      await measure('reset', '2025-12-10', { impressions: 5000, views: 900 });
+      await measure('reset', '2025-12-30', { impressions: 100, views: 10 });
+      await measure('reset', '2026-01-02', { impressions: 50, views: 4 });
+      await measure('reset', '2026-01-03', {});
+      await measure('reset', '2026-01-04', { impressions: 80, views: 9 });
+      expect(await seriesRows()).toEqual([
+        ['2026-01-02', 'TWITTER', 0, 0, 0],
+        ['2026-01-03', 'TWITTER', null, null, 0],
+        ['2026-01-04', 'TWITTER', 5, 30, 0],
+      ]);
+    });
+
+    it('merges a duplicated destination, preferring the native row on shared days', async () => {
+      await duplicatedPost('z-native', 'a-import');
+      await measure('z-native', '2025-12-20', { likes: 10, views: 100 });
+      // The import alone holds the newest baseline.
+      await measure('a-import', '2025-12-30', { likes: 12, views: 120 });
+      // Shared day: the native row wins even though its views are missing.
+      await measure('z-native', '2026-01-02', { likes: 15 });
+      await measure('a-import', '2026-01-02', { likes: 99, views: 999 });
+      await measure('a-import', '2026-01-03', { likes: 20, views: 150 });
+      expect(await seriesRows()).toEqual([
+        ['2026-01-02', 'TWITTER', null, null, 3],
+        ['2026-01-03', 'TWITTER', 30, null, 5],
+      ]);
+      const ranking = await run(analyticsAccountTopPostsSql(account));
+      expect(ranking.map((row) => [row.post_id, numeric(row.views)])).toEqual([
+        ['z-native', 30],
+      ]);
+    });
+
+    it('reads a baseline from a duplicate that has no rows in the window', async () => {
+      await duplicatedPost('native', 'import');
+      await measure('import', '2025-12-30', { impressions: 300, views: 60 });
+      await measure('native', '2026-01-03', { impressions: 340, views: 80 });
+      expect(await seriesRows()).toEqual([
+        ['2026-01-03', 'TWITTER', 20, 40, 0],
+      ]);
+    });
+
+    it('attributes an import to its unmeasured native post and ignores deleted duplicates', async () => {
+      await duplicatedPost('native', 'import');
+      await duplicatedPost('gone', 'kept');
+      await client.query(`UPDATE posts SET "externalId" = 'other' WHERE id IN ('gone','kept');
+        UPDATE posts SET "isDeleted" = true WHERE id = 'gone'`);
+      await measure('import', '2025-12-30', { views: 10 });
+      await measure('import', '2026-01-02', { views: 15 });
+      await measure('gone', '2025-12-31', { views: 1 });
+      await measure('gone', '2026-01-02', { views: 500 });
+      await measure('kept', '2025-12-30', { views: 10 });
+      await measure('kept', '2026-01-02', { views: 17 });
+      const ranking = await run(analyticsAccountTopPostsSql(account));
+      expect(ranking.map((row) => [row.post_id, numeric(row.views)])).toEqual([
+        ['kept', 7],
+        ['native', 5],
+      ]);
+    });
+
+    it('keeps the same external id on another account as its own destination', async () => {
+      await post('first');
+      await post('second', '2025-12-01', 'org', 'second-account');
+      await client.query(`UPDATE posts SET "externalId" = 'same'`);
+      for (const id of ['first', 'second']) {
+        await measure(id, '2025-12-30', { views: 10 });
+        await measure(id, '2026-01-02', { views: 15 });
+      }
+      const [totals] = await run(analyticsPeriodTotalsSql(scope));
+      expect(numeric(totals.total_views)).toBe(10);
+      expect(numeric(totals.covered_destinations)).toBe(2);
+    });
+
+    it('keeps platforms of one post apart in every period query', async () => {
+      await post('multi');
+      await measure('multi', '2025-12-30', { likes: 5, views: 100 });
+      await measure('multi', '2026-01-02', {
+        comments: 2,
+        likes: 9,
+        shares: 1,
+        views: 130,
+      });
+      const instagram = { platform: 'INSTAGRAM' };
+      await measure('multi', '2025-12-25', {
+        ...instagram,
+        impressions: 700,
+        likes: 50,
+        views: 1000,
+      });
+      await measure('multi', '2026-01-02', { ...instagram, likes: 50 });
+      await measure('multi', '2026-01-04', {
+        ...instagram,
+        impressions: 760,
+        likes: 58,
+        saves: 3,
+        views: 1200,
+      });
+      expect(await seriesRows()).toEqual([
+        ['2026-01-02', 'INSTAGRAM', null, null, 0],
+        ['2026-01-02', 'TWITTER', 30, null, 4],
+        ['2026-01-04', 'INSTAGRAM', 200, 60, 8],
+      ]);
+      const [totals] = await run(analyticsPeriodTotalsSql(scope));
+      expect(totals).toMatchObject({
+        covered_destinations: '2',
+        total_comments: '2',
+        total_impressions: '60',
+        total_likes: '12',
+        total_saves: '3',
+        total_shares: '1',
+        total_views: '230',
+        view_destinations: '2',
+      });
+      const platforms = await run(analyticsPeriodPlatformComparisonSql(scope));
+      expect(
+        platforms.map((row) => [
+          row.platform,
+          row.total_views,
+          row.total_engagement,
+        ]),
+      ).toEqual([
+        ['INSTAGRAM', '200', '11'],
+        ['TWITTER', '30', '7'],
+      ]);
+      const [engagement] = await run(analyticsPeriodEngagementSql(scope));
+      expect(engagement).toEqual({
+        total_comments: '2',
+        total_likes: '12',
+        total_saves: '3',
+        total_shares: '1',
+      });
+      const growth = await run(analyticsPeriodGrowthSeriesSql(scope));
+      expect(
+        growth.map((row) => [
+          row.day,
+          row.views,
+          row.impressions,
+          row.engagement,
+        ]),
+      ).toEqual([
+        ['2026-01-02', '30', null, '7'],
+        ['2026-01-04', '200', '60', '11'],
+      ]);
+    });
+
+    it('lists an account with the newest counters of each post and platform', async () => {
+      await post('fallen');
+      await measure('fallen', '2025-12-30', { likes: 5, views: 100 });
+      await measure('fallen', '2026-01-02', { likes: 9, views: 150 });
+      await measure('fallen', '2026-01-04', { likes: 7, views: 120 });
+      const instagram = { platform: 'INSTAGRAM' };
+      await measure('fallen', '2025-12-30', { ...instagram, views: 1000 });
+      await measure('fallen', '2026-01-03', {
+        ...instagram,
+        likes: 2,
+        views: 1030,
+      });
+      await post('foreign', '2025-12-01', 'org', 'second-account');
+      await measure('foreign', '2026-01-03', { views: 9000 });
+      const service = new AccountAnalyticsService({
+        $queryRaw: async (first: Prisma.Sql | TemplateStringsArray) =>
+          // The other raw reads are follower snapshots, passed as templates.
+          Array.isArray(first) ? [] : run(first as Prisma.Sql),
+        credential: {
+          findMany: async () => [
+            {
+              brand: null,
+              createdAt: new Date('2025-01-01'),
+              id: 'account',
+              platform: 'TWITTER',
+            },
+          ],
+        },
+        organizationSetting: { findFirst: async () => null },
+        post: { count: async () => 0, groupBy: async () => [] },
+      } as never);
+      const { accounts } = await service.listAccounts('org', {
+        endDate: '2026-01-04',
+        startDate: '2026-01-02',
+      });
+      const metric = (name: AnalyticsMetric) =>
+        accounts[0]?.metrics.find((item) => item.metric === name);
+      expect(metric(AnalyticsMetric.VIEWS)).toMatchObject({
+        change: 80,
+        lifetime: 1150,
+      });
+      expect(metric(AnalyticsMetric.LIKES)).toMatchObject({
+        change: 6,
+        lifetime: 9,
+      });
+    });
   });
 });
