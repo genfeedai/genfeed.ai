@@ -14,8 +14,9 @@ import {
 } from '@api/helpers/utils/credits/text-credit-hold.util';
 import { SecurityUtil } from '@api/helpers/utils/security/security.util';
 import {
-  calculateEstimatedTextCredits,
+  calculateSettledTextCredits,
   getMinimumTextCredits,
+  type ReportedTextUsage,
 } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import { scopedWhere } from '@api/index';
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
@@ -186,6 +187,7 @@ export class PostingCadenceCopyService {
       pricedModel,
       { prompt: prompt.user, system: prompt.system },
       copy,
+      response.usage,
       slot.brandId,
     );
     return copy;
@@ -400,13 +402,14 @@ export class PostingCadenceCopyService {
     model: TextPricedModel,
     input: Record<string, unknown>,
     output: string,
+    usage: ReportedTextUsage | undefined,
     brandId?: string | null,
   ): Promise<void> {
     if (!hold) {
       return;
     }
     await settleTextCredits(this.creditsUtilsService, hold, {
-      actualCredits: calculateEstimatedTextCredits(model, input, output),
+      actualCredits: calculateSettledTextCredits(model, input, output, usage),
       brandId,
       description: 'Calendar campaign generate',
       organizationId,

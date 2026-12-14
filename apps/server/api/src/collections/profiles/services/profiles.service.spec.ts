@@ -141,6 +141,11 @@ describe('ProfilesService', () => {
         _input: Record<string, unknown>,
         apiKey?: string,
       ) => `Enhanced on ${apiKey ?? 'platform'}`,
+      generateTextCompletionWithUsage: async (
+        _model: string,
+        _input: Record<string, unknown>,
+        apiKey?: string,
+      ) => ({ text: `Enhanced on ${apiKey ?? 'platform'}` }),
     };
 
     service = new ProfilesService(

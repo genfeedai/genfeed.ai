@@ -169,8 +169,11 @@ describe('OptimizersService structured output', () => {
 
     service = module.get<OptimizersService>(OptimizersService);
     completion = vi.fn<TextCompletion>();
-    module.get<ReplicateService>(ReplicateService).generateTextCompletionSync =
-      completion;
+    module.get<ReplicateService>(
+      ReplicateService,
+    ).generateTextCompletionWithUsage = async (...args) => ({
+      text: await completion(...args),
+    });
   });
 
   it('returns validated hashtag suggestions and bills the call', async () => {

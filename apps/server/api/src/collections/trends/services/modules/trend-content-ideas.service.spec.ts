@@ -31,8 +31,9 @@ describe('TrendContentIdeasService structured adapter', () => {
     const replicate = Object.create(
       ReplicateService.prototype,
     ) as ReplicateService;
-    replicate.generateTextCompletionSync =
-      completion as unknown as ReplicateService['generateTextCompletionSync'];
+    replicate.generateTextCompletionWithUsage = async (...args) => ({
+      text: await completion(...args),
+    });
     findOne = vi.fn().mockResolvedValue(pricing);
     service = new TrendContentIdeasService(
       { warn: vi.fn() } as never,

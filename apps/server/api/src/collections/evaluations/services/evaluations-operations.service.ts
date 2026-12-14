@@ -3,7 +3,10 @@ import { baseModelKey } from '@api/collections/models/utils/model-key.util';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { ExternalServiceException } from '@api/helpers/exceptions/external/external-service.exception';
-import { calculateEstimatedTextCredits } from '@api/helpers/utils/text-pricing/text-pricing.util';
+import {
+  calculateSettledTextCredits,
+  type ReportedTextUsage,
+} from '@api/helpers/utils/text-pricing/text-pricing.util';
 import {
   type TextByokDispatch,
   textDispatchApiKey,
@@ -173,8 +176,8 @@ export class EvaluationsOperationsService {
         ? { ...input, images: config.imageUrls }
         : input;
 
-      const responseText =
-        await this.replicateService.generateTextCompletionSync(
+      const { text: responseText, usage } =
+        await this.replicateService.generateTextCompletionWithUsage(
           DEFAULT_TEXT_MODEL,
           finalInput,
           textDispatchApiKey(byok, DEFAULT_TEXT_MODEL),
@@ -187,7 +190,11 @@ export class EvaluationsOperationsService {
       // A BYOK evaluation ran on the org's own key: nothing to bill.
       if (!byok) {
         onBilling?.(
-          await this.calculateDefaultTextCharge(finalInput, responseText),
+          await this.calculateDefaultTextCharge(
+            finalInput,
+            responseText,
+            usage,
+          ),
         );
       }
 
@@ -324,6 +331,7 @@ Engagement: ${context.previousEvaluation.scores?.engagement?.overall || 'N/A'}
   private async calculateDefaultTextCharge(
     input: Record<string, unknown>,
     output: string,
+    usage: ReportedTextUsage | undefined,
   ): Promise<number> {
     const model = await this.modelsService.findOne({
       key: baseModelKey(DEFAULT_TEXT_MODEL),
@@ -335,7 +343,7 @@ Engagement: ${context.previousEvaluation.scores?.engagement?.overall || 'N/A'}
       );
     }
 
-    return calculateEstimatedTextCredits(model, input, output);
+    return calculateSettledTextCredits(model, input, output, usage);
   }
 
   /**
