@@ -144,13 +144,14 @@ export class NewsletterPublicService {
     // Welcome mail and already delivered messages use subscriber-only tokens.
     // They remain valid but cannot identify which issue caused the opt-out.
     const recipientId = this.emails.readToken('issue-unsubscribe', token);
-    const recipient = recipientId
-      ? // tenant-scope-ignore: a signed issue token names one recipient and establishes its tenant.
-        await this.prisma.newsletterSendRecipient.findFirst({
-          select: { subscriberId: true, organizationId: true },
-          where: { id: recipientId, isDeleted: false },
-        })
-      : null;
+    let recipient = null;
+    if (recipientId) {
+      // tenant-scope-ignore: a signed issue token names one recipient and establishes its tenant.
+      recipient = await this.prisma.newsletterSendRecipient.findFirst({
+        select: { subscriberId: true, organizationId: true },
+        where: { id: recipientId, isDeleted: false },
+      });
+    }
     const subscriberId =
       recipient?.subscriberId ?? this.emails.readToken('unsubscribe', token);
     if (!subscriberId) return null;
