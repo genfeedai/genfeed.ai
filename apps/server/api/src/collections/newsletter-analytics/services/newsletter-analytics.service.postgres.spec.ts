@@ -206,6 +206,61 @@ describe.skipIf(!connectionString)(
       },
     );
 
+    it('attributes paid readers to their last same-brand click within seven days', async () => {
+      const early = await send();
+      const last = await send();
+      const other = await send(middle, { brandId: otherBrand });
+      const reader = await subscriber({ userId });
+      for (const [index, issue] of [early, last, other].entries()) {
+        const copy = await db().newsletterSendRecipient.create({
+          data: {
+            organizationId,
+            sendId: issue.id,
+            subscriberId: reader.id,
+            recipientHash: reader.emailHash,
+            clickedAt: middle,
+          },
+        });
+        await click(issue.id, copy.id, new Date(middle.getTime() + index));
+      }
+      try {
+        await db().creatorSubscription.create({
+          data: {
+            organizationId,
+            brandId,
+            payerOrganizationId: foreignOrg,
+            payerUserId: userId,
+            priceCredits: 50,
+            firstChargeTransferId: randomUUID(),
+            currentPeriodStart: middle,
+            currentPeriodEnd: after,
+            createdAt: new Date(middle.getTime() + 3),
+          },
+        });
+        const result = await report();
+        expect(result.sends.find((row) => row.id === early.id)).toMatchObject({
+          paidConversions: 0,
+        });
+        expect(result.sends.find((row) => row.id === last.id)).toMatchObject({
+          paidConversions: 1,
+          uniqueClicks: 1,
+          totalClicks: 1,
+        });
+        await db().creatorSubscription.updateMany({
+          where: { organizationId, brandId },
+          data: { createdAt: new Date('2026-03-15T12:00:00Z') },
+        });
+        expect((await report()).sends).toMatchObject([
+          { paidConversions: 0 },
+          { paidConversions: 0 },
+        ]);
+      } finally {
+        await db().creatorSubscription.deleteMany({
+          where: { organizationId, brandId },
+        });
+      }
+    });
+
     it('includes engagement on older sends without adding those sends to the delivery cohort', async () => {
       const old = await send(before, { subject: 'Older issue' });
       const reader = await recipient(old.id, {

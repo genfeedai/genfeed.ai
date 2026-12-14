@@ -59,7 +59,7 @@ export default function NewsletterAnalyticsPage() {
   const data = analytics.data;
 
   const sendColumns = useMemo(
-    (): TableColumn<INewsletterSendReport>[] => [
+    (): TableColumn<INewsletterSendReport & { paidConversions?: number }>[] => [
       { header: translate('analytics.columns.issue'), key: 'subject' },
       {
         header: translate('analytics.columns.status'),
@@ -99,6 +99,8 @@ export default function NewsletterAnalyticsPage() {
         key: 'unsubscribed',
       },
       { header: translate('analytics.columns.bounced'), key: 'bounced' },
+      { header: translate('status.complained'), key: 'complained' },
+      { header: translate('send.accessLevel.paid'), key: 'paidConversions' },
     ],
     [translate],
   );

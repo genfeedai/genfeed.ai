@@ -124,6 +124,9 @@ describe.skipIf(!connectionString)(
       } finally {
         client.release();
       }
+      await pool.query(
+        `CREATE TABLE IF NOT EXISTS "${schema}".creator_subscriptions ("payerUserId" text, "organizationId" text, "brandId" text, "createdAt" timestamp, "isDeleted" boolean)`,
+      );
       url.searchParams.set('options', `-c search_path=${schema}`);
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
@@ -338,6 +341,45 @@ describe.skipIf(!connectionString)(
       );
       return sendId;
     }
+
+    it('attributes the footer to the issue and a later opt-out to the clicked send', async () => {
+      const brandId = await seedBrand();
+      const email = 'older@example.com';
+      await seedSubscriber(brandId, email, 'active');
+      const issueId = randomUUID();
+      await pool.query(
+        `INSERT INTO "${schema}"."newsletters" ("id","organizationId","brandId","label","content","status") VALUES ($1,$2,$3,'First','Hello','published')`,
+        [issueId, organizationId, brandId],
+      );
+      const first = await sends.create(user, issueId, {
+        scheduledFor: '2099-01-01T00:00:00Z',
+      });
+      await prisma.newsletterSend.update({
+        where: { id: first.id },
+        data: { scheduledFor: new Date(0) },
+      });
+      await sends.processSend(first.id);
+      const second = await seedSend(brandId);
+      await sends.processSend(second);
+      expect(outbox).toHaveLength(2);
+      const token =
+        /unsubscribe\/([^>]+)/.exec(
+          outbox[0]?.headers?.['List-Unsubscribe'] ?? '',
+        )?.[1] ?? '';
+      expect(await publicNewsletter.unsubscribe(token)).toBe('Field Notes');
+      expect(await publicNewsletter.unsubscribe(token)).toBe('Field Notes');
+      expect(await statusesOf(brandId)).toEqual({ [email]: 'unsubscribed' });
+      const rows = await prisma.newsletterSendRecipient.findMany({
+        where: {
+          sendId: { in: [first.id, second] },
+          unsubscribedAt: { not: null },
+        },
+        select: { sendId: true },
+      });
+      expect(rows).toEqual([{ sendId: first.id }]);
+      expect(outbox[0]?.html).toContain(`utm_content=${issueId}`);
+      expect(outbox[0]?.html).not.toContain(email);
+    });
 
     it('imports only new, valid, unsuppressed addresses', async () => {
       const brandId = await seedBrand();

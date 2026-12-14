@@ -141,7 +141,18 @@ export class NewsletterPublicService {
    * brand name for the confirmation page, or null for an invalid link.
    */
   async unsubscribe(token: string): Promise<string | null> {
-    const subscriberId = this.emails.readToken('unsubscribe', token);
+    // Welcome mail and already delivered messages use subscriber-only tokens.
+    // They remain valid but cannot identify which issue caused the opt-out.
+    const recipientId = this.emails.readToken('issue-unsubscribe', token);
+    const recipient = recipientId
+      ? // tenant-scope-ignore: a signed issue token names one recipient and establishes its tenant.
+        await this.prisma.newsletterSendRecipient.findFirst({
+          select: { subscriberId: true, organizationId: true },
+          where: { id: recipientId, isDeleted: false },
+        })
+      : null;
+    const subscriberId =
+      recipient?.subscriberId ?? this.emails.readToken('unsubscribe', token);
     if (!subscriberId) return null;
     // tenant-scope-ignore: the signed token names one subscriber; its organization is read from the row.
     const subscriber = await this.prisma.brandSubscriber.findFirst({
@@ -149,39 +160,40 @@ export class NewsletterPublicService {
         brand: { select: { label: true } },
         id: true,
         organizationId: true,
-        status: true,
       },
-      where: { id: subscriberId, isDeleted: false },
+      where: {
+        id: subscriberId,
+        isDeleted: false,
+        ...(recipient ? { organizationId: recipient.organizationId } : {}),
+      },
     });
     if (!subscriber) return null;
     const orgId = subscriber.organizationId;
-    if (subscriber.status === 'active' || subscriber.status === 'pending') {
+    await this.prisma.$transaction(async (tx) => {
       const now = new Date();
-      // sql-risk-audit: ignore bulk-write-tenant-review -- scopedWhere pins one subscriber inside its organization.
-      await this.prisma.brandSubscriber.updateMany({
+      // sql-risk-audit: ignore bulk-write-tenant-review -- transition one subscriber only once, without overwriting a bounce or complaint.
+      const changed = await tx.brandSubscriber.updateMany({
         data: {
           confirmTokenHash: null,
           status: 'unsubscribed',
           unsubscribedAt: now,
         },
-        where: scopedWhere(orgId, { id: subscriber.id }),
-      });
-      const latest = await this.prisma.newsletterSendRecipient.findFirst({
-        orderBy: { sentAt: 'desc' },
-        select: { id: true },
         where: scopedWhere(orgId, {
-          sentAt: { not: null },
-          subscriberId: subscriber.id,
+          id: subscriber.id,
+          status: { in: ['active', 'pending'] },
         }),
       });
-      if (latest) {
-        // sql-risk-audit: ignore bulk-write-tenant-review -- scopedWhere pins one recipient inside its organization.
-        await this.prisma.newsletterSendRecipient.updateMany({
-          data: { unsubscribedAt: now },
-          where: scopedWhere(orgId, { id: latest.id, unsubscribedAt: null }),
-        });
-      }
-    }
+      if (!changed.count || !recipientId) return;
+      // sql-risk-audit: ignore bulk-write-tenant-review -- the signed recipient must match this subscriber in this organization.
+      await tx.newsletterSendRecipient.updateMany({
+        data: { unsubscribedAt: now },
+        where: scopedWhere(orgId, {
+          id: recipientId,
+          subscriberId,
+          unsubscribedAt: null,
+        }),
+      });
+    });
     return subscriber.brand.label;
   }
 
