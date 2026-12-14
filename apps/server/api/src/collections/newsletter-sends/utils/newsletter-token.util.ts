@@ -11,7 +11,10 @@ const TOKEN_PATTERN = /^[A-Za-z0-9_-]{1,64}\.[A-Za-z0-9_-]{43}$/;
 export type NewsletterTokenPurpose =
   | 'unsubscribe'
   | 'issue-unsubscribe'
-  | 'click';
+  | 'click'
+  | 'brand-logo'
+  | 'brand-banner'
+  | 'test-unsubscribe';
 
 function sign(
   secret: string,

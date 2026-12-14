@@ -1,6 +1,7 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { CreateNewsletterSendDto } from '@api/collections/newsletter-sends/dto/create-newsletter-send.dto';
+import { NewsletterDeliveryLinksService } from '@api/collections/newsletter-sends/services/newsletter-delivery-links.service';
 import { NewsletterEmailService } from '@api/collections/newsletter-sends/services/newsletter-email.service';
 import { NewsletterProviderEventsService } from '@api/collections/newsletter-sends/services/newsletter-provider-events.service';
 import { NewsletterRecipientAccessService } from '@api/collections/newsletter-sends/services/newsletter-recipient-access.service';
@@ -67,6 +68,7 @@ export class NewsletterSendsService {
     private readonly access: NewsletterRecipientAccessService,
     private readonly providerEvents: NewsletterProviderEventsService,
     private readonly logger: LoggerService,
+    private readonly links: NewsletterDeliveryLinksService,
   ) {}
 
   async create(
@@ -96,7 +98,7 @@ export class NewsletterSendsService {
       );
     }
     await this.usage.assertSendCapacity(user.organizationId, activeSubscribers);
-    const look = await this.emails.getBrandLook(user.organizationId, brandId);
+    const look = await this.links.getDeliveryLook(user.organizationId, brandId);
     this.emails.assertSender(look);
     if (issue.status !== 'published') {
       await this.newsletters.publishScoped(issue.id, {
@@ -241,7 +243,7 @@ export class NewsletterSendsService {
     isGatedPreview = false,
   ): Promise<INewsletterEmailPreview> {
     const issue = await this.findIssue(user, newsletterId);
-    const look = await this.emails.getBrandLook(
+    const look = await this.links.getDeliveryLook(
       user.organizationId,
       issue.brandId,
     );
@@ -266,14 +268,15 @@ export class NewsletterSendsService {
     if (!member?.email) {
       throw new BadRequestException('Your account has no email address.');
     }
-    const look = await this.emails.getBrandLook(
+    const look = await this.links.getDeliveryLook(
       user.organizationId,
       issue.brandId,
     );
+    const unsubscribeUrl = this.links.testUnsubscribeUrl(issue.id);
     const template = this.emails.renderIssue(look, issue);
     const filled = personalizeNewsletterEmail(template, {
       linkUrl: (index) => template.links[index] ?? '#',
-      unsubscribeUrl: this.emails.issueWebUrl(issue.id),
+      unsubscribeUrl,
     });
     await this.emails.deliver({
       ...filled,
@@ -281,6 +284,7 @@ export class NewsletterSendsService {
       look,
       subject: `[Test] ${issue.label}`,
       to: member.email,
+      unsubscribeUrl,
     });
     return { to: member.email };
   }
