@@ -71,7 +71,8 @@ export default function Container({
   // A titled page always fills the shell's page header, so its title shows.
   const pageHeader = usePageHeaderSlot();
   const outputPaneHeader = useOutputPaneHeader();
-  const hasPageHeaderTitle = Boolean(pageHeader) && !isNested && Boolean(label);
+  const hasLabel = Boolean(label);
+  const hasPageHeaderTitle = Boolean(pageHeader) && !isNested && hasLabel;
   // A nested section's "..." menu and Refresh join the page header's icon
   // buttons, right after the page's own, instead of a row of their own.
   const nestedIconActionsElement =
@@ -281,7 +282,7 @@ export default function Container({
                 {moduleTabsNode}
                 {right}
               </div>
-            ) : label ? (
+            ) : hasLabel ? (
               <h1 className="sr-only">{label}</h1>
             ) : null}
           </>
