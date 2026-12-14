@@ -105,6 +105,16 @@
     "label": "Filtre des cas atypiques",
     "outliersFirst": "Cas atypiques d’abord"
   },
+  "breakdown": {
+    "heading": "Pourquoi cette publication se démarque",
+    "views": "{delta} vues de plus que la médiane de {count} publications comparables.",
+    "impressions": "{delta} impressions de plus que la médiane de {count} publications comparables.",
+    "organic": "Le gain provient de la diffusion organique. Comparez le début à celui d’une publication classique du même format.",
+    "uncertain": "La promotion ou le placement ont pu jouer. L’effet de l’accroche reste une hypothèse.",
+    "videoTest": "Testez la première image. Montrez le résultat avant le contexte et comparez les vues sur une vidéo similaire.",
+    "carouselTest": "Testez la couverture. Annoncez le bénéfice sans changer l’ordre des autres diapositives.",
+    "textTest": "Gardez le sujet et changez uniquement la première phrase. Comparez la visibilité sur la même durée."
+  },
   "outliers": {
     "analyzeHook": "Analyser l’accroche",
     "baseline": "Référence",
