@@ -83,6 +83,8 @@ const desktopBridge: IGenfeedDesktopBridge = {
     },
     getWindowChrome: async () =>
       ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.windowChromeState),
+    getLoginItemSettings: async () =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.appGetLoginItemSettings),
     onDidChangeWindowChrome: (callback) => {
       const listener = (_event: unknown, state: unknown) =>
         callback(state as Parameters<typeof callback>[0]);
@@ -92,6 +94,11 @@ const desktopBridge: IGenfeedDesktopBridge = {
         ipcRenderer.off(DESKTOP_IPC_CHANNELS.windowChromeChanged, listener);
       };
     },
+    setLoginItemSettings: async (settings) =>
+      ipcRenderer.invoke(
+        DESKTOP_IPC_CHANNELS.appSetLoginItemSettings,
+        settings,
+      ),
     onToggleSidebar: (callback) => {
       const listener = () => callback();
       ipcRenderer.on(DESKTOP_IPC_CHANNELS.toggleSidebar, listener);
@@ -149,8 +156,21 @@ const desktopBridge: IGenfeedDesktopBridge = {
       ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.cloudRunWorkflow, params),
   },
   notifications: {
-    notify: async (title, body) =>
-      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.notify, title, body),
+    notify: async (title, body, options) =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.notify, title, body, options),
+    onOpenRoute: (callback) => {
+      const listener = (_event: unknown, href: unknown) => {
+        if (typeof href === 'string' && href.startsWith('/')) {
+          callback(href);
+        }
+      };
+      ipcRenderer.on(DESKTOP_IPC_CHANNELS.openRoute, listener);
+      return () => {
+        ipcRenderer.off(DESKTOP_IPC_CHANNELS.openRoute, listener);
+      };
+    },
+    updateTrayStatus: async (status) =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.trayUpdateStatus, status),
   },
   onQuickGenerate: (callback) => {
     const listener = () => callback();
