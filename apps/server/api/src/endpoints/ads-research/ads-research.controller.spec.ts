@@ -4,6 +4,7 @@ import { AdPerformanceService } from '@api/collections/ad-performance/services/a
 import { MembersService } from '@api/collections/members/services/members.service';
 import { AdsResearchController } from '@api/endpoints/ads-research/ads-research.controller';
 import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
+import { AdsResearchImportService } from '@api/endpoints/ads-research/ads-research-import.service';
 import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
 import { TENANT_READ_POLICY } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { PaidCreativeProviderRegistry } from '@api/services/paid-creative-research/providers/paid-creative-provider.registry';
@@ -12,7 +13,7 @@ import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import type { ExecutionContext } from '@nestjs/common';
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { defer, firstValueFrom } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,6 +25,7 @@ describe('AdsResearchController', () => {
   let providerRegistry: { getReadiness: ReturnType<typeof vi.fn> };
   let ingestionService: { pollWatchedAdvertiser: ReturnType<typeof vi.fn> };
   let adPerformanceService: { listIndustries: ReturnType<typeof vi.fn> };
+  let importService: { importPublicAd: ReturnType<typeof vi.fn> };
   let service: {
     createRemixWorkflow: ReturnType<typeof vi.fn>;
     generateAdPack: ReturnType<typeof vi.fn>;
@@ -101,6 +103,16 @@ describe('AdsResearchController', () => {
           },
         },
         {
+          provide: AdsResearchImportService,
+          useValue: {
+            importPublicAd: vi.fn().mockResolvedValue({
+              adId: 'ad-1',
+              ingredientIds: ['ing-1'],
+              provenance: 'Meta ad by Acme (123)',
+            }),
+          },
+        },
+        {
           provide: AdPerformanceService,
           useValue: {
             listIndustries: vi.fn().mockResolvedValue(['Fitness', 'Legal']),
@@ -165,6 +177,7 @@ describe('AdsResearchController', () => {
     ingestionService = module.get(PaidCreativeResearchIngestionService);
     service = module.get(AdsResearchService);
     adPerformanceService = module.get(AdPerformanceService);
+    importService = module.get(AdsResearchImportService);
   });
 
   afterEach(() => {
@@ -412,6 +425,50 @@ describe('AdsResearchController', () => {
       ).rejects.toBeInstanceOf(ForbiddenException);
 
       expect(service.createRemixWorkflow).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('importPublicAd', () => {
+    it("imports into the caller's brand as the caller", async () => {
+      const result = await controller.importPublicAd(mockUser, {
+        adId: 'ad-1',
+      });
+
+      expect(importService.importPublicAd).toHaveBeenCalledWith(
+        organizationId,
+        { adId: 'ad-1', brandId, userId },
+      );
+      expect(result.ingredientIds).toEqual(['ing-1']);
+    });
+
+    it('refuses a foreign brand before copying anything', async () => {
+      await expect(
+        controller.importPublicAd(mockUser, {
+          adId: 'ad-1',
+          brandId: foreignBrandId,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(importService.importPublicAd).not.toHaveBeenCalled();
+    });
+
+    it('refuses a brand of another organization', async () => {
+      await expect(
+        controller.importPublicAd(mockUser, {
+          adId: 'ad-1',
+          brandId: otherOrganizationBrandId,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(importService.importPublicAd).not.toHaveBeenCalled();
+    });
+
+    it('needs a brand to import into', async () => {
+      await expect(
+        controller.importPublicAd(
+          { organizationId, userId } as unknown as User,
+          { adId: 'ad-1' },
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(importService.importPublicAd).not.toHaveBeenCalled();
     });
   });
 

@@ -758,6 +758,23 @@ execute through the scene pipeline. Single-scene legacy video or avatar start
 is not an unquoted shortcut. Live native-client acceptance, paid provider
 calls, and real publishing are not claimed here.
 
+### Remix a public ad
+
+A public ad from `get_ads(action=research)` becomes an original storyboard in
+three calls:
+
+1. `save_remix(action=import_ad)`: `brandId` and the ad's research `adId`.
+   Approval is required. Copies the ad's videos (or its images when it has none)
+   into the brand's Library, labelled with the ad it came from, and returns
+   their asset ids. Importing again reuses the same assets; if a video is still
+   copying, repeat the call in a minute. Ads from disclosure-only archives are
+   refused.
+2. `save_remix(action=storyboard_remix)`: one returned asset id. The plan keeps
+   the ad's hook, structure, timing and camera, starts with "Structure from"
+   the ad, and replaces the ad's product, prices and on-screen words with the
+   brand's own.
+3. Review the plan, then quote and start it like any storyboard.
+
 ### Discover a tool
 
 The read-only `find_tools` takes `{ name?, query?, limit? }`:

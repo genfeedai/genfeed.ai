@@ -139,6 +139,7 @@ function build() {
       if (key === 'workspaceApp') return workspaceApp;
       if (key === 'brandKit') return { updateSection: async () => undefined };
       if (key === 'content') return content;
+      if (key === 'remix') return { importResearchAd: async () => fixture };
       if (key === 'ownerSettings')
         return {
           deleteBrand: async () => undefined,

@@ -6,7 +6,9 @@ import { WorkflowsCoreModule } from '@api/collections/workflows/workflows-core.m
 import { AdsDiscoveryService } from '@api/endpoints/ads-research/ads-discovery.service';
 import { AdsResearchController } from '@api/endpoints/ads-research/ads-research.controller';
 import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
+import { AdsResearchImportService } from '@api/endpoints/ads-research/ads-research-import.service';
 import { AdsGatewayModule } from '@api/services/ads-gateway/ads-gateway.module';
+import { AgentSourceIngestModule } from '@api/services/agent-source-ingest/agent-source-ingest.module';
 import { CacheModule } from '@api/services/cache/cache.module';
 import { PaidCreativeResearchModule } from '@api/services/paid-creative-research/paid-creative-research.module';
 import { Module } from '@nestjs/common';
@@ -21,9 +23,14 @@ import { Module } from '@nestjs/common';
     CreativePatternsModule,
     CredentialsCoreModule,
     AdsGatewayModule,
+    AgentSourceIngestModule,
     PaidCreativeResearchModule,
     WorkflowsCoreModule,
   ],
-  providers: [AdsResearchService, AdsDiscoveryService],
+  providers: [
+    AdsResearchService,
+    AdsDiscoveryService,
+    AdsResearchImportService,
+  ],
 })
 export class AdsResearchModule {}

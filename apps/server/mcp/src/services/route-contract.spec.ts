@@ -84,6 +84,10 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
     file: 'collections/social-sources/controllers/social-sources.controller.ts',
     prefix: 'social-sources',
   },
+  adsResearch: {
+    file: 'endpoints/ads-research/ads-research.controller.ts',
+    prefix: 'ads/research',
+  },
   agentTools: {
     file: 'services/agent-orchestrator/agent-tools.controller.ts',
     prefix: 'agent-tools',
@@ -316,6 +320,12 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     sub: 'import-post',
     controller: 'socialSources',
     tools: ['import_source_post'],
+  },
+  {
+    method: 'Post',
+    sub: 'import',
+    controller: 'adsResearch',
+    tools: ['import_research_ad'],
   },
   {
     method: 'Post',

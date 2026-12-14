@@ -642,6 +642,7 @@ const FROZEN_MCP_PRESENTATIONS = [
   ['get_workflow_status', 'Get Workflow Status', true, false, true, false],
   ['fetch_x_posts', 'Fetch X Posts', false, false, false, true],
   ['import_source_post', 'Import Source Post', false, false, false, true],
+  ['import_research_ad', 'Import Research Ad', false, false, false, true],
   [
     'initiate_oauth_connect',
     'Initiate Oauth Connect',
@@ -1078,6 +1079,7 @@ describe('MCP tool annotations', () => {
       if (
         tool.name === 'create_post' ||
         tool.name === 'import_source_post' ||
+        tool.name === 'import_research_ad' ||
         tool.name === 'fetch_x_posts' ||
         tool.name === 'fetch_x_account_activity' ||
         tool.name === 'transform_media'
@@ -1182,6 +1184,7 @@ describe('MCP tool annotations', () => {
       name.startsWith('generate_') ||
       name === 'transform_media' ||
       name === 'import_source_post' ||
+      name === 'import_research_ad' ||
       name === 'capture_knowledge' ||
       name === 'request_media_upload' ||
       name === 'complete_media_upload' ||
@@ -1243,16 +1246,19 @@ describe('MCP tool annotations', () => {
     expect(getToolByName('create_post')?.title).toBe('Create Post');
   });
 
-  it('marks source import as a non-destructive external write', () => {
-    const tool = getToolByName('import_source_post');
-    expect(tool?.annotations).toMatchObject({
-      destructiveHint: false,
-      idempotentHint: false,
-      openWorldHint: true,
-      readOnlyHint: false,
-    });
-    expect(tool?.mutationPolicy).toBe('approval-required');
-  });
+  it.each(['import_source_post', 'import_research_ad'])(
+    'marks %s as a non-destructive external write',
+    (name) => {
+      const tool = getToolByName(name);
+      expect(tool?.annotations).toMatchObject({
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+        readOnlyHint: false,
+      });
+      expect(tool?.mutationPolicy).toBe('approval-required');
+    },
+  );
 
   it('marks Open in Editor as a non-destructive draft create', () => {
     const tool = getToolByName('open_in_editor');

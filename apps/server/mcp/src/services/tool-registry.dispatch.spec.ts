@@ -136,6 +136,7 @@ describe('ToolRegistryService.classify', () => {
     ['render_3d', 'models3d'],
     ['get_model3d', 'models3d'],
     ['import_source_post', 'remix'],
+    ['import_research_ad', 'remix'],
     ['create_remix_concept', 'remix'],
     ['get_remix_run', 'remix'],
     ['open_in_editor', 'agent-executor'],

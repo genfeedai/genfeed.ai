@@ -34,6 +34,7 @@ export interface ReversedStoryboard {
   /** What was read from the reference, for callers that show or pass it on. */
   analysis: {
     kind: 'image' | 'video';
+    /** The brand's lines for the reference's on-screen text, never its words. */
     overlays: readonly string[];
     style: StoryboardPlan['styleLabel'];
   };
@@ -113,12 +114,13 @@ export class StoryboardReversePlanService {
               {
                 current: config.plan,
                 model,
+                provenance: reference.provenance,
                 runtimeBudgetSeconds: reference.runtimeBudgetSeconds,
               },
               reference.analysis,
             )
           : assembleReversedImagePlan(
-              { current: config.plan, model },
+              { current: config.plan, model, provenance: reference.provenance },
               input.assetId,
               reference.analysis,
             );
@@ -149,7 +151,7 @@ export class StoryboardReversePlanService {
         overlays: (reference.kind === 'video'
           ? reference.analysis.shots.flatMap((shot) => shot.overlays)
           : reference.analysis.overlays
-        ).map((overlay) => overlay.text),
+        ).map((overlay) => overlay.rewrite),
         style: reference.analysis.style.label,
       },
       run,

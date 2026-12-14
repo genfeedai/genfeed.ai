@@ -125,10 +125,12 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'collections/agent-memories/services/agent-memories.service.spec.ts',
     },
     {
-      // A brand of another organization in an ad pack, remix or launch-prep
-      // body is refused before anything is generated, stored or prepared.
+      // A brand of another organization in an ad pack, remix, import or
+      // launch-prep body is refused before anything is generated, stored or
+      // prepared.
       fields: [
         'AdsResearchActionDto.brandId',
+        'AdsResearchImportDto.brandId',
         'AdsResearchLaunchPrepDto.brandId',
       ],
       spec: 'endpoints/ads-research/ads-research.controller.spec.ts',

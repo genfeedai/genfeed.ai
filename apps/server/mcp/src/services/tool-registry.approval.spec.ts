@@ -48,6 +48,11 @@ const MOCK_TOOLS: Record<
     name: 'import_source_post',
     surfaces: { mcp: true },
   },
+  import_research_ad: {
+    mutationPolicy: 'approval-required',
+    name: 'import_research_ad',
+    surfaces: { mcp: true },
+  },
   start_remix_generation: {
     mutationPolicy: 'approval-required',
     name: 'start_remix_generation',
