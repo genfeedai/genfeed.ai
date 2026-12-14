@@ -270,24 +270,36 @@ describe('RenderTaskProtectionService', () => {
     );
   });
 
-  it('retries a throttled protection request before the render starts', async () => {
-    vi.useFakeTimers();
-    const ecs = fakeEcs({ errors: [THROTTLED] });
-    vi.stubGlobal('fetch', ecs.fetchMock);
-    const render = vi.fn(async () => {
-      expect(ecs.isProtected()).toBe(true);
-      return '/renders/export-1.mp4';
-    });
+  it.each([
+    ['a throttled', THROTTLED],
+    [
+      'a failed',
+      {
+        body: { error: { Code: 'InternalError', Message: 'Bad gateway' } },
+        status: 502,
+      },
+    ],
+  ])(
+    'retries %s protection request before the render starts',
+    async (_case, error) => {
+      vi.useFakeTimers();
+      const ecs = fakeEcs({ errors: [error] });
+      vi.stubGlobal('fetch', ecs.fetchMock);
+      const render = vi.fn(async () => {
+        expect(ecs.isProtected()).toBe(true);
+        return '/renders/export-1.mp4';
+      });
 
-    const rendering = service.whileRendering(render);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(render).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(RENDER_PROTECTION_RETRY_DELAYS_MS[0]);
+      const rendering = service.whileRendering(render);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(render).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(RENDER_PROTECTION_RETRY_DELAYS_MS[0]);
 
-    await expect(rendering).resolves.toBe('/renders/export-1.mp4');
-    expect(ecs.applied).toEqual([true, false]);
-    expect(warn).not.toHaveBeenCalled();
-  });
+      await expect(rendering).resolves.toBe('/renders/export-1.mp4');
+      expect(ecs.applied).toEqual([true, false]);
+      expect(warn).not.toHaveBeenCalled();
+    },
+  );
 
   it('stops retrying an unreachable agent within seconds and renders unprotected', async () => {
     vi.useFakeTimers();

@@ -11,11 +11,12 @@ export const RENDER_PROTECTION_RENEW_MS = 10 * 60_000;
 const AGENT_REQUEST_TIMEOUT_MS = 5_000;
 /**
  * Waits between attempts to protect the task before a render, while the agent
- * cannot be reached or ECS is throttled. Three attempts in about three seconds
- * keep exports moving; a longer outage leaves the render unprotected.
+ * cannot be reached or ECS is throttled. Three attempts, 3 s of waiting and
+ * at most 18 s with request timeouts, keep exports moving; a longer outage
+ * leaves the render unprotected.
  */
 export const RENDER_PROTECTION_RETRY_DELAYS_MS = [1_000, 2_000];
-/** ECS error codes that may pass on a retry; any other answer is final. */
+/** ECS errors that may pass on a retry, besides any 429 or 5xx answer. */
 const TRANSIENT_ECS_ERROR_CODES = new Set([
   'ServerException',
   'ThrottlingException',
@@ -196,9 +197,11 @@ export class RenderTaskProtectionService {
       result.failure?.Reason ??
       result.error?.Message ??
       `ECS agent answered ${response.status}`;
-    const isTransient = result.error?.Code
-      ? TRANSIENT_ECS_ERROR_CODES.has(result.error.Code)
-      : !result.failure && (response.status === 429 || response.status >= 500);
+    const isTransient =
+      !result.failure &&
+      (TRANSIENT_ECS_ERROR_CODES.has(result.error?.Code ?? '') ||
+        response.status === 429 ||
+        response.status >= 500);
     return { reason, state: isTransient ? 'transient' : 'refused' };
   }
 }
