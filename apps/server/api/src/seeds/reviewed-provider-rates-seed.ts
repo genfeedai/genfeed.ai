@@ -5,7 +5,9 @@ import {
 import { BEATAPI_SCHEMA_FIXTURES } from '@api/seeds/fixtures/beatapi-rate-schemas';
 import { ELEVENLABS_SCHEMA_FIXTURES } from '@api/seeds/fixtures/elevenlabs-rate-schemas';
 import { FAL_REALTIME_SCHEMA_FIXTURES } from '@api/seeds/fixtures/fal-realtime-rate-schemas';
+import { FLIQ_SCHEMA_FIXTURES } from '@api/seeds/fixtures/fliq-rate-schemas';
 import { HEYGEN_SCHEMA_FIXTURES } from '@api/seeds/fixtures/heygen-rate-schemas';
+import { HIGGSFIELD_SCHEMA_FIXTURES } from '@api/seeds/fixtures/higgsfield-rate-schemas';
 import { TRELLIS_SCHEMA_FIXTURES } from '@api/seeds/fixtures/trellis-rate-schemas';
 import {
   FAL_FLUX_2_KLEIN_4B_INPUT_SCHEMA,
@@ -215,7 +217,9 @@ const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
   },
   ...ELEVENLABS_SCHEMA_FIXTURES,
   ...FAL_REALTIME_SCHEMA_FIXTURES,
+  ...FLIQ_SCHEMA_FIXTURES,
   ...HEYGEN_SCHEMA_FIXTURES,
+  ...HIGGSFIELD_SCHEMA_FIXTURES,
   ...TRELLIS_SCHEMA_FIXTURES,
 };
 
@@ -516,6 +520,7 @@ export async function seedReviewedProviderRates(
       entry.provider === ModelProvider.REPLICATE ||
       entry.provider === ModelProvider.FAL ||
       entry.provider === ModelProvider.HEYGEN ||
+      entry.provider === ModelProvider.HIGGSFIELD ||
       entry.provider === ModelProvider.ELEVENLABS
     )
       if (await seedEntry(prisma, entry, logger, options)) written += 1;

@@ -36,12 +36,14 @@ export class NewsletterProviderEventsService {
     });
     for (const event of events) {
       await this.prisma.$transaction(async (tx) => {
-        await this.apply(tx, recipient, event.eventType, event.occurredAt);
         // tenant-scope-ignore: the receipt was signature-verified and resolved to the scoped recipient above.
-        await tx.emailProviderEvent.update({
+        // sql-risk-audit: ignore bulk-write-tenant-review -- claim a single signed global receipt once, in the same transaction as its effects.
+        const claim = await tx.emailProviderEvent.updateMany({
           data: { processedAt: new Date() },
-          where: { id: event.id },
+          where: { id: event.id, processedAt: null },
         });
+        if (claim.count)
+          await this.apply(tx, recipient, event.eventType, event.occurredAt);
       });
     }
     return true;

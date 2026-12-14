@@ -163,6 +163,10 @@
     "title": "Trends",
     "body": "Topics, viral videos, hashtags, and sounds gaining traction across platforms, with the health of each trend source."
   },
+  "discoveryNews": {
+    "title": "News",
+    "body": "News from your RSS feeds and a news search, ranked on your brand's niche. Draft a post, an article or an image from a story; it waits in Approvals."
+  },
   "discoveryAds": {
     "title": "Ads research",
     "body": "Competitor and category ads collected for inspiration. Filter by platform and format."

@@ -163,6 +163,10 @@
     "title": "Tendencias",
     "body": "Temas, vídeos virales, hashtags y sonidos que ganan fuerza en todas las plataformas, con el estado de cada fuente de tendencias."
   },
+  "discoveryNews": {
+    "title": "Noticias",
+    "body": "Noticias de tus fuentes RSS y de una búsqueda de noticias, ordenadas según el nicho de tu marca. Crea una publicación, un artículo o una imagen a partir de una noticia; el borrador espera en Aprobaciones."
+  },
   "discoveryAds": {
     "title": "Investigación de anuncios",
     "body": "Anuncios de competidores y de la categoría recopilados como inspiración. Filtra por plataforma y formato."

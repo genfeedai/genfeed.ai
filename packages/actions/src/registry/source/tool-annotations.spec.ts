@@ -619,6 +619,7 @@ const FROZEN_MCP_PRESENTATIONS = [
     true,
     true,
   ],
+  ['get_news', 'Get News', true, false, true, false],
   ['get_trends', 'Get Trends', true, false, true, false],
   ['get_video_analytics', 'Get Video Analytics', true, false, true, false],
   [

@@ -99,7 +99,28 @@
     "forBrand": "Pour cette marque",
     "marketView": "Marché",
     "popularNow": "Populaire actuellement · {window}. La couverture varie ; la croissance nécessite un historique mesuré.",
-    "coverage": "{fresh} segments de source à jour sur {total}."
+    "coverage": "{fresh} segments de source à jour sur {total}.",
+    "news": {
+      "title": "Actualités",
+      "description": "Des actualités issues de vos flux RSS et d’une recherche, classées selon la niche de cette marque. Le brouillon attend dans Approbations ; rien n’est publié d’ici.",
+      "ranked": "{shown} actualités sur {total}, classées selon {terms}",
+      "unranked": "{shown} actualités sur {total}, les plus récentes d’abord",
+      "noNiche": "Cette marque n’a pas de niche définie : les actualités sont classées par date. Ajoutez une niche dans les réglages de la marque pour les classer.",
+      "loadError": "Impossible de charger les actualités. Rechargez pour réessayer.",
+      "emptyTitle": "Aucune actualité sur cette période",
+      "emptyDescription": "Essayez 7 jours ou ajoutez un flux RSS qui couvre la niche de cette marque.",
+      "manageFeeds": "Gérer les flux RSS",
+      "draftFor": "Brouillon pour",
+      "timeframe": "Publiées depuis",
+      "draftPost": "Rédiger un post",
+      "draftArticle": "Rédiger un article",
+      "generateImage": "Générer une image",
+      "openPost": "Vérifier le post",
+      "openArticle": "Vérifier l’article",
+      "openImage": "Vérifier l’image",
+      "queued": "Brouillon ajouté aux Approbations.",
+      "draftError": "Impossible de créer le brouillon. Cliquez à nouveau pour réessayer."
+    }
   },
   "platformStatus": {
     "available": "Disponible",
