@@ -10,6 +10,8 @@ type PrismaTransactionOptions = {
   isolationLevel?: Prisma.TransactionIsolationLevel;
   maxWait?: number;
   timeout?: number;
+  /** Return undefined for failures outside the caller's retry policy. */
+  willRetry?: (error: unknown) => boolean | undefined;
 };
 
 /**
@@ -59,9 +61,10 @@ export class TransactionUtil {
       // A write conflict, an exhausted pool or a dropped connection goes away
       // on its own, and the caller (a webhook Replicate delivers again, a
       // queued job) retries it, so it is not a fault of this code.
-      const log = isTransientDatabaseFailure(error)
-        ? this.loggerService.warn.bind(this.loggerService)
-        : this.loggerService.error.bind(this.loggerService);
+      const log =
+        (options?.willRetry?.(error) ?? isTransientDatabaseFailure(error))
+          ? this.loggerService.warn.bind(this.loggerService)
+          : this.loggerService.error.bind(this.loggerService);
       log('Transaction aborted', {
         error: (error as Error)?.message,
         stack: (error as Error)?.stack,
