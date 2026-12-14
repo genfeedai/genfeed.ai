@@ -3,6 +3,7 @@ import type { CredentialsService } from '@api/collections/credentials/services/c
 import { FileQueueService as ApiFileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { ConfigService as FilesConfigService } from '@files/config/config.service';
 import { FilesController } from '@files/controllers/files.controller';
+import { EditorRenderQueueService } from '@files/queues/editor-render-queue.service';
 import { FileQueueService as FilesFileQueueService } from '@files/queues/file-queue.service';
 import { ImageQueueService } from '@files/queues/image-queue.service';
 import { VideoQueueService } from '@files/queues/video-queue.service';
@@ -34,6 +35,14 @@ describe('files job status over HTTP', () => {
     progress: 40,
     returnvalue: undefined,
   };
+  const editorJob = {
+    data: { ingredientId: 'export-1' },
+    failedReason: undefined,
+    getState: vi.fn().mockResolvedValue('waiting'),
+    id: 'editor-export-1',
+    progress: 0,
+    returnvalue: undefined,
+  };
   const queueWith = (jobs: Record<string, unknown>) => ({
     getJob: vi.fn(async (id: string) => jobs[id] ?? null),
   });
@@ -43,6 +52,10 @@ describe('files job status over HTTP', () => {
       controllers: [FilesController],
       providers: [
         { provide: FilesConfigService, useValue: { get: () => undefined } },
+        {
+          provide: EditorRenderQueueService,
+          useValue: queueWith({ 'editor-export-1': editorJob }),
+        },
         { provide: FilesFileQueueService, useValue: queueWith({}) },
         { provide: HookRemixService, useValue: {} },
         { provide: ImageQueueService, useValue: queueWith({}) },
@@ -104,5 +117,11 @@ describe('files job status over HTTP', () => {
     await expect(
       client.findJobStatus('stitch-output-1'),
     ).resolves.toMatchObject({ jobId: 'stitch-output-1', state: 'active' });
+  });
+
+  it('returns the status of an editor export waiting for the render service', async () => {
+    await expect(
+      client.findJobStatus('editor-export-1'),
+    ).resolves.toMatchObject({ jobId: 'editor-export-1', state: 'waiting' });
   });
 });

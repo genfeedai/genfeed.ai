@@ -426,7 +426,17 @@ test('injects each internal caller key only into the service that owns it', () =
     /@genfeedai\/(discord|slack|telegram)/,
     'the chat bots are not hosted services',
   );
-  assert.match(localsTf, /if service == "api" \|\| caller == service/);
+  assert.match(
+    localsTf,
+    /if service == "api" \|\| caller == trimsuffix\(service, "-render"\)\n/,
+  );
+  assert.deepEqual(
+    [...localsTf.matchAll(/"?([\w-]+-render)"?\s*=\s*\{/g)].map(
+      ([, name]) => name,
+    ),
+    ['files-render'],
+    'only the files app may run under a second service name with its caller key',
+  );
   assert.match(
     servicesTf,
     /local\.service_internal_caller_secrets\[each\.key\]/,

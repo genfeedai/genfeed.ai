@@ -1,7 +1,6 @@
-import { VideoQueueService } from '@files/queues/video-queue.service';
+import { EditorRenderQueueService } from '@files/queues/editor-render-queue.service';
 import { RemotionRenderCancellationService } from '@files/services/remotion/remotion-render-cancellation.service';
 import { RemotionRenderJobService } from '@files/services/remotion/remotion-render-job.service';
-import { FILE_JOB_TYPES as JOB_TYPES } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
   ConflictException,
@@ -14,7 +13,7 @@ import {
 @Controller('files/job')
 export class EditorRenderJobsController {
   constructor(
-    private readonly videoQueueService: VideoQueueService,
+    private readonly editorRenderQueueService: EditorRenderQueueService,
     private readonly renderJobService: RemotionRenderJobService,
     private readonly cancellationService: RemotionRenderCancellationService,
     private readonly logger: LoggerService,
@@ -22,8 +21,8 @@ export class EditorRenderJobsController {
 
   @Post(':jobId/cancel')
   async cancel(@Param('jobId') jobId: string) {
-    const job = await this.videoQueueService.getJob(jobId);
-    if (!job || job.name !== JOB_TYPES.RENDER_EDITOR_COMPOSITION) {
+    const job = await this.editorRenderQueueService.getJob(jobId);
+    if (!job) {
       throw new NotFoundException('Editor render job not found');
     }
 

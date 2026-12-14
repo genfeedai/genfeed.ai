@@ -5,6 +5,7 @@ import { CronCreditsService } from '@workers/crons/credits/cron.credits.service'
 import { CronLifecycleEmailsService } from '@workers/crons/lifecycle-emails/cron.lifecycle-emails.service';
 import { CronNotificationRetentionService } from '@workers/crons/notification-retention/cron.notification-retention.service';
 import { CronOAuthClientCleanupService } from '@workers/crons/oauth-client-cleanup/cron.oauth-client-cleanup.service';
+import { EditorRenderBacklogService } from '@workers/monitoring/editor-render-backlog.service';
 import { QueueMetricsService } from '@workers/monitoring/queue-metrics.service';
 import { ChannelHistoryService } from '@workers/scheduling/channel-history.service';
 import {
@@ -25,6 +26,7 @@ export class PlatformAccountTaskHandlers {
     private readonly notificationRetention: CronNotificationRetentionService,
     private readonly oauthClientCleanup: CronOAuthClientCleanupService,
     private readonly queueMetrics: QueueMetricsService,
+    private readonly editorRenderBacklog: EditorRenderBacklogService,
     private readonly adminRecap: AdminRecapService,
     private readonly search: PlatformSearchSchedulesService,
     private readonly history: ChannelHistoryService,
@@ -51,6 +53,8 @@ export class PlatformAccountTaskHandlers {
         this.notificationRetention.purgeExpiredNotifications(),
       [PLATFORM_SCHEDULED_TASKS.OAUTH_CLIENT_CLEANUP]: () =>
         this.oauthClientCleanup.deleteAbandonedClients(),
+      [PLATFORM_SCHEDULED_TASKS.EDITOR_RENDER_BACKLOG_PUBLISH]: () =>
+        this.editorRenderBacklog.publishBacklog(),
       [PLATFORM_SCHEDULED_TASKS.QUEUE_METRICS_PUBLISH]: () =>
         this.queueMetrics.publishQueueMetrics(),
       [PLATFORM_SCHEDULED_TASKS.REFERRAL_REWARD_SETTLEMENT]: () =>

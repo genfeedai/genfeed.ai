@@ -17,6 +17,7 @@ export interface FFprobeStream {
   width?: number;
   height?: number;
   avg_frame_rate?: string;
+  sample_aspect_ratio?: string;
   tags?: { rotate?: string };
   side_data_list?: Array<{ rotation?: number }>;
   duration?: string;

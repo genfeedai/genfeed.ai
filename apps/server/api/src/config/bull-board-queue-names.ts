@@ -2,6 +2,7 @@ import { ALL_QUEUE_NAMES } from '@genfeedai/contracts/queue';
 
 /** Service-local queues that have not moved into the API/workers contract. */
 const BULL_BOARD_AUXILIARY_QUEUE_NAMES = [
+  'editor-render',
   'file-processing',
   'image-processing',
   'task-processing',

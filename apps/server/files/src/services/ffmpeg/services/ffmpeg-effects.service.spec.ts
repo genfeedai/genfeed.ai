@@ -58,6 +58,82 @@ describe('FFmpegEffectsService', () => {
     service = module.get(FFmpegEffectsService);
   });
 
+  describe('encode preset', () => {
+    const output = '/tmp/out.mp4';
+    const dimensions = { height: 1920, width: 1080 };
+
+    it.each<[string, () => Promise<void>]>([
+      [
+        'imageToVideoWithKenBurns',
+        () => service.imageToVideoWithKenBurns('/tmp/a.jpg', output),
+      ],
+      [
+        'generateKenBurnsSlide',
+        () =>
+          service.generateKenBurnsSlide('/tmp/a.jpg', output, {
+            dimensions,
+            duration: 3,
+            zoomDirection: 'x=0:y=0',
+          }),
+      ],
+      [
+        'createKenBurnsVideoWithTransitions',
+        () =>
+          service.createKenBurnsVideoWithTransitions(
+            ['/tmp/a.jpg', '/tmp/b.jpg'],
+            output,
+            {
+              dimensions,
+              fps: 30,
+              slideTexts: [{ duration: 3 }, { duration: 3 }],
+              totalDuration: 6,
+              transitionDuration: 0.5,
+            },
+          ),
+      ],
+      [
+        'createSplitScreen',
+        () => service.createSplitScreen('/tmp/a.mp4', '/tmp/b.mp4', output),
+      ],
+      [
+        'stackVideos',
+        () => service.stackVideos('/tmp/a.mp4', '/tmp/b.mp4', output),
+      ],
+      [
+        'createVerticalSplitScreen',
+        () =>
+          service.createVerticalSplitScreen(
+            '/tmp/a.mp4',
+            '/tmp/b.mp4',
+            output,
+            dimensions,
+          ),
+      ],
+      [
+        'addTextOverlay',
+        () => service.addTextOverlay('/tmp/a.mp4', output, 'Hello'),
+      ],
+      [
+        'addAudioAndTextToVideo',
+        () => service.addAudioAndTextToVideo('/tmp/a.mp4', output),
+      ],
+      [
+        'addComplexAudioMix',
+        () =>
+          service.addComplexAudioMix('/tmp/a.mp4', output, {
+            filters: ['[0:v]copy[vFinal]'],
+            musicPath: '/tmp/music.mp3',
+            slideTexts: [{ duration: 3 }],
+            voicePaths: ['/tmp/voice.mp3'],
+          }),
+      ],
+    ])('%s encodes with the fast preset', async (_name, run) => {
+      await run();
+      const [args] = coreService.executeFFmpeg.mock.calls[0] as [string[]];
+      expect(args.join(' ')).toContain('-c:v libx264 -preset fast');
+    });
+  });
+
   describe('imageToVideoWithKenBurns()', () => {
     it('calls executeFFmpeg with correct args for default options', async () => {
       await service.imageToVideoWithKenBurns(
