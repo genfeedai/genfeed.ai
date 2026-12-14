@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CronBrandedDispatchRecoveryService } from '@workers/crons/branded-dispatch-recovery/cron.branded-dispatch-recovery.service';
 import { CronEngagementTriggersService } from '@workers/crons/engagement/cron.engagement-triggers.service';
-import { CronListeningTopicsService } from '@workers/crons/listening-topics/cron.listening-topics.service';
 import { CronPatternExtractionService } from '@workers/crons/pattern-extraction/cron.pattern-extraction.service';
 import { CronManualPostRemindersService } from '@workers/crons/posts/cron.manual-post-reminders.service';
 import { CronPostsService } from '@workers/crons/posts/cron.posts.service';
@@ -35,7 +34,6 @@ export class PlatformPublishingTaskHandlers {
     private readonly xReplyWatch: CronXReplyWatchService,
     private readonly rss: CronRssAutopostService,
     private readonly socialSourceResync: CronSocialSourceResyncService,
-    private readonly listeningTopics: CronListeningTopicsService,
     private readonly engagementTriggers: CronEngagementTriggersService,
     private readonly patternExtraction: CronPatternExtractionService,
     private readonly trends: CronTrendsService,
@@ -80,8 +78,6 @@ export class PlatformPublishingTaskHandlers {
         this.rss.pollEnabledSources(),
       [PLATFORM_SCHEDULED_TASKS.SOCIAL_SOURCE_OWN_ACCOUNT_RESYNC]: () =>
         this.socialSourceResync.resyncDueSources(),
-      [PLATFORM_SCHEDULED_TASKS.LISTENING_TOPIC_COLLECTION]: () =>
-        this.listeningTopics.collectDueTopics(),
       [PLATFORM_SCHEDULED_TASKS.STREAK_MAINTENANCE]: () =>
         this.streaks.processStreaks(),
       [PLATFORM_SCHEDULED_TASKS.TIKTOK_STATUS]: () =>

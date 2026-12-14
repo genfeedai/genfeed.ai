@@ -19,6 +19,7 @@ import {
   CURATED_ACTION_CATALOG,
   isActionOnSurface,
 } from './curated-action-catalog';
+import { SOCIAL_COLLECTION_ACTIONS } from './social-collection-actions';
 import { ALL_TOOLS } from './tool-registry';
 
 const ACTION_ID_SEPARATOR_PATTERN = /[.-]/;
@@ -2507,30 +2508,8 @@ const INTERNAL_ACTIONS: readonly GenfeedActionDefinition[] = [
     'Persist Generated Insights',
     'Persists one bounded set of generated tenant insights.',
   ),
-  internalAction(
-    'listening-topic.collection.discover',
-    'Discover Listening Topics',
-    'Discovers listening topics with sources due for a read across every tenant.',
-  ),
-  internalAction(
-    'listening-topic.collection.run',
-    'Collect Listening Topic',
-    "Reads the newest posts of one listening topic's sources and stores those that match it.",
-  ),
-  internalAction(
-    'social-source.history-import.run',
-    'Import Social Account History',
-    "Imports a connected social account's existing posts into its own-account source.",
-  ),
-  internalAction(
-    'social-source.own-account-resync.discover',
-    'Discover Own-Account Resync Sources',
-    'Discovers own-account social sources due for a metrics resync across every tenant.',
-  ),
-  internalAction(
-    'social-source.own-account-resync.run',
-    'Resync Own-Account Social Source',
-    "Re-collects one connected account's recent posts so imported metrics keep maturing.",
+  ...SOCIAL_COLLECTION_ACTIONS.map(([id, label, description]) =>
+    internalAction(id, label, description),
   ),
   internalAction(
     'knowledge.source.discover-backfill',

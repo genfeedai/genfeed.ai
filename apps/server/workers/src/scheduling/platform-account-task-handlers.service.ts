@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { CronCredentialsService } from '@workers/crons/credentials/cron.credentials.service';
 import { CronCreditsService } from '@workers/crons/credits/cron.credits.service';
 import { CronLifecycleEmailsService } from '@workers/crons/lifecycle-emails/cron.lifecycle-emails.service';
+import { CronListeningTopicsService } from '@workers/crons/listening-topics/cron.listening-topics.service';
 import { CronNotificationRetentionService } from '@workers/crons/notification-retention/cron.notification-retention.service';
 import { CronOAuthClientCleanupService } from '@workers/crons/oauth-client-cleanup/cron.oauth-client-cleanup.service';
 import { QueueMetricsService } from '@workers/monitoring/queue-metrics.service';
@@ -14,7 +15,7 @@ import {
 import { PlatformSearchSchedulesService } from '@workers/scheduling/platform-search-schedules.service';
 import { DailyBriefScheduleService } from './daily-brief-schedule.service';
 
-/** Billing, credential, email, admin recap, notification-retention and queue-metrics tasks. */
+/** Billing, credential, email, admin recap, social listening, notification-retention and queue-metrics tasks. */
 @Injectable()
 export class PlatformAccountTaskHandlers {
   constructor(
@@ -28,6 +29,7 @@ export class PlatformAccountTaskHandlers {
     private readonly adminRecap: AdminRecapService,
     private readonly search: PlatformSearchSchedulesService,
     private readonly history: ChannelHistoryService,
+    private readonly listeningTopics: CronListeningTopicsService,
   ) {}
 
   createHandlers() {
@@ -47,6 +49,8 @@ export class PlatformAccountTaskHandlers {
         this.credentials.refreshExpiringTokens(),
       [PLATFORM_SCHEDULED_TASKS.LIFETIME_DEAL_CREDIT_GRANT]: () =>
         this.credits.grantLifetimeDealCredits(),
+      [PLATFORM_SCHEDULED_TASKS.LISTENING_TOPIC_COLLECTION]: () =>
+        this.listeningTopics.collectDueTopics(),
       [PLATFORM_SCHEDULED_TASKS.NOTIFICATION_RETENTION]: () =>
         this.notificationRetention.purgeExpiredNotifications(),
       [PLATFORM_SCHEDULED_TASKS.OAUTH_CLIENT_CLEANUP]: () =>

@@ -394,7 +394,6 @@ describe('PlatformSchedulesProcessor', () => {
         xReplyWatch as never,
         rss as never,
         socialSourceResync as never,
-        listeningTopics as never,
         engagement as never,
         patterns as never,
         trends as never,
@@ -413,6 +412,7 @@ describe('PlatformSchedulesProcessor', () => {
         adminRecap as never,
         search as never,
         history as never,
+        listeningTopics as never,
       ),
     );
   });
