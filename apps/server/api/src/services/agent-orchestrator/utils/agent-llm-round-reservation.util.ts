@@ -1,6 +1,7 @@
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { AgentRoundPricer } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { normalizeResponseModel } from '@api/services/agent-orchestrator/utils/agent-response-model.util';
+import { toBillablePromptTokens } from '@api/services/integrations/llm/prompt-cache.util';
 import type { OpenRouterChatCompletionResponse } from '@api/services/integrations/openrouter/dto/openrouter.dto';
 import { ActivitySource } from '@genfeedai/contracts';
 
@@ -81,6 +82,8 @@ export async function runReservedAgentLlmRound(params: {
 
   const usage = response.usage;
   const promptTokens = usage?.prompt_tokens ?? 0;
+  const cacheReadTokens = usage?.prompt_tokens_details?.cached_tokens;
+  const cacheWriteTokens = usage?.prompt_tokens_details?.cache_write_tokens;
   const completionTokens = usage?.completion_tokens ?? 0;
   const answeringModel = normalizeResponseModel(
     params.requestedModel,
@@ -100,7 +103,13 @@ export async function runReservedAgentLlmRound(params: {
         : await params.pricer.calculateRoundProviderCostUsd({
             completionTokens,
             organizationId: params.organizationId,
-            promptTokens,
+            // Cached tokens are priced apart from the rest of the prompt.
+            promptTokens: toBillablePromptTokens({
+              cacheReadTokens,
+              cacheWriteTokens,
+              model: answeringModel,
+              promptTokens,
+            }),
             requestedModel: params.requestedModel,
             responseModel: answeringModel,
           });
@@ -112,6 +121,8 @@ export async function runReservedAgentLlmRound(params: {
   const description = `Agent LLM round (${response.model ?? params.requestedModel})`;
   // Never prompt or completion text — model, tokens, and cost only.
   const metadata = {
+    ...(cacheReadTokens === undefined ? {} : { cachedTokens: cacheReadTokens }),
+    ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),
     completionTokens,
     costSource,
     exactCredits: credits,

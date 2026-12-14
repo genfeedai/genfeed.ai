@@ -7,6 +7,10 @@ import type {
 } from '@anthropic-ai/sdk/resources/messages';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
 import { toAnthropicOutputSchema } from '@api/services/integrations/anthropic/services/anthropic-output-schema.util';
+import {
+  needsExplicitPromptCache,
+  PROMPT_CACHE_CONTROL,
+} from '@api/services/integrations/llm/prompt-cache.util';
 import type {
   OpenRouterChatCompletionParams,
   OpenRouterChatCompletionResponse,
@@ -53,20 +57,28 @@ export class AnthropicService {
 
   /**
    * Extract system prompt from messages and return remaining messages.
-   * Anthropic requires system prompt as a separate parameter.
+   * Anthropic requires system prompt as a separate parameter. Only the leading
+   * system messages form it: a later note stays where it was written, so it
+   * neither replaces the prompt nor changes the prefix that was cached.
    */
   private extractSystemPrompt(messages: OpenRouterMessage[]): {
     system: string | undefined;
     messages: MessageParam[];
   } {
-    let system: string | undefined;
+    const systemTexts: string[] = [];
     const converted: MessageParam[] = [];
 
     for (const msg of messages) {
       if (msg.role === 'system') {
-        system =
-          (typeof msg.content === 'string' ? msg.content : undefined) ||
-          undefined;
+        const text = typeof msg.content === 'string' ? msg.content : '';
+        if (!text) {
+          continue;
+        }
+        if (converted.length === 0) {
+          systemTexts.push(text);
+        } else {
+          converted.push({ content: text, role: 'user' });
+        }
         continue;
       }
 
@@ -153,12 +165,50 @@ export class AnthropicService {
       }
     }
 
-    return { messages: converted, system };
+    return {
+      messages: converted,
+      system: systemTexts.join('\n\n') || undefined,
+    };
   }
 
-  /**
-   * Convert OpenRouter tool format to Anthropic tool format.
-   */
+  /** A breakpoint on the last block, so the next round reads this one back. */
+  private markLastTurn(messages: MessageParam[]): MessageParam[] {
+    const marked = [...messages];
+
+    for (let index = marked.length - 1; index >= 0; index -= 1) {
+      const { content, role } = marked[index];
+      // The converter only writes user and assistant turns.
+      if (role === 'system') {
+        continue;
+      }
+      const blocks: Anthropic.ContentBlockParam[] =
+        typeof content === 'string'
+          ? content
+            ? [{ text: content, type: 'text' }]
+            : []
+          : content;
+      const lastBlock = blocks.at(-1);
+
+      // Thinking blocks do not accept a breakpoint.
+      if (
+        lastBlock &&
+        lastBlock.type !== 'thinking' &&
+        lastBlock.type !== 'redacted_thinking'
+      ) {
+        marked[index] = {
+          content: [
+            ...blocks.slice(0, -1),
+            { ...lastBlock, cache_control: PROMPT_CACHE_CONTROL },
+          ],
+          role,
+        };
+        break;
+      }
+    }
+
+    return marked;
+  }
+
   /**
    * A declined request comes back as HTTP 200 with `stop_reason: refusal` and
    * no text. Throw with Claude's category so callers report the decline
@@ -184,6 +234,7 @@ export class AnthropicService {
     return stopReason === 'max_tokens' ? 'length' : 'stop';
   }
 
+  /** Convert OpenRouter tool format to Anthropic tool format. */
   private convertTools(tools: OpenRouterTool[]): Tool[] {
     return tools.map((tool) => ({
       description: tool.function.description,
@@ -225,6 +276,15 @@ export class AnthropicService {
       }
     }
 
+    const { input_tokens: inputTokens, output_tokens: outputTokens } =
+      response.usage;
+    const cacheReadTokens = response.usage.cache_read_input_tokens;
+    const cacheWriteTokens = response.usage.cache_creation_input_tokens;
+    // Anthropic's `input_tokens` leaves cached tokens out; the OpenAI shape the
+    // callers bill from counts the whole prompt.
+    const promptTokens =
+      inputTokens + (cacheReadTokens ?? 0) + (cacheWriteTokens ?? 0);
+
     return {
       choices: [
         {
@@ -239,10 +299,18 @@ export class AnthropicService {
       id: response.id,
       model: registryKey,
       usage: {
-        completion_tokens: response.usage.output_tokens,
-        prompt_tokens: response.usage.input_tokens,
-        total_tokens:
-          response.usage.input_tokens + response.usage.output_tokens,
+        completion_tokens: outputTokens,
+        prompt_tokens: promptTokens,
+        total_tokens: promptTokens + outputTokens,
+        ...(typeof cacheReadTokens === 'number' ||
+        typeof cacheWriteTokens === 'number'
+          ? {
+              prompt_tokens_details: {
+                cache_write_tokens: cacheWriteTokens ?? 0,
+                cached_tokens: cacheReadTokens ?? 0,
+              },
+            }
+          : {}),
       },
     };
   }
@@ -286,6 +354,70 @@ export class AnthropicService {
     return defaultMax;
   }
 
+  private toToolChoice(
+    toolChoice: NonNullable<OpenRouterChatCompletionParams['tool_choice']>,
+  ): Anthropic.MessageCreateParams['tool_choice'] {
+    if (typeof toolChoice === 'object') {
+      return { name: toolChoice.function.name, type: 'tool' };
+    }
+    return { type: toolChoice };
+  }
+
+  /** The Messages API request shared by the plain and streaming calls. */
+  private buildRequestParams(
+    params: OpenRouterChatCompletionParams,
+  ): Anthropic.MessageCreateParamsNonStreaming {
+    // Strip provider prefix (anthropic/) from model name
+    const model = this.toNativeModel(params.model);
+    const { messages, system } = this.extractSystemPrompt(params.messages);
+    const isCached = needsExplicitPromptCache({
+      ...params,
+      model: this.toRegistryKey(params.model),
+    });
+
+    const requestParams: Anthropic.MessageCreateParamsNonStreaming = {
+      max_tokens: this.resolveMaxTokens(model, params.max_tokens),
+      messages: isCached ? this.markLastTurn(messages) : messages,
+      model,
+    };
+
+    if (system) {
+      requestParams.system = isCached
+        ? [{ cache_control: PROMPT_CACHE_CONTROL, text: system, type: 'text' }]
+        : system;
+    }
+
+    if (params.response_format && !params.tools?.length) {
+      // Native structured output: the JSON arrives as the text block, where
+      // `response_format` callers read it. A forced tool call would 400 on
+      // Claude Sonnet 5.5 and Opus 5.5, which reject forced tool_choice.
+      requestParams.output_config = {
+        format: {
+          schema: toAnthropicOutputSchema(
+            params.response_format.json_schema.schema,
+          ) as Record<string, unknown>,
+          type: 'json_schema',
+        },
+      };
+    } else if (params.tools && params.tools.length > 0) {
+      const tools = this.convertTools(params.tools);
+      requestParams.tools = isCached
+        ? tools.map((tool, index) =>
+            index === tools.length - 1
+              ? { ...tool, cache_control: PROMPT_CACHE_CONTROL }
+              : tool,
+          )
+        : tools;
+
+      // `none` keeps the tools: dropping them would change the cached prefix.
+      if (params.tool_choice) {
+        requestParams.tool_choice = this.toToolChoice(params.tool_choice);
+      }
+    }
+
+    return requestParams;
+  }
+
   async chatCompletion(
     params: OpenRouterChatCompletionParams,
     apiKeyOverride?: string,
@@ -294,53 +426,7 @@ export class AnthropicService {
     const client = this.createClient(apiKey);
 
     try {
-      // Strip provider prefix (anthropic/) from model name
-      const model = this.toNativeModel(params.model);
-
-      const { messages, system } = this.extractSystemPrompt(params.messages);
-      const maxTokens = this.resolveMaxTokens(model, params.max_tokens);
-
-      const requestParams: Anthropic.MessageCreateParamsNonStreaming = {
-        max_tokens: maxTokens,
-        messages,
-        model,
-      };
-
-      if (system) {
-        requestParams.system = system;
-      }
-
-      if (params.response_format && !params.tools?.length) {
-        // Native structured output: the JSON arrives as the text block, where
-        // `response_format` callers read it. A forced tool call would 400 on
-        // Claude Sonnet 5.5 and Opus 5.5, which reject forced tool_choice.
-        requestParams.output_config = {
-          format: {
-            schema: toAnthropicOutputSchema(
-              params.response_format.json_schema.schema,
-            ) as Record<string, unknown>,
-            type: 'json_schema',
-          },
-        };
-      } else if (params.tools && params.tools.length > 0) {
-        requestParams.tools = this.convertTools(params.tools);
-
-        if (params.tool_choice === 'auto') {
-          requestParams.tool_choice = { type: 'auto' };
-        } else if (params.tool_choice === 'none') {
-          // Anthropic doesn't have 'none' — omit tools entirely
-          delete requestParams.tools;
-        } else if (
-          typeof params.tool_choice === 'object' &&
-          params.tool_choice.type === 'function'
-        ) {
-          requestParams.tool_choice = {
-            name: params.tool_choice.function.name,
-            type: 'tool',
-          };
-        }
-      }
-
+      const requestParams = this.buildRequestParams(params);
       const response = await client.messages.create(requestParams);
       this.assertNotDeclined(response as Message);
       return this.convertResponse(
@@ -364,25 +450,7 @@ export class AnthropicService {
     const client = this.createClient(apiKey);
 
     try {
-      const model = this.toNativeModel(params.model);
-      const { messages, system } = this.extractSystemPrompt(params.messages);
-      const maxTokens = this.resolveMaxTokens(model, params.max_tokens);
-
-      const streamParams: Anthropic.MessageCreateParamsNonStreaming = {
-        max_tokens: maxTokens,
-        messages,
-        model,
-      };
-
-      if (system) {
-        streamParams.system = system;
-      }
-
-      if (params.tools && params.tools.length > 0) {
-        streamParams.tools = this.convertTools(params.tools);
-      }
-
-      const stream = client.messages.stream(streamParams);
+      const stream = client.messages.stream(this.buildRequestParams(params));
 
       return new ReadableStream<string>({
         async start(controller) {
@@ -430,25 +498,7 @@ export class AnthropicService {
     const client = this.createClient(apiKey);
 
     try {
-      const model = this.toNativeModel(params.model);
-      const { messages, system } = this.extractSystemPrompt(params.messages);
-      const maxTokens = this.resolveMaxTokens(model, params.max_tokens);
-
-      const streamParams: Anthropic.MessageCreateParamsNonStreaming = {
-        max_tokens: maxTokens,
-        messages,
-        model,
-      };
-
-      if (system) {
-        streamParams.system = system;
-      }
-
-      if (params.tools && params.tools.length > 0) {
-        streamParams.tools = this.convertTools(params.tools);
-      }
-
-      const stream = client.messages.stream(streamParams);
+      const stream = client.messages.stream(this.buildRequestParams(params));
 
       for await (const event of stream) {
         if (

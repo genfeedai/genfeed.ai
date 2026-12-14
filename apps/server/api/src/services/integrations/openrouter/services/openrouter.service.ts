@@ -1,6 +1,7 @@
 import { UPLOAD_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
 import { modelAcceptsTemperature } from '@api/services/integrations/llm/model-sampling.util';
+import { applyOpenRouterPromptCache } from '@api/services/integrations/llm/prompt-cache.util';
 import {
   OPENROUTER_FIRST_PARTY_PROVIDER_POLICY,
   type OpenRouterChatCompletionEvidence,
@@ -131,7 +132,11 @@ export class OpenRouterService {
   private withRetentionPolicy(
     params: OpenRouterChatCompletionParams,
   ): OpenRouterChatCompletionParams {
-    const { reasoning: requestedReasoning, temperature, ...rest } = params;
+    const {
+      reasoning: requestedReasoning,
+      temperature,
+      ...rest
+    } = applyOpenRouterPromptCache(params);
     const reasoning =
       requestedReasoning?.enabled === false &&
       MANDATORY_REASONING_MODELS.has(params.model)
@@ -593,14 +598,7 @@ export class OpenRouterService {
         actualModel = parsed.model;
       }
       if (parsed.usage) {
-        usage = {
-          completion_tokens: parsed.usage.completion_tokens ?? 0,
-          prompt_tokens: parsed.usage.prompt_tokens ?? 0,
-          total_tokens: parsed.usage.total_tokens ?? 0,
-          ...(typeof parsed.usage.cost === 'number'
-            ? { cost: parsed.usage.cost, cost_source: 'usage' as const }
-            : {}),
-        };
+        usage = this.toStreamUsage(parsed.usage);
       }
 
       const choice = parsed.choices[0];
@@ -712,6 +710,21 @@ export class OpenRouterService {
       },
       apiKey,
     );
+  }
+
+  private toStreamUsage(
+    usage: NonNullable<OpenRouterStreamChunk['usage']>,
+  ): OpenRouterChatCompletionResponse['usage'] {
+    const { cost, prompt_tokens_details: details } = usage;
+    return {
+      completion_tokens: usage.completion_tokens ?? 0,
+      prompt_tokens: usage.prompt_tokens ?? 0,
+      total_tokens: usage.total_tokens ?? 0,
+      ...(typeof cost === 'number'
+        ? { cost, cost_source: 'usage' as const }
+        : {}),
+      ...(details ? { prompt_tokens_details: details } : {}),
+    };
   }
 
   private async drainStreamEvent(

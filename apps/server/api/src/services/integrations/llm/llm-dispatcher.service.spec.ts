@@ -598,6 +598,27 @@ describe('LlmDispatcherService', () => {
       expect(payload).not.toContain('"content"');
     });
 
+    it('passes cached token counts to telemetry', async () => {
+      openRouterService.chatCompletion.mockResolvedValue({
+        ...mockResponse,
+        usage: {
+          ...mockResponse.usage,
+          prompt_tokens_details: {
+            cache_write_tokens: 2,
+            cached_tokens: 7,
+          },
+        },
+      });
+
+      await service.chatCompletion(makeParams('openrouter/auto'), orgId);
+
+      expect(
+        llmCompletionTelemetryService.recordCompletion,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({ cacheReadTokens: 7, cacheWriteTokens: 2 }),
+      );
+    });
+
     it('marks BYOK completions with isByok and still records tokens', async () => {
       byokService.resolveApiKey.mockResolvedValue({ apiKey: 'byok-key' });
 

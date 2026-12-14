@@ -18,7 +18,12 @@ export interface ILlmCompletionTelemetryEvent {
   latencyMs: number;
   model: string;
   organizationId?: string;
+  /** The whole prompt, cached tokens included. */
   promptTokens: number;
+  /** Prompt tokens the provider read from its cache. */
+  cacheReadTokens?: number;
+  /** Prompt tokens the provider wrote to its cache. */
+  cacheWriteTokens?: number;
   provider: string;
   runId?: string;
   threadId?: string;
@@ -95,6 +100,8 @@ export interface ILlmGenerationTelemetryCosts {
 export interface ILlmGenerationTelemetryProperties {
   $ai_input_cost_usd: number;
   $ai_input_tokens: number;
+  $ai_cache_read_input_tokens?: number;
+  $ai_cache_creation_input_tokens?: number;
   $ai_latency: number;
   $ai_model: string;
   $ai_output_cost_usd: number;
