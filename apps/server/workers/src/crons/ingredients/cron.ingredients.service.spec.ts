@@ -164,6 +164,53 @@ describe('CronIngredientsService', () => {
   });
 
   describe('checkStuckProcessingIngredients', () => {
+    it.each([{ ids: [] }, { ids: ['ingredient-id-2'] }])(
+      'reports and fails only activities won by the timeout write (%j)',
+      async ({ ids }) => {
+        const docs = mockStuckIngredients.docs.map((row) => ({
+          ...row,
+          category: IngredientCategory.VIDEO,
+          userId: 'user-test',
+          organizationId: 'org-test',
+        }));
+        ingredientsService.findAll
+          .mockResolvedValue({
+            docs: [],
+          } as unknown as AggregatePaginateResult<IngredientEntity>)
+          .mockResolvedValueOnce({
+            docs,
+          } as unknown as AggregatePaginateResult<IngredientEntity>);
+        const result = { modifiedCount: ids.length, modifiedIds: ids };
+        ingredientsService.patchAll.mockResolvedValue(result);
+        Object.assign(activitiesService, {
+          findByActionValue: async (
+            _key: string,
+            id: string,
+            userId: string,
+            organizationId: string,
+          ) =>
+            userId === 'user-test' && organizationId === 'org-test'
+              ? { id, value: '{}' }
+              : null,
+        });
+        await service.checkStuckProcessingIngredients();
+        expect(
+          activitiesService.update.mock.calls.map(([row]) => row.id),
+        ).toEqual(ids);
+        if (!ids.length) {
+          expect(Sentry.captureMessage).not.toHaveBeenCalled();
+        } else {
+          expect(Sentry.captureMessage).toHaveBeenCalledWith(
+            'Studio generations timed out while processing',
+            expect.objectContaining({
+              extra: expect.objectContaining({ ingredientIds: ids, count: 1 }),
+            }),
+          );
+        }
+        expect(cacheService.releaseLock).toHaveBeenCalled();
+      },
+    );
+
     it('should find and mark stuck ingredients as FAILED', async () => {
       ingredientsService.findAll.mockResolvedValue(
         mockStuckIngredients as unknown as AggregatePaginateResult<IngredientEntity>,
@@ -207,12 +254,21 @@ describe('CronIngredientsService', () => {
       expect(ingredientsService.patchAll).toHaveBeenCalledWith(
         expect.objectContaining({
           id: { in: ['ingredient-id-1', 'ingredient-id-2'] },
+          isDeleted: false,
+          NOT: expect.arrayContaining([
+            expect.objectContaining({
+              metadata: expect.objectContaining({
+                is: expect.objectContaining({ externalId: { not: null } }),
+              }),
+            }),
+          ]),
           status: IngredientStatus.PROCESSING,
         }),
         {
           generationError: 'Processing timed out',
           status: IngredientStatus.FAILED,
         },
+        { returnIds: true },
       );
 
       expect(loggerService.log).toHaveBeenCalledWith(
@@ -346,7 +402,8 @@ describe('CronIngredientsService', () => {
       } as unknown as AggregatePaginateResult<IngredientEntity>);
       ingredientsService.patchAll.mockResolvedValue({
         modifiedCount: 3,
-      } as unknown as { modifiedCount: number });
+        modifiedIds: ['ingredient-id-1', 'ingredient-id-2', 'ingredient-id-3'],
+      });
 
       await service.checkStuckProcessingIngredients();
 

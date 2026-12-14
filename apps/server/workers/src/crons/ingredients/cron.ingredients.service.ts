@@ -208,17 +208,10 @@ export class CronIngredientsService {
         count: stuckCount,
       });
 
-      // Update all stuck ingredients to FAILED status using service
-      const result = await this.ingredientsService.patchAll(
-        {
-          id: {
-            in: stuckIngredients.docs.map((ingredient: { id: unknown }) =>
-              String(ingredient.id),
-            ),
-          },
-          status: IngredientStatus.PROCESSING, // Double-check status hasn't changed
-        },
-        CronIngredientsService.PROCESSING_TIMEOUT_FAILURE,
+      const result = await this.failStuckIngredients(stuckIngredients.docs);
+      const changed = new Set(result.modifiedIds);
+      const timedOut = stuckIngredients.docs.filter((row) =>
+        changed.has(String(row.id)),
       );
 
       const duration = Date.now() - startTime;
@@ -233,33 +226,30 @@ export class CronIngredientsService {
       );
 
       this.reportTimedOutIngredients(
-        stuckIngredients.docs as unknown as TimedOutIngredientDoc[],
+        timedOut as unknown as TimedOutIngredientDoc[],
         result.modifiedCount,
         context,
       );
 
       // Update corresponding activity records from _PROCESSING to _FAILED
       let activitiesUpdated = 0;
-      for (const ingredient of stuckIngredients.docs) {
+      for (const ingredient of timedOut) {
         try {
-          const ing = ingredient as unknown as {
-            id: string;
-            category: IngredientCategory;
-            user: string;
-          };
-          const ingredientId = ing.id.toString();
-          const keys =
-            CronIngredientsService.CATEGORY_ACTIVITY_KEYS[ing.category];
-
-          if (!keys || !ing.user) {
-            continue;
-          }
+          const {
+            id: ingredientId,
+            category,
+            userId,
+            organizationId,
+          } = ingredient;
+          const keys = CronIngredientsService.CATEGORY_ACTIVITY_KEYS[category];
+          if (!keys || !userId || !organizationId) continue;
 
           const existingActivity =
             await this.activitiesService.findByActionValue(
               keys.processing,
               ingredientId,
-              ing.user,
+              userId,
+              organizationId,
             );
 
           if (!existingActivity) {
@@ -316,27 +306,40 @@ export class CronIngredientsService {
     }
   }
 
+  private timeoutFilter() {
+    return {
+      NOT: [CINEMA_STUDIO_REQUEST_FILTER, ACCEPTED_VIDEO_REQUEST_FILTER],
+      OR: [
+        // An image comes back in seconds to a couple of minutes, so one
+        // that has not by now is not coming: fail it fast so a caller
+        // polling for the result gets an error, not an endless wait.
+        {
+          category: IngredientCategory.IMAGE,
+          createdAt: { lt: new Date(Date.now() - IMAGE_TIMEOUT_MS) },
+        },
+        { createdAt: { lt: new Date(Date.now() - PROCESSING_TIMEOUT_MS) } },
+      ],
+      isDeleted: false,
+      status: IngredientStatus.PROCESSING,
+    };
+  }
+
   private findStuckIngredients() {
     return this.ingredientsService.findAll(
-      {
-        include: { metadata: true },
-        where: {
-          NOT: [CINEMA_STUDIO_REQUEST_FILTER, ACCEPTED_VIDEO_REQUEST_FILTER],
-          OR: [
-            // An image comes back in seconds to a couple of minutes, so one
-            // that has not by now is not coming: fail it fast so a caller
-            // polling for the result gets an error, not an endless wait.
-            {
-              category: IngredientCategory.IMAGE,
-              createdAt: { lt: new Date(Date.now() - IMAGE_TIMEOUT_MS) },
-            },
-            { createdAt: { lt: new Date(Date.now() - PROCESSING_TIMEOUT_MS) } },
-          ],
-          isDeleted: false,
-          status: IngredientStatus.PROCESSING,
-        },
-      },
+      { include: { metadata: true }, where: this.timeoutFilter() },
       { limit: 100, pagination: false },
+    );
+  }
+
+  private failStuckIngredients(docs: readonly { id: unknown }[]) {
+    // A provider can accept a video after the scan but before this write.
+    return this.ingredientsService.patchAll(
+      {
+        ...this.timeoutFilter(),
+        id: { in: docs.map((row) => String(row.id)) },
+      },
+      CronIngredientsService.PROCESSING_TIMEOUT_FAILURE,
+      { returnIds: true },
     );
   }
 
@@ -642,17 +645,7 @@ export class CronIngredientsService {
       return { found: 0, updated: 0 };
     }
 
-    const result = await this.ingredientsService.patchAll(
-      {
-        id: {
-          in: stuckIngredients.docs.map((ingredient: { id: unknown }) =>
-            String(ingredient.id),
-          ),
-        },
-        status: IngredientStatus.PROCESSING,
-      },
-      CronIngredientsService.PROCESSING_TIMEOUT_FAILURE,
-    );
+    const result = await this.failStuckIngredients(stuckIngredients.docs);
 
     return {
       found: stuckCount,
