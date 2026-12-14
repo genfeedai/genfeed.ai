@@ -25,10 +25,13 @@ import {
   CREDENTIAL_PLATFORM,
   type InstagramPostMetrics,
   type LinkedInPostMetrics,
+  type MastodonPostMetrics,
   mapBreakoutExposureMetrics,
   mapDailyPostMetrics,
   mapInstagramPostMetrics,
   mapLinkedInPostMetrics,
+  mapMastodonPostMetrics,
+  mapRedditPostMetrics,
   mapTikTokPostMetrics,
   mapTwitterPostMetrics,
   mapYouTubePostMetrics,
@@ -43,10 +46,7 @@ import { CONTENT_LEARNING_ACTION_IDS } from '@api/collections/workflows/template
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import {
-  AnalyticsMetricAvailability,
-  fromPrismaCredentialPlatform,
-} from '@genfeedai/contracts';
+import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
 import type {
   AnalyticsPersistenceContext,
   BreakoutPublicationSourceInput,
@@ -849,26 +849,10 @@ export class PostAnalyticsService extends BaseService<
     authorization?: AnalyticsCollectionAuthorization,
   ): Promise<void> {
     await admitAnalyticsCollection(authorization);
-    const { OBSERVED, UNAVAILABLE } = AnalyticsMetricAvailability;
     await this.updateTodayAnalytics(
       postId,
       CREDENTIAL_PLATFORM.REDDIT,
-      {
-        totalLikes: analytics.score,
-        totalComments: analytics.comments,
-        totalViews: 0,
-        metricAvailability: {
-          likes: OBSERVED,
-          comments: OBSERVED,
-          views: UNAVAILABLE,
-          impressions: UNAVAILABLE,
-          reach: UNAVAILABLE,
-          clicks: UNAVAILABLE,
-          shares: UNAVAILABLE,
-          saves: UNAVAILABLE,
-          engagementRate: UNAVAILABLE,
-        },
-      },
+      mapRedditPostMetrics(analytics),
       context,
       authorization,
     );
@@ -880,15 +864,7 @@ export class PostAnalyticsService extends BaseService<
    */
   async processMastodonAnalytics(
     postId: string,
-    analytics: {
-      learningMetrics?: LearningMetrics;
-      isPinned?: boolean | null;
-      isPromoted?: boolean | null;
-      views: number;
-      likes: number;
-      comments: number;
-      boosts: number;
-    },
+    analytics: MastodonPostMetrics,
     context: AnalyticsPersistenceContext,
     authorization?: AnalyticsCollectionAuthorization,
   ): Promise<void> {
@@ -897,14 +873,7 @@ export class PostAnalyticsService extends BaseService<
       await this.updateTodayAnalytics(
         postId,
         CREDENTIAL_PLATFORM.MASTODON,
-        {
-          learningMetrics: analytics.learningMetrics,
-          totalComments: analytics.comments,
-          totalLikes: analytics.likes,
-          totalShares: analytics.boosts,
-          metricAvailability: { views: 'unavailable' },
-          totalViews: 0, // Mastodon does not expose view counts
-        },
+        mapMastodonPostMetrics(analytics),
         context,
         authorization,
       );

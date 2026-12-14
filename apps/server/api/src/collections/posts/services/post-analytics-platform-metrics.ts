@@ -1,4 +1,7 @@
-import type { Platform } from '@genfeedai/contracts';
+import {
+  AnalyticsMetricAvailability,
+  type Platform,
+} from '@genfeedai/contracts';
 import type {
   BreakoutExposureEvidence,
   BreakoutExposureMetric,
@@ -305,6 +308,49 @@ export function mapLinkedInPostMetrics(
   };
 }
 
+export function mapRedditPostMetrics(analytics: {
+  score: number;
+  comments: number;
+}): UpdateTodayAnalyticsMetrics {
+  const { OBSERVED, UNAVAILABLE } = AnalyticsMetricAvailability;
+  return {
+    totalLikes: analytics.score,
+    totalComments: analytics.comments,
+    totalViews: 0,
+    metricAvailability: {
+      likes: OBSERVED,
+      comments: OBSERVED,
+      views: UNAVAILABLE,
+      impressions: UNAVAILABLE,
+      reach: UNAVAILABLE,
+      clicks: UNAVAILABLE,
+      shares: UNAVAILABLE,
+      saves: UNAVAILABLE,
+      engagementRate: UNAVAILABLE,
+    },
+  };
+}
+export interface MastodonPostMetrics {
+  learningMetrics?: LearningMetrics;
+  isPinned?: boolean | null;
+  isPromoted?: boolean | null;
+  views: number;
+  likes: number;
+  comments: number;
+  boosts: number;
+}
+export function mapMastodonPostMetrics(
+  analytics: MastodonPostMetrics,
+): UpdateTodayAnalyticsMetrics {
+  return {
+    learningMetrics: analytics.learningMetrics,
+    totalComments: analytics.comments,
+    totalLikes: analytics.likes,
+    totalShares: analytics.boosts,
+    metricAvailability: { views: 'unavailable' },
+    totalViews: 0, // Mastodon does not expose view counts
+  };
+}
 /** Daily rows exclude the separate immutable learning and breakout evidence payloads. */
 export function mapDailyPostMetrics(
   metrics: UpdateTodayAnalyticsMetrics,
