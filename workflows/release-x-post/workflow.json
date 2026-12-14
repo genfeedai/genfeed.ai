@@ -120,7 +120,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Write one X post for the Genfeed brand account about release {{tag}}. Patch notes:\n\n{{notes}}\n\nLead with the single change a user would care about most, then at most two more, each on its own line. Keep the text before the link under 230 characters. End with the link on its own last line, exactly: {{changelogUrl}}\n\nRules: write for X. Positive, plain voice. One sentence per line. No hashtags, no emoji, no quotation marks, no exclamation marks. Never write that the post is AI-generated or mention a disclaimer. Never write 'excited to announce', 'thrilled' or 'game-changer'. Do not put a brand or persona name in a title. Return only the post text.",
+            "template": "Write one X post for the Genfeed brand account about release {{tag}}. Patch notes:\n\n{{notes}}\n\nLead with the single change a user would care about most, then at most one more, each on its own line. Keep the text before the link under 160 characters: X allows 280 in total, and a longer post is refused. End with the link on its own last line, exactly: {{changelogUrl}}\n\nRules: write for X. Positive, plain voice. One sentence per line. No hashtags, no emoji, no quotation marks, no exclamation marks. Never write that the post is AI-generated or mention a disclaimer. Never write 'excited to announce', 'thrilled' or 'game-changer'. Do not put a brand or persona name in a title. Return only the post text.",
             "variables": {}
           }
         }
