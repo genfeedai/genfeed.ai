@@ -586,6 +586,7 @@ describe('curated action catalog policy fields', () => {
     expect(getMcpCardKind('get_posts')).toBe('post');
     expect(getMcpCardKind('create_scheduled_release')).toBe('summary');
     expect(getMcpCardKind('get_trends')).toBe('summary');
+    expect(getMcpCardKind('get_news')).toBe('summary');
     expect(getMcpCardKind('get_posts')).toBe('post');
   });
 

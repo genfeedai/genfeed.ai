@@ -524,10 +524,10 @@ export const createMockGiphyService = () => ({
 });
 
 export const createMockNewsService = () => ({
-  getTrendingTopics: vi.fn().mockResolvedValue(['topic1', 'topic2', 'topic3']),
+  isConfigured: true,
   searchNews: vi.fn().mockResolvedValue([
     {
-      description: 'Mock news description',
+      summary: 'Mock news description',
       publishedAt: new Date().toISOString(),
       title: 'Mock News Article',
       url: 'https://news.example.com/article',

@@ -503,6 +503,12 @@ several clients, stagger retries so they do not all reconnect at once.
 
 ## Tool errors
 
+For a single JSON-RPC request, Genfeed echoes the request ID even when
+authentication or rate limiting stops the call before dispatch. Match errors
+by ID when several calls are in flight. A `429` with `retryAfterSeconds` gives
+the wait before retrying. If a write times out without a response, check its
+state before retrying to avoid duplicate drafts or uploads.
+
 A gating failure is a tool result with `isError: true`. `structuredContent`
 is the contract below, not a generic 500 and not a bare string. The same
 object is `error.data` on the JSON-RPC response when the Streamable HTTP
@@ -659,7 +665,7 @@ listed.
 | `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `remove_post`, `remove_asset`, `move_assets`, `newsletter_send` |
 | `check_channel` | `capabilities`, `validate`, `readiness`, `music`, `connection_status`, `linkedin_connection` |
 | `upload_media` | `request`, `complete`, `make_character`; organize the Library: `rename`, `move`, `tag`, `trash`, `restore`, `folders`, `new_folder`, `rename_folder`, `delete_folder` |
-| `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok and Instagram videos that beat their creator's typical post), `newsletter_subscribers`, `newsletter_results` |
+| `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok and Instagram videos that beat their creator's typical post), `news` (recent stories from the brand's RSS feeds and a news search on its niche, ranked), `worked`, `newsletter_subscribers`, `newsletter_results` |
 | `get_ads` | Meta, Google and TikTok accounts, campaigns, insights, top performers, research |
 | `get_knowledge`, `manage_knowledge` | read and search; capture, assign purpose, archive, retry |
 | `get_workspace`, `manage_workspace` | tasks, activity, inbox, review queue, conversations; new task, task update, chat |

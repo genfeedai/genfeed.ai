@@ -28,8 +28,7 @@ import {
 } from '@nestjs/common';
 
 /** Recipients delivered per batch; each batch re-checks pause and cancel. */
-const RECIPIENT_BATCH_SIZE = 100;
-const DELIVERY_CONCURRENCY = 10;
+const RECIPIENT_BATCH_SIZE = 10;
 /** One claim works this long, then hands the rest to the next tick. */
 const CLAIM_BUDGET_MS = 45_000;
 /** A claim older than this belongs to a worker that died mid-send. */
@@ -39,6 +38,8 @@ const DUE_SENDS_PER_TICK = 5;
 const SENDABLE_ISSUE_STATUSES = new Set(['approved', 'published']);
 const CLAIMABLE_STATUSES = ['scheduled', 'sending'];
 const MATERIALIZE_PAGE_SIZE = 1_000;
+
+class SendLimitError extends Error {}
 
 type ClaimedRecipient = Prisma.NewsletterSendRecipientGetPayload<{
   include: {
@@ -95,6 +96,8 @@ export class NewsletterSendsService {
       );
     }
     await this.usage.assertSendCapacity(user.organizationId, activeSubscribers);
+    const look = await this.emails.getBrandLook(user.organizationId, brandId);
+    this.emails.assertSender(look);
     if (issue.status !== 'published') {
       await this.newsletters.publishScoped(issue.id, {
         brandId,
@@ -103,8 +106,11 @@ export class NewsletterSendsService {
       });
     }
 
-    const look = await this.emails.getBrandLook(user.organizationId, brandId);
     const accessLevel = this.readAccessLevel(issue.accessLevel);
+    look.footer.attributionUrl = this.emails.attributionUrl(
+      look.slug,
+      issue.id,
+    );
     const full = this.emails.renderIssue(look, issue);
     const preview =
       accessLevel === 'public'
@@ -196,8 +202,7 @@ export class NewsletterSendsService {
       pause: { data: { status: 'paused' }, from: ['scheduled', 'sending'] },
       resume: {
         data: {
-          lockedAt: null,
-          status: send.startedAt ? 'sending' : 'scheduled',
+          status: send.startedAt || send.lockedAt ? 'sending' : 'scheduled',
         },
         from: ['paused'],
       },
@@ -331,11 +336,11 @@ export class NewsletterSendsService {
     const orgId = send.organizationId;
 
     try {
-      if (!send.startedAt && !(await this.fitsEmailCap(send))) {
-        return;
-      }
       if (!send.startedAt) {
-        await this.materializeRecipients(send);
+        await this.prisma.$transaction(
+          (tx) => this.materializeRecipients(tx, send),
+          { timeout: CLAIM_BUDGET_MS },
+        );
       }
       const look = await this.emails.getBrandLook(orgId, send.brandId);
       const accessLevel = this.readAccessLevel(send.newsletter.accessLevel);
@@ -367,78 +372,45 @@ export class NewsletterSendsService {
           }),
         });
         if (batch.length === 0) break;
-        for (
-          let index = 0;
-          index < batch.length;
-          index += DELIVERY_CONCURRENCY
-        ) {
-          await Promise.all(
-            batch
-              .slice(index, index + DELIVERY_CONCURRENCY)
-              .map((recipient) =>
-                this.deliverRecipient(
-                  send,
-                  recipient,
-                  look,
-                  links,
-                  accessLevel,
-                ),
-              ),
-          );
-        }
+        await Promise.all(
+          batch.map((recipient) =>
+            this.deliverRecipient(send, recipient, look, links, accessLevel),
+          ),
+        );
       }
       await this.finishClaim(orgId, sendId);
     } catch (error: unknown) {
       // sql-risk-audit: ignore bulk-write-tenant-review -- releases this worker's claim on one send; the organization comes from the claimed row.
       await this.prisma.newsletterSend.updateMany({
         data: {
+          ...(error instanceof SendLimitError
+            ? { completedAt: new Date(), status: 'failed' }
+            : {}),
           lastError:
             error instanceof Error
               ? error.message.slice(0, 500)
               : 'send_failed',
           lockedAt: null,
         },
-        where: scopedWhere(orgId, { id: sendId }),
+        where: scopedWhere(orgId, {
+          id: sendId,
+          lockedAt: claimedAt,
+          status: 'sending',
+        }),
       });
+      if (error instanceof SendLimitError) return;
       throw error;
     }
   }
 
-  /**
-   * The cap is checked again when the send starts: subscribers added after it
-   * was scheduled, or other sends that started meanwhile, can leave too few
-   * emails this month. A send that no longer fits fails without emailing
-   * anyone.
-   */
-  private async fitsEmailCap(send: NewsletterSend): Promise<boolean> {
-    const [recipients, remaining] = await Promise.all([
-      this.prisma.brandSubscriber.count({
-        where: scopedWhere(send.organizationId, {
-          brandId: send.brandId,
-          status: 'active',
-        }),
-      }),
-      this.usage.remainingEmails(send.organizationId),
-    ]);
-    if (remaining === null || recipients <= remaining) return true;
-    // sql-risk-audit: ignore bulk-write-tenant-review -- scopedWhere pins this one send inside its organization.
-    await this.prisma.newsletterSend.updateMany({
-      data: {
-        completedAt: new Date(),
-        lastError: `NEWSLETTER_SEND_LIMIT: needs ${recipients} emails, ${remaining} left this month`,
-        lockedAt: null,
-        status: 'failed',
-      },
-      where: scopedWhere(send.organizationId, { id: send.id }),
-    });
-    return false;
-  }
-
   /** One recipient row per active subscriber at the moment the send starts. */
-  private async materializeRecipients(send: NewsletterSend): Promise<void> {
+  private async materializeRecipients(
+    tx: Prisma.TransactionClient,
+    send: NewsletterSend,
+  ): Promise<void> {
     let cursor: string | undefined;
     for (;;) {
-      const page = await this.prisma.brandSubscriber.findMany({
+      const page = await tx.brandSubscriber.findMany({
         orderBy: { id: 'asc' },
         select: { emailHash: true, id: true },
         take: MATERIALIZE_PAGE_SIZE,
@@ -449,7 +421,7 @@ export class NewsletterSendsService {
         }),
       });
       if (page.length === 0) break;
-      await this.prisma.newsletterSendRecipient.createMany({
+      await tx.newsletterSendRecipient.createMany({
         data: page.map((subscriber) => ({
           organizationId: send.organizationId,
           recipientHash: subscriber.emailHash,
@@ -461,14 +433,34 @@ export class NewsletterSendsService {
       cursor = page[page.length - 1]?.id;
       if (page.length < MATERIALIZE_PAGE_SIZE) break;
     }
-    const recipientCount = await this.prisma.newsletterSendRecipient.count({
+    const recipientCount = await tx.newsletterSendRecipient.count({
       where: scopedWhere(send.organizationId, { sendId: send.id }),
     });
-    // sql-risk-audit: ignore bulk-write-tenant-review -- scopedWhere pins this one send inside its organization.
-    await this.prisma.newsletterSend.updateMany({
-      data: { recipientCount, startedAt: new Date() },
-      where: scopedWhere(send.organizationId, { id: send.id }),
+    // Serialize the final capacity check with other starts in this organization.
+    // Throwing rolls the entire audience back before any email leaves the worker.
+    const key = `newsletter-send/${send.organizationId}`;
+    // sql-risk-audit: ignore raw-sql-review -- one transaction-scoped lock on a bound organization key, no table access.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
+    const remaining = await this.usage.remainingEmails(send.organizationId, {
+      tx,
+      sendId: send.id,
     });
+    if (remaining !== null && recipientCount > remaining) {
+      throw new SendLimitError(
+        `NEWSLETTER_SEND_LIMIT: needs ${recipientCount} emails, ${remaining} left this month`,
+      );
+    }
+    // sql-risk-audit: ignore bulk-write-tenant-review -- scopedWhere pins this one send inside its organization.
+    const started = await tx.newsletterSend.updateMany({
+      data: { recipientCount, startedAt: new Date() },
+      where: scopedWhere(send.organizationId, {
+        id: send.id,
+        lockedAt: send.lockedAt,
+        status: { in: ['sending', 'paused'] },
+      }),
+    });
+    if (!started.count)
+      throw new ConflictException('Send is no longer claimed.');
   }
 
   private async deliverRecipient(
@@ -504,16 +496,29 @@ export class NewsletterSendsService {
       { id: subscriber.id, organizationId: orgId },
       { accessLevel, brandId: send.brandId },
     );
-    const template =
-      hasFullAccess || !send.previewHtml || !send.previewText
-        ? { html: send.html, text: send.text }
-        : { html: send.previewHtml, text: send.previewText };
-    const unsubscribeUrl = this.emails.unsubscribeUrl(subscriber.id);
-    const filled = personalizeNewsletterEmail(template, {
-      linkUrl: (index) =>
-        links[index] ? this.emails.clickUrl(recipient.id, index) : '#',
-      unsubscribeUrl,
-    });
+    const { html, text } = hasFullAccess
+      ? { html: send.html, text: send.text }
+      : { html: send.previewHtml, text: send.previewText };
+    if (!html || !text) {
+      // sql-risk-audit: ignore bulk-write-tenant-review -- one pending recipient in this organization.
+      await this.prisma.newsletterSendRecipient.updateMany({
+        data: { status: 'skipped', lastError: 'missing_preview' },
+        where,
+      });
+      return;
+    }
+    const unsubscribeUrl = this.emails.unsubscribeUrl(
+      recipient.id,
+      'issue-unsubscribe',
+    );
+    const filled = personalizeNewsletterEmail(
+      { html, text },
+      {
+        linkUrl: (index) =>
+          links[index] ? this.emails.clickUrl(recipient.id, index) : '#',
+        unsubscribeUrl,
+      },
+    );
     try {
       const providerMessageId = await this.emails.deliver({
         ...filled,
@@ -532,13 +537,20 @@ export class NewsletterSendsService {
           sentAt: new Date(),
           status: 'sent',
         },
-        where,
+        where: scopedWhere(orgId, {
+          id: recipient.id,
+          OR: [
+            { status: 'pending' },
+            { status: 'skipped', lastError: 'send_canceled' },
+          ],
+        }),
       });
       await this.providerEvents.reconcile(providerMessageId);
     } catch (error: unknown) {
       const attempts = recipient.attemptCount + 1;
       const isTerminal =
         attempts >= MAX_ATTEMPTS ||
+        error instanceof BadRequestException ||
         (error instanceof EmailDeliveryError && !error.retryable);
       // sql-risk-audit: ignore bulk-write-tenant-review -- scopedWhere pins one pending recipient inside its organization.
       await this.prisma.newsletterSendRecipient.updateMany({
@@ -572,7 +584,7 @@ export class NewsletterSendsService {
       // A send left `sending` with pending rows waits for their retries.
       where: scopedWhere(orgId, {
         id: sendId,
-        ...(pending === 0 ? { status: 'sending' } : {}),
+        ...(pending === 0 ? { status: { in: ['sending', 'paused'] } } : {}),
       }),
     });
   }

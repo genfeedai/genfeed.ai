@@ -17,6 +17,7 @@ const PUBLIC_DISCOVERY_METHODS = new Set([
 ]);
 
 interface JsonRpcRequest {
+  id?: unknown;
   jsonrpc: '2.0';
   method: string;
   params?: unknown;
@@ -29,6 +30,19 @@ function isJsonRpcRequest(body: unknown): body is JsonRpcRequest {
 
   const record = body as Record<string, unknown>;
   return record.jsonrpc === '2.0' && typeof record.method === 'string';
+}
+
+/**
+ * Errors raised before SDK dispatch must still settle the caller's pending
+ * request. A batch or notification has no single request ID to echo.
+ */
+export function mcpRequestId(body: unknown): string | number | null {
+  if (!isJsonRpcRequest(body)) return null;
+  const { id } = body;
+  return typeof id === 'string' ||
+    (typeof id === 'number' && Number.isSafeInteger(id))
+    ? id
+    : null;
 }
 
 /**

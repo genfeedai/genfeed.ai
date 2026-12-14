@@ -1159,6 +1159,14 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'analytics',
+    claudeAccess: 'agent',
+    mcpCardKind: 'summary',
+    name: 'get_news',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'insights',
+  },
+  {
+    category: 'analytics',
     mcpBrandRequiredWhenMultiple: true,
     name: 'get_newsletter_results',
     surfaces: ['agent', 'mcp'],

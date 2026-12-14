@@ -176,6 +176,7 @@ const EXPECTED_SYSTEM_WORKFLOW_IDS: readonly string[] = [
   'agent.tool.get_genfeed_tools',
   'agent.tool.get_knowledge_sources',
   'agent.tool.get_library_folders',
+  'agent.tool.get_news',
   'agent.tool.get_newsletter_results',
   'agent.tool.get_newsletter_subscribers',
   'agent.tool.get_newsletters',

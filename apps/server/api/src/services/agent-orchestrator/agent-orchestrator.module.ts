@@ -32,6 +32,7 @@ import { MembersModule } from '@api/collections/members/members.module';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { MetadataModule } from '@api/collections/metadata/metadata.module';
 import { ModelsModule } from '@api/collections/models/models.module';
+import { NewsRadarModule } from '@api/collections/news-radar/news-radar.module';
 import { NewsletterAnalyticsModule } from '@api/collections/newsletter-analytics/newsletter-analytics.module';
 import { NewsletterSendsModule } from '@api/collections/newsletter-sends/newsletter-sends.module';
 import { NewsletterSubscribersModule } from '@api/collections/newsletter-subscribers/newsletter-subscribers.module';
@@ -138,6 +139,7 @@ import { AgentMediaTextGenerationService } from '@api/services/agent-orchestrato
 import { AgentMediaTransformService } from '@api/services/agent-orchestrator/tools/agent-media-transform.service';
 import { AgentMediaTurboRunService } from '@api/services/agent-orchestrator/tools/agent-media-turbo-run.service';
 import { AgentMemoryGoalsToolHandler } from '@api/services/agent-orchestrator/tools/agent-memory-goals-tool-handler.service';
+import { AgentNewsToolHandler } from '@api/services/agent-orchestrator/tools/agent-news-tool-handler.service';
 import { AgentNewsletterToolHandler } from '@api/services/agent-orchestrator/tools/agent-newsletter-tool-handler.service';
 import { AgentOnboardingBrandSetupToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-brand-setup-tool-handler.service';
 import { AgentOnboardingToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-tool-handler.service';
@@ -301,6 +303,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     ReviewInboxCoreModule,
     SettingsModule,
     SocialInboxModule,
+    NewsRadarModule,
     OutlierLibraryModule,
     TrendsModule,
     ContentRunsModule,
@@ -380,6 +383,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentReviewToolHandler,
     AgentStoryboardToolHandler,
     AgentStoryboardVideoTool,
+    AgentNewsToolHandler,
     AgentTrendsToolHandler,
     AgentWorkspaceToolHandler,
     OrganizationLogoService,
