@@ -3,6 +3,10 @@ import {
   projectModelBillablePricingProfile,
 } from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import { classifyModelRowPricingAttention } from '@api/collections/models/utils/model-pricing-attention.util';
+import {
+  findPendingOpenRouterTokenRate,
+  type OpenRouterTokenRates,
+} from '@api/collections/models/utils/openrouter-token-rate.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { seedReviewedProviderRates } from '@api/seeds/reviewed-provider-rates-seed';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -92,6 +96,7 @@ const pricingModelSelect = {
   providerSyncStatus: true,
   providerSyncFailureCode: true,
   providerPricingSyncedAt: true,
+  operatorOverriddenFields: true,
   providerContracts: { select: pricingContractSelect },
 } satisfies Prisma.ModelSelect;
 type PricingModel = Pick<
@@ -128,6 +133,7 @@ type PricingModel = Pick<
   | 'providerSyncStatus'
   | 'providerSyncFailureCode'
   | 'providerPricingSyncedAt'
+  | 'operatorOverriddenFields'
 >;
 type PricingContract = Pick<
   ModelProviderContract,
@@ -173,6 +179,31 @@ function evidence(
     conditionalDimensions: readRecord(contract.conditionalDimensions),
     mappingStatus: contract.mappingStatus,
     observedAt: contract.lastSeenAt.toISOString(),
+  };
+}
+
+/**
+ * Approving a pending OpenRouter list price writes the row's token columns and
+ * pins them, so the deploy-time catalog sync cannot put the old price back. The
+ * reviewed contract stays: it carries terms this price says nothing about.
+ */
+function openRouterTokenRateApproval(
+  overridden: readonly string[] | null,
+  rates: OpenRouterTokenRates,
+) {
+  const columns = {
+    ...(rates.inputUsdPerMillion === null
+      ? {}
+      : { inputCostPerMillionTokens: rates.inputUsdPerMillion }),
+    ...(rates.outputUsdPerMillion === null
+      ? {}
+      : { outputCostPerMillionTokens: rates.outputUsdPerMillion }),
+  };
+  return {
+    ...columns,
+    operatorOverriddenFields: [
+      ...new Set([...(overridden ?? []), ...Object.keys(columns)]),
+    ],
   };
 }
 
@@ -298,14 +329,16 @@ export function projectAdminModelPricing(
     !profile.reviewedPricing &&
     pendingPricing !== null &&
     pendingContract?.mappingStatus === 'supported';
+  const pendingTokenRate = findPendingOpenRouterTokenRate(model, contracts);
   const pendingRateChanges =
-    (hasRateDrift || hasUnreviewedRates) && pendingPricing
+    pendingTokenRate?.changes ??
+    ((hasRateDrift || hasUnreviewedRates) && pendingPricing
       ? describeProviderRateChanges(
           profile.reviewedPricing?.rates ?? [],
           pendingPricing.rates,
         )
-      : [];
-  if (hasRateDrift)
+      : []);
+  if (hasRateDrift || pendingTokenRate)
     reasons.push(
       'The provider changed its price; the approved rate keeps charging until approved',
     );
@@ -462,7 +495,7 @@ export function projectAdminModelPricing(
     // it is nothing to approve and "Fix all pricing" must not touch it.
     isRateApprovalAvailable:
       String(model.lifecycle) !== ModelLifecycle.RETIRED &&
-      (hasRateDrift || hasUnreviewedRates) &&
+      (hasRateDrift || hasUnreviewedRates || pendingTokenRate !== null) &&
       pendingContract?.mappingStatus === 'supported',
     providerSyncStatus: model.providerSyncStatus,
     providerSyncFailureCode: model.providerSyncFailureCode,
@@ -593,7 +626,8 @@ export class AdminModelPricingService {
    * Promote the pending provider rates to the reviewed contract (#6196). The
    * new rate takes effect from the next quote; approver and time are recorded
    * on the contract and the model. Registry fields (activation, schema, row
-   * price) are untouched.
+   * price) are untouched, except that an OpenRouter list price is the row's
+   * token columns (see `openRouterTokenRateApproval`).
    */
   async approveRates(
     modelId: string,
@@ -635,14 +669,24 @@ export class AdminModelPricingService {
         !model.pendingProviderContractVersion
       )
         throw new BadRequestException(NO_PROVIDER_RATE_ACTION);
+      const tokenRate = findPendingOpenRouterTokenRate(
+        model,
+        model.providerContracts,
+      );
+      const promotion = tokenRate
+        ? openRouterTokenRateApproval(
+            model.operatorOverriddenFields,
+            tokenRate.rates,
+          )
+        : {
+            reviewedProviderContractVersion: pendingContract.version,
+            reviewStatus: 'approved',
+          };
       // Approving must never un-price a model: fal states one base price, so a
       // pending snapshot of it cannot price the dimensions a reviewed rate
       // sheet covers.
       const approved = projectAdminModelPricing(
-        {
-          ...model,
-          reviewedProviderContractVersion: pendingContract.version,
-        },
+        { ...model, ...promotion },
         model.providerContracts.map((contract) =>
           contract.version === pendingContract.version
             ? { ...contract, reviewStatus: 'approved' }
@@ -661,14 +705,13 @@ export class AdminModelPricingService {
       // tenant-scope-ignore: superadmin approval over the platform-global model registry; the where spreads platformOrTenantScope() (organizationId null or the caller's own) with isDeleted:false and an exact id, so no other organization's row can match
       const promoted = await transaction.model.updateMany({
         data: {
+          ...promotion,
           pendingProviderContractVersion: null,
           providerSyncFailedAt: null,
           providerSyncFailureCode: null,
           providerSyncStatus: 'fresh',
           reviewedAt: retrievedAt,
           reviewedBy: approvedBy,
-          reviewedProviderContractVersion: pendingContract.version,
-          reviewStatus: 'approved',
         },
         where: {
           id: modelId,

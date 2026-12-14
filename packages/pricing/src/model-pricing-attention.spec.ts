@@ -72,6 +72,20 @@ describe('classifyModelPricingAttention', () => {
     expect(classifyModelPricingAttention(base)).toEqual([]);
   });
 
+  it('says an OpenRouter model left the catalogue, and keeps the fal wording for other providers', () => {
+    const reasonFor = (provider: string) =>
+      classifyModelPricingAttention({
+        ...base,
+        provider,
+        providerSyncStatus: 'delisted',
+      }).find((item) => item.code === 'provider_delisted')?.reason;
+
+    expect(reasonFor('openrouter')).toBe(
+      'OpenRouter no longer lists this model; the approved rate keeps charging until an operator retires it',
+    );
+    expect(reasonFor('fal')).toContain('took the price page down');
+  });
+
   it('is red when a variant model has no reviewed rates', () => {
     const attention = classifyModelPricingAttention({
       ...base,
