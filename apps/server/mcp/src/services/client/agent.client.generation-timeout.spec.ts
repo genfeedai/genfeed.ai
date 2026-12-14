@@ -72,6 +72,23 @@ describe('an agent tool that waits on a model', () => {
     ).resolves.toMatchObject({ data: { text: 'generated' } });
   });
 
+  it('returns a media transform after 40 s and still bounds a stalled request', async () => {
+    const transform = (latency: number) =>
+      build(latency).executeAgentTool(
+        'transform_media',
+        { operation: 'upscale' },
+        undefined,
+        agentToolTimeoutMs('transform_media'),
+      );
+
+    await expect(transform(40_000)).resolves.toMatchObject({
+      data: { text: 'generated' },
+    });
+    await expect(transform(GENERATION_TOOL_TIMEOUT_MS + 1)).rejects.toThrow(
+      McpUpstreamError,
+    );
+  });
+
   it('still cuts a call with no budget of its own at 30 s', async () => {
     const client = build(40_000);
 
