@@ -84,6 +84,16 @@ export class ConnectCredentialDto {
   @IsOptional()
   @ApiProperty({ default: false, required: false })
   readonly isMemberAnalyticsRequested?: boolean;
+
+  /**
+   * Threads only: also request the keyword search permission
+   * (`threads_keyword_search`). Needs Meta app review for that permission;
+   * ignored by every other platform.
+   */
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({ default: false, required: false })
+  readonly isKeywordSearchRequested?: boolean;
 }
 
 export class CreateCredentialDto {

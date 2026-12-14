@@ -30,7 +30,7 @@ function source(overrides: Partial<ISocialSource>): ISocialSource {
 }
 
 describe('DeskSourcesMenu', () => {
-  it('shows an X List by its name and an account by its handle', async () => {
+  it('shows an X List and a search by name and an account by its handle', async () => {
     const user = userEvent.setup();
     render(
       <DeskSourcesMenu
@@ -44,6 +44,13 @@ describe('DeskSourcesMenu', () => {
             id: 'source-2',
             sourceType: SocialSourceType.LIST,
           }),
+          source({
+            displayName: 'ai video',
+            handle: 'ai video',
+            id: 'source-3',
+            platform: SocialSourcePlatform.THREADS,
+            sourceType: SocialSourceType.SEARCH,
+          }),
         ]}
       />,
     );
@@ -55,6 +62,8 @@ describe('DeskSourcesMenu', () => {
 
     expect(await screen.findByText('AI founders')).toBeInTheDocument();
     expect(screen.getByText('List')).toBeInTheDocument();
+    expect(screen.getByText('ai video')).toBeInTheDocument();
+    expect(screen.getByText('Search')).toBeInTheDocument();
     expect(screen.getByText('@openai')).toBeInTheDocument();
     expect(screen.queryByText('@1234567890')).not.toBeInTheDocument();
   });

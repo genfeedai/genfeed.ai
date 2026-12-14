@@ -13,6 +13,7 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivityKey,
+  SOCIAL_HISTORY_IMPORT_PLATFORMS,
   SocialSourceHistoryImportStatus,
   SocialSourceType,
   WorkflowExecutionTrigger,
@@ -104,7 +105,7 @@ export class SocialSourceHistoryImportService {
       userId,
     };
     const platform = toSocialSourcePlatform(credential.platform);
-    if (!platform) {
+    if (!platform || !SOCIAL_HISTORY_IMPORT_PLATFORMS.has(platform)) {
       await this.recordActivity(ActivityKey.SOCIAL_HISTORY_IMPORT_SKIPPED, {
         ...activityBase,
         entityId: credential.id,

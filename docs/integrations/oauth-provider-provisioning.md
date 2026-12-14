@@ -239,6 +239,13 @@ and [Share on LinkedIn](https://learn.microsoft.com/en-us/linkedin/consumer/inte
    `reply_to_id` (`threads_manage_replies`). Threads has no webhook wired here,
    so replies arrive on sync. An account connected before the reply scopes were
    requested is asked to reconnect when Threads refuses the call.
+8. Following a Threads keyword search needs the optional
+   `threads_keyword_search` permission, which has its own Meta app review.
+   Genfeed requests it only when the connect call sends
+   `isKeywordSearchRequested: true`. Until Meta approves the app for it, a
+   search returns only the connected account's own posts. An account connected
+   without the permission must reconnect. Meta allows 2,200 searches per
+   account in 24 hours.
 
 Reference: [Threads API getting started](https://developers.facebook.com/docs/threads/get-started).
 

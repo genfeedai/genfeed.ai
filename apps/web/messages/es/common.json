@@ -3046,8 +3046,8 @@
     },
     "followModal": {
       "byAuthor": "por @{author}",
-      "description": "Busca un identificador para seguir cuentas en X, Instagram y TikTok, pega el enlace de una lista pública de X para seguir a todos sus miembros o pega un enlace de publicación para importar exactamente esa publicación.",
-      "emptyHint": "Prueba con un identificador público para seguir cuentas, el enlace de una lista pública de X para seguir a todos sus miembros o un enlace de publicación (X, Instagram o TikTok) para importar exactamente esa publicación.",
+      "description": "Busca un identificador para seguir cuentas en X, Instagram y TikTok, escribe unas palabras para seguir una búsqueda por palabras clave en Threads, pega el enlace de una lista pública de X para seguir a todos sus miembros o pega un enlace de publicación para importar exactamente esa publicación.",
+      "emptyHint": "Prueba con un identificador público para seguir cuentas, unas palabras para seguir una búsqueda por palabras clave en Threads, el enlace de una lista pública de X para seguir a todos sus miembros o un enlace de publicación (X, Instagram o TikTok) para importar exactamente esa publicación.",
       "following": "Siguiendo",
       "lookingUp": "Buscando cuentas en todas las plataformas…",
       "noAccounts": "No se encontraron cuentas para ese identificador.",
@@ -3064,7 +3064,9 @@
         "youtube": "YouTube"
       },
       "list": "Lista",
-      "listHint": "Al seguir una lista se recopilan las publicaciones más recientes de todos sus miembros."
+      "listHint": "Al seguir una lista se recopilan las publicaciones más recientes de todos sus miembros.",
+      "search": "Búsqueda",
+      "searchHint": "Al seguir una búsqueda se recopilan las publicaciones públicas más recientes de Threads que contienen estas palabras."
     },
     "manage": {
       "empty": "Aún no hay fuentes seguidas.",
@@ -3446,7 +3448,8 @@
         "syncAll": "Sincronizar todo",
         "manageSourcesDescription": "{count, plural, one {# fuente seguida para esta marca.} other {# fuentes seguidas para esta marca.}}",
         "noSourcesFollowed": "Aún no hay fuentes seguidas.",
-        "list": "Lista"
+        "list": "Lista",
+        "search": "Búsqueda"
       },
       "tableHeaders": {
         "select": "Seleccionar",

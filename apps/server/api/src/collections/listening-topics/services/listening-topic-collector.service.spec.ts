@@ -77,7 +77,11 @@ function createHarness(
     listeningTopic,
     listeningTopicSource: { update: failedStateUpdate },
   };
-  const sourceCollector = { collectList: vi.fn(), collectTimeline: vi.fn() };
+  const sourceCollector = {
+    collectList: vi.fn(),
+    collectSearch: vi.fn(),
+    collectTimeline: vi.fn(),
+  };
   const sourcePostsService = { upsertCollectedPosts: vi.fn() };
   const service = new ListeningTopicCollectorService(
     prisma as unknown as PrismaService,
@@ -455,6 +459,33 @@ describe('ListeningTopicCollectorService', () => {
 
     expect(harness.sourceCollector.collectList).toHaveBeenCalledWith(
       '42',
+      expect.objectContaining({
+        brandId: 'brand-1',
+        limit: 10,
+        organizationId: 'org-1',
+        sinceId: 'cursor-1',
+      }),
+    );
+    expect(harness.sourceCollector.collectTimeline).not.toHaveBeenCalled();
+  });
+
+  it('reads a Threads search by its phrase, from the last post it read', async () => {
+    const topic = createTopic();
+    topic.sources[0].source.sourceType = SocialSourceType.SEARCH;
+    topic.sources[0].source.platform = ListeningSourcePlatform.THREADS;
+    topic.sources[0].source.handle = 'ai video';
+    const harness = createHarness(topic);
+    harness.sourceCollector.collectSearch.mockResolvedValue({
+      handle: 'ai video',
+      platform: ListeningSourcePlatform.THREADS,
+      posts: [],
+      provider: 'brand-oauth',
+    });
+
+    await harness.service.collectScoped('topic-1', { limit: 10 }, context);
+
+    expect(harness.sourceCollector.collectSearch).toHaveBeenCalledWith(
+      'ai video',
       expect.objectContaining({
         brandId: 'brand-1',
         limit: 10,
