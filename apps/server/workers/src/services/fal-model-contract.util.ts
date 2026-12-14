@@ -18,6 +18,11 @@ import {
   type FalSeedancePricingSnapshot,
   observeFalSeedancePricing,
 } from '@workers/services/fal-seedance-pricing.util';
+import {
+  FAL_PRICING_API_URL,
+  type FalTieredPricingSnapshot,
+  mapFalTieredPricing,
+} from '@workers/services/fal-tiered-pricing.util';
 import { hashProviderContract } from '@workers/services/provider-contract.util';
 
 export interface FalCandidateContract {
@@ -29,7 +34,10 @@ export interface FalCandidateContract {
   openapi: Record<string, unknown>;
   openapiVersion: string | null;
   outputSchema: Record<string, unknown>;
-  pricing: NormalizedFalPrice[] | FalSeedancePricingSnapshot;
+  pricing:
+    | NormalizedFalPrice[]
+    | FalSeedancePricingSnapshot
+    | FalTieredPricingSnapshot;
   pricingType: string | null;
   schemaFamily: string | null;
   unitPrice: string | null;
@@ -41,6 +49,7 @@ export interface FalCandidateContract {
 export function prepareFalModelContract(
   model: IFalModel,
   rawPrices: Array<Record<string, unknown>>,
+  now = new Date(),
 ): FalCandidateContract {
   const openapi = isRecord(model.openapi) ? model.openapi : {};
   const normalizedPrices = rawPrices.map(normalizeFalPrice);
@@ -63,45 +72,72 @@ export function prepareFalModelContract(
     unsupportedReason = 'invalid_or_missing_openapi';
   }
 
-  const price = normalizedPrices.length === 1 ? normalizedPrices[0] : null;
   const tokenPricing = observeFalSeedancePricing(
     model.endpoint_id,
     normalizedPrices,
   );
+  const isTiered =
+    !tokenPricing &&
+    (normalizedPrices.length > 1 ||
+      Object.keys(normalizedPrices[0]?.conditionalDimensions ?? {}).length > 0);
+  const tieredMapping = isTiered
+    ? mapFalTieredPricing(
+        normalizedPrices,
+        falContractInputProperties(schemas.input, openapi),
+        falContractPricingSelectors({ inputSchema: schemas.input, openapi }),
+      )
+    : null;
+  const tieredPricing: FalTieredPricingSnapshot | null =
+    tieredMapping?.status === 'ok'
+      ? {
+          currency: 'USD',
+          rates: tieredMapping.rates,
+          rawPrices: normalizedPrices,
+          source: 'fal-pricing-api',
+          sourceUrl: FAL_PRICING_API_URL,
+          verifiedAt: now.toISOString(),
+        }
+      : null;
+  const price =
+    !isTiered && normalizedPrices.length === 1 ? normalizedPrices[0] : null;
   const pricingMapping = price ? mapFalPricing(price) : null;
-  if (!price) {
-    unsupportedReason ??=
-      normalizedPrices.length > 1 ? 'ambiguous_pricing' : 'missing_pricing';
+  if (tieredMapping?.status === 'failed') {
+    unsupportedReason ??= tieredMapping.reason;
+  } else if (!price && !tieredPricing) {
+    unsupportedReason ??= 'missing_pricing';
   } else if (!tokenPricing && pricingMapping && !pricingMapping.supported) {
     unsupportedReason ??= pricingMapping.reason;
   }
 
+  const snapshot = tokenPricing ?? tieredPricing;
   const supported = Boolean(
-    schemaFamily && (tokenPricing || pricingMapping?.supported),
+    schemaFamily && (snapshot || pricingMapping?.supported),
   );
   const candidateWithoutVersion = {
     endpoint: model.endpoint_id,
     inputSchema: schemas.input,
     openapi,
     outputSchema: schemas.output,
-    pricing: tokenPricing
-      ? { ...tokenPricing, verifiedAt: undefined }
+    // The observation date is not part of the contract: an unchanged refresh
+    // keeps its version.
+    pricing: snapshot
+      ? { ...snapshot, verifiedAt: undefined }
       : normalizedPrices,
     schemaFamily,
   };
 
   return {
-    billingUnit: price?.unit ?? null,
+    billingUnit: price?.unit ?? tieredPricing?.rawPrices[0]?.unit ?? null,
     conditionalDimensions: price?.conditionalDimensions ?? {},
-    currency: price?.currency ?? null,
+    currency: price?.currency ?? tieredPricing?.currency ?? null,
     inputSchema: schemas.input,
     mappingStatus: supported ? 'supported' : 'quarantined',
     openapi,
     openapiVersion:
       typeof openapi.openapi === 'string' ? openapi.openapi : null,
     outputSchema: schemas.output,
-    pricing: tokenPricing ?? normalizedPrices,
-    pricingType: tokenPricing
+    pricing: snapshot ?? normalizedPrices,
+    pricingType: snapshot
       ? 'conditional'
       : pricingMapping?.supported === true
         ? pricingMapping.pricingType
@@ -118,6 +154,32 @@ export function prepareFalModelContract(
 }
 
 /**
+ * Whether the candidate keeps fal's tiered prices only as raw evidence because
+ * they could not be keyed on the input schema. Those prices must not be read
+ * as rates: the reason they were rejected is the refresh's answer.
+ */
+export function hasRejectedFalTiers(
+  candidate: Pick<FalCandidateContract, 'pricing'>,
+): boolean {
+  return (
+    Array.isArray(candidate.pricing) &&
+    (candidate.pricing.length > 1 ||
+      candidate.pricing.some(
+        (price) => Object.keys(price.conditionalDimensions).length > 0,
+      ))
+  );
+}
+
+/** The contract's input fields with their OpenAPI references inlined. */
+function falContractInputProperties(
+  inputSchema: Record<string, unknown>,
+  openapi: Record<string, unknown>,
+): Record<string, unknown> {
+  const schema = inlineOpenapiInputSchema(inputSchema, openapi);
+  return isRecord(schema.properties) ? schema.properties : {};
+}
+
+/**
  * The pricing selectors (resolution, audio...) a request would have to price
  * once this contract is approved, read from what approval stores on the model
  * row: the inlined input schema and the capability flags it implies.
@@ -130,7 +192,7 @@ function falContractPricingSelectors(
     candidate.openapi,
   );
   return deriveRequiredSelectorKeys(
-    isRecord(schema.properties) ? schema.properties : {},
+    falContractInputProperties(candidate.inputSchema, candidate.openapi),
     providerModelCapabilities(schema, candidate.openapi),
   );
 }
@@ -139,8 +201,8 @@ function falContractPricingSelectors(
  * Hold a never-reviewed draft whose one flat fal price leaves a pricing
  * selector unpriced. Approved as it stands, the model would switch on with no
  * request it could price, and fal's single price is often only the cheapest
- * tier. It waits for a reviewed rate-sheet entry instead. Token pricing states
- * its own dimensions and is left alone.
+ * tier. It waits for a reviewed rate-sheet entry instead. Token and tiered
+ * snapshots state their own dimensions and are left alone.
  */
 export function holdUnreviewedFlatPrice(
   candidate: FalCandidateContract,
