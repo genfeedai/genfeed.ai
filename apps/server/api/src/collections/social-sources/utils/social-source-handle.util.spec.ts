@@ -1,9 +1,10 @@
 import {
   buildProfileUrl,
   normalizeHandle,
+  resolveXListId,
   toSocialSourcePlatform,
 } from '@api/collections/social-sources/utils/social-source-handle.util';
-import { SocialSourcePlatform } from '@genfeedai/contracts';
+import { SocialSourcePlatform, SocialSourceType } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { BadRequestException } from '@nestjs/common';
 
@@ -169,6 +170,37 @@ describe('social-source-handle.util', () => {
       expect(() => buildProfileUrl('facebook', 'genfeed')).toThrow(
         BadRequestException,
       );
+    });
+  });
+
+  describe('X Lists', () => {
+    const listUrl = 'https://x.com/i/lists/1234567890';
+
+    it('reads a list from its link, or from its bare id when a list is asked for', () => {
+      const platform = SocialSourcePlatform.TWITTER;
+      expect(resolveXListId(platform, listUrl)).toBe('1234567890');
+      expect(
+        resolveXListId(platform, ' 1234567890 ', SocialSourceType.LIST),
+      ).toBe('1234567890');
+      // A numeric X handle is still an account.
+      expect(resolveXListId(platform, '1234567890')).toBeNull();
+      expect(resolveXListId(platform, '@genfeed')).toBeNull();
+    });
+
+    it.each([
+      [SocialSourcePlatform.TWITTER, '@genfeed'],
+      [SocialSourcePlatform.TWITTER, 'https://x.com/genfeed'],
+      [SocialSourcePlatform.TIKTOK, listUrl],
+    ])('refuses a list on %s from %s', (platform, input) => {
+      expect(() =>
+        resolveXListId(platform, input, SocialSourceType.LIST),
+      ).toThrow('An X List link must look like');
+    });
+
+    it('never follows an account named after the list link', () => {
+      expect(() =>
+        normalizeHandle(SocialSourcePlatform.TWITTER, listUrl),
+      ).toThrow('points to an X List');
     });
   });
 });

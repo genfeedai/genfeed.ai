@@ -6,7 +6,10 @@ import {
 } from '@api/server.dependencies';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { TwitterMediaSource } from '@api/services/integrations/twitter/services/twitter-media-download.util';
-import type { TwitterTimelinePost } from '@api/services/integrations/twitter/services/twitter-native-timeline.types';
+import type {
+  TwitterListTimelineOptions,
+  TwitterTimelinePost,
+} from '@api/services/integrations/twitter/services/twitter-native-timeline.types';
 import {
   isTwitterAuthorizationError,
   isTwitterRateLimitError,
@@ -373,6 +376,17 @@ export class TwitterService {
     options: TwitterUserTimelineOptions = {},
   ): Promise<TwitterTimelinePost[]> {
     return this.readService.getUserTimelineByUsername(username, options);
+  }
+
+  public async getListName(listId: string): Promise<string | null> {
+    return this.readService.getListName(listId);
+  }
+
+  public async getListTimeline(
+    listId: string,
+    options: TwitterListTimelineOptions = {},
+  ): Promise<TwitterTimelinePost[]> {
+    return this.readService.getListTimeline(listId, options);
   }
 
   /**

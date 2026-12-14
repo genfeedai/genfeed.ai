@@ -59,6 +59,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
   INGREDIENT_METADATA_REFRESH: 'ingredient-metadata-refresh',
   INGREDIENT_PROCESSING_RECONCILE: 'ingredient-processing-reconcile',
   LIFECYCLE_EMAILS: 'lifecycle-emails',
+  LISTENING_TOPIC_COLLECTION: 'listening-topic-collection',
   MEDIA_DELIVERY_RECOVERY: 'media-delivery-recovery',
   MEDIA_PERCEPTION_SWEEP: 'media-perception-sweep',
   MODEL_DEPRECATION: 'model-deprecation',
@@ -247,6 +248,11 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   },
   [PLATFORM_SCHEDULED_TASKS.INGREDIENT_PROCESSING_RECONCILE]: {
     pattern: '*/10 * * * *',
+    timezone: 'UTC',
+  },
+  // Daily, after the own-account resync and the outlier library read.
+  [PLATFORM_SCHEDULED_TASKS.LISTENING_TOPIC_COLLECTION]: {
+    pattern: '50 4 * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.MEDIA_DELIVERY_RECOVERY]: {

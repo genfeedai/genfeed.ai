@@ -44,6 +44,7 @@ function hasExternalPostId(
  *     `YOUTUBE_API_KEY`). No Apify fallback: YouTube's API policy bars scraped
  *     data, so a read the API cannot serve fails with the provider's own error.
  * LinkedIn: brand OAuth (own account history) → Apify (public feed)
+ * X Lists: app bearer only (see {@link SourceCollectorService.collectList})
  *
  * A successful native result — including an empty upload list — ends the
  * chain; Apify is never started after a native provider already succeeded.
@@ -246,5 +247,59 @@ export class SourceCollectorService {
       `All single-post collectors failed for ${reference.platform} post ${reference.postId}`,
       failures,
     );
+  }
+
+  /**
+   * Newest posts by the members of one public X List. Only the app bearer
+   * reads lists, so there is no provider chain and no scraper fallback. An
+   * empty result means the list has nothing newer than `sinceId`.
+   */
+  async collectList(
+    listId: string,
+    context: SourceCollectContext = {},
+  ): Promise<SourceCollectResult> {
+    const result = await this.readXList(listId, () =>
+      this.twitterAppBearer.collectList(listId, context),
+    );
+    this.logger.log('SourceCollector collected list', {
+      count: result.posts.length,
+      listId,
+      provider: result.provider,
+    });
+    return result;
+  }
+
+  /** The list's own name, or null when X does not show the list publicly. */
+  async resolveListName(listId: string): Promise<string | null> {
+    return this.readXList(listId, () =>
+      this.twitterAppBearer.resolveListName(listId),
+    );
+  }
+
+  private async readXList<T>(
+    listId: string,
+    read: () => Promise<T>,
+  ): Promise<T> {
+    const subject = `X List ${listId} could not be read`;
+    if (
+      !(await this.twitterAppBearer.canCollect(SocialSourcePlatform.TWITTER))
+    ) {
+      throw new SourceCollectionFailedException(subject, []);
+    }
+    try {
+      return await read();
+    } catch (error: unknown) {
+      const failure = classifySourceCollectorFailure(
+        this.twitterAppBearer.name,
+        error,
+      );
+      this.logger.warn('SourceCollector list read failed', {
+        error: (error as Error)?.message ?? 'unknown error',
+        listId,
+        reason: failure.reason,
+        status: failure.status,
+      });
+      throw new SourceCollectionFailedException(subject, [failure]);
+    }
   }
 }

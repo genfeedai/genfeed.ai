@@ -10,6 +10,8 @@ export type TwitterTimelineResponse = {
     text?: string;
     created_at?: string;
     author_id?: string;
+    /** Language X detected, as a BCP47 tag. */
+    lang?: string;
     in_reply_to_user_id?: string;
     referenced_tweets?: Array<{ type: string; id: string }>;
     attachments?: { media_keys?: string[] };
@@ -43,6 +45,17 @@ export type TwitterTimelineResponse = {
   };
 };
 
+export interface TwitterListResponse {
+  data?: { id: string; name?: string };
+}
+
+export interface TwitterListTimelineOptions {
+  excludeRetweets?: boolean;
+  maxResults?: number;
+  /** Only posts newer than this id. */
+  sinceId?: string;
+}
+
 export interface TwitterTimelinePost {
   id: string;
   text: string;
@@ -65,6 +78,8 @@ export interface TwitterTimelinePost {
   authorFollowersCount?: number;
   isRetweet: boolean;
   inReplyToId: string | null;
+  /** Language X detected, as a BCP47 tag. */
+  language?: string;
   metrics?: {
     likes: number;
     comments: number;

@@ -58,6 +58,8 @@ export type CollectedSourcePost = {
     saves?: number;
   };
   hashtags?: string[];
+  /** Language the platform detected, as a BCP47 tag. */
+  language?: string;
 };
 
 export type SourceCollectContext = {

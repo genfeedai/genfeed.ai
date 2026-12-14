@@ -1,4 +1,10 @@
-import { parseSocialPostUrl, SocialSourcePlatform } from '@genfeedai/contracts';
+import {
+  buildXListUrl,
+  parseSocialPostUrl,
+  parseXListId,
+  SocialSourcePlatform,
+  SocialSourceType,
+} from '@genfeedai/contracts';
 import { BadRequestException } from '@nestjs/common';
 
 const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
@@ -42,6 +48,31 @@ export function normalizePlatform(platform: string): SocialSourcePlatform {
   return resolved;
 }
 
+/**
+ * The list id when the input follows an X List: a pasted list link, or a bare
+ * id sent together with `sourceType: list`. Null for every other source.
+ */
+export function resolveXListId(
+  platform: string,
+  input: string,
+  sourceType?: SocialSourceType,
+): string | null {
+  const isListRequested = sourceType === SocialSourceType.LIST;
+  const linked = parseXListId(input);
+  const listId =
+    linked ??
+    (isListRequested ? parseXListId(buildXListUrl(input.trim())) : null);
+  if (listId && platform === SocialSourcePlatform.TWITTER) {
+    return listId;
+  }
+  if (isListRequested) {
+    throw new BadRequestException(
+      'An X List link must look like https://x.com/i/lists/1234567890',
+    );
+  }
+  return null;
+}
+
 export function normalizeHandle(platform: string, input: string): string {
   const trimmed = input.trim();
   try {
@@ -51,6 +82,11 @@ export function normalizeHandle(platform: string, input: string): string {
       if (parseSocialPostUrl(trimmed)) {
         throw new BadRequestException(
           'This link points to a specific post — use "Import post" instead, or enter the account handle to follow the account',
+        );
+      }
+      if (parseXListId(trimmed)) {
+        throw new BadRequestException(
+          'This link points to an X List, not to an account',
         );
       }
       const url = new URL(trimmed);

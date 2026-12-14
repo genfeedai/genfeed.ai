@@ -118,6 +118,7 @@ export interface CreateSocialSourceInput {
   displayName?: string;
   avatarUrl?: string;
   profileUrl?: string;
+  sourceType?: SocialSourceType;
   bio?: string;
   externalId?: string;
   followersCount?: number;
@@ -168,6 +169,8 @@ export interface SocialSourceValidationResult {
   handle?: string;
   platform?: SocialSourcePlatform | string;
   profileUrl?: string;
+  /** Set when the handle is not an account, for example an X List. */
+  sourceType?: SocialSourceType;
   valid: boolean;
 }
 

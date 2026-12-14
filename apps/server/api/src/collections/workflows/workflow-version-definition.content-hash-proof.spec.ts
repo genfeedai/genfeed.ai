@@ -390,6 +390,8 @@ const EXPECTED_SYSTEM_WORKFLOW_IDS: readonly string[] = [
   'lifecycle-email.sweep',
   'linkedin-content.generation',
   'linkedin-content.generation.one',
+  'listening-topic.collection',
+  'listening-topic.collection.item',
   'livestream.restream.ingest',
   'livestream.sessions.deliver-target',
   'livestream.sessions.process',
