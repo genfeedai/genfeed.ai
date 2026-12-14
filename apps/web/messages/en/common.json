@@ -2578,8 +2578,8 @@
     },
     "followModal": {
       "byAuthor": "by @{author}",
-      "description": "Search a handle to follow accounts on X, Instagram, and TikTok, paste a public X List link to follow everyone on it, or paste a post link to import that exact post.",
-      "emptyHint": "Try a public handle to follow accounts, a public X List link to follow everyone on it, or a post link (X, Instagram, or TikTok) to import that exact post.",
+      "description": "Search a handle to follow accounts on X, Instagram, and TikTok, enter a few words to follow a Threads keyword search, paste a public X List link to follow everyone on it, or paste a post link to import that exact post.",
+      "emptyHint": "Try a public handle to follow accounts, a few words to follow a Threads keyword search, a public X List link to follow everyone on it, or a post link (X, Instagram, or TikTok) to import that exact post.",
       "following": "Following",
       "lookingUp": "Looking up accounts across platforms…",
       "noAccounts": "No accounts found for that handle.",
@@ -2596,7 +2596,9 @@
         "youtube": "YouTube"
       },
       "list": "List",
-      "listHint": "Following a list collects the newest posts by all of its members."
+      "listHint": "Following a list collects the newest posts by all of its members.",
+      "search": "Search",
+      "searchHint": "Following a search collects the newest public Threads posts that contain these words."
     },
     "manage": {
       "empty": "No followed sources yet.",
@@ -2978,7 +2980,8 @@
         "syncAll": "Sync all",
         "manageSourcesDescription": "{count, plural, one {# source followed for this brand.} other {# sources followed for this brand.}}",
         "noSourcesFollowed": "No sources followed yet.",
-        "list": "List"
+        "list": "List",
+        "search": "Search"
       },
       "tableHeaders": {
         "select": "Select",

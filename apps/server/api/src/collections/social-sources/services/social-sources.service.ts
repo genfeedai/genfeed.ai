@@ -12,7 +12,9 @@ import {
   buildProfileUrl,
   normalizeHandle,
   normalizePlatform,
+  resolveSourceType,
   resolveXListId,
+  toSocialSourcePlatform,
 } from '@api/collections/social-sources/utils/social-source-handle.util';
 import type { SourcePostDocument } from '@api/collections/source-posts/schemas/source-post.schema';
 import { SourcePostsService } from '@api/collections/source-posts/services/source-posts.service';
@@ -89,6 +91,10 @@ export class SocialSourcesService {
     const platform = normalizePlatform(dto.platform);
     const listId = resolveXListId(platform, dto.handle, dto.sourceType);
     const handle = listId ?? normalizeHandle(platform, dto.handle);
+    const sourceType = listId
+      ? SocialSourceType.LIST
+      : resolveSourceType(platform, dto.sourceType);
+    const isSearch = sourceType === SocialSourceType.SEARCH;
     await this.ensureCredentialAccess(dto.credentialId, context, platform);
     const source = await this.prisma.socialSource.create({
       data: {
@@ -96,7 +102,7 @@ export class SocialSourcesService {
         bio: dto.bio ?? null,
         brandId: context.brandId,
         credentialId: dto.credentialId ?? null,
-        displayName: dto.displayName ?? null,
+        displayName: isSearch ? handle : (dto.displayName ?? null),
         externalId: dto.externalId ?? null,
         followersCount: dto.followersCount ?? null,
         handle,
@@ -106,10 +112,10 @@ export class SocialSourcesService {
         platform,
         profileUrl: listId
           ? buildXListUrl(listId)
-          : (dto.profileUrl ?? buildProfileUrl(platform, handle)),
-        sourceType: listId
-          ? SocialSourceType.LIST
-          : (dto.sourceType ?? SocialSourceType.ACCOUNT),
+          : isSearch
+            ? buildProfileUrl(platform, handle)
+            : (dto.profileUrl ?? buildProfileUrl(platform, handle)),
+        sourceType,
         userId: context.userId,
       },
     });
@@ -215,9 +221,9 @@ export class SocialSourcesService {
       throw new BadRequestException(
         'Connected timelines are managed through Following.',
       );
-    if (changesListIdentity(existing, dto)) {
+    if (changesFixedIdentity(existing, dto)) {
       throw new BadRequestException(
-        'An X List keeps its list id. Remove this source and follow the other list instead.',
+        'An X List or a keyword search cannot become another source. Remove it and follow the new one instead.',
       );
     }
     const platform = dto.platform
@@ -309,6 +315,23 @@ export class SocialSourcesService {
               valid: true,
             }
           : { error: 'List not found, or it is private', valid: false };
+      }
+      if (platform === SocialSourcePlatform.THREADS) {
+        // A phrase nobody used today is still worth following, so only a
+        // refused search is invalid.
+        await this.sourceCollector.collectSearch(handle, {
+          brandId: context.brandId,
+          limit: 1,
+          organizationId: context.organizationId,
+        });
+        return {
+          displayName: handle,
+          handle,
+          platform,
+          profileUrl: buildProfileUrl(platform, handle),
+          sourceType: SocialSourceType.SEARCH,
+          valid: true,
+        };
       }
       // Following validates with replies included so reply-heavy accounts still match.
       const collected = await this.sourceCollector.collectTimeline(
@@ -621,6 +644,7 @@ export class SocialSourcesService {
       // provider serves them; a history import walks the whole window
       // instead of stopping at the last seen post.
       const isList = source.sourceType === SocialSourceType.LIST;
+      const isSearch = source.sourceType === SocialSourceType.SEARCH;
       const collectContext: SourceCollectContext = {
         ...(source.sourceType === SocialSourceType.OWN_ACCOUNT
           ? { captureBreakoutEvidence: true }
@@ -641,11 +665,16 @@ export class SocialSourcesService {
       };
       const collected = isList
         ? await this.sourceCollector.collectList(source.handle, collectContext)
-        : await this.sourceCollector.collectTimeline(
-            normalizePlatform(source.platform),
-            source.handle,
-            collectContext,
-          );
+        : isSearch
+          ? await this.sourceCollector.collectSearch(
+              source.handle,
+              collectContext,
+            )
+          : await this.sourceCollector.collectTimeline(
+              normalizePlatform(source.platform),
+              source.handle,
+              collectContext,
+            );
       this.logger.log('Social source collected', {
         count: collected.posts.length,
         provider: collected.provider,
@@ -671,9 +700,9 @@ export class SocialSourcesService {
           : null;
       const updatedSource = await this.prisma.socialSource.update({
         data: {
-          // A list is no account: its newest post's author says nothing about
-          // the list, so its own name and link stay.
-          ...(isList
+          // A list or a search is no account: its newest post's author says
+          // nothing about the source, so its own name and link stay.
+          ...(isList || isSearch
             ? {}
             : {
                 avatarUrl: latestPost?.authorAvatarUrl ?? source.avatarUrl,
@@ -847,19 +876,34 @@ function normalizeCollectedPost(
   };
 }
 
-/** True when an update would turn a list into something else, or the reverse. */
-function changesListIdentity(
+/**
+ * A list is its id and a search is its phrase, so neither can be edited into
+ * another source, and no account can be edited into one of them.
+ */
+function changesFixedIdentity(
   existing: SocialSourceDocument,
   dto: UpdateSocialSourceDto,
 ): boolean {
-  const isList = existing.sourceType === SocialSourceType.LIST;
-  const becomesList = dto.sourceType === SocialSourceType.LIST;
-  return isList
-    ? (dto.sourceType !== undefined && !becomesList) ||
-        dto.handle !== undefined ||
-        dto.platform !== undefined ||
-        dto.profileUrl !== undefined
-    : becomesList;
+  if (isFixedIdentity(existing.sourceType)) {
+    return (
+      (dto.sourceType !== undefined &&
+        dto.sourceType !== existing.sourceType) ||
+      dto.handle !== undefined ||
+      dto.platform !== undefined ||
+      dto.profileUrl !== undefined
+    );
+  }
+  return (
+    isFixedIdentity(dto.sourceType) ||
+    toSocialSourcePlatform(dto.platform) === SocialSourcePlatform.THREADS
+  );
+}
+
+function isFixedIdentity(sourceType: string | null | undefined): boolean {
+  return (
+    sourceType === SocialSourceType.LIST ||
+    sourceType === SocialSourceType.SEARCH
+  );
 }
 
 function hasStableCollectedPostIdentifier(

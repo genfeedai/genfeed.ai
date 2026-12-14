@@ -3,6 +3,7 @@ import { ApifySocialProvider } from '@api/services/source-collector/providers/ap
 import { InstagramBusinessDiscoveryProvider } from '@api/services/source-collector/providers/instagram-business-discovery.provider';
 import { InstagramOfficialProvider } from '@api/services/source-collector/providers/instagram-official.provider';
 import { LinkedinOfficialProvider } from '@api/services/source-collector/providers/linkedin-official.provider';
+import { ThreadsKeywordSearchProvider } from '@api/services/source-collector/providers/threads-keyword-search.provider';
 import { TiktokOfficialProvider } from '@api/services/source-collector/providers/tiktok-official.provider';
 import {
   TwitterAppBearerProvider,
@@ -25,7 +26,11 @@ import type { SocialPostUrlReference } from '@genfeedai/contracts';
 import { isPlatform, SocialSourcePlatform } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 
 function hasExternalPostId(
   post: CollectedSourcePost,
@@ -45,6 +50,8 @@ function hasExternalPostId(
  *     data, so a read the API cannot serve fails with the provider's own error.
  * LinkedIn: brand OAuth (own account history) → Apify (public feed)
  * X Lists: app bearer only (see {@link SourceCollectorService.collectList})
+ * Threads keyword search: brand OAuth only (see
+ *     {@link SourceCollectorService.collectSearch})
  *
  * A successful native result — including an empty upload list — ends the
  * chain; Apify is never started after a native provider already succeeded.
@@ -67,6 +74,7 @@ export class SourceCollectorService {
     private readonly youtubePublic: YoutubePublicProvider,
     private readonly linkedinOfficial: LinkedinOfficialProvider,
     private readonly apifySocial: ApifySocialProvider,
+    private readonly threadsKeywordSearch: ThreadsKeywordSearchProvider,
   ) {
     // Priority order matters.
     this.providers = [
@@ -274,6 +282,46 @@ export class SourceCollectorService {
     return this.readXList(listId, () =>
       this.twitterAppBearer.resolveListName(listId),
     );
+  }
+
+  /**
+   * Newest public Threads posts that contain a phrase. Only the brand's own
+   * Threads account can search, so there is no provider chain and no scraper
+   * fallback. An empty result means nothing newer than `sinceId` matched. A
+   * missing account or permission keeps its own message, which tells the user
+   * what to connect.
+   */
+  async collectSearch(
+    phrase: string,
+    context: SourceCollectContext = {},
+  ): Promise<SourceCollectResult> {
+    try {
+      const result = await this.threadsKeywordSearch.search(phrase, context);
+      this.logger.log('SourceCollector collected search', {
+        count: result.posts.length,
+        phrase,
+        provider: result.provider,
+      });
+      return result;
+    } catch (error: unknown) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      const failure = classifySourceCollectorFailure(
+        this.threadsKeywordSearch.name,
+        error,
+      );
+      this.logger.warn('SourceCollector search failed', {
+        error: (error as Error)?.message ?? 'unknown error',
+        phrase,
+        reason: failure.reason,
+        status: failure.status,
+      });
+      throw new SourceCollectionFailedException(
+        `Threads search "${phrase}" could not be read`,
+        [failure],
+      );
+    }
   }
 
   private async readXList<T>(

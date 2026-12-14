@@ -10,6 +10,7 @@ import { ApifySocialProvider } from '@api/services/source-collector/providers/ap
 import { InstagramBusinessDiscoveryProvider } from '@api/services/source-collector/providers/instagram-business-discovery.provider';
 import { InstagramOfficialProvider } from '@api/services/source-collector/providers/instagram-official.provider';
 import { LinkedinOfficialProvider } from '@api/services/source-collector/providers/linkedin-official.provider';
+import { ThreadsKeywordSearchProvider } from '@api/services/source-collector/providers/threads-keyword-search.provider';
 import { TiktokOfficialProvider } from '@api/services/source-collector/providers/tiktok-official.provider';
 import {
   TwitterAppBearerProvider,
@@ -49,6 +50,7 @@ import { Module } from '@nestjs/common';
     YoutubePublicProvider,
     LinkedinOfficialProvider,
     ApifySocialProvider,
+    ThreadsKeywordSearchProvider,
     SourceCollectorService,
   ],
 })

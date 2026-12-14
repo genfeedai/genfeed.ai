@@ -54,6 +54,7 @@ import { getSafeExternalUrl } from '@/features/trends/shared/safe-external-url';
 const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
 const LEADING_AT_SIGN_PATTERN = /^@/;
 const LEADING_SLASHES_PATTERN = /^\/+/;
+const WHITESPACE_PATTERN = /\s/;
 
 const PLATFORM_OPTIONS = [
   { labelKey: 'platforms.twitter', value: SocialSourcePlatform.TWITTER },
@@ -61,6 +62,7 @@ const PLATFORM_OPTIONS = [
   { labelKey: 'platforms.tiktok', value: SocialSourcePlatform.TIKTOK },
   { labelKey: 'platforms.youtube', value: SocialSourcePlatform.YOUTUBE },
   { labelKey: 'platforms.linkedin', value: SocialSourcePlatform.LINKEDIN },
+  { labelKey: 'platforms.threads', value: SocialSourcePlatform.THREADS },
 ] as const;
 
 type SourceCandidate = {
@@ -73,6 +75,8 @@ type SourceCandidate = {
   followersCount?: number | null;
   externalId?: string | null;
   isList: boolean;
+  /** A keyword search: `handle` holds the phrase. */
+  isSearch: boolean;
   isAlreadyFollowed: boolean;
   isValid: boolean;
   error?: string;
@@ -108,6 +112,37 @@ export function normalizeSearchQuery(value: string): string {
 
 export function candidateKey(platform: string, handle: string): string {
   return `${platform}:${handle.toLowerCase()}`;
+}
+
+/** Several words can only be a keyword search: no handle holds a space. */
+function isKeywordPhrase(input: string): boolean {
+  const trimmed = input.trim();
+  return (
+    WHITESPACE_PATTERN.test(trimmed) &&
+    !HTTP_PROTOCOL_PREFIX_PATTERN.test(trimmed)
+  );
+}
+
+/**
+ * Where an input is looked up. Threads is followed by keyword, so it takes a
+ * phrase or a bare word, never a link or an @handle.
+ */
+function canSearchPlatform(
+  platform: SocialSourcePlatform,
+  input: string,
+  isList: boolean,
+): boolean {
+  if (isList) {
+    return platform === SocialSourcePlatform.TWITTER;
+  }
+  if (platform === SocialSourcePlatform.THREADS) {
+    const trimmed = input.trim();
+    return (
+      !HTTP_PROTOCOL_PREFIX_PATTERN.test(trimmed) &&
+      !LEADING_AT_SIGN_PATTERN.test(trimmed)
+    );
+  }
+  return !isKeywordPhrase(input);
 }
 
 function isCandidateSelectable(candidate: {
@@ -237,14 +272,15 @@ export default function FollowSourceModal({
         const service = await getSocialSourcesService();
 
         const results = await Promise.all(
-          PLATFORM_OPTIONS.filter(
-            (option) =>
-              !listId || option.value === SocialSourcePlatform.TWITTER,
+          PLATFORM_OPTIONS.filter((option) =>
+            canSearchPlatform(option.value, input, listId !== null),
           ).map(async (option) => {
             try {
               const result = await service.validateSource(
                 option.value,
-                listId ? input.trim() : handle,
+                listId || option.value === SocialSourcePlatform.THREADS
+                  ? input.trim()
+                  : handle,
               );
               return { option, result };
             } catch (error: unknown) {
@@ -277,6 +313,7 @@ export default function FollowSourceModal({
               handle: resolvedHandle,
               isAlreadyFollowed: followedKeys.has(key),
               isList: listId !== null,
+              isSearch: option.value === SocialSourcePlatform.THREADS,
               isValid: result.valid,
               key,
               platform: option.value,
@@ -286,9 +323,17 @@ export default function FollowSourceModal({
         );
 
         setCandidates(nextCandidates);
-        // Auto-select every new match so a single hit is ready to follow immediately.
+        // Auto-select every new match so a single hit is ready to follow
+        // immediately. Any word is a valid keyword search, so one is selected
+        // only when the input can be nothing else.
         setSelectedKeys(
-          nextCandidates.filter(isCandidateSelectable).map((item) => item.key),
+          nextCandidates
+            .filter(
+              (item) =>
+                isCandidateSelectable(item) &&
+                (!item.isSearch || isKeywordPhrase(input)),
+            )
+            .map((item) => item.key),
         );
       } catch (error) {
         logger.error('Follow source search failed', error);
@@ -344,6 +389,9 @@ export default function FollowSourceModal({
             platform: candidate.platform,
             profileUrl: candidate.profileUrl ?? undefined,
             ...(candidate.isList ? { sourceType: SocialSourceType.LIST } : {}),
+            ...(candidate.isSearch
+              ? { sourceType: SocialSourceType.SEARCH }
+              : {}),
           });
           const syncResult = await service.syncSource(source.id, {
             brandId,
@@ -515,9 +563,11 @@ export default function FollowSourceModal({
                   <p className="text-xs text-foreground/60">
                     {candidates.some((candidate) => candidate.isList)
                       ? translate('listHint')
-                      : selectableCandidates.length
-                        ? `${selectableCandidates.length} account${selectableCandidates.length === 1 ? '' : 's'} available`
-                        : 'No new accounts to follow'}
+                      : candidates.every((candidate) => candidate.isSearch)
+                        ? translate('searchHint')
+                        : selectableCandidates.length
+                          ? `${selectableCandidates.length} account${selectableCandidates.length === 1 ? '' : 's'} available`
+                          : 'No new accounts to follow'}
                   </p>
                   {selectableCandidates.length > 0 ? (
                     <div className="flex gap-1">
@@ -559,7 +609,13 @@ export default function FollowSourceModal({
                     const avatarUrl = getSafeExternalUrl(candidate.avatarUrl);
                     const name = candidate.isList
                       ? (candidate.displayName ?? translate('list'))
-                      : `@${candidate.handle}`;
+                      : candidate.isSearch
+                        ? `“${candidate.handle}”`
+                        : `@${candidate.handle}`;
+                    const accountName =
+                      candidate.isList || candidate.isSearch
+                        ? undefined
+                        : candidate.displayName;
                     const lookupError = candidate.isValid
                       ? undefined
                       : candidate.error;
@@ -572,13 +628,12 @@ export default function FollowSourceModal({
                             : undefined
                         }
                         description={
-                          (candidate.displayName && !candidate.isList) ||
-                          lookupError ? (
+                          accountName || lookupError ? (
                             <span className="flex flex-col gap-1">
-                              {candidate.displayName && !candidate.isList ? (
+                              {accountName ? (
                                 <span className="flex flex-wrap items-center gap-2">
                                   <span className="min-w-0 truncate">
-                                    {candidate.displayName}
+                                    {accountName}
                                   </span>
                                   {typeof candidate.followersCount ===
                                   'number' ? (
@@ -616,6 +671,11 @@ export default function FollowSourceModal({
                             {candidate.isList && candidate.displayName ? (
                               <Badge variant="secondary">
                                 {translate('list')}
+                              </Badge>
+                            ) : null}
+                            {candidate.isSearch ? (
+                              <Badge variant="secondary">
+                                {translate('search')}
                               </Badge>
                             ) : null}
                             {candidate.isAlreadyFollowed ? (

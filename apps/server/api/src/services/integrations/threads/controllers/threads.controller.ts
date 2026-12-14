@@ -20,6 +20,7 @@ import {
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import { ThreadsService } from '@api/services/integrations/threads/services/threads.service';
+import { buildThreadsAuthScopes } from '@api/services/integrations/threads/utils/threads-auth-scopes.util';
 import { isUnconfiguredSecret } from '@genfeedai/config';
 import {
   ApiKeyScope,
@@ -65,15 +66,6 @@ export class ThreadsController {
   private readonly constructorName: string = String(this.constructor.name);
 
   private readonly graphUrl: string;
-
-  // Threads OAuth scopes
-  private readonly scope = [
-    'threads_basic',
-    'threads_content_publish',
-    'threads_manage_insights',
-    'threads_manage_replies',
-    'threads_read_replies',
-  ];
 
   constructor(
     private readonly configService: ConfigService,
@@ -145,11 +137,15 @@ export class ThreadsController {
 
     this.loggerService.log(`${url} - Generating OAuth URL`);
 
+    const scopes = buildThreadsAuthScopes(
+      createCredentialDto.isKeywordSearchRequested,
+    );
+
     // Threads OAuth endpoint
     const authUrl =
       `https://threads.com/oauth/authorize?client_id=${clientId}` +
       `&redirect_uri=${encodeURIComponent(redirectUri)}` +
-      `&scope=${encodeURIComponent(this.scope.join(','))}` +
+      `&scope=${encodeURIComponent(scopes.join(','))}` +
       `&response_type=code&state=${encodeURIComponent(state)}`;
 
     return serializeSingle(request, CredentialOAuthSerializer, {

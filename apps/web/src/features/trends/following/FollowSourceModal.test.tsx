@@ -45,10 +45,13 @@ vi.mock('next-intl', () => ({
           'This link points to one specific post. Import saves it as an Imported source with its URL and author. It does not add brand Knowledge or start generation.',
         'platforms.instagram': 'Instagram',
         'platforms.linkedin': 'LinkedIn',
+        'platforms.threads': 'Threads',
         'platforms.tiktok': 'TikTok',
         'platforms.twitter': 'X',
         'platforms.youtube': 'YouTube',
         postLabel: '{platform} post',
+        search: 'Search',
+        searchHint: 'Newest Threads posts with these words',
         title: 'Follow sources',
       };
       return (messages[key] ?? key).replace(
@@ -389,6 +392,103 @@ describe('FollowSourceModal', () => {
         }),
       );
     });
+  });
+
+  describe('Threads keyword search', () => {
+    function mockSearch(phrase: string, isXValid: boolean) {
+      validateSourceMock.mockImplementation(async (platform: string) => {
+        if (platform === SocialSourcePlatform.THREADS) {
+          return {
+            displayName: phrase,
+            handle: phrase,
+            platform,
+            profileUrl: `https://www.threads.net/search?q=${encodeURIComponent(phrase)}`,
+            sourceType: SocialSourceType.SEARCH,
+            valid: true,
+          };
+        }
+        return isXValid && platform === SocialSourcePlatform.TWITTER
+          ? { handle: phrase, platform, valid: true }
+          : { error: 'Not found', valid: false };
+      });
+    }
+
+    function search(value: string) {
+      render(
+        <FollowSourceModal
+          brandId="brand-1"
+          existingSources={[]}
+          open
+          onFollowed={vi.fn()}
+          onOpenChange={vi.fn()}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText('Search'), { target: { value } });
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    }
+
+    it('follows several words as one search, on Threads only', async () => {
+      const user = userEvent.setup();
+      mockSearch('ai video', false);
+      postMock.mockResolvedValue({ id: 'source-1' });
+      syncSourceMock.mockResolvedValue({ count: 3 });
+
+      search('AI video');
+
+      const tile = await screen.findByRole('button', {
+        name: 'Select Threads “ai video”',
+      });
+      expect(tile).toHaveAttribute('aria-pressed', 'true');
+      expect(within(tile).getByText('Search')).toBeInTheDocument();
+      expect(screen.queryByText('@ai video')).not.toBeInTheDocument();
+      expect(validateSourceMock.mock.calls).toEqual([
+        [SocialSourcePlatform.THREADS, 'AI video'],
+      ]);
+
+      await user.click(
+        screen.getByRole('button', { name: /Follow selected/i }),
+      );
+
+      await waitFor(() => {
+        expect(postMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            handle: 'ai video',
+            platform: SocialSourcePlatform.THREADS,
+            sourceType: SocialSourceType.SEARCH,
+          }),
+        );
+      });
+    });
+
+    it('offers a single word as a search without selecting it', async () => {
+      mockSearch('genfeed', true);
+
+      search('genfeed');
+
+      expect(
+        await screen.findByRole('button', {
+          name: 'Select Threads “genfeed”',
+        }),
+      ).toHaveAttribute('aria-pressed', 'false');
+      expect(
+        screen.getByRole('button', { name: 'Select X @genfeed' }),
+      ).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it.each(['@genfeed', 'https://x.com/genfeed'])(
+      'does not search Threads for %s, which names an account',
+      async (value) => {
+        mockSearch('genfeed', true);
+
+        search(value);
+
+        await screen.findByRole('button', { name: 'Select X @genfeed' });
+        expect(validateSourceMock).not.toHaveBeenCalledWith(
+          SocialSourcePlatform.THREADS,
+          expect.anything(),
+        );
+      },
+    );
   });
 
   describe('post URL import choice (#2660)', () => {
