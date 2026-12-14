@@ -1,13 +1,33 @@
-import { render } from '@testing-library/react';
+import {
+  createTestQueryClient,
+  queryClientWrapper,
+} from '@app-tests/query-client.harness';
+import { render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import DesktopNotificationsBridge from './DesktopNotificationsBridge';
+
+interface TrayUpdate {
+  approvalsHref?: string;
+  pendingApprovalsCount: number;
+  syncStatus: string;
+}
+
+interface DispatchedNotification {
+  body: string;
+  options?: { href?: string };
+  title: string;
+}
 
 const mocks = vi.hoisted(() => ({
   bridge: null as null | {
     notifications: {
-      notify: ReturnType<typeof vi.fn>;
-      onOpenRoute: ReturnType<typeof vi.fn>;
-      updateTrayStatus: ReturnType<typeof vi.fn>;
+      notify: (
+        title: string,
+        body: string,
+        options?: { href?: string },
+      ) => Promise<void>;
+      onOpenRoute: (cb: (href: string) => void) => () => void;
+      updateTrayStatus: (status: TrayUpdate) => Promise<void>;
     };
   },
   connectionState: 'connected',
@@ -25,14 +45,18 @@ const mocks = vi.hoisted(() => ({
   onOpenRouteCallback: null as ((href: string) => void) | null,
   orgSlug: 'acme',
   pendingCount: 0,
-  push: vi.fn(),
+  routedPaths: [] as string[],
 }));
 
 vi.mock('@/lib/desktop/runtime', () => ({
   getDesktopBridge: () => mocks.bridge,
 }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mocks.push }),
+  useRouter: () => ({
+    push: (href: string) => {
+      mocks.routedPaths.push(href);
+    },
+  }),
 }));
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
@@ -68,25 +92,35 @@ describe('DesktopNotificationsBridge', () => {
     mocks.onOpenRouteCallback = null;
     mocks.orgSlug = 'acme';
     mocks.pendingCount = 0;
+    mocks.routedPaths = [];
   });
 
   it('does nothing when not running in Electron', () => {
-    const { container } = render(<DesktopNotificationsBridge />);
+    const { container } = render(<DesktopNotificationsBridge />, {
+      wrapper: queryClientWrapper(),
+    });
     expect(container.firstChild).toBeNull();
-    expect(mocks.push).not.toHaveBeenCalled();
+    expect(mocks.routedPaths).toEqual([]);
   });
 
-  it('syncs tray status, navigates on Open Approvals, and notifies only newly arrived unread items', () => {
-    const notify = vi.fn().mockResolvedValue(undefined);
-    const updateTrayStatus = vi.fn().mockResolvedValue(undefined);
-    const onOpenRoute = vi.fn((cb: (href: string) => void) => {
-      mocks.onOpenRouteCallback = cb;
-      return () => {
-        mocks.onOpenRouteCallback = null;
-      };
-    });
+  it('syncs tray status, navigates on Open Approvals, and notifies only newly arrived unread items', async () => {
+    const notified: DispatchedNotification[] = [];
+    const trayUpdates: TrayUpdate[] = [];
     mocks.bridge = {
-      notifications: { notify, onOpenRoute, updateTrayStatus },
+      notifications: {
+        notify: async (title, body, options) => {
+          notified.push({ body, options, title });
+        },
+        onOpenRoute: (cb) => {
+          mocks.onOpenRouteCallback = cb;
+          return () => {
+            mocks.onOpenRouteCallback = null;
+          };
+        },
+        updateTrayStatus: async (status) => {
+          trayUpdates.push(status);
+        },
+      },
     };
     mocks.pendingCount = 3;
     mocks.items = [
@@ -101,17 +135,24 @@ describe('DesktopNotificationsBridge', () => {
       },
     ];
 
-    const { rerender } = render(<DesktopNotificationsBridge />);
-
-    expect(updateTrayStatus).toHaveBeenCalledWith({
-      approvalsHref: '/acme/~/publishing/approvals',
-      pendingApprovalsCount: 3,
-      syncStatus: 'connected',
+    const client = createTestQueryClient();
+    const { rerender } = render(<DesktopNotificationsBridge />, {
+      wrapper: queryClientWrapper(client),
     });
-    expect(notify).not.toHaveBeenCalled();
+
+    await waitFor(() =>
+      expect(trayUpdates).toEqual([
+        {
+          approvalsHref: '/acme/~/publishing/approvals',
+          pendingApprovalsCount: 3,
+          syncStatus: 'connected',
+        },
+      ]),
+    );
+    expect(notified).toEqual([]);
 
     mocks.onOpenRouteCallback?.('/acme/~/publishing/approvals');
-    expect(mocks.push).toHaveBeenCalledWith('/acme/~/publishing/approvals');
+    expect(mocks.routedPaths).toEqual(['/acme/~/publishing/approvals']);
 
     mocks.items = [
       {
@@ -130,11 +171,14 @@ describe('DesktopNotificationsBridge', () => {
     ];
     rerender(<DesktopNotificationsBridge />);
 
-    expect(notify).toHaveBeenCalledTimes(1);
-    expect(notify).toHaveBeenCalledWith(
-      'Drafts ready for review',
-      '2 drafts are ready for review in Approvals.',
-      { href: '/acme/main/publishing/approvals/run-2' },
+    await waitFor(() =>
+      expect(notified).toEqual([
+        {
+          body: '2 drafts are ready for review in Approvals.',
+          options: { href: '/acme/main/publishing/approvals/run-2' },
+          title: 'Drafts ready for review',
+        },
+      ]),
     );
   });
 });

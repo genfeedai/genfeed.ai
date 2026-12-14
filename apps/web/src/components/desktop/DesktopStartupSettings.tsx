@@ -3,11 +3,14 @@
 import type { IGenfeedDesktopBridge } from '@genfeedai/contracts/desktop';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import SettingSwitch from '@/components/ui/setting-switch';
 import { getDesktopBridge } from '@/lib/desktop/runtime';
+
+const LOGIN_ITEM_QUERY_KEY = ['desktop', 'login-item-settings'] as const;
 
 function DesktopStartupSettingsContent({
   bridge,
@@ -16,45 +19,42 @@ function DesktopStartupSettingsContent({
 }) {
   const translate = useTranslations('pages.desktopSettings.startup');
   const notifications = NotificationsService.getInstance();
-  const [openAtLogin, setOpenAtLogin] = useState<boolean | undefined>(
-    undefined,
-  );
+  const queryClient = useQueryClient();
   const [isSaving, setIsSaving] = useState(false);
 
-  // use-effect-audit: ignore reads initial Electron login-item preference on mount
-  useEffect(() => {
-    let active = true;
-    const read = async () => {
+  const loginItemQuery = useQuery({
+    queryFn: async () => {
       try {
         const settings = await bridge.app.getLoginItemSettings?.();
-        if (active) {
-          setOpenAtLogin(settings?.openAtLogin ?? false);
-        }
+        return settings?.openAtLogin ?? false;
       } catch (error: unknown) {
         logger.error('Failed to read desktop login-item settings', error);
-        if (active) {
-          setOpenAtLogin(false);
-        }
+        return false;
       }
-    };
-    void read();
-    return () => {
-      active = false;
-    };
-  }, [bridge]);
+    },
+    queryKey: LOGIN_ITEM_QUERY_KEY,
+  });
+
+  const openAtLogin = loginItemQuery.data;
 
   const handleToggle = async (next: boolean) => {
     const previous = openAtLogin;
-    setOpenAtLogin(next);
+    queryClient.setQueryData<boolean>(LOGIN_ITEM_QUERY_KEY, next);
     setIsSaving(true);
     try {
       const saved = await bridge.app.setLoginItemSettings?.({
         openAtLogin: next,
       });
-      setOpenAtLogin(saved?.openAtLogin ?? next);
+      queryClient.setQueryData<boolean>(
+        LOGIN_ITEM_QUERY_KEY,
+        saved?.openAtLogin ?? next,
+      );
     } catch (error: unknown) {
       logger.error('Failed to update desktop login-item settings', error);
-      setOpenAtLogin(previous ?? false);
+      queryClient.setQueryData<boolean>(
+        LOGIN_ITEM_QUERY_KEY,
+        previous ?? false,
+      );
       notifications.error(translate('saveError'));
     } finally {
       setIsSaving(false);
@@ -67,7 +67,7 @@ function DesktopStartupSettingsContent({
         description={translate('openAtLoginDescription')}
         isChecked={openAtLogin ?? false}
         isDisabled={isSaving || openAtLogin === undefined}
-        isLoading={openAtLogin === undefined}
+        isLoading={loginItemQuery.isPending}
         label={translate('openAtLoginLabel')}
         onCheckedChange={(checked) => {
           void handleToggle(checked);

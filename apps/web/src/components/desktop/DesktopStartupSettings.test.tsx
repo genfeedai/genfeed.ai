@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { queryClientWrapper } from '@app-tests/query-client.harness';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import DesktopStartupSettings from './DesktopStartupSettings';
@@ -6,8 +7,10 @@ import DesktopStartupSettings from './DesktopStartupSettings';
 const mocks = vi.hoisted(() => ({
   bridge: null as null | {
     app: {
-      getLoginItemSettings: ReturnType<typeof vi.fn>;
-      setLoginItemSettings: ReturnType<typeof vi.fn>;
+      getLoginItemSettings: () => Promise<{ openAtLogin: boolean }>;
+      setLoginItemSettings: (input: {
+        openAtLogin: boolean;
+      }) => Promise<{ openAtLogin: boolean }>;
     };
   },
   errorToast: vi.fn(),
@@ -39,22 +42,25 @@ describe('DesktopStartupSettings', () => {
   });
 
   it('renders nothing outside Electron', () => {
-    const { container } = render(<DesktopStartupSettings />);
+    const { container } = render(<DesktopStartupSettings />, {
+      wrapper: queryClientWrapper(),
+    });
     expect(container.firstChild).toBeNull();
   });
 
   it('defaults open at login to off and persists opt-in toggles', async () => {
-    const getLoginItemSettings = vi
-      .fn()
-      .mockResolvedValue({ openAtLogin: false });
-    const setLoginItemSettings = vi
-      .fn()
-      .mockResolvedValue({ openAtLogin: true });
+    let persisted = false;
     mocks.bridge = {
-      app: { getLoginItemSettings, setLoginItemSettings },
+      app: {
+        getLoginItemSettings: async () => ({ openAtLogin: persisted }),
+        setLoginItemSettings: async ({ openAtLogin }) => {
+          persisted = openAtLogin;
+          return { openAtLogin: persisted };
+        },
+      },
     };
 
-    render(<DesktopStartupSettings />);
+    render(<DesktopStartupSettings />, { wrapper: queryClientWrapper() });
 
     const toggle = await screen.findByRole('switch', {
       name: 'Open at login',
@@ -64,9 +70,7 @@ describe('DesktopStartupSettings', () => {
 
     fireEvent.click(toggle);
 
-    await waitFor(() =>
-      expect(setLoginItemSettings).toHaveBeenCalledWith({ openAtLogin: true }),
-    );
+    await waitFor(() => expect(persisted).toBe(true));
     expect(toggle).toHaveAttribute('aria-checked', 'true');
   });
 });
