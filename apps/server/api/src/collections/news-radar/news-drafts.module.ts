@@ -5,6 +5,7 @@ import { MembersModule } from '@api/collections/members/members.module';
 import { ModelsModule } from '@api/collections/models/models.module';
 import { NewsDraftsController } from '@api/collections/news-radar/controllers/news-drafts.controller';
 import { NewsDraftService } from '@api/collections/news-radar/services/news-draft.service';
+import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
 import { PostGenerationModule } from '@api/collections/posts/post-generation.module';
 import { PostsCoreModule } from '@api/collections/posts/posts-core.module';
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
@@ -34,6 +35,7 @@ import { Module } from '@nestjs/common';
     MembersModule,
     ModelsModule,
     OrganizationModuleAccessModule,
+    PlatformSettingsModule,
     PostGenerationModule,
     PostsCoreModule,
     PrismaModule,
