@@ -328,6 +328,55 @@ describe('CreditReservationService', () => {
     expect(prisma.creditReservation.create).not.toHaveBeenCalled();
   });
 
+  it.each(['40001', '40P01'])(
+    'reports only exhausted wallet conflicts as errors for SQLSTATE %s',
+    async (code) => {
+      vi.useFakeTimers();
+      const levels: string[] = [];
+      const log = {
+        warn: () => levels.push('warn'),
+        error: () => levels.push('error'),
+      } as unknown as LoggerService;
+      const transactions = new TransactionUtil(
+        {
+          $transaction: (
+            fn: (tx: PrismaTransactionClient) => Promise<unknown>,
+          ) => fn(txClient),
+        } as unknown as PrismaService,
+        log,
+      );
+      const reservations = new CreditReservationService(
+        prisma as unknown as PrismaService,
+        log,
+        creditBalanceService as unknown as CreditBalanceService,
+        creditTransactionsService as unknown as CreditTransactionsService,
+        transactions,
+      );
+      const conflict = Object.assign(new Error('Raw query failed'), {
+        code: 'P2010',
+        meta: { code },
+      });
+      const operation = vi
+        .fn()
+        .mockRejectedValueOnce(conflict)
+        .mockResolvedValue('settled');
+      const result = reservations.runSerializable(operation);
+      await vi.runAllTimersAsync();
+      await expect(result).resolves.toBe('settled');
+      expect(levels).toEqual(['warn']);
+
+      levels.length = 0;
+      const exhausted = expect(
+        reservations.runSerializable(async () => {
+          throw conflict;
+        }),
+      ).rejects.toBe(conflict);
+      await vi.runAllTimersAsync();
+      await exhausted;
+      expect(levels).toEqual(['warn', 'warn', 'warn', 'warn', 'error']);
+    },
+  );
+
   it('yields between wallet conflicts and recovers after four aborted attempts', async () => {
     vi.useFakeTimers();
     const conflict = {

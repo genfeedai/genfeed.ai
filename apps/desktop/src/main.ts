@@ -14,10 +14,13 @@ import type {
   IDesktopGenerationOptions,
   IDesktopLocalDelegateTaskRequest,
   IDesktopLocalThreadForkRequest,
+  IDesktopLoginItemSettings,
+  IDesktopNotificationOptions,
   IDesktopRuntimeContext,
   IDesktopSelfHostedServerConfig,
   IDesktopServerSelection,
   IDesktopTerminalCreateOptions,
+  IDesktopTrayStatus,
   IDesktopWindowChromeState,
   IDesktopWorkspaceState,
 } from '@genfeedai/contracts/desktop';
@@ -56,6 +59,7 @@ import { detectDesktopEditingTools } from './main/editing-tools.util';
 import { buildExternalAppUrl } from './main/external-url.util';
 import { detectDesktopLocalTools } from './main/local-tools.util';
 import { DesktopLogService } from './main/log.service';
+import { DesktopLoginItemService } from './main/login-item.service';
 import { buildDesktopMenu } from './main/menu.service';
 import {
   createDesktopProcessExceptionHandler,
@@ -115,6 +119,7 @@ let updaterService: DesktopUpdaterService | null = null;
 let updaterInitTimer: ReturnType<typeof setTimeout> | null = null;
 let bootstrapCache: IDesktopBootstrap | null = null;
 let desktopStore: DesktopStoreService;
+let loginItemService: DesktopLoginItemService;
 let sessionService: DesktopSessionService;
 const terminalService = new DesktopTerminalService(() => {
   const token = sessionService?.getSession()?.token;
@@ -210,6 +215,13 @@ const emitQuickGenerate = (): void => {
   mainWindow?.webContents.send(DESKTOP_IPC_CHANNELS.quickGenerate);
 };
 
+const emitOpenRoute = (href: string): void => {
+  if (!href.startsWith('/') || href.startsWith('//')) {
+    return;
+  }
+  mainWindow?.webContents.send(DESKTOP_IPC_CHANNELS.openRoute, href);
+};
+
 const emitSession = async (): Promise<void> => {
   const session = sessionService.getSession();
   // Studio data is partitioned per server + account. Follow sign-in, sign-out
@@ -222,6 +234,13 @@ const emitSession = async (): Promise<void> => {
     }),
   );
   telemetryService.setUser(session);
+  if (!session) {
+    trayService.updateStatus({
+      approvalsHref: null,
+      pendingApprovalsCount: 0,
+      syncStatus: 'offline',
+    });
+  }
   emitRuntimeContext();
   // The API key is a main-process credential and never crosses into the page.
   mainWindow?.webContents.send(DESKTOP_IPC_CHANNELS.authChanged, null);
@@ -631,7 +650,9 @@ const loadAppIntoMainWindow = async (): Promise<void> => {
 
   if (!isSmokeTest && !isVisualQa) {
     trayService.destroy();
-    trayService.initialize(mainWindow, emitQuickGenerate);
+    trayService.initialize(mainWindow, emitQuickGenerate, (href) => {
+      emitOpenRoute(href ?? '/publishing/approvals');
+    });
     shortcutsService.unregister();
     shortcutsService.register(mainWindow, emitQuickGenerate);
   }
@@ -1133,10 +1154,44 @@ const registerIpcHandlers = (): void => {
       runDataService((service) => service.runWorkflow(params)),
   );
   registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.appGetLoginItemSettings,
+    async () => loginItemService?.getSettings() ?? { openAtLogin: false },
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.appSetLoginItemSettings,
+    async (_event: unknown, settings: IDesktopLoginItemSettings) =>
+      loginItemService
+        ? loginItemService.setSettings({
+            openAtLogin: settings?.openAtLogin === true,
+          })
+        : { openAtLogin: false },
+  );
+  registerPrivilegedIpcHandler(
     DESKTOP_IPC_CHANNELS.notify,
-    async (_event: unknown, title: string, body: string) => {
+    async (
+      _event: unknown,
+      title: string,
+      body: string,
+      options?: IDesktopNotificationOptions,
+    ) => {
       if (Notification.isSupported()) {
-        void new Notification({ body, title }).show();
+        const notification = new Notification({ body, title });
+        notification.on('click', () => {
+          mainWindow?.show();
+          mainWindow?.focus();
+          if (typeof options?.href === 'string') {
+            emitOpenRoute(options.href);
+          }
+        });
+        notification.show();
+      }
+    },
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.trayUpdateStatus,
+    async (_event: unknown, status: IDesktopTrayStatus) => {
+      if (status && typeof status === 'object') {
+        trayService.updateStatus(status);
       }
     },
   );
@@ -1671,6 +1726,10 @@ void app
         desktopStore = new DesktopStoreService(
           path.join(app.getPath('userData'), 'desktop-state.json'),
         );
+        loginItemService = new DesktopLoginItemService(desktopStore);
+        if (!isSmokeTest && !isVisualQa) {
+          loginItemService.syncOnStartup();
+        }
         serverService = new DesktopServerService(
           desktopStore,
           desktopValueCipher,

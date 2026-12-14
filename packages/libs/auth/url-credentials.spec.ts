@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   isUserIssuedApiKeyMaterial,
-  MCP_URL_API_KEY_JSONRPC,
   type McpUrlCredentialResponse,
   rejectMcpRequestIfApiKeyInUrl,
   requestPresentsApiKeyInUrl,
@@ -106,6 +105,7 @@ describe('url-credentials', () => {
           { path: '/mcp', query: { api_key: 'gf_live_abc' } },
           response,
           'Bearer realm="mcp"',
+          0,
         ),
       ).toBe(true);
 
@@ -114,10 +114,11 @@ describe('url-credentials', () => {
         'Bearer realm="mcp"',
       );
       expect(response.status).toHaveBeenCalledWith(401);
-      expect(response.json).toHaveBeenCalledWith(MCP_URL_API_KEY_JSONRPC);
-      expect(MCP_URL_API_KEY_JSONRPC.error.message).toBe(
-        URL_API_CREDENTIAL_REJECTION,
-      );
+      expect(response.json).toHaveBeenCalledWith({
+        jsonrpc: '2.0',
+        id: 0,
+        error: { code: -32001, message: URL_API_CREDENTIAL_REJECTION },
+      });
     });
 
     it('does not write a response when the key is only in Authorization', () => {
@@ -128,6 +129,7 @@ describe('url-credentials', () => {
           { path: '/mcp', query: {} },
           response,
           'Bearer realm="mcp"',
+          0,
         ),
       ).toBe(false);
 

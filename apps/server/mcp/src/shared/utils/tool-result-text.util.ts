@@ -1,5 +1,6 @@
 import { TIKTOK_INBOX_DELIVERY_LABEL } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
+import type { McpCardFact } from '@mcp/shared/interfaces/mcp-app.interface';
 
 const TRAILING_HIGH_SURROGATE_PATTERN = /[\uD800-\uDBFF]$/u;
 const OPEN_LINK_LINE_PATTERN = /^\s*(?:-\s+)*\[Open [^\]]+\]\(https?:\/\/.*\)$/;
@@ -178,14 +179,18 @@ function joinList(value: unknown): string | undefined {
   return items.length > 0 ? items.join(', ') : undefined;
 }
 
-function formatStructuredPromptBlocks(raw: unknown): string | undefined {
-  if (!isRecord(raw)) return undefined;
+/**
+ * The structured prompt a generation sent, as readable sections labelled
+ * SUBJECT, CAMERA, … in display order. Empty when the receipt carries none.
+ */
+export function structuredPromptSections(raw: unknown): McpCardFact[] {
+  if (!isRecord(raw)) return [];
   const assetType = text(raw.assetType);
-  if (!assetType) return undefined;
+  if (!assetType) return [];
 
-  const blocks: string[] = [];
-  const push = (heading: string, value: string | undefined) => {
-    if (value) blocks.push(`${heading}\n${value}`);
+  const blocks: McpCardFact[] = [];
+  const push = (label: string, value: string | undefined) => {
+    if (value) blocks.push({ label, value });
   };
 
   if (assetType === 'image' || assetType === 'video') {
@@ -226,6 +231,13 @@ function formatStructuredPromptBlocks(raw: unknown): string | undefined {
     push('EMPHASIS', joinList(raw.emphasis));
   }
 
+  return blocks;
+}
+
+function formatStructuredPromptBlocks(raw: unknown): string | undefined {
+  const blocks = structuredPromptSections(raw).map(
+    ({ label, value }) => `${label}\n${value}`,
+  );
   return blocks.length > 0 ? blocks.join('\n\n') : undefined;
 }
 

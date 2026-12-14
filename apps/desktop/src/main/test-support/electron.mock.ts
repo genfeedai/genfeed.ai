@@ -14,6 +14,7 @@ export type ElectronMenuItem = {
 export const electronMockState = {
   app: {
     defaultProtocols: [] as string[],
+    loginItemSettingsCalls: [] as Array<{ openAtLogin: boolean }>,
     quitCalls: 0,
     userDataPath: '',
   },
@@ -63,6 +64,7 @@ export const electronMockState = {
     destroyed: false,
     iconPath: '',
     isTemplateImage: false,
+    title: '',
     tooltip: '',
   },
 };
@@ -74,6 +76,7 @@ export const resetElectronMockState = (): void => {
     Buffer.from(value, 'utf8');
   electronMockState.safeStorage.isEncryptionAvailable = () => true;
   electronMockState.app.defaultProtocols = [];
+  electronMockState.app.loginItemSettingsCalls = [];
   electronMockState.app.quitCalls = 0;
   electronMockState.dialog.openResult = {
     canceled: false,
@@ -97,6 +100,7 @@ export const resetElectronMockState = (): void => {
   electronMockState.tray.destroyed = false;
   electronMockState.tray.iconPath = '';
   electronMockState.tray.isTemplateImage = false;
+  electronMockState.tray.title = '';
   electronMockState.tray.tooltip = '';
 };
 
@@ -132,6 +136,10 @@ class FakeTray {
     electronMockState.tray.contextMenu = menu.template;
   }
 
+  setTitle(value: string): void {
+    electronMockState.tray.title = value;
+  }
+
   setToolTip(value: string): void {
     electronMockState.tray.tooltip = value;
   }
@@ -146,6 +154,9 @@ mock.module('electron', () => ({
     setAsDefaultProtocolClient: (protocol: string) => {
       electronMockState.app.defaultProtocols.push(protocol);
       return true;
+    },
+    setLoginItemSettings: (settings: { openAtLogin: boolean }) => {
+      electronMockState.app.loginItemSettingsCalls.push(settings);
     },
   },
   dialog: {

@@ -853,6 +853,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     pages: [
       { path: '/discovery/feed', help: 'discoveryFeed' },
       { path: '/discovery/trends', help: 'discoveryTrends' },
+      { path: '/discovery/news', help: 'discoveryNews' },
       { path: '/discovery/ads', help: 'discoveryAds' },
       {
         path: '/discovery/trends/:id',

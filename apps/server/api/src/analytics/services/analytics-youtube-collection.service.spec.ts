@@ -89,6 +89,7 @@ function createHarness(
     processInstagramAnalytics: noop,
     processLinkedInAnalytics: noop,
     processMastodonAnalytics: noop,
+    processRedditAnalytics: noop,
     processPinterestAnalytics: noop,
     processTikTokAnalytics: noop,
     processTwitterAnalytics: noop,

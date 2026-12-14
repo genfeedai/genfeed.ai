@@ -9,7 +9,9 @@ import { LifecycleEmailDeliveryService } from '@api/services/lifecycle-emails/li
 import { SystemEmailEligibilityService } from '@api/services/lifecycle-emails/system-email-eligibility.service';
 import { NotificationInboxService } from '@api/services/notifications/inbox/notification-inbox.service';
 import { NotificationsService } from '@api/services/notifications/notifications.service';
+import { PushDevicesService } from '@api/services/notifications/push-devices/push-devices.service';
 import { SocialReplyNotificationService } from '@api/services/notifications/social-reply-notifications/social-reply-notification.service';
+import { ExpoPushDeliveryService } from '@api/services/notifications/workflow-notifications/expo-push-delivery.service';
 import { NotificationPreferenceService } from '@api/services/notifications/workflow-notifications/notification-preference.service';
 import { WorkflowNotificationDeliveryService } from '@api/services/notifications/workflow-notifications/workflow-notification-delivery.service';
 import { WorkflowNotificationQueueService } from '@api/services/notifications/workflow-notifications/workflow-notification-queue.service';
@@ -30,10 +32,12 @@ import { Module } from '@nestjs/common';
     SystemEmailEligibilityService,
     EmailPerformanceService,
     EmailPerformanceReportService,
+    ExpoPushDeliveryService,
     NotificationInboxService,
     LifecycleEmailDeliveryService,
     NotificationPreferenceService,
     NotificationsService,
+    PushDevicesService,
     SocialReplyNotificationService,
     WorkflowNotificationDeliveryService,
     WorkflowNotificationQueueService,
@@ -59,6 +63,8 @@ import { Module } from '@nestjs/common';
     SystemEmailEligibilityService,
     NotificationInboxService,
     NotificationsService,
+    PushDevicesService,
+    ExpoPushDeliveryService,
     LifecycleEmailDeliveryService,
     NotificationPreferenceService,
     SocialReplyNotificationService,

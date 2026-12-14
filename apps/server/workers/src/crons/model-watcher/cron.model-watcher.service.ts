@@ -454,12 +454,21 @@ export class CronModelWatcherService {
         return false;
       }
 
-      const decision = await this.decideModelCategory(
-        model,
+      const billingFamily =
         billing.status === 'ok'
           ? replicateBillingMediaFamily(billing.tiers)
-          : null,
-      );
+          : null;
+      // Product text runs through OpenRouter, never Replicate, so a new model
+      // Replicate bills per token has nothing to draft. Rows already in the
+      // registry keep syncing.
+      if (!registryModel && billingFamily === 'text') {
+        this.logger.log(
+          `${url} ${modelKey} is billed per token, not drafting it`,
+        );
+        return false;
+      }
+
+      const decision = await this.decideModelCategory(model, billingFamily);
       const category = decision.category;
 
       if (registryModel)

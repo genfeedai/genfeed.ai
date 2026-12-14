@@ -207,11 +207,18 @@ export const ANALYTICS_SYNC_WORKFLOW_TEMPLATES = [
     analyticsEnabledOnly: true,
     childWorkflowId: ANALYTICS_COLLECTION_CHILD_WORKFLOW_IDS.SOCIAL,
     description:
-      'Hourly social analytics collection for due Instagram, LinkedIn, Mastodon, TikTok, and Pinterest posts.',
+      'Hourly social analytics collection for due Instagram, LinkedIn, Mastodon, Reddit, TikTok, and Pinterest posts.',
     icon: 'bar-chart-3',
     id: 'analytics-social-sync',
     name: 'Social Analytics Sync',
-    platforms: ['instagram', 'linkedin', 'mastodon', 'pinterest', 'tiktok'],
+    platforms: [
+      'instagram',
+      'linkedin',
+      'mastodon',
+      'reddit',
+      'pinterest',
+      'tiktok',
+    ],
     schedule: '0 * * * *',
   }),
   collectionTemplate({

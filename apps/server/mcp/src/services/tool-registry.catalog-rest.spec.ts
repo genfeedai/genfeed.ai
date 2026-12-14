@@ -680,6 +680,7 @@ describe('ToolRegistryService — agent result mapping', () => {
         'transform_media',
         args,
         undefined,
+        GENERATION_TOOL_TIMEOUT_MS,
       );
       expect(client.createApproval).not.toHaveBeenCalled();
       expect(result.isError).toBeUndefined();

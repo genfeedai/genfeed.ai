@@ -117,7 +117,7 @@ export class AgentOrchestratorUiActionPlanService {
       seedTitle: '',
       systemPromptOverride: undefined,
       threadId: params.threadId,
-      turnCost: await this.agentChatModelRegistry.getRoundCredits(
+      turnCost: await this.agentChatModelRegistry.getMaximumRoundCredits(
         params.model,
         params.context.organizationId,
       ),
@@ -158,7 +158,7 @@ export class AgentOrchestratorUiActionPlanService {
       seedTitle: '',
       systemPromptOverride: request.systemPromptOverride,
       threadId: params.threadId,
-      turnCost: await this.agentChatModelRegistry.getRoundCredits(
+      turnCost: await this.agentChatModelRegistry.getMaximumRoundCredits(
         params.model,
         params.context.organizationId,
       ),

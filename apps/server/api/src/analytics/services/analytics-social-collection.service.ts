@@ -30,6 +30,7 @@ import {
   type ServerPosts,
   type ServerSocialAnalytics,
 } from '@api/server.dependencies';
+import { RedditService } from '@api/services/integrations/reddit/services/reddit.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type {
   AnalyticsPersistenceContext,
@@ -65,6 +66,8 @@ export class AnalyticsSocialCollectionService {
     @Inject(SERVER_TOKENS.logger)
     private readonly logger: ServerLogger,
     private readonly accountSnapshots: AccountAnalyticsSnapshotService,
+    @Inject(RedditService)
+    private readonly reddit: Pick<RedditService, 'getPostAnalytics'>,
   ) {}
 
   async collect(
@@ -191,6 +194,35 @@ export class AnalyticsSocialCollectionService {
           exposureSource,
           authorization,
         );
+      case CredentialPlatform.REDDIT: {
+        await admitAnalyticsCollection(authorization);
+        const metrics = await this.reddit.getPostAnalytics(post.externalId);
+        const timing = {
+          sourceAttemptId,
+          requestStartedAt,
+          receivedAt: new Date(),
+        };
+        await admitAnalyticsCollection(authorization);
+        const context = {
+          organizationId: post.organizationId,
+          brandId: post.brandId,
+          credentialId,
+        };
+        await this.postAnalyticsService.processRedditAnalytics(
+          post.id,
+          metrics,
+          {
+            ...context,
+            ...exposureCollectionContext(exposureSource, timing),
+            learningObservation: {
+              ...timing,
+              ...(publicationSource ? { publicationSource } : {}),
+            },
+          },
+          authorization,
+        );
+        return context;
+      }
       case CredentialPlatform.MASTODON:
         return this.collectMastodon(
           post,

@@ -33,6 +33,7 @@ describe('ArticleContent', () => {
       />,
     );
 
+    fireEvent.click(screen.getByText('On this page'));
     const sectionLink = await screen.findByRole('link', {
       name: 'First step',
     });
@@ -56,12 +57,7 @@ describe('ArticleContent', () => {
 
   it('leaves out the guide bar when the page is not a guide', () => {
     render(
-      <ArticleContent
-        applyHref="https://app.genfeed.ai/agent/new?prompt=Apply"
-        hasGuideBar={false}
-        sanitizedHtml="<p>Just a post.</p>"
-        slug="a-post"
-      />,
+      <ArticleContent sanitizedHtml="<p>Just a post.</p>" slug="a-post" />,
     );
 
     expect(
@@ -210,6 +206,7 @@ describe('ArticleContent', () => {
       />,
     );
 
+    fireEvent.click(screen.getByText('On this page'));
     await screen.findByRole('link', { name: 'Only text' });
     expect(
       screen.queryByRole('heading', { name: 'See the effect, then apply it' }),

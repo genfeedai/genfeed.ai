@@ -16,14 +16,13 @@ import type {
   ExecuteToolRoundParams,
   ExecuteToolRoundResult,
 } from '@api/services/agent-orchestrator/interfaces/agent-turn-round-runner.interface';
-import { AgentToolConfirmationService } from '@api/services/agent-orchestrator/tools/agent-tool-confirmation.service';
 import {
-  AgentToolExecutorService,
-  type ToolExecutionContext,
-} from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+  AgentToolConfirmationService,
+  type PreparedAgentToolCall,
+} from '@api/services/agent-orchestrator/tools/agent-tool-confirmation.service';
+import { AgentToolExecutorService } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { buildAgentArtifactCompletionMetadata as buildArtifactMetadata } from '@api/services/agent-orchestrator/utils/agent-artifact-reference-metadata.util';
 import { recordDashboardBlocks } from '@api/services/agent-orchestrator/utils/agent-dashboard-blocks.util';
-import { hasGenerationHoldIntent } from '@api/services/agent-orchestrator/utils/agent-generation-hold-intent.util';
 import {
   type GenerationRedirect,
   getGenerationPreparationRedirect,
@@ -35,6 +34,10 @@ import {
   readBrandId,
 } from '@api/services/agent-orchestrator/utils/agent-knowledge-citation.util';
 import { readLatestOperatorMessage } from '@api/services/agent-orchestrator/utils/agent-operator-message.util';
+import {
+  groupToolCalls,
+  settleToolBatch,
+} from '@api/services/agent-orchestrator/utils/agent-parallel-tool-calls.util';
 import { normalizeResponseModel } from '@api/services/agent-orchestrator/utils/agent-response-model.util';
 import {
   APPROVAL_PENDING_RESULT_SUMMARY,
@@ -48,8 +51,10 @@ import {
   reserveAgentToolCredits,
   settleAgentToolCredits,
 } from '@api/services/agent-orchestrator/utils/agent-tool-credit-hold.util';
+import { buildToolExecutionContext } from '@api/services/agent-orchestrator/utils/agent-tool-execution-context.util';
 import { raceToolExecution } from '@api/services/agent-orchestrator/utils/agent-tool-race.util';
 import { buildToolResultSummary } from '@api/services/agent-orchestrator/utils/agent-tool-result-summary.util';
+import { recordUnknownToolFailure } from '@api/services/agent-orchestrator/utils/agent-unknown-tool-failure.util';
 import { buildUnknownToolRecoveryParams } from '@api/services/agent-orchestrator/utils/agent-unknown-tool-recovery.util';
 import type {
   OpenRouterMessage,
@@ -125,6 +130,19 @@ type ToolCallOutcome =
   | { kind: 'cancelled'; result: ExecuteToolRoundResult }
   | { kind: 'completed'; terminal: TerminalToolOutcome | undefined };
 
+type ReadyToolCall = {
+  confirmed: PreparedAgentToolCall;
+  currentOperatorMessage: string | null;
+  hold: AgentToolCreditHold | null;
+  invocation: ToolInvocation;
+  kind: 'ready';
+  toolCall: OpenRouterToolCallResponse;
+};
+
+type PreparedToolCall =
+  | Exclude<ToolCallOutcome, { kind: 'completed' }>
+  | ReadyToolCall;
+
 @Traced()
 @Injectable()
 export class AgentTurnRoundRunnerService {
@@ -194,70 +212,6 @@ export class AgentTurnRoundRunnerService {
     return true;
   }
 
-  private async recordUnknownToolFailure(input: {
-    allowedToolNames: Set<CuratedActionName>;
-    context: AgentChatContext;
-    messages: ExecuteToolRoundParams['messages'];
-    model: string;
-    rawRequestedToolName: string;
-    requestedToolName: CuratedActionName;
-    source: AgentChatRequest['source'];
-    startTime: number;
-    state: AgentToolRoundState;
-    strategy: AgentToolRoundStrategy;
-    threadId: string;
-    toolCallId: string;
-    toolParams: Record<string, unknown>;
-  }): Promise<void> {
-    const unknownToolError = this.buildUnknownToolError(
-      input.rawRequestedToolName,
-      input.allowedToolNames,
-    );
-    const durationMs = Date.now() - input.startTime;
-    const summary: ToolCallSummary = {
-      creditsUsed: 0,
-      durationMs,
-      error: unknownToolError,
-      status: 'failed',
-      toolName: input.requestedToolName,
-    };
-
-    this.loggerService.warn(unknownToolError, {
-      allowedToolsCount: input.allowedToolNames.size,
-      constructor: this.constructorName,
-      model: input.model,
-      organizationId: input.context.organizationId,
-      source: input.source ?? 'agent',
-      threadId: input.threadId,
-      toolName: input.requestedToolName,
-      userId: input.context.userId,
-    });
-
-    input.state.toolCalls.push(summary);
-
-    if (input.strategy.onToolCompleted) {
-      await input.strategy.onToolCompleted({
-        durationMs,
-        kind: 'unknown',
-        parameters: input.toolParams,
-        requestedToolName: input.requestedToolName,
-        summary,
-        toolCallId: input.toolCallId,
-        toolName: input.requestedToolName,
-      });
-    }
-
-    input.messages.push({
-      content: JSON.stringify({
-        availableTools: Array.from(input.allowedToolNames),
-        error: unknownToolError,
-        success: false,
-      }),
-      role: 'tool' as const,
-      tool_call_id: input.toolCallId,
-    });
-  }
-
   async executeToolRound(
     params: ExecuteToolRoundParams,
   ): Promise<ExecuteToolRoundResult> {
@@ -274,12 +228,10 @@ export class AgentTurnRoundRunnerService {
     });
     let terminal: TerminalToolOutcome | undefined;
 
-    for (const toolCall of toolCalls) {
-      const outcome = await this.runToolCall(
-        params,
-        toolCall,
-        currentOperatorMessage,
-      );
+    for (const group of groupToolCalls(toolCalls, params.allowedToolNames)) {
+      const outcome = await (group.length > 1
+        ? this.runParallelToolCalls(params, group, currentOperatorMessage)
+        : this.runToolCall(params, group[0], currentOperatorMessage));
       if (outcome.kind === 'cancelled') {
         return outcome.result;
       }
@@ -304,6 +256,107 @@ export class AgentTurnRoundRunnerService {
     toolCall: OpenRouterToolCallResponse,
     currentOperatorMessage: string | null,
   ): Promise<ToolCallOutcome> {
+    const ready = await this.prepareToolCall(
+      params,
+      toolCall,
+      currentOperatorMessage,
+    );
+    if (ready.kind !== 'ready') return ready;
+
+    try {
+      const result = await this.executeToolUntilSettled(params, ready);
+      if (!result) {
+        await this.releaseToolHold(ready.hold, params.context.organizationId);
+        return {
+          kind: 'cancelled',
+          result: { isCancelled: true, wasInterrupted: true },
+        };
+      }
+      return await this.recordExecutedToolCall(
+        params,
+        ready,
+        result,
+        Date.now(),
+      );
+    } catch (error: unknown) {
+      // Releasing a hold that was already settled is a no-op.
+      await this.releaseToolHold(ready.hold, params.context.organizationId);
+      throw error;
+    }
+  }
+
+  /**
+   * Runs neighbouring free reads at the same time. Only the execution overlaps:
+   * calls are prepared before and recorded after it in the model's order, so
+   * messages, events and turn state match a sequential round.
+   */
+  private async runParallelToolCalls(
+    params: ExecuteToolRoundParams,
+    toolCalls: OpenRouterToolCallResponse[],
+    currentOperatorMessage: string | null,
+  ): Promise<ToolCallOutcome> {
+    const batch: ReadyToolCall[] = [];
+    for (const toolCall of toolCalls) {
+      const prepared = await this.prepareToolCall(
+        params,
+        toolCall,
+        currentOperatorMessage,
+      );
+      if (prepared.kind === 'cancelled') {
+        return batch.length > 0
+          ? {
+              kind: 'cancelled',
+              result: { isCancelled: true, wasInterrupted: true },
+            }
+          : prepared;
+      }
+      if (prepared.kind === 'ready') batch.push(prepared);
+    }
+
+    const { onBeforeTool } = params.strategy ?? {};
+    const settled = await settleToolBatch(
+      batch.map((ready) => async () => {
+        // The run may have been cancelled while this call waited for a slot.
+        if ((await onBeforeTool?.()) === 'cancel') return null;
+        return await this.executeToolUntilSettled(params, ready);
+      }),
+    );
+
+    let terminal: TerminalToolOutcome | undefined;
+    let cancelled: ToolCallOutcome | undefined;
+    for (const [index, outcome] of settled.entries()) {
+      if (outcome.kind === 'settled') {
+        // After a cancel this still audits the reads that did finish.
+        const recorded = await this.recordExecutedToolCall(
+          params,
+          batch[index],
+          outcome.value,
+          outcome.finishedAt,
+        );
+        if (recorded.kind === 'cancelled') cancelled ??= recorded;
+        if (recorded.kind === 'completed')
+          terminal = recorded.terminal ?? terminal;
+      } else if (outcome.kind === 'cancelled') {
+        cancelled ??= {
+          kind: 'cancelled',
+          result: { isCancelled: true, wasInterrupted: true },
+        };
+      } else if (!cancelled) {
+        throw outcome.error;
+      }
+    }
+    return cancelled ?? { kind: 'completed', terminal };
+  }
+
+  /**
+   * Everything that must happen in order before a tool runs: the cancellation
+   * check, the started event, the credit gates and the confirmation.
+   */
+  private async prepareToolCall(
+    params: ExecuteToolRoundParams,
+    toolCall: OpenRouterToolCallResponse,
+    currentOperatorMessage: string | null,
+  ): Promise<PreparedToolCall> {
     const { context, messages, state, strategy = {}, threadId } = params;
     if (strategy.onBeforeTool) {
       const action = await strategy.onBeforeTool();
@@ -348,16 +401,14 @@ export class AgentTurnRoundRunnerService {
       return { kind: 'skipped' };
     }
 
-    const preparedToolCall = await this.toolConfirmationService.prepareToolCall(
-      {
-        currentOperatorMessage,
-        organizationId: context.organizationId,
-        parameters: invocation.toolParams,
-        threadId,
-        toolName,
-        userId: context.userId,
-      },
-    );
+    const confirmed = await this.toolConfirmationService.prepareToolCall({
+      currentOperatorMessage,
+      organizationId: context.organizationId,
+      parameters: invocation.toolParams,
+      threadId,
+      toolName,
+      userId: context.userId,
+    });
 
     // The affordability read above lets concurrent calls on a balance that
     // pays for one all start, so hold the price first. A tool that bills
@@ -385,29 +436,14 @@ export class AgentTurnRoundRunnerService {
       }
     }
 
-    try {
-      const result = await this.executeToolUntilSettled(
-        params,
-        toolName,
-        preparedToolCall,
-      );
-      if (!result) {
-        await this.releaseToolHold(hold, context.organizationId);
-        return {
-          kind: 'cancelled',
-          result: { isCancelled: true, wasInterrupted: true },
-        };
-      }
-      return await this.recordExecutedToolCall(params, toolCall, {
-        hold,
-        invocation: { ...invocation, toolParams: preparedToolCall.parameters },
-        result,
-      });
-    } catch (error: unknown) {
-      // Releasing a hold that was already settled is a no-op.
-      await this.releaseToolHold(hold, context.organizationId);
-      throw error;
-    }
+    return {
+      confirmed,
+      currentOperatorMessage,
+      hold,
+      invocation: { ...invocation, toolParams: confirmed.parameters },
+      kind: 'ready',
+      toolCall,
+    };
   }
 
   private async releaseToolHold(
@@ -447,10 +483,12 @@ export class AgentTurnRoundRunnerService {
     let startTime = Date.now();
     const parsed = this.parseToolCall(toolCall, strategy);
     const { rawRequestedToolName, requestedToolName } = parsed;
-    const recordUnknownToolFailure = () =>
-      this.recordUnknownToolFailure({
+    const recordUnknownTool = (toolParams: Record<string, unknown>) =>
+      recordUnknownToolFailure({
         allowedToolNames,
         context,
+        logContext: this.constructorName,
+        loggerService: this.loggerService,
         messages,
         model,
         rawRequestedToolName,
@@ -461,13 +499,13 @@ export class AgentTurnRoundRunnerService {
         strategy,
         threadId,
         toolCallId: toolCall.id,
-        toolParams: parsed.toolParams,
+        toolParams,
       });
 
     const remapped = this.remapToolCall(params, parsed);
     if (!remapped) {
       // Not recoverable and not deferred: fail before the started event.
-      await recordUnknownToolFailure();
+      await recordUnknownTool(parsed.toolParams);
       return null;
     }
     const { preRemapToolName, toolName, toolParams } = remapped;
@@ -497,21 +535,7 @@ export class AgentTurnRoundRunnerService {
 
     // Stream: unknown tools that could not be recovered fail after started.
     if (strategy.deferUnknownToolFailure && !allowedToolNames.has(toolName)) {
-      await this.recordUnknownToolFailure({
-        allowedToolNames,
-        context,
-        messages,
-        model,
-        rawRequestedToolName,
-        requestedToolName,
-        source,
-        startTime,
-        state,
-        strategy,
-        threadId,
-        toolCallId: toolCall.id,
-        toolParams,
-      });
+      await recordUnknownTool(toolParams);
       return null;
     }
 
@@ -635,12 +659,9 @@ export class AgentTurnRoundRunnerService {
    */
   private async recordExecutedToolCall(
     params: ExecuteToolRoundParams,
-    toolCall: OpenRouterToolCallResponse,
-    executed: {
-      hold: AgentToolCreditHold | null;
-      invocation: ToolInvocation;
-      result: AgentToolResult;
-    },
+    ready: ReadyToolCall,
+    result: AgentToolResult,
+    finishedAt: number,
   ): Promise<ToolCallOutcome> {
     const {
       context,
@@ -650,13 +671,13 @@ export class AgentTurnRoundRunnerService {
       strategy = {},
       threadId,
     } = params;
-    const { hold, invocation, result } = executed;
+    const { hold, invocation, toolCall } = ready;
     const { creditCost, requestedToolName, startTime, toolName, toolParams } =
       invocation;
     const modelVisibleResult =
       this.toolConfirmationService.buildModelVisibleResult(toolName, result);
 
-    const durationMs = Date.now() - startTime;
+    const durationMs = finishedAt - startTime;
     state.artifactMetadata.push(buildArtifactMetadata(result.data, context));
 
     if (result.nextActions?.length) {
@@ -853,18 +874,6 @@ export class AgentTurnRoundRunnerService {
     return readLatestOperatorMessage(messages);
   }
 
-  private buildUnknownToolError(
-    toolName: string,
-    allowedTools: Set<CuratedActionName>,
-  ): string {
-    const knownTools = Array.from(allowedTools).sort();
-    const maxPreview = 15;
-    const preview = knownTools.slice(0, maxPreview).join(', ');
-    const suffix = knownTools.length > maxPreview ? ', ...' : '';
-
-    return `Unknown tool requested by model: ${toolName}. Available tools: ${preview}${suffix}`;
-  }
-
   private getGenerationPreparationRedirect(
     toolName: string,
     allowedTools: Set<CuratedActionName>,
@@ -884,19 +893,18 @@ export class AgentTurnRoundRunnerService {
    */
   private async executeToolUntilSettled(
     params: ExecuteToolRoundParams,
-    toolName: CuratedActionName,
-    preparedToolCall: Awaited<
-      ReturnType<AgentToolConfirmationService['prepareToolCall']>
-    >,
+    { confirmed, currentOperatorMessage, invocation }: ReadyToolCall,
   ): Promise<AgentToolResult | null> {
+    const { toolName } = invocation;
     const { onBeforeTool } = params.strategy ?? {};
     const outcome = await raceToolExecution(
       this.toolExecutorService.executeTool(
         toolName,
-        preparedToolCall.parameters,
-        this.buildToolExecutionContext(
+        confirmed.parameters,
+        buildToolExecutionContext(
           params,
-          preparedToolCall.confirmationContext,
+          confirmed.confirmationContext,
+          currentOperatorMessage,
         ),
       ),
       {
@@ -927,66 +935,6 @@ export class AgentTurnRoundRunnerService {
       };
     }
     return outcome.value;
-  }
-
-  private buildToolExecutionContext(
-    params: ExecuteToolRoundParams,
-    confirmationContext: Awaited<
-      ReturnType<AgentToolConfirmationService['prepareToolCall']>
-    >['confirmationContext'],
-  ): ToolExecutionContext {
-    const {
-      attachmentUrls,
-      context,
-      generationPriority,
-      policy,
-      thinkingModel,
-      threadId,
-    } = params;
-    return {
-      isProactive: params.source === 'proactive',
-      ...(context.agentBrief ? { agentBrief: context.agentBrief } : {}),
-      apiKeyContext: context.apiKeyContext,
-      initiatingPrincipal: context.initiatingPrincipal,
-      attachmentUrls,
-      autonomyMode: context.autonomyMode ?? policy.autonomyMode,
-      ...(context.creditBudget !== undefined
-        ? {
-            creditBudget: Math.max(
-              0,
-              context.creditBudget - params.state.totalCreditsUsed,
-            ),
-          }
-        : {}),
-      brandId: policy.brandId,
-      creditGovernance: policy.creditGovernance,
-      generationModelOverride: policy.generationModelOverride,
-      generationMode: context.generationMode,
-      generationEntry: context.generationEntry,
-      generationPriority,
-      generationSettings: context.generationSettings,
-      knowledgeSelection: context.knowledgeSelection,
-      ...(context.requestedSkillSlugs?.length
-        ? { requestedSkillSlugs: context.requestedSkillSlugs }
-        : {}),
-      organizationId: context.organizationId,
-      platform: policy.platform,
-      qualityTier: policy.qualityTier,
-      reviewModelOverride: policy.reviewModelOverride,
-      runId: context.executionId,
-      hostSupportsApproval: context.hostSupportsApproval ?? true,
-      ...(confirmationContext ?? {}),
-      ...(hasGenerationHoldIntent(
-        this.readCurrentOperatorMessage(params.messages, params.source),
-      )
-        ? { isGenerationReviewRequested: true }
-        : {}),
-      strategyId: context.strategyId,
-      thinkingModel,
-      threadId,
-      userId: context.userId,
-      validatedScope: policy.scope,
-    };
   }
 
   private recordRiskLevel(

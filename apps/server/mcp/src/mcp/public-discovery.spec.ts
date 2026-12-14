@@ -1,4 +1,7 @@
-import { isPublicMcpRequest } from '@mcp/mcp/public-discovery';
+import {
+  isPublicMcpRequest,
+  mcpRequestBudget,
+} from '@mcp/mcp/public-discovery';
 import { McpResourceUri } from '@mcp/mcp/resource-catalog';
 
 describe('isPublicMcpRequest', () => {
@@ -78,5 +81,18 @@ describe('tokenless MCP surface is listing only', () => {
         params: { name: 'tools/list' },
       }),
     ).toBe(false);
+  });
+});
+
+describe('mcpRequestBudget', () => {
+  it('keeps mixed batches, malformed messages and non-POST requests on the ordinary limit', () => {
+    const init = { jsonrpc: '2.0', method: 'initialize' };
+    const tool = { jsonrpc: '2.0', method: 'tools/call' };
+    expect(mcpRequestBudget('POST', [init, tool], true)).toBe('standard');
+    expect(mcpRequestBudget('POST', { method: 'initialize' }, true)).toBe(
+      'standard',
+    );
+    expect(mcpRequestBudget('DELETE', init, true)).toBe('standard');
+    expect(mcpRequestBudget('GET', undefined, true)).toBe('standard');
   });
 });

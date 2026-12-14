@@ -4,6 +4,7 @@ import { sendPostHogCapture } from '@api/services/analytics/posthog-capture.util
 import { LlmCostSettlementQueueService } from '@api/services/integrations/llm/llm-cost-settlement-queue.service';
 import { buildLlmGenerationTelemetryProperties } from '@api/services/integrations/llm/llm-generation-telemetry';
 import { LlmVendorCostLedgerService } from '@api/services/integrations/llm/llm-vendor-cost-ledger.service';
+import { toBillablePromptTokens } from '@api/services/integrations/llm/prompt-cache.util';
 import {
   computeLlmCompletionCostUsd,
   computeLlmPromptCostUsd,
@@ -88,7 +89,7 @@ export class LlmCompletionTelemetryService {
       completionTokens: event.completionTokens,
       isByok: event.isByok,
       model: event.model,
-      promptTokens: event.promptTokens,
+      promptTokens: toBillablePromptTokens(event),
     };
     const vendorCostMicros =
       event.vendorCostMicros ?? computeLlmVendorCostMicros(costInput);

@@ -25,12 +25,28 @@ describe('organic search without a conversation thread', () => {
         return { properties: [brandId] };
       },
     } as never,
+    {
+      read: async (actor: { userId: string }, brandId: string) => ({
+        brief: { hit: actor.userId + brandId },
+      }),
+    } as never,
   );
   const actor = {
     organizationId: 'org',
     userId: 'owner',
     apiKeyContext: { apiKeyId: 'key', isApiKey: true },
   };
+  it('returns the saved brief for the caller and selected brand', async () => {
+    expect(
+      await handler.getAnalytics(
+        { metric: 'daily_brief', brandId: 'permitted' },
+        actor,
+      ),
+    ).toMatchObject({
+      success: true,
+      data: { brief: { hit: 'ownerpermitted' } },
+    });
+  });
   it('refuses another brand even when the owner has a credential there', async () => {
     await expect(
       handler.getAnalytics(

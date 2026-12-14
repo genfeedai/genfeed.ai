@@ -240,11 +240,9 @@ export default function PostDetail({
         {bodyHtml ? (
           <div data-testid="post-body">
             <ArticleContent
-              applyHref=""
-              hasGuideBar={false}
               sanitizedHtml={html}
               sections={sections}
-              slug={post.id}
+              sectionsLabel="Post sections"
             />
           </div>
         ) : null}

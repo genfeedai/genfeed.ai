@@ -3,6 +3,7 @@ import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.serv
 import { MCP_OPERATOR_ACCESS_KEY } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RateLimitError } from '@api/helpers/exceptions/api/api-error.exception';
+import { MCP_IDENTITY_KEY } from '@api/helpers/guards/api-key/mcp-identity.decorator';
 import {
   type ApiKeyRouteAccess,
   hasApiKeyBaselineAccess,
@@ -103,11 +104,20 @@ export class ApiKeyAuthGuard implements CanActivate {
           : undefined,
       );
 
-    const rateLimit = await this.apiKeysService.checkRateLimit(
+    const effectiveKey =
       organizationId === apiKey.organizationId
         ? apiKey
-        : { ...apiKey, organizationId },
-    );
+        : { ...apiKey, organizationId };
+    const proof = request.headers[MCP_ACTION_ORIGIN_PROOF_HEADER];
+    const isMcpIdentity =
+      proof &&
+      this.reflector.getAllAndOverride<boolean>(MCP_IDENTITY_KEY, [
+        context.getHandler(),
+      ]) === true &&
+      this.apiKeysService.hasTrustedMcpOriginProof(proof, true);
+    const rateLimit = isMcpIdentity
+      ? await this.apiKeysService.checkRateLimit(effectiveKey, 'mcp-identity')
+      : await this.apiKeysService.checkRateLimit(effectiveKey);
     if (!rateLimit.allowed) {
       const response = context.switchToHttp().getResponse();
       response.setHeader('Retry-After', String(rateLimit.retryAfterSeconds));

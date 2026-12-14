@@ -27,6 +27,7 @@ import { MastodonModule } from '@api/services/integrations/mastodon/mastodon.mod
 import { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
 import { PinterestModule } from '@api/services/integrations/pinterest/pinterest.module';
 import { PinterestService } from '@api/services/integrations/pinterest/services/pinterest.service';
+import { RedditModule } from '@api/services/integrations/reddit/reddit.module';
 import { ThreadsModule } from '@api/services/integrations/threads/threads.module';
 import { TiktokService } from '@api/services/integrations/tiktok/services/tiktok.service';
 import { TiktokModule } from '@api/services/integrations/tiktok/tiktok.module';
@@ -69,6 +70,7 @@ const ANALYTICS_COLLECTION_SERVICES = [
     PostsCoreModule,
     PrismaModule,
     QueuesModule,
+    RedditModule,
     ThreadsModule,
     TiktokModule,
     TwitterModule,

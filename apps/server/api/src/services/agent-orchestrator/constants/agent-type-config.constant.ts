@@ -50,6 +50,7 @@ const SHARED_READ_TOOLS: CuratedActionName[] = [
   'get_account',
   'get_generation_options',
   'get_dashboard_layout',
+  'get_news',
   'get_trends',
   'get_what_worked',
   'propose_brief',

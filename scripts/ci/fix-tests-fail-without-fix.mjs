@@ -29,6 +29,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -54,16 +55,22 @@ const NOT_UNIT_TEST_PATTERN =
 const FIX_TITLE_PATTERN = /^fix(?:\([^)]*\))?!?:/;
 const OPT_OUT_PATTERN = /^Fix-Tests:\s*none\b\s*[-:–—]?\s*\S/im;
 // A changed line that only declares a type, an interface member (Biome ends
-// those with `;`, object literal properties with `,`), an import or a comment.
+// those with `;`, object literal properties with `,`), an optional parameter
+// (`name?: Type,`: an object literal never has `?:`), an import or a comment.
 // Vitest does not type-check, so putting such a file back cannot fail a test.
 const DECLARATION_LINE_PATTERN =
-  /^\s*(?:$|\/\/|\/\*|\*|import\b|export\s+(?:type|interface)\b|(?:type|interface)\s|[}{\])[(,;]+$|(?:readonly\s+)?['"]?[\w$]+['"]?\??:\s*[^=]+?;$)/;
+  /^\s*(?:$|\/\/|\/\*|\*|import\b|export\s+(?:type|interface)\b|(?:type|interface)\s|[}{\])[(,;]+$|(?:readonly\s+)?['"]?[\w$]+['"]?\??:\s*[^=]+?;$|[\w$]+\?:\s*[^=]+?,$)/;
 const VITEST_CONFIG_NAMES = [
   'vitest.config.ts',
   'vitest.config.mts',
   'vitest.config.js',
   'vitest.config.mjs',
 ];
+
+// Another Vitest config in a package root, such as vitest.cron.config.ts: a
+// spec its default config leaves out may run only under one of these.
+const ALTERNATE_VITEST_CONFIG_PATTERN =
+  /^vitest\.(?:.+\.)?config(?:\..+)?\.[cm]?[jt]s$/;
 
 /** @typedef {{ status: string, file: string }} ChangedFile */
 
@@ -158,6 +165,25 @@ export function groupByVitestRoot(tests, hasConfig) {
   return groups;
 }
 
+/** The package root's Vitest configs other than its default one, sorted. */
+export function alternateVitestConfigs(fileNames) {
+  return fileNames
+    .filter(
+      (name) =>
+        ALTERNATE_VITEST_CONFIG_PATTERN.test(name) &&
+        !VITEST_CONFIG_NAMES.includes(name),
+    )
+    .sort();
+}
+
+/** Files of `files` (relative to `rootAbsolute`) a Vitest JSON report did not run. */
+export function filesNotRun(rootAbsolute, files, report) {
+  const ran = new Set(
+    (report?.testResults ?? []).map((result) => path.resolve(result.name)),
+  );
+  return files.filter((file) => !ran.has(path.resolve(rootAbsolute, file)));
+}
+
 function git(args) {
   return execFileSync('git', args, {
     cwd: REPOSITORY_ROOT,
@@ -166,7 +192,7 @@ function git(args) {
   });
 }
 
-function runVitest(root, files) {
+function runVitest(root, files, config) {
   const outputFile = path.join(
     mkdtempSync(path.join(tmpdir(), 'fix-tests-')),
     'report.json',
@@ -177,6 +203,7 @@ function runVitest(root, files) {
       'vitest',
       'run',
       ...files,
+      ...(config ? ['--config', config] : []),
       '--reporter=json',
       `--outputFile=${outputFile}`,
     ],
@@ -194,6 +221,26 @@ function runVitest(root, files) {
   const failed =
     (report.numFailedTests ?? 0) > 0 || (report.numFailedTestSuites ?? 0) > 0;
   return { failed, report, result };
+}
+
+/**
+ * Whether a test of the group fails. A spec the default config leaves out
+ * (the workers' cron specs run under vitest.cron.config.ts) would otherwise
+ * count as passing, since Vitest runs nothing and reports no failure.
+ */
+function groupFails(root, files) {
+  const rootAbsolute = path.join(REPOSITORY_ROOT, root);
+  const first = runVitest(root, files);
+  if (first.failed) return true;
+  let pending = filesNotRun(rootAbsolute, files, first.report);
+  for (const config of alternateVitestConfigs(readdirSync(rootAbsolute))) {
+    if (pending.length === 0) break;
+    const run = runVitest(root, pending, config);
+    // Without a report the exit code may only mean no file matched the config.
+    if (run.report && run.failed) return true;
+    pending = filesNotRun(rootAbsolute, pending, run.report);
+  }
+  return false;
 }
 
 function readArguments(argv) {
@@ -255,7 +302,7 @@ export function main(argv = process.argv.slice(2)) {
       if (entry.status === 'A') rmSync(absolute, { force: true });
       else writeFileSync(absolute, git(['show', `${base}:${entry.file}`]));
       for (const [root, files] of groups) {
-        if (runVitest(root, files).failed) {
+        if (groupFails(root, files)) {
           failed = true;
           break;
         }

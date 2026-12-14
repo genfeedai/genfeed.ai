@@ -54,7 +54,7 @@ function fixture() {
     },
     emailProviderEvent: {
       findMany: vi.fn().mockResolvedValue([]),
-      upsert: vi.fn(),
+      createMany: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),
       deleteMany: vi.fn(),
@@ -336,18 +336,18 @@ describe('EmailPerformanceService provider receipts', () => {
       timestamp,
       signature,
     });
-    expect(f.prisma.emailProviderEvent.upsert).toHaveBeenCalledWith(
+    expect(f.prisma.emailProviderEvent.createMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'event-1' },
-        update: {},
-        create: expect.objectContaining({
+        skipDuplicates: true,
+        data: expect.objectContaining({
+          id: 'event-1',
           providerMessageId: 'provider-1',
           eventType: 'email.delivered',
         }),
       }),
     );
     expect(
-      JSON.stringify(f.prisma.emailProviderEvent.upsert.mock.calls),
+      JSON.stringify(f.prisma.emailProviderEvent.createMany.mock.calls),
     ).not.toContain('private@example.test');
   });
 
@@ -396,6 +396,6 @@ describe('EmailPerformanceService provider receipts', () => {
         signature: 'v1,forged',
       }),
     ).rejects.toThrow();
-    expect(f.prisma.emailProviderEvent.upsert).not.toHaveBeenCalled();
+    expect(f.prisma.emailProviderEvent.createMany).not.toHaveBeenCalled();
   });
 });

@@ -528,6 +528,7 @@ export class LlmDispatcherService {
       ...response,
       usage: { ...response.usage, is_byok: isByok },
     };
+    const promptDetails = billedResponse.usage?.prompt_tokens_details;
     try {
       await this.llmCompletionTelemetryService.recordCompletion({
         workflowLedgerId,
@@ -538,6 +539,12 @@ export class LlmDispatcherService {
         model: billedResponse.model ?? params.model,
         organizationId,
         promptTokens: billedResponse.usage?.prompt_tokens ?? 0,
+        ...(promptDetails
+          ? {
+              cacheReadTokens: promptDetails.cached_tokens,
+              cacheWriteTokens: promptDetails.cache_write_tokens,
+            }
+          : {}),
         provider,
         runId: callContext?.runId,
         threadId: callContext?.threadId,

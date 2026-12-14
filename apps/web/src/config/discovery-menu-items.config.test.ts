@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { DISCOVERY_MENU_ITEMS } from './discovery-menu-items.config';
 
 describe('DISCOVERY_MENU_ITEMS', () => {
-  it('renders personalized feed, trends and ads', () => {
+  it('renders personalized feed, trends, news and ads', () => {
     expect(DISCOVERY_MENU_ITEMS.map((item) => item.label)).toEqual([
       'For you',
       'Trends',
+      'News',
       'Ads',
     ]);
   });
@@ -15,6 +16,13 @@ describe('DISCOVERY_MENU_ITEMS', () => {
 
     expect(trends?.href).toBe('/discovery/trends');
     expect(trends?.matchPaths).toEqual(['/discovery/trends']);
+  });
+
+  it('owns the niche news at /discovery/news', () => {
+    const news = DISCOVERY_MENU_ITEMS.find((item) => item.label === 'News');
+
+    expect(news?.href).toBe('/discovery/news');
+    expect(news?.matchPaths).toEqual(['/discovery/news']);
   });
 
   it('uses /discovery/feed as the home href (not /discovery/discovery)', () => {

@@ -273,6 +273,48 @@ describe('runReservedAgentLlmRound exact-cost settlement', () => {
     },
   );
 
+  it('prices a native Claude round at the cache read and write rates', async () => {
+    const registry = await createRegistry();
+    const credits = createCredits();
+    const model = AGENT_CHAT_MODEL_KEYS.CLAUDE_SONNET_5_5;
+
+    const result = await runReservedAgentLlmRound({
+      actorUserId: 'user-1',
+      credits: credits.client,
+      idempotencyKey: 'round-1',
+      maximumCredits: 50,
+      organizationId: 'org-1',
+      pricer: registry,
+      requestedModel: model,
+      run: async () =>
+        response(model, {
+          completion_tokens: 100,
+          prompt_tokens: 10_000,
+          prompt_tokens_details: {
+            cache_write_tokens: 1_000,
+            cached_tokens: 8_000,
+          },
+        }),
+      waived: false,
+    });
+
+    // 1,000 uncached + 1,000 written × 1.25 + 8,000 read × 0.05.
+    expect(result.providerCostUsd).toBeCloseTo(
+      calculateAgentProviderCostUsd(pricingOf(model), {
+        completionTokens: 100,
+        promptTokens: 2_650,
+      }),
+      12,
+    );
+    expect(credits.reservations[0]?.metadata).toEqual(
+      expect.objectContaining({
+        cacheWriteTokens: 1_000,
+        cachedTokens: 8_000,
+        promptTokens: 10_000,
+      }),
+    );
+  });
+
   it('bills zero credits for a BYOK round even when the provider reports a cost', async () => {
     const registry = await createRegistry();
     const credits = createCredits();

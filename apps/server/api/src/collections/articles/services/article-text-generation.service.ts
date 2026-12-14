@@ -5,7 +5,10 @@ import type {
 import { ModelsService } from '@api/collections/models/services/models.service';
 import { baseModelKey } from '@api/collections/models/utils/model-key.util';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
-import { getMinimumTextCredits } from '@api/helpers/utils/text-pricing/text-pricing.util';
+import {
+  calculateSettledTextCredits,
+  type ReportedTextUsage,
+} from '@api/helpers/utils/text-pricing/text-pricing.util';
 import {
   type TextByokDispatch,
   textDispatchApiKey,
@@ -71,12 +74,13 @@ export class ArticleTextGenerationService {
       params.organizationId,
     );
 
-    const responseText =
-      await this.replicateService?.generateTextCompletionSync(
+    const completion =
+      await this.replicateService?.generateTextCompletionWithUsage(
         params.model,
         input,
         textDispatchApiKey(params.byok, params.model),
       );
+    const responseText = completion?.text;
 
     if (!responseText) {
       throw new Error(params.failureMessage);
@@ -88,6 +92,7 @@ export class ArticleTextGenerationService {
           params.model,
           input,
           responseText,
+          completion?.usage,
         ),
       );
     }
@@ -121,26 +126,34 @@ export class ArticleTextGenerationService {
       organizationId,
     )) || { input: {} };
 
-    const output = await this.replicateService?.generateTextCompletionSync(
-      model,
-      input,
-      textDispatchApiKey(byok, model),
-    );
+    const completion =
+      await this.replicateService?.generateTextCompletionWithUsage(
+        model,
+        input,
+        textDispatchApiKey(byok, model),
+      );
+    const output = completion?.text;
 
     if (!output) {
       throw new Error(`Failed to generate text with model: ${model}`);
     }
 
     return {
-      charge: await this.calculateTextGenerationCharge(model, input, output),
+      charge: await this.calculateTextGenerationCharge(
+        model,
+        input,
+        output,
+        completion?.usage,
+      ),
       output,
     };
   }
 
   private async calculateTextGenerationCharge(
     modelKey: string,
-    input: unknown,
+    input: Record<string, unknown>,
     output: string,
+    usage: ReportedTextUsage | undefined,
   ): Promise<TextGenerationCharge> {
     if (!this.modelsService) {
       throw new Error('ModelsService not available');
@@ -154,26 +167,11 @@ export class ArticleTextGenerationService {
       throw new Error(`Model pricing is not configured for ${modelKey}`);
     }
 
-    const inputTokens = this.estimateTokens(input);
-    const outputTokens = this.estimateTokens(output);
-
-    const amount =
-      model.pricingType === 'per-token'
-        ? Math.max(
-            Math.ceil(
-              (inputTokens * Number(model.inputCostPerMillionTokens || 0) +
-                outputTokens * Number(model.outputCostPerMillionTokens || 0)) /
-                1_000_000,
-            ),
-            getMinimumTextCredits(model),
-          )
-        : model.cost || 0;
-
     return {
-      amount,
-      inputTokens,
+      amount: calculateSettledTextCredits(model, input, output, usage),
+      inputTokens: usage?.prompt_tokens ?? this.estimateTokens(input),
       modelKey,
-      outputTokens,
+      outputTokens: usage?.completion_tokens ?? this.estimateTokens(output),
     };
   }
 

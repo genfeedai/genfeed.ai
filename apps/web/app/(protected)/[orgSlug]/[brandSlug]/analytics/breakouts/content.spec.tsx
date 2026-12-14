@@ -174,6 +174,14 @@ describe('brand-scoped Breakouts read page', () => {
     expect(
       await screen.findByText('No follow-up outputs have been reserved.'),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        '90 more impressions than the median across 5 comparable posts.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Keep the topic and change only the opening line/),
+    ).toBeInTheDocument();
     expect(mocks.detail).toHaveBeenCalledWith(
       'brand-a',
       'response-a',
@@ -484,6 +492,7 @@ describe('response detail semantics', () => {
     expect(
       screen.getByText('impressions: 0 · Median: Unavailable · Prior posts: 5'),
     ).toBeInTheDocument();
+    expect(screen.queryByText('Why this post stood out')).toBeNull();
     expect(screen.getByText('Remaining posting slots: 0')).toBeInTheDocument();
     expect(
       screen.getByText('Available organization credits: 0'),

@@ -193,30 +193,34 @@ describe('VideoPlayer', () => {
     expect(play).toHaveBeenCalledTimes(1);
   });
 
-  it('centres the play button on the poster while paused and moves it to the footer to pause', () => {
-    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  it('keeps a WebM source and MP4 fallback inside one player', () => {
+    render(<VideoPlayer src="clip.mp4" webmSrc="clip.webm" />);
+    const video = screen.getByLabelText('Video player');
+    expect(video).not.toHaveAttribute('src');
+    expect(
+      Array.from(video.querySelectorAll('source'), (source) =>
+        source.getAttribute('src'),
+      ),
+    ).toEqual(['clip.webm', 'clip.mp4']);
+  });
+
+  it('keeps the same focused playback button in the controls through play, pause and end', () => {
     render(<VideoPlayer src="https://cdn.test/video.mp4" />);
     const video = screen.getByLabelText('Video player');
     const footer = screen.getByRole('group', { name: 'Video controls' });
-
-    const centrePlay = screen.getByRole('button', { name: 'Play video' });
-    expect(centrePlay.closest('.absolute')).toHaveClass(
-      'top-[calc((100%-2.5rem)/2)]',
-      'left-1/2',
-      '-translate-x-1/2',
-      '-translate-y-1/2',
-    );
-    // The shared overlay control for buttons drawn on media, round and large.
-    expect(centrePlay).toHaveClass('size-14', 'rounded-full', 'bg-black/50');
-    expect(footer).not.toContainElement(centrePlay);
-    expect(screen.queryByRole('button', { name: 'Pause video' })).toBeNull();
+    const toggle = screen.getByRole('button', { name: 'Play video' });
+    expect(footer).toContainElement(toggle);
+    toggle.focus();
 
     fireEvent.play(video);
-
-    expect(screen.queryByRole('button', { name: 'Play video' })).toBeNull();
-    expect(footer).toContainElement(
-      screen.getByRole('button', { name: 'Pause video' }),
-    );
+    expect(screen.getByRole('button', { name: 'Pause video' })).toBe(toggle);
+    expect(toggle).toHaveFocus();
+    fireEvent.pause(video);
+    expect(screen.getByRole('button', { name: 'Play video' })).toBe(toggle);
+    fireEvent.play(video);
+    fireEvent.ended(video);
+    expect(screen.getByRole('button', { name: 'Play video' })).toBe(toggle);
+    expect(toggle).toHaveFocus();
   });
 
   it('clips the video and its controls together to the frame radius', () => {

@@ -1,6 +1,7 @@
 import {
   calculateEstimatedTextCredits,
   calculateReportedTextCredits,
+  calculateSettledTextCredits,
   estimateTextTokens,
   extractBillableText,
   getMinimumTextCredits,
@@ -165,5 +166,91 @@ describe('calculateReportedTextCredits', () => {
         prompt_tokens: 900,
       }),
     ).toBe(MINIMUM_ACTION_CREDITS);
+  });
+});
+
+describe('calculateSettledTextCredits', () => {
+  const geminiFlash = {
+    cost: 3,
+    inputCostPerMillionTokens: 0.75,
+    outputCostPerMillionTokens: 3.75,
+    pricingType: 'flat',
+  };
+  const longInput = 'a'.repeat(4_000);
+  const longOutput = 'b'.repeat(2_000);
+
+  it("bills nothing on the organization's own key", () => {
+    expect(
+      calculateSettledTextCredits(geminiFlash, longInput, longOutput, {
+        cost: 1,
+        is_byok: true,
+      }),
+    ).toBe(0);
+  });
+
+  it('bills a flat-priced row its approved price whatever the usage', () => {
+    expect(
+      calculateSettledTextCredits(
+        { cost: 7, pricingType: 'flat' },
+        'hi',
+        'ok',
+        {
+          cost: 1,
+          prompt_tokens: 100_000,
+        },
+      ),
+    ).toBe(7);
+  });
+
+  it('bills the provider-reported USD charge at the agent margin over the estimate', () => {
+    // $0.00125 reported, x2.0 margin, at $0.01 per credit; the estimate says 0.53
+    expect(
+      calculateSettledTextCredits(geminiFlash, longInput, longOutput, {
+        completion_tokens: 500,
+        cost: 0.00125,
+        prompt_tokens: 1_000,
+      }),
+    ).toBe(0.25);
+  });
+
+  it('bills reasoning the estimate cannot see when the provider charged for it', () => {
+    const estimate = calculateEstimatedTextCredits(geminiFlash, 'hi', 'ok');
+    const settled = calculateSettledTextCredits(geminiFlash, 'hi', 'ok', {
+      completion_tokens: 8_000,
+      cost: 0.03,
+      prompt_tokens: 10,
+    });
+    expect(settled).toBe(6);
+    expect(settled).toBeGreaterThan(estimate);
+  });
+
+  it('prices reported tokens at the row rates when no charge is reported', () => {
+    expect(
+      calculateSettledTextCredits(geminiFlash, 'hi', 'ok', {
+        completion_tokens: 500,
+        prompt_tokens: 1_000,
+      }),
+    ).toBe(0.53);
+  });
+
+  it('falls back to the character estimate when the provider reported nothing', () => {
+    expect(
+      calculateSettledTextCredits(
+        geminiFlash,
+        longInput,
+        longOutput,
+        undefined,
+      ),
+    ).toBe(calculateEstimatedTextCredits(geminiFlash, longInput, longOutput));
+  });
+
+  it('ignores a malformed reported charge instead of billing it', () => {
+    expect(
+      calculateSettledTextCredits(geminiFlash, 'hi', 'ok', {
+        completion_tokens: 500,
+        cost: Number.NaN,
+        prompt_tokens: 1_000,
+      }),
+    ).toBe(0.53);
   });
 });

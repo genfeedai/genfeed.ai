@@ -1,7 +1,7 @@
 import { LearningFenceEscalationError } from '@api/collections/content-learning/services/learning-dependency.service';
 import {
   patchCredentialsWithLearning,
-  patchCredentialWithLearning,
+  prepareCredentialPatch,
   reconcileCredentialWithLearning,
   removeCredentialWithLearning,
 } from '@api/collections/credentials/services/credential-learning-mutation.util';
@@ -60,13 +60,11 @@ const has = (sql: string[], needle: string) =>
 describe('credential learning mutation fence scope (#6158)', () => {
   it('patch of an org-owned credential takes the org fence, never the global exclusive fence', async () => {
     const { sql, tx } = fixture('org');
-    await patchCredentialWithLearning(
-      tx as never,
-      context,
-      'cred',
-      { accessToken: 'refreshed' },
-      'organization',
-    );
+    await (
+      await prepareCredentialPatch(tx as never, context, 'cred', {
+        accessToken: 'refreshed',
+      })
+    )(tx as never, 'organization');
     // A global exclusive fence would stall every other organization's post edits and publishes.
     expect(has(sql, GLOBAL_EXCLUSIVE)).toBe(false);
     expect(has(sql, GLOBAL_SHARED)).toBe(true);
@@ -105,25 +103,21 @@ describe('credential learning mutation fence scope (#6158)', () => {
 
   it('an escalated rerun takes the global exclusive fence', async () => {
     const { sql, tx } = fixture('org');
-    await patchCredentialWithLearning(
-      tx as never,
-      context,
-      'cred',
-      { accessToken: 'refreshed' },
-      'global',
-    );
+    await (
+      await prepareCredentialPatch(tx as never, context, 'cred', {
+        accessToken: 'refreshed',
+      })
+    )(tx as never, 'global');
     expect(has(sql, GLOBAL_EXCLUSIVE)).toBe(true);
   });
 
   it('a null-org credential keeps the global exclusive fence', async () => {
     const { sql, tx } = fixture(null);
-    await patchCredentialWithLearning(
-      tx as never,
-      context,
-      'cred',
-      { accessToken: 'refreshed' },
-      'organization',
-    );
+    await (
+      await prepareCredentialPatch(tx as never, context, 'cred', {
+        accessToken: 'refreshed',
+      })
+    )(tx as never, 'organization');
     expect(has(sql, GLOBAL_EXCLUSIVE)).toBe(true);
   });
 
@@ -144,25 +138,21 @@ describe('credential learning mutation fence scope (#6158)', () => {
       { ...(await tx.credential.findFirst()), organizationId: 'other' },
     ]);
     await expect(
-      patchCredentialWithLearning(
-        tx as never,
-        context,
-        'cred',
-        { accessToken: 'refreshed' },
-        'organization',
-      ),
+      (
+        await prepareCredentialPatch(tx as never, context, 'cred', {
+          accessToken: 'refreshed',
+        })
+      )(tx as never, 'organization'),
     ).rejects.toBeInstanceOf(LearningFenceEscalationError);
   });
 
   it('a single-credential patch reads the credential once outside the row lock', async () => {
     const { tx } = fixture('org');
-    await patchCredentialWithLearning(
-      tx as never,
-      context,
-      'cred',
-      { accessToken: 'refreshed' },
-      'organization',
-    );
+    await (
+      await prepareCredentialPatch(tx as never, context, 'cred', {
+        accessToken: 'refreshed',
+      })
+    )(tx as never, 'organization');
     // Only the pre-fence owner read remains; the before and after snapshots come from the locked rows and the update result.
     expect(tx.credential.findFirst).toHaveBeenCalledTimes(1);
   });
@@ -174,13 +164,11 @@ describe('credential learning mutation fence scope (#6158)', () => {
       isConnected: false,
     });
     tx.credential.findFirst.mockClear();
-    await patchCredentialWithLearning(
-      tx as never,
-      context,
-      'cred',
-      { isConnected: false },
-      'organization',
-    );
+    await (
+      await prepareCredentialPatch(tx as never, context, 'cred', {
+        isConnected: false,
+      })
+    )(tx as never, 'organization');
     const lookups = tx.contentLearningDependency.findMany.mock.calls.map(
       ([args]) => (args as { where: { sourceId?: string } }).where.sourceId,
     );
@@ -189,13 +177,11 @@ describe('credential learning mutation fence scope (#6158)', () => {
 
   it('a patch that leaves the learning-relevant fields alone does not invalidate', async () => {
     const { tx } = fixture('org');
-    await patchCredentialWithLearning(
-      tx as never,
-      context,
-      'cred',
-      { accessToken: 'refreshed' },
-      'organization',
-    );
+    await (
+      await prepareCredentialPatch(tx as never, context, 'cred', {
+        accessToken: 'refreshed',
+      })
+    )(tx as never, 'organization');
     expect(tx.contentLearningDependency.findMany).not.toHaveBeenCalled();
   });
 

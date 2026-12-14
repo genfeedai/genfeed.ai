@@ -1,5 +1,6 @@
 import { UsersController } from '@api/collections/users/controllers/users.controller';
 import { UsersNotificationInboxController } from '@api/collections/users/controllers/users-notification-inbox.controller';
+import { UsersNotificationPreferencesController } from '@api/collections/users/controllers/users-notification-preferences.controller';
 import { UsersRelationshipsController } from '@api/collections/users/controllers/users-relationships.controller';
 import { UsersSignupNetworkController } from '@api/collections/users/controllers/users-signup-network.controller';
 import { UsersStandingController } from '@api/collections/users/controllers/users-standing.controller';
@@ -65,6 +66,7 @@ describe('Users split controllers', () => {
 
     expect(controllers).toEqual([
       UsersNotificationInboxController,
+      UsersNotificationPreferencesController,
       UsersRelationshipsController,
       UsersSignupNetworkController,
       UsersStandingController,

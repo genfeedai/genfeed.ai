@@ -1,0 +1,27 @@
+{
+  "channels": {
+    "desktop": "Bureau",
+    "email": "E-mail",
+    "in_app": "Dans l’app",
+    "push": "Push"
+  },
+  "description": "Choisissez où recevoir les alertes sur les brouillons, les actualités et les résumés quotidiens.",
+  "loadError": "Impossible de charger les préférences de canaux de notification.",
+  "retry": "Réessayer",
+  "saveError": "Impossible d’enregistrer votre préférence de canal de notification. Veuillez réessayer.",
+  "title": "Canaux de notification",
+  "topics": {
+    "analyticsDailyBrief": {
+      "description": "Votre résumé quotidien de performance sur vos canaux connectés.",
+      "label": "Brief analytique quotidien"
+    },
+    "discoveryNews": {
+      "description": "Actualités sectorielles et signaux pertinents pour vos marques.",
+      "label": "Actualités de découverte"
+    },
+    "publishingDraftsReady": {
+      "description": "Lorsque des brouillons planifiés ou générés arrivent dans Approbations.",
+      "label": "Brouillons prêts à valider"
+    }
+  }
+}

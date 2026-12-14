@@ -64,6 +64,7 @@ import {
 import { VersionSplit, VersionsReview } from '@mcp/ui/card-versions';
 import {
   hasShowableMedia,
+  jobStatusCall,
   mergeFresh,
   readFreshCard,
   useMediaFailure,
@@ -77,6 +78,11 @@ import PlatformPreview from '@ui/posts/platform-preview/PlatformPreview';
 import { Badge } from '@ui/primitives/badge';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
+import {
+  DefinitionDetail,
+  DefinitionList,
+  DefinitionTerm,
+} from '@ui/primitives/definition-list';
 import {
   Dialog,
   DialogBody,
@@ -335,10 +341,7 @@ function usePendingCard(
       if (!next.id) return;
       timer = setTimeout(() => {
         bridge
-          .request('tools/call', {
-            name: 'get_job_status',
-            arguments: { jobId: next.id, organization: item.organization },
-          })
+          .request('tools/call', jobStatusCall(next.id, item.organization))
           .then((result) => {
             if (abortController.signal.aborted) return;
             const fresh = readView(result)?.cards[0];
@@ -433,7 +436,11 @@ function MediaPreview({
       <div
         data-testid="media-frame"
         className={
-          isFill ? 'absolute inset-0 size-full' : 'relative mx-auto w-full'
+          isFill
+            ? 'absolute inset-0 size-full'
+            : aspectRatio
+              ? 'relative mx-auto box-content w-full pb-12'
+              : 'relative mx-auto w-full'
         }
         style={
           !isFill && aspectRatio
@@ -831,10 +838,25 @@ function CardPreview({
             {when}
           </Text>
         )}
+        {isMedia && !current.isPending && current.facts?.length ? (
+          <DefinitionList variant="compact" className="facts">
+            {current.facts.map((fact) => (
+              <div key={fact.label} className="flex flex-col gap-0.5">
+                <DefinitionTerm className="text-foreground/70">
+                  {fact.label}
+                </DefinitionTerm>
+                <DefinitionDetail className="min-w-0 whitespace-pre-line text-sm text-foreground">
+                  {fact.value}
+                </DefinitionDetail>
+              </div>
+            ))}
+          </DefinitionList>
+        ) : null}
         {isMedia && !current.isPending && isJobFailed && (
           <Text as="p" size="sm" color="muted" className="notice">
-            This job did not produce a file. Ask for the job status again or
-            start a new generation.
+            {current.failureReason
+              ? `This job did not produce a file: ${current.failureReason}`
+              : 'This job did not produce a file. Ask for the job status again or start a new generation.'}
           </Text>
         )}
         {isMedia && !current.isPending && !failed && !isJobFailed ? (

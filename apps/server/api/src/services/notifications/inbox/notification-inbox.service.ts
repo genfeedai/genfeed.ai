@@ -9,6 +9,7 @@ import {
   inboxSourceHref,
   readCollaborationPayload,
 } from '@api/services/notifications/inbox/inbox-collaboration.util';
+import { readDraftsReadyPayload } from '@api/services/notifications/inbox/inbox-drafts-ready.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { MemberRole } from '@genfeedai/contracts';
@@ -279,6 +280,7 @@ async function loadInboxBrandSlugs(input: {
       readSocialReplyPayload(row.topic, row.event.payload) ??
       readBreakoutRemixPayload(row.topic, row.event.payload) ??
       readAvatarTwinPayload(row.topic, row.event.payload) ??
+      readDraftsReadyPayload(row.topic, row.event.payload) ??
       readCollaborationPayload(row.topic, row.event.payload);
     return payload?.brandId ? [payload.brandId] : [];
   });
@@ -480,6 +482,19 @@ function payloadInboxItem<
     row,
   });
   if (collaboration) return collaboration;
+  const draftsReady = readDraftsReadyPayload(row.topic, row.event.payload);
+  if (draftsReady) {
+    return brandLinkInboxItem({
+      activity,
+      brandSlug: brandSlugs.get(draftsReady.brandId),
+      orgSlug,
+      outcome: 'completed',
+      path: createPublishingApprovalsRoute(
+        draftsReady.turboRunId ? { run: draftsReady.turboRunId } : undefined,
+      ),
+      row,
+    });
+  }
   const remix = readBreakoutRemixPayload(row.topic, row.event.payload);
   const twin = readAvatarTwinPayload(row.topic, row.event.payload);
   const brandId = remix?.brandId ?? twin?.brandId;

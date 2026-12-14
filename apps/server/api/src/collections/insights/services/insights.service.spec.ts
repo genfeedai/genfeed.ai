@@ -34,6 +34,7 @@ describe('InsightsService', () => {
   };
   let workflowActions: Map<string, WorkflowActionHandler>;
   let canStartWork: ReturnType<typeof vi.fn>;
+  let modelsService: { findOne: ReturnType<typeof vi.fn> };
   let queueSystemWorkflow: ReturnType<typeof vi.fn>;
 
   const existing = {
@@ -90,6 +91,14 @@ describe('InsightsService', () => {
       warn: vi.fn(),
     };
     workflowActions = new Map();
+    modelsService = {
+      findOne: vi.fn().mockResolvedValue({
+        cost: 1,
+        inputCostPerMillionTokens: 3,
+        outputCostPerMillionTokens: 15,
+        pricingType: 'per-token',
+      }),
+    };
 
     service = new InsightsService(
       {
@@ -97,7 +106,7 @@ describe('InsightsService', () => {
         insight: delegate,
       } as unknown as PrismaService,
       logger as unknown as LoggerService,
-      {} as unknown as ModelsService,
+      modelsService as unknown as ModelsService,
       llmDispatcherService as unknown as LlmDispatcherService,
       { queueSystemWorkflow } as never,
       {
@@ -511,6 +520,35 @@ describe('InsightsService', () => {
           },
         }),
       ).rejects.toMatchObject({ status: 503 });
+    });
+  });
+
+  describe('settled billing', () => {
+    it('bills the charge the provider reported, not the token estimate', async () => {
+      llmDispatcherService.completeStructured.mockImplementation(
+        async (params: { onAttempt: (response: unknown) => Promise<void> }) => {
+          await params.onAttempt({
+            choices: [{ message: { content: '{"score":70}' } }],
+            usage: { completion_tokens: 40, cost: 0.05, prompt_tokens: 900 },
+          });
+          return {
+            estimatedReach: { max: 2000, min: 500 },
+            factors: [],
+            probability: 12,
+            recommendations: [],
+            score: 70,
+          };
+        },
+      );
+      const billed: number[] = [];
+
+      await service.predictViral(
+        { content: 'Launch day thread', contentType: 'caption' },
+        'org-1',
+        (amount) => billed.push(amount),
+      );
+
+      expect(billed).toEqual([10]);
     });
   });
 });

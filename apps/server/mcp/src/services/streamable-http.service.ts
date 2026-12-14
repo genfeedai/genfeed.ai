@@ -10,6 +10,7 @@ import {
 import { LoggerService } from '@libs/logger/logger.service';
 import { enrichWideEvent } from '@libs/logger/wide-event/wide-event.context';
 import { ConfigService } from '@mcp/config/config.service';
+import { mcpRequestId } from '@mcp/mcp/public-discovery';
 import {
   buildMcpServerInstructions,
   getMcpServerInfo,
@@ -164,7 +165,7 @@ export class StreamableHttpService {
       if (!res.headersSent) {
         res.status(500).json({
           error: { code: -32603, message: 'Internal server error' },
-          id: null,
+          id: mcpRequestId(request.body),
           jsonrpc: '2.0',
         });
       }

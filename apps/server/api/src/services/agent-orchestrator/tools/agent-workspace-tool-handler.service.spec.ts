@@ -634,6 +634,49 @@ describe('AgentWorkspaceToolHandler.listAssets library assets', () => {
     });
   });
 
+  it('lists what a failed generation stored: its structured prompt and reason', async () => {
+    const structuredPrompt = {
+      assetType: 'video',
+      camera: 'handheld phone',
+      subject: 'a creator at her desk',
+    };
+    const failed = {
+      ...row,
+      category: 'VIDEO',
+      generationError: 'The provider timed out',
+      generationHarness: {
+        enhancedPrompt: 'a long enhanced prompt',
+        originalPrompt: 'a red fox',
+        structuredPrompt,
+      },
+      generationProgress: 40,
+      generationStage: 'rendering',
+      id: 'vid-1',
+      status: 'FAILED',
+    };
+    const ingredients = {
+      listLibraryAssets: vi.fn().mockResolvedValue([failed, row]),
+    };
+
+    const result = await buildHandler({ ingredients }).listAssets(
+      { type: 'video' },
+      baseCtx,
+    );
+
+    const [listed, plain] = (
+      result.data as { assets: Array<Record<string, unknown>> }
+    ).assets;
+    expect(listed).toMatchObject({
+      generationError: 'The provider timed out',
+      generationHarness: { structuredPrompt },
+      generationProgress: 40,
+      generationStage: 'rendering',
+    });
+    expect(JSON.stringify(listed)).not.toContain('a long enhanced prompt');
+    expect(plain).not.toHaveProperty('generationHarness');
+    expect(plain).not.toHaveProperty('generationError');
+  });
+
   it('clamps limit, passes offset and origin, and maps each type to its category', async () => {
     const ingredients = { listLibraryAssets: vi.fn().mockResolvedValue([]) };
     const handler = buildHandler({ ingredients });

@@ -16,6 +16,7 @@ import {
   filmPrice,
 } from '@genfeedai/contracts/constants';
 import Card from '@ui/card/Card';
+import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Label } from '@ui/primitives/label';
@@ -425,15 +426,12 @@ export function FilmOrderPage({ token, locale }: Props) {
         />
       )}
       {data.videoUrl ? (
-        <video
+        <VideoPlayer
           src={data.videoUrl}
-          playsInline
-          controls
-          className="mx-auto max-h-[72vh] rounded-2xl"
-          poster={data.posterUrl}
-        >
-          <track kind="captions" />
-        </video>
+          mediaProps={{ poster: data.posterUrl }}
+          className="mx-auto h-auto max-h-[72vh] rounded-2xl"
+          mediaClassName="h-auto max-h-[calc(72vh-3rem)]"
+        />
       ) : (
         data.posterUrl &&
         phase !== 'review' && (

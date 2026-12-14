@@ -250,6 +250,28 @@ describe('reviewed rate sheet', () => {
     },
   );
 
+  // Read from each model page on 2026-12-14.
+  it.each([
+    ['fal-ai/flux-2/klein/4b', { height: 1000, width: 1000 }, 0.005],
+    [
+      'recraft/v4.1/flash/v2/text-to-image',
+      { height: 2048, width: 2048 },
+      0.007,
+    ],
+    ['sand-ai/magi-2/text-to-video', { duration: 5 }, 0.5],
+  ])('prices fal %s at the page rate', (endpoint, request, expected) => {
+    const entry = findReviewedRateSheetEntry('fal', endpoint);
+    if (!entry) throw new Error(`missing fal entry for ${endpoint}`);
+    const quote = quoteModelBillablePricing(
+      profileFor(entry),
+      { ...request, modelKey: entry.endpoint, provider: 'fal' },
+      1,
+      entry.verifiedAt,
+    );
+    if (quote.status !== 'priced') throw new Error(quote.reason);
+    expect(quote.snapshot.providerCostUsd).toBeCloseTo(expected, 10);
+  });
+
   it.each([
     ['fal-ai/kling-video/v3/pro/text-to-video', false, 0.56],
     ['fal-ai/kling-video/v3/pro/image-to-video', true, 0.84],

@@ -80,6 +80,45 @@ describe('RedditService', () => {
     httpService = module.get<HttpService>(HttpService);
   });
 
+  it.each(['abc', 't3_abc'])(
+    'reads only the requested Reddit post %s',
+    async (id) => {
+      (httpService.post as Mock).mockReturnValue(
+        of({ data: { access_token: 'app-token', expires_in: 3600 } }),
+      );
+      (httpService.get as Mock).mockReturnValue(
+        of({
+          data: {
+            data: {
+              children: [
+                {
+                  data: {
+                    id: 'abc',
+                    score: -1,
+                    num_comments: 0,
+                    upvote_ratio: 0.2,
+                  },
+                },
+              ],
+            },
+          },
+        }),
+      );
+      expect(await service.getPostAnalytics(id)).toEqual({
+        score: -1,
+        comments: 0,
+      });
+      expect(httpService.get).toHaveBeenCalledWith(
+        'https://oauth.reddit.com/api/info',
+        expect.objectContaining({ params: { id: 't3_abc' } }),
+      );
+      (httpService.get as Mock).mockReturnValue(
+        of({ data: { data: { children: [] } } }),
+      );
+      await expect(service.getPostAnalytics(id)).rejects.toThrow('unavailable');
+    },
+  );
+
   it('should be defined', () => {
     expect(service).toBeDefined();
   });

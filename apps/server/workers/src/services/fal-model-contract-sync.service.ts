@@ -10,6 +10,8 @@ import { normalizeFalPrice } from '@workers/crons/fal-model-watcher/fal-pricing'
 import type { IFalModel } from '@workers/interfaces/model-discovery.interface';
 import {
   type FalCandidateContract,
+  hasRejectedFalTiers,
+  holdUnreviewedFlatPrice,
   prepareFalModelContract,
 } from '@workers/services/fal-model-contract.util';
 import { observeFalRateSheet } from '@workers/services/fal-rate-sheet-observation.util';
@@ -72,30 +74,35 @@ export class FalModelContractSyncService {
     rawPrices: Array<Record<string, unknown>>,
     now = new Date(),
   ): Promise<FalContractSyncResult> {
-    const candidate = prepareFalModelContract(providerModel, rawPrices);
     const prisma = this.modelsService.prisma;
     const modelKey = model.key ?? providerModel.endpoint_id;
     const reviewed = await loadReviewedRateContract(prisma, {
       ...model,
       provider: ModelProvider.FAL,
     });
-    const observed = parseContractReviewedPricing(
-      {
-        endpoint: model.endpoint,
-        isFree: model.isFree ?? false,
-        provider: ModelProvider.FAL,
-      },
-      {
-        conditionalDimensions:
-          candidate.conditionalDimensions as Prisma.JsonValue,
-        discoveredAt: now,
-        endpoint: providerModel.endpoint_id,
-        lastSeenAt: now,
-        pricing: candidate.pricing as unknown as Prisma.JsonValue,
-        provider: ModelProvider.FAL,
-        version: candidate.version,
-      },
-    );
+    const prepared = prepareFalModelContract(providerModel, rawPrices, now);
+    // Only a never-reviewed draft is held: a reviewed model's price changes
+    // still reach the operator as before.
+    const candidate = reviewed ? prepared : holdUnreviewedFlatPrice(prepared);
+    const observed = hasRejectedFalTiers(candidate)
+      ? null
+      : parseContractReviewedPricing(
+          {
+            endpoint: model.endpoint,
+            isFree: model.isFree ?? false,
+            provider: ModelProvider.FAL,
+          },
+          {
+            conditionalDimensions:
+              candidate.conditionalDimensions as Prisma.JsonValue,
+            discoveredAt: now,
+            endpoint: providerModel.endpoint_id,
+            lastSeenAt: now,
+            pricing: candidate.pricing as unknown as Prisma.JsonValue,
+            provider: ModelProvider.FAL,
+            version: candidate.version,
+          },
+        );
     const sheet = reviewed
       ? observeFalRateSheet(
           reviewed.contract.pricing,

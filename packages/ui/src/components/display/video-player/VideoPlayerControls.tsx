@@ -17,12 +17,6 @@ import {
   formatPlaybackTime,
 } from '../../media-player/playback-utils';
 
-/**
- * Transport for the shared video player, drawn like the shared audio
- * `MediaPlayer`: a round overlay play button, a thin seek line, and `m:ss / m:ss`
- * time. While paused the play button sits centred on the poster; while
- * playing it gives way to the footer, where the same button pauses.
- */
 export default function VideoPlayerControls({
   currentTime,
   duration,
@@ -40,98 +34,80 @@ export default function VideoPlayerControls({
   const clampedTime = clampPlaybackTime(currentTime, duration);
 
   return (
-    <>
-      {isPlaying ? null : (
-        // Sized to the button, not the poster, so the video's own click still works.
-        // Centred in the space above the footer so short players keep it clickable.
-        <div className="nodrag nopan absolute top-[calc((100%-2.5rem)/2)] left-1/2 z-20 -translate-x-1/2 -translate-y-1/2">
-          <Button
-            ariaLabel={playLabel}
-            className="size-14 shrink-0 rounded-full backdrop-blur-sm"
-            isDisabled={isDisabled}
-            size={ButtonSize.ICON}
-            variant={ButtonVariant.OVERLAY}
-            withWrapper={false}
-            onClick={(event) => {
-              // Keep the click off any card or slide wrapped around the player.
-              event.stopPropagation();
-              onTogglePlay();
-            }}
-            onPointerDown={(event) => event.stopPropagation()}
-          >
-            <Play
-              aria-hidden="true"
-              className="size-5 translate-x-0.5 fill-current"
-            />
-          </Button>
-        </div>
-      )}
-      <div
-        className="nodrag nopan absolute inset-x-0 bottom-0 z-20 flex flex-wrap items-center gap-1 border-t border-border/40 bg-background/90 px-2.5 py-1.5 text-foreground"
-        onClick={(event) => event.stopPropagation()}
-        onPointerDown={(event) => event.stopPropagation()}
-        role="group"
-        aria-label="Video controls"
+    <div
+      data-theme="dark"
+      className="nodrag nopan @container relative z-20 flex h-12 w-full shrink-0 items-center gap-1 bg-card px-1 text-foreground"
+      onClick={(event) => event.stopPropagation()}
+      onPointerDown={(event) => event.stopPropagation()}
+      role="group"
+      aria-label="Video controls"
+    >
+      <Button
+        ariaLabel={playLabel}
+        className="size-8 shrink-0 @[18rem]:size-9"
+        isDisabled={isDisabled}
+        size={ButtonSize.ICON}
+        variant={ButtonVariant.GHOST}
+        withWrapper={false}
+        onClick={onTogglePlay}
       >
         {isPlaying ? (
-          <Button
-            ariaLabel={playLabel}
-            className="shrink-0 rounded-full"
-            isDisabled={isDisabled}
-            size={ButtonSize.ICON}
-            variant={ButtonVariant.DEFAULT}
-            withWrapper={false}
-            onClick={onTogglePlay}
-          >
-            <Pause aria-hidden="true" className="size-4" />
-          </Button>
-        ) : null}
-        <Slider
-          aria-label="Seek video"
-          min={0}
-          max={duration || 1}
-          step={0.1}
-          value={[duration > 0 ? clampedTime : 0]}
-          disabled={isDisabled || !duration}
-          className="order-first w-full basis-full"
-          onValueChange={([time]) => {
-            if (time !== undefined) onSeek(time);
-          }}
-        />
-        <span className="flex-1 whitespace-nowrap text-2xs tabular-nums text-muted-foreground">
-          {formatPlaybackTime(clampedTime, duration, { alwaysShowTotal: true })}
-        </span>
-        <Button
-          aria-pressed={isMuted}
-          ariaLabel={isMuted ? 'Unmute video' : 'Mute video'}
-          isDisabled={isDisabled}
-          size={ButtonSize.MICRO}
-          variant={ButtonVariant.GHOST}
-          withWrapper={false}
-          onClick={onToggleMute}
-        >
-          {isMuted ? (
-            <VolumeX aria-hidden="true" className="size-4" />
-          ) : (
-            <Volume2 aria-hidden="true" className="size-4" />
-          )}
-        </Button>
-        <Button
-          aria-pressed={isFullscreen}
-          ariaLabel={fullscreenLabel}
-          isDisabled={isDisabled}
-          size={ButtonSize.MICRO}
-          variant={ButtonVariant.GHOST}
-          withWrapper={false}
-          onClick={onToggleFullscreen}
-        >
-          {isFullscreen ? (
-            <Minimize aria-hidden="true" className="size-4" />
-          ) : (
-            <Maximize aria-hidden="true" className="size-4" />
-          )}
-        </Button>
-      </div>
-    </>
+          <Pause aria-hidden="true" className="size-4 fill-current" />
+        ) : (
+          <Play aria-hidden="true" className="size-4 fill-current" />
+        )}
+      </Button>
+      <span className="hidden whitespace-nowrap text-xs tabular-nums @[16rem]:inline">
+        {formatPlaybackTime(clampedTime, duration, { alwaysShowTotal: true })}
+      </span>
+      <Slider
+        aria-label="Seek video"
+        min={0}
+        max={duration || 1}
+        step={0.1}
+        value={[duration > 0 ? clampedTime : 0]}
+        disabled={isDisabled || !duration}
+        className="mx-1 min-w-0 flex-1 @[18rem]:mx-2"
+        controlClassName="h-9"
+        trackClassName="h-1 bg-foreground/20"
+        indicatorClassName="bg-foreground"
+        thumbClassName="size-3 border-0 bg-foreground"
+        onValueChange={([time]) => {
+          if (time !== undefined) onSeek(time);
+        }}
+      />
+      <Button
+        aria-pressed={isMuted}
+        ariaLabel={isMuted ? 'Unmute video' : 'Mute video'}
+        isDisabled={isDisabled}
+        className="size-8 shrink-0 @[18rem]:size-9"
+        size={ButtonSize.ICON}
+        variant={ButtonVariant.GHOST}
+        withWrapper={false}
+        onClick={onToggleMute}
+      >
+        {isMuted ? (
+          <VolumeX aria-hidden="true" className="size-4" />
+        ) : (
+          <Volume2 aria-hidden="true" className="size-4" />
+        )}
+      </Button>
+      <Button
+        aria-pressed={isFullscreen}
+        ariaLabel={fullscreenLabel}
+        isDisabled={isDisabled}
+        className="size-8 shrink-0 @[18rem]:size-9"
+        size={ButtonSize.ICON}
+        variant={ButtonVariant.GHOST}
+        withWrapper={false}
+        onClick={onToggleFullscreen}
+      >
+        {isFullscreen ? (
+          <Minimize aria-hidden="true" className="size-4" />
+        ) : (
+          <Maximize aria-hidden="true" className="size-4" />
+        )}
+      </Button>
+    </div>
   );
 }

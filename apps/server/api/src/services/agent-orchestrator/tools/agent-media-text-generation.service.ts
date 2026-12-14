@@ -30,6 +30,7 @@ import {
   AGENT_GENERATION_GATEWAY,
   type IAgentGenerationGateway,
 } from '@api/services/agent-orchestrator/gateway/agent-generation-gateway.interface';
+import { handoffDraftToApprovals } from '@api/services/agent-orchestrator/tools/agent-draft-approvals-handoff.util';
 import {
   isPlainMediaResponseRecord,
   readArticleResource,
@@ -43,6 +44,7 @@ import {
   TextGenerationReceiptService,
 } from '@api/services/harness/text-generation-receipt.service';
 import { ScriptGenerationService } from '@api/services/script-generation/script-generation.service';
+import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import {
   ActivitySource,
   ContentIntelligencePlatform,
@@ -60,8 +62,9 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { ContentKind } from '@genfeedai/harness';
 import { extractHashtags } from '@genfeedai/utils/server';
+import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 
 const AI_ACTIONS: Readonly<Record<string, AiActionType>> = {
   'adapt-platform': AiActionType.ADAPT_PLATFORM,
@@ -232,6 +235,8 @@ export class AgentMediaTextGenerationService {
     private readonly knowledgeSelection: KnowledgeSelectionService,
     private readonly scriptGeneration: ScriptGenerationService,
     private readonly textReceipt: TextGenerationReceiptService,
+    @Optional() private readonly turboRunService?: TurboRunService,
+    @Optional() private readonly logger?: LoggerService,
   ) {}
 
   /** The receipt every text result carries; it never fails the generation. */
@@ -851,6 +856,16 @@ export class AgentMediaTextGenerationService {
     }
     const { posts, postId, receiptId, receiptState } = outcome.result;
     const content = isThread ? posts.join('\n\n') : posts[0];
+    const reviewTurboRunId = await this.handoffGeneratedSocialDraft({
+      brandId,
+      content,
+      ctx,
+      isThread,
+      platform,
+      postId,
+      receiptId,
+      topic,
+    });
 
     return {
       creditsUsed: outcome.hasNewDispatch ? TEXT_GENERATION_CREDITS : 0,
@@ -859,6 +874,7 @@ export class AgentMediaTextGenerationService {
         content,
         hashtags: extractHashtags(content),
         postId,
+        ...(reviewTurboRunId ? { reviewTurboRunId } : {}),
         receipt: await this.buildReceipt(ctx, {
           brandId,
           contentType: isThread ? 'thread' : 'post',
@@ -891,5 +907,38 @@ export class AgentMediaTextGenerationService {
       ],
       success: true,
     };
+  }
+
+  /**
+   * Autopilot cadence calls pass strategyId/sourceActionId and own their own
+   * quality gate and Approvals handoff; every other generate_content draft
+   * (MCP generate_text, scheduled conversations, agent turns) lands in
+   * Publishing > Approvals directly.
+   */
+  private handoffGeneratedSocialDraft(input: {
+    brandId: string;
+    content: string;
+    ctx: ToolExecutionContext;
+    isThread: boolean;
+    platform: string;
+    postId?: string;
+    receiptId: string;
+    topic: string;
+  }): Promise<string | undefined> {
+    if (!input.postId || input.ctx.strategyId || input.ctx.sourceActionId) {
+      return Promise.resolve(undefined);
+    }
+    return handoffDraftToApprovals({
+      brandId: input.brandId,
+      caption: input.content,
+      ctx: input.ctx,
+      idempotencyKey: `generate-content-review:${input.receiptId}`,
+      label: `${formatPlatformLabel(input.platform)} ${input.isThread ? 'thread' : 'post'}: ${input.topic}`,
+      logger: this.logger,
+      platform: input.platform,
+      postId: input.postId,
+      prompt: input.topic,
+      turboRunService: this.turboRunService,
+    });
   }
 }
