@@ -57,6 +57,7 @@ import type {
   PostAnalytics,
   Prisma,
 } from '@genfeedai/prisma';
+import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
@@ -395,7 +396,6 @@ export class PostAnalyticsService extends BaseService<
         fromPrismaCredentialPlatform(platform)
     )
       throw new Error('Outlier analytics credential is unavailable');
-    await admitAnalyticsCollection(authorization);
     const snapshot = {
       create: {
         brandId: owner.brandId,
@@ -420,23 +420,7 @@ export class PostAnalyticsService extends BaseService<
       },
     } satisfies Prisma.PostAnalyticsUpsertArgs;
 
-    // A concurrent collector can insert the daily row between Prisma's
-    // scoped lookup and create. Retry once with the same ownership filters.
-    const result = await this.prisma.postAnalytics
-      .upsert(snapshot)
-      .catch(async (error: unknown) => {
-        if (
-          !error ||
-          typeof error !== 'object' ||
-          !('code' in error) ||
-          error.code !== 'P2002'
-        ) {
-          throw error;
-        }
-        await admitAnalyticsCollection(authorization);
-        return this.prisma.postAnalytics.upsert(snapshot);
-      });
-
+    const result = await this.upsertDailySnapshot(snapshot, authorization);
     await this.persistExposureObservation(
       postId,
       platform,
@@ -453,6 +437,22 @@ export class PostAnalyticsService extends BaseService<
     );
     await admitAnalyticsCollection(authorization);
     return result ? new PostAnalyticsEntity(result as PostAnalytics) : null;
+  }
+
+  private async upsertDailySnapshot(
+    snapshot: Prisma.PostAnalyticsUpsertArgs,
+    authorization?: AnalyticsCollectionAuthorization,
+  ) {
+    await admitAnalyticsCollection(authorization);
+    try {
+      return await this.prisma.postAnalytics.upsert(snapshot);
+    } catch (error: unknown) {
+      // A concurrent collector can insert the daily row between Prisma's
+      // scoped lookup and create. Retry once with the same ownership filters.
+      if (!isRecord(error) || error.code !== 'P2002') throw error;
+      await admitAnalyticsCollection(authorization);
+      return this.prisma.postAnalytics.upsert(snapshot);
+    }
   }
 
   async getPostAnalyticsSummary(
