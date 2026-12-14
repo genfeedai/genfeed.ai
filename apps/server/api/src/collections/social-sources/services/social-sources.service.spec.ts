@@ -1170,7 +1170,7 @@ describe('SocialSourcesService', () => {
       handle: 'ai video',
       id: 'source-1',
       platform: SocialSourcePlatform.THREADS,
-      profileUrl: 'https://www.threads.com/search?q=ai%20video',
+      profileUrl: 'https://www.threads.net/search?q=ai%20video',
       sourceType: SocialSourceType.SEARCH,
       userId: 'user-1',
     };
@@ -1198,7 +1198,7 @@ describe('SocialSourcesService', () => {
         data: expect.objectContaining({
           displayName: 'ai video',
           handle: 'ai video',
-          profileUrl: 'https://www.threads.com/search?q=ai%20video',
+          profileUrl: 'https://www.threads.net/search?q=ai%20video',
           sourceType: SocialSourceType.SEARCH,
         }),
       });
@@ -1213,7 +1213,7 @@ describe('SocialSourcesService', () => {
         displayName: 'ai video',
         handle: 'ai video',
         platform: SocialSourcePlatform.THREADS,
-        profileUrl: 'https://www.threads.com/search?q=ai%20video',
+        profileUrl: 'https://www.threads.net/search?q=ai%20video',
         sourceType: SocialSourceType.SEARCH,
         valid: true,
       });

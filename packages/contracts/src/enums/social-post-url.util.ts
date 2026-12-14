@@ -120,7 +120,7 @@ export function buildXListUrl(listId: string): string {
 
 /** The public Threads page that shows the posts found for a phrase. */
 export function buildThreadsSearchUrl(phrase: string): string {
-  return `https://www.threads.com/search?q=${encodeURIComponent(phrase)}`;
+  return `https://www.threads.net/search?q=${encodeURIComponent(phrase)}`;
 }
 
 /**

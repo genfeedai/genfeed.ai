@@ -211,7 +211,7 @@ describe('social-source-handle.util', () => {
     it('gives a phrase one spelling and links its public search page', () => {
       expect(normalizeHandle(platform, '  AI \n Video ')).toBe('ai video');
       expect(buildProfileUrl(platform, 'ai & video')).toBe(
-        'https://www.threads.com/search?q=ai%20%26%20video',
+        'https://www.threads.net/search?q=ai%20%26%20video',
       );
     });
 

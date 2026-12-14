@@ -402,7 +402,7 @@ describe('FollowSourceModal', () => {
             displayName: phrase,
             handle: phrase,
             platform,
-            profileUrl: `https://www.threads.com/search?q=${encodeURIComponent(phrase)}`,
+            profileUrl: `https://www.threads.net/search?q=${encodeURIComponent(phrase)}`,
             sourceType: SocialSourceType.SEARCH,
             valid: true,
           };
