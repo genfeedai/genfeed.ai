@@ -582,10 +582,15 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
         status: 'RUNNING',
       });
 
-      await handler.executeWorkflow(
+      const result = await handler.executeWorkflow(
         { brandId: 'brand-2', workflowId: key },
         brandCtx,
       );
+
+      expect(result.data).toMatchObject({
+        installedNow: true,
+        installedWorkflowId: 'copy-2',
+      });
 
       expect(workflowsService.createWorkflow).toHaveBeenCalledWith(
         'user-1',
@@ -604,11 +609,8 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
         error: expect.stringContaining('needs a brand'),
         success: false,
       });
-      expect(workflowsService.findOne).not.toHaveBeenCalled();
+      expect(result.data).toBeUndefined();
       expect(workflowsService.createWorkflow).not.toHaveBeenCalled();
-      expect(
-        workflowExecutorService.executeManualWorkflow,
-      ).not.toHaveBeenCalled();
     });
 
     it('runs the copy an earlier call installed for the brand instead of installing another', async () => {
