@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  alternateVitestConfigs,
+  filesNotRun,
   groupByVitestRoot,
   hasOptOut,
   isDeclarationOnlyDiff,
@@ -100,6 +102,37 @@ describe('fix-tests-fail-without-fix', () => {
         ['apps/web', ['src/D.test.tsx']],
       ],
     );
+  });
+
+  it('finds the other Vitest configs a skipped spec may run under', () => {
+    assert.deepEqual(
+      alternateVitestConfigs([
+        'vitest.config.ts',
+        'vitest.cron.config.ts',
+        'vitest.config.e2e.ts',
+        'vite.config.ts',
+        'package.json',
+      ]),
+      ['vitest.config.e2e.ts', 'vitest.cron.config.ts'],
+    );
+  });
+
+  it('lists the changed specs a Vitest run did not reach', () => {
+    const root = '/repo/apps/server/workers';
+    const report = {
+      testResults: [{ name: `${root}/src/services/a.spec.ts` }],
+    };
+    assert.deepEqual(
+      filesNotRun(
+        root,
+        ['src/services/a.spec.ts', 'src/crons/b/b.spec.ts'],
+        report,
+      ),
+      ['src/crons/b/b.spec.ts'],
+    );
+    assert.deepEqual(filesNotRun(root, ['src/a.spec.ts'], null), [
+      'src/a.spec.ts',
+    ]);
   });
 
   it('skips a file whose diff only declares types, members, imports or comments', () => {
