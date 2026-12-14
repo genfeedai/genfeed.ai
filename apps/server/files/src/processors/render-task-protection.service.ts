@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { sleep } from '@genfeedai/helpers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -8,6 +9,22 @@ export const RENDER_PROTECTION_EXPIRES_IN_MINUTES = 30;
 /** Renewed well inside its expiry, so a long render stays protected. */
 export const RENDER_PROTECTION_RENEW_MS = 10 * 60_000;
 const AGENT_REQUEST_TIMEOUT_MS = 5_000;
+/**
+ * Waits between attempts to protect the task before a render, while the agent
+ * cannot be reached or ECS is throttled. Three attempts in about three seconds
+ * keep exports moving; a longer outage leaves the render unprotected.
+ */
+export const RENDER_PROTECTION_RETRY_DELAYS_MS = [1_000, 2_000];
+/** ECS error codes that may pass on a retry; any other answer is final. */
+const TRANSIENT_ECS_ERROR_CODES = new Set([
+  'ServerException',
+  'ThrottlingException',
+]);
+
+/** held: ECS confirmed it. transient: worth one more try. refused: final. */
+type ProtectionOutcome =
+  | { state: 'held' }
+  | { reason: string; state: 'refused' | 'transient' };
 
 /** ECS chose this task to stop before it could be protected: render elsewhere. */
 export class RenderTaskStoppingError extends Error {
@@ -34,11 +51,16 @@ export class RenderTaskStoppingError extends Error {
  *
  * Renewals run one at a time, and the release waits for the one in flight, so
  * a late renewal cannot protect the idle task again after the release. The
- * expiry bounds a worker that hangs without releasing. When the agent refuses
- * or cannot be reached, the render runs anyway, as it did before protection
- * existed: a task stopped under it leaves the job stalled, and BullMQ hands it
- * to the next task. Off ECS (local, self-hosted) the agent endpoint is absent
- * and renders run unprotected.
+ * expiry bounds a worker that hangs without releasing.
+ *
+ * When the agent cannot be reached or ECS is throttled, protection is retried
+ * a few times within seconds. When ECS refuses it (AccessDenied for a role
+ * without the grant, TASK_NOT_VALID), nothing is retried, renewed or released.
+ * Either way the task status is checked again and the render then runs
+ * unprotected, with a warning, so exports stay available: a task stopped
+ * under it leaves the job stalled, and BullMQ hands it to the next task. Off
+ * ECS (local, self-hosted) the agent endpoint is absent and renders run
+ * unprotected.
  */
 @Injectable()
 @Traced()
@@ -51,24 +73,64 @@ export class RenderTaskProtectionService {
       return await render();
     }
 
-    await this.setProtection(agentUri, true);
+    const outcome = await this.acquireProtection(agentUri);
+    if (outcome.state !== 'held') {
+      this.logger.warn(
+        `The render task runs without scale-in protection (${outcome.reason}): if ECS stops it, the job stalls and BullMQ hands it to another task`,
+      );
+    }
+    if (outcome.state === 'refused') {
+      return await this.renderUnlessStopping(render);
+    }
+
     let isReleased = false;
     let renewing = Promise.resolve();
     const renewal = setInterval(() => {
       renewing = renewing.then(() =>
-        isReleased ? undefined : this.setProtection(agentUri, true),
+        isReleased ? undefined : this.updateProtection(agentUri, true),
       );
     }, RENDER_PROTECTION_RENEW_MS);
     try {
-      if (await this.isTaskStopping()) {
-        throw new RenderTaskStoppingError();
-      }
-      return await render();
+      return await this.renderUnlessStopping(render);
     } finally {
       clearInterval(renewal);
       isReleased = true;
       await renewing;
-      await this.setProtection(agentUri, false);
+      await this.updateProtection(agentUri, false);
+    }
+  }
+
+  private async renderUnlessStopping<T>(render: () => Promise<T>): Promise<T> {
+    if (await this.isTaskStopping()) {
+      throw new RenderTaskStoppingError();
+    }
+    return await render();
+  }
+
+  /** Protects the task, retrying briefly while the agent or ECS is unavailable. */
+  private async acquireProtection(
+    agentUri: string,
+  ): Promise<ProtectionOutcome> {
+    let outcome = await this.setProtection(agentUri, true);
+    for (const delayMs of RENDER_PROTECTION_RETRY_DELAYS_MS) {
+      if (outcome.state !== 'transient') {
+        break;
+      }
+      await sleep(delayMs);
+      outcome = await this.setProtection(agentUri, true);
+    }
+    return outcome;
+  }
+
+  private async updateProtection(
+    agentUri: string,
+    enabled: boolean,
+  ): Promise<void> {
+    const outcome = await this.setProtection(agentUri, enabled);
+    if (outcome.state !== 'held') {
+      this.logger.warn(
+        `Could not ${enabled ? 'renew protection for' : 'release'} the render task: ${outcome.reason}`,
+      );
     }
   }
 
@@ -100,9 +162,10 @@ export class RenderTaskProtectionService {
   private async setProtection(
     agentUri: string,
     enabled: boolean,
-  ): Promise<void> {
+  ): Promise<ProtectionOutcome> {
+    let response: Response;
     try {
-      const response = await fetch(`${agentUri}/task-protection/v1/state`, {
+      response = await fetch(`${agentUri}/task-protection/v1/state`, {
         body: JSON.stringify(
           enabled
             ? {
@@ -115,24 +178,27 @@ export class RenderTaskProtectionService {
         method: 'PUT',
         signal: AbortSignal.timeout(AGENT_REQUEST_TIMEOUT_MS),
       });
-      const result = (await response.json().catch(() => ({}))) as {
-        error?: { Message?: string };
-        failure?: { Reason?: string };
-        protection?: unknown;
-      };
-      if (!response.ok || !result.protection) {
-        throw new Error(
-          result.failure?.Reason ??
-            result.error?.Message ??
-            `ECS agent answered ${response.status}`,
-        );
-      }
     } catch (error: unknown) {
-      this.logger.warn(
-        `Could not ${enabled ? 'protect' : 'release'} the render task: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
+      return {
+        reason: error instanceof Error ? error.message : String(error),
+        state: 'transient',
+      };
     }
+    const result = (await response.json().catch(() => ({}))) as {
+      error?: { Code?: string; Message?: string };
+      failure?: { Reason?: string };
+      protection?: unknown;
+    };
+    if (response.ok && result.protection) {
+      return { state: 'held' };
+    }
+    const reason =
+      result.failure?.Reason ??
+      result.error?.Message ??
+      `ECS agent answered ${response.status}`;
+    const isTransient = result.error?.Code
+      ? TRANSIENT_ECS_ERROR_CODES.has(result.error.Code)
+      : !result.failure && (response.status === 429 || response.status >= 500);
+    return { reason, state: isTransient ? 'transient' : 'refused' };
   }
 }

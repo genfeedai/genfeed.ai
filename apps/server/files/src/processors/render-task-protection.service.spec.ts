@@ -1,6 +1,7 @@
 import {
   RENDER_PROTECTION_EXPIRES_IN_MINUTES,
   RENDER_PROTECTION_RENEW_MS,
+  RENDER_PROTECTION_RETRY_DELAYS_MS,
   RenderTaskProtectionService,
   RenderTaskStoppingError,
 } from '@files/processors/render-task-protection.service';
@@ -9,6 +10,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const AGENT_URI = 'http://169.254.170.2/api/task-1';
 const METADATA_URI = 'http://169.254.170.2/v4/container-1';
+const UNPROTECTED =
+  'if ECS stops it, the job stalls and BullMQ hands it to another task';
+const ACCESS_DENIED = {
+  body: {
+    error: {
+      Code: 'AccessDeniedException',
+      Message:
+        'User is not authorized to perform: ecs:UpdateTaskProtection on resource: task-1',
+    },
+  },
+  status: 400,
+};
+const THROTTLED = {
+  body: { error: { Code: 'ThrottlingException', Message: 'Rate exceeded' } },
+  status: 400,
+};
 
 interface ProtectionRequest {
   ExpiresInMinutes?: number;
@@ -31,8 +48,14 @@ function deferred<T>() {
  * task chosen to stop shows DesiredStatus STOPPED.
  */
 function fakeEcs(
-  options: { refuse?: string; refuseWhenStopping?: boolean } = {},
+  options: {
+    /** Answers to the next protection requests, before ECS answers normally. */
+    errors?: { body: unknown; status: number }[];
+    refuse?: string;
+    refuseWhenStopping?: boolean;
+  } = {},
 ) {
+  const errors = [...(options.errors ?? [])];
   const requests: ProtectionRequest[] = [];
   const applied: boolean[] = [];
   let isProtected = false;
@@ -53,6 +76,10 @@ function fakeEcs(
     const hold = held;
     held = undefined;
     await hold;
+    const error = errors.shift();
+    if (error) {
+      return Response.json(error.body, { status: error.status });
+    }
     const reason =
       options.refuse ??
       (options.refuseWhenStopping && isStopping && request.ProtectionEnabled
@@ -185,7 +212,50 @@ describe('RenderTaskProtectionService', () => {
     expect(ecs.applyStop()).toBe(true);
   });
 
-  it('still renders, and says why, when ECS refuses protection', async () => {
+  it.each([
+    ['the task is running', { DesiredStatus: 'RUNNING' }],
+    ['the task status cannot be read', undefined],
+  ])(
+    'renders unprotected after one try when the task role may not protect the task and %s',
+    async (_case, metadata) => {
+      vi.useFakeTimers();
+      vi.stubEnv('ECS_CONTAINER_METADATA_URI_V4', METADATA_URI);
+      const ecs = fakeEcs({ errors: [ACCESS_DENIED] });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, init?: RequestInit) => {
+          if (url === `${METADATA_URI}/task`) {
+            if (!metadata) {
+              throw new TypeError('fetch failed');
+            }
+            return Response.json(metadata);
+          }
+          return ecs.fetchMock(url, init);
+        }),
+      );
+      const render = deferred<string>();
+
+      const rendering = service.whileRendering(() => render.promise);
+      // A denial is final: no retry, and no renewal while the render runs.
+      await vi.advanceTimersByTimeAsync(RENDER_PROTECTION_RENEW_MS * 3);
+      render.resolve('/renders/export-1.mp4');
+      await expect(rendering).resolves.toBe('/renders/export-1.mp4');
+      await vi.advanceTimersByTimeAsync(RENDER_PROTECTION_RENEW_MS * 2);
+
+      expect(ecs.requests).toEqual([
+        {
+          ExpiresInMinutes: RENDER_PROTECTION_EXPIRES_IN_MINUTES,
+          ProtectionEnabled: true,
+        },
+      ]);
+      expect(ecs.isProtected()).toBe(false);
+      expect(warn).toHaveBeenCalledWith(
+        `The render task runs without scale-in protection (${ACCESS_DENIED.body.error.Message}): ${UNPROTECTED}`,
+      );
+    },
+  );
+
+  it('renders unprotected after one try when ECS refuses to protect the task', async () => {
     const ecs = fakeEcs({ refuse: 'TASK_NOT_VALID' });
     vi.stubGlobal('fetch', ecs.fetchMock);
 
@@ -193,28 +263,86 @@ describe('RenderTaskProtectionService', () => {
       service.whileRendering(async () => '/renders/export-1.mp4'),
     ).resolves.toBe('/renders/export-1.mp4');
 
+    expect(ecs.requests).toHaveLength(1);
+    expect(warn).toHaveBeenCalledOnce();
     expect(warn).toHaveBeenCalledWith(
-      'Could not protect the render task: TASK_NOT_VALID',
-    );
-    expect(warn).toHaveBeenCalledWith(
-      'Could not release the render task: TASK_NOT_VALID',
+      `The render task runs without scale-in protection (TASK_NOT_VALID): ${UNPROTECTED}`,
     );
   });
 
-  it('still renders when the agent cannot be reached', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new TypeError('fetch failed');
-      }),
+  it('retries a throttled protection request before the render starts', async () => {
+    vi.useFakeTimers();
+    const ecs = fakeEcs({ errors: [THROTTLED] });
+    vi.stubGlobal('fetch', ecs.fetchMock);
+    const render = vi.fn(async () => {
+      expect(ecs.isProtected()).toBe(true);
+      return '/renders/export-1.mp4';
+    });
+
+    const rendering = service.whileRendering(render);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(render).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(RENDER_PROTECTION_RETRY_DELAYS_MS[0]);
+
+    await expect(rendering).resolves.toBe('/renders/export-1.mp4');
+    expect(ecs.applied).toEqual([true, false]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('stops retrying an unreachable agent within seconds and renders unprotected', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError('fetch failed');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const render = vi.fn(async () => 'done');
+    const retryWindowMs = RENDER_PROTECTION_RETRY_DELAYS_MS.reduce(
+      (total, delayMs) => total + delayMs,
     );
 
-    await expect(service.whileRendering(async () => 'done')).resolves.toBe(
-      'done',
+    const rendering = service.whileRendering(render);
+    await vi.advanceTimersByTimeAsync(retryWindowMs - 1);
+    expect(render).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(rendering).resolves.toBe('done');
+    expect(retryWindowMs).toBeLessThanOrEqual(5_000);
+    // Three protection attempts, then one release in case a timed-out
+    // request took effect.
+    expect(fetchMock).toHaveBeenCalledTimes(
+      RENDER_PROTECTION_RETRY_DELAYS_MS.length + 2,
     );
     expect(warn).toHaveBeenCalledWith(
-      'Could not protect the render task: fetch failed',
+      `The render task runs without scale-in protection (fetch failed): ${UNPROTECTED}`,
     );
+    expect(warn).toHaveBeenCalledWith(
+      'Could not release the render task: fetch failed',
+    );
+  });
+
+  it('hands the job back when ECS chose to stop the task while protection was retried', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('ECS_CONTAINER_METADATA_URI_V4', METADATA_URI);
+    const ecs = fakeEcs({
+      errors: [{ body: {}, status: 503 }],
+      refuseWhenStopping: true,
+    });
+    vi.stubGlobal('fetch', ecs.fetchMock);
+    const render = vi.fn(async () => '/renders/export-1.mp4');
+
+    const rendering = service.whileRendering(render);
+    const handedBack = expect(rendering).rejects.toBeInstanceOf(
+      RenderTaskStoppingError,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    // The stop lands on the still unprotected task during the retry wait.
+    expect(ecs.applyStop()).toBe(true);
+    await vi.advanceTimersByTimeAsync(RENDER_PROTECTION_RETRY_DELAYS_MS[0]);
+
+    await handedBack;
+    expect(render).not.toHaveBeenCalled();
+    expect(ecs.requests).toHaveLength(2);
+    expect(ecs.isProtected()).toBe(false);
   });
 
   it('waits for a renewal in flight before releasing, so a late renewal cannot pin the idle task', async () => {
@@ -244,12 +372,20 @@ describe('RenderTaskProtectionService', () => {
     expect(ecs.requests).toHaveLength(3);
   });
 
+  const protect = {
+    ExpiresInMinutes: RENDER_PROTECTION_EXPIRES_IN_MINUTES,
+    ProtectionEnabled: true,
+  };
   it.each([
-    ['accepts the late protection', {}],
-    ['refuses the late protection', { refuseWhenStopping: true }],
+    [
+      'accepts the late protection',
+      {},
+      [protect, { ProtectionEnabled: false }],
+    ],
+    ['refuses the late protection', { refuseWhenStopping: true }, [protect]],
   ])(
     'does not start a render on a task ECS chose to stop before protection, when ECS %s',
-    async (_case, options) => {
+    async (_case, options, requests) => {
       vi.stubEnv('ECS_CONTAINER_METADATA_URI_V4', METADATA_URI);
       const ecs = fakeEcs(options);
       vi.stubGlobal('fetch', ecs.fetchMock);
@@ -263,7 +399,7 @@ describe('RenderTaskProtectionService', () => {
       );
 
       expect(render).not.toHaveBeenCalled();
-      expect(ecs.requests.at(-1)).toEqual({ ProtectionEnabled: false });
+      expect(ecs.requests).toEqual(requests);
       expect(ecs.isProtected()).toBe(false);
     },
   );
