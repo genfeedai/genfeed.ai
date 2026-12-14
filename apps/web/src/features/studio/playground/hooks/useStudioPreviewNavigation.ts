@@ -8,7 +8,6 @@ import { useCallback } from 'react';
 export interface UseStudioPreviewNavigationParams {
   focusReturnRef: MutableRefObject<HTMLElement | null>;
   focusedScopeKey: string;
-  galleryPositionRef: MutableRefObject<number>;
   galleryScrollRef: MutableRefObject<HTMLDivElement | null>;
   handleAttachGeneratedReference: (
     ingredient: IIngredient,
@@ -22,12 +21,11 @@ export interface UseStudioPreviewNavigationParams {
 
 /**
  * Selecting a card, opening and closing the inspector and the focused
- * preview (with scroll and focus restored), and remixing a result.
+ * preview modal (with focus returned to its opener), and remixing a result.
  */
 export function useStudioPreviewNavigation({
   focusReturnRef,
   focusedScopeKey,
-  galleryPositionRef,
   galleryScrollRef,
   handleAttachGeneratedReference,
   revealInspector,
@@ -53,21 +51,12 @@ export function useStudioPreviewNavigation({
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    galleryPositionRef.current = galleryScrollRef.current?.scrollTop ?? 0;
     setFocusedScope(focusedScopeKey);
-    galleryScrollRef.current?.scrollTo({ top: 0 });
-  }, [
-    focusedScopeKey,
-    setFocusedScope,
-    galleryScrollRef.current?.scrollTop,
-    galleryPositionRef,
-    focusReturnRef,
-    galleryScrollRef.current?.scrollTo,
-  ]);
+  }, [focusedScopeKey, setFocusedScope, focusReturnRef]);
   const handleCloseFocusedPreview = useCallback(() => {
     setFocusedScope(null);
+    // The opener sits in the inspector, which remounts once the modal closes.
     requestAnimationFrame(() => {
-      galleryScrollRef.current?.scrollTo({ top: galleryPositionRef.current });
       const returnTarget = focusReturnRef.current?.isConnected
         ? focusReturnRef.current
         : (document.querySelector<HTMLElement>(
@@ -75,13 +64,7 @@ export function useStudioPreviewNavigation({
           ) ?? galleryScrollRef.current);
       returnTarget?.focus({ preventScroll: true });
     });
-  }, [
-    setFocusedScope,
-    galleryScrollRef.current,
-    focusReturnRef.current?.isConnected,
-    galleryPositionRef.current,
-    focusReturnRef.current,
-  ]);
+  }, [setFocusedScope, galleryScrollRef, focusReturnRef]);
   // Remix feeds a finished image back into the composer as an image
   // reference. Videos are not offered: a video reference is dropped again by
   // any model without video-reference support, including Auto.

@@ -52,8 +52,8 @@ export interface StudioPlaygroundGalleryProps
 }
 
 /**
- * The scrolling results area: the focused preview of one asset, or the
- * history with its load error and retry.
+ * The scrolling results area: the history with its load error and retry,
+ * and the focused preview of one asset as a modal over it.
  */
 export default function StudioPlaygroundGallery({
   assetActions,
@@ -85,6 +85,13 @@ export default function StudioPlaygroundGallery({
   visibleJobs,
 }: StudioPlaygroundGalleryProps): ReactElement {
   const translate = useTranslations('pages.studioPlayground');
+  // Actions that load the composer close the modal, so their result shows.
+  const closeFirst =
+    <T,>(action: (value: T) => void) =>
+    (value: T) => {
+      handleCloseFocusedPreview();
+      action(value);
+    };
 
   return (
     <div
@@ -98,107 +105,104 @@ export default function StudioPlaygroundGallery({
       }
     >
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
-        {isFocusedPreview && selectedJob ? (
-          <StudioPlaygroundFocusedPreview
-            job={selectedJob}
-            jobs={visibleJobs}
-            onClose={handleCloseFocusedPreview}
-            onSelect={handleSelectJob}
-          >
-            <StudioPlaygroundInspector
-              isFocused
-              job={selectedJob}
-              onRemix={handleRemixJob}
-              onEdit={handleEditJob}
-              onAnimate={assetActions.onConvertToVideo}
-              onOpenInEditor={assetActions.onOpenInEditor}
-              transformActions={transformActions}
-              onPreviewRecovered={recoverPreview}
-              isUseAsReferenceEnabled={canUseGeneratedReference(selectedJob)}
-              onSelect={handleSelectJob}
-              onUseAsReference={handleUseGeneratedReference}
-              onUseInPost={assetActions.onPublishIngredient}
-              onVary={handleVaryRecipe}
-              parentJob={selectedParentJob}
-              runJobs={selectedRunJobs}
-            />
-          </StudioPlaygroundFocusedPreview>
-        ) : (
-          <>
-            {galleryError ? (
-              <Alert role="alert">
-                <AlertTitle>
-                  {translate(`history.${galleryError}FailedTitle`)}
-                </AlertTitle>
-                <AlertDescription>
-                  <p>{translate(`history.${galleryError}FailedDescription`)}</p>
-                  <Button
-                    aria-busy={isLoadingGallery}
-                    ariaLabel={translate('history.retry')}
-                    className="mt-3"
-                    disabled={isLoadingGallery}
-                    icon={<RotateCcw aria-hidden="true" className="size-4" />}
-                    isLoading={isLoadingGallery}
-                    onClick={refresh}
-                    size={ButtonSize.SM}
-                    variant={ButtonVariant.SECONDARY}
-                    withWrapper={false}
-                  >
-                    {translate('history.retry')}
-                  </Button>
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            {galleryError && isLoadingGallery ? (
-              <InlineMessage tone="muted">
-                {translate('history.retrying')}
-              </InlineMessage>
-            ) : null}
-            {!isLoadingGallery && !showEmptyState && !galleryError ? (
-              <InlineMessage tone="muted">
-                {translate('filters.resultCount', {
-                  count: visibleJobs.length,
-                })}
-              </InlineMessage>
-            ) : null}
-            {!isLoadingGallery &&
-            !showEmptyState &&
-            !galleryError &&
-            visibleJobs.length === 0 ? (
-              <EmptyState
-                action={{
-                  label: translate('filters.clear'),
-                  onClick: clearFilters,
-                  variant: ButtonVariant.SECONDARY,
-                }}
-                surface="card"
-                title={translate('filters.noMatch', {
-                  type:
-                    resultType === 'all'
-                      ? translate('filters.allTypes')
-                      : getStudioPlaygroundTypeConfig(resultType).label,
-                })}
-              />
-            ) : null}
-            {!showEmptyState && (isLoadingGallery || visibleJobs.length > 0) ? (
-              <StudioPlaygroundResults
-                assetActions={{
-                  ...assetActions,
-                  onCancelGeneration: cancelJob,
-                }}
+        {galleryError ? (
+          <Alert role="alert">
+            <AlertTitle>
+              {translate(`history.${galleryError}FailedTitle`)}
+            </AlertTitle>
+            <AlertDescription>
+              <p>{translate(`history.${galleryError}FailedDescription`)}</p>
+              <Button
+                aria-busy={isLoadingGallery}
+                ariaLabel={translate('history.retry')}
+                className="mt-3"
+                disabled={isLoadingGallery}
+                icon={<RotateCcw aria-hidden="true" className="size-4" />}
                 isLoading={isLoadingGallery}
-                jobs={recoveredJobs}
-                isUseAsReferenceEnabled={canUseGeneratedReference}
-                onReprompt={handleVaryRecipe}
-                onSelect={handleSelectJob}
-                onUseAsReference={handleUseGeneratedReference}
-                previewRevisions={previewRevisions}
-                selectedJobId={selectedJobId}
-              />
-            ) : null}
-          </>
-        )}
+                onClick={refresh}
+                size={ButtonSize.SM}
+                variant={ButtonVariant.SECONDARY}
+                withWrapper={false}
+              >
+                {translate('history.retry')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        {galleryError && isLoadingGallery ? (
+          <InlineMessage tone="muted">
+            {translate('history.retrying')}
+          </InlineMessage>
+        ) : null}
+        {!isLoadingGallery && !showEmptyState && !galleryError ? (
+          <InlineMessage tone="muted">
+            {translate('filters.resultCount', {
+              count: visibleJobs.length,
+            })}
+          </InlineMessage>
+        ) : null}
+        {!isLoadingGallery &&
+        !showEmptyState &&
+        !galleryError &&
+        visibleJobs.length === 0 ? (
+          <EmptyState
+            action={{
+              label: translate('filters.clear'),
+              onClick: clearFilters,
+              variant: ButtonVariant.SECONDARY,
+            }}
+            surface="card"
+            title={translate('filters.noMatch', {
+              type:
+                resultType === 'all'
+                  ? translate('filters.allTypes')
+                  : getStudioPlaygroundTypeConfig(resultType).label,
+            })}
+          />
+        ) : null}
+        {!showEmptyState && (isLoadingGallery || visibleJobs.length > 0) ? (
+          <StudioPlaygroundResults
+            assetActions={{
+              ...assetActions,
+              onCancelGeneration: cancelJob,
+            }}
+            isLoading={isLoadingGallery}
+            jobs={recoveredJobs}
+            isUseAsReferenceEnabled={canUseGeneratedReference}
+            onReprompt={handleVaryRecipe}
+            onSelect={handleSelectJob}
+            onUseAsReference={handleUseGeneratedReference}
+            previewRevisions={previewRevisions}
+            selectedJobId={selectedJobId}
+          />
+        ) : null}
       </div>
+      {isFocusedPreview && selectedJob ? (
+        <StudioPlaygroundFocusedPreview
+          job={selectedJob}
+          jobs={visibleJobs}
+          onClose={handleCloseFocusedPreview}
+          onSelect={handleSelectJob}
+        >
+          <StudioPlaygroundInspector
+            isFocused
+            job={selectedJob}
+            onRemix={closeFirst(handleRemixJob)}
+            onEdit={closeFirst(handleEditJob)}
+            onAnimate={closeFirst(assetActions.onConvertToVideo)}
+            onOpenInEditor={assetActions.onOpenInEditor}
+            transformActions={transformActions}
+            onPreviewRecovered={recoverPreview}
+            isUseAsReferenceEnabled={canUseGeneratedReference(selectedJob)}
+            onSelect={handleSelectJob}
+            onUseAsReference={closeFirst(handleUseGeneratedReference)}
+            onUseInPost={assetActions.onPublishIngredient}
+            onVary={closeFirst(handleVaryRecipe)}
+            parentJob={selectedParentJob}
+            runJobs={selectedRunJobs}
+          />
+        </StudioPlaygroundFocusedPreview>
+      ) : null}
     </div>
   );
 }
