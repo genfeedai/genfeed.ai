@@ -12,6 +12,7 @@ export const CREDENTIAL_PLATFORM = {
   LINKEDIN: 'LINKEDIN' as CredentialPlatform,
   MASTODON: 'MASTODON' as CredentialPlatform,
   PINTEREST: 'PINTEREST' as CredentialPlatform,
+  REDDIT: 'REDDIT' as CredentialPlatform,
   THREADS: 'THREADS' as CredentialPlatform,
   TIKTOK: 'TIKTOK' as CredentialPlatform,
   TWITTER: 'TWITTER' as CredentialPlatform,

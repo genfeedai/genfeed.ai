@@ -43,7 +43,10 @@ import { CONTENT_LEARNING_ACTION_IDS } from '@api/collections/workflows/template
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
+import {
+  AnalyticsMetricAvailability,
+  fromPrismaCredentialPlatform,
+} from '@genfeedai/contracts';
 import type {
   AnalyticsPersistenceContext,
   BreakoutPublicationSourceInput,
@@ -837,6 +840,38 @@ export class PostAnalyticsService extends BaseService<
       );
       throw error;
     }
+  }
+
+  async processRedditAnalytics(
+    postId: string,
+    analytics: { score: number; comments: number },
+    context: AnalyticsPersistenceContext,
+    authorization?: AnalyticsCollectionAuthorization,
+  ): Promise<void> {
+    await admitAnalyticsCollection(authorization);
+    const { OBSERVED, UNAVAILABLE } = AnalyticsMetricAvailability;
+    await this.updateTodayAnalytics(
+      postId,
+      CREDENTIAL_PLATFORM.REDDIT,
+      {
+        totalLikes: analytics.score,
+        totalComments: analytics.comments,
+        totalViews: 0,
+        metricAvailability: {
+          likes: OBSERVED,
+          comments: OBSERVED,
+          views: UNAVAILABLE,
+          impressions: UNAVAILABLE,
+          reach: UNAVAILABLE,
+          clicks: UNAVAILABLE,
+          shares: UNAVAILABLE,
+          saves: UNAVAILABLE,
+          engagementRate: UNAVAILABLE,
+        },
+      },
+      context,
+      authorization,
+    );
   }
 
   /**
