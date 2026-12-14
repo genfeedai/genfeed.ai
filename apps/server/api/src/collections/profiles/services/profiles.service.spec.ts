@@ -4,6 +4,7 @@ import type { ApplyProfileDto } from '@api/collections/profiles/dto/apply-profil
 import type { GenerateFromExamplesDto } from '@api/collections/profiles/dto/generate-from-examples.dto';
 import { ProfilesService } from '@api/collections/profiles/services/profiles.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import type { ReportedTextUsage } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { Prisma, Profile } from '@genfeedai/prisma';
@@ -16,7 +17,11 @@ type Where = Record<string, unknown>;
 
 interface StructuredRequest {
   input: Record<string, unknown>;
-  onAttempt: (input: Record<string, unknown>, output: string) => Promise<void>;
+  onAttempt: (
+    input: Record<string, unknown>,
+    output: string,
+    usage?: ReportedTextUsage,
+  ) => Promise<void>;
   schemaName: string;
 }
 
@@ -41,6 +46,8 @@ describe('ProfilesService', () => {
   let rows: Profile[];
   let charges: number[];
   let service: ProfilesService;
+  let pricedModel: Record<string, unknown>;
+  let reportedUsage: ReportedTextUsage | undefined;
 
   const seed = (
     id: string,
@@ -65,6 +72,8 @@ describe('ProfilesService', () => {
   beforeEach(() => {
     rows = [];
     charges = [];
+    pricedModel = { cost: 1, pricingType: 'flat' };
+    reportedUsage = undefined;
 
     // Every query passes the real CLOUD tenant guard, as in production.
     const guarded =
@@ -133,7 +142,11 @@ describe('ProfilesService', () => {
               video: null,
               voice: null,
             };
-        await request.onAttempt(request.input, JSON.stringify(answer));
+        await request.onAttempt(
+          request.input,
+          JSON.stringify(answer),
+          reportedUsage,
+        );
         return answer;
       },
       generateTextCompletionSync: async (
@@ -145,7 +158,10 @@ describe('ProfilesService', () => {
         _model: string,
         _input: Record<string, unknown>,
         apiKey?: string,
-      ) => ({ text: `Enhanced on ${apiKey ?? 'platform'}` }),
+      ) => ({
+        text: `Enhanced on ${apiKey ?? 'platform'}`,
+        usage: reportedUsage,
+      }),
     };
 
     service = new ProfilesService(
@@ -155,7 +171,7 @@ describe('ProfilesService', () => {
         error: () => undefined,
       } as unknown as LoggerService,
       {
-        findOne: async () => ({ cost: 1, pricingType: 'flat' }),
+        findOne: async () => pricedModel,
       } as unknown as ModelsService,
       replicate as unknown as ReplicateService,
     );
@@ -235,6 +251,41 @@ describe('ProfilesService', () => {
         inTenant(() => service.remove('foreign', ORG)),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(row('foreign')?.isDeleted).toBe(false);
+    });
+  });
+
+  describe('settled billing', () => {
+    beforeEach(() => {
+      seed('profile-1', {
+        article: { writingStyle: 'formal' },
+        usageCount: 0,
+      });
+      pricedModel = {
+        inputCostPerMillionTokens: 3,
+        outputCostPerMillionTokens: 15,
+        pricingType: 'per-token',
+      };
+      // $0.05 at the 2x text margin is 10 credits; the token estimate for
+      // these short prompts is a fraction of one.
+      reportedUsage = { completion_tokens: 50, cost: 0.05, prompt_tokens: 800 };
+    });
+
+    it('bills an enhanced prompt at the charge the provider reported', async () => {
+      await service.applyProfile(
+        { contentType: 'article', profileId: 'profile-1', prompt: 'test' },
+        ORG,
+        (amount) => charges.push(amount),
+      );
+      expect(charges).toEqual([10]);
+    });
+
+    it('bills a tone check at the charge the provider reported', async () => {
+      await service.analyzeTone(
+        { content: 'content', contentType: 'article', profileId: 'profile-1' },
+        ORG,
+        (amount) => charges.push(amount),
+      );
+      expect(charges).toEqual([10]);
     });
   });
 
