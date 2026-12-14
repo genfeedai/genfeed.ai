@@ -103,7 +103,6 @@ export class OrganicSearchService {
       for (;;) {
         const last = archive.at(-1);
         const batch = await this.prisma.searchDailyMetric.findMany({
-          where: binding,
           take: batchSize,
           ...(last
             ? {
@@ -118,6 +117,7 @@ export class OrganicSearchService {
                 skip: 1,
               }
             : {}),
+          where: binding,
           select: {
             day: true,
             generativeAi: true,
