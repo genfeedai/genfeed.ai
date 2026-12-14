@@ -10,8 +10,14 @@ interface FakeRow {
   [column: string]: unknown;
 }
 
+interface KnownRow {
+  endpoint: string;
+  key: string;
+  [column: string]: unknown;
+}
+
 /** An in-memory registry: drafts and patches land in `rows`, so tests read what was stored. */
-function deps(known: Array<{ endpoint: string; key: string }>) {
+function deps(known: KnownRow[]) {
   const rows: FakeRow[] = [];
   const createDraftModel = async (input: {
     endpoint: string;
@@ -59,7 +65,7 @@ describe('CronOpenRouterModelWatcherService', () => {
     pricing: { completion: '0.000004', prompt: '0.000001' },
   });
 
-  function watcher(known: Array<{ endpoint: string; key: string }> = []) {
+  function watcher(known: KnownRow[] = []) {
     const d = deps(known);
     const service = new CronProviderCatalogWatchersService(
       { error: () => undefined, log: () => undefined } as never,
@@ -73,7 +79,12 @@ describe('CronOpenRouterModelWatcherService', () => {
   it('drafts only the text models the registry lacks, with their token rates', async () => {
     respondWith({ data: [model('acme/new-1'), model('acme/known')] });
     const { rows, service } = watcher([
-      { endpoint: 'acme/known', key: 'acme/known' },
+      {
+        endpoint: 'acme/known',
+        inputCostPerMillionTokens: 1,
+        key: 'acme/known',
+        outputCostPerMillionTokens: 4,
+      },
     ]);
 
     const summary = await service.discoverOpenRouterModels();
@@ -87,6 +98,7 @@ describe('CronOpenRouterModelWatcherService', () => {
       }),
     ]);
     expect(summary.draftsCreated).toBe(1);
+    expect(summary.errors).toBe(0);
     expect(summary.report.newDrafts.map((draft) => draft.modelKey)).toEqual([
       'acme/new-1',
     ]);

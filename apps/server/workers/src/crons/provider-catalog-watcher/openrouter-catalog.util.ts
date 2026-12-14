@@ -1,3 +1,4 @@
+import type { OpenRouterTokenRates } from '@api/collections/models/utils/openrouter-token-rate.util';
 import { ModelCategory } from '@genfeedai/contracts';
 import { z } from 'zod';
 
@@ -38,6 +39,16 @@ const listedModel = z.object({
     .optional(),
 });
 
+const catalogList = z.object({ data: z.array(z.unknown()) });
+const catalogId = z.object({
+  id: z.string().min(1),
+  pricing: z.unknown().optional(),
+});
+const catalogPrices = z.object({
+  completion: z.string().optional(),
+  prompt: z.string().optional(),
+});
+
 /** `-1` is OpenRouter's "price depends on the request" marker; so is a missing price. */
 function perMillion(price: string | undefined): number | null {
   const perToken = Number(price);
@@ -56,7 +67,7 @@ export function parseOpenRouterCatalog(
   payload: unknown,
   now: Date,
 ): OpenRouterCatalogEntry[] {
-  const list = z.object({ data: z.array(z.unknown()) }).safeParse(payload);
+  const list = catalogList.safeParse(payload);
   if (!list.success) return [];
   const oldest =
     now.getTime() / 1000 - OPENROUTER_NEW_MODEL_WINDOW_DAYS * SECONDS_PER_DAY;
@@ -87,4 +98,27 @@ export function parseOpenRouterCatalog(
     });
   }
   return entries;
+}
+
+/**
+ * Every listed model id with its current token prices, unfiltered: a row the
+ * registry already has is checked whatever its age or shape. Only the id is
+ * required, so an odd entry never reads as a delisted model.
+ */
+export function parseOpenRouterListings(
+  payload: unknown,
+): Map<string, OpenRouterTokenRates> {
+  const listings = new Map<string, OpenRouterTokenRates>();
+  const list = catalogList.safeParse(payload);
+  if (!list.success) return listings;
+  for (const item of list.data.data) {
+    const model = catalogId.safeParse(item);
+    if (!model.success) continue;
+    const prices = catalogPrices.safeParse(model.data.pricing);
+    listings.set(model.data.id, {
+      inputUsdPerMillion: perMillion(prices.data?.prompt),
+      outputUsdPerMillion: perMillion(prices.data?.completion),
+    });
+  }
+  return listings;
 }

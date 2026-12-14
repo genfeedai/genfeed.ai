@@ -966,6 +966,32 @@ describe('ModelsService', () => {
       }),
     );
   });
+  it('leaves a pending OpenRouter list price for the pricing page when approving the model', async () => {
+    modelDelegate.findFirst.mockResolvedValue(
+      makeModel({
+        category: ModelCategory.TEXT,
+        endpoint: 'acme/chat',
+        pendingProviderContractVersion: 'openrouter-token-rates:next',
+        provider: ModelProvider.OPENROUTER,
+        reviewedProviderContractVersion: 'ceiling',
+      }),
+    );
+    providerContractDelegate.findUnique.mockResolvedValue({
+      id: 'contract-1',
+      pricing: { kind: 'openrouter-token-rates' },
+      version: 'openrouter-token-rates:next',
+    });
+    modelDelegate.update.mockResolvedValue(makeModel());
+
+    await service.approveRegistryModel('model-1', {}, 'operator-1');
+
+    const data = modelDelegate.update.mock.calls.at(-1)?.[0]?.data;
+    expect(data).not.toHaveProperty('pendingProviderContractVersion');
+    expect(data).not.toHaveProperty('reviewedProviderContractVersion');
+    expect(data).not.toHaveProperty('providerInputSchema');
+    expect(providerContractDelegate.update).not.toHaveBeenCalled();
+  });
+
   it('records the seed-owned fields an operator edits on a platform model', async () => {
     modelDelegate.findUnique.mockResolvedValue(
       makeModel({ operatorOverriddenFields: ['label'], organizationId: null }),

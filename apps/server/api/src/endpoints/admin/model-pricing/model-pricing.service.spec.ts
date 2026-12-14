@@ -4,6 +4,11 @@ import {
 } from '@api/collections/models/testing/cloud-guarded-delegate';
 import { projectModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import {
+  buildOpenRouterTokenRatePricing,
+  OPENROUTER_TOKEN_RATE_FAMILY,
+  openRouterTokenRateVersion,
+} from '@api/collections/models/utils/openrouter-token-rate.util';
+import {
   AdminModelPricingService,
   projectAdminModelPricing,
 } from '@api/endpoints/admin/model-pricing/model-pricing.service';
@@ -790,6 +795,180 @@ describe('operator model pricing projection', () => {
         service.approveRates('missing', 'user-1', 'rates-v2'),
       ).rejects.toThrow('not found');
     });
+  });
+});
+
+describe('OpenRouter list price changes', () => {
+  const observed = { inputUsdPerMillion: 2, outputUsdPerMillion: 8 };
+  const version = openRouterTokenRateVersion(observed);
+  const textModel = {
+    ...model,
+    category: 'text',
+    defaultDuration: null,
+    durations: [],
+    endpoint: 'acme/chat',
+    inputCostPerMillionTokens: 1,
+    key: 'acme/chat',
+    operatorOverriddenFields: ['label'],
+    outputCostPerMillionTokens: 4,
+    pendingProviderContractVersion: version,
+    pricingType: 'flat',
+    provider: 'openrouter',
+    providerSyncStatus: 'review_required',
+  } as unknown as Model;
+  const tokenContract = {
+    ...contract,
+    billingUnit: null,
+    endpoint: 'acme/chat',
+    pricing: buildOpenRouterTokenRatePricing(
+      observed,
+      'https://openrouter.ai/api/v1/models',
+      new Date(retrievedAt),
+    ),
+    provider: 'openrouter',
+    reviewStatus: 'pending',
+    schemaFamily: OPENROUTER_TOKEN_RATE_FAMILY,
+    unitPrice: null,
+    version,
+  } as unknown as ModelProviderContract;
+
+  function serviceFor(row: Model) {
+    const modelUpdate = vi.fn().mockResolvedValue({ count: 1 });
+    const contractUpdate = vi.fn().mockResolvedValue({});
+    const transaction = {
+      model: {
+        findFirst: vi
+          .fn()
+          .mockResolvedValue({ ...row, providerContracts: [tokenContract] }),
+        updateMany: modelUpdate,
+      },
+      modelProviderContract: { update: contractUpdate },
+      platformSetting: {
+        findFirst: vi
+          .fn()
+          .mockResolvedValue({ marginMultiplierGeneration: 3.33 }),
+      },
+    };
+    const service = new AdminModelPricingService({
+      $transaction: async (
+        fn: (client: typeof transaction) => Promise<unknown>,
+      ) => fn(transaction),
+    } as never);
+    return { contractUpdate, modelUpdate, service };
+  }
+
+  it('shows a changed price as orange with old and new rates to approve', () => {
+    const row = projectAdminModelPricing(
+      textModel,
+      [tokenContract],
+      3.33,
+      retrievedAt,
+    );
+
+    expect(row.attentionLevel).toBe('orange');
+    expect(row.attention.map((item) => item.code)).toEqual([
+      'price_change_pending',
+    ]);
+    expect(row.isRateApprovalAvailable).toBe(true);
+    expect(row.pendingRateChanges).toEqual([
+      {
+        component: 'input',
+        newPriceUsd: 0.000002,
+        oldPriceUsd: 0.000001,
+        unit: 'input-token',
+        variant: 'input tokens',
+      },
+      {
+        component: 'output',
+        newPriceUsd: 0.000008,
+        oldPriceUsd: 0.000004,
+        unit: 'output-token',
+        variant: 'output tokens',
+      },
+    ]);
+    expect(row.pending?.sourceUrl).toBe('https://openrouter.ai/api/v1/models');
+    expect(row.inputCostPerMillionTokens).toBe(1);
+    expect(row.outputCostPerMillionTokens).toBe(4);
+  });
+
+  it('writes the token columns only on approval and pins them against the seed', async () => {
+    const { contractUpdate, modelUpdate, service } = serviceFor(textModel);
+
+    await service.approveRates('model', 'user-1', version);
+
+    const update = modelUpdate.mock.calls[0]?.[0];
+    expect(update.where).toMatchObject({
+      id: 'model',
+      operatorOverriddenFields: { equals: ['label'] },
+      providerSyncStatus: 'review_required',
+      pendingProviderContractVersion: version,
+    });
+    expect(update.data).toEqual({
+      inputCostPerMillionTokens: 2,
+      operatorOverriddenFields: [
+        'label',
+        'inputCostPerMillionTokens',
+        'outputCostPerMillionTokens',
+      ],
+      outputCostPerMillionTokens: 8,
+      pendingProviderContractVersion: null,
+      providerSyncFailedAt: null,
+      providerSyncFailureCode: null,
+      providerSyncStatus: 'fresh',
+      reviewedAt: expect.any(Date),
+      reviewedBy: 'user-1',
+    });
+    expect(contractUpdate).toHaveBeenCalledWith({
+      data: {
+        reviewStatus: 'approved',
+        reviewedAt: expect.any(Date),
+        reviewedBy: 'user-1',
+      },
+      where: {
+        provider_endpoint_version: {
+          endpoint: 'acme/chat',
+          provider: 'openrouter',
+          version,
+        },
+      },
+    });
+  });
+
+  it('keeps the delisting warning when a pending token rate is approved', async () => {
+    const delisted = {
+      ...textModel,
+      providerSyncStatus: 'delisted',
+      providerSyncFailureCode: 'delisted_by_provider',
+    };
+    const { service, modelUpdate } = serviceFor(delisted);
+    await service.approveRates('model', 'user-1', version);
+    expect({
+      ...delisted,
+      ...modelUpdate.mock.calls[0]?.[0].data,
+    }).toMatchObject({
+      providerSyncStatus: 'delisted',
+      providerSyncFailureCode: 'delisted_by_provider',
+      pendingProviderContractVersion: null,
+    });
+  });
+
+  it('refuses a price the operator did not review', async () => {
+    const { modelUpdate, service } = serviceFor(textModel);
+
+    await expect(
+      service.approveRates('model', 'user-1', 'openrouter-token-rates:old'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(modelUpdate).not.toHaveBeenCalled();
+  });
+
+  it('offers nothing to approve on a retired model', async () => {
+    const retired = { ...textModel, lifecycle: 'RETIRED' } as unknown as Model;
+    const { modelUpdate, service } = serviceFor(retired);
+
+    await expect(
+      service.approveRates('model', 'user-1', version),
+    ).rejects.toThrow('No pending provider rates differ');
+    expect(modelUpdate).not.toHaveBeenCalled();
   });
 });
 
