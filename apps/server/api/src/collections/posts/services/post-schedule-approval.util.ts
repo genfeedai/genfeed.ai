@@ -3,6 +3,7 @@ import type { ScheduledPostWorkflowQueueService } from '@api/collections/posts/s
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 import { BadRequestException } from '@nestjs/common';
 
 const PUBLISHABLE_EXECUTION_STATES = new Set<string>([
@@ -64,57 +65,65 @@ export async function bindScheduledPublishApproval(
 }
 
 /** Persist approval alongside the schedule. Dispatch only after commit. */
-export async function prepareScheduledPublishApproval(
-  context: Omit<ScheduledPublishApprovalContext, 'scheduledPostWorkflowQueue'>,
-  transaction?: Prisma.TransactionClient,
-): Promise<ScheduledPostWorkflowInput | undefined> {
-  const { post } = context;
-  if (post.parentId) {
-    return;
-  }
-  if (!needsScheduledPublishApproval(post.targetExecutionState)) {
-    return;
-  }
-  if (!context.publishApprovalsService) {
-    throw new BadRequestException(
-      'Scheduling a post requires the publish approval service.',
-    );
-  }
-  const actorUserId = context.actorUserId || post.userId;
-  if (!actorUserId) {
-    throw new BadRequestException(
-      'Scheduling a post requires an actor user id.',
-    );
-  }
-  if (!post.organizationId) {
-    throw new BadRequestException(
-      'Scheduling a post requires an organization id.',
-    );
-  }
+export const prepareScheduledPublishApproval = traced(
+  'prepareScheduledPublishApproval',
+  async (
+    context: Omit<
+      ScheduledPublishApprovalContext,
+      'scheduledPostWorkflowQueue'
+    >,
+    transaction?: Prisma.TransactionClient,
+  ): Promise<ScheduledPostWorkflowInput | undefined> => {
+    const { post } = context;
+    if (post.parentId) {
+      return;
+    }
+    if (!needsScheduledPublishApproval(post.targetExecutionState)) {
+      return;
+    }
+    if (!context.publishApprovalsService) {
+      throw new BadRequestException(
+        'Scheduling a post requires the publish approval service.',
+      );
+    }
+    const actorUserId = context.actorUserId || post.userId;
+    if (!actorUserId) {
+      throw new BadRequestException(
+        'Scheduling a post requires an actor user id.',
+      );
+    }
+    if (!post.organizationId) {
+      throw new BadRequestException(
+        'Scheduling a post requires an organization id.',
+      );
+    }
 
-  const isDueNow = isScheduledPublishDueNow(post.scheduledDate);
-  const approval = await context.publishApprovalsService.createForCurrentPost({
-    ...(transaction ? { transaction } : {}),
-    actorUserId,
-    mode: isDueNow ? 'immediate' : 'scheduled',
-    organizationId: post.organizationId,
-    postId: String(post.id),
-    provenance: {
-      surface: context.provenanceSurface ?? 'posts-service',
-    },
-  });
+    const isDueNow = isScheduledPublishDueNow(post.scheduledDate);
+    const approval = await context.publishApprovalsService.createForCurrentPost(
+      {
+        ...(transaction ? { transaction } : {}),
+        actorUserId,
+        mode: isDueNow ? 'immediate' : 'scheduled',
+        organizationId: post.organizationId,
+        postId: String(post.id),
+        provenance: {
+          surface: context.provenanceSurface ?? 'posts-service',
+        },
+      },
+    );
 
-  if (!isDueNow) {
-    return;
-  }
+    if (!isDueNow) {
+      return;
+    }
 
-  return {
-    approvalId: approval.id,
-    operationId: approval.operationId,
-    organizationId: post.organizationId,
-    postId: String(post.id),
-    source: 'publish_now',
-    userId: actorUserId,
-    versionPinId: approval.artifactVersionPinId,
-  };
-}
+    return {
+      approvalId: approval.id,
+      operationId: approval.operationId,
+      organizationId: post.organizationId,
+      postId: String(post.id),
+      source: 'publish_now',
+      userId: actorUserId,
+      versionPinId: approval.artifactVersionPinId,
+    };
+  },
+);
