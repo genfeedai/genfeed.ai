@@ -1,9 +1,14 @@
+import { AuthWhoamiController } from '@api/auth/controllers/auth-whoami.controller';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
 import { createMockExecutionContext } from '@api-test/mocks/controller.mocks';
 import { mockRequest as buildMockRequest } from '@api-test/mocks/service.mocks';
-import { ActionOrigin, ApiKeyCategory } from '@genfeedai/contracts';
+import {
+  ActionOrigin,
+  ApiKeyCategory,
+  MCP_ACTION_ORIGIN_PROOF_HEADER,
+} from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import {
   type ExecutionContext,
@@ -110,6 +115,49 @@ describe('ApiKeyAuthGuard', () => {
   });
 
   describe('canActivate', () => {
+    it.each([
+      [true, true, true],
+      [true, false, false],
+      [false, true, false],
+    ])(
+      'selects a dedicated budget only for signed identity requests (identity %s, trusted %s)',
+      async (identity, trusted, allowed) => {
+        mockContext = createMockExecutionContext({
+          request: {
+            ...request,
+            headers: {
+              ...request.headers,
+              [MCP_ACTION_ORIGIN_PROOF_HEADER]: 'test-proof',
+            },
+          },
+          response: { setHeader: vi.fn() },
+        });
+        guard = new ApiKeyAuthGuard(apiKeysService, new Reflector());
+        vi.mocked(mockContext.getClass).mockReturnValue(AuthWhoamiController);
+        vi.mocked(mockContext.getHandler).mockReturnValue(
+          identity ? AuthWhoamiController.prototype.whoami : () => undefined,
+        );
+        vi.spyOn(apiKeysService, 'findByKey').mockResolvedValue(mockApiKey);
+        vi.spyOn(apiKeysService, 'isIpAllowed').mockReturnValue(true);
+        vi.spyOn(apiKeysService, 'hasTrustedMcpOriginProof').mockReturnValue(
+          trusted,
+        );
+        vi.spyOn(apiKeysService, 'checkRateLimit').mockImplementation(
+          async (_key, budget) => ({
+            allowed: budget === 'mcp-identity',
+            limit: 60,
+            retryAfterSeconds: 5,
+          }),
+        );
+        if (allowed)
+          await expect(guard.canActivate(mockContext)).resolves.toBe(true);
+        else
+          await expect(guard.canActivate(mockContext)).rejects.toMatchObject({
+            status: 429,
+          });
+      },
+    );
+
     it('should throw UnauthorizedException when no authorization header', async () => {
       request = buildMockRequest({ ...request, headers: {} });
       mockContext = createMockExecutionContext({ request });

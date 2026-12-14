@@ -2,12 +2,18 @@ import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { parseAuthorizationHeader } from '@libs/auth/authorization-header';
+import type { LoggerService } from '@libs/logger/logger.service';
+import type { RedisService } from '@libs/redis/redis.service';
+import type { ConfigService } from '@mcp/config/config.service';
 import { getMcpWwwAuthenticateHeader } from '@mcp/mcp/setup-page';
 import {
   AUTH_UNAVAILABLE_RETRY_AFTER_SECONDS,
   type AuthResult,
 } from '@mcp/services/auth.service';
-import type { RateLimitResult } from '@mcp/services/rate-limit.service';
+import {
+  type RateLimitResult,
+  RateLimitService,
+} from '@mcp/services/rate-limit.service';
 import type { McpAuthMiddlewareDependencies } from '@mcp/shared/interfaces/mcp-auth-middleware.interface';
 import type { McpRequest } from '@mcp/shared/interfaces/mcp-request.interface';
 import { mcpAccessModeMiddleware } from '@mcp/shared/middleware/mcp-access-mode.middleware';
@@ -115,6 +121,52 @@ describe('createMcpAuthMiddleware mounted HTTP boundary', () => {
     });
   });
 
+  it('isolates concurrent startup, anonymous challenges and tool traffic', async () => {
+    const limiter = new RateLimitService(
+      { getPublisher: () => null } as unknown as RedisService,
+      { get: () => undefined } as unknown as ConfigService,
+      { warn: () => {} } as unknown as LoggerService,
+    );
+    consume.mockImplementation(limiter.consume.bind(limiter));
+    const burst = (n: number, send: () => Promise<Response>) =>
+      Promise.all(Array.from({ length: n }, send));
+    const challenges = await burst(120, () => request('/mcp', 'GET', null));
+    expect(
+      challenges.every(
+        (r) => r.status === 401 && r.headers.has('www-authenticate'),
+      ),
+    ).toBe(true);
+    expect((await request('/mcp', 'POST', null, 'initialize')).status).toBe(
+      429,
+    );
+    expect((await request('/mcp', 'POST', null, 'tools/list')).status).toBe(
+      200,
+    );
+    const methods = [
+      'initialize',
+      'notifications/initialized',
+      'tools/list',
+      'resources/list',
+      'resources/templates/list',
+      'prompts/list',
+    ];
+    for (const method of methods) {
+      const responses = await burst(60, () =>
+        request('/mcp', 'POST', token, method),
+      );
+      expect(responses.every((r) => r.status === 200)).toBe(true);
+    }
+    const blocked = await request('/mcp', 'POST', token, 'initialize');
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect((await request()).headers.get('ratelimit-remaining')).toBe('59');
+    expect(
+      (await request('/mcp', 'POST', token, 'resources/read')).headers.get(
+        'ratelimit-remaining',
+      ),
+    ).toBe('58');
+  });
+
   function request(
     route = '/mcp',
     method = 'POST',
@@ -170,7 +222,7 @@ describe('createMcpAuthMiddleware mounted HTTP boundary', () => {
       });
       expect(authenticateRequest).toHaveBeenCalledWith(token);
       expect(keyFor).toHaveBeenCalledWith(token, '127.0.0.1');
-      expect(consume).toHaveBeenCalledWith('synthetic-token-key');
+      expect(consume).toHaveBeenCalledWith('synthetic-token-key', 'standard');
       rejected();
     },
   );

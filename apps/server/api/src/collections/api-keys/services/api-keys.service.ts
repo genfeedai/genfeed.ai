@@ -912,8 +912,17 @@ export class ApiKeysService extends BaseService<
    * cloud, or the per-key limit off cloud. `allowed` is false when the limit
    * is exceeded or the org's tier has no API access.
    */
-  async checkRateLimit(apiKey: ApiKeyDocument): Promise<ApiKeyRateLimitResult> {
-    const effectiveLimit = await this.resolveEffectiveRateLimit(apiKey);
+  async checkRateLimit(
+    apiKey: ApiKeyDocument,
+    budget: 'api' | 'mcp-identity' = 'api',
+  ): Promise<ApiKeyRateLimitResult> {
+    const tierLimit = await this.resolveEffectiveRateLimit(apiKey);
+    // Signed whoami requests still require plan access. Reserve one identity
+    // check per startup message (6) and ordinary request (1) at 60/minute.
+    const effectiveLimit =
+      budget === 'mcp-identity' && (tierLimit === null || tierLimit > 0)
+        ? 420
+        : tierLimit;
 
     // No platform-enforced ceiling (Enterprise custom, or non-cloud unlimited).
     if (effectiveLimit === null) {
@@ -944,7 +953,10 @@ export class ApiKeysService extends BaseService<
       return { allowed: true, limit: effectiveLimit, retryAfterSeconds: 0 };
     }
 
-    const key = `rateLimit:${apiKey.id}`;
+    const key =
+      budget === 'mcp-identity'
+        ? `rateLimit:mcp-identity:${apiKey.id}`
+        : `rateLimit:${apiKey.id}`;
     const now = Date.now();
     const windowStart = now - ApiKeysService.RATE_LIMIT_WINDOW_MS;
     const ttlSeconds =
