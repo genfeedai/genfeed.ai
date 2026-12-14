@@ -566,8 +566,8 @@ export default function FollowSourceModal({
                       : candidates.every((candidate) => candidate.isSearch)
                         ? translate('searchHint')
                         : selectableCandidates.length
-                        ? `${selectableCandidates.length} account${selectableCandidates.length === 1 ? '' : 's'} available`
-                        : 'No new accounts to follow'}
+                          ? `${selectableCandidates.length} account${selectableCandidates.length === 1 ? '' : 's'} available`
+                          : 'No new accounts to follow'}
                   </p>
                   {selectableCandidates.length > 0 ? (
                     <div className="flex gap-1">

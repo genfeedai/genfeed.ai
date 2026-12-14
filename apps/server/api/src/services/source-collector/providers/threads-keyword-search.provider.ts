@@ -14,7 +14,10 @@ import {
   THREADS_API_VERSION,
   THREADS_GRAPH_URL,
 } from '@genfeedai/integrations';
-import { isRecord, readNonEmptyString } from '@genfeedai/utils/data/extract.util';
+import {
+  isRecord,
+  readNonEmptyString,
+} from '@genfeedai/utils/data/extract.util';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
