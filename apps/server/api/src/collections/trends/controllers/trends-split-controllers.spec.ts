@@ -92,6 +92,44 @@ describe('Trends split controllers', () => {
     },
   );
 
+  it.each([
+    ['getVideoCover', 'videos/:id/cover', 'getVideoCover'],
+    ['getReferenceCover', 'references/:id/cover', 'getReferenceCover'],
+    ['getSourcePostCover', 'source-posts/:id/cover', 'getSourcePostCover'],
+  ] as const)(
+    'repairs an expired cover through %s',
+    async (methodName, path, serviceMethod) => {
+      const handler = Reflect.get(
+        TrendsAnalyticsController.prototype,
+        methodName,
+      ) as object;
+      expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe(path);
+      expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(
+        RequestMethod.POST,
+      );
+
+      const cover = { thumbnailUrl: 'https://cdn.test/cover.jpg' };
+      const coverService = {
+        getReferenceCover: vi.fn(async () => cover),
+        getSourcePostCover: vi.fn(async () => cover),
+        getVideoCover: vi.fn(async () => cover),
+      };
+      const controller = new TrendsAnalyticsController(
+        trendsService as unknown as TrendsService,
+        {} as never,
+        coverService as never,
+      );
+
+      await expect(
+        controller[methodName]('row-1', user as never),
+      ).resolves.toEqual(cover);
+      expect(coverService[serviceMethod]).toHaveBeenCalledWith(
+        'row-1',
+        ...(methodName === 'getSourcePostCover' ? [user] : []),
+      );
+    },
+  );
+
   it('registers static sibling controllers before the wildcard controller', () => {
     const controllers = Reflect.getMetadata(
       MODULE_METADATA.CONTROLLERS,

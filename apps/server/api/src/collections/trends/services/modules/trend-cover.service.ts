@@ -142,7 +142,7 @@ export class TrendCoverService {
 
     const key = `${target.store}:${target.id}`;
     const running = this.inFlight.get(key);
-    if (running) {
+    if (running !== undefined) {
       return running;
     }
     const started = this.storeFreshCover(target, target.sourceUrl).finally(
