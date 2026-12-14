@@ -6340,10 +6340,25 @@ describe('AgentToolExecutorService', () => {
       ['get_newsletter_results', {}],
       ['send_newsletter', sendParameters],
     ] as const)(
-      '%s is refused for a brand the member cannot use',
+      '%s works in a brand the member can use and is refused in any other',
       async (toolName, parameters) => {
-        const { execute, service, systemWorkflowRunner } =
+        const { approvals, execute, service, systemWorkflowRunner } =
           withNewsletterHandler('auto');
+        approvals.createPending.mockResolvedValue({
+          id: 'newsletter-approval-1',
+          status: 'PENDING',
+          toolName,
+        });
+        const allowed = await service.executeTool(
+          toolName,
+          { ...parameters, brandId: 'brand-A' },
+          { ...scopedContext('brand-A'), hostSupportsApproval: true },
+        );
+        expect(allowed.error).toBeUndefined();
+        execute.mockClear();
+        approvals.createPending.mockClear();
+        systemWorkflowRunner.runWorkflow.mockClear();
+
         Object.assign(service, {
           brandAccessService: brandAccessFixture({
             member: {
@@ -6367,6 +6382,7 @@ describe('AgentToolExecutorService', () => {
           success: false,
         });
         expect(systemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
+        expect(approvals.createPending).not.toHaveBeenCalled();
         expect(execute).not.toHaveBeenCalled();
       },
     );
