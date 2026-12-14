@@ -1,5 +1,12 @@
 {
   "organicSearch": {
+    "aiSearch": "Aperçus IA et Mode IA de Google",
+    "archive": "Télécharger l’historique quotidien (CSV)",
+    "noArchive": "L’historique apparaîtra après la première synchronisation contenant des données.",
+    "citations": "Citations et mentions IA",
+    "importHint": "Ouvrez un CSV Bing ou Clarity, ou préparez les données ChatGPT Business Hub avec les colonnes Date, Mentions et Website Clicks. Le fichier reste dans cet onglet.",
+    "invalidCsv": "CSV de 2 Mo maximum avec date, page, sujet ou requête et nombres entiers de citations, mentions ou clics. En-têtes en anglais.",
+    "topRows": "{count} premières lignes sur {total} selon le premier indicateur",
     "title": "Recherche naturelle",
     "briefs": "Opportunités de recherche",
     "property": "Choisir une propriété",

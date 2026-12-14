@@ -18,6 +18,16 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
     searchReport: async ({ brandId }: { brandId: string }) => ({
       properties: ['sc-domain:example.com'],
       report: {
+        siteUrl: 'sc-domain:example.com',
+        current: { clicks: 20, impressions: 100, ctr: 0.2, position: 4 },
+        previous: { clicks: 10, impressions: 100, ctr: 0.1, position: 5 },
+        generativeAi: {
+          current: { clicks: 3, impressions: 12, ctr: 0.25 },
+          previous: null,
+        },
+        queries: [],
+        sitemaps: [],
+        audits: [],
         startDate: '2026-10-01',
         endDate: '2026-10-28',
         opportunities: [
@@ -49,4 +59,14 @@ it('turns the selected brand opportunity into an editable brief only on request'
   expect(draft).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'use' }));
   expect(draft).toHaveBeenCalledWith('Restyle guide for brand');
+});
+
+it('separates AI metrics and exposes daily history on the analytics view', async () => {
+  render(<OrganicSearchPanel />, { wrapper: queryClientWrapper() });
+  fireEvent.click(screen.getByText('title'));
+  expect(await screen.findByText('aiSearch')).toBeInTheDocument();
+  expect(screen.getByText('25%')).toBeInTheDocument();
+  expect(screen.getByText('20%')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'archive' }));
+  expect(await screen.findByText('noArchive')).toBeInTheDocument();
 });

@@ -10,7 +10,30 @@ describe('website robots.txt', () => {
     expect(body).toContain(
       'Content-Signal: ai-train=no, search=yes, ai-input=yes',
     );
-    expect(body).toContain('User-agent: GPTBot');
+    expect(body).not.toContain('Claude-Web');
+    for (const agent of [
+      '*',
+      'OAI-SearchBot',
+      'ChatGPT-User',
+      'Claude-SearchBot',
+      'Claude-User',
+      'PerplexityBot',
+      'Googlebot',
+      'bingbot',
+    ]) {
+      const group = body
+        .split('\n\n')
+        .find((block) => block.split('\n').includes(`User-agent: ${agent}`));
+      expect(group).toContain('Allow: /');
+      expect(group).toContain('Disallow: /private/');
+    }
+    for (const agent of ['GPTBot', 'ClaudeBot', 'CCBot']) {
+      expect(
+        body
+          .split('\n\n')
+          .find((block) => block.includes(`User-agent: ${agent}\n`)),
+      ).toMatch(/^Disallow: \/$/m);
+    }
     expect(body).toContain('Sitemap: https://genfeed.ai/sitemap.xml');
     expect(body).toContain('LLM-Context: https://genfeed.ai/llms.txt');
   });

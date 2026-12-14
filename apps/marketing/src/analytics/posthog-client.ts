@@ -2,6 +2,7 @@
 
 import { pushGoogleTagManagerEvent } from '@ui/shell/google-tag-manager';
 import type { BeforeSendFn, PostHog } from 'posthog-js';
+import { aiAssistant } from './ai-assistant';
 import {
   deriveWebsiteEventsFromCta,
   type WebsiteAnalyticsEvent,
@@ -61,6 +62,7 @@ interface TrackedCtaEventDetail {
 }
 
 let client: PostHog | null = null;
+let assistant: string | undefined;
 let hasInitStarted = false;
 const pendingEvents: PendingEvent[] = [];
 
@@ -228,6 +230,10 @@ const protectWebsiteAnalytics: BeforeSendFn = (event) => {
   event.properties = scrubWebsiteAnalyticsValue(
     event.properties,
   ) as typeof event.properties;
+  if (assistant && event.properties) {
+    event.properties.acquisition_channel = 'AI Assistant';
+    event.properties.ai_assistant = assistant;
+  }
   if (event.$set) {
     event.$set = scrubWebsiteAnalyticsValue(event.$set) as typeof event.$set;
   }
@@ -307,6 +313,7 @@ export function initWebsiteAnalytics(): void {
     return;
   }
   hasInitStarted = true;
+  assistant = aiAssistant(window.location.search, document.referrer);
 
   window.addEventListener(
     'genfeed:marketing:button-click',
@@ -325,6 +332,7 @@ export function __resetWebsiteAnalyticsForTests(): void {
     );
   }
   client = null;
+  assistant = undefined;
   hasInitStarted = false;
   pendingEvents.length = 0;
 }

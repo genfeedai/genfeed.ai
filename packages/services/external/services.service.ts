@@ -296,7 +296,12 @@ export class ServicesService extends BaseService<CredentialOAuth | Credential> {
   }
 
   async searchReport(
-    params: { brandId: string; days: number; siteUrl?: string },
+    params: {
+      brandId: string;
+      days: number;
+      siteUrl?: string;
+      archive?: boolean;
+    },
     signal?: AbortSignal,
   ): Promise<OrganicSearchResult> {
     return (

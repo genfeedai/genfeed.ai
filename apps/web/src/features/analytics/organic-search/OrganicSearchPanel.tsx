@@ -30,6 +30,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 
+import { CitationReport, SearchArchive } from './SearchFiles';
+
 type PanelProps = { onBrief?: (brief: string) => void };
 const metrics = ['clicks', 'impressions', 'ctr', 'position'] as const;
 const dimensions = [
@@ -139,6 +141,7 @@ function Report({
           {t('connect')}
         </Link>
       </div>
+      {!onBrief ? <CitationReport key={siteUrl ?? brandId} /> : null}
       {query.isPending ? (
         <InlineMessage tone="muted">{t('loading')}</InlineMessage>
       ) : null}
@@ -167,7 +170,16 @@ function Report({
               </>,
             ]}
           />
-          {!onBrief ? <SearchMetricsTable report={report} /> : null}
+          {!onBrief ? (
+            <>
+              <SearchMetricsTable report={report} />
+              <SearchArchive
+                key={report.siteUrl}
+                brandId={brandId}
+                siteUrl={report.siteUrl}
+              />
+            </>
+          ) : null}
           <h3 className="font-semibold">{t('briefs')}</h3>
           {weeklyReview ? (
             <Button
@@ -278,7 +290,10 @@ function SearchMetricsTable({ report }: { report: OrganicSearchReport }) {
   const t = useTranslations('common.organicSearch');
   const locale = useLocale();
   const [group, setGroup] = useState<(typeof dimensions)[number]>('queries');
-  function value(row: SearchMetrics, key: keyof SearchMetrics) {
+  function value<K extends keyof SearchMetrics>(
+    row: Pick<SearchMetrics, K | 'impressions'>,
+    key: K,
+  ) {
     if (key === 'position' && !row.impressions) return '—';
     return row[key].toLocaleString(locale, {
       style: key === 'ctr' ? 'percent' : 'decimal',
@@ -300,6 +315,34 @@ function SearchMetricsTable({ report }: { report: OrganicSearchReport }) {
           </div>
         ))}
       </dl>
+      <h3 className="font-semibold">{t('aiSearch')}</h3>
+      {report.generativeAi ? (
+        report.generativeAi.current || report.generativeAi.previous ? (
+          <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {(['clicks', 'impressions', 'ctr'] as const).map((metric) => (
+              <div key={metric} className="border-l border-border pl-3">
+                <dt>{t(metric)}</dt>
+                <dd className="text-xl font-semibold tabular-nums">
+                  {report.generativeAi?.current
+                    ? value(report.generativeAi.current, metric)
+                    : '—'}
+                </dd>
+                <dd className="text-xs text-muted-foreground">
+                  {t('prior')}{' '}
+                  {report.generativeAi?.previous
+                    ? value(report.generativeAi.previous, metric)
+                    : '—'}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p>{t('noData')}</p>
+        )
+      ) : (
+        <p>{t('unavailable')}</p>
+      )}
+      <h3 className="font-semibold">{t('title')}</h3>
       <div className="overflow-x-auto">
         <SegmentedControl
           ariaLabel={t('title')}
