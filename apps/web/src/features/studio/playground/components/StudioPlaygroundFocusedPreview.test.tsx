@@ -149,15 +149,20 @@ describe('focused Playground iteration', () => {
     );
     expect(onSelect).toHaveBeenCalledExactlyOnceWith(jobs[1]);
   });
-  it('focuses the close control and closes on keyboard Escape', async () => {
+  it('opens as a modal dialog over the gallery and closes on Escape', async () => {
     const { onClose } = renderPreview();
-    expect(
-      screen.getByRole('button', { name: 'Back to gallery' }),
-    ).toHaveFocus();
+    const dialog = screen.getByRole('dialog', { name: 'Focused preview' });
+    expect(dialog).toHaveAttribute('data-testid', 'studio-focused-preview');
+    expect(dialog).toContainElement(screen.getByText('Existing inspector'));
     await userEvent.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
   });
-  it('leaves Escape to a text editor or active dialog and never closes through it', () => {
+  it('closes from the dialog close button', async () => {
+    const { onClose } = renderPreview();
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+  it('leaves Escape to a text editor before closing', async () => {
     const onClose = vi.fn();
     render(
       <StudioPlaygroundFocusedPreview
@@ -166,24 +171,17 @@ describe('focused Playground iteration', () => {
         onClose={onClose}
         onSelect={vi.fn()}
       >
-        <div>
-          <textarea aria-label="Describe edits" />
-          <div role="dialog" aria-label="Confirm">
-            <button type="button">Cancel</button>
-          </div>
-        </div>
+        <textarea aria-label="Describe edits" />
       </StudioPlaygroundFocusedPreview>,
     );
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), {
-      key: 'Escape',
-    });
     expect(onClose).not.toHaveBeenCalled();
   });
   it('never substitutes stale thumbnail URLs while authorization is pending', () => {
     state.pending = true;
-    const { container } = renderPreview();
-    expect(container.querySelector('img')).toBeNull();
+    renderPreview();
+    // The dialog portals out of the render container.
+    expect(document.body.querySelector('img')).toBeNull();
     expect(screen.getByRole('button', { name: 'Asset b' })).toBeEnabled();
   });
   it.each(['brand', 'organization'])(

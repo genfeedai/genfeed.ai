@@ -5,11 +5,18 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthorizedMediaPreview } from '@hooks/media/use-authorized-media-preview';
 import { Button } from '@ui/primitives/button';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@ui/primitives/dialog';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { ArrowLeft, ChevronLeft, ChevronRight, ImageOff } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ImageOff } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef } from 'react';
 import { resolveFocusedStudioJobs } from '@/features/studio/playground/utils/studio-playground-gallery';
 import { studioAssetAccessibleLabel } from '@/features/studio/playground/utils/studio-playground-recipe';
 import type {
@@ -49,7 +56,10 @@ function FocusedThumbnail({
   );
 }
 
-/** In-page media iteration; the workspace retains its only composer and draft. */
+/**
+ * One asset in a full-size modal over the gallery. The gallery and the
+ * composer stay mounted underneath, so the draft and scroll position survive.
+ */
 export default function StudioPlaygroundFocusedPreview({
   children,
   job,
@@ -67,116 +77,113 @@ export default function StudioPlaygroundFocusedPreview({
       (!orgId ||
         !candidate.ingredient.organizationId ||
         candidate.ingredient.organizationId === orgId));
-  const closeRef = useRef<HTMLButtonElement>(null);
   const navigation = jobs.filter(
     (candidate) => isInScope(candidate) && !candidate.ingredient?.isDeleted,
   );
   const groups = resolveFocusedStudioJobs(job, navigation);
   const index = navigation.findIndex((candidate) => candidate.id === job.id);
-  // use-effect-audit: ignore drives a DOM element or browser API
-  useEffect(() => {
-    closeRef.current?.focus();
-  }, []);
-  // use-effect-audit: ignore subscribes to browser events
-  useEffect(() => {
-    const handleEscape = (event: KeyboardEvent) => {
-      // Preserve Escape ownership for an active menu, dialog or text editor.
-      const target = event.target instanceof Element ? event.target : null;
-      if (
-        event.key !== 'Escape' ||
-        event.defaultPrevented ||
-        target?.closest(
-          '[role="dialog"], [role="menu"], [role="listbox"], input, textarea, [contenteditable="true"]',
-        )
-      )
-        return;
-      event.preventDefault();
-      onClose();
-    };
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [onClose]);
-  if (!isInScope(job))
-    return (
-      <InlineMessage tone="muted">{translate('unavailable')}</InlineMessage>
-    );
+  const isJobInScope = isInScope(job);
   return (
-    <section
-      aria-label={translate('title')}
-      className="flex min-w-0 flex-col gap-4"
-      data-testid="studio-focused-preview"
+    <Dialog
+      open
+      onOpenChange={(isOpen) => {
+        if (!isOpen) onClose();
+      }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button
-          ref={closeRef}
-          icon={<ArrowLeft className="size-4" />}
-          label={translate('back')}
-          onClick={onClose}
-          size={ButtonSize.SM}
-          variant={ButtonVariant.GHOST}
-          withWrapper={false}
-        />
-        <div className="flex items-center gap-1">
-          <Button
-            ariaLabel={translate('previous')}
-            icon={<ChevronLeft className="size-4" />}
-            isDisabled={index <= 0}
-            onClick={() => {
-              const previous = navigation[index - 1];
-              if (previous) onSelect(previous);
-            }}
-            size={ButtonSize.ICON}
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
-          />
-          <Button
-            ariaLabel={translate('next')}
-            icon={<ChevronRight className="size-4" />}
-            isDisabled={index < 0 || index >= navigation.length - 1}
-            onClick={() => {
-              const next = navigation[index + 1];
-              if (next) onSelect(next);
-            }}
-            size={ButtonSize.ICON}
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
-          />
-        </div>
-      </div>
-      {children}
-      <div
-        aria-live="polite"
-        role="status"
-        className="text-xs text-muted-foreground"
+      <DialogContent
+        size="full"
+        className="w-full gap-0 overflow-hidden p-0"
+        data-testid="studio-focused-preview"
+        // The opener may have unmounted; the workspace returns focus itself.
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => {
+          // Escape in a text field (an edit instruction) must not drop it.
+          const target = event.target instanceof Element ? event.target : null;
+          if (target?.closest('input, textarea, [contenteditable="true"]'))
+            event.preventDefault();
+        }}
       >
-        {translate('loadedOnly')}
-      </div>
-      {(
-        [
-          ['related', groups.related],
-          ['recent', groups.recent],
-        ] as const
-      ).map(([key, group]) =>
-        group.length > 0 ? (
-          <div key={key} className="min-w-0">
-            <p className="mb-2 text-xs font-medium">{translate(key)}</p>
-            <div
-              aria-label={translate(key)}
-              role="group"
-              className="flex gap-3 overflow-x-auto p-1"
-            >
-              {group.map((candidate) => (
-                <FocusedThumbnail
-                  key={candidate.id}
-                  job={candidate}
-                  isSelected={candidate.id === job.id}
-                  onSelect={onSelect}
-                />
-              ))}
+        <DialogHeader className="flex-row items-center gap-3 py-3 pr-14 pl-6">
+          <DialogTitle className="min-w-0 flex-1 truncate">
+            {translate('title')}
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            {studioAssetAccessibleLabel(job)}
+          </DialogDescription>
+          {isJobInScope ? (
+            <div className="flex items-center gap-1">
+              <Button
+                ariaLabel={translate('previous')}
+                icon={<ChevronLeft className="size-4" />}
+                isDisabled={index <= 0}
+                onClick={() => {
+                  const previous = navigation[index - 1];
+                  if (previous) onSelect(previous);
+                }}
+                size={ButtonSize.ICON}
+                variant={ButtonVariant.GHOST}
+                withWrapper={false}
+              />
+              <Button
+                ariaLabel={translate('next')}
+                icon={<ChevronRight className="size-4" />}
+                isDisabled={index < 0 || index >= navigation.length - 1}
+                onClick={() => {
+                  const next = navigation[index + 1];
+                  if (next) onSelect(next);
+                }}
+                size={ButtonSize.ICON}
+                variant={ButtonVariant.GHOST}
+                withWrapper={false}
+              />
             </div>
-          </div>
-        ) : null,
-      )}
-    </section>
+          ) : null}
+        </DialogHeader>
+        <DialogBody className="flex flex-col gap-4 px-6 pb-6">
+          {isJobInScope ? (
+            <>
+              {children}
+              <div
+                aria-live="polite"
+                role="status"
+                className="text-xs text-muted-foreground"
+              >
+                {translate('loadedOnly')}
+              </div>
+              {(
+                [
+                  ['related', groups.related],
+                  ['recent', groups.recent],
+                ] as const
+              ).map(([key, group]) =>
+                group.length > 0 ? (
+                  <div key={key} className="min-w-0">
+                    <p className="mb-2 text-xs font-medium">{translate(key)}</p>
+                    <div
+                      aria-label={translate(key)}
+                      role="group"
+                      className="flex gap-3 overflow-x-auto p-1"
+                    >
+                      {group.map((candidate) => (
+                        <FocusedThumbnail
+                          key={candidate.id}
+                          job={candidate}
+                          isSelected={candidate.id === job.id}
+                          onSelect={onSelect}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ) : null,
+              )}
+            </>
+          ) : (
+            <InlineMessage tone="muted">
+              {translate('unavailable')}
+            </InlineMessage>
+          )}
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
   );
 }
