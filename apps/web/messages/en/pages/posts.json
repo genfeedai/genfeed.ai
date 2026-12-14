@@ -101,6 +101,8 @@
       "grokTabOn": "@grok · On",
       "replyHint": "Replies post in order after your first post.",
       "addReply": "Add reply",
+      "replyAria": "Next post in the thread",
+      "replyPlaceholder": "Add another post to the thread…",
       "grokFeedbackLabel": "End the thread by asking @grok for feedback",
       "grokQuestionAria": "Question for @grok",
       "grokHint": "Posted as the last reply of the thread.",
