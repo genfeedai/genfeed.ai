@@ -5,16 +5,12 @@
 # counts as backlog, so the service never stops under its own job.
 locals {
   editor_render_scaling = {
-    for name, scaling in {
-      start = { capacity = 1, comparison = "GreaterThanOrEqualToThreshold", periods = 1 }
-      stop  = { capacity = 0, comparison = "LessThanThreshold", periods = 10 }
-    } : name => scaling if var.editor_render_service_enabled
+    start = { capacity = 1, comparison = "GreaterThanOrEqualToThreshold", periods = 1 }
+    stop  = { capacity = 0, comparison = "LessThanThreshold", periods = 10 }
   }
 }
 
 resource "aws_appautoscaling_target" "editor_render" {
-  count = var.editor_render_service_enabled ? 1 : 0
-
   service_namespace  = "ecs"
   scalable_dimension = "ecs:service:DesiredCount"
   resource_id        = "service/${aws_ecs_cluster.main.name}/${module.service["files-render"].service_name}"
@@ -27,9 +23,9 @@ resource "aws_appautoscaling_policy" "editor_render" {
 
   name               = "${local.name_prefix}-editor-render-${each.key}"
   policy_type        = "StepScaling"
-  service_namespace  = aws_appautoscaling_target.editor_render[0].service_namespace
-  scalable_dimension = aws_appautoscaling_target.editor_render[0].scalable_dimension
-  resource_id        = aws_appautoscaling_target.editor_render[0].resource_id
+  service_namespace  = aws_appautoscaling_target.editor_render.service_namespace
+  scalable_dimension = aws_appautoscaling_target.editor_render.scalable_dimension
+  resource_id        = aws_appautoscaling_target.editor_render.resource_id
 
   step_scaling_policy_configuration {
     adjustment_type         = "ExactCapacity"

@@ -690,19 +690,17 @@ describe('hosted SaaS cost hygiene contract', () => {
     expect(filesMemMb).toBeGreaterThanOrEqual(2048);
   });
 
-  test('keeps the editor render service off by default, on demand and scaled between zero and one', async () => {
+  test('runs the editor render service on demand and scaled between zero and one', async () => {
     const tofu = (file: string): Promise<string> =>
       Bun.file(`../../../infra/tofu/hosted-saas/${file}`).text();
     const locals = await tofu('locals.tf');
     const scaling = await tofu('editor-render.tf');
     const core = await workflow('_deploy-hosted-saas-core.yml');
 
-    expect(await tofu('variables.tf')).toMatch(
-      /variable "editor_render_service_enabled" {\s*type\s*= bool\s*default\s*= false/,
-    );
-    expect(core).toContain(
-      "TF_VAR_editor_render_service_enabled: ${{ vars.EDITOR_RENDER_SERVICE_ENABLED || 'false' }}",
-    );
+    // Always deployed: exports must never depend on a switch to get a consumer.
+    expect(await tofu('variables.tf')).not.toContain('editor_render');
+    expect(core).not.toContain('EDITOR_RENDER');
+    expect(scaling).not.toMatch(/\bcount\s*=/);
     expect(locals).toMatch(
       /"files-render"\s*=\s*\{[^}]*cpu = 4096[^}]*mem = 8192[^}]*capacity_provider = "FARGATE"[^}]*desired = 0/,
     );

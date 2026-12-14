@@ -15,7 +15,7 @@ watchpoint when its trigger is observed in metrics or product requirements.
 | Watermark source size cap | `MAX_VIDEO_BYTES = 512 MB` (`MAX_DOWNLOAD_BYTES = 1 GB` images) | `apps/server/files/src/services/watermark-export/watermark-export.service.ts` |
 | Watermark resolution cap | `MAX_VIDEO_PIXELS = 2560 × 1440` (4K rejected) | `apps/server/files/src/services/watermark-export/watermark-export.service.ts` |
 | Watermark concurrency cap | `activeRenders <= 2` (returns `429` above cap) | `apps/server/files/src/services/watermark-export/watermark-export.service.ts` |
-| `files-render` ECS task (off by default) | `4096 CPU / 8192 MB`, on-demand `FARGATE`, `ARM64`, 0 to 1 task; created when `editor_render_service_enabled` is true | `infra/tofu/hosted-saas/editor-render.tf` |
+| `files-render` ECS task | `4096 CPU / 8192 MB`, on-demand `FARGATE`, `ARM64`, 0 to 1 task, started by the editor render backlog | `infra/tofu/hosted-saas/editor-render.tf` |
 | Remotion renderer | One Chromium tab per CPU as far as memory allows, at most 8: 1 on `files`, 4 on `files-render` (1080p) | `apps/server/files/src/services/remotion/render-parallelism.util.ts` |
 | FFmpeg task queue | `concurrency: 4` | `apps/server/files/src/processors/task.processor.ts` |
 | Fargate ephemeral storage (`files`) | `30 GiB` (override over 20 GiB default; shared with container layers + `public/tmp`) | `infra/tofu/hosted-saas/services.tf` |
@@ -79,8 +79,7 @@ encoding and Chromium compositing (enforced by
   Spot reclaims the task.
 - **Trigger:** Interrupted long renders affecting paid users, or sustained queue
   wait time (`OldestWaitingAgeSeconds`) during peak hours.
-- **Next step:** Set the repository variable `EDITOR_RENDER_SERVICE_ENABLED` to
-  `true` and deploy. Editor exports then run on `files-render`, an on-demand task
+- **Next step:** Editor exports already run on `files-render`, an on-demand task
   that starts within a few minutes of the first queued export and stops after ten
   idle minutes. If exports queue behind each other, raise its `max_capacity`. For
   the other media jobs, raise autoscaling `max` beyond `3` or add queue-depth
