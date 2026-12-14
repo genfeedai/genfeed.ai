@@ -435,6 +435,7 @@ export class NewsletterSendsService {
     // Serialize the final capacity check with other starts in this organization.
     // Throwing rolls the entire audience back before any email leaves the worker.
     const key = `newsletter-send/${send.organizationId}`;
+    // sql-risk-audit: ignore raw-sql-review -- one transaction-scoped lock on a bound organization key, no table access.
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
     const remaining = await this.usage.remainingEmails(send.organizationId, {
       tx,
