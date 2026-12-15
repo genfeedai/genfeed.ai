@@ -146,6 +146,37 @@ describe('HomeProduct', () => {
     }
   });
 
+  it.each([
+    [
+      'de',
+      'Bring den Sonnenstick für den Sommer auf den Markt.',
+      'Der Sonnenschutz-Schritt, den alle vergessen',
+      'Sonnenpflege für die Tasche',
+    ],
+    [
+      'es',
+      'Lanza la barra solar para el verano.',
+      'El paso solar que todo el mundo olvida',
+      'Cuidado solar de bolsillo',
+    ],
+    [
+      'fr',
+      'Lance le stick solaire pour l’été.',
+      'Le geste solaire que tout le monde oublie',
+      'Le solaire qui tient en poche',
+    ],
+  ] as const)(
+    'opens on the first campaign in the language of the page (%s)',
+    (locale, request, headline, subject) => {
+      render(<HomeProduct locale={locale} />);
+
+      const scene = within(screen.getByTestId('home-brief-scene'));
+      expect(scene.getByText(new RegExp(request))).toBeInTheDocument();
+      expect(scene.getByText(headline)).toBeInTheDocument();
+      expect(scene.getByText(subject)).toBeInTheDocument();
+    },
+  );
+
   it('never fades the board or a tile in from nothing', () => {
     render(<HomeProduct campaign={HOME_CAMPAIGN_EN} />);
 
