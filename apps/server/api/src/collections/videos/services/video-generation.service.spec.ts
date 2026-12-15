@@ -377,6 +377,7 @@ describe('VideoGenerationService', () => {
       promptsService,
       replicateService,
       replicatePollQueueService,
+      routerService,
       service,
       creditsService,
       sharedService,
