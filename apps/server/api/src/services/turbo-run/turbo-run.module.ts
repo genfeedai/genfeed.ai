@@ -19,6 +19,7 @@ import { ByokModule } from '@api/services/byok/byok.module';
 import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { DraftsReadyNotificationModule } from '@api/services/notifications/drafts-ready/drafts-ready-notification.module';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
+import { TextTaskModelModule } from '@api/services/text-task-model/text-task-model.module';
 import { TurboRewriteCreditsGuard } from '@api/services/turbo-run/turbo-rewrite-credits.guard';
 import { TurboRunController } from '@api/services/turbo-run/turbo-run.controller';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
@@ -54,6 +55,7 @@ import { Module } from '@nestjs/common';
     TurboRunWorkflowService,
   ],
   imports: [
+    TextTaskModelModule,
     PlatformSettingsModule,
     ActivityRecordingModule,
     DraftsReadyNotificationModule,

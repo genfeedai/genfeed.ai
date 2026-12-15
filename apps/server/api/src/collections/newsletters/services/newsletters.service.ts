@@ -6,6 +6,9 @@ import { GenerateNewsletterTopicsDto } from '@api/collections/newsletters/dto/ge
 import { UpdateNewsletterDto } from '@api/collections/newsletters/dto/update-newsletter.dto';
 import type { NewsletterDocument } from '@api/collections/newsletters/schemas/newsletter.schema';
 import {
+  buildDraftPrompt,
+  extractSummary,
+  type NewsletterContextSnapshot,
   parseJsonArray,
   resolveDraftTitle,
 } from '@api/collections/newsletters/utils/newsletter-draft-text.util';
@@ -20,6 +23,7 @@ import { AgentArtifactReferenceService, scopedWhere } from '@api/index';
 import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
@@ -50,14 +54,6 @@ type TopicProposal = {
   title: string;
   angle: string;
   reason: string;
-};
-
-type NewsletterContextSnapshot = {
-  content: string | null;
-  id: string;
-  label: string;
-  summary: string | null;
-  topic: string | null;
 };
 
 type NewsletterTopicContext = {
@@ -205,6 +201,7 @@ export class NewslettersService
     private readonly brandsService: BrandsService,
     private readonly agentArtifactReferenceService: AgentArtifactReferenceService,
     private readonly harnessGenerationService: HarnessGenerationService,
+    private readonly textTaskModel: TextTaskModelService,
     @Optional() private readonly moduleRef?: ModuleRef,
   ) {
     super(prisma, 'newsletter', logger);
@@ -650,11 +647,7 @@ export class NewslettersService
       ctx,
       Boolean(brand),
     );
-    const prompt = this.buildDraftPrompt(
-      request,
-      harnessBrief,
-      contextNewsletters,
-    );
+    const prompt = buildDraftPrompt(request, harnessBrief, contextNewsletters);
     const draft = { contextNewsletters, ctx, dto: request, prompt };
     return notice ? { ...draft, notice } : draft;
   }
@@ -709,7 +702,10 @@ export class NewslettersService
           },
           { content: prompt, role: 'user' },
         ],
-        model: LLM_DEFAULTS.contentWriting,
+        model: await this.textTaskModel.resolve('copywriting', {
+          brandId: state.ctx.brandId,
+          organizationId: state.ctx.organizationId,
+        }),
         temperature: 0.55,
       });
       generatedContent = completion.choices?.[0]?.message?.content?.trim();
@@ -733,7 +729,7 @@ export class NewslettersService
     const noticeResult = notice ? { notice } : {};
     const sourceRefs = dto.sourceRefs ?? [];
     const label = resolveDraftTitle(dto.topic, generatedContent);
-    const summary = this.extractSummary(generatedContent);
+    const summary = extractSummary(generatedContent);
     const payload: UpdateNewsletterDto = {
       angle: dto.angle,
       content: generatedContent,
@@ -914,40 +910,6 @@ export class NewslettersService
     };
   }
 
-  private buildDraftPrompt(
-    dto: GenerateNewsletterDraftDto,
-    harnessBrief: string,
-    contextNewsletters: NewsletterContextSnapshot[],
-  ): string {
-    const sourceRefs = dto.sourceRefs ?? [];
-    return [
-      harnessBrief,
-      `Topic: ${dto.topic}`,
-      dto.angle ? `Angle: ${dto.angle}` : '',
-      dto.instructions ? `Instructions: ${dto.instructions}` : '',
-      contextNewsletters.length
-        ? `Recent newsletter context:\n${contextNewsletters
-            .map(
-              (item, index) =>
-                `Issue ${index + 1} - ${item.label}\nTopic: ${item.topic ?? ''}\nSummary: ${item.summary ?? ''}\nContent excerpt: ${(item.content ?? '').slice(0, 800)}`,
-            )
-            .join('\n\n')}`
-        : '',
-      sourceRefs.length
-        ? `Current source references:\n${sourceRefs
-            .map(
-              (source) =>
-                `- [${source.sourceType}] ${source.label}${source.url ? ` (${source.url})` : ''}${source.note ? `: ${source.note}` : ''}`,
-            )
-            .join('\n')}`
-        : '',
-      'Output markdown with a strong title, short intro, 3 to 5 sections, and a closing CTA.',
-      'Avoid repeating the same framing from recent newsletters.',
-    ]
-      .filter(Boolean)
-      .join('\n\n');
-  }
-
   private buildFallbackTopics(
     count: number,
     recent: NewsletterContextSnapshot[],
@@ -987,14 +949,5 @@ export class NewslettersService
     return defaults
       .filter((item) => !excludedTopics.has(item.title.toLowerCase()))
       .slice(0, count);
-  }
-
-  private extractSummary(content: string): string {
-    const paragraphs = content
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith('#'));
-
-    return paragraphs[0]?.slice(0, 500) ?? '';
   }
 }

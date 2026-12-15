@@ -33,6 +33,7 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
             'For update: the fields to change. Send only what changes.',
           properties: {
             agentReplyStyle: text,
+            defaultCopywritingModel: text,
             defaultImageModel: text,
             defaultImageToVideoModel: text,
             defaultLocale: text,
@@ -40,6 +41,7 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
             defaultModelReview: text,
             defaultModelUpdate: text,
             defaultMusicModel: text,
+            defaultRewritingModel: text,
             defaultVideoModel: text,
             defaultVoiceProvider: text,
             modelChanges: {
@@ -113,9 +115,11 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
             'For update: the fields to change. Send only what changes.',
           additionalProperties: false,
           properties: {
+            defaultCopywritingModel: text,
             defaultImageModel: text,
             defaultImageToVideoModel: text,
             defaultMusicModel: text,
+            defaultRewritingModel: text,
             defaultVideoModel: text,
             description: text,
             isActive: bool,

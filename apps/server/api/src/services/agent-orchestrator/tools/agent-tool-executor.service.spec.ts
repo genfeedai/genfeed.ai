@@ -7,6 +7,7 @@ import {
   agentPostPreviewPopulate,
 } from '@api/services/agent-orchestrator/tools/agent-post-preview.util';
 import { agentToolCreditEstimate } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { requireUiAction } from '@api-test/helpers/agent-ui-action';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
@@ -1175,6 +1176,7 @@ describe('AgentToolExecutorService', () => {
             status: 'none',
           }),
         } as never,
+        testTextTaskModel(),
       ),
       assetGenerationService,
       new AgentMediaTurboRunService(
@@ -6779,6 +6781,7 @@ describe('AgentToolExecutorService', () => {
               status: 'none',
             }),
           } as never,
+          testTextTaskModel(),
         ),
         new AgentMediaAssetGenerationService(
           loggerService,

@@ -35,7 +35,6 @@ import {
   type PostAccountLearningSession,
 } from '@api/collections/posts/services/post-account-learning.service';
 import { extractPostGenerationLabel } from '@api/collections/posts/services/post-generation-text.util';
-import { PostWritingModelService } from '@api/collections/posts/services/post-writing-model.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { TrendReferenceCorpusService } from '@api/collections/trends/services/trend-reference-corpus.service';
 import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.constant';
@@ -50,6 +49,7 @@ import type {
 } from '@api/services/branded-text-generation/branded-text-generation.types';
 import { isOpenRouterTextModel } from '@api/services/integrations/openrouter/openrouter-model.util';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import {
   ActivityEntityModel,
   ActivityKey,
@@ -115,7 +115,7 @@ export class PostAccountGenerationService {
   constructor(
     private readonly accountPublishingContextService: AccountPublishingContextService,
     private readonly activityRecorder: ActivityRecorderService,
-    private readonly postWritingModel: PostWritingModelService,
+    private readonly textTaskModel: TextTaskModelService,
     private readonly billing: PostAccountGenerationBillingService,
     private readonly brandedModeResolver: BrandedModeResolverService,
     private readonly brandedTextGeneration: BrandedTextGenerationService,
@@ -444,7 +444,7 @@ export class PostAccountGenerationService {
   }): Promise<AccountGenerationRun> {
     const { context, identity } = params;
     // Resolved once: the key that is billed is the key that runs.
-    const model = await this.postWritingModel.resolveModelKey({
+    const model = await this.textTaskModel.resolve('copywriting', {
       brandId: identity.brandId,
       organizationId: identity.organizationId,
       platform: context.account.platform,

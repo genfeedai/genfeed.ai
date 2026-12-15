@@ -14,6 +14,7 @@ describe('PostsThreadDraftController', () => {
   const organizationId = testId('org');
   const postId = testId('post');
   const request = {
+    creditsConfig: { modelKey: 'openai/saved' },
     headers: {},
     originalUrl: `/api/posts/${postId}/thread-drafts`,
     query: {},
@@ -73,7 +74,7 @@ describe('PostsThreadDraftController', () => {
       xPost,
       dto,
       user,
-      undefined,
+      { byokApiKey: undefined, modelKey: 'openai/saved' },
     );
     expect(postsService.create).not.toHaveBeenCalled();
     expect(postsService.patch).not.toHaveBeenCalled();

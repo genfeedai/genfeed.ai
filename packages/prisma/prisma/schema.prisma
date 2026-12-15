@@ -1242,6 +1242,10 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   defaultImageModel        String?
   defaultImageToVideoModel String?
   defaultMusicModel        String?
+  /// Writes new text. Empty inherits the organization.
+  defaultCopywritingModel  String?
+  /// Rewrites existing text. Empty inherits the organization.
+  defaultRewritingModel    String?
   agentConfig              Json         @default("{}")
   createdAt                DateTime     @default(now())
   updatedAt                DateTime     @updatedAt
@@ -2047,6 +2051,10 @@ model OrganizationSetting {
   defaultVideoModel              String?
   defaultImageToVideoModel       String?
   defaultMusicModel              String?
+  /// Writes new text. Empty uses the system default.
+  defaultCopywritingModel        String?
+  /// Rewrites existing text. Empty uses the system default.
+  defaultRewritingModel          String?
   agentPolicy                    Json              @default("{}")
   moduleOverrides                Json              @default("{}")
   // #5502 founder release preview. Only platform admins set it; on cloud,

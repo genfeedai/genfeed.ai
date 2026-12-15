@@ -46,6 +46,8 @@ export const organizationSettingsAttributes = createEntityAttributes([
   'defaultVideoModel',
   'defaultImageToVideoModel',
   'defaultMusicModel',
+  'defaultCopywritingModel',
+  'defaultRewritingModel',
   'agentPolicy',
   'moduleOverrides',
   'isReleasePreviewEnabled',

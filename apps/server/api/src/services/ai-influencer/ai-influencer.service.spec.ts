@@ -1,4 +1,5 @@
 import { AiInfluencerService } from '@api/services/ai-influencer/ai-influencer.service';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { FileInputType, IngredientStatus } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,6 +24,7 @@ describe('AiInfluencerService.createIngredientRecord', () => {
     {} as never,
     filesClientService as never,
     loggerService as never,
+    testTextTaskModel(),
   );
 
   beforeEach(() => {
@@ -116,6 +118,7 @@ describe('AiInfluencerService.generateCaption brand rules', () => {
       {} as never,
       {} as never,
       { error: vi.fn(), log: vi.fn() } as never,
+      testTextTaskModel(),
       harnessService as never,
     );
 

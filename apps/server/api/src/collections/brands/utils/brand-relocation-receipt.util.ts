@@ -65,14 +65,40 @@ export function stripRelocationOrganization<
   return rest;
 }
 
+/**
+ * Brand scalar columns co-updatable during a relocation PATCH. Relation
+ * fields (voice/music/user/organization) are intentionally excluded — they
+ * need their own handling. `isDeleted` is excluded too (#5295): it would
+ * bypass remove()'s last-brand guard.
+ */
+const RELOCATION_PASSTHROUGH_FIELDS: readonly string[] = [
+  'label',
+  'description',
+  'slug',
+  'text',
+  'fontFamily',
+  'primaryColor',
+  'secondaryColor',
+  'backgroundColor',
+  'scope',
+  'isActive',
+  'isHighlighted',
+  'isFleetEnabled',
+  'defaultVideoModel',
+  'defaultImageModel',
+  'defaultImageToVideoModel',
+  'defaultMusicModel',
+  'defaultCopywritingModel',
+  'defaultRewritingModel',
+];
+
 export function pickRelocationPassthrough(
   dto: Record<string, unknown>,
-  fields: readonly string[],
 ): Record<string, unknown> {
   return Object.fromEntries(
-    fields
-      .filter((key) => Object.hasOwn(dto, key) && dto[key] !== undefined)
-      .map((key) => [key, dto[key]]),
+    RELOCATION_PASSTHROUGH_FIELDS.filter(
+      (key) => Object.hasOwn(dto, key) && dto[key] !== undefined,
+    ).map((key) => [key, dto[key]]),
   );
 }
 

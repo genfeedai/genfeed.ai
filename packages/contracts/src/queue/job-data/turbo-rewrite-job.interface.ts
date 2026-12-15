@@ -5,6 +5,8 @@ export interface TurboRewriteJobCredits {
   /** Credits reserved before, and settled after, each item's rewrite. */
   amountPerItem: number;
   description: string;
+  /** The model the rewrite was priced on; every item runs on it. */
+  modelKey: string;
   source: ActivitySource;
 }
 

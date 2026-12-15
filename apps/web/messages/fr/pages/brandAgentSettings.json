@@ -15,5 +15,15 @@
     "imageToVideo": "Image vers vidéo",
     "music": "Musique",
     "defaultModels": "Modèles par défaut"
+  },
+  "writingModels": {
+    "title": "Modèles d’écriture",
+    "description": "Choisissez les modèles avec lesquels cette marque rédige et modifie ses textes. Hériter utilise la valeur par défaut de l’organisation.",
+    "copywriting": "Rédaction",
+    "copywritingDescription": "Posts, légendes, articles, scripts, fils et accroches.",
+    "rewriting": "Réécriture et modifications",
+    "rewritingDescription": "Raccourcit, corrige ou modifie un texte existant.",
+    "inherit": "Hériter",
+    "saveError": "Impossible d’enregistrer le modèle"
   }
 }

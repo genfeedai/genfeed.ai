@@ -33,6 +33,8 @@ export const brandAttributes = createEntityAttributes([
   'defaultImageModel',
   'defaultImageToVideoModel',
   'defaultMusicModel',
+  'defaultCopywritingModel',
+  'defaultRewritingModel',
   'scope',
   'isActive',
   'isHighlighted',

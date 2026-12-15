@@ -67,6 +67,7 @@ export class BrandedTextActionsService {
       brandId: request.brandId,
       contentType: 'post',
       gate,
+      task: 'rewriting',
       generation: {
         maxTokens: outputTokens(maxCharacters),
         temperature: request.mode === 'proofread' ? 0.2 : 0.7,
@@ -137,6 +138,7 @@ export class BrandedTextActionsService {
       brandId: request.brandId,
       contentType: 'reply',
       gate,
+      task: 'copywriting',
       generation: {
         maxTokens: outputTokens(
           request.variants *

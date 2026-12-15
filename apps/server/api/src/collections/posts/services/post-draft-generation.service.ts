@@ -13,7 +13,6 @@ import { listRecentPublishedTexts } from '@api/collections/posts/services/post-r
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.constant';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
-import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { hashBrandedGenerationTextV1 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
 import { resolveAccountlessLearningReceipt } from '@api/services/branded-text-generation/accountless-learning-receipt.util';
 import { BrandedModeResolverService } from '@api/services/branded-text-generation/branded-mode-resolver.service';
@@ -24,6 +23,7 @@ import type { TextDispatchKeyResolver } from '@api/services/byok/text-dispatch-b
 import { CacheService } from '@api/services/cache/cache.service';
 import { SourceCollectionFailedException } from '@api/services/source-collector/source-collection-failed.exception';
 import { SourceCollectorService } from '@api/services/source-collector/source-collector.service';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CredentialPlatform,
@@ -34,7 +34,6 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { getChannelCapability } from '@genfeedai/contracts/api-types/contracts';
-import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import type {
   AccountPublishingContext,
   PostDraftGenerationInput,
@@ -117,7 +116,7 @@ type DraftRetry =
 export class PostDraftGenerationService {
   constructor(
     private readonly accountPublishingContextService: AccountPublishingContextService,
-    private readonly agentChatModelRegistry: AgentChatModelRegistryService,
+    private readonly textTaskModel: TextTaskModelService,
     private readonly learningDecisionService: LearningDecisionService,
     private readonly postsService: PostsService,
     private readonly brandedTextGenerationService: BrandedTextGenerationService,
@@ -196,10 +195,14 @@ export class PostDraftGenerationService {
       context.brand.id,
     );
     const [model, referencePost, recentPosts] = await Promise.all([
-      // A draft is prose people post, so it runs on the content writing model,
-      // as articles, scripts and the agent's posts do. Asking the registry for
+      // A draft is prose people post, so it runs on the copywriting model, as
+      // articles, scripts and the agent's posts do. Asking the registry for
       // its default would hand it the agent chat model (#12138).
-      this.agentChatModelRegistry.resolveModelKey(LLM_DEFAULTS.contentWriting),
+      this.textTaskModel.resolve('copywriting', {
+        brandId: dto.brandId,
+        organizationId: identity.organizationId,
+        platform: dto.platform,
+      }),
       this.resolveReferencePost(dto, identity),
       this.resolveRecentPosts(dto, identity, context.brand.id),
     ]);

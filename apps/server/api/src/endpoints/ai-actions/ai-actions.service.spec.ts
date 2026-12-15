@@ -6,9 +6,9 @@ import {
 } from '@api/endpoints/ai-actions/dto/ai-action.dto';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
+import { ByokService } from '@api/services/byok/byok.service';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { TextGenerationReceiptService } from '@api/services/harness/text-generation-receipt.service';
-import { ByokService } from '@api/services/byok/byok.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { PromptEnhancementService } from '@api/services/prompt-enhancement/prompt-enhancement.service';
 import { ByokProvider } from '@genfeedai/contracts';

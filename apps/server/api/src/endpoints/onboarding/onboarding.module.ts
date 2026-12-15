@@ -18,6 +18,7 @@ import { OnboardingTextCreditsService } from '@api/endpoints/onboarding/services
 import { AgentGenerationGatewayModule } from '@api/services/agent-generation-gateway/agent-generation-gateway.module';
 import { ServerFunnelCaptureModule } from '@api/services/analytics/server-funnel-capture.module';
 import { SignupPrefillModule } from '@api/services/signup-prefill/signup-prefill.module';
+import { TextTaskModelModule } from '@api/services/text-task-model/text-task-model.module';
 import { ConfigModule } from '@libs/config/config.module';
 import { Module } from '@nestjs/common';
 
@@ -25,6 +26,7 @@ import { Module } from '@nestjs/common';
   controllers: [OnboardingController],
   exports: [OnboardingService],
   imports: [
+    TextTaskModelModule,
     AgentGenerationGatewayModule,
     BrandsModule,
     CommonModule,

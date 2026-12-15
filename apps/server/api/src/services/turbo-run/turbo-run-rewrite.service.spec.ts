@@ -20,6 +20,7 @@ const updatedAt = new Date('2026-09-27T10:00:00Z');
 const credits = {
   amountPerItem: 1,
   description: 'Turbo rewrite (text model)',
+  modelKey: 'openai/saved',
   source: ActivitySource.POST_ENHANCEMENT,
 };
 const items = [

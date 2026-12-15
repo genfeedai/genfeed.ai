@@ -60,6 +60,8 @@ export class OrganizationSetting
   declare public defaultAvatarPhotoUrl?: string | null;
   declare public defaultVoiceId?: string | null;
   declare public defaultVoiceProvider?: VoiceProvider | null;
+  declare public defaultCopywritingModel?: string | null;
+  declare public defaultRewritingModel?: string | null;
   declare public defaultModel?: string;
   declare public defaultModelReview?: string;
   declare public defaultModelUpdate?: string;

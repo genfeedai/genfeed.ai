@@ -101,7 +101,7 @@ const mapQualityTierToGenerationPriority = (
   }
 };
 
-const resolvePlatformOverride = (
+export const resolvePlatformOverride = (
   platformOverrides: BrandAgentConfig['platformOverrides'] | unknown,
   platform?: string,
 ): PlatformOverride | undefined => {

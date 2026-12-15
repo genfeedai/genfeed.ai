@@ -6,6 +6,7 @@ import { AgentMediaGenerationToolHandler } from '@api/services/agent-orchestrato
 import { AgentMediaTextGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-text-generation.service';
 import { AgentMediaTransformService } from '@api/services/agent-orchestrator/tools/agent-media-transform.service';
 import { AgentMediaTurboRunService } from '@api/services/agent-orchestrator/tools/agent-media-turbo-run.service';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { getToolByName } from '@genfeedai/actions';
 import { AgentGenerationMode } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
@@ -88,6 +89,7 @@ function createHandler() {
           status: 'none',
         }),
       } as never,
+      testTextTaskModel(),
     ),
     assetGeneration,
     new AgentMediaTurboRunService(

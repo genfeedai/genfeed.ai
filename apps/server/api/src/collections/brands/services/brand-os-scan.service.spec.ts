@@ -144,6 +144,8 @@ function harness(initial: BrandOsRevision[] = []) {
       referenceImages: [],
       voiceIngredientId: null,
       musicIngredientId: null,
+      defaultCopywritingModel: null,
+      defaultRewritingModel: null,
       defaultVideoModel: null,
       isPromptEnhancementEnabled: null,
       defaultImageModel: null,

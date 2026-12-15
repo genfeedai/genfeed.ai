@@ -15,5 +15,15 @@
     "imageToVideo": "Image-to-Video",
     "music": "Music",
     "defaultModels": "Default Models"
+  },
+  "writingModels": {
+    "title": "Writing models",
+    "description": "Choose the models this brand writes and edits with. Inherit uses the organization default.",
+    "copywriting": "Copywriting",
+    "copywritingDescription": "Posts, captions, articles, scripts, threads and hooks.",
+    "rewriting": "Rewriting and edits",
+    "rewritingDescription": "Shortens, fixes or changes existing text.",
+    "inherit": "Inherit",
+    "saveError": "Could not save the model"
   }
 }

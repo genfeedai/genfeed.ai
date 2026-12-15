@@ -692,6 +692,26 @@ export class CreateOrganizationSettingDto {
   })
   readonly defaultMusicModel?: string;
 
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Text model that writes new copy for the organization',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultCopywritingModel?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Text model that rewrites existing copy for the organization',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultRewritingModel?: string | null;
+
   @ValidateNested()
   @Type(() => AgentPolicyDto)
   @IsOptional()

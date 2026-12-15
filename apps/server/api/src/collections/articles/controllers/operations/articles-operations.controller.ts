@@ -141,6 +141,7 @@ export class ArticlesOperationsController {
     const byok = await this.articleGenerationCreditsService.admitGeneration(
       request,
       user.organizationId,
+      brandId,
       dto,
     );
 
