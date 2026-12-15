@@ -5,10 +5,16 @@ import type { BeforeSendFn, PostHog } from 'posthog-js';
 import { aiAssistant } from './ai-assistant';
 import {
   deriveWebsiteEventsFromCta,
+  WEBSITE_ANALYTICS_EVENTS,
   type WebsiteAnalyticsEvent,
   type WebsiteAnalyticsEventProperties,
   type WebsiteCtaPayload,
 } from './analytics-events';
+import {
+  filmConsentGranted,
+  isPublicFilmStart,
+  safeFilmProperties,
+} from './film-funnel';
 import { hasPrivatePath } from './private-path';
 import { runWhenIdle } from './run-when-idle';
 
@@ -226,6 +232,17 @@ const protectWebsiteAnalytics: BeforeSendFn = (event) => {
     } catch {
       /* Ignore a malformed SDK URL. */
     }
+  }
+  // Option buttons can expose answers through the SDK's element text.
+  if (event.event === '$autocapture' && isPublicFilmStart()) return null;
+  if (event.event === WEBSITE_ANALYTICS_EVENTS.FILM_QUESTIONNAIRE) {
+    if (!isPublicFilmStart() || !filmConsentGranted()) return null;
+    const properties = safeFilmProperties(event.properties ?? {});
+    if (!properties) return null;
+    delete event.$set;
+    delete event.$set_once;
+    event.properties = { ...properties, token: POSTHOG_KEY };
+    return event;
   }
   event.properties = scrubWebsiteAnalyticsValue(
     event.properties,
