@@ -444,6 +444,11 @@ describe('reviewed rate sheet', () => {
       0.224,
     ],
     ['blackforestlabs/flux-3.1/fast/image-to-video', '2160p', {}, 1.95],
+    ['blackforestlabs/flux-3.1/fast/text-to-video', '1440p', {}, 1.3],
+    ['alibaba/happy-wan/us/prime/text-to-video', '1080p', {}, 1.4],
+    ['minimax/h3/text-to-video/lora', '768P', {}, 0.375],
+    ['pixverse/v7/image-to-video', '720p', {}, 0.3552],
+    ['pixverse/v7/text-to-video', '2k', {}, 1.332],
   ] as const)(
     'meters fal %s at the selected tier',
     (endpoint, resolution, usage, cost) => {
