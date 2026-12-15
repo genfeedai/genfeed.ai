@@ -6,9 +6,19 @@ import {
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ClientService } from '@mcp/services/client.service';
 import { withBriefModels } from '@mcp/services/mcp-brief-models.util';
+import type { CardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
+import { workflowReview } from '@mcp/services/mcp-workflow-review.util';
 import type { McpAppResult } from '@mcp/shared/interfaces/mcp-app.interface';
-import { takeCardActions } from '@mcp/ui/card-action-views';
+import {
+  buildWorkflowRunView,
+  takeCardActions,
+} from '@mcp/ui/card-action-views';
+import {
+  CARD_APPROVAL_PROOF_META_KEY,
+  WORKFLOW_REVIEW_META_KEY,
+} from '@mcp/ui/card-approval-proof';
 import { buildCardView, withCardResult } from '@mcp/ui/card-data';
+import { record, text } from '@mcp/ui/card-fields';
 import * as Sentry from '@sentry/nestjs';
 
 /**
@@ -144,4 +154,57 @@ export async function finalizeMcpToolResult<T extends McpAppResult>(
   return name === 'propose_brief' && !bare.isError
     ? withBriefModels(carded, client, logger)
     : carded;
+}
+
+export async function withWorkflowReviewResult(
+  name: 'execute_workflow' | 'get_workflow_run',
+  finalized: McpAppResult,
+  client: Pick<ClientService, 'getWorkflowRun'>,
+  proofs: CardApprovalProofs | undefined,
+) {
+  if (finalized.isError) return finalized;
+  const data = record(finalized.structuredContent?.data);
+  const run = record(data.run).id ? record(data.run) : data;
+  // Starting a run returns only its id and status. A failed follow-up read
+  // must not make a successful start look retryable.
+  const id = text(run, 'id', 'runId', 'executionId');
+  const detail =
+    name === 'execute_workflow' &&
+    id &&
+    text(run, 'status').toUpperCase() === 'RUNNING'
+      ? await client.getWorkflowRun(id).catch(() => undefined)
+      : run;
+  const review = workflowReview(detail);
+  if (!review || review.runId !== id) return finalized;
+  const proof = review.canAnswer ? proofs?.mint(review.approvalId) : undefined;
+  const view = buildWorkflowRunView(run, review, Boolean(proof));
+  const message = [
+    `Review workflow run ${id}. Continuing may spend credits.`,
+    ...review.facts.map((fact) => `${fact.label}: ${fact.value}`),
+    ...(review.caption
+      ? [`Caption or prompt: ${JSON.stringify(review.caption)}`]
+      : []),
+    ...review.media.map((item) => `Reference: ${item.url}`),
+  ].join('\n');
+  return {
+    ...finalized,
+    content: [
+      {
+        type: 'text' as const,
+        text: [message, view?.cards[0]?.url].filter(Boolean).join('\n'),
+      },
+    ],
+    structuredContent: { ...finalized.structuredContent, genfeedCards: view },
+    ...(proof
+      ? {
+          _meta: {
+            [CARD_APPROVAL_PROOF_META_KEY]: proof,
+            [WORKFLOW_REVIEW_META_KEY]: {
+              approvalId: review.approvalId,
+              message,
+            },
+          },
+        }
+      : {}),
+  };
 }

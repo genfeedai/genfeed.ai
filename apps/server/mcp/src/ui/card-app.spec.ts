@@ -1955,6 +1955,61 @@ describe('approval card', () => {
       );
     }
 
+    it('shows workflow references and rejects through the host with the organization and proof', async () => {
+      const approvalId = 'workflow:run-1:digest';
+      message('ui/notifications/tool-result', {
+        _meta: { 'genfeed/cardApprovalProof': proof },
+        structuredContent: {
+          genfeedCards: {
+            layout: 'cards',
+            title: 'Workflow run',
+            cards: [
+              {
+                id: 'run-1',
+                kind: 'summary',
+                title: 'Review workflow run',
+                organization: 'org-1',
+                description: 'A rainy street',
+                media: [
+                  {
+                    id: 'one',
+                    kind: 'image',
+                    url: 'https://cdn.genfeed.ai/street.jpg',
+                  },
+                ],
+                actions: [
+                  {
+                    kind: 'resolve_approval',
+                    approvalId,
+                    decision: 'decline',
+                    label: 'Reject',
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      });
+      expect(document.body.textContent).toContain('A rainy street');
+      expect(document.querySelector('img')?.src).toContain('street.jpg');
+      buttonNamed('Reject')?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      const call = toolCall();
+      expect(call?.params).toEqual({
+        name: 'answer_approval',
+        arguments: {
+          approvalId,
+          decision: 'decline',
+          organization: 'org-1',
+          cardProof: proof,
+        },
+      });
+      reply(call?.id, { content: [{ type: 'text', text: 'Stopped.' }] });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(document.body.textContent).toContain('Rejected');
+      expect(buttonNamed('Reject')).toBeUndefined();
+    });
+
     it('shows Approve beside Decline only when the card can prove the click', () => {
       showApprovable();
 

@@ -1,4 +1,5 @@
 import type { WorkflowTemplateEstimate } from '@genfeedai/contracts/constants/workflow-template-summary.constant';
+import { workflowReviewCosts } from '@mcp/services/mcp-workflow-review.util';
 import type {
   SystemWorkflowCatalogEntry,
   SystemWorkflowCatalogListParams,
@@ -6,6 +7,7 @@ import type {
   WorkflowCreateParams,
   WorkflowListParams,
   WorkflowResponse,
+  WorkflowReviewDecision,
   WorkflowRunListParams,
   WorkflowRunResponse,
   WorkflowScheduleParams,
@@ -146,6 +148,10 @@ function mapWorkflowRunResource(
     id: resourceId(resource),
     metadata: readObjectLikeOrEmpty(attrs.metadata),
     nodeResults: asArray(attrs.nodeResults),
+    organizationId: asString(attrs.organizationId),
+    ...(readObjectLikeOrEmpty(attrs.metadata).pendingApproval
+      ? { reviewCosts: workflowReviewCosts(attrs) }
+      : {}),
     progress: asNumber(attrs.progress),
     startedAt: asString(attrs.startedAt),
     status: asString(attrs.status),
@@ -367,6 +373,28 @@ export class WorkflowClient {
           .map(mapWorkflowRunResource);
       },
       this.base.failWithDetail('Failed to list workflow runs'),
+    );
+  }
+
+  submitWorkflowReview(
+    workflowId: string,
+    runId: string,
+    decision: WorkflowReviewDecision,
+  ) {
+    return this.base.request(
+      'answering workflow review',
+      async (http) => {
+        const response = await http.post(
+          `/workflows/${encodeURIComponent(workflowId)}/executions/${encodeURIComponent(runId)}/approve`,
+          decision,
+        );
+        return this.base.unwrapData<{
+          executionId: string;
+          nodeId: string;
+          status: 'approved' | 'rejected';
+        }>(response);
+      },
+      this.base.failWithDetail('Failed to answer workflow review'),
     );
   }
 

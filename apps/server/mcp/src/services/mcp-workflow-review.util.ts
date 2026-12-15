@@ -1,0 +1,241 @@
+import { createHash } from 'node:crypto';
+import type { ClientService } from '@mcp/services/client.service';
+import type { McpApprovalAnswer } from '@mcp/shared/interfaces/approval.interface';
+import type { McpCardMedia } from '@mcp/shared/interfaces/mcp-app.interface';
+import {
+  McpUpstreamError,
+  mcpToolErrorResult,
+} from '@mcp/tools/mcp-tool-error';
+import { WORKFLOW_REVIEW_PREFIX } from '@mcp/ui/card-approval-proof';
+import { record, safeCardUrl, text } from '@mcp/ui/card-fields';
+import { CARD_MEDIA_MAX } from '@mcp/ui/card-preview-data';
+
+const VIDEO = /\.(?:mp4|mov|webm|m4v)$/i;
+const AUDIO = /\.(?:mp3|wav|m4a|ogg|aac)$/i;
+
+function reference(
+  value: unknown,
+  index: number,
+  kind: unknown,
+): McpCardMedia[] {
+  const url = typeof value === 'string' ? safeCardUrl(value) : undefined;
+  if (!url) return [];
+  const path = new URL(url).pathname;
+  return [
+    {
+      id: String(index),
+      url,
+      kind:
+        kind === 'audio' || AUDIO.test(path)
+          ? 'audio'
+          : kind === 'video' || VIDEO.test(path)
+            ? 'video'
+            : 'image',
+    },
+  ];
+}
+
+/** The saved quote and observed models only. Provider prices and margins stay off the MCP result. */
+export function workflowReviewCosts(attrs: Record<string, unknown>) {
+  const accounting = record(attrs.accounting);
+  const estimate = record(accounting.estimate);
+  const models = new Set<string>();
+  const inputModel = text(record(attrs.inputValues), 'model');
+  if (inputModel) models.add(inputModel);
+  for (const rows of [estimate.nodes, accounting.nodes, attrs.nodeResults]) {
+    if (!Array.isArray(rows)) continue;
+    for (const row of rows) {
+      const node = record(row);
+      const model = text(node, 'model') || text(record(node.output), 'model');
+      if (model) models.add(model);
+    }
+  }
+  return {
+    models: [...models].sort(),
+    estimatedCredits:
+      typeof accounting.estimatedCredits === 'number'
+        ? accounting.estimatedCredits
+        : undefined,
+    actualCredits:
+      typeof accounting.actualCredits === 'number'
+        ? accounting.actualCredits
+        : undefined,
+    usedCredits:
+      typeof attrs.creditsUsed === 'number' && attrs.creditsUsed > 0
+        ? attrs.creditsUsed
+        : undefined,
+    prompt: text(record(attrs.inputValues), 'prompt'),
+  };
+}
+
+/** Bind both kinds of human answer to the exact persisted request, including repeated visits to the same node. */
+export function workflowReview(value: unknown) {
+  const run = record(value);
+  const metadata = record(run.metadata);
+  const gate = record(metadata.pendingApproval);
+  const nodeId = text(gate, 'nodeId');
+  const runId = text(run, 'id');
+  const workflowId = text(run, 'workflowId');
+  if (
+    !nodeId ||
+    !workflowId ||
+    !runId ||
+    run.completedAt ||
+    text(run, 'status').toUpperCase() !== 'RUNNING'
+  )
+    return;
+  const scope = record(metadata.agentScope);
+  const version = scope.contextVersion;
+  const threadId = text(scope, 'threadId');
+  const context =
+    threadId &&
+    typeof version === 'number' &&
+    Number.isSafeInteger(version) &&
+    version >= 1
+      ? { threadId, expectedContextVersion: version }
+      : undefined;
+  const node = Array.isArray(run.nodeResults)
+    ? run.nodeResults.map(record).find((row) => row.nodeId === nodeId)
+    : undefined;
+  const output = record(node?.output);
+  const urls =
+    Array.isArray(output.inputMediaUrls) && output.inputMediaUrls.length
+      ? output.inputMediaUrls
+      : gate.inputMedia
+        ? [gate.inputMedia]
+        : [];
+  const media = urls.flatMap((url, index) =>
+    reference(url, index, output.inputType),
+  );
+  const costs = record(run.reviewCosts);
+  const caption =
+    text(gate, 'inputCaption') ||
+    text(record(gate.rawCaption), 'caption', 'text', 'prompt') ||
+    text(costs, 'prompt');
+  const models = Array.isArray(costs.models) ? costs.models.join(', ') : '';
+  const facts = [
+    { label: 'Review step', value: nodeId },
+    ...(models ? [{ label: 'Models', value: models }] : []),
+    ...(typeof costs.estimatedCredits === 'number'
+      ? [{ label: 'Run quote', value: `${costs.estimatedCredits} credits` }]
+      : []),
+    ...(typeof costs.actualCredits === 'number'
+      ? [{ label: 'Run cost', value: `${costs.actualCredits} credits` }]
+      : typeof costs.usedCredits === 'number'
+        ? [{ label: 'Credits used', value: String(costs.usedCredits) }]
+        : []),
+  ];
+  const canAnswer = Boolean(
+    text(run, 'organizationId') &&
+      text(gate, 'requestedAt') &&
+      (!Array.isArray(gate.rawMedia) ||
+        gate.rawMedia.length === media.length) &&
+      (metadata.agentScope === undefined ||
+        (context && scope.organizationId === run.organizationId)) &&
+      (!output.approvalStatus || output.approvalStatus === 'pending') &&
+      urls.length === media.length &&
+      media.length <= CARD_MEDIA_MAX,
+  );
+  const digest = createHash('sha256')
+    .update(
+      JSON.stringify([
+        run.organizationId,
+        workflowId,
+        runId,
+        nodeId,
+        gate.requestedAt,
+        gate.rawCaption,
+        gate.rawMedia,
+        caption,
+        media,
+        facts,
+        context,
+      ]),
+    )
+    .digest('base64url');
+  return {
+    approvalId: `${WORKFLOW_REVIEW_PREFIX}${runId}:${digest}`,
+    canAnswer,
+    caption,
+    media,
+    facts,
+    context,
+    runId,
+    workflowId,
+    nodeId,
+  };
+}
+
+function staleReview() {
+  return mcpToolErrorResult({
+    code: 'approval_stale',
+    message:
+      'This workflow review changed or was already answered. Check the run again for its current status.',
+  });
+}
+
+/** Called only after verification of a card proof or signed elicitation state. */
+export async function answerWorkflowReview(
+  client: Pick<ClientService, 'getWorkflowRun' | 'submitWorkflowReview'>,
+  answer: McpApprovalAnswer,
+  requestedRunId?: unknown,
+) {
+  if (answer.decision === 'cancel')
+    return {
+      content: [
+        {
+          type: 'text',
+          text: 'Review dismissed. The workflow was left waiting for an answer.',
+        },
+      ],
+    };
+  const runId = answer.approvalId
+    .slice(WORKFLOW_REVIEW_PREFIX.length)
+    .split(':')[0];
+  if (
+    !runId ||
+    (requestedRunId !== undefined && requestedRunId !== runId) ||
+    answer.isChangeRequest ||
+    answer.excludedIndexes
+  )
+    return staleReview();
+  try {
+    const review = workflowReview(await client.getWorkflowRun(runId));
+    if (!review?.canAnswer || review.approvalId !== answer.approvalId)
+      return staleReview();
+    const approved = answer.decision === 'approve';
+    const result = await client.submitWorkflowReview(review.workflowId, runId, {
+      nodeId: review.nodeId,
+      approved,
+      ...review.context,
+    });
+    if (
+      result?.executionId !== runId ||
+      result.nodeId !== review.nodeId ||
+      result.status !== (approved ? 'approved' : 'rejected')
+    )
+      return staleReview();
+    return {
+      content: [
+        {
+          type: 'text',
+          text: approved
+            ? `Approved. Workflow run ${runId} resumed.`
+            : `Rejected. Workflow run ${runId} stopped.`,
+        },
+      ],
+      structuredContent: { data: result },
+    };
+  } catch (error) {
+    if (error instanceof McpUpstreamError) {
+      if (error.status === 400 || error.status === 409) return staleReview();
+      if (error.status === 403 || error.status === 404 || error.status === 401)
+        return mcpToolErrorResult({
+          code: 'approval_not_run',
+          message:
+            'This workflow review is unavailable in this organization or you lack permission to answer it.',
+        });
+    }
+    throw error;
+  }
+}

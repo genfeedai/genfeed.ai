@@ -113,6 +113,7 @@ import type {
   WorkflowCreateParams,
   WorkflowListParams,
   WorkflowResponse,
+  WorkflowReviewDecision,
   WorkflowRunListParams,
   WorkflowRunResponse,
   WorkflowScheduleParams,
@@ -680,6 +681,14 @@ export class ClientService {
     params: WorkflowRunListParams = {},
   ): Promise<WorkflowRunResponse[]> {
     return this.workflows.listWorkflowRuns(params);
+  }
+
+  submitWorkflowReview(
+    workflowId: string,
+    runId: string,
+    decision: WorkflowReviewDecision,
+  ) {
+    return this.workflows.submitWorkflowReview(workflowId, runId, decision);
   }
 
   getWorkflowRun(runId: string): Promise<WorkflowRunResponse> {

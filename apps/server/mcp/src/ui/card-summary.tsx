@@ -13,6 +13,7 @@ import type {
   PreviewBridge,
   SummaryCardProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
+import { WORKFLOW_REVIEW_PREFIX } from '@mcp/ui/card-approval-proof';
 import { BriefComposer } from '@mcp/ui/card-composer';
 import {
   FactValue,
@@ -43,7 +44,7 @@ import { Text } from '@ui/typography/text';
 import { ExternalLink } from 'lucide-react';
 
 export const LEADING_AT_SIGN_PATTERN = /^@/;
-function openExternal(bridge: PreviewBridge, url: string) {
+export function openExternal(bridge: PreviewBridge, url: string) {
   bridge
     .request('ui/open-link', { url })
     .then((result) => {
@@ -210,6 +211,7 @@ function withTrustedAvatars(
   };
 }
 export function SummaryCard({
+  children,
   item,
   bridge,
   isActionPending,
@@ -229,12 +231,13 @@ export function SummaryCard({
     (fact) => !hasIdentity || fact.label !== 'Handle',
   );
   const metrics = item.metrics ?? [];
-  // A scheduling review card offers Request changes, and says Rejected.
+  // Scheduling and workflow reviews both use Reject.
   const isReview = Boolean(
     item.actions?.some(
       (action) =>
         action.kind === 'resolve_approval' &&
-        action.decision === 'request_changes',
+        (action.decision === 'request_changes' ||
+          action.approvalId.startsWith(WORKFLOW_REVIEW_PREFIX)),
     ),
   );
   const statusNode = resolvedDecision ? (
@@ -291,6 +294,7 @@ export function SummaryCard({
         {item.description && (
           <Description content={item.description} bridge={bridge} />
         )}
+        {children}
         {item.composer && !resolvedDecision ? (
           <BriefComposer
             composer={item.composer}

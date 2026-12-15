@@ -29,6 +29,7 @@ import type {
   AgentWhatWorkedCardAction,
 } from '@genfeedai/contracts/interfaces';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
+import { workflowReview } from '@mcp/services/mcp-workflow-review.util';
 import type {
   McpCard,
   McpCardFact,
@@ -36,6 +37,7 @@ import type {
   McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import {
+  approvalButtons,
   channelLabel,
   fact,
   formatAmount,
@@ -604,8 +606,10 @@ const VIEW_TITLES: Readonly<Record<string, string>> = {
 };
 
 /** Runs of a workflow, read from the run the API returned. */
-function buildWorkflowRunView(
+export function buildWorkflowRunView(
   data: Record<string, unknown>,
+  review = workflowReview(record(data.run).id ? data.run : data),
+  canAnswer = false,
 ): McpCardView | undefined {
   const run = record(data.run).id ? record(data.run) : data;
   const id = text(run, 'id', 'executionId', 'runId');
@@ -630,6 +634,10 @@ function buildWorkflowRunView(
     summaryCard(
       'Workflow run',
       [
+        ...(review?.facts ?? []),
+        ...(review
+          ? fact('Approval', 'Resumes this run and may spend credits.')
+          : []),
         ...fact('Trigger', words(text(run, 'trigger'))),
         ...(progress === undefined ? [] : fact('Progress', `${progress}%`)),
         ...(durationMs === undefined
@@ -642,6 +650,21 @@ function buildWorkflowRunView(
         description: text(run, 'error').slice(0, 4000),
         id,
         status: words(status),
+        ...(review
+          ? {
+              title: 'Review workflow run',
+              status: 'Needs review',
+              description: review.caption,
+              media: review.media,
+              ...approvalButtons(
+                review.approvalId,
+                canAnswer,
+                false,
+                'Approve',
+                'Reject',
+              ),
+            }
+          : {}),
         ...(url ? { linkLabel: 'Open workflow', url } : {}),
       },
     ),

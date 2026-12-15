@@ -263,6 +263,7 @@ export function approvalButtons(
   canApprove: boolean,
   canDecline: boolean,
   approveLabel = 'Approve',
+  declineLabel = 'Decline',
 ): { actions?: McpCardAction[] } {
   if (!canApprove && !canDecline) return {};
   const button = (decision: 'approve' | 'decline', label: string) => ({
@@ -274,7 +275,7 @@ export function approvalButtons(
   return {
     actions: [
       ...(canApprove ? [button('approve', approveLabel)] : []),
-      button('decline', 'Decline'),
+      button('decline', declineLabel),
     ],
   };
 }
