@@ -59,30 +59,14 @@ export function AuthFormActions({ backHref, children }: AuthFormActionsProps) {
   );
 }
 
-export function AuthCheckEmail({
-  backHref,
-  backLabel = 'Back',
-  onBack,
-}: AuthCheckEmailProps) {
+export function AuthCheckEmail({ backHref }: AuthCheckEmailProps) {
   return (
     <div className="space-y-4 text-center">
       <MailCheck
         className="mx-auto size-8 text-muted-foreground"
         aria-hidden="true"
       />
-      {onBack ? (
-        <Button
-          type="button"
-          variant={ButtonVariant.SECONDARY}
-          className={AUTH_SECONDARY_BUTTON_CLASS_NAME}
-          onClick={onBack}
-          withWrapper={false}
-        >
-          <span>{backLabel}</span>
-        </Button>
-      ) : (
-        <AuthBackLink href={backHref} label={backLabel} />
-      )}
+      <AuthBackLink href={backHref} />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
+import { MailCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -20,7 +21,6 @@ import {
 import {
   AUTH_LINK_CLASS_NAME,
   AUTH_PRIMARY_BUTTON_CLASS_NAME,
-  AuthCheckEmail,
   AuthFooterPrompt,
   AuthFormActions,
 } from '../auth-ui';
@@ -80,8 +80,20 @@ export default function ForgotPasswordContent() {
         logoSize="compact"
         title={translate('checkEmail')}
       >
-        <div className="w-full space-y-4">
-          <AuthCheckEmail onBack={handleBackToForm} />
+        <div className="w-full space-y-4 text-center">
+          <MailCheck
+            className="mx-auto size-8 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Button
+            type="button"
+            variant={ButtonVariant.SECONDARY}
+            className="h-10 w-full justify-center"
+            onClick={handleBackToForm}
+            withWrapper={false}
+          >
+            Back
+          </Button>
           <AuthFooterPrompt>
             <Link href={loginHref} className={AUTH_LINK_CLASS_NAME}>
               {translateLogin('backToSignIn')}
