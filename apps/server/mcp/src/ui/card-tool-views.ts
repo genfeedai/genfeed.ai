@@ -26,6 +26,11 @@ import {
   words,
 } from '@mcp/ui/card-fields';
 import {
+  buildAssetMoveView,
+  buildAssetRemovalView,
+  buildPostRemovalView,
+} from '@mcp/ui/card-removal-views';
+import {
   buildVisualCodeCatalogView,
   buildVisualCodeQuoteView,
 } from '@mcp/ui/card-visual-code-views';
@@ -585,6 +590,12 @@ export function buildToolView(
       return buildUploadRequestView(data);
     case 'complete_media_upload':
       return buildUploadCompleteView(data);
+    case 'delete_post':
+      return buildPostRemovalView(data);
+    case 'delete_asset':
+      return buildAssetRemovalView(data);
+    case 'move_library_assets':
+      return buildAssetMoveView(data);
     case 'get_visual_code_catalog':
       return buildVisualCodeCatalogView(data);
     case 'quote_visual_code_generation':

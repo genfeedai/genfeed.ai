@@ -11,6 +11,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { ClientService } from '@mcp/services/client.service';
 import type { ArticleResponse } from '@mcp/shared/interfaces/article.interface';
+import { MOVE_REFUSAL_TEXT } from '@mcp/shared/utils/asset-move-text.util';
 import { formatListResult } from '@mcp/shared/utils/format-list-result.util';
 import {
   CONTENT_CAMPAIGN_TOOL_NAMES,
@@ -64,18 +65,6 @@ function readAssetIds(args: Record<string, unknown>): string[] {
   }
   return [...new Set(value)];
 }
-
-const MOVE_REFUSAL_TEXT: Record<LibraryAssetMoveRefusalReason, string> = {
-  already_in_brand: 'already in that brand',
-  in_progress: 'still generating',
-  move_failed: 'failed and rolled back',
-  not_editable: 'not editable by this member',
-  not_found: 'not found in this organization',
-  used_by_brand: 'used by a brand or organization setting',
-  used_by_character: 'used by a character',
-  used_by_library_element: 'used by a saved Library element',
-  used_by_post: 'used by a post; detach it first',
-};
 
 /**
  * Counts per outcome; the ids stay in the structured result, so the agent can
