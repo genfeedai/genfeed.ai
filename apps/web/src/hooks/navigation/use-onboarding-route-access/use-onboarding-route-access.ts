@@ -10,6 +10,7 @@ import { getBrandOrganizationAccountType } from '@genfeedai/contexts/user/brand-
 import { useCurrentUser } from '@genfeedai/contexts/user/user-context/user-context';
 import { MemberRole } from '@genfeedai/contracts';
 import {
+  APP_ROUTES,
   getResumeStep,
   ONBOARDING_STEPS,
   resolveForcedOnboardingHref,
@@ -41,7 +42,7 @@ export function useOnboardingRouteAccess(pathname: string) {
     accessState?.memberRole !== MemberRole.OWNER &&
     accessState?.memberRole !== MemberRole.ADMIN;
   const brand = selectedBrand ?? brands[0];
-  const isOnboardingRoute = pathname.startsWith('/onboarding');
+  const isOnboardingRoute = pathname.startsWith(APP_ROUTES.ONBOARDING.ROOT);
 
   const redirectTarget = useMemo(() => {
     if (!effectiveIsAuthLoaded) {
@@ -49,7 +50,7 @@ export function useOnboardingRouteAccess(pathname: string) {
     }
 
     if (!effectiveIsSignedIn) {
-      return '/login';
+      return APP_ROUTES.LOGIN;
     }
 
     if (isUserLoading || isAccessStateLoading || !currentUser) {
@@ -96,11 +97,11 @@ export function useOnboardingRouteAccess(pathname: string) {
       );
 
       if (hasCompletedAllOnboardingSteps) {
-        return '/onboarding/summary';
+        return APP_ROUTES.ONBOARDING.SUMMARY;
       }
 
       const resumeStep = getResumeStep(currentUser.onboardingStepsCompleted);
-      return `/onboarding/${resumeStep}`;
+      return `${APP_ROUTES.ONBOARDING.ROOT}/${resumeStep}`;
     }
 
     // Funnel: signup -> onboarding (above) -> the app. Running out of credits

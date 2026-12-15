@@ -1,6 +1,7 @@
 'use client';
 
 import { TargetExecutionState } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   IPost,
   PostQuickActionKey,
@@ -407,7 +408,7 @@ export function usePostDetailActions({
         onDeleted();
         return;
       }
-      router.push(href('/publishing'));
+      router.push(href(APP_ROUTES.PUBLISHING.ROOT));
     });
   }, [post, autoSaveRefs, confirmPostRemoval, onDeleted, router, href]);
 

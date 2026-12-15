@@ -1,8 +1,11 @@
 'use client';
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import { ButtonVariant } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { ButtonVariant, IngredientCategory } from '@genfeedai/contracts';
+import {
+  APP_ROUTES,
+  createLibraryAssetRoute,
+} from '@genfeedai/contracts/constants';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
@@ -195,7 +198,12 @@ function MotionProjectViewBody({
                       <Link
                         className="text-sm underline"
                         href={href(
-                          `/library?ingredient=${encodeURIComponent(media.ingredientId ?? '')}`,
+                          createLibraryAssetRoute(
+                            media.format === 'mp4'
+                              ? IngredientCategory.VIDEO
+                              : IngredientCategory.IMAGE,
+                            media.ingredientId,
+                          ),
                         )}
                       >
                         {t('openLibrary')}

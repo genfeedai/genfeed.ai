@@ -64,13 +64,13 @@ export default function BrandSettingsAgentContextPage() {
 
   const editHrefs = useMemo<Record<AgentBrandContextEditTarget, string>>(
     () => ({
-      interview: href('/settings/brand-kit/setup'),
-      kit: href('/settings/brand-kit'),
+      interview: href(APP_ROUTES.SETTINGS.BRAND_KIT_SETUP),
+      kit: href(APP_ROUTES.SETTINGS.BRAND_KIT),
       knowledge: href(APP_ROUTES.SETTINGS.KNOWLEDGE),
       memory: '#agent-context-memories',
       profile: href(APP_ROUTES.SETTINGS.PROFILE),
       skills: href(APP_ROUTES.SETTINGS.SKILLS),
-      voice: href('/settings/brand-kit#voice'),
+      voice: href(APP_ROUTES.SETTINGS.BRAND_KIT_VOICE),
     }),
     [href],
   );

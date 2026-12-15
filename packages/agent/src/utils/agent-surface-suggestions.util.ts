@@ -1,4 +1,5 @@
 import {
+  APP_ROUTE_PREFIXES,
   APP_ROUTES,
   STUDIO_APP_ROUTE_PREFIXES,
 } from '@genfeedai/contracts/constants';
@@ -92,22 +93,25 @@ function unique(values: Array<string | null | undefined>): string[] {
 export function resolveAgentPromptSurface(
   pathname: string,
 ): AgentPromptSurface | null {
-  if (pathname.startsWith('/analytics')) return 'analytics';
-  if (pathname.startsWith('/automation')) return 'automation';
+  if (pathname.startsWith(APP_ROUTES.ANALYTICS.ROOT)) return 'analytics';
+  if (pathname.startsWith(APP_ROUTES.AUTOMATION.ROOT)) return 'automation';
   if (pathname.startsWith(APP_ROUTES.PUBLISHING.CALENDAR)) return 'calendar';
-  if (pathname.startsWith('/library')) return 'library';
-  if (pathname.startsWith('/discovery')) return 'discovery';
-  if (pathname.startsWith('/publishing')) return 'review';
+  if (pathname.startsWith(APP_ROUTES.LIBRARY.ROOT)) return 'library';
+  if (pathname.startsWith(APP_ROUTES.DISCOVERY.ROOT)) return 'discovery';
+  if (pathname.startsWith(APP_ROUTES.PUBLISHING.ROOT)) return 'review';
   if (
     STUDIO_APP_ROUTE_PREFIXES.some(
       (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
     ) ||
-    pathname.startsWith('/edit') ||
+    pathname.startsWith(APP_ROUTES.EDIT.ROOT) ||
     pathname.startsWith('/articles')
   ) {
     return 'studio';
   }
-  if (pathname.startsWith('/agent') || pathname.startsWith('/overview')) {
+  if (
+    pathname.startsWith(APP_ROUTES.AGENT.ROOT) ||
+    pathname.startsWith(APP_ROUTE_PREFIXES.OVERVIEW)
+  ) {
     return 'conversation';
   }
   return null;

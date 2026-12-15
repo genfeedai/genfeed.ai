@@ -9,6 +9,7 @@ import {
   CardGap,
   CardPadding,
 } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { IconComponent } from '@genfeedai/contracts/types/icon';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -151,7 +152,7 @@ export function AnalyticsSnapshotCard({
   const metrics = buildMetrics(activeSnapshot?.metrics ?? action.metrics);
   const previewMetrics = metrics.slice(0, PREVIEW_METRIC_COUNT);
   const hasMoreMetrics = metrics.length > PREVIEW_METRIC_COUNT;
-  const analyticsHref = orgHref('/analytics/overview');
+  const analyticsHref = orgHref(APP_ROUTES.ANALYTICS.OVERVIEW);
 
   return (
     <Card

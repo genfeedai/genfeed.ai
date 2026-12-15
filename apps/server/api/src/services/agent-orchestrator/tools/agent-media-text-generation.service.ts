@@ -53,6 +53,7 @@ import {
   KnowledgeSourcePurpose,
 } from '@genfeedai/contracts';
 import {
+  APP_ROUTES,
   ARTIFACT_EDITOR_ROUTES,
   GENERATE_CONTENT_TEXT_CREDITS,
 } from '@genfeedai/contracts/constants';
@@ -636,7 +637,7 @@ export class AgentMediaTextGenerationService {
               contentFormat: 'newsletter',
               ctas: [
                 {
-                  href: `/publishing/posts/${newsletterId}`,
+                  href: `${APP_ROUTES.PUBLISHING.POSTS}/${newsletterId}`,
                   label: 'Open newsletter',
                 },
               ],

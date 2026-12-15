@@ -1,7 +1,10 @@
 'use client';
 
 import { AssetCategory, ButtonVariant, MemberRole } from '@genfeedai/contracts';
-import { BRAND_KIT_LOGO_SLOTS } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  BRAND_KIT_LOGO_SLOTS,
+} from '@genfeedai/contracts/constants';
 import type { IBrandKitDraft } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -115,8 +118,8 @@ export default function BrandKitPage() {
             onScan={() => setWorkflow('scan')}
             onManualImport={() => setWorkflow('manual')}
             onRefreshBrand={() => handleRefreshBrand()}
-            guidedSetupHref={href('/settings/brand-kit/setup')}
-            contentRulesHref={href('/settings/brand-kit/rules')}
+            guidedSetupHref={href(APP_ROUTES.SETTINGS.BRAND_KIT_SETUP)}
+            contentRulesHref={href(APP_ROUTES.SETTINGS.BRAND_KIT_RULES)}
             overview={
               <div className="space-y-3">
                 <BrandCompletenessCard brand={brand} />

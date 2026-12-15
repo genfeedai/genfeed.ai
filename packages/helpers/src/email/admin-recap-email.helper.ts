@@ -8,6 +8,7 @@
  * attention" list and `buildAdminRecapEmail` renders it with the shared system
  * email blocks.
  */
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   buildSystemEmailHtml,
   escapeSystemEmailHtml,
@@ -112,9 +113,9 @@ export interface AdminRecapFlag {
 
 const DEFAULT_APP_URL = 'https://app.genfeed.ai';
 const TRAILING_SLASHES_PATTERN = /\/+$/;
-const ADMIN_UNIT_ECONOMICS_PATH = '/admin/economics/unit-economics';
-const ADMIN_AGENT_FAILURES_PATH = '/admin/automation/agent-failures';
-const ADMIN_SYSTEM_EMAILS_PATH = '/admin/platform/system-emails';
+const ADMIN_UNIT_ECONOMICS_PATH = APP_ROUTES.ADMIN.ECONOMICS.UNIT_ECONOMICS;
+const ADMIN_AGENT_FAILURES_PATH = APP_ROUTES.ADMIN.AUTOMATION.AGENT_FAILURES;
+const ADMIN_SYSTEM_EMAILS_PATH = APP_ROUTES.ADMIN.PLATFORM.SYSTEM_EMAILS;
 
 const PUBLISH_FAILURE_MIN = 3;
 const PUBLISH_FAILURE_WARN_RATE = 0.1;

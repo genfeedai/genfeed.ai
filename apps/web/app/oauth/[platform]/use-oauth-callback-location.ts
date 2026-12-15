@@ -1,7 +1,8 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useMemo, useSyncExternalStore } from 'react';
 import type { OAuthCallbackLocation } from '@/features/auth/props/oauth-platform-form.props';
 
-const OAUTH_PATH_PREFIX = '/oauth/';
+const OAUTH_PATH_PREFIX = `${APP_ROUTES.OAUTH}/`;
 
 function subscribeToLocation(): () => void {
   // The callback URL never changes while the page is mounted.

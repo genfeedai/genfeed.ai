@@ -2,7 +2,10 @@
 
 import { useAssetSelection } from '@genfeedai/contexts/ui/asset-selection.context';
 import { ContextSidebarPanel } from '@genfeedai/contexts/ui/context-sidebar-context';
-import { createAdminIngredientRoute } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  createAdminIngredientRoute,
+} from '@genfeedai/contracts/constants';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import {
   readSelectedIdParam,
@@ -20,7 +23,7 @@ const IngredientInspectorRail = dynamic(
   { ssr: false },
 );
 
-const ADMIN_ROUTE_PREFIX = '/admin';
+const ADMIN_ROUTE_PREFIX = APP_ROUTES.ADMIN.ROOT;
 // Only these routes mount an asset list that answers a lightbox request.
 const LIGHTBOX_ROUTE_PATTERN =
   /\/library(?:\/|$)|^\/admin\/content\/ingredients/;

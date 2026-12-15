@@ -3,6 +3,7 @@
 import { getSession, signIn } from '@genfeedai/auth-client';
 import { resolveAuthContinuation } from '@genfeedai/auth-client/callback';
 import { ButtonVariant } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { GoogleColorIcon } from '@genfeedai/helpers/ui/icons/brands';
 import CardIcon from '@ui/card/icon/CardIcon';
 import { Alert } from '@ui/primitives/alert';
@@ -165,11 +166,17 @@ export default function LoginBetterAuth({
     resolveAuthContinuation(requestedCallbackURL ?? null) ??
     getAuthCallbackURL(searchParams);
   const authCallbackURL = toAbsoluteAuthCallbackURL(callbackURL);
-  const chooserHref = getAuthFlowHref('/login', callbackURL);
-  const magicLinkHref = getAuthFlowHref('/login/magic-link', callbackURL);
-  const passwordHref = getAuthFlowHref('/login/password', callbackURL);
-  const forgotPasswordHref = getAuthFlowHref('/forgot-password', callbackURL);
-  const signUpHref = getAuthFlowHref('/sign-up', callbackURL);
+  const chooserHref = getAuthFlowHref(APP_ROUTES.LOGIN, callbackURL);
+  const magicLinkHref = getAuthFlowHref(
+    APP_ROUTES.LOGIN_MAGIC_LINK,
+    callbackURL,
+  );
+  const passwordHref = getAuthFlowHref(APP_ROUTES.LOGIN_PASSWORD, callbackURL);
+  const forgotPasswordHref = getAuthFlowHref(
+    APP_ROUTES.FORGOT_PASSWORD,
+    callbackURL,
+  );
+  const signUpHref = getAuthFlowHref(APP_ROUTES.SIGN_UP, callbackURL);
   const invitationNotice = getInvitationNotice(searchParams.get('invitation'));
   // A locked link stays where it is: out of the tab order, inert to a click.
   const lockedLinkProps = isActionsDisabled

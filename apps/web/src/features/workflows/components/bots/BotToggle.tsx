@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonVariant, CardPadding } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { usePrefetchOnIntent } from '@hooks/navigation/use-prefetch-on-intent/use-prefetch-on-intent';
@@ -86,7 +87,8 @@ export default function BotToggle({
     <div className="space-y-6">
       <div className="flex items-center gap-4">
         <Link
-          href={href('/bots')}
+          href={href(APP_ROUTES.AUTOMATION.OVERVIEW)}
+          aria-label="Back to automation"
           className="p-2 hover:bg-muted transition-colors"
         >
           <ArrowLeft className="size-5" />

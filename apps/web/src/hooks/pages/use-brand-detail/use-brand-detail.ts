@@ -175,7 +175,7 @@ export function useBrandDetail(): UseBrandDetailReturn {
     const suffix = oldRouteMatch?.[1] ?? canonicalRouteMatch?.[1] ?? '';
     // A bare settings root (legacy URL) lands on the profile page.
     const canonicalSegment = suffix
-      ? `/settings${suffix}`
+      ? `${APP_ROUTES.SETTINGS.ROOT}${suffix}`
       : APP_ROUTES.SETTINGS.PROFILE;
     const canonicalPath = createBrandAppRoute(
       orgSlug,

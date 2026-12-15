@@ -508,7 +508,7 @@ function NavigationPanel({
       icon: Send,
     },
     {
-      href: href('/analytics/posts'),
+      href: href(APP_ROUTES.ANALYTICS.POSTS),
       label: translate('analytics'),
       icon: ChartColumn,
     },

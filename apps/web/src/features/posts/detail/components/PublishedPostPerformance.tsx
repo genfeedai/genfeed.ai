@@ -1,5 +1,6 @@
 'use client';
 
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { IAnalyticsPeriodOverview } from '@genfeedai/contracts/interfaces';
 import { getDateRangeWithDefaults } from '@helpers/utils/date-range.util';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
@@ -75,7 +76,7 @@ export default function PublishedPostPerformance({
   });
   const overview = query.data?.overview;
   const analyticsHref = href(
-    `/analytics/posts?postId=${encodeURIComponent(postId)}&${buildAnalyticsPerformanceQuery(selection)}`,
+    `${APP_ROUTES.ANALYTICS.POSTS}?postId=${encodeURIComponent(postId)}&${buildAnalyticsPerformanceQuery(selection)}`,
   );
   return (
     <section aria-label={translate('title')} className="space-y-3">

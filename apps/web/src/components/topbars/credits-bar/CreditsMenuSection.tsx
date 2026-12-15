@@ -1,7 +1,10 @@
 'use client';
 
 import { ButtonVariant } from '@genfeedai/contracts';
-import { formatCreditBalance } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  formatCreditBalance,
+} from '@genfeedai/contracts/constants';
 import type { ITopbarBalanceSegment } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { formatCompactNumber } from '@genfeedai/helpers/formatting/format/format.helper';
@@ -70,7 +73,7 @@ export default function CreditsMenuSection({
   extraBalance,
   planUsagePercent,
 }: Props) {
-  const href = billingHref || '/settings/credits';
+  const href = billingHref || APP_ROUTES.SETTINGS.CREDITS;
   const unit = EnvironmentService.CREDITS_LABEL;
   const severity = getBalanceSeverity(balance, lowCreditThreshold, isLoading);
   const isLoadingState = severity === 'loading';

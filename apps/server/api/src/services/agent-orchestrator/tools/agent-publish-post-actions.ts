@@ -889,7 +889,7 @@ export async function finishConfirmedPublish(input: {
           ...(postIds[0]
             ? [
                 {
-                  href: `/analytics/posts?postId=${postIds[0]}`,
+                  href: `${APP_ROUTES.ANALYTICS.POSTS}?postId=${postIds[0]}`,
                   label: 'Open analytics',
                 },
               ]

@@ -13,8 +13,10 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
 }));
 
 vi.mock('next/link', () => ({
-  default: ({ children, href }: ComponentProps<'a'>) => (
-    <a href={href}>{children}</a>
+  default: ({ children, href, ...props }: ComponentProps<'a'>) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
   ),
 }));
 
@@ -26,6 +28,23 @@ vi.mock('next/navigation', () => ({
 const { default: BotToggle } = await import('./BotToggle');
 
 describe('BotToggle', () => {
+  it('links back to the automation overview', () => {
+    render(
+      <BotToggle
+        title="Twitter/X Reply Bot"
+        description="Automatically reply to mentions"
+        icon={<span />}
+        iconBgColor="bg-foreground/10"
+        editorPath="/automation/workflows/twitter-reply"
+        configItems={[]}
+      />,
+    );
+
+    expect(
+      screen.getByRole('link', { name: 'Back to automation' }),
+    ).toHaveAttribute('href', '/acme/moonrise/automation/overview');
+  });
+
   it('scopes the editor link to the active org and brand', () => {
     render(
       <BotToggle

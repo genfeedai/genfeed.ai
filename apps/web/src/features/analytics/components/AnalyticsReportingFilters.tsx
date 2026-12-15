@@ -1,6 +1,7 @@
 'use client';
 
 import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { getDateRangeWithDefaults } from '@helpers/utils/date-range.util';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
@@ -155,7 +156,7 @@ export default function AnalyticsReportingFilters() {
         <Link
           className="text-sm underline"
           href={href(
-            `/analytics/accounts/${encodeURIComponent(selectedAccount.credentialId)}?${selectionQuery}`,
+            `${APP_ROUTES.ANALYTICS.ACCOUNTS}/${encodeURIComponent(selectedAccount.credentialId)}?${selectionQuery}`,
           )}
         >
           {translate('accountDetail')}
