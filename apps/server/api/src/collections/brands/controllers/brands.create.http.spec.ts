@@ -6,6 +6,7 @@
  * key with it creates the brand in its own organization, whatever organization
  * the request body names.
  */
+
 import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
@@ -17,6 +18,7 @@ import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { ImagesService } from '@api/collections/images/services/images.service';
 import { LinksService } from '@api/collections/links/services/links.service';
+import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { MusicsService } from '@api/collections/musics/services/musics.service';
 import { AnalyticsAggregationService } from '@api/collections/posts/services/analytics-aggregation.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
@@ -155,6 +157,15 @@ describe('POST /brands with a gf_ key', () => {
         { provide: APP_GUARD, useClass: CombinedAuthGuard },
         { provide: BrandsService, useValue: brandsService },
         { provide: BrandRelocationJobsService, useValue: {} },
+        {
+          provide: DefaultModelFieldsService,
+          useValue: new DefaultModelFieldsService({
+            findAvailableModels: async () => [
+              { category: 'image', key: 'provider/image' },
+              { category: 'text', key: 'provider/text' },
+            ],
+          } as never),
+        },
         { provide: BrandSetupService, useValue: {} },
         { provide: ActivityRecorderService, useValue: { record: vi.fn() } },
         { provide: VideosService, useValue: noopService },
@@ -222,4 +233,15 @@ describe('POST /brands with a gf_ key', () => {
       expect(brandRows[0]).not.toHaveProperty('organization');
     },
   );
+
+  it('answers 400 for an unknown default model, and creates nothing', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/brands')
+      .set('Authorization', 'Bearer gf_test_write')
+      .send({ ...BRAND_BODY, defaultImageModel: 'provider/gone' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toContain('provider/gone');
+    expect(brandRows).toEqual([]);
+  });
 });
