@@ -196,10 +196,10 @@ describe('read-only live breakout capacity evidence', () => {
       throw new Error('expected available capacity');
     // 700 a week instead of 300, and 3,100 for October instead of 500.
     expect(result.budget.remainingWeeklyCredits).toBe(
-      base.budget.remainingWeeklyCredits + 400,
+      Number(base.budget.remainingWeeklyCredits) + 400,
     );
     expect(result.budget.remainingMonthlyCredits).toBe(
-      base.budget.remainingMonthlyCredits + 2600,
+      Number(base.budget.remainingMonthlyCredits) + 2600,
     );
   });
   describe('pacing across a funded plan', () => {
