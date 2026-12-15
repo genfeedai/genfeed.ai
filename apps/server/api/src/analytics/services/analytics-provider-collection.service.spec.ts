@@ -162,7 +162,7 @@ describe('provider collection resolved account boundaries', () => {
       });
     },
   );
-  it('stops retrying a Facebook credential that needs its Page identity restored', async () => {
+  it('stops retrying a Facebook credential that needs its Page identity restored and keeps the post collectable', async () => {
     const h = harness(CredentialPlatform.FACEBOOK);
     h.credentials.findOne.mockResolvedValue({
       id: 'resolved',
@@ -197,6 +197,7 @@ describe('provider collection resolved account boundaries', () => {
         }),
       }),
     ]);
+    expect(h.log.patched).toEqual([]);
   });
 
   it('uses the selected Page token and video metrics for a published Facebook video', async () => {

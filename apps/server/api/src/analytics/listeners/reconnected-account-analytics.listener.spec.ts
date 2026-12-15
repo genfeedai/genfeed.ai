@@ -1,6 +1,8 @@
 import { ReconnectedAccountAnalyticsListener } from '@api/analytics/listeners/reconnected-account-analytics.listener';
 import type { PostAnalyticsCollectionStateService } from '@api/analytics/services/post-analytics-collection-state.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { AnalyticsCollectionModule } from '@api/collections/posts/analytics-collection.module';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { MODULE_METADATA } from '@nestjs/common/constants';
 
 const EVENT = {
   brandId: 'brand-1',
@@ -17,7 +19,7 @@ describe('ReconnectedAccountAnalyticsListener', () => {
     {
       resumeAfterReconnect,
     } as unknown as PostAnalyticsCollectionStateService,
-    { warn } as unknown as LoggerService,
+    createMockLogger({ warn }),
   );
 
   beforeEach(() => vi.resetAllMocks());
@@ -39,5 +41,11 @@ describe('ReconnectedAccountAnalyticsListener', () => {
       listener.handleCredentialConnected(EVENT),
     ).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalled();
+  });
+
+  it('is registered with the collection module, so a connect reaches it', () => {
+    expect(
+      Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AnalyticsCollectionModule),
+    ).toContain(ReconnectedAccountAnalyticsListener);
   });
 });
