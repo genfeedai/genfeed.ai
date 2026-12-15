@@ -742,6 +742,10 @@
     "generateOne": "Eine erstellen",
     "editBrief": "Briefing bearbeiten",
     "sentGenerate": "Wird erstellt",
+    "style": "Stil",
+    "styleOptions": "Welchen Look möchtest du?",
+    "styleOptionsHint": "Aus deinen eigenen Beiträgen. Die Auswahl ist optional.",
+    "styleOptionImage": "Look dieses Bildes verwenden",
     "sentEdit": "Wartet auf deine Änderungen"
   },
   "versionsCard": {

@@ -6,6 +6,7 @@ import {
   summarizeBrandRules,
 } from '@api/services/agent-orchestrator/tools/agent-brief-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import type { BriefStyleOptionsService } from '@api/services/agent-orchestrator/tools/brief-style-options.service';
 import type {
   ReferenceSceneRead,
   ReferenceSceneReadService,
@@ -23,6 +24,7 @@ function build(options?: {
   approved?: unknown;
   ingredients?: Record<string, unknown>;
   referenceRead?: ReferenceSceneRead;
+  style?: Awaited<ReturnType<BriefStyleOptionsService['resolve']>>;
 }) {
   const findApproved = vi.fn().mockResolvedValue(options?.approved ?? null);
   const findOneSelect = vi.fn(
@@ -37,12 +39,14 @@ function build(options?: {
       status: 'unavailable',
     },
   );
+  const resolve = vi.fn().mockResolvedValue(options?.style ?? {});
   const handler = new AgentBriefToolHandler(
     { findApproved } as unknown as BrandOsRevisionsService,
     { findOneSelect } as unknown as IngredientsService,
     { read } as unknown as ReferenceSceneReadService,
+    { resolve } as unknown as BriefStyleOptionsService,
   );
-  return { findApproved, findOneSelect, handler, read };
+  return { findApproved, findOneSelect, handler, read, resolve };
 }
 
 const approved = {
@@ -231,6 +235,41 @@ describe('AgentBriefToolHandler.proposeBrief', () => {
     expect(card).toMatchObject({ brandRules: [] });
     expect(card).not.toHaveProperty('kitRevision');
     expect(card).not.toHaveProperty('reference');
+  });
+
+  it('offers looks on the card and tells the agent to ask only once', async () => {
+    const styleOptions = [
+      {
+        media: { ingredientId: 'ing-1', kind: 'video' as const },
+        platform: 'instagram',
+        terms: ['film noir'],
+        title: 'Night shift',
+      },
+    ];
+    const { handler, resolve } = build({ style: { styleOptions } });
+    const result = await handler.proposeBrief(
+      { hook: 'A hook', scenes: [{ title: 'One' }] },
+      ctx,
+    );
+    expect(resolve).toHaveBeenCalledWith(
+      expect.objectContaining({ brandId: 'brand-1', hasReference: false }),
+      ctx,
+    );
+    expect(result.nextActions?.[0]).toMatchObject({ styleOptions });
+    expect(result.data).toMatchObject({
+      styleNote: expect.stringContaining('Ask once'),
+      styleOptions,
+    });
+  });
+
+  it('shows a chosen look without offering others', async () => {
+    const { handler } = build({ style: { style: 'film noir' } });
+    const result = await handler.proposeBrief(
+      { hook: 'A hook', scenes: [{ title: 'One' }], style: 'film noir' },
+      ctx,
+    );
+    expect(result.nextActions?.[0]).toMatchObject({ style: 'film noir' });
+    expect(result.data).not.toHaveProperty('styleNote');
   });
 
   it('refuses a brief with no hook or no scene', async () => {

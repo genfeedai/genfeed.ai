@@ -1,3 +1,4 @@
+import { findProductionVocabularyTerm } from '@genfeedai/contracts/constants/production-vocabulary.constant';
 import type { GenerationBrandReferencesReceipt } from '@genfeedai/contracts/interfaces/content/generation-harness.interface';
 import { fireEvent, render, screen } from '@testing-library/react';
 import GenerationHarnessReceipt from '@ui/ingredients/tabs/prompts/GenerationHarnessReceipt';
@@ -36,7 +37,7 @@ describe('GenerationHarnessReceipt', () => {
     expect(screen.getByText('brand-fidelity · 1.0')).toBeInTheDocument();
   });
 
-  it('explains the production terms behind the user words', () => {
+  it('explains the production terms behind the user words', async () => {
     const entry = (termId: string, term: string) =>
       ({
         category: 'camera-movement',
@@ -66,10 +67,12 @@ describe('GenerationHarnessReceipt', () => {
       { wrapper: EnglishMessages },
     );
 
-    expect(screen.getByText('push-in')).toBeInTheDocument();
+    expect(await screen.findByText('push-in')).toBeInTheDocument();
     expect(screen.getByText('You wrote “zoom slowly”')).toBeInTheDocument();
     expect(
-      screen.getByText(messages.generationHarness.vocabulary.terms['push-in']),
+      screen.getByText(
+        findProductionVocabularyTerm('push-in')?.definition ?? '',
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText('tilt')).not.toBeInTheDocument();
 
