@@ -21,7 +21,9 @@ import {
 } from '@genfeedai/contracts';
 import type { ICreditReservation } from '@genfeedai/contracts/interfaces/billing';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 import { Test } from '@nestjs/testing';
 
@@ -84,7 +86,7 @@ describe('GenerationBillingService', () => {
     ingredient: { findMany: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
     creditTransaction: { findFirst: vi.fn(), findMany: vi.fn() },
   };
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const quoteGroups = {
     recordProviderCompletion: vi.fn(),
     reconcileOutput: vi.fn(),
@@ -96,8 +98,8 @@ describe('GenerationBillingService', () => {
   const service = new GenerationBillingService(
     credits as unknown as CreditsUtilsService,
     queue as unknown as CreditDeductionQueueService,
-    prisma as unknown as PrismaService,
-    logger as unknown as LoggerService,
+    asPrismaService(prisma),
+    logger,
     quoteGroups as never,
     holdRecovery as never,
   );
@@ -840,8 +842,8 @@ describe('GenerationBillingService', () => {
       return new GenerationBillingService(
         credits as unknown as CreditsUtilsService,
         queue as unknown as CreditDeductionQueueService,
-        prisma as unknown as PrismaService,
-        logger as unknown as LoggerService,
+        asPrismaService(prisma),
+        logger,
         quoteGroups as never,
         holdRecovery as never,
         { syncTerminal } as never,

@@ -1,5 +1,6 @@
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { UpdateOrganizationSettingDto } from '@api/collections/organization-settings/dto/update-organization-setting.dto';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { PublishingQuotaTierService } from '@api/collections/organization-settings/services/publishing-quota-tier.service';
@@ -89,6 +90,7 @@ export class OrganizationsSettingsController {
     private readonly brandsService: BrandsService,
     private readonly ingredientsService: IngredientsService,
     private readonly agentPolicyOverridesService: AgentPolicyOverridesService,
+    private readonly defaultModelFields: DefaultModelFieldsService,
     @Inject(SUBSCRIPTIONS_SERVICE)
     private readonly subscriptionsService: ISubscriptionsService,
     private readonly byokService: ByokService,
@@ -236,6 +238,11 @@ export class OrganizationsSettingsController {
           settingsFields,
           models.enabledModelIds,
         );
+        await this.defaultModelFields.validate({
+          changes: settingsFields,
+          organizationId: orgId,
+          stored: organizationSettings,
+        });
         const patched =
           await this.organizationSettingsService.patchWithModelOverrides(
             organizationSettings.id,

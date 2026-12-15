@@ -9,20 +9,19 @@ import {
   MISSING_PROVIDER_KEY_CODE,
   MissingProviderKeyException,
 } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
-import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { BrandedGenerationArtifactMaterialService } from '@api/services/branded-generation-receipts/branded-generation-artifact-material.service';
 import { hashBrandedGenerationTextV1 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
 import { resolveAccountlessLearningReceipt } from '@api/services/branded-text-generation/accountless-learning-receipt.util';
 import { BrandedModeResolverService } from '@api/services/branded-text-generation/branded-mode-resolver.service';
 import { BrandedTextGenerationService } from '@api/services/branded-text-generation/branded-text-generation.service';
 import type { BrandedTextGenerationRequestV1 } from '@api/services/branded-text-generation/branded-text-generation.types';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import {
   PostCategory,
   PostFormat,
   TargetExecutionState,
   toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
-import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import type { TextReceiptState } from '@genfeedai/contracts/interfaces';
 import type { BrandedGenerationReceiptV1 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
 import {
@@ -87,20 +86,18 @@ export class BrandedTextRunnerService {
     private readonly modeResolver: BrandedModeResolverService,
     private readonly posts: PostsService,
     private readonly learningDecisions: LearningDecisionService,
-    private readonly modelRegistry: AgentChatModelRegistryService,
+    private readonly textTaskModel: TextTaskModelService,
     private readonly material: BrandedGenerationArtifactMaterialService,
     private readonly credentials: CredentialsService,
   ) {}
 
   async run(spec: BrandedTextRunSpecV1): Promise<BrandedTextRunOutcomeV1> {
-    // Branded posts, threads and rewrites are content writing, so they run on
-    // the content writing model. Asking the registry for its default instead
-    // would hand them whichever TEXT row Admin marked default, which is the
-    // agent chat model in production.
-    const model = await this.modelRegistry.resolveModelKey(
-      LLM_DEFAULTS.contentWriting,
-    );
     const { actor, gate } = spec;
+    const model = await this.textTaskModel.resolve(spec.task, {
+      brandId: spec.brandId,
+      organizationId: actor.organizationId,
+      platform: spec.platform,
+    });
     const isThread = spec.contentType === 'thread';
     const brandMode = await this.modeResolver.resolve(actor, spec.brandId);
     const request: BrandedTextGenerationRequestV1 = {

@@ -23,3 +23,11 @@ export const DEFAULT_MARKETING_LOCALE = 'en' as const;
 /** `fr|de|es`, for a route pattern. */
 export const LOCALIZED_MARKETING_LOCALE_PATTERN =
   LOCALIZED_MARKETING_LOCALES.join('|');
+
+/** `og:locale` value for each language. */
+export const MARKETING_OG_LOCALES: Readonly<Record<MarketingLocale, string>> = {
+  de: 'de_DE',
+  en: 'en_US',
+  es: 'es_ES',
+  fr: 'fr_FR',
+};

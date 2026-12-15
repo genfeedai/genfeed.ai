@@ -1,6 +1,6 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { InProcessRedisService } from '@libs/redis/in-process-redis.service';
-import { beforeEach, describe, expect, it, type Mocked, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('InProcessRedisService', () => {
   let service: InProcessRedisService;
@@ -9,21 +9,11 @@ describe('InProcessRedisService', () => {
     get: vi.fn<(key: string) => string | undefined>(),
   };
 
-  const mockLoggerService: Mocked<
-    Pick<LoggerService, 'debug' | 'error' | 'log' | 'warn'>
-  > = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const mockLoggerService: MockLogger = createMockLogger();
 
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new InProcessRedisService(
-      mockConfigService,
-      mockLoggerService as unknown as LoggerService,
-    );
+    service = new InProcessRedisService(mockConfigService, mockLoggerService);
   });
 
   it('logs the in-process driver on init without connecting anywhere', async () => {

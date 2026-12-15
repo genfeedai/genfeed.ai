@@ -1,7 +1,7 @@
 import type { CredentialCryptoService } from '@api/collections/credentials/services/credential-crypto.service';
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
 import { SystemNotificationDestinationsService } from '@api/services/system-events/system-notification-destinations.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -27,7 +27,7 @@ function setup(
     decrypt: vi.fn(() => 'https://discord.com/api/webhooks/123/token'),
   };
   const service = new SystemNotificationDestinationsService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     crypto as unknown as CredentialCryptoService,
     notifications as unknown as NotificationsService,
   );

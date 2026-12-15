@@ -4,39 +4,36 @@ import { ModelCreditQuoteService } from '@api/collections/models/services/model-
 import type { ModelsService } from '@api/collections/models/services/models.service';
 import { projectModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import { PostsGenerationController } from '@api/collections/posts/controllers/operations/posts-generation.controller';
+import { PostsThreadDraftController } from '@api/collections/posts/controllers/operations/posts-thread-draft.controller';
 import { DEFAULT_MINI_TEXT_MODEL } from '@api/constants/default-mini-text-model.constant';
-import { CREDITS_KEY } from '@api/helpers/decorators/credits/credits.decorator';
 import {
   CreditsGuard,
   type CreditsGuardRequest,
 } from '@api/helpers/guards/credits/credits.guard';
+import { TextTaskModelGuard } from '@api/helpers/guards/credits/text-task-model.guard';
 import type { ByokService } from '@api/services/byok/byok.service';
-import { modelProviderToByokProvider } from '@api/services/byok/byok-provider-map.util';
 import { isOpenRouterTextModel } from '@api/services/integrations/openrouter/openrouter-model.util';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { ByokProvider, ModelProvider } from '@genfeedai/contracts';
 import {
   getModelCatalogForDeployment,
+  LLM_DEFAULTS,
   type ModelCatalogSeedEntry,
 } from '@genfeedai/contracts/constants';
-import type {
-  CreditsConfig,
-  ModelBillablePricingProfile,
-} from '@genfeedai/contracts/interfaces';
+import type { ModelBillablePricingProfile } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
-import { ServiceUnavailableException } from '@nestjs/common';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import {
+  type ExecutionContext,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
 const orgId = testId('org');
 
-const loggerService = {
-  debug: vi.fn(),
-  error: vi.fn(),
-  log: vi.fn(),
-  warn: vi.fn(),
-} as unknown as LoggerService;
+const loggerService = createMockLogger();
 
 function catalogRow(key: string): ModelCatalogSeedEntry {
   const rows = getModelCatalogForDeployment(true).filter(
@@ -94,13 +91,24 @@ function billingProfile(row: ModelDocument): ModelBillablePricingProfile {
   );
 }
 
-function enhancementsCreditsConfig(): CreditsConfig {
-  const config = Reflect.getMetadata(
-    CREDITS_KEY,
-    PostsGenerationController.prototype.enhancePost,
-  ) as CreditsConfig | undefined;
-  expect(config).toBeDefined();
-  return config as CreditsConfig;
+/** Runs the route's own metadata through its two guards, as Nest does. */
+async function admitRoute(
+  guard: CreditsGuard,
+  request: CreditsGuardRequest,
+  handler: (...args: never[]) => unknown,
+  model = testTextTaskModel(),
+): Promise<boolean> {
+  const context = {
+    getClass: () => Object,
+    getHandler: () => handler,
+    switchToHttp: () => ({ getRequest: () => request }),
+  } as unknown as ExecutionContext;
+  await new TextTaskModelGuard(
+    { post: { findFirst: vi.fn().mockResolvedValue(null) } } as never,
+    new Reflector(),
+    model,
+  ).canActivate(context);
+  return guard.canActivate(context);
 }
 
 function buildGuard(row: ModelDocument | null): {
@@ -134,7 +142,7 @@ function buildGuard(row: ModelDocument | null): {
   return {
     byokService,
     guard: new CreditsGuard(
-      runtimeSettingsMock({ get: vi.fn() } as unknown as ConfigService),
+      runtimeSettingsMock(asConfigService({ get: vi.fn() })),
       new Reflector(),
       creditsUtilsService as unknown as CreditsUtilsService,
       modelsService as unknown as ModelsService,
@@ -153,84 +161,74 @@ function buildRequest(): CreditsGuardRequest {
   } as unknown as CreditsGuardRequest;
 }
 
-/**
- * ReplicateService.generateTextCompletionSync sends this key through
- * OpenRouter, so the tariff row and the route's BYOK/billing provider must
- * both be OpenRouter.
- */
-function expectRouteMatchesDispatch(
-  config: CreditsConfig,
-  row: ModelDocument,
-): void {
-  expect(isOpenRouterTextModel(DEFAULT_MINI_TEXT_MODEL)).toBe(true);
-  expect(row.provider).toBe(ModelProvider.OPENROUTER);
-  expect(config.modelKey).toBe(row.key);
-  expect(config.provider).toBe(ByokProvider.OPENROUTER);
-  expect(modelProviderToByokProvider(row.provider)).toBe(config.provider);
-}
-
 describe('POST /posts/:postId/enhancements credits pricing', () => {
   const seededRow = registryRow(catalogRow(DEFAULT_MINI_TEXT_MODEL));
+  const { draftThread } = PostsThreadDraftController.prototype;
+  const { enhancePost, expandToThread } = PostsGenerationController.prototype;
 
-  it('prices the model the route actually dispatches', () => {
-    expectRouteMatchesDispatch(enhancementsCreditsConfig(), seededRow);
+  it.each([
+    ['enhancePost', enhancePost, DEFAULT_MINI_TEXT_MODEL],
+    ['expandToThread', expandToThread, LLM_DEFAULTS.contentWriting],
+    ['draftThread', draftThread, LLM_DEFAULTS.contentWriting],
+  ])(
+    'prices %s on the model it dispatches when nothing is saved',
+    async (_name, handler, modelKey) => {
+      const row = registryRow(catalogRow(modelKey));
+      const { byokService, guard } = buildGuard(row);
+      const request = buildRequest();
+
+      await expect(admitRoute(guard, request, handler)).resolves.toBe(true);
+
+      expect(isOpenRouterTextModel(modelKey)).toBe(true);
+      expect(byokService.resolveApiKey).toHaveBeenCalledWith(
+        orgId,
+        ByokProvider.OPENROUTER,
+      );
+      expect(request.creditsConfig).toMatchObject({
+        amount: row.cost,
+        modelKey,
+        modelQuote: {
+          credits: row.cost,
+          modelKey,
+          provider: ModelProvider.OPENROUTER,
+        },
+      });
+      expect(row.cost).toBeGreaterThan(0);
+    },
+  );
+
+  it('prices the saved rewriting model and ignores a model named in the body', async () => {
+    const row = registryRow(catalogRow(LLM_DEFAULTS.contentWriting));
+    const { guard } = buildGuard(row);
+    const request = buildRequest();
+    request.body.data.attributes.model = DEFAULT_MINI_TEXT_MODEL;
+
+    await admitRoute(
+      guard,
+      request,
+      enhancePost,
+      testTextTaskModel({ rewriting: row.key }),
+    );
+
+    expect(request.creditsConfig).toMatchObject({
+      modelKey: row.key,
+      modelQuote: { modelKey: row.key },
+    });
   });
 
-  it('is admitted by the real credits guard against the seeded registry row', async () => {
-    const { byokService, guard } = buildGuard(seededRow);
+  it('refuses to price a task route whose model was not resolved', async () => {
+    const { guard } = buildGuard(seededRow);
     const request = buildRequest();
+    request.body.data.attributes.model = DEFAULT_MINI_TEXT_MODEL;
 
     await expect(
-      guard.admit(request, enhancementsCreditsConfig()),
-    ).resolves.toBe(true);
-
-    expect(byokService.resolveApiKey).toHaveBeenCalledWith(
-      orgId,
-      ByokProvider.OPENROUTER,
-    );
-    expect(request.creditsConfig).toMatchObject({
-      amount: seededRow.cost,
-      modelKey: DEFAULT_MINI_TEXT_MODEL,
-      modelQuote: {
-        credits: seededRow.cost,
-        modelKey: DEFAULT_MINI_TEXT_MODEL,
-        provider: ModelProvider.OPENROUTER,
-      },
-    });
-    expect(seededRow.cost).toBeGreaterThan(0);
-  });
-
-  it('quotes every DEFAULT_MINI_TEXT_MODEL route on this controller against its dispatch provider', async () => {
-    const prototype = PostsGenerationController.prototype as unknown as Record<
-      string,
-      unknown
-    >;
-    const miniTextConfigs = Object.getOwnPropertyNames(prototype)
-      .map((name) => prototype[name])
-      .filter(
-        (handler): handler is () => unknown => typeof handler === 'function',
-      )
-      .map(
-        (handler) =>
-          Reflect.getMetadata(CREDITS_KEY, handler) as
-            | CreditsConfig
-            | undefined,
-      )
-      .filter(
-        (config): config is CreditsConfig =>
-          config?.modelKey === DEFAULT_MINI_TEXT_MODEL,
-      );
-
-    expect(miniTextConfigs.length).toBeGreaterThan(1);
-    for (const config of miniTextConfigs) {
-      if (config.provider !== undefined) {
-        expect(config.provider).toBe(
-          modelProviderToByokProvider(seededRow.provider),
-        );
-      }
-      const { guard } = buildGuard(seededRow);
-      await expect(guard.admit(buildRequest(), config)).resolves.toBe(true);
-    }
+      guard.canActivate({
+        getClass: () => Object,
+        getHandler: () => enhancePost,
+        switchToHttp: () => ({ getRequest: () => request }),
+      } as unknown as ExecutionContext),
+    ).rejects.toThrow('No model was resolved');
+    expect(request.creditsConfig).toBeUndefined();
   });
 
   describe('regressions', () => {
@@ -245,7 +243,7 @@ describe('POST /posts/:postId/enhancements credits pricing', () => {
       );
 
       await expect(
-        guard.admit(buildRequest(), enhancementsCreditsConfig()),
+        admitRoute(guard, buildRequest(), enhancePost),
       ).rejects.toMatchObject({
         response: { code: 'PRICING_UNAVAILABLE' },
         status: 503,
@@ -274,25 +272,6 @@ describe('POST /posts/:postId/enhancements credits pricing', () => {
           provider: ModelProvider.OPENROUTER,
         }),
       ).resolves.toMatchObject({ credits: seededRow.cost });
-    });
-
-    it('flags a seeded row re-pointed at a provider the route does not dispatch through', () => {
-      const repointed = registryRow(catalogRow(DEFAULT_MINI_TEXT_MODEL), {
-        provider: ModelProvider.REPLICATE,
-      });
-
-      expect(() =>
-        expectRouteMatchesDispatch(enhancementsCreditsConfig(), repointed),
-      ).toThrow();
-    });
-
-    it('flags a route that prices a different key than the model it dispatches', () => {
-      expect(() =>
-        expectRouteMatchesDispatch(
-          { ...enhancementsCreditsConfig(), modelKey: 'google/gemini-9-fake' },
-          seededRow,
-        ),
-      ).toThrow();
     });
   });
 });

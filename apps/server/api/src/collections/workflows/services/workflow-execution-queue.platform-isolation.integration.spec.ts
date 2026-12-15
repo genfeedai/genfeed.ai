@@ -5,6 +5,7 @@ import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-w
 import { SystemWorkflowRetention } from '@api/collections/workflows/workflow-execution-retention.contract';
 import { createGenfeedActionNode } from '@genfeedai/actions';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { Queue, Worker } from 'bullmq';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -60,15 +61,6 @@ if (!redisAvailable && process.env.CI) {
   throw new Error(
     `Redis is required for this integration spec in CI (checked ${redisUrl}) but was unreachable — the CI workflow's redis service is misconfigured or down.`,
   );
-}
-
-function createMockLogger() {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
 }
 
 const definition: SystemWorkflowGraphDefinition = {

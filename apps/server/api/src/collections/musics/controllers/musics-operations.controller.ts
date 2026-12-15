@@ -2,7 +2,10 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { CreateMusicDto } from '@api/collections/musics/dto/create-music.dto';
 import { MusicGenerationService } from '@api/collections/musics/services/music-generation.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
-import { Credits } from '@api/helpers/decorators/credits/credits.decorator';
+import {
+  Credits,
+  DeferCreditsUntilModelResolution,
+} from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -47,6 +50,7 @@ export class MusicsOperationsController {
     settlement: 'completion',
     source: ActivitySource.MUSIC_GENERATION,
   })
+  @DeferCreditsUntilModelResolution()
   @ValidateModel({ category: ModelCategory.MUSIC })
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async create(

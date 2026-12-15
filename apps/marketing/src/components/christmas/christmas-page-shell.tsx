@@ -4,13 +4,15 @@ import type { ReactNode } from 'react';
 
 export interface ChristmasPageShellProps {
   children: ReactNode;
+  /** Lead to the free poster from the top bar, inside the locale layout too. */
+  filmEntry?: boolean;
   /**
    * English pages bring their own slim top bar. A translated page sits
    * inside the language layout, which already has the site's.
    */
   isStandalone: boolean;
   logoHref?: string;
-  /** The top bar's button, hidden while the hero's own button is on screen. */
+  /** The top bar action, or null during the questionnaire. */
   primaryAction: ReactNode;
 }
 
@@ -21,26 +23,31 @@ export interface ChristmasPageShellProps {
  */
 export default function ChristmasPageShell({
   children,
+  filmEntry = false,
   isStandalone,
   logoHref,
   primaryAction,
 }: ChristmasPageShellProps): React.ReactElement {
   const page = <div data-christmas-page>{children}</div>;
+  const topbar = (
+    <LandingTopbar
+      hideActionWhileVisible="[data-landing-hero-cta]"
+      keepMobileAction={filmEntry}
+      isTransparentAtTop
+      logoHref={logoHref}
+      primaryAction={primaryAction}
+    />
+  );
   if (!isStandalone) {
-    return page;
+    return (
+      <>
+        {filmEntry && <div data-film-header>{topbar}</div>}
+        {page}
+      </>
+    );
   }
   return (
-    <PublicShell
-      mainClassName="pt-0"
-      topbar={
-        <LandingTopbar
-          hideActionWhileVisible="[data-landing-hero-cta]"
-          isTransparentAtTop
-          logoHref={logoHref}
-          primaryAction={primaryAction}
-        />
-      }
-    >
+    <PublicShell mainClassName="pt-0" topbar={topbar}>
       {page}
     </PublicShell>
   );

@@ -231,9 +231,9 @@ function mapOfficialTweet(tweet: {
   inReplyToId: string | null;
   language?: string;
   metrics?: {
-    likes: number;
-    comments: number;
-    shares: number;
+    likes?: number;
+    comments?: number;
+    shares?: number;
     views?: number;
   };
 }): CollectedSourcePost {

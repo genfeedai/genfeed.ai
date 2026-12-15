@@ -6,8 +6,8 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { ListeningTopicsService } from '@api/collections/listening-topics/services/listening-topics.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ListeningSourcePlatform } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('ListeningTopicsService', () => {
   const listeningTopic = {
@@ -34,11 +34,11 @@ describe('ListeningTopicsService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     service = new ListeningTopicsService(
-      {
+      asPrismaService({
         listeningEvidence,
         listeningTopic,
         socialSource,
-      } as unknown as PrismaService,
+      }),
       cacheInvalidationService as never,
     );
   });

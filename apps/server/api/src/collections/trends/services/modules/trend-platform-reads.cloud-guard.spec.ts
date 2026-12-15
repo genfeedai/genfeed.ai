@@ -8,8 +8,8 @@ import { TrendCorpusFreshnessService } from '@api/collections/trends/services/mo
 import { TrendFilteringService } from '@api/collections/trends/services/modules/trend-filtering.service';
 import { TrendQueryService } from '@api/collections/trends/services/modules/trend-query.service';
 import { TrendRefreshHealthService } from '@api/collections/trends/services/modules/trend-refresh-health.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 
 const ORG = 'org-1';
@@ -70,7 +70,7 @@ function setup() {
       sourceType: 'trend_refresh_health',
     },
   ];
-  const prisma = {
+  const prisma = asPrismaService({
     notificationEvent: buildGuardedDelegate(
       'NotificationEvent',
       notificationEvents,
@@ -79,8 +79,8 @@ function setup() {
     trendSourceReference: {
       findMany: vi.fn().mockResolvedValue([]),
     },
-  } as unknown as PrismaService;
-  const logger = { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService;
+  });
+  const logger = createMockLogger();
   const inTenant = <T>(callback: () => Promise<T>) =>
     runWithTenantContext({ organizationId: ORG }, callback);
 

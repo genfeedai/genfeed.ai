@@ -4,9 +4,9 @@ import { OpusProWebhookService } from '@api/endpoints/webhooks/opuspro/webhooks.
 import type { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import type { MicroservicesService } from '@api/services/microservices/microservices.service';
 import { IngredientCategory } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import type { OpusProWebhookPayload } from '@libs/interfaces/webhook-payload.interface';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -52,13 +52,11 @@ describe('OpusProWebhookController', () => {
     configuredSecret = WEBHOOK_SECRET;
     importFailure = undefined;
 
-    const logger = {
+    const logger = createMockLogger({
       error: (message: string) => {
         errors.push(message);
       },
-      log: () => undefined,
-      warn: () => undefined,
-    } as unknown as LoggerService;
+    });
 
     const opusPro = new OpusProWebhookService(
       logger,
@@ -78,7 +76,7 @@ describe('OpusProWebhookController', () => {
     );
 
     controller = new OpusProWebhookController(
-      { get: () => configuredSecret } as unknown as ConfigService,
+      asConfigService({ get: () => configuredSecret }),
       logger,
       opusPro,
       {

@@ -1,0 +1,72 @@
+{
+  "key": "story-film-music-valentines",
+  "label": "Valentine’s film score",
+  "type": "video",
+  "description": "Six instrumentals under CC BY. Each film plays one that matches the tone chosen in its questionnaire.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/story-film-music-valentines.webp",
+  "prompt": "Play one instrumental under the whole film, quietly beneath the narration. Credit it in the closing card.",
+  "values": {
+    "tracks": [
+      {
+        "key": "heartwarming",
+        "mood": "tender",
+        "title": "Heartwarming",
+        "by": "Kevin MacLeod",
+        "license": "CC BY 3.0",
+        "source": "commons.wikimedia.org/wiki/File:Heartwarming_(ISRC_USUAN1100207).mp3",
+        "url": "https://cdn.genfeed.ai/assets/music/valentines/heartwarming.mp3",
+        "credit": "Music: “Heartwarming” by Kevin MacLeod (incompetech.com), CC BY 3.0 creativecommons.org/licenses/by/3.0, levelled, looped and faded for this film"
+      },
+      {
+        "key": "feather-waltz",
+        "mood": "quiet",
+        "title": "Feather Waltz",
+        "by": "Kevin MacLeod",
+        "license": "CC BY 3.0",
+        "source": "commons.wikimedia.org/wiki/File:Feather_Waltz_(ISRC_USUAN1100658).mp3",
+        "url": "https://cdn.genfeed.ai/assets/music/valentines/feather-waltz.mp3",
+        "credit": "Music: “Feather Waltz” by Kevin MacLeod (incompetech.com), CC BY 3.0 creativecommons.org/licenses/by/3.0, levelled, looped and faded for this film"
+      },
+      {
+        "key": "carefree",
+        "mood": "playful",
+        "title": "Carefree",
+        "by": "Kevin MacLeod",
+        "license": "CC BY 3.0",
+        "source": "commons.wikimedia.org/wiki/File:Carefree_(ISRC_USUAN1400037).mp3",
+        "url": "https://cdn.genfeed.ai/assets/music/valentines/carefree.mp3",
+        "credit": "Music: “Carefree” by Kevin MacLeod (incompetech.com), CC BY 3.0 creativecommons.org/licenses/by/3.0, levelled, looped and faded for this film"
+      },
+      {
+        "key": "life-of-riley",
+        "mood": "playful",
+        "title": "Life of Riley",
+        "by": "Kevin MacLeod",
+        "license": "CC BY 3.0",
+        "source": "commons.wikimedia.org/wiki/File:Life_of_Riley_(ISRC_USUAN1400054).mp3",
+        "url": "https://cdn.genfeed.ai/assets/music/valentines/life-of-riley.mp3",
+        "credit": "Music: “Life of Riley” by Kevin MacLeod (incompetech.com), CC BY 3.0 creativecommons.org/licenses/by/3.0, levelled, looped and faded for this film"
+      },
+      {
+        "key": "fairytale-waltz",
+        "mood": "adventurous",
+        "title": "Fairytale Waltz",
+        "by": "Kevin MacLeod",
+        "license": "CC BY 3.0",
+        "source": "commons.wikimedia.org/wiki/File:Fairytale_Waltz_(ISRC_USUAN1100232).mp3",
+        "url": "https://cdn.genfeed.ai/assets/music/valentines/fairytale-waltz.mp3",
+        "credit": "Music: “Fairytale Waltz” by Kevin MacLeod (incompetech.com), CC BY 3.0 creativecommons.org/licenses/by/3.0, levelled, looped and faded for this film"
+      },
+      {
+        "key": "tchaikovsky-waltz",
+        "mood": "adventurous",
+        "title": "Waltz (Tchaikovsky Op. 40)",
+        "by": "Kevin MacLeod",
+        "license": "CC BY 3.0",
+        "source": "commons.wikimedia.org/wiki/File:Waltz_(Tchaikovsky_Op._40)_(ISRC_USUAN1100019).mp3",
+        "url": "https://cdn.genfeed.ai/assets/music/valentines/tchaikovsky-waltz.mp3",
+        "credit": "Music: “Waltz (Tchaikovsky Op. 40)” by Kevin MacLeod (incompetech.com), CC BY 3.0 creativecommons.org/licenses/by/3.0, levelled, looped and faded for this film"
+      }
+    ]
+  }
+}

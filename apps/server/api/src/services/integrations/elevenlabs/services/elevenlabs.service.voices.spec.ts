@@ -6,6 +6,7 @@ import { ElevenLabsService } from '@api/services/integrations/elevenlabs/service
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,15 +22,6 @@ vi.mock('@elevenlabs/elevenlabs-js', () => ({
   ElevenLabsClient: vi.fn(),
 }));
 
-function createMockLogger() {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
-}
-
 describe('ElevenLabsService', () => {
   let service: ElevenLabsService;
   let ttsConvertMock: ReturnType<typeof vi.fn>;
@@ -38,7 +30,7 @@ describe('ElevenLabsService', () => {
   let voicesDeleteMock: ReturnType<typeof vi.fn>;
   let forcedAlignmentMock: ReturnType<typeof vi.fn>;
   let filesClientMock: Record<string, ReturnType<typeof vi.fn>>;
-  let logger: ReturnType<typeof createMockLogger>;
+  let logger: MockLogger;
 
   beforeEach(async () => {
     ttsConvertMock = vi.fn();

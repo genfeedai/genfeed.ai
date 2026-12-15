@@ -5,17 +5,9 @@ import type { PromptBuilderParams } from '@api/services/prompt-builder/interface
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, type TestingModule } from '@nestjs/testing';
-
-function createMockLogger(): LoggerService {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
-}
 
 function createMockTemplatesService(
   overrides: Partial<TemplatesService> = {},

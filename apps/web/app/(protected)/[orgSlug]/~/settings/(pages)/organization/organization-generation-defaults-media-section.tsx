@@ -11,29 +11,55 @@ import { useTranslations } from 'next-intl';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
 import type { MediaSectionProps } from '@/features/settings/props/organization-generation-defaults-media-section.props';
 
+const MEDIA_ROWS = [
+  {
+    field: 'defaultImageModel',
+    id: 'org-default-image-model',
+    labelKey: 'defaultImageModel',
+    placeholderKey: 'selectAnImageModel',
+  },
+  {
+    field: 'defaultImageEditModel',
+    id: 'org-default-image-edit-model',
+    labelKey: 'defaultImageEditModel',
+    placeholderKey: 'selectAnImageEditModel',
+  },
+  {
+    field: 'defaultVideoModel',
+    id: 'org-default-video-model',
+    labelKey: 'defaultVideoModel',
+    placeholderKey: 'selectAVideoModel',
+  },
+  {
+    field: 'defaultImageToVideoModel',
+    id: 'org-default-image-to-video-model',
+    labelKey: 'defaultImageToVideoModel',
+    placeholderKey: 'selectAnImageToVideo',
+  },
+  {
+    field: 'defaultVoiceModel',
+    id: 'org-default-voice-model',
+    labelKey: 'defaultVoiceModel',
+    placeholderKey: 'selectAVoiceModel',
+  },
+  {
+    field: 'defaultMusicModel',
+    id: 'org-default-music-model',
+    labelKey: 'defaultMusicModel',
+    placeholderKey: 'selectAMusicModel',
+  },
+] as const;
+
 export default function OrganizationGenerationDefaultsMediaSection({
-  imageModels,
-  videoModels,
-  musicModels,
-  defaultImageModel,
-  defaultVideoModel,
-  defaultImageToVideoModel,
-  defaultMusicModel,
+  models,
+  values,
   mixedFields,
-  onDefaultImageModelChange,
-  onDefaultVideoModelChange,
-  onDefaultImageToVideoModelChange,
-  onDefaultMusicModelChange,
+  onChange,
 }: MediaSectionProps) {
   const translate = useTranslations(
     'pages.organizationSettings.generationDefaults',
   );
   const translateMultiOrg = useTranslations('common.settings.multiOrg');
-
-  const isImageMixed = Boolean(mixedFields?.has('defaultImageModel'));
-  const isVideoMixed = Boolean(mixedFields?.has('defaultVideoModel'));
-  const isI2vMixed = Boolean(mixedFields?.has('defaultImageToVideoModel'));
-  const isMusicMixed = Boolean(mixedFields?.has('defaultMusicModel'));
 
   return (
     <SettingsSection
@@ -41,156 +67,47 @@ export default function OrganizationGenerationDefaultsMediaSection({
       description={translate('theseAreTheOrganizationLevel')}
       title={translate('media')}
     >
-      <SettingsRow
-        badge={
-          isImageMixed ? (
-            <MixedBadge testId="mixed-badge-defaultImageModel" />
-          ) : null
-        }
-        htmlFor="org-default-image-model"
-        label={translate('defaultImageModel')}
-      >
-        <Select
-          onValueChange={(value) =>
-            onDefaultImageModelChange(value === 'none' ? '' : value)
-          }
-          value={isImageMixed ? '' : defaultImageModel || 'none'}
-        >
-          <SelectTrigger id="org-default-image-model" className="w-full">
-            <SelectValue
-              placeholder={
-                isImageMixed
-                  ? translateMultiOrg('mixed')
-                  : translate('selectAnImageModel')
-              }
-            />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">
-              {translate('useSystemDefault')}
-            </SelectItem>
-            {imageModels.map((model) => (
-              <SelectItem key={model.id} value={model.key}>
-                {model.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </SettingsRow>
+      {MEDIA_ROWS.map(({ field, id, labelKey, placeholderKey }) => {
+        const isMixed = Boolean(mixedFields?.has(field));
 
-      <SettingsRow
-        badge={
-          isVideoMixed ? (
-            <MixedBadge testId="mixed-badge-defaultVideoModel" />
-          ) : null
-        }
-        htmlFor="org-default-video-model"
-        label={translate('defaultVideoModel')}
-      >
-        <Select
-          onValueChange={(value) =>
-            onDefaultVideoModelChange(value === 'none' ? '' : value)
-          }
-          value={isVideoMixed ? '' : defaultVideoModel || 'none'}
-        >
-          <SelectTrigger id="org-default-video-model" className="w-full">
-            <SelectValue
-              placeholder={
-                isVideoMixed
-                  ? translateMultiOrg('mixed')
-                  : translate('selectAVideoModel')
-              }
-            />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">
-              {translate('useSystemDefault')}
-            </SelectItem>
-            {videoModels.map((model) => (
-              <SelectItem key={model.id} value={model.key}>
-                {model.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </SettingsRow>
-
-      <SettingsRow
-        badge={
-          isI2vMixed ? (
-            <MixedBadge testId="mixed-badge-defaultImageToVideoModel" />
-          ) : null
-        }
-        htmlFor="org-default-image-to-video-model"
-        label={translate('defaultImageToVideoModel')}
-      >
-        <Select
-          onValueChange={(value) =>
-            onDefaultImageToVideoModelChange(value === 'none' ? '' : value)
-          }
-          value={isI2vMixed ? '' : defaultImageToVideoModel || 'none'}
-        >
-          <SelectTrigger
-            id="org-default-image-to-video-model"
-            className="w-full"
+        return (
+          <SettingsRow
+            key={field}
+            badge={
+              isMixed ? <MixedBadge testId={`mixed-badge-${field}`} /> : null
+            }
+            htmlFor={id}
+            label={translate(labelKey)}
           >
-            <SelectValue
-              placeholder={
-                isI2vMixed
-                  ? translateMultiOrg('mixed')
-                  : translate('selectAnImageToVideo')
+            <Select
+              onValueChange={(value) =>
+                onChange(field, value === 'none' ? '' : value)
               }
-            />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">
-              {translate('useSystemDefault')}
-            </SelectItem>
-            {videoModels.map((model) => (
-              <SelectItem key={model.id} value={model.key}>
-                {model.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </SettingsRow>
-
-      <SettingsRow
-        badge={
-          isMusicMixed ? (
-            <MixedBadge testId="mixed-badge-defaultMusicModel" />
-          ) : null
-        }
-        htmlFor="org-default-music-model"
-        label={translate('defaultMusicModel')}
-      >
-        <Select
-          onValueChange={(value) =>
-            onDefaultMusicModelChange(value === 'none' ? '' : value)
-          }
-          value={isMusicMixed ? '' : defaultMusicModel || 'none'}
-        >
-          <SelectTrigger id="org-default-music-model" className="w-full">
-            <SelectValue
-              placeholder={
-                isMusicMixed
-                  ? translateMultiOrg('mixed')
-                  : translate('selectAMusicModel')
-              }
-            />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">
-              {translate('useSystemDefault')}
-            </SelectItem>
-            {musicModels.map((model) => (
-              <SelectItem key={model.id} value={model.key}>
-                {model.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </SettingsRow>
+              value={isMixed ? '' : values[field] || 'none'}
+            >
+              <SelectTrigger id={id} className="w-full">
+                <SelectValue
+                  placeholder={
+                    isMixed
+                      ? translateMultiOrg('mixed')
+                      : translate(placeholderKey)
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">
+                  {translate('useSystemDefault')}
+                </SelectItem>
+                {models[field].map((model) => (
+                  <SelectItem key={model.id} value={model.key}>
+                    {model.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </SettingsRow>
+        );
+      })}
     </SettingsSection>
   );
 }

@@ -1,21 +1,18 @@
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { TransactionUtil } from './transaction.util';
 
 type LogEntry = { level: 'error' | 'warn'; message: string };
 
 describe('TransactionUtil.runInTransaction', () => {
   const entries: LogEntry[] = [];
-  const logger = {
+  const logger = createMockLogger({
     error: (message: string) => entries.push({ level: 'error', message }),
     warn: (message: string) => entries.push({ level: 'warn', message }),
-  } as unknown as LoggerService;
+  });
 
   const utilWith = (transaction: () => Promise<unknown>) =>
-    new TransactionUtil(
-      { $transaction: transaction } as unknown as PrismaService,
-      logger,
-    );
+    new TransactionUtil(asPrismaService({ $transaction: transaction }), logger);
 
   beforeEach(() => {
     entries.length = 0;

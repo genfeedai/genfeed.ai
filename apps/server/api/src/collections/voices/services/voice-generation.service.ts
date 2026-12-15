@@ -3,6 +3,11 @@ import { ActivitiesService } from '@api/collections/activities/services/activiti
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import type { GenerateVoiceDto } from '@api/collections/voices/dto/generate-voice.dto';
 import { ElevenLabsSpeechBindingService } from '@api/collections/voices/services/elevenlabs-speech-binding.service';
+import {
+  requireSpeechModel,
+  SpeechModelService,
+  type SpeechScope,
+} from '@api/collections/voices/services/speech-model.service';
 import { VoiceCreditsService } from '@api/collections/voices/services/voice-credits.service';
 import { VoicePromptPreparationService } from '@api/collections/voices/services/voice-prompt-preparation.service';
 import { VoicesService } from '@api/collections/voices/services/voices.service';
@@ -24,7 +29,6 @@ import { countHeyGenSpeechCharacters } from '@api/services/integrations/heygen/h
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { HeyGenSpeechVoicesService } from '@api/services/integrations/heygen/services/heygen-speech-voices.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import { RouterService } from '@api/services/router/router.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import {
@@ -36,16 +40,12 @@ import {
   IngredientOrigin,
   IngredientStatus,
   MetadataExtension,
-  ModelCategory,
-  RouterPriority,
   VoiceProvider,
 } from '@genfeedai/contracts';
 import {
   countSpeechCharacters,
   getVoiceSpeechModel,
-  SPEECH_VOICE_PROVIDERS,
   type VoiceSpeechModel,
-  voiceSpeechModelKeysFor,
 } from '@genfeedai/contracts/constants';
 import type { ElevenLabsSpeechReceipt } from '@genfeedai/contracts/interfaces';
 import type { PinnedRuntimeSkill } from '@genfeedai/contracts/interfaces/ai';
@@ -130,7 +130,7 @@ export class VoiceGenerationService implements OnModuleInit {
     private readonly heygenService: HeyGenService,
     private readonly heygenSpeechVoices: HeyGenSpeechVoicesService,
     private readonly filesClientService: FilesClientService,
-    private readonly routerService: RouterService,
+    private readonly speechModels: SpeechModelService,
     private readonly loggerService: LoggerService,
     private readonly sharedService: SharedService,
     private readonly voiceCreditsService: VoiceCreditsService,
@@ -191,15 +191,12 @@ export class VoiceGenerationService implements OnModuleInit {
             user.brandId,
             'processing',
           );
-          const acceptedModel =
-            typeof accepted.modelUsed === 'string' &&
-            getVoiceSpeechModel(accepted.modelUsed)
-              ? accepted.modelUsed
-              : await this.resolveSpeechModelKey(user.organizationId, dto);
           await this.enqueueGeneration({
             brandId: user.brandId,
             ingredientId: String(accepted.id),
-            model: acceptedModel,
+            model: getVoiceSpeechModel(String(accepted.modelUsed))
+              ? String(accepted.modelUsed)
+              : await this.speechModels.resolveKey(user, dto),
             organizationId: user.organizationId,
             requestedSkillSlugs: dto.requestedSkillSlugs,
             text: dto.text,
@@ -212,7 +209,7 @@ export class VoiceGenerationService implements OnModuleInit {
     }
 
     const { billingMode, model, quote, speechModel, speechReceipt } =
-      await this.prepareSpeech(user.organizationId, dto);
+      await this.prepareSpeech(user, dto);
     if (billingMode === 'platform')
       await this.voiceCreditsService.assertOrganizationCanAfford(
         user.organizationId,
@@ -306,7 +303,7 @@ export class VoiceGenerationService implements OnModuleInit {
    * `credits` is 0 when the workspace's own provider key pays.
    */
   async estimateSpeech(
-    organizationId: string,
+    scope: SpeechScope,
     dto: GenerateVoiceDto,
   ): Promise<{
     billingMode: SpeechBillingMode;
@@ -316,7 +313,7 @@ export class VoiceGenerationService implements OnModuleInit {
   }> {
     this.validateRequest(dto);
     const { billingMode, characters, model, quote } = await this.prepareSpeech(
-      organizationId,
+      scope,
       dto,
     );
     return {
@@ -328,9 +325,10 @@ export class VoiceGenerationService implements OnModuleInit {
   }
 
   /** Model, voice binding, billing mode and the reviewed quote for one request. */
-  private async prepareSpeech(organizationId: string, dto: GenerateVoiceDto) {
-    const model = await this.resolveSpeechModelKey(organizationId, dto);
-    const speechModel = this.requireSpeechModel(model);
+  private async prepareSpeech(scope: SpeechScope, dto: GenerateVoiceDto) {
+    const { organizationId } = scope;
+    const model = await this.speechModels.resolveKey(scope, dto);
+    const speechModel = requireSpeechModel(model);
     // The admitted text prices the hold; dispatch re-quotes the exact text
     // sent, which selected skills may rewrite.
     const characters = this.countBillableCharacters(speechModel, dto.text);
@@ -360,49 +358,6 @@ export class VoiceGenerationService implements OnModuleInit {
       speechModel,
       speechReceipt,
     };
-  }
-
-  /**
-   * An explicit model must speak the voice's catalog; Auto routes among the
-   * speech models that can. Both go through the router so the row is
-   * enabled for the workspace and priceable.
-   */
-  private async resolveSpeechModelKey(
-    organizationId: string,
-    dto: GenerateVoiceDto,
-  ): Promise<string> {
-    const voiceProvider = dto.voiceProvider ?? VoiceProvider.ELEVENLABS;
-    if (!SPEECH_VOICE_PROVIDERS.includes(voiceProvider))
-      throw new BadRequestException(
-        `Speech generation does not support ${voiceProvider} voices`,
-      );
-    const explicitModel = dto.autoSelectModel ? undefined : dto.model;
-    if (explicitModel) {
-      const speechModel = getVoiceSpeechModel(explicitModel);
-      if (!speechModel)
-        throw new BadRequestException(`${explicitModel} is not a speech model`);
-      if (speechModel.voiceProvider !== voiceProvider)
-        throw new BadRequestException(
-          `${explicitModel} cannot speak this voice. Pick a matching voice or model.`,
-        );
-    }
-    const recommendation = await this.routerService.selectModel({
-      category: ModelCategory.VOICE,
-      eligibleModelKeys: explicitModel
-        ? [explicitModel]
-        : voiceSpeechModelKeysFor(voiceProvider),
-      organizationId,
-      prioritize: dto.prioritize ?? RouterPriority.BALANCED,
-      prompt: dto.text,
-    });
-    return recommendation.selectedModel;
-  }
-
-  private requireSpeechModel(model: string): VoiceSpeechModel {
-    const speechModel = getVoiceSpeechModel(model);
-    if (!speechModel)
-      throw new BadRequestException(`${model} is not a speech model`);
-    return speechModel;
   }
 
   /** HeyGen bills its own documented count; ElevenLabs counts the same way. */
@@ -647,7 +602,7 @@ export class VoiceGenerationService implements OnModuleInit {
   ): Promise<IngredientDocument> {
     let receipt: SpeechBillingReceipt;
     try {
-      const speechModel = this.requireSpeechModel(params.model);
+      const speechModel = requireSpeechModel(params.model);
       const text = await this.spokenText(params);
       const characters = this.countBillableCharacters(speechModel, text);
       this.assertWithinTextLimit(speechModel, characters);

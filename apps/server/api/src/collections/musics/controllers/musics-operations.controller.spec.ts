@@ -4,7 +4,10 @@ import { MusicsOperationsController } from '@api/collections/musics/controllers/
 import { CreateMusicDto } from '@api/collections/musics/dto/create-music.dto';
 import { MusicGenerationService } from '@api/collections/musics/services/music-generation.service';
 import { ORGANIZATION_MODULE_KEY } from '@api/common/organization-modules/organization-module.decorator';
-import { CREDITS_KEY } from '@api/helpers/decorators/credits/credits.decorator';
+import {
+  CREDITS_DEFER_MODEL_RESOLUTION_KEY,
+  CREDITS_KEY,
+} from '@api/helpers/decorators/credits/credits.decorator';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import {
   ModelsGuard,
@@ -16,7 +19,7 @@ import type {
   CreditsConfig,
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, HttpStatus, RequestMethod } from '@nestjs/common';
 import {
   GUARDS_METADATA,
@@ -31,11 +34,7 @@ describe('MusicsOperationsController', () => {
   const musicGenerationService = {
     generateMusic: vi.fn(),
   };
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const loggerService = createMockLogger();
 
   const user = {
     brandId: 'brand-1',
@@ -53,7 +52,7 @@ describe('MusicsOperationsController', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     controller = new MusicsOperationsController(
-      loggerService as unknown as LoggerService,
+      loggerService,
       musicGenerationService as unknown as MusicGenerationService,
     );
   });
@@ -156,6 +155,9 @@ describe('MusicsOperationsController', () => {
       settlement: 'completion',
       source: ActivitySource.MUSIC_GENERATION,
     });
+    expect(
+      Reflect.getMetadata(CREDITS_DEFER_MODEL_RESOLUTION_KEY, handler),
+    ).toBe(true);
     expect(reflector.get(ValidateModel, handler)).toEqual({
       category: ModelCategory.MUSIC,
     });

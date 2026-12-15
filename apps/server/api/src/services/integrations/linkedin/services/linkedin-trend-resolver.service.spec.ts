@@ -5,7 +5,7 @@ import {
 import { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
 import { LinkedInTrendResolverService } from '@api/services/integrations/linkedin/services/linkedin-trend-resolver.service';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('LinkedInTrendResolverService', () => {
   const brandScraperService = {
@@ -14,11 +14,7 @@ describe('LinkedInTrendResolverService', () => {
   const configService = {
     get: vi.fn(),
   };
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const loggerService = createMockLogger();
 
   let service: LinkedInTrendResolverService;
 
@@ -28,7 +24,7 @@ describe('LinkedInTrendResolverService', () => {
     service = new LinkedInTrendResolverService(
       brandScraperService as unknown as BrandScraperService,
       runtimeSettingsMock(configService),
-      loggerService as unknown as LoggerService,
+      loggerService,
     );
   });
 

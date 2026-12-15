@@ -1,5 +1,6 @@
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import {
+  type IPublishApprovalHistoryItem,
   type IReviewInboxBatchDecisionRequest,
   type IReviewInboxBatchDecisionResult,
   type IReviewInboxDecisionRequest,
@@ -68,6 +69,23 @@ export class ReviewInboxService extends HTTPBaseService {
       return deserializeCollection<IReviewInboxItem>(response.data);
     } catch (error) {
       logger.error('GET /review-inbox failed', error);
+      throw error;
+    }
+  }
+
+  /** The latest publish approvals, with how each yes was given. */
+  async getApprovalHistory(
+    query: IReviewInboxListQuery,
+    signal?: AbortSignal,
+  ): Promise<IPublishApprovalHistoryItem[]> {
+    try {
+      const response = await this.instance.get<JsonApiResponseDocument>(
+        '/history',
+        { params: query, signal },
+      );
+      return deserializeCollection<IPublishApprovalHistoryItem>(response.data);
+    } catch (error) {
+      logger.error('GET /review-inbox/history failed', error);
       throw error;
     }
   }

@@ -2,6 +2,8 @@ import { EventAttributionDto } from '@api/events/dto/event-attribution.dto';
 import { UploadEventPhotoDto } from '@api/events/dto/upload-event-photo.dto';
 import { EVENT_LOCALES, type EventLocale } from '@api/events/event-locale.util';
 import {
+  EVENT_SLUGS,
+  type EventSlug,
   FILM_ADDONS,
   FILM_MAX_PETS,
   FILM_PET_LIMITS,
@@ -71,6 +73,10 @@ export class FilmPetDto {
 }
 
 export class FilmPreviewDto extends UploadEventPhotoDto {
+  /** Christmas when absent: its pages were live before other events sold films. */
+  @IsIn(EVENT_SLUGS)
+  readonly slug: EventSlug = 'christmas';
+
   @IsIn(FILM_TIERS)
   readonly tier!: FilmTier;
 

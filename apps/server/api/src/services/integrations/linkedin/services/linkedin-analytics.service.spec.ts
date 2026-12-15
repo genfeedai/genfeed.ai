@@ -2,7 +2,7 @@ vi.mock('@libs/utils/encryption/encryption.util', () => ({
   EncryptionUtil: { decrypt: vi.fn((value: string) => value) },
 }));
 
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
 import { LinkedInAnalyticsService } from './linkedin-analytics.service';
@@ -40,7 +40,7 @@ describe('LinkedInAnalyticsService', () => {
     } as unknown as HttpService;
     const service = new LinkedInAnalyticsService(
       httpService,
-      { error: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       vi.fn().mockResolvedValue({ accessToken: 'token' }),
     );
 
@@ -116,7 +116,7 @@ describe('LinkedInAnalyticsService', () => {
     ) =>
       new LinkedInAnalyticsService(
         { get: vi.fn(get) } as unknown as HttpService,
-        { error: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
         vi.fn().mockResolvedValue({ accessToken: 'token', grantedScopes }),
       );
 
@@ -222,7 +222,7 @@ describe('LinkedInAnalyticsService', () => {
       const get = vi.fn();
       const service = new LinkedInAnalyticsService(
         { get } as unknown as HttpService,
-        { error: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
         vi.fn().mockResolvedValue({
           accessToken: 'token',
           grantedScopes: ['r_member_postAnalytics'],

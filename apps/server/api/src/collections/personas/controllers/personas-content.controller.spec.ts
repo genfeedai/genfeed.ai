@@ -3,7 +3,7 @@ import type { PostsService } from '@api/collections/posts/services/posts.service
 import type { PersonaContentPlanService } from '@api/services/persona-content/persona-content-plan.service';
 import type { PersonaPublisherService } from '@api/services/persona-content/persona-publisher.service';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('PersonasContentController - days clamping', () => {
   const clampDays = (days: unknown): number =>
@@ -49,7 +49,7 @@ describe('PersonasContentController - persona context', () => {
       generateContentPlan: vi.fn().mockResolvedValue({ entries: [] }),
     };
     const controller = new PersonasContentController(
-      { error: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       personaContentPlanService as unknown as PersonaContentPlanService,
       {} as PersonaPublisherService,
       {} as PostsService,

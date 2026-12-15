@@ -273,7 +273,12 @@ describe('ScheduledReleaseBatchApprovalService.getReview', () => {
   it('lists every post of a pending batch, with when it expires', async () => {
     const { service } = build(approval());
 
-    const review = await service.getReview('org-1', 'apr-1', undefined);
+    const review = await service.getReview(
+      'org-1',
+      'user-1',
+      'apr-1',
+      undefined,
+    );
 
     expect(review).toMatchObject({
       approvalId: 'apr-1',
@@ -301,7 +306,12 @@ describe('ScheduledReleaseBatchApprovalService.getReview', () => {
       }),
     );
 
-    const review = await service.getReview('org-1', 'apr-1', undefined);
+    const review = await service.getReview(
+      'org-1',
+      'user-1',
+      'apr-1',
+      undefined,
+    );
 
     expect(review.status).toBe('partially_scheduled');
     expect(review.expiresAt).toBeNull();
@@ -334,7 +344,12 @@ describe('ScheduledReleaseBatchApprovalService.getReview', () => {
       }),
     );
 
-    const review = await service.getReview('org-1', 'apr-1', undefined);
+    const review = await service.getReview(
+      'org-1',
+      'user-1',
+      'apr-1',
+      undefined,
+    );
 
     expect(review.status).toBe('scheduled');
     expect(review.posts.map((post) => post.releaseId)).toEqual([
@@ -354,7 +369,7 @@ describe('ScheduledReleaseBatchApprovalService.getReview', () => {
       const { service } = build(approval({ result, status: 'DECLINED' }));
 
       expect(
-        (await service.getReview('org-1', 'apr-1', undefined)).status,
+        (await service.getReview('org-1', 'user-1', 'apr-1', undefined)).status,
       ).toBe(status);
     },
   );
@@ -369,7 +384,12 @@ describe('ScheduledReleaseBatchApprovalService.getReview', () => {
         },
       }),
     );
-    const review = await service.getReview('org-1', 'apr-1', undefined);
+    const review = await service.getReview(
+      'org-1',
+      'user-1',
+      'apr-1',
+      undefined,
+    );
     expect(review.posts.map((post) => post.isRemoved)).toEqual([
       false,
       true,
@@ -381,16 +401,16 @@ describe('ScheduledReleaseBatchApprovalService.getReview', () => {
   it('is scheduling while an approval has no recorded outcome yet', async () => {
     const { service } = build(approval({ status: 'APPROVED' }));
 
-    expect((await service.getReview('org-1', 'apr-1', undefined)).status).toBe(
-      'scheduling',
-    );
+    expect(
+      (await service.getReview('org-1', 'user-1', 'apr-1', undefined)).status,
+    ).toBe('scheduling');
   });
 
   it('hides a batch from a viewer who cannot see its brand', async () => {
     const { service } = build(approval(), ['brand-2']);
 
     await expect(
-      service.getReview('org-1', 'apr-1', ['brand-1']),
+      service.getReview('org-1', 'user-1', 'apr-1', ['brand-1']),
     ).rejects.toThrow(NotFoundException);
   });
 
@@ -400,7 +420,7 @@ describe('ScheduledReleaseBatchApprovalService.getReview', () => {
     );
 
     await expect(
-      service.getReview('org-1', 'apr-1', undefined),
+      service.getReview('org-1', 'user-1', 'apr-1', undefined),
     ).rejects.toThrow(NotFoundException);
   });
 });

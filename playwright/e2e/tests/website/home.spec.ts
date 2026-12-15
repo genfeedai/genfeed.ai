@@ -25,7 +25,24 @@ test.describe('Website Homepage', () => {
     );
   });
 
-  test('one brief reveals eight drafts with inspectable prompts', async ({
+  test('one brief plays through to eight finished drafts', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const board = page.getByTestId('home-brief-scene');
+    await board.scrollIntoViewIfNeeded();
+    await expect(board).toHaveAttribute('data-phase', 'done', {
+      timeout: 20_000,
+    });
+    const posts = board.getByRole('button', {
+      name: 'Example prompt for Posts',
+    });
+    await posts.hover();
+    await expect(posts).toHaveAccessibleDescription(
+      'Example prompt Write a launch post for X and LinkedIn.',
+    );
+  });
+
+  test('reduced motion holds the first eight drafts with inspectable prompts', async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -34,17 +51,22 @@ test.describe('Website Homepage', () => {
       'One brief. A week of content.',
     );
     const board = page.getByTestId('home-brief-scene');
-    await expect(board).toHaveAttribute('data-phase', 'done');
+    await expect(board).toHaveAttribute('data-phase', 'first');
     await expect(
       board.getByRole('button', { name: /^Example prompt for / }),
     ).toHaveCount(8);
     const posts = board.getByRole('button', {
       name: 'Example prompt for Posts',
     });
-    await posts.hover();
-    await expect(posts).toHaveAccessibleDescription(
-      'Example prompt Write a launch post for X and LinkedIn.',
-    );
+    // The hover can land before the page has hydrated: retry until it opens.
+    await expect(async () => {
+      await page.mouse.move(0, 0);
+      await posts.hover();
+      await expect(posts).toHaveAccessibleDescription(
+        'Example prompt Write a Monday launch post for X and LinkedIn.',
+        { timeout: 1_000 },
+      );
+    }).toPass({ timeout: 15_000 });
     await page.mouse.move(0, 0);
     await expect(posts).toHaveAttribute('aria-expanded', 'false');
     await posts.focus();

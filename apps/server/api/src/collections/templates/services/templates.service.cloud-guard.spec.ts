@@ -4,7 +4,7 @@ import {
 } from '@api/collections/models/testing/cloud-guarded-delegate';
 import { TemplateMetadataService } from '@api/collections/template-metadata/services/template-metadata.service';
 import { TemplatesService } from '@api/collections/templates/services/templates.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 
 const ORG = 'org-1';
@@ -38,13 +38,13 @@ function setup() {
     promptRow('platform-farewell', null, 'farewell'),
     promptRow('theirs-secret', OTHER_ORG, 'secret'),
   ];
-  const prisma = {
+  const prisma = asPrismaService({
     template: buildGuardedDelegate('Template', rows),
     templateMetadata: {
       findFirst: vi.fn().mockResolvedValue(null),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-  } as unknown as PrismaService;
+  });
   const metadata = new TemplateMetadataService(prisma);
   const logger = { debug: vi.fn(), error: vi.fn(), log: vi.fn() };
   const service = new TemplatesService(

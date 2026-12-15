@@ -13,8 +13,8 @@ import {
   type Scenario,
   type Simulation,
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
-import type { LoggerService } from '@libs/logger/logger.service';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { PreparedPostDelivery } from '@workers/services/scheduled-post-delivery.types';
 import { ScheduledPostProviderAttempts } from '@workers/services/scheduled-post-provider-attempts';
 import {
@@ -151,7 +151,7 @@ function noteToken(world: World, token: unknown): void {
 }
 
 function receiptTable(sim: Simulation, world: World) {
-  return {
+  return asPrismaService({
     postProviderPublishReceipt: {
       create: async ({ data }: { data: Record<string, unknown> }) => {
         world.statementsInFlight += 1;
@@ -209,7 +209,7 @@ function receiptTable(sim: Simulation, world: World) {
         return { count: hit ? 1 : 0 };
       },
     },
-  } as unknown as PrismaService;
+  });
 }
 
 type Delivery = (actor: string) => Promise<void>;
@@ -255,10 +255,10 @@ function realDelivery(
   world: World,
   variant: Variant,
 ): Delivery {
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const attempts = new ScheduledPostProviderAttempts(
     receiptTable(sim, world),
-    logger as unknown as LoggerService,
+    logger,
   );
   return async (actor) => {
     const executionId = `execution of ${actor}`;

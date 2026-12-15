@@ -140,6 +140,8 @@ export enum ActivityKey {
   AGENT_INPUT_REQUESTED = 'agent-input-requested',
   AGENT_REVIEW_CHANGED = 'agent-review-changed',
   AGENT_REVIEW_EXPIRED = 'agent-review-expired',
+  /** A scheduled agent is waiting for credits and resumes after a top-up. */
+  AGENT_PAUSED_LOW_CREDITS = 'agent-paused-low-credits',
   /** New replies to recently published posts landed in the social inbox. */
   SOCIAL_REPLIES_RECEIVED = 'social-replies-received',
   /** The organization's spendable credit balance fell below the alert threshold. */

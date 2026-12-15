@@ -3,7 +3,7 @@ import { ActivitiesController } from '@api/collections/activities/controllers/ac
 import { ActivitiesQueryDto } from '@api/collections/activities/dto/activities-query.dto';
 import type { ActivitiesService } from '@api/collections/activities/services/activities.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,7 +20,7 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
 
 const findAll = vi.fn().mockResolvedValue({ data: [] });
 const controller = new ActivitiesController(
-  { log: vi.fn(), error: vi.fn() } as unknown as LoggerService,
+  createMockLogger(),
   {
     attachDisplayContext: async (docs: unknown) => docs,
     collapsePostActivities: async (docs: unknown) => docs,

@@ -1,3 +1,4 @@
+import { BriefStylePicker } from '@genfeedai/agent/components/BriefStylePicker';
 import { AGENT_CONVERSATION_SURFACE_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
 import type {
   AgentUiActionHandler,
@@ -9,6 +10,7 @@ import {
   buildBriefGenerateOnePrompt,
   buildBriefGenerateVersionsPrompt,
 } from '@genfeedai/contracts/constants';
+import type { AgentBriefStyleOption } from '@genfeedai/contracts/interfaces';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import { MetaLine } from '@ui/typography/meta-line';
@@ -35,6 +37,12 @@ export function BriefCard({
 }: BriefCardProps): ReactElement {
   const translate = useTranslations('agent.briefCard');
   const [choice, setChoice] = useState<BriefChoice | null>(null);
+  const [look, setLook] = useState<AgentBriefStyleOption>();
+  const style = look && {
+    assetId: look.media.ingredientId,
+    kind: look.media.kind,
+    terms: look.terms,
+  };
 
   const send = (next: BriefChoice, prompt: string): void => {
     if (!prompt) return;
@@ -143,6 +151,14 @@ export function BriefCard({
             </dd>
           </div>
         ) : null}
+        {action.style ? (
+          <div className="flex gap-2" data-testid="brief-style">
+            <dt className="w-20 shrink-0 text-muted-foreground">
+              {translate('style')}
+            </dt>
+            <dd className="min-w-0 text-foreground">{action.style}</dd>
+          </div>
+        ) : null}
         <div className="flex gap-2" data-testid="brief-kit">
           <dt className="w-20 shrink-0 text-muted-foreground">
             {translate('brandKit')}
@@ -162,6 +178,15 @@ export function BriefCard({
         </div>
       </dl>
 
+      {action.styleOptions?.length ? (
+        <BriefStylePicker
+          isDisabled={isLocked}
+          onSelect={setLook}
+          options={action.styleOptions}
+          selectedId={look?.media.ingredientId}
+        />
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-2 border-t border-border/50 px-3 py-2.5">
         <Button
           isDisabled={isLocked}
@@ -172,6 +197,7 @@ export function BriefCard({
               buildBriefGenerateVersionsPrompt(
                 action.briefId,
                 action.versionCount,
+                { style },
               ),
             )
           }
@@ -183,7 +209,7 @@ export function BriefCard({
           isDisabled={isLocked}
           label={translate('generateOne')}
           onClick={() =>
-            send('one', buildBriefGenerateOnePrompt(action.briefId))
+            send('one', buildBriefGenerateOnePrompt(action.briefId, { style }))
           }
           size={ButtonSize.SM}
           variant={ButtonVariant.SECONDARY}
@@ -192,7 +218,9 @@ export function BriefCard({
         <Button
           isDisabled={isLocked}
           label={translate('editBrief')}
-          onClick={() => send('edit', buildBriefEditPrompt(action.briefId))}
+          onClick={() =>
+            send('edit', buildBriefEditPrompt(action.briefId, style))
+          }
           size={ButtonSize.SM}
           variant={ButtonVariant.GHOST}
           withWrapper={false}

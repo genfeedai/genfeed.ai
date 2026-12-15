@@ -44,6 +44,7 @@ import {
   TextGenerationReceiptService,
 } from '@api/services/harness/text-generation-receipt.service';
 import { ScriptGenerationService } from '@api/services/script-generation/script-generation.service';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import {
   ActivitySource,
@@ -54,7 +55,6 @@ import {
 import {
   ARTIFACT_EDITOR_ROUTES,
   GENERATE_CONTENT_TEXT_CREDITS,
-  LLM_DEFAULTS,
 } from '@genfeedai/contracts/constants';
 import type {
   AgentToolResult,
@@ -235,6 +235,7 @@ export class AgentMediaTextGenerationService {
     private readonly knowledgeSelection: KnowledgeSelectionService,
     private readonly scriptGeneration: ScriptGenerationService,
     private readonly textReceipt: TextGenerationReceiptService,
+    private readonly textTaskModel: TextTaskModelService,
     @Optional() private readonly turboRunService?: TurboRunService,
     @Optional() private readonly logger?: LoggerService,
   ) {}
@@ -531,7 +532,7 @@ export class AgentMediaTextGenerationService {
       return INSUFFICIENT_TEXT_CREDITS_RESULT;
     }
     const durationSeconds = Number(params.durationSeconds);
-    const { content, notice } = await this.scriptGeneration.generate({
+    const { content, model, notice } = await this.scriptGeneration.generate({
       brandId,
       durationSeconds:
         Number.isFinite(durationSeconds) && durationSeconds > 0
@@ -560,7 +561,7 @@ export class AgentMediaTextGenerationService {
         receipt: await this.buildReceipt(ctx, {
           brandId,
           contentType: 'script',
-          model: ctx.generationModelOverride ?? LLM_DEFAULTS.contentWriting,
+          model,
           platform: readOptionalString(params.platform),
         }),
         type: 'script',
@@ -669,6 +670,11 @@ export class AgentMediaTextGenerationService {
         success: false,
       };
     }
+    const model = await this.textTaskModel.resolve('copywriting', {
+      brandId,
+      explicit: ctx.generationModelOverride,
+      organizationId: ctx.organizationId,
+    });
     const response = toMediaResponseRecord(
       await this.generationGateway.generateArticle({
         body: {
@@ -715,7 +721,7 @@ export class AgentMediaTextGenerationService {
         receipt: await this.buildReceipt(ctx, {
           brandId,
           contentType: 'article',
-          model: ctx.generationModelOverride ?? LLM_DEFAULTS.contentWriting,
+          model,
         }),
         summary: (attributes.summary as string) || '',
         title: articleTitle,

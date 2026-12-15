@@ -2,7 +2,7 @@ import {
   loadCurrentPricingContracts,
   PRICING_CONTRACT_SELECT,
 } from '@api/collections/models/utils/model-pricing-contracts.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function contract(modelId: string, version: string) {
@@ -13,7 +13,7 @@ function prismaReturning(rows: ReturnType<typeof contract>[]) {
   const findMany = vi.fn().mockResolvedValue(rows);
   return {
     findMany,
-    prisma: { modelProviderContract: { findMany } } as unknown as PrismaService,
+    prisma: asPrismaService({ modelProviderContract: { findMany } }),
   };
 }
 

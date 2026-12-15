@@ -1,13 +1,16 @@
 import { AnalyticsAggregationService } from '@api/collections/posts/services/analytics-aggregation.service';
 import { scopedWhere } from '@api/index';
+import { readPostCoverUrl } from '@api/services/source-collector/source-post-cover';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AnalyticsMetric,
+  AnalyticsMetricAvailability,
   IngredientCategory,
   SocialSourceType,
 } from '@genfeedai/contracts';
 import type { WhatWorkedFormat } from '@genfeedai/contracts/constants';
 import type {
+  AgentWhatWorkedAuthor,
   AgentWhatWorkedItem,
   SourcePostMetrics,
 } from '@genfeedai/contracts/interfaces';
@@ -37,8 +40,26 @@ export interface OwnWhatWorkedQuery {
   platform?: string;
 }
 
+/** A count the platform did not report is absent, never zero. */
+interface WorkedMetrics {
+  comments?: number;
+  likes?: number;
+  saves?: number;
+  shares?: number;
+  views?: number;
+}
+
+interface FirstMedia {
+  category: IngredientCategory;
+  ingredientId: string;
+  url: string | null;
+}
+
 /** One ranked post: a Genfeed post, or a post imported from the brand's own account. */
-interface WorkedCandidate {
+interface WorkedCandidate extends WorkedMetrics {
+  author?: AgentWhatWorkedAuthor;
+  /** The platform's own cover link, for an import with no Library media. */
+  coverUrl?: string;
   id: string;
   /** Format read from the import's content type, for an import with no Library media. */
   importFormat?: WhatWorkedFormat;
@@ -46,13 +67,17 @@ interface WorkedCandidate {
   /** The Genfeed post that holds its Library media, when there is one. */
   postId?: string;
   postedAt?: Date;
-  saves: number;
+  /** The audience count an import ranks by when the platform gave no views; never shown as views. */
+  rankViews?: number;
   title: string;
   url?: string;
-  views: number;
 }
 
 interface ImportedSourcePostRow {
+  authorAvatarUrl: string | null;
+  authorDisplayName: string | null;
+  authorHandle: string | null;
+  brandId: string;
   contentType: string;
   externalId: string;
   id: string;
@@ -63,6 +88,7 @@ interface ImportedSourcePostRow {
   raw: unknown;
   sourceUrl: string | null;
   text: string | null;
+  thumbnailUrl: string | null;
 }
 
 const IMPORT_VIDEO_CONTENT_TYPES = new Set(['reel', 'short', 'video']);
@@ -78,26 +104,96 @@ function readImportFormat(
   return undefined;
 }
 
-function readMetric(metrics: SourcePostMetrics, key: string): number {
+function readMetric(
+  metrics: SourcePostMetrics,
+  key: string,
+): number | undefined {
   const value = metrics[key];
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
     ? value
-    : 0;
+    : undefined;
 }
 
-function readImportMetrics(value: unknown): { saves: number; views: number } {
+function readImportMetrics(
+  value: unknown,
+): WorkedMetrics & Pick<WorkedCandidate, 'rankViews'> {
   const metrics =
     value && typeof value === 'object' && !Array.isArray(value)
       ? (value as SourcePostMetrics)
       : {};
+  // Ranked with the fallbacks the performance summary uses for imports.
+  const audience = ['views', 'impressions', 'reach'].map((key) =>
+    readMetric(metrics, key),
+  );
   return {
+    comments: readMetric(metrics, 'comments'),
+    likes: readMetric(metrics, 'likes'),
     saves: readMetric(metrics, 'saves'),
-    // The same fallbacks the performance summary uses for imports.
-    views:
-      readMetric(metrics, 'views') ||
-      readMetric(metrics, 'impressions') ||
-      readMetric(metrics, 'reach'),
+    shares: readMetric(metrics, 'shares'),
+    rankViews:
+      audience.find((count) => Boolean(count)) ??
+      audience.find((count) => count !== undefined),
+    views: readMetric(metrics, 'views'),
   };
+}
+
+/**
+ * A stored 0 is a real zero only when the platform reported it. The analytics
+ * row says which counts it did not get.
+ */
+function readStoredMetric(
+  value: number,
+  key: keyof WorkedMetrics,
+  availability: Record<string, unknown> | undefined,
+): number | undefined {
+  if (value > 0) return value;
+  return availability?.[key] === AnalyticsMetricAvailability.OBSERVED
+    ? value
+    : undefined;
+}
+
+function toAuthor({
+  avatarUrl,
+  handle,
+  name,
+}: {
+  avatarUrl?: string | null;
+  handle?: string | null;
+  name?: string | null;
+}): AgentWhatWorkedAuthor | undefined {
+  const author = {
+    ...(avatarUrl ? { avatarUrl } : {}),
+    ...(handle ? { handle } : {}),
+    ...(name ? { name } : {}),
+  };
+  return handle || name ? author : undefined;
+}
+
+function toStoredMetrics(
+  stored: WorkedMetrics,
+  availability: Record<string, unknown> | undefined,
+): WorkedMetrics {
+  const read = (key: keyof WorkedMetrics) =>
+    readStoredMetric(stored[key] ?? 0, key, availability);
+  return {
+    comments: read('comments'),
+    likes: read('likes'),
+    saves: read('saves'),
+    shares: read('shares'),
+    views: read('views'),
+  };
+}
+
+function byViews(a: WorkedCandidate, b: WorkedCandidate): number {
+  return (b.rankViews ?? b.views ?? 0) - (a.rankViews ?? a.views ?? 0);
+}
+
+/** Brands of one organization can share an account; their posts stay apart. */
+function isOtherBrand(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): boolean {
+  return Boolean(a && b) && a !== b;
 }
 
 function importKey(platform: string, externalId: string): string {
@@ -113,8 +209,9 @@ function excerpt(text: string): string {
 
 /**
  * The brand's own best posts over a period, for one format, with the numbers a
- * person judges a reference by: views, saves and the average watch time the
- * platform reported. Ranked by views. Posts published through Genfeed and
+ * person judges a reference by: views, likes, comments, shares, saves and the
+ * average watch time, each only when the platform reported it. Ranked by
+ * views. Posts published through Genfeed and
  * posts imported from the brand's own connected accounts rank together, each
  * once. A post with no finished image or video has no format, so a format cut
  * leaves it out; an import with no Library media takes its format from its
@@ -152,11 +249,14 @@ export class WhatWorkedService {
         ? top.filter((post) => post.platform.toLowerCase() === wantedPlatform)
         : top
     ).map((post) => ({
+      comments: post.comments,
       id: post.postId,
+      likes: post.likes,
       platform: post.platform,
       postId: post.postId,
       postedAt: new Date(post.publishDate),
       saves: post.saves,
+      shares: post.shares,
       title:
         post.title && post.title !== 'Untitled'
           ? excerpt(post.title)
@@ -164,30 +264,36 @@ export class WhatWorkedService {
       ...(post.url ? { url: post.url } : {}),
       views: post.views,
     }));
+    const rankedPostIds = new Set(posts.map((post) => post.id));
     const imported = await this.toImportCandidates(
       query.organizationId,
       imports,
-      new Set(posts.map((post) => post.id)),
+      rankedPostIds,
     );
     // Stable sort: posts keep the order the aggregation ranked them in.
-    const candidates = [...posts, ...imported].sort(
-      (a, b) => b.views - a.views,
-    );
+    const candidates = [...posts, ...imported].sort(byViews);
     if (candidates.length === 0) return [];
 
     const postIds = candidates.flatMap((candidate) =>
       candidate.postId ? [candidate.postId] : [],
     );
-    const [media, watch] = await Promise.all([
+    const [media, watch, authors, availability] = await Promise.all([
       postIds.length > 0
         ? this.readFirstMedia(query.organizationId, postIds)
-        : new Map<
-            string,
-            { category: IngredientCategory; ingredientId: string }
-          >(),
+        : new Map<string, FirstMedia>(),
       postIds.length > 0
         ? this.readAverageWatch(query.organizationId, postIds, startDate)
         : new Map<string, number>(),
+      postIds.length > 0
+        ? this.readAuthors(query.organizationId, postIds)
+        : new Map<string, AgentWhatWorkedAuthor>(),
+      posts.length > 0
+        ? this.readMetricAvailability(
+            query.organizationId,
+            posts.map((post) => post.id),
+            startDate,
+          )
+        : new Map<string, Record<string, unknown>>(),
     ]);
 
     const items: AgentWhatWorkedItem[] = [];
@@ -202,11 +308,25 @@ export class WhatWorkedService {
       const averageWatch = candidate.postId
         ? watch.get(candidate.postId)
         : undefined;
+      const author =
+        (candidate.postId ? authors.get(candidate.postId) : undefined) ??
+        candidate.author;
+      const metrics = rankedPostIds.has(candidate.id)
+        ? toStoredMetrics(candidate, availability.get(candidate.id))
+        : candidate;
       items.push({
+        ...(author ? { author } : {}),
         ...(averageWatch !== undefined
           ? { averageWatchSeconds: averageWatch }
           : {}),
+        ...(metrics.comments !== undefined
+          ? { comments: metrics.comments }
+          : {}),
+        ...(!first && candidate.coverUrl
+          ? { coverUrl: candidate.coverUrl }
+          : {}),
         id: candidate.id,
+        ...(metrics.likes !== undefined ? { likes: metrics.likes } : {}),
         ...(first
           ? {
               media: {
@@ -215,6 +335,7 @@ export class WhatWorkedService {
                   first.category === IngredientCategory.VIDEO
                     ? ('video' as const)
                     : ('image' as const),
+                url: first.url,
               },
             }
           : {}),
@@ -222,11 +343,12 @@ export class WhatWorkedService {
         ...(candidate.postedAt
           ? { postedAt: candidate.postedAt.toISOString() }
           : {}),
-        saves: candidate.saves,
+        ...(metrics.saves !== undefined ? { saves: metrics.saves } : {}),
+        ...(metrics.shares !== undefined ? { shares: metrics.shares } : {}),
         source: 'own',
         title: candidate.title,
         ...(candidate.url ? { url: candidate.url } : {}),
-        views: candidate.views,
+        ...(metrics.views !== undefined ? { views: metrics.views } : {}),
       });
       if (items.length >= query.limit) break;
     }
@@ -247,6 +369,10 @@ export class WhatWorkedService {
     return this.prisma.sourcePost.findMany({
       orderBy: { publishedAt: 'desc' },
       select: {
+        authorAvatarUrl: true,
+        authorDisplayName: true,
+        authorHandle: true,
+        brandId: true,
         contentType: true,
         externalId: true,
         id: true,
@@ -257,6 +383,7 @@ export class WhatWorkedService {
         raw: true,
         sourceUrl: true,
         text: true,
+        thumbnailUrl: true,
       },
       take: IMPORT_READ_LIMIT,
       where: scopedWhere(query.organizationId, {
@@ -289,47 +416,57 @@ export class WhatWorkedService {
       (row) => !isReplyPublication(classifySourcePostPublication(row)),
     );
     if (posts.length === 0) return [];
-    const heldAs = await this.readHeldPosts(organizationId, posts);
+    const held = await this.readHeldPosts(organizationId, posts);
     const candidates: WorkedCandidate[] = [];
     for (const row of posts) {
-      const postId = heldAs.get(importKey(row.platform, row.externalId));
+      const postId = held
+        .get(importKey(row.platform, row.externalId))
+        ?.find((post) => !isOtherBrand(post.brandId, row.brandId))?.id;
       if (postId && rankedPostIds.has(postId)) continue;
       const importFormat = readImportFormat(row);
-      const metrics = readImportMetrics(row.metrics);
+      const author = toAuthor({
+        avatarUrl: row.authorAvatarUrl,
+        handle: row.authorHandle,
+        name: row.authorDisplayName,
+      });
+      const coverUrl = readPostCoverUrl(row);
       candidates.push({
+        ...readImportMetrics(row.metrics),
+        ...(author ? { author } : {}),
+        ...(coverUrl ? { coverUrl } : {}),
         id: postId ?? row.id,
         ...(importFormat ? { importFormat } : {}),
         platform: row.platform,
         ...(postId ? { postId } : {}),
         ...(row.publishedAt ? { postedAt: row.publishedAt } : {}),
-        saves: metrics.saves,
         title: excerpt(row.text ?? '') || 'Untitled',
         ...(row.sourceUrl ? { url: row.sourceUrl } : {}),
-        views: metrics.views,
       });
     }
-    return candidates
-      .sort((a, b) => b.views - a.views)
-      .slice(0, CANDIDATE_LIMIT);
+    return candidates.sort(byViews).slice(0, CANDIDATE_LIMIT);
   }
 
-  /** The Genfeed post each import is, keyed by platform and platform id. */
+  /** The Genfeed posts each import may be, keyed by platform and platform id. */
   private async readHeldPosts(
     organizationId: string,
     rows: ImportedSourcePostRow[],
-  ): Promise<Map<string, string>> {
+  ): Promise<Map<string, Array<{ brandId: string; id: string }>>> {
     // sql-risk-audit: ignore unbounded-read -- Bounded by `externalIds`, at most IMPORT_READ_LIMIT imports.
     const posts = await this.prisma.post.findMany({
-      select: { externalId: true, id: true, platform: true },
+      select: { brandId: true, externalId: true, id: true, platform: true },
       where: scopedWhere(organizationId, {
         externalId: { in: [...new Set(rows.map((row) => row.externalId))] },
         isDeleted: false,
       }),
     });
-    const held = new Map<string, string>();
+    const held = new Map<string, Array<{ brandId: string; id: string }>>();
     for (const post of posts) {
       if (post.externalId && post.platform) {
-        held.set(importKey(post.platform, post.externalId), post.id);
+        const key = importKey(post.platform, post.externalId);
+        held.set(key, [
+          ...(held.get(key) ?? []),
+          { brandId: post.brandId, id: post.id },
+        ]);
       }
     }
     return held;
@@ -339,14 +476,12 @@ export class WhatWorkedService {
   private async readFirstMedia(
     organizationId: string,
     postIds: string[],
-  ): Promise<
-    Map<string, { category: IngredientCategory; ingredientId: string }>
-  > {
+  ): Promise<Map<string, FirstMedia>> {
     // sql-risk-audit: ignore unbounded-read -- Bounded by `postIds`, at most CANDIDATE_LIMIT top posts, each with a handful of media rows.
     const rows = await this.prisma.postIngredient.findMany({
       orderBy: { position: 'asc' },
       select: {
-        ingredient: { select: { category: true } },
+        ingredient: { select: { category: true, cdnUrl: true } },
         ingredientId: true,
         postId: true,
       },
@@ -363,19 +498,91 @@ export class WhatWorkedService {
         postId: { in: postIds },
       },
     });
-    const first = new Map<
-      string,
-      { category: IngredientCategory; ingredientId: string }
-    >();
+    const first = new Map<string, FirstMedia>();
     for (const row of rows) {
       if (!first.has(row.postId)) {
         first.set(row.postId, {
           category: row.ingredient.category as IngredientCategory,
           ingredientId: row.ingredientId,
+          url: row.ingredient.cdnUrl,
         });
       }
     }
     return first;
+  }
+
+  /** The connected account each post went out on. */
+  private async readAuthors(
+    organizationId: string,
+    postIds: string[],
+  ): Promise<Map<string, AgentWhatWorkedAuthor>> {
+    const posts = await this.prisma.post.findMany({
+      select: {
+        brandId: true,
+        credential: {
+          select: {
+            brandId: true,
+            externalAvatar: true,
+            externalHandle: true,
+            externalName: true,
+            isDeleted: true,
+            label: true,
+            organizationId: true,
+          },
+        },
+        id: true,
+      },
+      take: postIds.length,
+      where: scopedWhere(organizationId, {
+        id: { in: postIds },
+        isDeleted: false,
+      }),
+    });
+    const authors = new Map<string, AgentWhatWorkedAuthor>();
+    for (const { brandId, credential, id } of posts) {
+      if (
+        !credential ||
+        credential.isDeleted ||
+        credential.organizationId !== organizationId ||
+        isOtherBrand(credential.brandId, brandId)
+      )
+        continue;
+      const author = toAuthor({
+        avatarUrl: credential.externalAvatar,
+        handle: credential.externalHandle,
+        name: credential.externalName || credential.label,
+      });
+      if (author) authors.set(id, author);
+    }
+    return authors;
+  }
+
+  /** Which counts the platform reported for each post, from its newest read. */
+  private async readMetricAvailability(
+    organizationId: string,
+    postIds: string[],
+    since: Date,
+  ): Promise<Map<string, Record<string, unknown>>> {
+    const rows = await this.prisma.postAnalytics.findMany({
+      distinct: ['postId'],
+      orderBy: { date: 'desc' },
+      select: { metricAvailability: true, postId: true },
+      take: postIds.length,
+      where: scopedWhere(organizationId, {
+        date: { gte: since },
+        isDeleted: false,
+        postId: { in: postIds },
+      }),
+    });
+    return new Map(
+      rows.flatMap(({ metricAvailability, postId }) =>
+        metricAvailability &&
+        typeof metricAvailability === 'object' &&
+        !Array.isArray(metricAvailability)
+          ? [[postId, metricAvailability as Record<string, unknown>] as const]
+          : [],
+      ),
+    );
   }
 
   /** The longest average a platform reported for each post since `since`. */

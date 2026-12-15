@@ -1,5 +1,5 @@
 import { TemplateMetadataService } from '@api/collections/template-metadata/services/template-metadata.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 
 type Row = Record<string, unknown> & { id: string; templateId: string };
@@ -52,9 +52,7 @@ describe('TemplateMetadataService.update', () => {
         templateId: 'template-1',
       },
     ]);
-    const service = new TemplateMetadataService(
-      client as unknown as PrismaService,
-    );
+    const service = new TemplateMetadataService(asPrismaService(client));
 
     const result = await service.update('template-1', {
       author: 'New',
@@ -85,9 +83,7 @@ describe('TemplateMetadataService.update', () => {
   it('writes through the supplied transaction, never the root client', async () => {
     const root = metadataTable();
     const tx = metadataTable();
-    const service = new TemplateMetadataService(
-      root.client as unknown as PrismaService,
-    );
+    const service = new TemplateMetadataService(asPrismaService(root.client));
 
     await service.create('template-1', { author: 'Author' }, tx.client);
     await service.update('template-1', { author: 'Editor' }, tx.client);

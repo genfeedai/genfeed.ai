@@ -55,6 +55,7 @@ export const MCP_TOOL_ERROR_CODES = [
   'approval_pending',
   'approval_stale',
   'approval_not_run',
+  'approval_card_expired',
   'scheduling_failed',
   'confirmation_required',
   'brand_required',
@@ -342,6 +343,15 @@ export function confirmationRequiredToolResult(
   invalidReleases?: IScheduledReleaseBatchItemError[],
   policy?: McpPolicyPreview,
 ): McpToolErrorResult {
+  if (toolName === 'edit_published_post') {
+    return mcpToolErrorResult({
+      code: 'confirmation_required',
+      toolName,
+      message:
+        'Nothing was changed. Show the person the post, the exact new text or title, and whether this edits the live copy on the social network or only updates Genfeed’s stored copy (localOnly), then ask them to confirm in this conversation. ' +
+        'Only after they agree, repeat this same call with confirmed set to true. Never set confirmed on your own.',
+    });
+  }
   if (isMcpRemovalTool(toolName)) {
     return mcpToolErrorResult({
       code: 'confirmation_required',

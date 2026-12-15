@@ -1,6 +1,9 @@
 import { PostAccountGenerationService } from '@api/collections/posts/services/post-account-generation.service';
 import { PostDraftGenerationService } from '@api/collections/posts/services/post-draft-generation.service';
 import { ORGANIZATION_MODULE_KEY } from '@api/common/organization-modules/organization-module.decorator';
+import { TextTaskModelGuard } from '@api/helpers/guards/credits/text-task-model.guard';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 
 vi.mock('@api/helpers/utils/response/response.util', () => ({
@@ -50,7 +53,6 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
-import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { TextGenerationCreditsService } from '@api/services/byok/text-generation-credits.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
@@ -188,9 +190,10 @@ describe('PostsOperationsController', () => {
   };
 
   const mockRequest = {
+    creditsConfig: { modelKey: 'openai/saved' },
     originalUrl: '/api/posts',
     query: {},
-  } as Request;
+  } as unknown as Request;
 
   // Mock Services
   const mockAccountGeneration = {
@@ -209,14 +212,6 @@ describe('PostsOperationsController', () => {
   const mockAgentContextAssemblyService = {
     assembleContext: vi.fn(),
     buildSystemPrompt: vi.fn(),
-  };
-
-  const mockAgentChatModelRegistry = {
-    resolveModelKey: vi
-      .fn()
-      .mockImplementation(
-        (_key?: string, fallbackKey?: string) => fallbackKey ?? '',
-      ),
   };
 
   const mockModelsService = {
@@ -390,8 +385,8 @@ Tweet 3: Tech innovation is changing the world.`,
           useValue: mockAgentContextAssemblyService,
         },
         {
-          provide: AgentChatModelRegistryService,
-          useValue: mockAgentChatModelRegistry,
+          provide: TextTaskModelService,
+          useValue: testTextTaskModel(),
         },
         { provide: ConfigService, useValue: mockConfigService },
         { provide: ModelsService, useValue: mockModelsService },
@@ -443,6 +438,8 @@ Tweet 3: Tech innovation is changing the world.`,
       .overrideGuard(PostVariationSourceGuard)
       .useValue({ canActivate: vi.fn().mockResolvedValue(true) })
       .overrideGuard(CreditsGuard)
+      .useValue({ canActivate: vi.fn().mockResolvedValue(true) })
+      .overrideGuard(TextTaskModelGuard)
       .useValue({ canActivate: vi.fn().mockResolvedValue(true) })
       .overrideInterceptor(CreditsInterceptor)
       .useValue({
@@ -507,19 +504,17 @@ Tweet 3: Tech innovation is changing the world.`,
   });
 
   it.each([
-    'expandToThread',
-    'enhancePost',
-    'repurposePost',
-    'scoreSeo',
-    'generateHookVariations',
+    ['expandToThread', [TextTaskModelGuard, CreditsGuard]],
+    ['enhancePost', [TextTaskModelGuard, CreditsGuard]],
+    ['repurposePost', [CreditsGuard]],
+    ['scoreSeo', [CreditsGuard]],
+    ['generateHookVariations', [CreditsGuard]],
   ] as const)(
     'preserves credits guards and interceptor on %s',
-    (methodName) => {
+    (methodName, guards) => {
       const handler = PostsGenerationController.prototype[methodName];
 
-      expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toEqual([
-        CreditsGuard,
-      ]);
+      expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toEqual(guards);
       expect(Reflect.getMetadata(INTERCEPTORS_METADATA, handler)).toEqual([
         CreditsInterceptor,
       ]);

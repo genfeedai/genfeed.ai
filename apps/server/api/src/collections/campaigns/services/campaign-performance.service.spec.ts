@@ -3,7 +3,7 @@ import {
   rollupCampaignMetric,
 } from '@api/collections/campaigns/services/campaign-performance.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ORG_ID = 'org-1';
@@ -33,11 +33,11 @@ describe('rollupCampaignMetric', () => {
 });
 
 describe('CampaignPerformanceService', () => {
-  const prisma = {
+  const prisma = asPrismaService({
     campaign: { findFirst: vi.fn() },
     post: { findMany: vi.fn() },
     postAnalytics: { findMany: vi.fn() },
-  } as unknown as PrismaService;
+  });
   let service: CampaignPerformanceService;
 
   beforeEach(() => {

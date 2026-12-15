@@ -1,7 +1,7 @@
 import { UPLOAD_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { GiphyService } from '@api/services/integrations/giphy/giphy.service';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
 
@@ -18,27 +18,21 @@ vi.mock('node:fs', () => ({
 describe('GiphyService', () => {
   let service: GiphyService;
   let httpService: { post: ReturnType<typeof vi.fn> };
-  let loggerService: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-  };
+  let loggerService: MockLogger;
   let configService: { get: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     httpService = {
       post: vi.fn(),
     };
-    loggerService = {
-      error: vi.fn(),
-      log: vi.fn(),
-    };
+    loggerService = createMockLogger();
     configService = {
       get: vi.fn().mockReturnValue('test-giphy-key'),
     };
 
     service = new GiphyService(
-      configService as unknown as ConfigService,
-      loggerService as unknown as LoggerService,
+      asConfigService(configService),
+      loggerService,
       httpService as unknown as HttpService,
     );
   });
@@ -113,8 +107,8 @@ describe('GiphyService', () => {
   it('uses default api key when config returns falsy', () => {
     configService.get.mockReturnValue('');
     const svc = new GiphyService(
-      configService as unknown as ConfigService,
-      loggerService as unknown as LoggerService,
+      asConfigService(configService),
+      loggerService,
       httpService as unknown as HttpService,
     );
     expect(svc).toBeDefined();

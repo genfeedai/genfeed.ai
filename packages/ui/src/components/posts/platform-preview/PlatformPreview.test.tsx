@@ -552,6 +552,31 @@ describe('PlatformPreview', () => {
     expect(screen.getByText('+1 more not shown')).toBeInTheDocument();
   });
 
+  it('shows every image of a LinkedIn post, up to its photo limit (#13296)', () => {
+    const capability = requireCapability(CredentialPlatform.LINKEDIN);
+    const renderImages = (count: number) =>
+      render(
+        <PlatformPreview
+          target={{
+            capability,
+            caption: 'Carousel launch',
+            media: Array.from({ length: count }, (_, index) => ({
+              id: `media-${index}`,
+              kind: 'image',
+            })),
+            platform: CredentialPlatform.LINKEDIN,
+          }}
+        />,
+      );
+
+    const { unmount } = renderImages(6);
+    expect(screen.queryByText(/more not shown/)).not.toBeInTheDocument();
+    unmount();
+
+    renderImages((capability.media.images?.maxItems ?? 0) + 1);
+    expect(screen.getByText('+1 more not shown')).toBeInTheDocument();
+  });
+
   it('flags the affected media item with the platform animation consequence', () => {
     const capability = requireCapability(CredentialPlatform.INSTAGRAM);
     const consequence = capability.media.animated.consequence;
@@ -940,6 +965,20 @@ describe('a published post preview', () => {
     render(<PlatformPreview isPublished target={target} />);
     expect(screen.queryByText('10/280')).not.toBeInTheDocument();
     expect(screen.getByText('Launch day')).toBeInTheDocument();
+  });
+
+  it('asks for missing media on a draft and not once published', () => {
+    const target = {
+      author: { name: 'Genfeed' },
+      caption: 'Launch day',
+      platform: CredentialPlatform.INSTAGRAM,
+    };
+    const draft = render(<PlatformPreview target={target} />);
+    expect(screen.getByText('Media required')).toBeInTheDocument();
+    draft.unmount();
+
+    render(<PlatformPreview isPublished target={target} />);
+    expect(screen.queryByText('Media required')).not.toBeInTheDocument();
   });
 
   it('keeps the caption, media and account in a published TikTok preview but not its count', () => {

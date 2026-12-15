@@ -17,6 +17,40 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import ReleasePostFollowUps from './release-post-follow-ups';
 
+vi.mock('@contexts/user/brand-context/brand-context', () => ({
+  useBrand: () => ({
+    brands: state.includeOtherBrand
+      ? [
+          {
+            id: 'brand-2',
+            label: 'Founder',
+            credentials: [
+              {
+                brandId: 'brand-2',
+                id: 'personal',
+                platform: 'twitter',
+                isConnected: true,
+                externalHandle: '@founder',
+              },
+              {
+                brandId: 'brand-2',
+                id: 'offline',
+                platform: 'twitter',
+                isConnected: false,
+              },
+              {
+                brandId: 'brand-2',
+                id: 'other',
+                platform: 'linkedin',
+                isConnected: true,
+              },
+            ],
+          },
+        ]
+      : [],
+  }),
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
@@ -31,7 +65,7 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
 }));
 
-const state: { followUps: IPostFollowUp[] } = { followUps: [] };
+const state = { followUps: [] as IPostFollowUp[], includeOtherBrand: false };
 
 vi.mock('@/features/posts/hooks/use-post-follow-ups', () => ({
   usePostFollowUps: () => ({
@@ -175,6 +209,7 @@ describe('ReleasePostFollowUps', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.followUps = [];
+    state.includeOtherBrand = false;
     mocks.create.mockResolvedValue(followUp());
     mocks.approve.mockResolvedValue(followUp());
     mocks.cancel.mockResolvedValue(followUp());
@@ -197,6 +232,40 @@ describe('ReleasePostFollowUps', () => {
     expect(
       screen.getByText(metaLineText('Send late for up to (minutes) · 45')),
     ).toBeVisible();
+  });
+
+  it('offers only quotes to another brand’s connected X account before publication', async () => {
+    state.includeOtherBrand = true;
+    render(
+      <ReleasePostFollowUps
+        accountHealth={accounts}
+        brandId="brand-1"
+        target={{ ...target, executionState: 'scheduled' } as IChannelTarget}
+      />,
+    );
+    const [destination, action] = screen.getAllByRole('combobox');
+    expect(
+      Array.from((destination as HTMLSelectElement).options, (o) => o.value),
+    ).toEqual(['', 'cred-x', 'cred-li', 'personal']);
+    fireEvent.change(destination, { target: { value: 'personal' } });
+    expect(
+      Array.from((action as HTMLSelectElement).options, (o) => o.value),
+    ).toEqual(['', 'quote']);
+    fireEvent.change(action, { target: { value: 'quote' } });
+    fireEvent.change(screen.getByLabelText('Your words'), {
+      target: { value: 'My take' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Plan follow-up' }));
+    await waitFor(() =>
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'quote',
+          sourcePostId: 'post-1',
+          destinationCredentialId: 'personal',
+          delayMinutes: 60,
+        }),
+      ),
+    );
   });
 
   it('plans a quote with the words, the delay and the missed-time policy', async () => {

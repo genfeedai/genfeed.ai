@@ -6,7 +6,7 @@ import path from 'node:path';
 import type { FFmpegCoreService } from '@files/services/ffmpeg/services/ffmpeg-core.service';
 import { FFmpegEffectsService } from '@files/services/ffmpeg/services/ffmpeg-effects.service';
 import type { FFprobeData } from '@files/shared/interfaces/ffmpeg.interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import ffmpegStaticPath from 'ffmpeg-static';
 import ffprobeStatic from 'ffprobe-static';
 
@@ -125,7 +125,7 @@ describeRealFFmpeg('real FFmpeg colour LUT', () => {
         },
         executeFFmpeg: async (args: string[]) => encode(args),
       } as unknown as FFmpegCoreService,
-      { debug: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

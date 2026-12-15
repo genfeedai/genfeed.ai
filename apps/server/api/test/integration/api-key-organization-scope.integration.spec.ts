@@ -10,8 +10,8 @@ import type { CacheInvalidationService } from '@api/common/services/cache-invali
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockConfigService } from '@api-test/mocks/external-services.mocks';
 import { ApiKeyCategory } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import { HttpException } from '@nestjs/common';
 import type { Request } from 'express';
@@ -50,19 +50,14 @@ const query: ApiKeysQueryDto = {
   sort: 'createdAt: -1',
 };
 
-const config = {
+const config = asConfigService({
   ...createMockConfigService({
     DATABASE_URL: databaseUrl,
     GENFEED_CLOUD: 'true',
   }),
   isProduction: false,
-} as unknown as ConfigService;
-const logger = {
-  debug: vi.fn(),
-  error: vi.fn(),
-  log: vi.fn(),
-  warn: vi.fn(),
-} as unknown as LoggerService;
+});
+const logger = createMockLogger();
 const redis = { getPublisher: vi.fn() } as unknown as RedisService;
 const cache = {
   invalidate: vi.fn(),

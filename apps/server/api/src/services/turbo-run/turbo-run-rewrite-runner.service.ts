@@ -222,6 +222,7 @@ export class TurboRunRewriteRunnerService {
         },
         { prompt: REWRITE_PROMPT },
         { organizationId },
+        { modelKey: data.credits.modelKey },
       );
     } catch (error: unknown) {
       this.loggerService.warn('Turbo rewrite item generation failed', {

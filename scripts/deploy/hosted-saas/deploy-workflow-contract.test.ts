@@ -10,7 +10,7 @@ describe('hosted SaaS Vercel deployment contract', () => {
     const vercel = await workflow('_deploy-hosted-saas-vercel.yml');
     const deploy = await workflow('deploy-hosted-saas.yml');
     const release = await workflow('release.yml');
-    expect(vercel).toContain('label: [app, web, docs]');
+    expect(vercel).toContain(`'["app","web","docs"]') }}`);
     expect(vercel).toContain('FRONTEND_REPOSITORY: ${{ github.repository }}');
     for (const content of [vercel, deploy, release]) {
       expect(content).not.toContain('marketplace_source_sha');
@@ -19,6 +19,30 @@ describe('hosted SaaS Vercel deployment contract', () => {
     }
     expect(vercel).toContain('Require Vercel token');
     expect(vercel).toContain('Require selected Vercel project ids');
+  });
+
+  test('isolates the optional display input to the trusted marketing build', async () => {
+    const stage = await workflow('_deploy-hosted-saas-vercel.yml');
+    const begin = stage.indexOf(
+      '- name: Check marketing display configuration',
+    );
+    const end = stage.indexOf('- name: Build ${{ matrix.label }}');
+    expect(begin).toBeGreaterThan(stage.indexOf('environment: production'));
+    expect(end).toBeGreaterThan(begin);
+    const reader = stage.slice(begin, end);
+    expect(reader).toContain("matrix.label == 'web'");
+    expect(reader).toContain('refs/heads/master');
+    expect(reader).toContain(
+      'repositories: ${{ secrets.MARKETING_CONTENT_REPOSITORY }}',
+    );
+    expect(reader).toContain('permission-contents: read');
+    expect(reader).toContain('TURBO_CACHE=local:rw');
+    expect(reader).toContain(
+      'bun apps/marketing/scripts/import-gift-content.ts',
+    );
+    expect(await workflow('deploy-preview-frontend.yml')).not.toContain(
+      'MARKETING_CONTENT_',
+    );
   });
 
   test('resolves Vercel project ids after the production environment, not in matrix', async () => {
@@ -33,9 +57,11 @@ describe('hosted SaaS Vercel deployment contract', () => {
 
   test('gates Genfeed frontends only on the Genfeed API release', async () => {
     const core = await workflow('_deploy-hosted-saas-core.yml');
-    expect(core).toContain('    needs: [deploy, deploy-vercel-frontends]');
     expect(core).toContain(
-      "if: ${{ !inputs.dry_run && needs.deploy.result == 'success' && needs.deploy-vercel-frontends.result == 'success' }}",
+      '    needs: [deploy, deploy-vercel-frontends, verify-frontend-compatibility]',
+    );
+    expect(core).toContain(
+      "((inputs.target == 'everything' && needs.deploy.result == 'success')",
     );
     expect(core).not.toContain('deploy-marketplace-api');
     expect(core).not.toContain('marketplace_source_sha');
@@ -549,6 +575,13 @@ describe('hosted SaaS rollback dry-run contract', () => {
     const unclassified: string[] = [];
 
     for (const [jobName, job] of Object.entries(core.jobs)) {
+      if (jobName === 'verify-frontend-compatibility') {
+        // Runs in a dry run too: it only reads the registry, state and ECS.
+        for (const step of job.steps ?? []) {
+          expect(step.run ?? '').not.toMatch(WRITING_COMMAND);
+        }
+        continue;
+      }
       if (jobName !== 'deploy') {
         // Every other job writes (Vercel, issues, image promotion) or follows one.
         expect({ jobName, guarded: isDryRunGuarded(job.if) }).toEqual({

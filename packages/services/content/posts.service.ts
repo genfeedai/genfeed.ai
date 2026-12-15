@@ -397,11 +397,17 @@ export class PostsService extends BaseService<
   /**
    * Edit a published post on its social network, then store the same text in
    * Genfeed. The API refuses a network without an edit call and changes
-   * nothing when the network refuses.
+   * nothing when the network refuses. Pass `localOnly: true` to update only
+   * Genfeed's stored copy after a manual edit on the network.
    */
   public async editOnPlatform(
     id: string,
-    changes: { description?: string; label?: string },
+    changes: {
+      brandId?: string;
+      description?: string;
+      label?: string;
+      localOnly?: boolean;
+    },
   ): Promise<PostPlatformEditResult> {
     const response = await this.instance.post<PostPlatformEditResult>(
       `/${id}/platform-edits`,

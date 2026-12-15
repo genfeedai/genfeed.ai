@@ -16,6 +16,7 @@ import {
   Platform,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { MAX_AGENT_VIDEOS_PER_DAY } from '@genfeedai/contracts/constants';
 import type { AgentStrategyCadenceStatus } from '@genfeedai/contracts/interfaces';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { DateTime } from 'luxon';
@@ -24,6 +25,7 @@ export type StrategyCadenceConfiguration = {
   postsPerWeek?: number;
   publishingCeilingPerWeek?: number;
   readyDraftReserve?: number;
+  videosPerDay?: number;
 };
 
 export type StrategyCadencePolicy = {
@@ -54,14 +56,36 @@ export function resolveEffectivePostsPerWeek(config: {
     : 0;
 }
 
+/** Videos the daily plan asks for; 0 when the strategy has no daily plan. */
+export function resolveVideosPerDay(
+  config: Pick<StrategyCadenceConfiguration, 'videosPerDay'>,
+): number {
+  const videosPerDay = config.videosPerDay ?? 0;
+  if (
+    !Number.isInteger(videosPerDay) ||
+    videosPerDay < 0 ||
+    videosPerDay > MAX_AGENT_VIDEOS_PER_DAY
+  )
+    throw new RangeError(
+      `Videos per day must be a whole number from 0 to ${MAX_AGENT_VIDEOS_PER_DAY}.`,
+    );
+  return videosPerDay;
+}
+
 export function resolveCadencePolicy(
   config: StrategyCadenceConfiguration,
 ): StrategyCadencePolicy {
+  const videosPerDay = resolveVideosPerDay(config);
   const separate =
+    videosPerDay > 0 ||
     config.publishingCeilingPerWeek !== undefined ||
     config.readyDraftReserve !== undefined;
-  const target = config.postsPerWeek ?? 0;
-  const ceiling = config.publishingCeilingPerWeek ?? target;
+  const target =
+    videosPerDay > 0 ? videosPerDay * 7 : (config.postsPerWeek ?? 0);
+  const configuredCeiling = config.publishingCeilingPerWeek ?? target;
+  // A ceiling saved for the weekly cadence must not block a larger video plan.
+  const ceiling =
+    videosPerDay > 0 ? Math.max(target, configuredCeiling) : configuredCeiling;
   const reserve = config.readyDraftReserve ?? 0;
   if (
     separate &&
@@ -95,6 +119,31 @@ export function getCadenceWeek(
     start: start.toUTC().toJSDate(),
     end: start.plus({ weeks: 1 }).toUTC().toJSDate(),
   };
+}
+
+/** Midnight today in the strategy's own timezone. */
+export function getCadenceDayStart(timezone: string, date = new Date()): Date {
+  return DateTime.fromJSDate(date, { zone: timezone || 'UTC' })
+    .startOf('day')
+    .toUTC()
+    .toJSDate();
+}
+
+/**
+ * Videos the plan may still create now: the rest of today's count, and nothing
+ * once a week of videos is waiting for a person to review.
+ */
+export function getDailyVideoSlots(
+  videosPerDay: number,
+  counts: { createdToday: number; waitingForReview: number },
+): number {
+  return Math.max(
+    0,
+    Math.min(
+      videosPerDay - counts.createdToday,
+      videosPerDay * 7 - counts.waitingForReview,
+    ),
+  );
 }
 
 export function getCadenceDemand(

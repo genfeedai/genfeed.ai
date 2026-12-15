@@ -68,8 +68,8 @@ async function activatePostApproval(
 /**
  * A reused approval keeps the provenance it was minted with, and the claim
  * check reads that. When this attempt passed the hold with a stronger
- * confirmation than the stored one (a member in the app, or an MCP publish
- * the person confirmed), record it, or the post stays held at the claim.
+ * confirmation than the stored one (a member in the app or on a card, or an MCP
+ * publish the person confirmed), record it, or the post stays held at the claim.
  * Never lowers a confirmation the approval already carries.
  */
 async function refreshProvenance(input: {

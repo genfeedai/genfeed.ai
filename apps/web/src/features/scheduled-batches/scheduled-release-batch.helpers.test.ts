@@ -104,9 +104,24 @@ describe('toBatchPreviewTarget', () => {
     const target = toBatchPreviewTarget(
       post(4, {
         media: [
-          { kind: 'image', order: 2, url: 'https://cdn.example.com/c.jpg' },
-          { kind: 'audio', order: 1, url: 'https://cdn.example.com/b.mp3' },
-          { kind: 'image', order: 0, url: 'https://cdn.example.com/a.jpg' },
+          {
+            assetId: 'c',
+            kind: 'image',
+            order: 2,
+            url: 'https://cdn.example.com/c.jpg',
+          },
+          {
+            assetId: 'b',
+            kind: 'audio',
+            order: 1,
+            url: 'https://cdn.example.com/b.mp3',
+          },
+          {
+            assetId: 'a',
+            kind: 'image',
+            order: 0,
+            url: 'https://cdn.example.com/a.jpg',
+          },
         ],
         platform: 'instagram',
       }),

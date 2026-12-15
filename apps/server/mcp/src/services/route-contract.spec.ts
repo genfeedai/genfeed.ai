@@ -48,6 +48,10 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
     file: 'collections/brands/controllers/brand-settings.controller.ts',
     prefix: 'brands/:id/settings',
   },
+  contentAgents: {
+    file: 'collections/agent-strategies/controllers/brand-content-agents.controller.ts',
+    prefix: 'brands/:brandId/content-agents',
+  },
   credentialSettings: {
     file: 'collections/credentials/controllers/credential-settings.controller.ts',
     prefix: 'credentials/:credentialId/settings',
@@ -83,6 +87,10 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
   socialSources: {
     file: 'collections/social-sources/controllers/social-sources.controller.ts',
     prefix: 'social-sources',
+  },
+  adsResearch: {
+    file: 'endpoints/ads-research/ads-research.controller.ts',
+    prefix: 'ads/research',
   },
   agentTools: {
     file: 'services/agent-orchestrator/agent-tools.controller.ts',
@@ -138,6 +146,10 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
   },
   postsRemoval: {
     file: 'collections/posts/controllers/operations/posts-removal.controller.ts',
+    prefix: 'posts',
+  },
+  postsPlatformEdit: {
+    file: 'collections/posts/controllers/operations/posts-platform-edit.controller.ts',
     prefix: 'posts',
   },
   workflowCrud: {
@@ -316,6 +328,12 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     sub: 'import-post',
     controller: 'socialSources',
     tools: ['import_source_post'],
+  },
+  {
+    method: 'Post',
+    sub: 'import',
+    controller: 'adsResearch',
+    tools: ['import_research_ad'],
   },
   {
     method: 'Post',
@@ -629,7 +647,13 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     tools: ['get_job_status'],
   },
 
-  // ── Deleting a post (with its media) and a Library asset ──
+  // ── Editing and deleting a post (with its media) and a Library asset ──
+  {
+    method: 'Post',
+    sub: ':postId/platform-edits',
+    controller: 'postsPlatformEdit',
+    tools: ['edit_published_post'],
+  },
   {
     method: 'Post',
     sub: ':postId/deletions',
@@ -693,6 +717,12 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     sub: ':id',
     controller: 'workflowExecutions',
     tools: ['get_workflow_run'],
+  },
+  {
+    method: 'Post',
+    sub: ':workflowId/executions/:executionId/approve',
+    controller: 'workflowExecution',
+    tools: ['answer_approval'],
   },
 
   // ── Social inbox ──
@@ -796,6 +826,24 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     sub: '',
     controller: 'brandSettings',
     tools: ['manage_brand_settings'],
+  },
+  {
+    method: 'Get',
+    sub: '',
+    controller: 'contentAgents',
+    tools: ['manage_content_agent'],
+  },
+  {
+    method: 'Patch',
+    sub: ':agentId/daily-video-plan',
+    controller: 'contentAgents',
+    tools: ['manage_content_agent'],
+  },
+  {
+    method: 'Post',
+    sub: ':agentId/pause',
+    controller: 'contentAgents',
+    tools: ['manage_content_agent'],
   },
   {
     method: 'Get',
@@ -1126,6 +1174,20 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     sub: ':platform/ads/:adId/insights',
     controller: 'adsGateway',
     tools: ['get_ads_ad_insights'],
+  },
+
+  // ── Public ads research (saved discovery + live archive keyword search) ──
+  {
+    method: 'Get',
+    sub: 'discover',
+    controller: 'adsResearch',
+    tools: ['get_ads_discover'],
+  },
+  {
+    method: 'Post',
+    sub: 'search',
+    controller: 'adsResearch',
+    tools: ['get_ads_search'],
   },
 ];
 

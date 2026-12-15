@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import type {
+  ContentAgentSummary,
+  DailyVideoPlan,
+} from '../services/client/owner-settings.client';
 import {
   handleBrandSettingsTool,
   handleChannelSettingsTool,
+  handleContentAgentTool,
   handleOrganizationSettingsTool,
 } from './owner-settings.tool';
 
@@ -294,6 +299,135 @@ describe('handleChannelSettingsTool', () => {
   it('needs a channel: it never falls back to a default one', async () => {
     await expect(
       handleChannelSettingsTool(channelClient(), { action: 'disconnect' }),
+    ).rejects.toThrow();
+  });
+});
+
+describe('handleContentAgentTool', () => {
+  const plan = { action: 'daily_videos', agentId: 'a1', brandId: 'b1' };
+
+  /** An API holding one agent, so a test can read what was really saved. */
+  function agentApi(extra: Partial<ContentAgentSummary> = {}) {
+    const agent: ContentAgentSummary = {
+      dailyCreditBudget: 100,
+      id: 'a1',
+      isActive: true,
+      label: 'Daily agent',
+      videoPreset: null,
+      videosPerDay: 0,
+      ...extra,
+    };
+    return {
+      agent,
+      client: {
+        listContentAgents: async () => [{ ...agent }],
+        pauseContentAgent: async () => ({
+          ...Object.assign(agent, { isActive: false }),
+        }),
+        updateDailyVideoPlan: async (
+          _brandId: string,
+          _agentId: string,
+          change: DailyVideoPlan,
+        ) => ({ ...Object.assign(agent, change) }),
+      },
+    };
+  }
+
+  it.each([
+    ['starting daily videos', { videosPerDay: 5 }],
+    ['raising the budget', { dailyCreditBudget: 500 }],
+    [
+      'more videos on a smaller budget',
+      { dailyCreditBudget: 50, videosPerDay: 1 },
+    ],
+  ])('saves nothing before the person agrees to %s', async (_name, change) => {
+    const { agent, client } = agentApi();
+    const before = { ...agent };
+
+    const asked = await handleContentAgentTool(client, { ...plan, ...change });
+
+    expect(asked.structuredContent.data).toMatchObject({
+      changed: false,
+      needsConfirmation: true,
+      proposed: change,
+    });
+    expect(agent).toEqual(before);
+
+    const saved = await handleContentAgentTool(client, {
+      ...plan,
+      ...change,
+      confirmed: true,
+    });
+
+    expect(saved.structuredContent.data).toMatchObject({ changed: true });
+    expect(agent).toMatchObject(change);
+  });
+
+  it('says what the daily spend comes to', async () => {
+    const asked = await handleContentAgentTool(agentApi().client, {
+      ...plan,
+      dailyCreditBudget: 500,
+      videoPreset: 'ugc',
+      videosPerDay: 5,
+    });
+
+    expect(asked.content[0]?.text).toContain(
+      'up to 5 videos a day for review in the ugc style, with up to 500 credits a day ($5.00, about $150.00 a month)',
+    );
+  });
+
+  it.each([
+    ['a smaller budget', { dailyCreditBudget: 50 }],
+    ['fewer videos', { videosPerDay: 0 }],
+    ['another style', { videoPreset: 'cinematic' }],
+  ])('saves %s at once', async (_name, change) => {
+    const { agent, client } = agentApi({ videosPerDay: 3 });
+
+    await handleContentAgentTool(client, { ...plan, ...change });
+
+    expect(agent).toMatchObject(change);
+  });
+
+  it('pauses at once, and says a paused agent is resumed in the app', async () => {
+    const { agent, client } = agentApi();
+
+    await handleContentAgentTool(client, {
+      action: 'pause',
+      agentId: 'a1',
+      brandId: 'b1',
+    });
+    expect(agent.isActive).toBe(false);
+
+    const saved = await handleContentAgentTool(client, {
+      ...plan,
+      dailyCreditBudget: 50,
+    });
+    expect(saved.content[0]?.text).toContain('resumed in the Genfeed app');
+  });
+
+  it('changes nothing for an agent the brand does not have', async () => {
+    const { agent, client } = agentApi();
+    const before = { ...agent };
+
+    const result = await handleContentAgentTool(client, {
+      ...plan,
+      agentId: 'other',
+      confirmed: true,
+      videosPerDay: 5,
+    });
+
+    expect(result.structuredContent.data).toMatchObject({ changed: false });
+    expect(agent).toEqual(before);
+  });
+
+  it.each([
+    ['no change', {}],
+    ['too many videos', { videosPerDay: 50 }],
+    ['an unknown style', { videoPreset: 'anime' }],
+    ['resuming', { isActive: true, videosPerDay: 1 }],
+  ])('refuses %s', async (_name, change) => {
+    await expect(
+      handleContentAgentTool(agentApi().client, { ...plan, ...change }),
     ).rejects.toThrow();
   });
 });

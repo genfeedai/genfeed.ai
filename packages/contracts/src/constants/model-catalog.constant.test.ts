@@ -331,6 +331,7 @@ describe('UNIFIED_MODEL_CATALOG', () => {
       [
         MODEL_KEYS.ELEVENLABS_V4,
         MODEL_KEYS.FAL_GPT_IMAGE_2_6_SUNBURST,
+        MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
         MODEL_KEYS.FAL_LYRIA3_PRO,
         MODEL_KEYS.HEYGEN_AVATAR_6,
         MODEL_KEYS.HEYGEN_AVATAR_V,
@@ -592,6 +593,27 @@ describe('UNIFIED_MODEL_CATALOG', () => {
       providerCostUsd: 0.08,
     });
     expect(row?.costPerUnit).toBe(27);
+  });
+
+  it('activates Kling 4.5 Preview with its exact fal endpoint and list price', () => {
+    const row = UNIFIED_MODEL_CATALOG.find(
+      (entry) => entry.key === MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
+    );
+
+    expect(row).toMatchObject({
+      defaultDuration: 10,
+      endpoint: 'kling/v4.5-preview/text-to-video',
+      hasEndFrame: true,
+      hasResolutionOptions: true,
+      isActive: true,
+      key: 'fal/kling/v4.5-preview/text-to-video',
+      label: 'Kling 4.5 Preview',
+      pricingType: 'per-second',
+      provider: ModelProvider.FAL,
+      providerCostUsd: 0.197,
+    });
+    expect(row?.durations?.at(0)).toBe(3);
+    expect(row?.durations?.at(-1)).toBe(45);
   });
 
   it('activates MiniMax H3 Max with its exact fal endpoint and list price', () => {

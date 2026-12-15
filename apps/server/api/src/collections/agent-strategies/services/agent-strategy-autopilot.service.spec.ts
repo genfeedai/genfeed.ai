@@ -1,5 +1,6 @@
 import type { AgentStrategyDocument } from '@api/collections/agent-strategies/schemas/agent-strategy.schema';
 import { AgentStrategyAutopilotService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.service';
+import type { CadenceDraftGenerator } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.types';
 import { AgentStrategyAutopilotExecutionService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-execution.service';
 import { AgentStrategyAutopilotPerformanceService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-performance.service';
 import { AgentStrategyAutopilotPlanningService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-planning.service';
@@ -8,6 +9,7 @@ import { AutonomousPublishPolicyService } from '@api/services/autonomous-publish
 import {
   AgentAutonomyMode,
   Platform,
+  PostCategory,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { createDefaultBrandPublishPolicy } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
@@ -104,9 +106,16 @@ describe('AgentStrategyAutopilotService', () => {
     const trendsService = {
       getTrends: vi.fn().mockResolvedValue([]),
       fetchAndCachePlatformTrends: vi.fn().mockResolvedValue([]),
+      getTrendSourceItems: vi.fn().mockResolvedValue([]),
     };
     const brandNiche = {
-      terms: vi.fn().mockResolvedValue([]),
+      matchTerms: vi.fn().mockResolvedValue([]),
+    };
+    const newsRadar = {
+      read: vi.fn().mockResolvedValue({ items: [] }),
+    };
+    const moduleAccess = {
+      canStartWork: vi.fn().mockResolvedValue(true),
     };
     const contentGatewayService = {
       processManualRequest: vi.fn(),
@@ -225,6 +234,8 @@ describe('AgentStrategyAutopilotService', () => {
       trendsService as never,
       brandNiche as never,
       performanceService,
+      newsRadar as never,
+      moduleAccess as never,
       logger as never,
     );
     const executionService = new AgentStrategyAutopilotExecutionService(
@@ -255,6 +266,8 @@ describe('AgentStrategyAutopilotService', () => {
       planningService,
       performanceService,
       logger,
+      moduleAccess,
+      newsRadar,
       trendsService,
       agentStrategiesService,
       turboRunService,
@@ -1641,6 +1654,35 @@ describe('AgentStrategyAutopilotService', () => {
     }
   });
 
+  it('reports an exhausted budget only when a limit the owner set is spent', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T08:00:00.000Z'));
+    try {
+      const readReasons = async (monthlyCreditBudget?: number) => {
+        const deps = createService();
+        deps.postsService.findAll.mockResolvedValue({
+          docs: [],
+          hasNextPage: false,
+        });
+        const status = await deps.performanceService.getCadenceStatus({
+          ...baseStrategy,
+          budgetPolicy: { monthlyCreditBudget },
+          creditsUsedThisWeek: 500,
+          dailyCreditBudget: 500,
+          dailyCreditsUsed: 0,
+          monthToDateCreditsUsed: 500,
+          publishingCeilingPerWeek: 14,
+          weeklyCreditBudget: undefined,
+        } as unknown as AgentStrategyDocument);
+        return status?.reasons.join(' ');
+      };
+      expect(await readReasons()).not.toContain('credit budget is exhausted');
+      expect(await readReasons(500)).toContain('credit budget is exhausted');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps reserve generation in review when automatic publication is permitted', async () => {
     const deps = createService();
     deps.agentStrategiesService.findOneById.mockResolvedValue({
@@ -1777,6 +1819,144 @@ describe('AgentStrategyAutopilotService', () => {
         decisionReason: expect.stringContaining('requires human review'),
       }),
     );
+  });
+
+  it('leaves the second video as much of the budget as the first', async () => {
+    const deps = createService();
+    deps.agentStrategiesService.findOneById.mockResolvedValue(
+      cadenceStrategy(),
+    );
+    deps.opportunitiesService.listOpenByStrategy.mockResolvedValue(
+      ['first', 'second'].map((id) => ({
+        id,
+        estimatedCreditCost: 40,
+        formatCandidates: ['video'],
+        platformCandidates: ['tiktok'],
+        priorityScore: 90,
+        sourceType: 'evergreen',
+        status: 'queued',
+        topic: `Teaser ${id}`,
+      })),
+    );
+    const spent: number[] = [];
+    // A model is chosen up to the share, so each draft spends all of it.
+    const draftGenerator = vi.fn(
+      async ({ creditShare }: { creditShare: number }) => {
+        spent.push(creditShare);
+        return {
+          draft: {
+            id: draftId,
+            description: 'Watch the teaser',
+            targetAttachments: ['https://cdn.example/video.mp4'],
+            targetSettings: { generation: { metadata: {} } },
+          },
+          creditsUsed: creditShare,
+        };
+      },
+    );
+    const result = await deps.service.executeQueuedRun({
+      organizationId,
+      strategyId,
+      userId,
+      runId: 'run',
+      creditBudget: 90,
+      draftGenerator: draftGenerator as unknown as CadenceDraftGenerator,
+    });
+    expect(spent).toEqual([45, 45]);
+    expect(result).toMatchObject({ contentGenerated: 2, creditsUsed: 90 });
+  });
+
+  describe('daily video plan', () => {
+    const strategy = () => ({
+      ...baseStrategy,
+      dailyCreditBudget: 300,
+      opportunitySources: {
+        ...baseStrategy.opportunitySources,
+        evergreenCadenceEnabled: true,
+      },
+      topics: ['First', 'Second'],
+      videosPerDay: 3,
+    });
+
+    async function runPlan(videos: { today: object[]; waiting: object[] }) {
+      const deps = createService();
+      deps.agentStrategiesService.findOneById.mockResolvedValue(strategy());
+      deps.postsService.findAll.mockImplementation(
+        async ({ where }: { where: Record<string, unknown> }) => ({
+          docs:
+            where.category !== PostCategory.VIDEO
+              ? []
+              : where.createdAt
+                ? videos.today
+                : videos.waiting,
+          hasNextPage: false,
+        }),
+      );
+      const queued: Record<string, unknown>[] = [];
+      deps.opportunitiesService.createIfMissing.mockImplementation(
+        async (input: Record<string, unknown>) => {
+          queued.push({ ...input, id: input.sourceRef, status: 'queued' });
+        },
+      );
+      deps.opportunitiesService.listOpenByStrategy.mockImplementation(
+        async () => queued,
+      );
+      const formats: string[] = [];
+      const result = await deps.service.executeQueuedRun({
+        organizationId,
+        strategyId,
+        userId,
+        runId: 'run',
+        creditBudget: 300,
+        draftGenerator: (async ({ format }: { format: string }) => {
+          formats.push(format);
+          return {
+            draft: {
+              id: `${draftId}-${formats.length}`,
+              description: 'Watch the teaser',
+              targetAttachments: ['https://cdn.example/video.mp4'],
+              targetSettings: { generation: { metadata: {} } },
+            },
+            creditsUsed: 75,
+          };
+        }) as unknown as CadenceDraftGenerator,
+      });
+      return { formats, queued, result };
+    }
+
+    it('creates the whole count from rotating topics on a fresh day', async () => {
+      const { formats, queued } = await runPlan({ today: [], waiting: [] });
+      expect(formats).toEqual(['video', 'video', 'video']);
+      expect(new Set(queued.map(({ topic }) => topic))).toEqual(
+        new Set(['First', 'Second']),
+      );
+    });
+
+    it('counts earlier runs, and a video for several channels only once', async () => {
+      const today = [
+        { groupId: 'one', id: 'a' },
+        { groupId: 'one', id: 'b' },
+        { id: 'c' },
+      ];
+      const { formats } = await runPlan({ today, waiting: today });
+      expect(formats).toEqual(['video']);
+    });
+
+    it('stops while a week of videos waits for review', async () => {
+      const waiting = Array.from({ length: 21 }, (_, id) => ({ id: `${id}` }));
+      const { formats, queued } = await runPlan({ today: [], waiting });
+      expect(formats).toEqual([]);
+      expect(queued).toEqual([]);
+    });
+
+    it('does not count rejected videos as waiting', async () => {
+      const waiting = Array.from({ length: 21 }, (_, id) => ({
+        id: `${id}`,
+        reviewDecision: 'REJECTED',
+      }));
+      const { formats } = await runPlan({ today: [], waiting });
+      expect(formats).toHaveLength(3);
+    });
   });
 
   it('records the generator hold reason when no draft is produced', async () => {
@@ -2166,6 +2346,50 @@ describe('AgentStrategyAutopilotService', () => {
     },
   );
 
+  describe('with only a daily budget', () => {
+    const dailyOnly = {
+      ...baseStrategy,
+      budgetPolicy: undefined,
+      dailyCreditBudget: 500,
+      weeklyCreditBudget: undefined,
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-02T08:00:00.000Z'));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('still runs on day two after spending the first day in full', () => {
+      const pacing = createService().planningService.computeBudgetPacingState({
+        ...dailyOnly,
+        creditsUsedThisWeek: 500,
+        monthToDateCreditsUsed: 500,
+      } as never);
+      expect(pacing).toMatchObject({
+        expectedSpendToDate: 1000,
+        monthBudget: 15_500,
+        remainingDailyBudget: 500,
+        remainingMonthlyBudget: 15_000,
+        remainingWeeklyBudget: 3000,
+      });
+    });
+
+    it('keeps explicit limits, including zero', () => {
+      const pacing = createService().planningService.computeBudgetPacingState({
+        ...dailyOnly,
+        budgetPolicy: { monthlyCreditBudget: 0 },
+        weeklyCreditBudget: 0,
+      } as never);
+      expect(pacing).toMatchObject({
+        remainingMonthlyBudget: 0,
+        remainingWeeklyBudget: 0,
+      });
+    });
+  });
+
   it("does not select yesterday's budget-blocked daily opportunity", () => {
     const deps = createService();
     const opportunity = {
@@ -2246,7 +2470,7 @@ describe('AgentStrategyAutopilotService', () => {
     it('queues only the trends that match the brand niche', async () => {
       const deps = createService();
       deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
-      deps.brandNiche.terms.mockResolvedValue([
+      deps.brandNiche.matchTerms.mockResolvedValue([
         'ai video',
         'content marketing',
       ]);
@@ -2263,7 +2487,7 @@ describe('AgentStrategyAutopilotService', () => {
     it('queues a trend that matches a topic of the agent when the brand has no niche', async () => {
       const deps = createService();
       deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
-      deps.brandNiche.terms.mockResolvedValue([]);
+      deps.brandNiche.matchTerms.mockResolvedValue([]);
       deps.trendsService.getTrends.mockResolvedValue(trendRows);
 
       await deps.planningService.refreshOpportunities({
@@ -2277,7 +2501,7 @@ describe('AgentStrategyAutopilotService', () => {
     it('queues nothing, and does not read trends, when neither the brand nor the agent has a niche', async () => {
       const deps = createService();
       deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
-      deps.brandNiche.terms.mockResolvedValue([]);
+      deps.brandNiche.matchTerms.mockResolvedValue([]);
       deps.trendsService.getTrends.mockResolvedValue(trendRows);
 
       await deps.planningService.refreshOpportunities({
@@ -2289,10 +2513,74 @@ describe('AgentStrategyAutopilotService', () => {
       expect(deps.trendsService.getTrends).not.toHaveBeenCalled();
     });
 
+    it('stores the posts behind a trend on the opportunity', async () => {
+      const deps = createService();
+      deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
+      deps.brandNiche.matchTerms.mockResolvedValue(['ai video']);
+      deps.trendsService.getTrends.mockResolvedValue(trendRows);
+      deps.trendsService.getTrendSourceItems.mockResolvedValue([
+        {
+          authorHandle: 'maker',
+          contentType: 'tweet',
+          id: 'source-1',
+          platform: 'twitter',
+          sourceUrl: 'https://x.com/maker/status/1',
+          text: 'One prompt,\nten ad variants.',
+        },
+        {
+          contentType: 'tweet',
+          id: 'source-2',
+          platform: 'twitter',
+          sourceUrl: 'https://x.com/other/status/2',
+        },
+      ]);
+
+      await deps.planningService.refreshOpportunities({
+        ...watcherStrategy,
+        topics: [],
+      } as never);
+
+      expect(deps.opportunitiesService.createIfMissing).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: expect.objectContaining({
+            sourcePosts: [
+              {
+                authorHandle: 'maker',
+                sourceUrl: 'https://x.com/maker/status/1',
+                text: 'One prompt, ten ad variants.',
+              },
+            ],
+          }),
+          sourceRef: 't3',
+        }),
+      );
+    });
+
+    it('still queues the trend when its posts cannot be read', async () => {
+      const deps = createService();
+      deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
+      deps.brandNiche.matchTerms.mockResolvedValue(['ai video']);
+      deps.trendsService.getTrends.mockResolvedValue(trendRows);
+      deps.trendsService.getTrendSourceItems.mockRejectedValue(
+        new Error('Read failed'),
+      );
+
+      await deps.planningService.refreshOpportunities({
+        ...watcherStrategy,
+        topics: [],
+      } as never);
+
+      expect(queuedTrendIds(deps)).toEqual(['t3']);
+      expect(deps.logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('could not read the posts behind a trend'),
+        expect.objectContaining({ trendId: 't3' }),
+      );
+    });
+
     it('queues no off-topic trend after a refresh either', async () => {
       const deps = createService();
       deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
-      deps.brandNiche.terms.mockResolvedValue(['ai video']);
+      deps.brandNiche.matchTerms.mockResolvedValue(['ai video']);
       deps.trendsService.fetchAndCachePlatformTrends.mockResolvedValue(
         trendRows.slice(0, 2),
       );
@@ -2303,6 +2591,207 @@ describe('AgentStrategyAutopilotService', () => {
       );
 
       expect(queuedTrendIds(deps)).toEqual([]);
+    });
+  });
+
+  describe('news opportunities', () => {
+    const newsStrategy = {
+      ...baseStrategy,
+      opportunitySources: {
+        ...baseStrategy.opportunitySources,
+        trendWatchersEnabled: true,
+      },
+      postsPerWeek: 0,
+      topics: ['espresso'],
+    };
+    const story = (id: string, matchedTerms: string[]) => ({
+      id,
+      matchedTerms,
+      sourceName: 'Daily Bean',
+      summary: `Summary\nof ${id}`,
+      title: `Story ${id}`,
+      url: `https://n.example/${id}`,
+    });
+    const queued = (deps: ReturnType<typeof createService>) =>
+      deps.opportunitiesService.createIfMissing.mock.calls.map(
+        ([input]) => input,
+      );
+    const plan = async (
+      deps: ReturnType<typeof createService>,
+      strategy: object = newsStrategy,
+    ) => {
+      deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
+      await deps.planningService.refreshOpportunities(strategy as never);
+      return queued(deps);
+    };
+
+    it('queues the first three stories that match, with the story to write from', async () => {
+      const deps = createService();
+      deps.newsRadar.read.mockImplementation(async ({ topics }) => ({
+        items: [
+          story('n1', topics),
+          story('n2', []),
+          story('n3', ['coffee']),
+          story('n4', ['coffee']),
+          story('n5', ['coffee']),
+        ],
+      }));
+
+      const inputs = await plan(deps);
+
+      expect(inputs.map((input) => input.sourceRef)).toEqual([
+        'event:news:n1',
+        'event:news:n3',
+        'event:news:n4',
+      ]);
+      expect(inputs[0]).toMatchObject({
+        metadata: {
+          story: {
+            sourceName: 'Daily Bean',
+            summary: 'Summary of n1',
+            title: 'Story n1',
+            url: 'https://n.example/n1',
+          },
+          trigger: 'news',
+        },
+        sourceType: 'event',
+        topic: 'Story n1',
+      });
+    });
+
+    it('queues no news when the agent does not watch trends', async () => {
+      const deps = createService();
+      deps.newsRadar.read.mockResolvedValue({ items: [story('n1', ['a'])] });
+
+      expect(
+        await plan(deps, {
+          ...newsStrategy,
+          opportunitySources: {
+            ...newsStrategy.opportunitySources,
+            trendWatchersEnabled: false,
+          },
+        }),
+      ).toEqual([]);
+    });
+
+    it('queues no news for an organization without Discovery', async () => {
+      const deps = createService();
+      deps.moduleAccess.canStartWork.mockResolvedValue(false);
+      deps.newsRadar.read.mockResolvedValue({ items: [story('n1', ['a'])] });
+
+      expect(await plan(deps)).toEqual([]);
+    });
+
+    it('still queues trends when the news cannot be read', async () => {
+      const deps = createService();
+      deps.newsRadar.read.mockRejectedValue(new Error('news down'));
+      deps.trendsService.getTrends.mockResolvedValue([
+        { id: 't1', topic: 'Espresso at home', viralityScore: 60 },
+      ]);
+
+      expect((await plan(deps)).map((input) => input.sourceRef)).toEqual([
+        't1',
+      ]);
+    });
+  });
+
+  describe('winning hook opportunities', () => {
+    const hookStrategy = {
+      ...baseStrategy,
+      opportunitySources: {
+        ...baseStrategy.opportunitySources,
+        evergreenCadenceEnabled: true,
+        trendWatchersEnabled: false,
+      },
+      postsPerWeek: 0,
+    };
+    const measured = (
+      id: string,
+      hookUsed: string,
+      performanceScore: number,
+    ) => ({
+      contentType: 'text',
+      hookUsed,
+      measuredAt: new Date(),
+      performanceScore,
+      platform: 'twitter',
+      postId: id,
+    });
+    const queuedHooks = async (
+      strategy: object,
+      docs: ReturnType<typeof measured>[],
+    ) => {
+      const deps = createService();
+      deps.agentStrategiesService.findOneById.mockResolvedValue(strategy);
+      deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
+      deps.contentPerformanceService.findAll.mockResolvedValue({
+        docs,
+        hasNextPage: false,
+        totalDocs: docs.length,
+      });
+      await deps.planningService.refreshOpportunities(strategy as never);
+      return deps.opportunitiesService.createIfMissing.mock.calls
+        .map(([input]) => input)
+        .filter((input) => input.sourceType === 'event');
+    };
+
+    it('queues the best three hooks and ignores posts without results', async () => {
+      const queued = await queuedHooks(hookStrategy, [
+        measured('p1', 'Third', 20),
+        measured('p2', 'First', 90),
+        measured('p3', 'Nobody saw this', 0),
+        measured('p4', 'Second', 50),
+        measured('p5', 'Fourth', 10),
+      ]);
+
+      expect(queued.map((input) => input.topic)).toEqual([
+        'First',
+        'Second',
+        'Third',
+      ]);
+    });
+
+    it('queues nothing when no post has results', async () => {
+      expect(
+        await queuedHooks(hookStrategy, [measured('p1', 'Unseen', 0)]),
+      ).toEqual([]);
+    });
+
+    it("uses the agent's own format and its cost", async () => {
+      const [queued] = await queuedHooks(
+        { ...hookStrategy, agentType: 'video_creator' },
+        [measured('p1', 'First', 90)],
+      );
+
+      expect(queued).toMatchObject({
+        estimatedCreditCost: 40,
+        formatCandidates: ['video'],
+      });
+    });
+
+    it('lets a hook return in a later month, after the earlier one expired', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(new Date('2026-11-20T12:00:00Z'));
+        const strategy = { ...hookStrategy, timezone: 'UTC' };
+        const [november] = await queuedHooks(strategy, [
+          measured('p1', 'First', 90),
+        ]);
+        vi.setSystemTime(new Date('2026-11-28T12:00:00Z'));
+        const [sameMonth] = await queuedHooks(strategy, [
+          measured('p1', 'First', 90),
+        ]);
+        vi.setSystemTime(new Date('2026-12-02T12:00:00Z'));
+        const [december] = await queuedHooks(strategy, [
+          measured('p1', 'First', 90),
+        ]);
+
+        expect(sameMonth.sourceRef).toBe(november.sourceRef);
+        expect(december.sourceRef).not.toBe(november.sourceRef);
+        expect(november.expiresAt).toEqual(new Date('2026-12-01T00:00:00Z'));
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

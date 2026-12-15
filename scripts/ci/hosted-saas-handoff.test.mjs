@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -34,6 +37,16 @@ const publicDeployVercel = readFileSync(
   ),
   'utf8',
 );
+const rollbackWorkflow = readFileSync(
+  fileURLToPath(
+    new URL(
+      '../../.github/workflows/rollback-hosted-saas.yml',
+      import.meta.url,
+    ),
+  ),
+  'utf8',
+);
+
 const notifyReleaseWorkflow = readFileSync(
   fileURLToPath(
     new URL('../../.github/workflows/notify-release.yml', import.meta.url),
@@ -41,7 +54,18 @@ const notifyReleaseWorkflow = readFileSync(
   'utf8',
 );
 
+const { parse: parseYaml } = createRequire(
+  new URL('../../apps/server/api/package.json', import.meta.url),
+)('yaml');
+const DISPLAY_INPUTS = [
+  'MARKETING_CONTENT_REPOSITORY',
+  'MARKETING_CONTENT_COMMIT',
+  'MARKETING_CONTENT_DIGEST',
+  'GENFEED_BOT_CLIENT_ID',
+  'GENFEED_BOT_PRIVATE_KEY',
+];
 const FRONTEND_SECRETS = [
+  ...DISPLAY_INPUTS,
   'VERCEL_TOKEN',
   'NEXT_PUBLIC_POSTHOG_KEY',
   'SENTRY_AUTH_TOKEN',
@@ -94,11 +118,11 @@ function jobSecretMapping(jobYaml) {
   assert.doesNotMatch(jobYaml, /secrets:\s*inherit/);
   const match = jobYaml.match(/^[ \t]*secrets:\n((?:[ \t]+.+\n)+)/m);
   assert.ok(match, 'job must map secrets explicitly');
-  return [
-    ...match[1].matchAll(
-      /^[ \t]+([A-Z][A-Z0-9_]+):[ \t]*\$\{\{ secrets\.\1 \}\}/gm,
-    ),
-  ].map((item) => item[1]);
+  const mapping = parseYaml(match[0].trimStart()).secrets;
+  for (const [name, value] of Object.entries(mapping)) {
+    assert.equal(value, `\${{ secrets.${name} }}`);
+  }
+  return Object.keys(mapping);
 }
 
 function reusableCallBlock(yaml, workflowPath) {
@@ -171,7 +195,7 @@ test('validates Genfeed against master without private Marketplace access', () =
   assert.match(publicDeployWorkflow, /\^\[0-9a-f\]\{40\}\$/);
   assert.match(
     publicDeployWorkflow,
-    /git -C public-source merge-base --is-ancestor "\$\{SOURCE_SHA\}" origin\/master/,
+    /node scripts\/deploy\/hosted-saas\/verify-source-commit\.mjs/,
   );
   assert.doesNotMatch(
     publicDeployWorkflow,
@@ -183,7 +207,10 @@ test('maps only declared hosted SaaS secrets across each workflow boundary', () 
   assert.deepEqual(workflowCallSecrets(publicDeployWorkflow), ENTRY_SECRETS);
   assert.deepEqual(workflowCallSecrets(publicDeployCore), ENGINE_SECRETS);
   assert.deepEqual(workflowCallSecrets(publicDeployVercel), FRONTEND_SECRETS);
-
+  assert.match(
+    publicDeployVercel,
+    /deploy:\n(?: {4}.*\n)*? {4}environment: production/,
+  );
   assert.deepEqual(
     jobSecretMapping(
       reusableCallBlock(
@@ -207,17 +234,242 @@ test('maps only declared hosted SaaS secrets across each workflow boundary', () 
   assert.doesNotMatch(publicDeployVercel, /secrets:\s*inherit/);
 });
 
-test('rollback redeploy maps the same secrets as the release deploy', () => {
-  const rollbackWorkflow = readFileSync(
-    fileURLToPath(
-      new URL(
-        '../../.github/workflows/rollback-hosted-saas.yml',
-        import.meta.url,
-      ),
-    ),
-    'utf8',
+test('only the protected marketing reader consumes optional display inputs', () => {
+  const entry = parseYaml(publicDeployWorkflow);
+  const core = parseYaml(publicDeployCore);
+  const stage = parseYaml(publicDeployVercel);
+  for (const workflow of [entry, core, stage]) {
+    for (const name of DISPLAY_INPUTS) {
+      assert.deepEqual(workflow.on.workflow_call.secrets[name], {
+        required: false,
+      });
+    }
+  }
+  const release = parseYaml(releaseWorkflow);
+  // The full suite and release publisher already use the App. The new
+  // content pins must never be available to either of those jobs.
+  for (const job of ['verify-suite', 'publish-release']) {
+    assert.ok(
+      !JSON.stringify(release.jobs[job]).includes('MARKETING_CONTENT_'),
+    );
+    delete release.jobs[job];
+  }
+  for (const [workflow, job] of [
+    [release, 'deploy-saas'],
+    [parseYaml(rollbackWorkflow), 'deploy'],
+    [entry, 'deploy'],
+    [core, 'deploy-vercel-frontends'],
+  ]) {
+    const transport = workflow.jobs[job].secrets;
+    for (const name of DISPLAY_INPUTS) {
+      assert.equal(transport[name], `\${{ secrets.${name} }}`);
+      delete transport[name];
+      assert.ok(!JSON.stringify([workflow.env, workflow.jobs]).includes(name));
+    }
+  }
+  assert.match(
+    core.jobs['deploy-vercel-frontends'].if,
+    /^\$\{\{ !inputs\.dry_run && [^|]*\}\}$/,
   );
+  const deploy = stage.jobs.deploy;
+  assert.equal(deploy.environment, 'production');
+  const [check, mint, verify] = deploy.steps.filter(
+    (step) =>
+      ['display', 'display-token'].includes(step.id) ||
+      step.name === 'Verify pinned display input',
+  );
+  assert.equal(
+    check.if,
+    `\${{ matrix.label == 'web' && hashFiles('apps/marketing/scripts/import-gift-content.ts', 'apps/marketing/src/data/gift-manifest.ts') != '' }}`,
+  );
+  assert.equal(mint.if, `\${{ steps.display.outputs.enabled == 'true' }}`);
+  assert.equal(verify.if, mint.if);
+  assert.match(mint.uses, /^actions\/create-github-app-token@[0-9a-f]{40}$/);
+  assert.deepEqual(mint.with, {
+    'client-id': `\${{ secrets.GENFEED_BOT_CLIENT_ID }}`,
+    'private-key': `\${{ secrets.GENFEED_BOT_PRIVATE_KEY }}`,
+    owner: 'genfeedai',
+    repositories: `\${{ secrets.MARKETING_CONTENT_REPOSITORY }}`,
+    'permission-contents': 'read',
+  });
+  const pins = {
+    CONTENT_REPOSITORY: `\${{ secrets.MARKETING_CONTENT_REPOSITORY }}`,
+    CONTENT_COMMIT: `\${{ secrets.MARKETING_CONTENT_COMMIT }}`,
+    CONTENT_DIGEST: `\${{ secrets.MARKETING_CONTENT_DIGEST }}`,
+  };
+  assert.deepEqual(check.env, pins);
+  assert.deepEqual(verify.env, {
+    ...pins,
+    GH_TOKEN: `\${{ steps.display-token.outputs.token }}`,
+  });
+  assert.deepEqual(verify.run.trim().split('\n'), [
+    'set -euo pipefail',
+    '# A rollback to a single-file reader still verifies its own digest.',
+    'if [[ "$CONTENT_DIGEST" == v1:* && ! -f apps/marketing/src/data/christmas-content.ts ]]; then',
+    `  single="\${CONTENT_DIGEST#v1:}"`,
+    `  export CONTENT_DIGEST="\${single%%:*}"`,
+    'fi',
+    'bun apps/marketing/scripts/import-gift-content.ts',
+  ]);
+  delete check.env;
+  delete mint.with;
+  delete verify.env;
+  for (const name of [...DISPLAY_INPUTS, 'display-token.outputs.token']) {
+    assert.ok(!JSON.stringify([stage.env, stage.jobs]).includes(name));
+  }
+});
 
+test('direct verification is master-only with no deploy credentials, staging or artifacts', () => {
+  const stage = parseYaml(publicDeployVercel);
+  assert.equal(stage.on.workflow_dispatch, null);
+  assert.equal(stage.on.workflow_call.inputs.source_sha.required, true);
+  const job = stage.jobs.deploy;
+  assert.equal(
+    job.if,
+    `\${{ github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch' }}`,
+  );
+  assert.equal(job.env.FRONTEND_SHA, `\${{ inputs.source_sha || github.sha }}`);
+  for (const key of [
+    'VERCEL_TOKEN',
+    'SENTRY_AUTH_TOKEN',
+    'TURBO_TOKEN',
+    'NEXT_PUBLIC_POSTHOG_KEY',
+  ]) {
+    assert.equal(
+      job.env[key],
+      `\${{ inputs.source_sha && secrets.${key} || '' }}`,
+    );
+  }
+  assert.match(
+    job.env.VERCEL_PROJECT_ID,
+    /^\$\{\{ inputs\.source_sha && \([^)]+\) \|\| '' \}\}$/,
+  );
+  for (const step of job.steps) {
+    if (
+      step.uses?.startsWith('actions/checkout@') ||
+      step.uses === './.github/actions/setup-bun-env'
+    ) {
+      assert.equal(
+        step.if,
+        `\${{ env.VERCEL_PROJECT_ID != '' || matrix.label == 'web' }}`,
+      );
+      continue;
+    }
+    if (step.name === 'Require verified input on direct runs') {
+      assert.equal(
+        step.if,
+        `\${{ !inputs.source_sha && matrix.label == 'web' && steps.display.outputs.enabled != 'true' }}`,
+      );
+      assert.match(step.run, /exit 1/);
+      continue;
+    }
+    if (
+      ['display', 'display-token'].includes(step.id) ||
+      step.name === 'Verify pinned display input' ||
+      step.name === 'Skip optional frontend'
+    )
+      continue;
+    assert.match(
+      step.if,
+      /inputs\.source_sha != ''|env\.VERCEL_PROJECT_ID != ''/,
+      step.name,
+    );
+  }
+});
+
+test('a rollback reader gets only its verified gift digest', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'display-reader-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const script = parseYaml(publicDeployVercel).jobs.deploy.steps.find(
+    (step) => step.name === 'Verify pinned display input',
+  ).run;
+  const gift = 'b'.repeat(64);
+  const pair = `v1:${gift}:${'c'.repeat(64)}`;
+  function read(digest, cwd) {
+    const result = spawnSync(
+      'bash',
+      ['-c', `bun() { echo "$CONTENT_DIGEST"; }\n${script}`],
+      {
+        cwd,
+        encoding: 'utf8',
+        env: { CONTENT_DIGEST: digest },
+      },
+    );
+    assert.equal(result.status, 0);
+    return result.stdout.trim();
+  }
+  const current = fileURLToPath(new URL('../..', import.meta.url));
+  assert.equal(read(pair, current), pair);
+  assert.equal(read(pair, dir), gift);
+  assert.equal(read(gift, current), gift);
+  assert.equal(read(gift, dir), gift);
+});
+
+test('display configuration skips absent pins and rejects incomplete or untrusted input', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'display-config-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const output = join(dir, 'result');
+  const script = parseYaml(publicDeployVercel).jobs.deploy.steps.find(
+    (step) => step.id === 'display',
+  ).run;
+  const pins = {
+    CONTENT_REPOSITORY: 'example',
+    CONTENT_COMMIT: 'a'.repeat(40),
+    CONTENT_DIGEST: 'b'.repeat(64),
+  };
+  function check(
+    overrides,
+    cwd = fileURLToPath(new URL('../..', import.meta.url)),
+  ) {
+    writeFileSync(output, '');
+    const result = spawnSync('bash', ['-c', script], {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        GITHUB_REF: 'refs/heads/master',
+        GITHUB_EVENT_NAME: 'workflow_dispatch',
+        GITHUB_OUTPUT: output,
+        GITHUB_ENV: output,
+        ...pins,
+        ...overrides,
+      },
+    });
+    assert.equal(result.stderr, '');
+    assert.equal(result.stdout, '');
+    return [result.status, readFileSync(output, 'utf8')];
+  }
+  assert.deepEqual(check({}, dir), [1, '']);
+  for (let mask = 0; mask < 7; mask++) {
+    const partial = Object.fromEntries(
+      Object.keys(pins)
+        .filter((_, i) => !(mask & (1 << i)))
+        .map((key) => [key, '']),
+    );
+    assert.deepEqual(check(partial), [mask === 0 ? 0 : 1, '']);
+  }
+  for (const invalid of [
+    { GITHUB_REF: 'refs/heads/feature' },
+    { GITHUB_EVENT_NAME: 'pull_request_target' },
+    { CONTENT_REPOSITORY: 'org/example' },
+    { CONTENT_COMMIT: 'master' },
+    { CONTENT_DIGEST: 'bad' },
+    { CONTENT_DIGEST: `v1:${pins.CONTENT_DIGEST}:` },
+    { CONTENT_DIGEST: `v2:${pins.CONTENT_DIGEST}:${pins.CONTENT_DIGEST}` },
+  ])
+    assert.deepEqual(check(invalid), [1, '']);
+  assert.deepEqual(
+    check({
+      CONTENT_DIGEST: `v1:${pins.CONTENT_DIGEST}:${pins.CONTENT_DIGEST}`,
+    }),
+    check({}),
+  );
+  assert.deepEqual(check({}), [
+    0,
+    'enabled=true\nTURBO_CACHE=local:rw\nTURBO_TOKEN=\n',
+  ]);
+});
+
+test('rollback redeploy maps the same secrets as the release deploy', () => {
   assert.deepEqual(
     jobSecretMapping(
       reusableCallBlock(
@@ -939,5 +1191,181 @@ test('caps pre-migration RDS snapshots before creating the next one', () => {
   assert.equal(
     result.stdout,
     'pre-migrate-aaa-20260901000000\npre-migrate-console-0f0a1efff301-1\n',
+  );
+});
+
+const FRONTENDS = ['frontend', 'app', 'web', 'docs'];
+const TARGETS = ['everything', ...FRONTENDS, 'server'];
+
+// Evaluates the expression subset these workflows use, as GitHub does.
+function evaluate(expression, { inputs, needs = {}, cancelled = false }) {
+  const body = expression
+    .replace(/^\$\{\{|\}\}$/g, '')
+    .replace(/needs\.([\w-]+)\.result/g, (_, job) => {
+      assert.ok(job in needs, `${job} is not in needs`);
+      return `needs['${job}']`;
+    });
+  return new Function(
+    'inputs',
+    'needs',
+    'contains',
+    'fromJSON',
+    'format',
+    'always',
+    'cancelled',
+    `return (${body});`,
+  )(
+    inputs,
+    needs,
+    (list, item) => list.includes(item),
+    JSON.parse,
+    (template, value) => template.replace('{0}', value),
+    () => true,
+    () => cancelled,
+  );
+}
+
+// Walks the core jobs in order. `outcomes` overrides the result of jobs that run.
+function runDeploy({ target, dry_run = false, outcomes = {}, cancelled }) {
+  const { jobs } = parseYaml(publicDeployCore);
+  const inputs = { target, dry_run };
+  const results = {};
+  for (const [name, job] of Object.entries(jobs)) {
+    const needs = Object.fromEntries(
+      [job.needs ?? []].flat().map((dependency) => {
+        assert.ok(dependency in results, `${dependency} must come first`);
+        return [dependency, results[dependency]];
+      }),
+    );
+    // Without a status function GitHub adds success(), which a skip fails.
+    const handlesStatus = /always\(\)|cancelled\(\)/.test(job.if);
+    const runs =
+      (handlesStatus ||
+        Object.values(needs).every((result) => result === 'success')) &&
+      evaluate(job.if, { inputs, needs, cancelled });
+    results[name] = runs ? (outcomes[name] ?? 'success') : 'skipped';
+  }
+  return results;
+}
+
+const ran = (results) =>
+  Object.keys(results).filter((job) => results[job] !== 'skipped');
+
+test('each deploy target runs only its own side, and smokes it', () => {
+  const frontendOnly = [
+    'verify-frontend-compatibility',
+    'deploy-vercel-frontends',
+    'promote-vercel-frontends',
+    'post-deploy-smoke',
+  ];
+  const expected = {
+    everything: [
+      'deploy',
+      'deploy-vercel-frontends',
+      'promote-vercel-frontends',
+      'post-deploy-smoke',
+      'promote-server-image',
+    ],
+    server: ['deploy', 'post-deploy-smoke', 'promote-server-image'],
+    ...Object.fromEntries(FRONTENDS.map((target) => [target, frontendOnly])),
+  };
+  for (const target of TARGETS)
+    assert.deepEqual(ran(runDeploy({ target })), expected[target], target);
+});
+
+test('a dry run of any target only runs its read-only check', () => {
+  for (const target of TARGETS)
+    assert.deepEqual(
+      ran(runDeploy({ target, dry_run: true })),
+      [FRONTENDS.includes(target) ? 'verify-frontend-compatibility' : 'deploy'],
+      target,
+    );
+});
+
+test('a failed or cancelled step never counts as a side the target left out', () => {
+  for (const result of ['failure', 'cancelled']) {
+    for (const target of TARGETS) {
+      for (const job of ['deploy', 'verify-frontend-compatibility']) {
+        const results = runDeploy({ target, outcomes: { [job]: result } });
+        if (results[job] !== result) continue;
+        assert.equal(results['promote-vercel-frontends'], 'skipped', target);
+        assert.equal(results['promote-server-image'], 'skipped', target);
+        assert.equal(results['post-deploy-smoke'], 'skipped', target);
+      }
+      for (const job of [
+        'deploy-vercel-frontends',
+        'promote-vercel-frontends',
+        'post-deploy-smoke',
+      ]) {
+        const results = runDeploy({ target, outcomes: { [job]: result } });
+        if (results[job] !== result) continue;
+        assert.equal(results['promote-server-image'], 'skipped', target);
+      }
+    }
+  }
+  // Half-promoted frontends are live, so they are still smoked.
+  const partial = runDeploy({
+    target: 'frontend',
+    outcomes: { 'promote-vercel-frontends': 'failure' },
+  });
+  assert.equal(partial['post-deploy-smoke'], 'success');
+});
+
+test('one frontend target stages and promotes just that frontend', () => {
+  const promote = readFileSync(
+    fileURLToPath(
+      new URL(
+        '../../.github/workflows/_deploy-hosted-saas-vercel-promote.yml',
+        import.meta.url,
+      ),
+    ),
+    'utf8',
+  );
+  for (const workflow of [publicDeployVercel, promote]) {
+    const [job] = Object.values(parseYaml(workflow).jobs);
+    for (const target of TARGETS)
+      assert.deepEqual(
+        evaluate(job.strategy.matrix.label, { inputs: { target } }),
+        ['app', 'web', 'docs'].includes(target)
+          ? [target]
+          : ['app', 'web', 'docs'],
+      );
+  }
+});
+
+test('targets default to everything, and releases and rollbacks never narrow them', () => {
+  const entry = parseYaml(publicDeployWorkflow);
+  assert.deepEqual(entry.on.workflow_dispatch.inputs.target.options, TARGETS);
+  for (const inputs of [
+    entry.on.workflow_dispatch.inputs,
+    entry.on.workflow_call.inputs,
+    parseYaml(publicDeployCore).on.workflow_call.inputs,
+  ])
+    assert.equal(inputs.target.default, 'everything');
+  assert.ok(!('target' in parseYaml(releaseWorkflow).jobs['deploy-saas'].with));
+  assert.ok(!('target' in parseYaml(rollbackWorkflow).jobs.deploy.with));
+  for (const [workflow, job] of [
+    [entry, 'deploy'],
+    [parseYaml(publicDeployCore), 'deploy-vercel-frontends'],
+    [parseYaml(publicDeployCore), 'promote-vercel-frontends'],
+  ])
+    assert.equal(workflow.jobs[job].with.target, `\${{ inputs.target }}`);
+});
+
+test('master supplies the source check, and only its result is deployed', () => {
+  const { jobs } = parseYaml(publicDeployWorkflow);
+  const { steps, outputs } = jobs['validate-and-resolve'];
+  const checkout = steps.find((step) =>
+    step.uses?.startsWith('actions/checkout'),
+  );
+  assert.equal(checkout.with.ref, undefined);
+  const verify = steps.findIndex((step) => step.id === 'resolve');
+  assert.ok(verify > steps.indexOf(checkout));
+  assert.match(steps[verify].run, /verify-source-commit\.mjs/);
+  assert.equal(steps[verify].env.RELEASE_TAG, `\${{ inputs.release_tag }}`);
+  assert.equal(outputs.source_sha, `\${{ steps.resolve.outputs.source_sha }}`);
+  assert.equal(
+    jobs.deploy.with.source_sha,
+    `\${{ needs.validate-and-resolve.outputs.source_sha }}`,
   );
 });

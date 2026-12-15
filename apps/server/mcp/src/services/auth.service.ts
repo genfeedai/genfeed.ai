@@ -25,6 +25,8 @@ import { firstValueFrom } from 'rxjs';
 export interface AuthResult {
   valid: boolean;
   accessMode?: McpAccessMode;
+  /** The API key row behind the bearer, when it is a key. */
+  apiKeyId?: string;
   userId?: string;
   organizationId?: string;
   role?: McpRole;
@@ -201,6 +203,9 @@ export class AuthService {
         const scopes: string[] = Array.isArray(data.scopes) ? data.scopes : [];
         const result: AuthResult = {
           accessMode: parseMcpAccessMode(data.mcpAccessMode),
+          ...(typeof data.apiKeyId === 'string' && data.apiKeyId
+            ? { apiKeyId: data.apiKeyId }
+            : {}),
           canSwitchOrganizations: data.canSwitchOrganizations === true,
           isApiKey,
           organizationId,

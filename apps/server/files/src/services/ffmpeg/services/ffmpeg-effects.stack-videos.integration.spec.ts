@@ -3,7 +3,7 @@ import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { FFmpegEffectsService } from '@files/services/ffmpeg/services/ffmpeg-effects.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 /** The real encoder, skipped where neither ffmpeg nor ffprobe is on the PATH. */
 function isOnPath(binary: string): boolean {
@@ -99,7 +99,7 @@ describeRealFFmpeg('FFmpegEffectsService.stackVideos with real FFmpeg', () => {
         ensureOutputDir: async () => undefined,
         executeFFmpeg: async (args: string[]) => encode(args),
       } as never,
-      { log: () => undefined } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

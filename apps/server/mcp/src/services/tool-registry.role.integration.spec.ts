@@ -1,4 +1,4 @@
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ClientService } from '@mcp/services/client.service';
 import { createEndpointRegistries } from '@mcp/services/tool-registry.endpoints.testing';
 
@@ -43,15 +43,10 @@ function build(role: 'user' | 'admin') {
       .fn()
       .mockResolvedValue({ id: 'job_1', status: 'COMPLETED' }),
   };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
   const registry = createEndpointRegistries(
     client as unknown as ClientService,
-    logger as unknown as LoggerService,
+    logger,
     role,
   );
   return { client, registry };

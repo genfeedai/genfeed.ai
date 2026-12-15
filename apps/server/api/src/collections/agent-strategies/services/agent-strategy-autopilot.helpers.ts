@@ -171,11 +171,28 @@ export function estimateOpportunityCost(formats: string[]): number {
 export function resolveFormatsForStrategy(
   strategy: AgentStrategyDocument,
 ): string[] {
+  if ((strategy.videosPerDay ?? 0) > 0) return ['video'];
   if (String(strategy.agentType).includes('image')) return ['image'];
   if (String(strategy.agentType).includes('video')) return ['video'];
   return (strategy.contentMix?.imagePercent ?? 0) > 50
     ? ['image', 'text']
     : ['text'];
+}
+
+/**
+ * Open opportunities keep the format they were planned in, so switching the
+ * daily video plan on or off would otherwise run the other plan's leftovers.
+ */
+export function selectPlannedFormats(
+  strategy: AgentStrategyDocument,
+  opportunities: AgentStrategyOpportunityDocument[],
+): AgentStrategyOpportunityDocument[] {
+  if (strategy.videosPerDay == null) return opportunities;
+  const isVideoPlan = resolveFormatsForStrategy(strategy)[0] === 'video';
+  if (isVideoPlan && strategy.videosPerDay === 0) return opportunities;
+  return opportunities.filter(
+    (item) => (item.formatCandidates[0] === 'video') === isVideoPlan,
+  );
 }
 
 /**
@@ -386,4 +403,22 @@ export function resolveReviewTurboRunItemFormat(
   return normalizedPlatform === 'beehiiv' || normalizedPlatform === 'email'
     ? 'newsletter'
     : 'post';
+}
+
+/**
+ * The first opportunity's part of the run budget, weighted by estimated cost,
+ * so one expensive draft leaves room for the ones planned after it.
+ */
+export function resolveCreditShare(
+  runBudget: number,
+  pending: Pick<AgentStrategyOpportunityDocument, 'estimatedCreditCost'>[],
+): number {
+  const total = pending.reduce(
+    (sum, item) => sum + item.estimatedCreditCost,
+    0,
+  );
+  const own = pending[0]?.estimatedCreditCost ?? 0;
+  return total > 0 && own > 0
+    ? Math.floor((runBudget * own) / total)
+    : runBudget;
 }

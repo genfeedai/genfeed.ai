@@ -1,9 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
-import {
-  type GenerationBillingRequest,
-  GenerationBillingService,
-} from '@api/collections/credits/services/generation-billing.service';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import type { ModelDocument } from '@api/collections/models/schemas/model.schema';
 import { ModelsService } from '@api/collections/models/services/models.service';
@@ -13,6 +9,7 @@ import type {
   MusicModelResolutionRequest,
   ResolvedMusicModel,
 } from '@api/collections/musics/services/music-generation.types';
+import { MusicGenerationCreditsService } from '@api/collections/musics/services/music-generation-credits.service';
 import { MusicGenerationNotificationsService } from '@api/collections/musics/services/music-generation-notifications.service';
 import { MusicGenerationProviderRegistryService } from '@api/collections/musics/services/music-generation-provider-registry.service';
 import { MusicPromptService } from '@api/collections/musics/services/music-prompt.service';
@@ -87,11 +84,11 @@ export class MusicGenerationService {
 
   constructor(
     private readonly brandsService: BrandsService,
-    private readonly generationBilling: GenerationBillingService,
     private readonly loggerService: LoggerService,
     private readonly ingredientCompletionService: IngredientCompletionService,
     private readonly metadataService: MetadataService,
     private readonly modelsService: ModelsService,
+    private readonly musicGenerationCreditsService: MusicGenerationCreditsService,
     private readonly musicGenerationNotificationsService: MusicGenerationNotificationsService,
     private readonly musicProviderRegistry: MusicGenerationProviderRegistryService,
     private readonly organizationSettingsService: OrganizationSettingsService,
@@ -138,7 +135,10 @@ export class MusicGenerationService {
         prioritize: createMusicDto.prioritize || 'balanced',
         prompt: effectiveText,
       });
-      model = recommendation.selectedModel as string;
+      model = recommendation.selectedModel;
+      if (generationHarness) {
+        generationHarness.autoModel = recommendation.autoModel;
+      }
 
       this.loggerService.log('Auto model routing selected', {
         promptPreview: effectiveText.substring(0, 100),
@@ -164,6 +164,18 @@ export class MusicGenerationService {
       createMusicDto,
       effectiveText,
     );
+    const outputs = Math.max(
+      1,
+      Math.min(Number(createMusicDto.outputs) || 1, 4),
+    );
+    await this.musicGenerationCreditsService.ensureDeferredCredits({
+      duration: normalizedDto.duration,
+      model,
+      modelDocument,
+      organizationId: user.organizationId,
+      outputs,
+      request,
+    });
 
     const promptData = await this.promptsService.create(
       new PromptEntity({
@@ -207,10 +219,6 @@ export class MusicGenerationService {
       user,
     });
 
-    const outputs = Math.max(
-      1,
-      Math.min(Number(createMusicDto.outputs) || 1, 4),
-    );
     const pendingIngredientIds = await this.dispatchOutputs({
       brandId,
       createMusicDto: normalizedDto,
@@ -426,27 +434,6 @@ export class MusicGenerationService {
     return pendingIds;
   }
 
-  /**
-   * Binds one accepted output to its share of the request's credit hold. The
-   * guard reserved `outputs` shares; an output that never reaches the provider
-   * is never bound, so its share goes back when the request ends.
-   */
-  private async bindOutputCredits(
-    params: MusicDispatchParams,
-    ingredientId: string,
-  ): Promise<void> {
-    const request = params.request as unknown as GenerationBillingRequest;
-    const amount = request.creditsConfig?.amount;
-    if (amount === undefined) {
-      return;
-    }
-    const requested = Math.max(Number(params.createMusicDto.outputs) || 1, 1);
-    await this.generationBilling.bindOutput(request, {
-      credits: amount / requested,
-      ingredientId,
-    });
-  }
-
   private async prepareAdditionalOutput(
     params: MusicDispatchParams,
     baseSeed: number,
@@ -552,7 +539,11 @@ export class MusicGenerationService {
       }
       // Bound before the provider id is persisted so a fast webhook finds the
       // hold; credits settle when this output completes.
-      await this.bindOutputCredits(params, params.ingredientId);
+      await this.musicGenerationCreditsService.bindOutput(
+        params.request,
+        params.ingredientId,
+        params.outputs,
+      );
       await this.metadataService.patch(params.metadataId, {
         externalId: generationId,
         externalProvider:
@@ -651,7 +642,10 @@ export class MusicGenerationService {
     ingredientId: string,
   ): Promise<void> {
     try {
-      await this.generationBilling.releaseOutput(ingredientId, organizationId);
+      await this.musicGenerationCreditsService.releaseOutput(
+        ingredientId,
+        organizationId,
+      );
     } catch (error: unknown) {
       this.loggerService.error('Music credit release failed', error, {
         ingredientId,

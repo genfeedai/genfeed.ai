@@ -1,5 +1,5 @@
 import { IngredientStackService } from '@api/collections/ingredients/services/ingredient-stack.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 interface LinkRow {
   ingredientId: string;
@@ -42,7 +42,7 @@ function rowsFor(where: LinkWhere): LinkRow[] {
 }
 
 function createService(): IngredientStackService {
-  const prisma = {
+  const prisma = asPrismaService({
     postIngredient: {
       findMany: async ({
         orderBy,
@@ -67,7 +67,7 @@ function createService(): IngredientStackService {
         }));
       },
     },
-  } as unknown as PrismaService;
+  });
   return new IngredientStackService(prisma);
 }
 
@@ -133,9 +133,11 @@ describe('IngredientStackService', () => {
           : rows;
       },
     );
-    const service = new IngredientStackService({
-      postIngredient: { findMany },
-    } as unknown as PrismaService);
+    const service = new IngredientStackService(
+      asPrismaService({
+        postIngredient: { findMany },
+      }),
+    );
 
     const slides = await service.findSlideIds(ORG, 'shared');
 

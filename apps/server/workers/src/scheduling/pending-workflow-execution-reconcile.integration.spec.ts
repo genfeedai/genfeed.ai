@@ -1,8 +1,9 @@
 import net from 'node:net';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PendingWorkflowExecutionReconcileService } from '@workers/scheduling/pending-workflow-execution-reconcile.service';
 import { Queue } from 'bullmq';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 /**
  * Real-Redis regression coverage for the #5252 independent review of #5162:
@@ -50,22 +51,46 @@ if (!redisAvailable && process.env.CI) {
   );
 }
 
-function createMockLogger() {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
-}
+type Cohort = 'ancient' | 'ancientUser' | 'recent' | 'recentUser';
+type ClosedRun = { error?: string; status: 'CANCELLED' | 'FAILED' };
 
-/** No user-scope (`isSystemAction: false`) candidates: these suites cover system runs. */
-function emptyUserCohorts() {
+/**
+ * In-memory stand-in for the Postgres side: `pending` seeds each cohort, and
+ * `runs` holds the state every run ends up in, so the specs assert outcomes.
+ */
+function createExecutionStore(pending: Partial<Record<Cohort, string[]>>) {
+  const runs = new Map<string, ClosedRun | { status: 'PENDING' }>(
+    Object.values(pending)
+      .flat()
+      .map((id) => [id, { status: 'PENDING' }]),
+  );
+  const page = (cohort: Cohort) => async () =>
+    (pending[cohort] ?? []).map((id) => ({ id, organizationId: 'org-1' }));
+  const boundary = (cohort: Cohort) => async () => {
+    const id = pending[cohort]?.at(-1);
+    return id ? { createdAt: new Date(), id } : undefined;
+  };
+
   return {
-    findManyAncientUser: vi.fn().mockResolvedValue([]),
-    findManyUser: vi.fn().mockResolvedValue([]),
-    findUpperBoundaryAncientUser: vi.fn().mockResolvedValue(undefined),
-    findUpperBoundaryUser: vi.fn().mockResolvedValue(undefined),
+    executions: {
+      cancelExecution: async (id: string) => {
+        runs.set(id, { status: 'CANCELLED' });
+      },
+      completeExecution: async (id: string, _org: string, error: string) => {
+        runs.set(id, { error, status: 'FAILED' });
+      },
+    },
+    finder: {
+      findMany: page('recent'),
+      findManyAncient: page('ancient'),
+      findManyAncientUser: page('ancientUser'),
+      findManyUser: page('recentUser'),
+      findUpperBoundary: boundary('recent'),
+      findUpperBoundaryAncient: boundary('ancient'),
+      findUpperBoundaryAncientUser: boundary('ancientUser'),
+      findUpperBoundaryUser: boundary('recentUser'),
+    },
+    runs,
   };
 }
 
@@ -81,6 +106,25 @@ describe.skipIf(!redisAvailable)(
       ) => WorkflowExecutionQueueService
     )(queue, queue, queue, queue, queue, createMockLogger());
 
+    async function addLiveJob(executionId: string) {
+      await queue.add(
+        'system-run',
+        { type: 'system-run' },
+        { jobId: `system-workflow-${executionId}` },
+      );
+    }
+
+    async function reconcile(pending: Partial<Record<Cohort, string[]>>) {
+      const store = createExecutionStore(pending);
+      await new PendingWorkflowExecutionReconcileService(
+        store.executions as never,
+        store.finder as never,
+        queueService,
+        createMockLogger() as never,
+      ).reconcile();
+      return store.runs;
+    }
+
     afterAll(async () => {
       await queue.obliterate({ force: true });
       await queue.close();
@@ -88,150 +132,52 @@ describe.skipIf(!redisAvailable)(
 
     it('does not fail a stale-pending execution whose job is still waiting', async () => {
       const executionId = 'execution-still-waiting';
-      await queue.add(
-        'system-run',
-        { type: 'system-run' },
-        { jobId: `system-workflow-${executionId}` },
-      );
+      await addLiveJob(executionId);
 
-      const workflowExecutions = { completeExecution: vi.fn() };
-      const staleExecutionFinder = {
-        findMany: vi
-          .fn()
-          .mockResolvedValue([{ id: executionId, organizationId: 'org-1' }]),
-        findManyAncient: vi.fn().mockResolvedValue([]),
-        findUpperBoundary: vi
-          .fn()
-          .mockResolvedValue({ createdAt: new Date(), id: executionId }),
-        findUpperBoundaryAncient: vi.fn().mockResolvedValue(undefined),
-        ...emptyUserCohorts(),
-      };
-      const logger = createMockLogger();
-      const service = new PendingWorkflowExecutionReconcileService(
-        workflowExecutions as never,
-        staleExecutionFinder as never,
-        queueService,
-        logger as never,
-      );
+      const runs = await reconcile({ recent: [executionId] });
 
-      await service.reconcile();
-
-      expect(workflowExecutions.completeExecution).not.toHaveBeenCalled();
+      expect(runs.get(executionId)).toEqual({ status: 'PENDING' });
     });
 
     it('fails a stale-pending execution whose job is gone entirely', async () => {
       const executionId = 'execution-never-queued';
-      // Deliberately no job added under `system-workflow-${executionId}`.
 
-      const workflowExecutions = {
-        completeExecution: vi.fn().mockResolvedValue({ status: 'FAILED' }),
-      };
-      const staleExecutionFinder = {
-        findMany: vi
-          .fn()
-          .mockResolvedValue([{ id: executionId, organizationId: 'org-1' }]),
-        findManyAncient: vi.fn().mockResolvedValue([]),
-        findUpperBoundary: vi
-          .fn()
-          .mockResolvedValue({ createdAt: new Date(), id: executionId }),
-        findUpperBoundaryAncient: vi.fn().mockResolvedValue(undefined),
-        ...emptyUserCohorts(),
-      };
-      const logger = createMockLogger();
-      const service = new PendingWorkflowExecutionReconcileService(
-        workflowExecutions as never,
-        staleExecutionFinder as never,
-        queueService,
-        logger as never,
-      );
+      const runs = await reconcile({ recent: [executionId] });
 
-      await service.reconcile();
-
-      expect(workflowExecutions.completeExecution).toHaveBeenCalledWith(
-        executionId,
-        'org-1',
-        expect.stringContaining('no worker ever picked it up'),
-      );
+      expect(runs.get(executionId)).toEqual({
+        error: expect.stringContaining('no worker ever picked it up'),
+        status: 'FAILED',
+      });
     });
 
     it('silently cancels an ancient (>24h) stale-pending execution — no loud failure', async () => {
       const executionId = 'execution-ancient-never-queued';
-      // Deliberately no job added under `system-workflow-${executionId}`.
 
-      const workflowExecutions = {
-        cancelExecution: vi.fn().mockResolvedValue({ status: 'CANCELLED' }),
-        completeExecution: vi.fn(),
-      };
-      const staleExecutionFinder = {
-        findMany: vi.fn().mockResolvedValue([]),
-        findManyAncient: vi
-          .fn()
-          .mockResolvedValue([{ id: executionId, organizationId: 'org-1' }]),
-        findUpperBoundary: vi.fn().mockResolvedValue(undefined),
-        findUpperBoundaryAncient: vi
-          .fn()
-          .mockResolvedValue({ createdAt: new Date(), id: executionId }),
-        ...emptyUserCohorts(),
-      };
-      const logger = createMockLogger();
-      const service = new PendingWorkflowExecutionReconcileService(
-        workflowExecutions as never,
-        staleExecutionFinder as never,
-        queueService,
-        logger as never,
-      );
+      const runs = await reconcile({ ancient: [executionId] });
 
-      await service.reconcile();
-
-      expect(workflowExecutions.cancelExecution).toHaveBeenCalledWith(
-        executionId,
-        'org-1',
-      );
-      expect(workflowExecutions.completeExecution).not.toHaveBeenCalled();
+      expect(runs.get(executionId)).toEqual({ status: 'CANCELLED' });
     });
 
     it('fails a stale-pending user run that never got a job and leaves one with a live job', async () => {
       const orphanId = 'user-run-never-dispatched';
       const liveId = 'user-run-live-job';
-      await queue.add(
-        'system-run',
-        { type: 'system-run' },
-        { jobId: `system-workflow-${liveId}` },
-      );
+      await addLiveJob(liveId);
 
-      const workflowExecutions = {
-        completeExecution: vi.fn().mockResolvedValue({ status: 'FAILED' }),
-      };
-      const staleExecutionFinder = {
-        findMany: vi.fn().mockResolvedValue([]),
-        findManyAncient: vi.fn().mockResolvedValue([]),
-        findManyAncientUser: vi.fn().mockResolvedValue([]),
-        findManyUser: vi.fn().mockResolvedValue([
-          { id: orphanId, organizationId: 'org-1' },
-          { id: liveId, organizationId: 'org-1' },
-        ]),
-        findUpperBoundary: vi.fn().mockResolvedValue(undefined),
-        findUpperBoundaryAncient: vi.fn().mockResolvedValue(undefined),
-        findUpperBoundaryAncientUser: vi.fn().mockResolvedValue(undefined),
-        findUpperBoundaryUser: vi
-          .fn()
-          .mockResolvedValue({ createdAt: new Date(), id: liveId }),
-      };
-      const service = new PendingWorkflowExecutionReconcileService(
-        workflowExecutions as never,
-        staleExecutionFinder as never,
-        queueService,
-        createMockLogger() as never,
-      );
+      const runs = await reconcile({ recentUser: [orphanId, liveId] });
 
-      await service.reconcile();
+      expect(runs.get(orphanId)).toEqual({
+        error: expect.stringContaining('never started'),
+        status: 'FAILED',
+      });
+      expect(runs.get(liveId)).toEqual({ status: 'PENDING' });
+    });
 
-      expect(workflowExecutions.completeExecution).toHaveBeenCalledTimes(1);
-      expect(workflowExecutions.completeExecution).toHaveBeenCalledWith(
-        orphanId,
-        'org-1',
-        expect.stringContaining('never started'),
-      );
+    it('silently cancels an ancient user run that never started', async () => {
+      const executionId = 'user-run-ancient';
+
+      const runs = await reconcile({ ancientUser: [executionId] });
+
+      expect(runs.get(executionId)).toEqual({ status: 'CANCELLED' });
     });
   },
 );

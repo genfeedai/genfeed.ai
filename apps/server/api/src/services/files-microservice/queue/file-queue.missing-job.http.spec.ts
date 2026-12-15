@@ -9,7 +9,8 @@ import { ImageQueueService } from '@files/queues/image-queue.service';
 import { VideoQueueService } from '@files/queues/video-queue.service';
 import { YoutubeQueueService } from '@files/queues/youtube-queue.service';
 import { HookRemixService } from '@files/services/hook-remix/hook-remix.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import type { INestApplication } from '@nestjs/common';
@@ -79,20 +80,16 @@ describe('files job status over HTTP', () => {
 
     http = realAxios.create({ validateStatus: () => true });
     client = new ApiFileQueueService(
-      {
+      asConfigService({
         get: (key: string) =>
           key === 'GENFEEDAI_MICROSERVICES_FILES_URL'
             ? `http://127.0.0.1:${port}`
             : undefined,
-      } as unknown as ConfigService,
+      }),
       // Real axios: the suite-wide mock blocks outbound calls, and this client
       // only ever reaches the loopback server above.
       new HttpService(realAxios.create()),
-      {
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
       {} as CredentialsService,
     );
   });

@@ -4,9 +4,16 @@ name: Promote hosted SaaS Vercel frontends (reusable)
 # Staging deploys with `--skip-domain`, so nothing reaches users until this
 # workflow runs. The caller starts it only after the API/services rollout has
 # succeeded; if that rollout fails, nothing is promoted and production keeps
-# serving the previous frontend with no rollback needed.
+# serving the previous frontend with no rollback needed. A frontend-only deploy
+# has no rollout: the caller first proves the live server is compatible.
 on:
   workflow_call:
+    inputs:
+      target:
+        description: "app, web or docs for one frontend; any other target means all three"
+        required: false
+        default: everything
+        type: string
     secrets:
       VERCEL_TOKEN:
         required: true
@@ -23,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        label: [app, web, docs]
+        label: ${{ fromJSON(contains(fromJSON('["app","web","docs"]'), inputs.target) && format('["{0}"]', inputs.target) || '["app","web","docs"]') }}
     env:
       # Resolve project ids here, after `environment: production`, not in strategy.matrix
       # — environment vars are empty during matrix expansion.
@@ -42,7 +49,7 @@ jobs:
 
       - name: Skip optional frontend
         if: ${{ matrix.label == 'docs' && env.VERCEL_PROJECT_ID == '' }}
-        run: echo "No Vercel project configured for ${{ matrix.label }}; skipping."
+        run: echo "No Vercel project configured for docs; skipping."
 
       - name: Download staged deployment
         if: ${{ env.VERCEL_PROJECT_ID != '' }}

@@ -1,5 +1,7 @@
+import { findProductionVocabularyTerm } from '@genfeedai/contracts/constants/production-vocabulary.constant';
 import type { GenerationBrandReferencesReceipt } from '@genfeedai/contracts/interfaces/content/generation-harness.interface';
-import { render, screen } from '@testing-library/react';
+import type { GenerationHarnessReceiptProps } from '@genfeedai/props/ui/generation-setup/generation-harness.props';
+import { fireEvent, render, screen } from '@testing-library/react';
 import GenerationHarnessReceipt from '@ui/ingredients/tabs/prompts/GenerationHarnessReceipt';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -34,6 +36,88 @@ describe('GenerationHarnessReceipt', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Prompt enhanced')).toBeInTheDocument();
     expect(screen.getByText('brand-fidelity · 1.0')).toBeInTheDocument();
+  });
+
+  it('says why Auto chose the model, and nothing when the model was named', () => {
+    const receipt: GenerationHarnessReceiptProps['receipt'] = {
+      appliedPacks: [],
+      brandId: 'brand-1',
+      enhancedPrompt: 'A cat.',
+      originalPrompt: 'A cat.',
+      source: 'brand',
+      status: 'applied',
+    };
+    const { rerender } = render(
+      <GenerationHarnessReceipt
+        receipt={{
+          ...receipt,
+          autoModel: {
+            prioritize: 'speed',
+            reasons: ['priority', 'prompt_strength'],
+            strengths: ['text-rendering', 'custom'],
+          },
+        }}
+      />,
+      { wrapper: EnglishMessages },
+    );
+
+    expect(screen.getByText('Why Auto chose this model')).toBeInTheDocument();
+    expect(screen.getByText('Best fit for fastest speed')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Strong at what the prompt asks for: Text rendering and custom',
+      ),
+    ).toBeInTheDocument();
+
+    rerender(<GenerationHarnessReceipt receipt={receipt} />);
+    expect(
+      screen.queryByText('Why Auto chose this model'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('explains the production terms behind the user words', async () => {
+    const entry = (termId: string, term: string) =>
+      ({
+        category: 'camera-movement',
+        source: 'enhanced',
+        term,
+        termId,
+      }) as const;
+    render(
+      <GenerationHarnessReceipt
+        receipt={{
+          appliedPacks: [],
+          brandId: 'brand-1',
+          enhancedPrompt: 'A slow push-in on a cat.',
+          originalPrompt: 'zoom slowly on a cat',
+          source: 'brand',
+          status: 'applied',
+          vocabulary: [
+            { ...entry('push-in', 'push-in'), heard: 'zoom slowly' },
+            entry('orbit', 'orbit'),
+            entry('roll', 'roll'),
+            entry('pan', 'pan'),
+            entry('tilt', 'tilt'),
+            entry('retired-term', 'retired term'),
+          ],
+        }}
+      />,
+      { wrapper: EnglishMessages },
+    );
+
+    expect(await screen.findByText('push-in')).toBeInTheDocument();
+    expect(screen.getByText('You wrote “zoom slowly”')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        findProductionVocabularyTerm('push-in')?.definition ?? '',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('tilt')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 more term' }));
+
+    expect(screen.getByText('tilt')).toBeInTheDocument();
+    expect(screen.queryByText('retired term')).not.toBeInTheDocument();
   });
   it('lists the exact Knowledge versions folded into the prompt', () => {
     render(

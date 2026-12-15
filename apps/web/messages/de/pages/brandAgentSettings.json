@@ -1,5 +1,6 @@
 {
   "brandMissing": "Marke nicht gefunden.",
+  "title": "Agent-Einstellungen",
   "sectionsLabel": "Bereiche der Agenteneinstellungen",
   "defaults": "Standards",
   "defaultsTitle": "Agenten-Standards",
@@ -13,6 +14,24 @@
     "image": "Bild",
     "imageToVideo": "Bild zu Video",
     "music": "Musik",
-    "defaultModels": "Standardmodelle"
+    "defaultModels": "Standardmodelle",
+    "imageEdit": "Bildbearbeitung",
+    "voice": "Stimme",
+    "description": "Wähle die Modelle, mit denen diese Marke Inhalte erstellt. Erben verwendet den Organisationsstandard.",
+    "inherit": "Übernehmen",
+    "saveError": "Das Modell konnte nicht gespeichert werden",
+    "fromBrand": "Von dieser Marke festgelegt",
+    "fromOrganization": "Von der Organisation festgelegt",
+    "fromSystem": "Von Genfeed festgelegt"
+  },
+  "writingModels": {
+    "title": "Schreibmodelle",
+    "description": "Wählen Sie die Modelle, mit denen diese Marke Texte schreibt und bearbeitet. Übernehmen verwendet den Standard der Organisation.",
+    "copywriting": "Texterstellung",
+    "copywritingDescription": "Beiträge, Bildunterschriften, Artikel, Skripte, Threads und Hooks.",
+    "rewriting": "Umschreiben und Bearbeiten",
+    "rewritingDescription": "Kürzt, korrigiert oder ändert vorhandenen Text.",
+    "inherit": "Übernehmen",
+    "saveError": "Das Modell konnte nicht gespeichert werden"
   }
 }

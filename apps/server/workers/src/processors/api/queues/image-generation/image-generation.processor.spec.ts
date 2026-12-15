@@ -1,6 +1,6 @@
 import type { ImageGenerationProviderDispatchService } from '@api/collections/images/services/image-generation-provider-dispatch.service';
 import type { ImageGenerationJobData } from '@genfeedai/contracts/queue';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ImageGenerationProcessor } from '@workers/processors/api/queues/image-generation/image-generation.processor';
 import type { Job } from 'bullmq';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -25,13 +25,11 @@ describe('ImageGenerationProcessor', () => {
           executedPayloads.push(data);
         },
       } as unknown as ImageGenerationProviderDispatchService,
-      {
-        error: () => undefined,
-        log: () => undefined,
+      createMockLogger({
         warn: (...entry: unknown[]) => {
           warnings.push(entry);
         },
-      } as unknown as LoggerService,
+      }),
     );
   });
 

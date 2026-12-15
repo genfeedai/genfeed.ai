@@ -7,13 +7,13 @@ import { BrandedContentActionsService } from '@api/endpoints/ai-actions/branded-
 import { BrandedTextActionsService } from '@api/endpoints/ai-actions/branded-text-actions.service';
 import { BrandedTextRunnerService } from '@api/endpoints/ai-actions/branded-text-runner.service';
 import { AgentContextAssemblyModule } from '@api/services/agent-context-assembly/agent-context-assembly.module';
-import { AgentChatModelRegistryModule } from '@api/services/agent-orchestrator/agent-chat-model-registry.module';
 import { BrandedGenerationReceiptsModule } from '@api/services/branded-generation-receipts/branded-generation-receipts.module';
 import { BrandedTextGenerationModule } from '@api/services/branded-text-generation/branded-text-generation.module';
-import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { ByokModule } from '@api/services/byok/byok.module';
+import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
 import { PromptEnhancementModule } from '@api/services/prompt-enhancement/prompt-enhancement.module';
+import { TextTaskModelModule } from '@api/services/text-task-model/text-task-model.module';
 import { LoggerModule } from '@libs/logger/logger.module';
 import { Module } from '@nestjs/common';
 
@@ -25,8 +25,8 @@ import { Module } from '@nestjs/common';
     BrandedTextActionsService,
   ],
   imports: [
+    TextTaskModelModule,
     PromptEnhancementModule,
-    AgentChatModelRegistryModule,
     AgentContextAssemblyModule,
     BrandedGenerationReceiptsModule,
     BrandedTextGenerationModule,

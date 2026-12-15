@@ -107,7 +107,24 @@ interface WorkflowRunVariations {
   variations: WorkflowRunVariation[];
 }
 
+export interface WorkflowReviewDecision {
+  nodeId: string;
+  approved: boolean;
+  threadId?: string;
+  expectedContextVersion?: number;
+}
+
 export interface WorkflowRunResponse {
+  organizationId?: string;
+  reviewCosts?: {
+    models: string[];
+    prompt: string;
+    estimatedCredits?: number;
+    actualCredits?: number;
+    usedCredits?: number;
+  };
+  /** Library assets a pending review names by id, keyed by that id. */
+  reviewAssets?: Record<string, { kind: string; url: string }>;
   /** Set when the run is a run over a list. */
   batch?: WorkflowBatchResults;
   /** Set when the workflow declares variation branches. */

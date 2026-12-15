@@ -1,5 +1,9 @@
 export interface AgentDetailNeedsYouProps {
   title: string;
+  isPausedForLowCredits: boolean;
+  lowCreditsDescription: string;
+  topUpLabel: string;
+  topUpHref: string;
   /** Consecutive run failures reported on the strategy record itself. */
   failureCount: number;
   failuresDescription: string;

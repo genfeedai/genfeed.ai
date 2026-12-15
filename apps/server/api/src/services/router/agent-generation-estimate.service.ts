@@ -10,11 +10,13 @@ import { ModelRegistrationService } from '@api/collections/models/services/model
 import { getFalEndpointFromModelKey } from '@api/collections/models/utils/model-key.util';
 import { prepareFalVideoDispatch } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import { buildVideoQuoteSelectors } from '@api/helpers/utils/credits/video-quote-selectors.util';
+import { isImageToVideoRequest } from '@api/helpers/utils/generation-defaults/generation-defaults.util';
 import {
   hasProviderVideoDurationRule,
   normalizeProviderVideoDuration,
 } from '@api/services/prompt-builder/builders/replicate/provider-video-duration.util';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
+import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { RouterService } from '@api/services/router/router.service';
 import { ModelCategory } from '@genfeedai/contracts';
 import {
@@ -29,6 +31,7 @@ import {
   MODEL_KEYS,
   MODEL_OUTPUT_CAPABILITIES,
   resolveAgentGenerationDimensions,
+  resolveDefaultImageEditModel,
 } from '@genfeedai/contracts/constants';
 import {
   type AgentGenerationQuote,
@@ -56,10 +59,14 @@ const SEEDANCE_MODEL_PATTERN =
 /**
  * Server-side only, never taken from a request body: `isAllowlistSkipped`
  * quotes a model the platform chose, so the organization's enabled-model list
- * does not apply.
+ * does not apply. `maxCredits` makes Auto pass over models that cost more for
+ * the next one that fits; when none fits it returns the cheapest quote found,
+ * which the caller must still compare with its budget. A named model is never
+ * swapped.
  */
 export interface AgentGenerationEstimateOptions {
   isAllowlistSkipped?: boolean;
+  maxCredits?: number;
 }
 
 export type PreparedAgentGenerationQuote = AgentGenerationQuote & {
@@ -93,6 +100,9 @@ const VIDEO_QUOTE_STAND_INS: Readonly<
 
 /** Models Auto may skip as unpriceable before it reports the price unavailable. */
 const MAX_AUTO_PRICING_ATTEMPTS = 8;
+
+/** Models Auto may price while looking for one that fits a credit limit. */
+const MAX_AUTO_BUDGET_ATTEMPTS = 50;
 
 function unavailableQuote(
   unavailableReason: AgentGenerationQuoteUnavailableReason,
@@ -142,6 +152,7 @@ export class AgentGenerationEstimateService {
     private readonly logger: LoggerService,
     private readonly modelCreditQuote: ModelCreditQuoteService,
     private readonly promptBuilderService: PromptBuilderService,
+    private readonly mediaTaskModel: MediaTaskModelService,
   ) {}
 
   async estimate(
@@ -172,10 +183,19 @@ export class AgentGenerationEstimateService {
     }
     const isEdit = input.category === 'image-edit';
     const category = this.resolveCategory(input);
+    // A saved default is a named model: it needs no prompt and is never
+    // swapped for a cheaper or better-priced one.
+    let savedModelKey: string | undefined;
+    try {
+      savedModelKey = await this.resolveSavedModelKey(input);
+    } catch (error: unknown) {
+      return this.unavailableFromError(error, input);
+    }
     // Prompt routing is image/video only. Music Auto resolves the registry
     // default, the same way an edit default does, with no prompt.
     if (
       !input.modelKey &&
+      !savedModelKey &&
       !isEdit &&
       input.category !== 'music' &&
       !input.prompt?.trim()
@@ -184,27 +204,55 @@ export class AgentGenerationEstimateService {
         AgentGenerationQuoteUnavailableReason.INSUFFICIENT_INPUT,
       );
     }
-    const isAuto = !input.modelKey && !isEdit && input.category !== 'music';
+    const isAuto =
+      !input.modelKey &&
+      !savedModelKey &&
+      !isEdit &&
+      input.category !== 'music';
+    const maxCredits = isAuto
+      ? (options.maxCredits ?? Number.POSITIVE_INFINITY)
+      : Number.POSITIVE_INFINITY;
+    const maxAttempts = Number.isFinite(maxCredits)
+      ? MAX_AUTO_BUDGET_ATTEMPTS
+      : MAX_AUTO_PRICING_ATTEMPTS;
     const unpriced: string[] = [];
+    const skipped: string[] = [];
+    let cheapest: PreparedAgentGenerationQuote | undefined;
     // Auto must land on a model that quotes: one the router ranks first but
     // the exact tariff cannot price is skipped for the next, never reported
     // as the answer while a priced model exists.
-    for (let attempt = 0; attempt < MAX_AUTO_PRICING_ATTEMPTS; attempt += 1) {
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       let modelKey: string;
       try {
-        modelKey = await this.resolveModelKey(input, category, unpriced);
+        modelKey =
+          savedModelKey ??
+          (await this.resolveModelKey(input, category, skipped));
       } catch (error: unknown) {
-        if (unpriced.length > 0) break;
+        if (skipped.length > 0) break;
         return this.unavailableFromError(error, input);
       }
       // A router that ignores the exclusion would only price the same row again.
-      if (unpriced.includes(modelKey)) break;
+      if (skipped.includes(modelKey)) break;
       const quote = await this.estimateModel(
         input,
         category,
         modelKey,
         options,
       );
+      if (
+        quote.isAvailable &&
+        quote.credits !== null &&
+        quote.credits > maxCredits
+      ) {
+        if (!cheapest || quote.credits < (cheapest.credits ?? Infinity))
+          cheapest = quote;
+        skipped.push(modelKey);
+        continue;
+      }
+      if (cheapest && !quote.isAvailable) {
+        skipped.push(modelKey);
+        continue;
+      }
       if (
         !isAuto ||
         quote.isAvailable ||
@@ -214,7 +262,9 @@ export class AgentGenerationEstimateService {
         return quote;
       }
       unpriced.push(modelKey);
+      skipped.push(modelKey);
     }
+    if (cheapest) return cheapest;
     // Every candidate Auto tried was unpriceable: name the first, the one the
     // user would have been sent to.
     return unavailableQuote(
@@ -287,6 +337,34 @@ export class AgentGenerationEstimateService {
       : ModelCategory.IMAGE;
   }
 
+  /** The default dispatch would run when the request names no model and no Auto. */
+  private async resolveSavedModelKey(
+    input: AgentGenerationQuoteInput,
+  ): Promise<string | undefined> {
+    if (input.modelKey || input.autoSelectModel) return undefined;
+    const isImageToVideo =
+      input.category === 'video' &&
+      isImageToVideoRequest({ references: input.referenceUrls });
+    const saved = await this.mediaTaskModel.savedDefault(
+      isImageToVideo ? 'image-to-video' : input.category,
+      { brandId: input.brandId, organizationId: input.organizationId },
+    );
+    return saved && input.category === 'image-edit'
+      ? this.resolveImageEditModelKey(saved, input)
+      : saved;
+  }
+
+  /** The editor dispatch moves to when the default cannot honour a control. */
+  private resolveImageEditModelKey(
+    defaultModelKey: string,
+    input: AgentGenerationQuoteInput,
+  ): string {
+    return resolveDefaultImageEditModel(defaultModelKey, {
+      outputs: input.outputs,
+      size: input.editSize,
+    });
+  }
+
   private async resolveModelKey(
     input: AgentGenerationQuoteInput,
     category: ModelCategory,
@@ -302,12 +380,11 @@ export class AgentGenerationEstimateService {
     }
     if (input.modelKey) return input.modelKey;
     if (input.category === 'image-edit') {
-      return (
-        await this.routerService.resolveModelKey({
-          category,
-          organizationId: input.organizationId,
-        })
-      ).key;
+      const { key } = await this.routerService.resolveModelKey({
+        category,
+        organizationId: input.organizationId,
+      });
+      return this.resolveImageEditModelKey(key, input);
     }
     return (
       await this.routerService.selectModel({

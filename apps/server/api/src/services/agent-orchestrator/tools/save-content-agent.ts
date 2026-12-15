@@ -7,6 +7,11 @@ import {
   AgentType,
   parsePlatform,
 } from '@genfeedai/contracts';
+import {
+  AGENT_VIDEO_PRESETS,
+  type AgentVideoPreset,
+  MAX_AGENT_VIDEOS_PER_DAY,
+} from '@genfeedai/contracts/constants';
 
 const MAX_LABEL_LENGTH = 200;
 const MAX_TOPIC_LENGTH = 200;
@@ -14,8 +19,10 @@ const MAX_TOPICS = 20;
 const MAX_VOICE_LENGTH = 2000;
 const DEFAULT_POSTS_PER_WEEK = 7;
 const DEFAULT_DAILY_CREDIT_BUDGET = 100;
+const MAX_DAILY_CREDIT_BUDGET = 100_000;
 
 const AGENT_TYPES = new Set<string>(Object.values(AgentType));
+const VIDEO_PRESETS = new Set<string>(AGENT_VIDEO_PRESETS);
 const RUN_FREQUENCIES = new Set<string>(Object.values(AgentRunFrequency));
 
 export type SaveContentAgentRequest =
@@ -26,7 +33,10 @@ export type SaveContentAgentRequest =
       label: string;
       mode: 'create';
       platforms?: string[];
+      dailyCreditBudget?: number;
       postsPerWeek?: number;
+      videoPreset?: AgentVideoPreset;
+      videosPerDay?: number;
       runFrequency?: AgentRunFrequency;
       topics?: string[];
       voice?: string;
@@ -38,7 +48,10 @@ export type SaveContentAgentRequest =
       label?: string;
       mode: 'update';
       platforms?: string[];
+      dailyCreditBudget?: number;
       postsPerWeek?: number;
+      videoPreset?: AgentVideoPreset;
+      videosPerDay?: number;
       runFrequency?: AgentRunFrequency;
       strategyId: string;
       topics?: string[];
@@ -83,9 +96,32 @@ export function parseSaveContentAgentArgs(
     return platforms;
   }
 
-  const postsPerWeek = readPostsPerWeek(params.postsPerWeek);
+  const postsPerWeek = readWholeNumber(params.postsPerWeek, 1, 100);
   if (postsPerWeek === 'invalid') {
     return 'postsPerWeek must be a whole number from 1 to 100';
+  }
+
+  const dailyCreditBudget = readWholeNumber(
+    params.dailyCreditBudget,
+    1,
+    MAX_DAILY_CREDIT_BUDGET,
+  );
+  if (dailyCreditBudget === 'invalid') {
+    return `dailyCreditBudget must be a whole number from 1 to ${MAX_DAILY_CREDIT_BUDGET}`;
+  }
+
+  const videosPerDay = readWholeNumber(
+    params.videosPerDay,
+    0,
+    MAX_AGENT_VIDEOS_PER_DAY,
+  );
+  if (videosPerDay === 'invalid') {
+    return `videosPerDay must be a whole number from 0 to ${MAX_AGENT_VIDEOS_PER_DAY}`;
+  }
+
+  const videoPreset = readEnum(params.videoPreset, VIDEO_PRESETS);
+  if (videoPreset === 'invalid') {
+    return `videoPreset must be one of ${AGENT_VIDEO_PRESETS.join(', ')}`;
   }
 
   const runFrequency = readEnum(params.runFrequency, RUN_FREQUENCIES);
@@ -107,6 +143,11 @@ export function parseSaveContentAgentArgs(
       ? { runFrequency: runFrequency as AgentRunFrequency }
       : {}),
     ...(topics !== undefined ? { topics } : {}),
+    ...(dailyCreditBudget !== undefined ? { dailyCreditBudget } : {}),
+    ...(videoPreset !== undefined
+      ? { videoPreset: videoPreset as AgentVideoPreset }
+      : {}),
+    ...(videosPerDay !== undefined ? { videosPerDay } : {}),
     ...(voice !== undefined ? { voice } : {}),
   };
 
@@ -155,7 +196,8 @@ export function buildContentAgentCreateInput(input: {
       ? AgentAutonomyMode.AUTO_PUBLISH
       : AgentAutonomyMode.SUPERVISED,
     brandId: input.request.brandId,
-    dailyCreditBudget: DEFAULT_DAILY_CREDIT_BUDGET,
+    dailyCreditBudget:
+      input.request.dailyCreditBudget ?? DEFAULT_DAILY_CREDIT_BUDGET,
     isActive: true,
     label: input.request.label,
     organizationId: input.organizationId,
@@ -170,6 +212,12 @@ export function buildContentAgentCreateInput(input: {
       ? { topics: input.request.topics }
       : {}),
     userId: input.userId,
+    ...(input.request.videoPreset !== undefined
+      ? { videoPreset: input.request.videoPreset }
+      : {}),
+    ...(input.request.videosPerDay !== undefined
+      ? { videosPerDay: input.request.videosPerDay }
+      : {}),
     ...(input.request.voice !== undefined
       ? { voice: input.request.voice }
       : {}),
@@ -208,6 +256,15 @@ export function buildContentAgentUpdateInput(input: {
       : {}),
     ...(input.principal ? { schedulePrincipal: input.principal } : {}),
     ...(request.topics !== undefined ? { topics: request.topics } : {}),
+    ...(request.dailyCreditBudget !== undefined
+      ? { dailyCreditBudget: request.dailyCreditBudget }
+      : {}),
+    ...(request.videoPreset !== undefined
+      ? { videoPreset: request.videoPreset }
+      : {}),
+    ...(request.videosPerDay !== undefined
+      ? { videosPerDay: request.videosPerDay }
+      : {}),
     ...(request.voice !== undefined ? { voice: request.voice } : {}),
   };
 }
@@ -262,15 +319,19 @@ function readEnum(
   return value;
 }
 
-function readPostsPerWeek(value: unknown): number | undefined | 'invalid' {
+function readWholeNumber(
+  value: unknown,
+  min: number,
+  max: number,
+): number | undefined | 'invalid' {
   if (value === undefined) {
     return undefined;
   }
   if (
     typeof value !== 'number' ||
     !Number.isInteger(value) ||
-    value < 1 ||
-    value > 100
+    value < min ||
+    value > max
   ) {
     return 'invalid';
   }

@@ -171,6 +171,7 @@ export const AGENT_CHAT_MODEL_KEYS = {
   DEEPSEEK_V4_1_FLASH: 'deepseek/deepseek-v4.1-flash-1017',
   GEMINI_3_5_FLASH_LITE: 'google/gemini-3.5-flash-lite',
   GPT_6_1_TERRA: 'openai/gpt-6.1-terra',
+  GPT_6_3_ASTRA: 'openai/gpt-6.3-astra',
   GPT_6_LUNA: 'openai/gpt-6-luna',
   GROK_4_7: 'x-ai/grok-4.7',
   KIMI_K3_1_PRO: 'moonshotai/kimi-k3.1-pro',
@@ -255,7 +256,7 @@ const AGENT_CHAT_MODEL_DEFINITIONS: AgentChatModelDefinition[] = [
     key: AGENT_CHAT_MODEL_KEYS.OPENROUTER_AUTO,
     label: 'OpenRouter Auto',
     // Maximum reservation envelope: current most expensive curated route.
-    pricing: { completionPerMillion: 60, promptPerMillion: 5 },
+    pricing: { completionPerMillion: 60, promptPerMillion: 8 },
     qualityTier: QualityTier.HIGH,
     speedTier: SpeedTier.MEDIUM,
     usesExactProviderCost: true,
@@ -327,6 +328,17 @@ const AGENT_CHAT_MODEL_DEFINITIONS: AgentChatModelDefinition[] = [
     pricing: { completionPerMillion: 5, promptPerMillion: 1 },
     qualityTier: QualityTier.HIGH,
     speedTier: SpeedTier.MEDIUM,
+  },
+  {
+    brandSlug: 'openai',
+    description: 'Deep creative direction and planning for complex productions',
+    isReasoning: true,
+    key: AGENT_CHAT_MODEL_KEYS.GPT_6_3_ASTRA,
+    label: 'GPT-6.3 Astra',
+    // OpenAI list price (2026-12-15): $8 / $40 per 1M
+    pricing: { completionPerMillion: 40, promptPerMillion: 8 },
+    qualityTier: QualityTier.ULTRA,
+    speedTier: SpeedTier.SLOW,
   },
   {
     brandSlug: 'x-ai',

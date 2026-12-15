@@ -7,7 +7,6 @@ import type { NotificationsPublisherService } from '@api/services/notifications/
 import type { TurboRewriteJob } from '@api/services/turbo-run/turbo-rewrite-job.util';
 import type { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
 import { TurboRunRewriteRunnerService } from '@api/services/turbo-run/turbo-run-rewrite-runner.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivityKey,
   ActivitySource,
@@ -21,7 +20,8 @@ import type {
   TurboRewriteJobData,
   TurboRewriteJobResult,
 } from '@genfeedai/contracts/queue';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -52,6 +52,7 @@ const data: TurboRewriteJobData = {
   credits: {
     amountPerItem: 2,
     description: 'Turbo rewrite (text model)',
+    modelKey: 'openai/saved',
     source: ActivitySource.POST_ENHANCEMENT,
   },
   itemIds: ['item-1', 'item-2'],
@@ -111,17 +112,17 @@ function setup(progress: unknown = 0) {
     ),
   };
   const deductions = { queueDeduction: vi.fn() };
-  const logger = { error: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const runner = new TurboRunRewriteRunnerService(
     queue as unknown as Queue<TurboRewriteJobData, TurboRewriteJobResult>,
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     generation as unknown as PostGenerationService,
     review as unknown as TurboRunReviewService,
     activities as unknown as ActivityRecorderService,
     websocket as unknown as NotificationsPublisherService,
     credits as unknown as CreditsUtilsService,
     deductions as unknown as CreditDeductionQueueService,
-    logger as unknown as LoggerService,
+    logger,
   );
   return {
     activities,
@@ -183,6 +184,9 @@ describe('TurboRunRewriteRunnerService', () => {
       }),
     );
     expect(generation.enhanceDescription).toHaveBeenCalledTimes(2);
+    expect(generation.enhanceDescription.mock.calls[0]?.at(-1)).toMatchObject({
+      modelKey: 'openai/saved',
+    });
     expect(review.applyRewrites).toHaveBeenNthCalledWith(
       1,
       'run-1',

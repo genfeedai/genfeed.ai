@@ -4,7 +4,7 @@ import type { AgentMasterThreadService } from '@api/collections/agent-threads/se
 import type { UsersService } from '@api/collections/users/services/users.service';
 import { RATE_LIMIT_KEY } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { AgentThreadKind } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const user = {
@@ -19,12 +19,7 @@ describe('AgentMasterThreadController (#8526)', () => {
   const controller = new AgentMasterThreadController(
     service as unknown as AgentMasterThreadService,
     { findOne: vi.fn() } as unknown as UsersService,
-    {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService,
+    createMockLogger(),
   );
 
   it('serves a path that cannot be read as a thread id', () => {

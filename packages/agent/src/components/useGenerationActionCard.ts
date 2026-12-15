@@ -22,6 +22,13 @@ import {
   getGenerationCardError,
 } from '@genfeedai/agent/utils/generation-card-state.util';
 import {
+  AUTO_MODEL_CHOICE,
+  findSavedGenerationModel,
+  NO_MODEL_CHOICE,
+  readAgentGenerationPreference,
+  resolveGenerationModelStart,
+} from '@genfeedai/agent/utils/generation-model-choice.util';
+import {
   buildAgentGenerationRequestBody,
   DEFAULT_AGENT_GENERATION_PRIORITY,
   getPromptCategoryForGenerationType,
@@ -48,7 +55,6 @@ import {
   MODEL_KEYS,
   requiresFirstFrame,
 } from '@genfeedai/contracts/constants';
-import type { GenerationSetupValues } from '@genfeedai/contracts/interfaces/studio/generation-setup.interface';
 import {
   getDefaultVideoResolution,
   getVideoResolutionsByModel,
@@ -62,7 +68,6 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import {
   buildAgentGenerationSetupScope,
-  getGenerationSetup,
   setGenerationSetupField,
 } from '@ui/dropdowns/generation-setup/generation-setup.store';
 import {
@@ -107,34 +112,6 @@ function formatGenerationError(
   return message;
 }
 
-interface AgentGenerationPreference {
-  /** Whether the shared setup scope has an explicit (`'user'`) model pick. */
-  hasModelPreference: boolean;
-  model: string;
-  outputs: number | null;
-  priority: RouterPriority | null;
-}
-
-/**
- * Reads the shared generation-setup scope's model/priority/outputs prefs,
- * treating a field as "preferred" only when its source is `'user'` — mirrors
- * the null-vs-set distinction the retired `agent-preferred-model.store` made
- * between "never chosen" and "explicitly set to Auto".
- */
-function readAgentGenerationPreference(
-  scope: string,
-  defaults: GenerationSetupValues,
-): AgentGenerationPreference {
-  const setup = getGenerationSetup(scope, defaults);
-  return {
-    hasModelPreference: setup.sources.modelKey === 'user',
-    model: setup.values.modelKey,
-    outputs: setup.sources.outputs === 'user' ? setup.values.outputs : null,
-    priority:
-      setup.sources.prioritize === 'user' ? setup.values.prioritize : null,
-  };
-}
-
 interface UseGenerationActionCardParams {
   action: AgentUiActionOf<'generation_action_card'>;
   apiService: AgentApiService;
@@ -173,23 +150,16 @@ export function useGenerationActionCard({
     setupScope,
     setupDefaults,
   );
-  const preferredModel = initialPreference.hasModelPreference
-    ? initialPreference.model
-    : null;
   const preferredPriority = initialPreference.priority;
   const preferredOutputs = initialPreference.outputs;
   const actionPriority = toRouterPriority(initParams?.prioritize);
-  const shouldStartInAutoMode = initialPreference.hasModelPreference
-    ? initialPreference.model === ''
-    : !initParams?.model;
+  const [modelChoice, setModelChoice] = useState(() =>
+    resolveGenerationModelStart(initialPreference, initParams?.model),
+  );
 
   const [prompt, setPrompt] = useState(() =>
     formatStructuredPrompt(initParams?.prompt ?? ''),
   );
-  const [modelKey, setModelKey] = useState(() =>
-    shouldStartInAutoMode ? '' : (preferredModel ?? initParams?.model ?? ''),
-  );
-  const [isAutoMode, setIsAutoMode] = useState(shouldStartInAutoMode);
   const [aspectRatio, setAspectRatio] = useState(
     initParams?.aspectRatio ?? '1:1',
   );
@@ -274,12 +244,7 @@ export function useGenerationActionCard({
 
   useEffect(() => {
     const next = readAgentGenerationPreference(setupScope, setupDefaults);
-    const nextModel = next.hasModelPreference ? next.model : null;
-    const nextAuto = next.hasModelPreference
-      ? nextModel === ''
-      : !initParams?.model;
-    setIsAutoMode(nextAuto);
-    setModelKey(nextAuto ? '' : (nextModel ?? initParams?.model ?? ''));
+    setModelChoice(resolveGenerationModelStart(next, initParams?.model));
     if (next.priority) {
       setPrioritize(next.priority);
     }
@@ -374,9 +339,21 @@ export function useGenerationActionCard({
     !modelsError &&
     !shouldOfferAutoModel(filteredModels);
 
+  // Nobody chose a model: the card starts on the saved default, once known.
+  const savedModelKey = modelChoice.isUnchosen
+    ? findSavedGenerationModel({
+        brand: selectedBrand,
+        generationType,
+        hasStartFrame: startFrameId !== null,
+        models: filteredModels,
+        organization: settings,
+      })?.modelKey
+    : undefined;
+  const modelKey = savedModelKey ?? modelChoice.modelKey;
+  const isAutoMode = modelChoice.isAutoMode && !savedModelKey;
+
   if (isAllowlistEmpty && (isAutoMode || modelKey)) {
-    setIsAutoMode(false);
-    setModelKey('');
+    setModelChoice(NO_MODEL_CHOICE);
   }
 
   if (
@@ -385,7 +362,7 @@ export function useGenerationActionCard({
     modelKey &&
     !filteredModels.some((model) => model.key === modelKey)
   ) {
-    setModelKey('');
+    setModelChoice(NO_MODEL_CHOICE);
   }
 
   const selectedModel = useMemo(
@@ -534,6 +511,8 @@ export function useGenerationActionCard({
   const fullEstimateInput = useMemo(
     () => ({
       aspectRatio,
+      autoSelectModel: isAutoMode || undefined,
+      brandId: brandId || undefined,
       category: generationType,
       duration: generationType === 'video' ? duration : undefined,
       modelKey: isAutoMode ? undefined : modelKey || undefined,
@@ -544,6 +523,7 @@ export function useGenerationActionCard({
     }),
     [
       aspectRatio,
+      brandId,
       generationType,
       duration,
       isAutoMode,
@@ -567,7 +547,8 @@ export function useGenerationActionCard({
     apiService,
     duration,
     fullEstimateInput,
-    isAutoMode,
+    // Until the models load, a saved default may still replace Auto.
+    isAutoMode: isAutoMode && !(modelChoice.isUnchosen && pickerLoading),
     isDraftAllowed: initParams?.isDraft !== false,
     isFullRun,
     modelKey,
@@ -1064,8 +1045,7 @@ export function useGenerationActionCard({
     (next: RouterPriority) => {
       setPrioritize(next);
       setGenerationSetupField(setupScope, 'prioritize', next, setupDefaults);
-      setIsAutoMode(true);
-      setModelKey('');
+      setModelChoice(AUTO_MODEL_CHOICE);
       setGenerationSetupField(setupScope, 'modelKey', '', setupDefaults);
     },
     [setupScope, setupDefaults],
@@ -1080,14 +1060,12 @@ export function useGenerationActionCard({
       const nextModelKey = manualValues.at(-1) ?? '';
 
       if (hasAutoOption && manualValues.length === 0) {
-        setIsAutoMode(true);
-        setModelKey('');
+        setModelChoice(AUTO_MODEL_CHOICE);
         setGenerationSetupField(setupScope, 'modelKey', '', setupDefaults);
         return;
       }
 
-      setIsAutoMode(false);
-      setModelKey(nextModelKey);
+      setModelChoice({ ...NO_MODEL_CHOICE, modelKey: nextModelKey });
       if (nextModelKey) {
         setGenerationSetupField(
           setupScope,

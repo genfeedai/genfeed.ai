@@ -6,22 +6,14 @@ import { PaidCreativeProviderRegistry } from '@api/services/paid-creative-resear
 import { TikTokCreativeCenterProvider } from '@api/services/paid-creative-research/providers/tiktok-creative-center.provider';
 import { XAdsRepositoryProvider } from '@api/services/paid-creative-research/providers/x-ads-repository.provider';
 import { AdsPlatform } from '@genfeedai/contracts/interfaces';
+import { asConfigService } from '@libs/config/config.mock';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 function buildConfig(values: Record<string, string> = {}): ConfigService {
-  return {
+  return asConfigService({
     get: (key: string) => values[key],
-  } as unknown as ConfigService;
-}
-
-function buildLogger(): LoggerService {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  });
 }
 
 function buildApifyAdsService(): ApifyAdsService {
@@ -50,7 +42,7 @@ function buildRegistry(
         fetchCreatives: async () => undefined,
       } as unknown as VexqoAdsService),
       new TikTokCreativeCenterProvider(apifyAdsService, config),
-      new XAdsRepositoryProvider(config, buildLogger()),
+      new XAdsRepositoryProvider(config, createMockLogger()),
     ),
   };
 }

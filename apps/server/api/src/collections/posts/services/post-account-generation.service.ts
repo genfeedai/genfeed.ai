@@ -41,7 +41,6 @@ import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.co
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { BrandedModeResolverService } from '@api/services/branded-text-generation/branded-mode-resolver.service';
 import { BrandedTextGenerationService } from '@api/services/branded-text-generation/branded-text-generation.service';
 import type {
@@ -50,6 +49,7 @@ import type {
 } from '@api/services/branded-text-generation/branded-text-generation.types';
 import { isOpenRouterTextModel } from '@api/services/integrations/openrouter/openrouter-model.util';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import {
   ActivityEntityModel,
   ActivityKey,
@@ -59,10 +59,7 @@ import {
   Status,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import {
-  ACCOUNT_GENERATION_POST_SOURCE,
-  LLM_DEFAULTS,
-} from '@genfeedai/contracts/constants';
+import { ACCOUNT_GENERATION_POST_SOURCE } from '@genfeedai/contracts/constants';
 import type { AccountPublishingContext } from '@genfeedai/contracts/interfaces';
 import type { LearningGenerationReceipt } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import type { BrandedGenerationReceiptV1 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
@@ -118,7 +115,7 @@ export class PostAccountGenerationService {
   constructor(
     private readonly accountPublishingContextService: AccountPublishingContextService,
     private readonly activityRecorder: ActivityRecorderService,
-    private readonly agentChatModelRegistry: AgentChatModelRegistryService,
+    private readonly textTaskModel: TextTaskModelService,
     private readonly billing: PostAccountGenerationBillingService,
     private readonly brandedModeResolver: BrandedModeResolverService,
     private readonly brandedTextGeneration: BrandedTextGenerationService,
@@ -446,11 +443,12 @@ export class PostAccountGenerationService {
     runId: string;
   }): Promise<AccountGenerationRun> {
     const { context, identity } = params;
-    // Posts are prose people read, so they run on the content writing model,
-    // not the agent chat default the registry returns for no key (#12138).
-    const model = await this.agentChatModelRegistry.resolveModelKey(
-      LLM_DEFAULTS.contentWriting,
-    );
+    // Resolved once: the key that is billed is the key that runs.
+    const model = await this.textTaskModel.resolve('copywriting', {
+      brandId: identity.brandId,
+      organizationId: identity.organizationId,
+      platform: context.account.platform,
+    });
     if (!isOpenRouterTextModel(model))
       throw new UnprocessableEntityException('provider_capability_unsupported');
     const brandMode = await this.brandedModeResolver.resolve(

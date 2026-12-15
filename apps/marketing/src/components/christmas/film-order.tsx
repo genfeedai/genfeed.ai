@@ -6,8 +6,9 @@ import {
   CardVariant,
 } from '@genfeedai/contracts';
 import {
-  CHRISTMAS_FILM,
+  EVENT_PAGES,
   type EventFilmView,
+  type EventSlug,
   FILM_ADDONS,
   FILM_TIERS,
   type FilmAddon,
@@ -48,6 +49,7 @@ import { sample } from './film-questions';
 
 interface Props {
   token: string;
+  slug: EventSlug;
   locale: MarketingLocale;
 }
 interface OrderProps extends Props {
@@ -65,6 +67,7 @@ function FilmTracked({
   const [store] = useState(() =>
     createOnceStore(() => {
       const props = {
+        slug: data.slug,
         product: 'film' as const,
         tier,
         addons,
@@ -90,7 +93,8 @@ function FilmTracked({
   return null;
 }
 function Offer({ data, token, locale }: OrderProps) {
-  const { t } = filmCopy(locale);
+  const { t } = filmCopy(locale, data.slug);
+  const config = EVENT_PAGES[data.slug].film;
   const { paid, filmType, hasLetter, currency } = data;
   const pets = data.pets ?? [];
   // Pets are billed as the same add-on as each person beyond two.
@@ -110,13 +114,7 @@ function Offer({ data, token, locale }: OrderProps) {
   );
   const addons: FilmAddon[] =
     !paid && extras ? [...selected, 'extraPerson'] : selected;
-  const total = filmPrice(
-    CHRISTMAS_FILM,
-    currency,
-    paid ? null : tier,
-    addons,
-    extras,
-  );
+  const total = filmPrice(config, currency, paid ? null : tier, addons, extras);
   if (paid && !options.length) return null;
   async function pay() {
     setBusy(true);
@@ -125,6 +123,7 @@ function Offer({ data, token, locale }: OrderProps) {
       const { url } = await filmCheckout(token, tier, addons);
       trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_CHECKOUT_STARTED, {
         locale,
+        slug: data.slug,
         product: 'film',
         tier,
         addons,
@@ -158,14 +157,11 @@ function Offer({ data, token, locale }: OrderProps) {
               <OptionTile
                 key={k}
                 value={k}
-                title={`${filmDuration(k)} · ${CHRISTMAS_FILM.tiers[k].scenes} ${t('scenes')}`}
+                title={`${filmDuration(k)} · ${config.tiers[k].scenes} ${t('scenes')}`}
                 description={k === 'keepsake' ? t('popular') : undefined}
                 trailing={
                   <strong>
-                    {formatPrice(
-                      CHRISTMAS_FILM.tiers[k].prices[currency],
-                      locale,
-                    )}
+                    {formatPrice(config.tiers[k].prices[currency], locale)}
                   </strong>
                 }
               />
@@ -186,7 +182,7 @@ function Offer({ data, token, locale }: OrderProps) {
           <figcaption className="p-3">
             <small>{t('sample')}</small>
             <p className="mt-4 font-serif text-lg italic">
-              {sample(filmType, locale, data.names)}
+              {sample(data.slug, filmType, locale, data.names)}
             </p>
           </figcaption>
         </figure>
@@ -205,10 +201,7 @@ function Offer({ data, token, locale }: OrderProps) {
                 {t('extraPerson')}
               </>,
               pets.join(', '),
-              formatPrice(
-                CHRISTMAS_FILM.addons.extraPerson[currency] * extras,
-                locale,
-              ),
+              formatPrice(config.addons.extraPerson[currency] * extras, locale),
             ]}
           />
         )}
@@ -225,14 +218,15 @@ function Offer({ data, token, locale }: OrderProps) {
               value={k}
               title={t(k)}
               trailing={
-                <span>
-                  {formatPrice(CHRISTMAS_FILM.addons[k][currency], locale)}
-                </span>
+                <span>{formatPrice(config.addons[k][currency], locale)}</span>
               }
             />
           ))}
         </OptionTileGroup>
       </fieldset>
+      {!paid && config.cutoff && Date.now() > Date.parse(config.cutoff) && (
+        <InlineMessage tone="muted">{t('notGuaranteed')}</InlineMessage>
+      )}
       {error && <InlineMessage tone="error">{t('error')}</InlineMessage>}
       <Button
         type="button"
@@ -263,7 +257,7 @@ function Review({
   draft: string[] | null;
   setDraft: (value: string[]) => void;
 }) {
-  const { t } = filmCopy(locale);
+  const { t } = filmCopy(locale, data.slug);
   const lines = draft ?? data.scenes?.map((s) => s.narration) ?? [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -378,8 +372,8 @@ function FileLink({
     </Button>
   );
 }
-export function FilmOrderPage({ token, locale }: Props) {
-  const { t } = filmCopy(locale);
+export function FilmOrderPage({ token, locale, slug }: Props) {
+  const { t } = filmCopy(locale, slug);
   const store = useMemo(
     () =>
       createPollStore({
@@ -413,7 +407,7 @@ export function FilmOrderPage({ token, locale }: Props) {
         {t('busy')}
       </InlineMessage>
     );
-  const props = { token, locale, data, refresh: store.refresh };
+  const props = { token, locale, slug, data, refresh: store.refresh };
   const { phase, files } = data;
   return (
     <main className="mx-auto max-w-2xl space-y-8 px-5 py-16">

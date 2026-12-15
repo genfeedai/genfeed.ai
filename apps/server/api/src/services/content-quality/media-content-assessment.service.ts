@@ -4,7 +4,10 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import type { OpenRouterNativeMediaInput } from '@api/services/integrations/openrouter/dto/openrouter.dto';
 import { mediaContentAssessmentSchema } from '@genfeedai/contracts/api-types/contracts';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  AGENT_CHAT_MODEL_KEYS,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import { readIngredientMediaUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -13,6 +16,8 @@ import { readAssessmentMedia } from './media-assessment-bytes.util';
 
 const MEDIA_CONTENT_JUDGE_MODEL =
   MODEL_KEYS.OPENROUTER_GOOGLE_GEMINI_4_HYDROGEN;
+/** Astra reads MP4 only; other containers and audio stay on the default judge. */
+const MP4_VIDEO_JUDGE_MODEL = AGENT_CHAT_MODEL_KEYS.GPT_6_3_ASTRA;
 const MEDIA_CONTENT_RUBRIC_VERSION = 'native-media-quality-v1';
 const AUDIO_FORMATS: Record<string, string> = {
   'audio/mpeg': 'mp3',
@@ -89,10 +94,14 @@ export class MediaContentAssessmentService {
       asset.brandId,
       input.organizationId,
     );
+    const judgeModel =
+      input.kind === 'video' && file.mimeType === 'video/mp4'
+        ? MP4_VIDEO_JUDGE_MODEL
+        : MEDIA_CONTENT_JUDGE_MODEL;
     let modelVersion: string | null = null;
     const assessment = await this.dispatcher.completeMediaStructured(
       {
-        model: MEDIA_CONTENT_JUDGE_MODEL,
+        model: judgeModel,
         instructions: MEDIA_CONTENT_INSTRUCTIONS,
         prompt: JSON.stringify({
           brief: input.context ?? null,
@@ -140,7 +149,7 @@ export class MediaContentAssessmentService {
         method: 'native-media',
         temporalSampling: 'provider-managed',
         exactTimingVerified: false,
-        judgeModel: MEDIA_CONTENT_JUDGE_MODEL,
+        judgeModel,
         modelVersion,
         rubricVersion: MEDIA_CONTENT_RUBRIC_VERSION,
         isDecisionGrade: false,

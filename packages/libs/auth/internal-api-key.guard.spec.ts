@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ExecutionContext } from '@nestjs/common';
 import { UnauthorizedException } from '@nestjs/common';
 import type { Request } from 'express';
@@ -12,9 +12,7 @@ const createContext = (request: Partial<Request>): ExecutionContext =>
   }) as ExecutionContext;
 
 describe('InternalApiKeyGuard (shared @libs/auth core)', () => {
-  const logger = {
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   afterEach(() => {
     vi.clearAllMocks();

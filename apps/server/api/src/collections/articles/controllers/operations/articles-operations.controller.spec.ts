@@ -378,6 +378,7 @@ describe('ArticlesOperationsController', () => {
 
       expect(service.resolveArticleCycleModelConfig).toHaveBeenCalledWith(
         mockPublicMetadata.organization,
+        mockPublicMetadata.brand,
         MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO,
       );
       expect(service.generateArticles).toHaveBeenCalledWith(
@@ -474,6 +475,7 @@ describe('ArticlesOperationsController', () => {
 
       expect(service.resolveArticleCycleModelConfig).toHaveBeenCalledWith(
         mockPublicMetadata.organization,
+        mockPublicMetadata.brand,
         undefined,
       );
     });

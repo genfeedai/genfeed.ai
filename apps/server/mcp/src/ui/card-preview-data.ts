@@ -110,6 +110,9 @@ function card(value: unknown): McpCard | undefined {
           )
             return [
               {
+                ...(item.isIndependent === true
+                  ? { isIndependent: true as const }
+                  : {}),
                 kind: 'follow_up',
                 label: text(item.label).slice(0, 40),
                 prompt: text(item.prompt).slice(0, 600),

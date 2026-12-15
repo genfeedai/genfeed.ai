@@ -12,7 +12,6 @@ import { TaskReviewAccessService } from '@api/collections/tasks/services/task-re
 import { TaskReviewRequestsService } from '@api/collections/tasks/services/task-review-requests.service';
 import { TasksService } from '@api/collections/tasks/services/tasks.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AgentThreadAccessLevel,
   AgentThreadKind,
@@ -20,6 +19,7 @@ import {
   MemberRole,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,7 +54,7 @@ describe.skipIf(!connectionString)(
       }
       return prisma;
     };
-    const asPrisma = () => database() as unknown as PrismaService;
+    const asPrisma = () => asPrismaService(database());
     const logger = {
       debug: vi.fn(),
       error: vi.fn(),

@@ -1,10 +1,10 @@
 import type { CredentialCryptoService } from '@api/collections/credentials/services/credential-crypto.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { UnipileService } from '@api/services/integrations/unipile/services/unipile.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IntegrationStatus } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 
 interface SentRequest {
@@ -132,14 +132,9 @@ describe('UnipileService', () => {
 
     const noop = () => undefined;
     service = new UnipileService(
-      { get: () => undefined } as unknown as ConfigService,
-      { orgIntegration } as unknown as PrismaService,
-      {
-        debug: noop,
-        error: noop,
-        log: noop,
-        warn: noop,
-      } as unknown as LoggerService,
+      asConfigService({ get: () => undefined }),
+      asPrismaService({ orgIntegration }),
+      createMockLogger({ debug: noop, error: noop, log: noop, warn: noop }),
       {
         decrypt: (value: string) => value.replace(/^encrypted:/, ''),
         encrypt: (value: string) => `encrypted:${value}`,

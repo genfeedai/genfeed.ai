@@ -1,4 +1,7 @@
-import { TurboRunItemStatus } from '@genfeedai/contracts';
+import {
+  readPublishApprovalMethod,
+  TurboRunItemStatus,
+} from '@genfeedai/contracts';
 import {
   DefinitionDetail,
   DefinitionList,
@@ -153,6 +156,18 @@ export default function ReviewDetailPanelAside({
                 translate('approval.awaitingTypedApproval')}
             </DefinitionDetail>
           </div>
+          {item.publishApproval ? (
+            <div className="flex items-start justify-between gap-4">
+              <DefinitionTerm>
+                {translate('approvalHistory.method')}
+              </DefinitionTerm>
+              <DefinitionDetail variant="value">
+                {translate(
+                  `approvalMethod.${readPublishApprovalMethod(item.publishApproval.provenance)}`,
+                )}
+              </DefinitionDetail>
+            </div>
+          ) : null}
         </DefinitionList>
         {item.publishApproval?.invalidationReason ? (
           <InlineMessage className="mt-2" role="none" size="xs" tone="warning">

@@ -9,6 +9,7 @@ import { McpApprovalsModule } from '@api/collections/mcp-approvals/mcp-approvals
 import { PostGroupsModule } from '@api/collections/post-groups/post-groups.module';
 import { ReviewInboxController } from '@api/collections/review-inbox/controllers/review-inbox.controller';
 import { ReviewInboxCoreModule } from '@api/collections/review-inbox/review-inbox-core.module';
+import { PublishApprovalHistoryService } from '@api/collections/review-inbox/services/publish-approval-history.service';
 import { ReviewInboxDecisionService } from '@api/collections/review-inbox/services/review-inbox-decision.service';
 import { ScheduledReleaseBatchApprovalService } from '@api/collections/review-inbox/services/scheduled-release-batch-approval.service';
 import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
@@ -29,6 +30,7 @@ import { Module } from '@nestjs/common';
     WorkflowsModule,
   ],
   providers: [
+    PublishApprovalHistoryService,
     ReviewInboxDecisionService,
     RolesGuard,
     ScheduledReleaseBatchApprovalService,

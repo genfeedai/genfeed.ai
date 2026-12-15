@@ -135,6 +135,7 @@ export class TurboProjectQuoteService {
       resolveIdeaGenerationParams(format);
     const quote = await this.estimate.estimate({
       aspectRatio,
+      brandId,
       dimensions: { height, width },
       ...(duration ? { duration } : {}),
       category: format === 'video' ? ModelCategory.VIDEO : ModelCategory.IMAGE,

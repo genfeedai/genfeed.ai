@@ -5,7 +5,7 @@ import type { UserSetupService } from '@api/collections/users/services/user-setu
 import type { UsersService } from '@api/collections/users/services/users.service';
 import { OnboardingService } from '@api/endpoints/onboarding/onboarding.service';
 import type { OnboardingReadinessService } from '@api/endpoints/onboarding/services/onboarding-readiness.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpStatus } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -34,7 +34,7 @@ describe('OnboardingService workspace recovery', () => {
     provisionRequests = [];
 
     service = new OnboardingService(
-      { log: () => {}, warn: () => {} } as unknown as LoggerService,
+      createMockLogger(),
       {
         findActiveForUserAccess: async (userId: string) =>
           userId === 'user_1'

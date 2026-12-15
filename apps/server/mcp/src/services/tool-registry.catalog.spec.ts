@@ -1,13 +1,13 @@
 import { type McpToolOutput } from '@genfeedai/actions';
 import { MCP_TOOL_CAP } from '@genfeedai/mcp-kit';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ClientService } from '@mcp/services/client.service';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 /** The real catalog: every connection lists every tool, so there is nothing to select. */
 
-const logger = { debug: vi.fn(), error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+const logger = createMockLogger();
 
 function build(
   role: 'user' | 'admin' | 'superadmin',
@@ -15,7 +15,7 @@ function build(
 ) {
   return new ToolRegistryService(
     {} as unknown as ClientService,
-    logger as unknown as LoggerService,
+    logger,
     role,
     undefined,
     accessMode,

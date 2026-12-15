@@ -1,6 +1,9 @@
 import type { AnalyticsCollectionFailure } from '@genfeedai/contracts/interfaces';
 import { readRecordOrNull } from '@genfeedai/utils/data/extract.util';
 
+export const ANALYTICS_AUTHENTICATION_FAILED_CODE =
+  'analytics.authentication_failed';
+
 function readStatus(error: unknown): number | null {
   const record = readRecordOrNull(error);
   const response = readRecordOrNull(record?.response);
@@ -45,6 +48,20 @@ function hasAuthorizationProviderReason(error: unknown): boolean {
   );
 }
 
+/** Meta reports an expired login (190) or missing permission as HTTP 400. */
+function hasMetaAuthorizationCode(error: unknown): boolean {
+  const body = readRecordOrNull(
+    readRecordOrNull(readRecordOrNull(error)?.response)?.data,
+  );
+  const nested = readRecordOrNull(body?.error);
+  const code = nested?.code;
+  return (
+    nested?.type === 'OAuthException' &&
+    typeof code === 'number' &&
+    (code === 10 || code === 190 || (code >= 200 && code <= 299))
+  );
+}
+
 export function classifyAnalyticsCollectionError(
   error: unknown,
   platform: string,
@@ -70,10 +87,11 @@ export function classifyAnalyticsCollectionError(
   if (
     status === 401 ||
     status === 403 ||
-    hasAuthorizationProviderReason(error)
+    hasAuthorizationProviderReason(error) ||
+    hasMetaAuthorizationCode(error)
   ) {
     return {
-      code: 'analytics.authentication_failed',
+      code: ANALYTICS_AUTHENTICATION_FAILED_CODE,
       isRetryable: false,
       message: `${label} analytics authorization must be refreshed.`,
     };

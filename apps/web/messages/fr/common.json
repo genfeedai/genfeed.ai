@@ -1610,7 +1610,8 @@
     "agent": {
       "input_requested": "L'agent attend votre réponse",
       "review_changed": "Examen de l'agent mis à jour",
-      "review_expired": "Examen de l'agent expiré"
+      "review_expired": "Examen de l'agent expiré",
+      "paused_low_credits": "Agent en pause : crédits insuffisants"
     },
     "social": {
       "replies": "Nouvelles réponses à vos publications"
@@ -2486,8 +2487,10 @@
       "status": {
         "lastRunFailed": "Dernière exécution échouée",
         "paused": "En pause",
-        "pausedAfterFailures": "En pause après {count, plural, one {# exécution échouée} other {# exécutions échouées}}"
-      }
+        "pausedAfterFailures": "En pause après {count, plural, one {# exécution échouée} other {# exécutions échouées}}",
+        "pausedLowCredits": "En pause : crédits insuffisants ({threshold} requis)"
+      },
+      "topUp": "Ajouter des crédits"
     },
     "scheduled": {
       "title": "Planifié",
@@ -2581,6 +2584,24 @@
       }
     },
     "agentDetail": {
+      "dailyVideos": {
+        "budget": "Budget quotidien",
+        "count": "Vidéos par jour",
+        "countOff": "Désactivé",
+        "off": "Activez les vidéos quotidiennes pour recevoir chaque jour de nouvelles vidéos à approuver, basées sur votre marque, l’actualité et les tendances.",
+        "on": "Chaque vidéo attend votre approbation. Le budget couvre tout ce que crée cet agent : un petit budget donne moins de vidéos ce jour-là.",
+        "saveError": "Impossible d’enregistrer le plan de vidéos quotidiennes",
+        "saved": "Plan de vidéos quotidiennes enregistré",
+        "style": "Style",
+        "styles": {
+          "cinematic": "Cinématographique",
+          "news_explainer": "Actualité expliquée",
+          "none": "L’agent décide",
+          "product_demo": "Démonstration produit",
+          "ugc": "Contenu utilisateur (UGC)"
+        },
+        "title": "Vidéos quotidiennes"
+      },
       "activate": "Activer",
       "activityDailyReport": "Rapport quotidien",
       "activityExecution": "Exécution — {status}",
@@ -2615,6 +2636,9 @@
       "loadingContent": "Chargement du contenu de l'agent…",
       "loadingReport": "Chargement du dernier rapport…",
       "needsYouFailures": "{count, plural, one {# exécution consécutive a échoué} other {# exécutions consécutives ont échoué}}.",
+      "needsYouLowCredits": "En pause jusqu'à ce que votre organisation ait au moins {threshold} crédits. L'agent reprend seul à sa prochaine exécution après l'ajout de crédits.",
+      "pausedLowCredits": "En pause : crédits insuffisants",
+      "topUp": "Ajouter des crédits",
       "needsYouPendingReview": "{count, plural, one {# publication attend} other {# publications attendent}} une relecture.",
       "needsYouTitle": "Besoin de vous",
       "noRecommendations": "Aucune recommandation d'allocation pour l'instant.",

@@ -11,7 +11,7 @@ import type { CacheService } from '@api/services/cache/cache.service';
 import type { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
 import type { SignupPrefillWorkflowService } from '@api/services/signup-prefill/signup-prefill-workflow.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { betterAuth } from 'better-auth';
 import { type MemoryDB, memoryAdapter } from 'better-auth/adapters/memory';
 import { magicLink } from 'better-auth/plugins';
@@ -124,12 +124,7 @@ function createSignupProvisioningHarness() {
   const creditBalanceService = {
     getOrCreateBalance: vi.fn().mockResolvedValue({ balance: 0 }),
   };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
   const lifecycleEmailService = {
     scheduleSignupLifecycle: vi.fn().mockResolvedValue(undefined),
   };
@@ -155,14 +150,14 @@ function createSignupProvisioningHarness() {
       acquireOwnedClaim: vi.fn().mockResolvedValue('claimed'),
       releaseOwnedClaim: vi.fn().mockResolvedValue(true),
     } as unknown as CacheService,
-    logger as unknown as LoggerService,
+    logger,
   );
   const listener = new UserProvisioningListener(
     userSetupService,
     lifecycleEmailService as unknown as LifecycleEmailService,
     signupPrefillQueueService as unknown as SignupPrefillWorkflowService,
     notificationsService as unknown as ActivityRecorderService,
-    logger as unknown as LoggerService,
+    logger,
     {
       findSignupNetwork: vi.fn().mockResolvedValue(null),
     } as unknown as import('@api/collections/users/services/users.service').UsersService,

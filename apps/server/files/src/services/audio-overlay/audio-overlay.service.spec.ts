@@ -1,8 +1,8 @@
-import type { ConfigService } from '@files/config/config.service';
 import { AudioOverlayService } from '@files/services/audio-overlay/audio-overlay.service';
 import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import type { UploadService } from '@files/services/upload/upload.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 /**
  * The temp directory as an in-memory file map, and the public media fetcher
@@ -62,10 +62,10 @@ function buildService(
   const silent = () => undefined;
   const service = new AudioOverlayService(
     ffmpeg as unknown as FFmpegService,
-    { error: silent, log: silent, warn: silent } as unknown as LoggerService,
+    createMockLogger({ error: silent, log: silent, warn: silent }),
     upload as unknown as UploadService,
     options.isAuthorizedMediaDeliveryEnabled
-      ? ({ isAuthorizedMediaDeliveryEnabled: true } as unknown as ConfigService)
+      ? asConfigService({ isAuthorizedMediaDeliveryEnabled: true })
       : undefined,
   );
   return { service, uploads };

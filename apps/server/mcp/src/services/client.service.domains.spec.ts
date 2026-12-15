@@ -1336,6 +1336,92 @@ describe('ClientService (MCP) domain clients', () => {
         },
       );
     });
+
+    it('reads saved public discovery results via GET /ads/research/discover', async () => {
+      (mockAxiosInstance.get as Mock).mockResolvedValue({
+        data: {
+          data: {
+            attributes: {
+              advertisers: [{ id: 'meta:445566', name: 'Glow Skin Co' }],
+              platform: 'meta',
+              query: 'lip balm',
+              sampleCount: 1,
+              status: 'ready',
+            },
+            id: 'search-hash',
+            type: 'ads-discovery',
+          },
+        },
+      });
+
+      const result = await service.ads.discoverAds({
+        brandId: 'brand-1',
+        countries: ['US', 'GB'],
+        keyword: 'lip balm',
+        limit: 12,
+        mediaType: 'video',
+        platform: 'meta',
+      });
+
+      expect(mockAxiosInstance.get).toHaveBeenCalledWith(
+        '/ads/research/discover',
+        {
+          params: {
+            brandId: 'brand-1',
+            countries: 'US,GB',
+            keyword: 'lip balm',
+            limit: 12,
+            mediaType: 'video',
+            platform: 'meta',
+          },
+        },
+      );
+      expect(result).toMatchObject({
+        platform: 'meta',
+        query: 'lip balm',
+        sampleCount: 1,
+        status: 'ready',
+      });
+    });
+
+    it('runs a live ad library search via POST /ads/research/search with extended timeout', async () => {
+      (mockAxiosInstance.post as Mock).mockResolvedValue({
+        data: {
+          ads: [{ externalAdId: '99887766', id: 'public-ad-1' }],
+          platform: 'meta',
+          query: 'lip balm',
+          resultCount: 1,
+          status: 'ready',
+        },
+      });
+
+      const result = await service.ads.searchAds({
+        brandId: 'brand-1',
+        countries: ['US'],
+        keyword: 'lip balm',
+        limit: 5,
+        mediaType: 'video',
+        platform: 'meta',
+      });
+
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith(
+        '/ads/research/search',
+        {
+          brandId: 'brand-1',
+          countries: ['US'],
+          keyword: 'lip balm',
+          limit: 5,
+          mediaType: 'video',
+          platform: 'meta',
+        },
+        { timeout: 55_000 },
+      );
+      expect(result).toMatchObject({
+        ads: [{ externalAdId: '99887766', id: 'public-ad-1' }],
+        resultCount: 1,
+        status: 'ready',
+      });
+    });
   });
 
   describe('LinkedIn', () => {

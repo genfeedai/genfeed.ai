@@ -4,7 +4,7 @@ import type { TagsQueryDto } from '@api/collections/tags/dto/tags-query.dto';
 import { TagsService } from '@api/collections/tags/services/tags.service';
 import { MemberRole, TagScope } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ForbiddenException } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -14,12 +14,7 @@ describe('TagsController', () => {
   let membersService: { findOne: ReturnType<typeof vi.fn> };
   const request = { originalUrl: '/tags' } as Request;
 
-  const mockLogger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const mockLogger = createMockLogger();
 
   const userId = testId('user');
   const orgId = testId('org');
@@ -59,7 +54,7 @@ describe('TagsController', () => {
 
     controller = new TagsController(
       tagsService as unknown as TagsService,
-      mockLogger as unknown as LoggerService,
+      mockLogger,
       membersService as unknown as MembersService,
     );
   });

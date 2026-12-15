@@ -5,7 +5,6 @@ import {
 } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
 import type { BrandPublishPolicyService } from '@api/services/brand-publish-policy/brand-publish-policy.service';
 import { buildAgentReviewActivity } from '@api/services/notifications/workflow-notifications/workflow-outcome-activity';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AgentAutonomyMode,
   AgentPublishDecision,
@@ -13,6 +12,7 @@ import {
   ReviewDecision,
 } from '@genfeedai/contracts';
 import { createDefaultBrandPublishPolicy } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const reviewActivity = { key: 'agent-review-changed' };
@@ -560,7 +560,7 @@ describe('AutonomousPublishPolicyService post caps (#7458)', () => {
         work(isLocked),
     );
     const service = new AutonomousPublishPolicyService(
-      {} as unknown as PrismaService,
+      asPrismaService({}),
       { recordInTransaction: vi.fn() } as unknown as ActivityRecorderService,
       undefined,
       { withPostCapLock } as unknown as BrandPublishPolicyService,

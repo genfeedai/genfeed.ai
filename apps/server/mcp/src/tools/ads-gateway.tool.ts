@@ -1,14 +1,18 @@
 import type { AdsPlatform } from '@genfeedai/contracts/interfaces';
-import type { AdsGatewayInsightsParams } from '@mcp/services/client/client.types';
+import type {
+  AdsDiscoverParams,
+  AdsGatewayInsightsParams,
+  AdsLiveSearchParams,
+} from '@mcp/services/client/client.types';
 import type { ClientService } from '@mcp/services/client.service';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
+import { toolDataText } from '@mcp/ui/card-text';
 
 /**
- * Platform-generic ads gateway tools.
+ * Platform-generic ads gateway tools and public ads research discovery / live
+ * keyword search tools.
  *
- * Unlike the Meta and Google tool files, these are backed by the shared
- * `IAdsAdapter` contract, so a single tool serves every supported platform via
- * the `platform` argument instead of one tool per platform per level.
+ * Unlike the Meta and Google tool files, these serve every supported platform
+ * via the `platform` argument instead of one tool per platform.
  */
 function toGatewayParams(
   args: Record<string, unknown>,
@@ -26,6 +30,37 @@ function toGatewayParams(
   };
 }
 
+function readCountries(value: unknown): string[] | undefined {
+  if (Array.isArray(value)) {
+    const items = value.filter(
+      (entry): entry is string =>
+        typeof entry === 'string' && entry.trim().length > 0,
+    );
+    return items.length > 0 ? items : undefined;
+  }
+  if (typeof value === 'string' && value.trim().length > 0) {
+    const items = value
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+    return items.length > 0 ? items : undefined;
+  }
+  return undefined;
+}
+
+function toResearchSearchParams(
+  args: Record<string, unknown>,
+): AdsDiscoverParams & AdsLiveSearchParams {
+  return {
+    brandId: typeof args.brandId === 'string' ? args.brandId : undefined,
+    countries: readCountries(args.countries),
+    keyword: args.keyword as string,
+    limit: typeof args.limit === 'number' ? args.limit : undefined,
+    mediaType: args.mediaType as 'visual' | 'image' | 'video' | undefined,
+    platform: typeof args.platform === 'string' ? args.platform : undefined,
+  };
+}
+
 export function handleAdsGatewayTool(
   client: ClientService,
   name: string,
@@ -33,9 +68,10 @@ export function handleAdsGatewayTool(
 ) {
   const handlers: Record<
     string,
-    (
-      args: Record<string, unknown>,
-    ) => Promise<{ content: Array<{ text: string; type: 'text' }> }>
+    (args: Record<string, unknown>) => Promise<{
+      content: Array<{ text: string; type: 'text' }>;
+      structuredContent?: Record<string, unknown>;
+    }>
   > = {
     get_ads_ad_insights: async (a) => {
       const result = await client.getAdsAdInsights(toGatewayParams(a, 'adId'));
@@ -43,7 +79,7 @@ export function handleAdsGatewayTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `Ad Insights (${a.platform}):\n\n${formatToolData(result)}`,
+            text: `Ad Insights (${a.platform}):\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],
@@ -57,7 +93,33 @@ export function handleAdsGatewayTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `Ad Set Insights (${a.platform}):\n\n${formatToolData(result)}`,
+            text: `Ad Set Insights (${a.platform}):\n\n${toolDataText(result, name)}`,
+            type: 'text' as const,
+          },
+        ],
+      };
+    },
+    get_ads_discover: async (a) => {
+      const params = toResearchSearchParams(a);
+      const result = await client.ads.discoverAds(params);
+      return {
+        structuredContent: { data: result },
+        content: [
+          {
+            text: `Saved Ads Discovery (${params.platform ?? 'meta'}, "${params.keyword}"):\n\n${toolDataText(result, name)}`,
+            type: 'text' as const,
+          },
+        ],
+      };
+    },
+    get_ads_search: async (a) => {
+      const params = toResearchSearchParams(a);
+      const result = await client.ads.searchAds(params);
+      return {
+        structuredContent: { data: result },
+        content: [
+          {
+            text: `Live Ad Library Search (${params.platform ?? 'meta'}, "${params.keyword}"):\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],

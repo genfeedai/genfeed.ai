@@ -1,8 +1,8 @@
-import type { ConfigService } from '@files/config/config.service';
 import { FilesMetadataController } from '@files/controllers/files-metadata.controller';
 import type { TempFileCleanupCron } from '@files/cron/temp-file-cleanup.cron';
 import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -55,8 +55,8 @@ describe('FilesMetadataController URL download', () => {
         return { duration: 5 };
       },
     } as unknown as FFmpegService,
-    config as unknown as ConfigService,
-    { error: () => {}, log: () => {} } as unknown as LoggerService,
+    asConfigService(config),
+    createMockLogger(),
     { cleanupTempFiles: () => {} } as unknown as TempFileCleanupCron,
   );
 

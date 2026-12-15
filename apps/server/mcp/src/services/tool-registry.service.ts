@@ -15,7 +15,6 @@ import {
   type McpRole,
 } from '@genfeedai/mcp-kit';
 import { SATOSHI_FONT_RESOURCE_PATH } from '@genfeedai/ui/static/font';
-import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { readKnowledgeSearchReceipts } from '@genfeedai/utils/knowledge/knowledge-receipt.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ConfigService } from '@mcp/config/config.service';
@@ -51,6 +50,7 @@ import {
 import { nameBrands } from '@mcp/services/mcp-brand-named-result.util';
 import { listCallerBrands } from '@mcp/services/mcp-caller-brands.util';
 import type { CardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
+import { isCardDirectAnswerEnabled } from '@mcp/services/mcp-card-direct-answer.util';
 import {
   resolveAuthorizedMcpCatalogCall,
   validateMcpCatalogDispatchCoverage,
@@ -72,7 +72,10 @@ import {
   prepareToolBatch,
   withOmittedReleases,
 } from '@mcp/services/mcp-scheduled-batch.util';
-import { finalizeMcpToolResult } from '@mcp/services/mcp-tool-result.util';
+import {
+  finalizeMcpToolResult,
+  withWorkflowReviewResult,
+} from '@mcp/services/mcp-tool-result.util';
 import { namesYoutubeTarget } from '@mcp/services/mcp-youtube-approval.util';
 import {
   ACCOUNT_MANAGEMENT_TOOL_NAMES,
@@ -83,12 +86,10 @@ import {
   WORKFLOW_CONTROL_TOOL_NAMES,
 } from '@mcp/services/tool-executor-kinds';
 import type { McpApprovalAnswer } from '@mcp/shared/interfaces/approval.interface';
+import type { CardDirectAnswers } from '@mcp/shared/interfaces/mcp-card-direct-answer.interface';
 import type { McpResource } from '@mcp/shared/interfaces/mcp-resource.interface';
 import type { SchedulerToolOptions } from '@mcp/shared/interfaces/scheduler-tool.interface';
-import {
-  accountToolText,
-  dataToolResult,
-} from '@mcp/shared/utils/tool-result-text.util';
+import { accountToolText } from '@mcp/shared/utils/tool-result-text.util';
 import { handleAccountManagementTool } from '@mcp/tools/account-management.tool';
 import { handleAdsGatewayTool } from '@mcp/tools/ads-gateway.tool';
 import { handleAgentChatTool } from '@mcp/tools/agent-chat.tool';
@@ -125,6 +126,7 @@ import {
 import {
   handleBrandSettingsTool,
   handleChannelSettingsTool,
+  handleContentAgentTool,
   handleOrganizationSettingsTool,
 } from '@mcp/tools/owner-settings.tool';
 import { handlePresetTool, PRESET_TOOL_NAMES } from '@mcp/tools/presets.tool';
@@ -167,7 +169,7 @@ import {
   MCP_CARD_RESOURCE_HASH,
   withCardMetadata,
 } from '@mcp/ui/card-data';
-import { withoutBrandLogos } from '@mcp/ui/card-fields';
+import { dataToolResult } from '@mcp/ui/card-text';
 import { Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 
 interface ToolCallParams {
@@ -229,6 +231,9 @@ export class ToolRegistryService implements OnModuleInit {
     // The thread and turn of a conversation on the caller's own CLI: the API
     // keeps the cards of each agent tool call for them.
     @Optional() private readonly localTurn?: McpLocalTurn,
+    // Tickets for the card to answer over HTTPS instead of a host tool call
+    // (#13248); absent unless the flag is on and the caller used an API key.
+    @Optional() private readonly cardDirectAnswers?: CardDirectAnswers,
   ) {}
 
   /** What a call awaiting the person's yes reads. A getter: es2022 field initialisers run before parameter properties. */
@@ -467,6 +472,7 @@ export class ToolRegistryService implements OnModuleInit {
     if (name === 'manage_organization_settings') return 'owner-settings';
     if (name === 'manage_brand_settings') return 'brand-settings';
     if (name === 'manage_channel_settings') return 'channel-settings';
+    if (name === 'manage_content_agent') return 'content-agent';
     if (WORKFLOW_STATUS_TOOL_NAMES.has(name)) return 'workflow-status';
     if (AGENT_EXECUTOR_TOOL_NAMES.has(name)) return 'agent-executor';
     if (ONBOARDING_TOOL_NAMES.has(name)) return 'onboarding';
@@ -502,13 +508,21 @@ export class ToolRegistryService implements OnModuleInit {
       schedulerOptions,
     );
     const kind = ToolRegistryService.classify(name);
-    return finalizeMcpToolResult(
+    const finalized = await finalizeMcpToolResult(
       name,
       result,
       kind === 'agent-executor' || kind === 'onboarding',
       this.clientService,
       this.logger,
       args,
+    );
+    if (name !== 'execute_workflow' && name !== 'get_workflow_run')
+      return finalized;
+    return withWorkflowReviewResult(
+      name,
+      finalized,
+      this.clientService,
+      this.approvals.canAnswerInCard() ? this.cardApprovalProofs : undefined,
     );
   }
 
@@ -548,6 +562,7 @@ export class ToolRegistryService implements OnModuleInit {
             this.logger,
           ),
           name,
+          args,
         );
       }
       case 'onboarding': {
@@ -559,7 +574,7 @@ export class ToolRegistryService implements OnModuleInit {
           undefined,
           timeoutMs,
         );
-        return this.toMcpResult(result, name);
+        return this.toMcpResult(result, name, args);
       }
       case 'content':
         return handleContentTool(this.clientService, name, args);
@@ -597,6 +612,8 @@ export class ToolRegistryService implements OnModuleInit {
         return handleBrandKitTool(this.clientService.brandKit, args);
       case 'brand-settings':
         return handleBrandSettingsTool(this.clientService.ownerSettings, args);
+      case 'content-agent':
+        return handleContentAgentTool(this.clientService.ownerSettings, args);
       case 'channel-settings':
         return handleChannelSettingsTool(
           this.clientService.ownerSettings,
@@ -645,6 +662,7 @@ export class ToolRegistryService implements OnModuleInit {
   private get approvals(): McpApprovalRunner {
     this.approvalRunner ??= new McpApprovalRunner({
       cardApprovalProofs: this.cardApprovalProofs,
+      cardDirectAnswers: this.cardDirectAnswers,
       client: this.clientService,
       executeTool: (name, args, approvalId, options) =>
         this.executeTool(name, args, approvalId, options),
@@ -663,7 +681,11 @@ export class ToolRegistryService implements OnModuleInit {
     ];
   }
 
-  private toMcpResult(result: AgentToolResult, name: string) {
+  private toMcpResult(
+    result: AgentToolResult,
+    name: string,
+    args: Record<string, unknown>,
+  ) {
     if (!result.success) {
       const gated = toMcpToolErrorResult(
         result.error ?? 'Tool execution failed',
@@ -691,16 +713,11 @@ export class ToolRegistryService implements OnModuleInit {
         this.logger,
       ).then((media) => this.stampCreditsDebited(media, result.creditsUsed));
     }
-    const response = dataToolResult(
-      payload,
-      name === 'get_account' ? undefined : getToolByName(name)?.title,
-    );
-    // The card keeps the signed logos; the model's text does not.
-    if ((name === 'get_brands' || name === 'get_account') && isRecord(payload))
-      response.content[0].text = dataToolResult(
-        withoutBrandLogos(payload),
-        getToolByName(name)?.title,
-      ).content[0].text;
+    const response = dataToolResult(payload, {
+      actions: result.nextActions,
+      input: args,
+      name,
+    });
     // The same receipts a chat answer cites, so an external client can cite
     // the exact source versions behind each passage.
     if (name === 'search_knowledge')
@@ -752,6 +769,10 @@ export class ToolRegistryService implements OnModuleInit {
                   ) || '',
                 ],
                 `${new URL(SATOSHI_FONT_RESOURCE_PATH, getPublicMcpUrl()).href}?v=${MCP_CARD_RESOURCE_HASH}`,
+                // The card POSTs its answer to this server (#13248).
+                isCardDirectAnswerEnabled(this.configService)
+                  ? [new URL(getPublicMcpUrl()).origin]
+                  : [],
               ),
               uri,
             },

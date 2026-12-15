@@ -3,9 +3,9 @@ import { BRAND_KIT_RESOLVED_REFERENCE_LIMIT } from '@api/collections/brands/cons
 import { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BrandKitSlot } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type RankedAssetRow = {
@@ -49,10 +49,10 @@ describe('BrandKitAssetsService.resolveBrandKitAssets', () => {
   beforeEach(() => {
     queryRaw = vi.fn().mockResolvedValue([]);
     service = new BrandKitAssetsService(
-      { $queryRaw: queryRaw } as unknown as PrismaService,
+      asPrismaService({ $queryRaw: queryRaw }),
       {} as unknown as CacheInvalidationService,
       {} as unknown as FilesClientService,
-      { cdnUrl: 'https://cdn.example.com' } as unknown as ConfigService,
+      asConfigService({ cdnUrl: 'https://cdn.example.com' }),
     );
   });
 
@@ -91,10 +91,10 @@ describe('BrandKitAssetsService.resolveBrandKitAssets', () => {
       }),
     ]);
     service = new BrandKitAssetsService(
-      { $queryRaw: queryRaw } as unknown as PrismaService,
+      asPrismaService({ $queryRaw: queryRaw }),
       {} as unknown as CacheInvalidationService,
       {} as unknown as FilesClientService,
-      { cdnUrl } as unknown as ConfigService,
+      asConfigService({ cdnUrl }),
     );
 
     const assets = await service.resolveBrandKitAssets('brand-1', 'org-1');
@@ -182,10 +182,10 @@ describe('BrandKitAssetsService.resolveBrandKitAssetsForBrands', () => {
   beforeEach(() => {
     queryRaw = vi.fn().mockResolvedValue([]);
     service = new BrandKitAssetsService(
-      { $queryRaw: queryRaw } as unknown as PrismaService,
+      asPrismaService({ $queryRaw: queryRaw }),
       {} as unknown as CacheInvalidationService,
       {} as unknown as FilesClientService,
-      { cdnUrl: 'https://cdn.example.com' } as unknown as ConfigService,
+      asConfigService({ cdnUrl: 'https://cdn.example.com' }),
     );
   });
 
@@ -333,10 +333,10 @@ describe('BrandKitAssetsService.resolveBrandLogoUrls', () => {
   beforeEach(() => {
     findMany = vi.fn().mockResolvedValue([]);
     service = new BrandKitAssetsService(
-      { asset: { findMany } } as unknown as PrismaService,
+      asPrismaService({ asset: { findMany } }),
       {} as unknown as CacheInvalidationService,
       {} as unknown as FilesClientService,
-      { cdnUrl: 'https://cdn.example.com' } as unknown as ConfigService,
+      asConfigService({ cdnUrl: 'https://cdn.example.com' }),
     );
   });
 
@@ -447,13 +447,13 @@ describe('BrandKitAssetsService.fillPlatformSlotsFromMaster', () => {
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     );
     service = new BrandKitAssetsService(
-      { asset } as unknown as PrismaService,
+      asPrismaService({ asset }),
       {
         invalidate: vi.fn(),
         invalidateByTags: vi.fn(),
       } as unknown as CacheInvalidationService,
       files as unknown as FilesClientService,
-      { cdnUrl: 'https://cdn.example.com' } as unknown as ConfigService,
+      asConfigService({ cdnUrl: 'https://cdn.example.com' }),
     );
   });
 

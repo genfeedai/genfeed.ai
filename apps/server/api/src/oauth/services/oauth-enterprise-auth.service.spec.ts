@@ -1,10 +1,10 @@
 import 'reflect-metadata';
 
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { OAuthJwtBearerGrant } from '../dto/token-exchange.dto';
 import {
   buildIssuerFixture,
@@ -55,7 +55,7 @@ async function buildHarness({
   const claimed = new Set<string>();
   const createdKeys: Array<Record<string, unknown>> = [];
 
-  const prisma = {
+  const prisma = asPrismaService({
     brand: {
       findFirst: async ({
         where,
@@ -143,7 +143,7 @@ async function buildHarness({
       findFirst: async ({ where }: { where: { id: string } }) =>
         organizations.includes(where.id) ? { id: where.id } : null,
     },
-  } as unknown as PrismaService;
+  });
 
   const apiKeysService = {
     createWithKey: async (input: Record<string, unknown>) => {
@@ -167,19 +167,19 @@ async function buildHarness({
     }),
   } as unknown as OAuthClientService;
 
-  const configService = {
+  const configService = asConfigService({
     get: (key: string) => {
       if (key === 'GENFEEDAI_API_PUBLIC_URL') return 'https://api.genfeed.ai';
       if (key === 'GENFEEDAI_MCP_PUBLIC_URL') return MCP_RESOURCE;
       return undefined;
     },
-  } as unknown as ConfigService;
+  });
 
   const service = new OAuthEnterpriseAuthService(
     apiKeysService,
     clientService,
     configService,
-    { warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     prisma,
     new EnterpriseAssertionVerifier(fixture.issuerKeys),
   );

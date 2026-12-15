@@ -1,8 +1,8 @@
 import { CustomersService } from '@api/collections/customers/services/customers.service';
 import type { CacheService } from '@api/services/cache/cache.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Prisma } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 
@@ -96,14 +96,9 @@ function setup(rows: CustomerRow[] = []) {
       }
     },
   } as unknown as CacheService;
-  const logger = {
-    debug: () => undefined,
-    error: () => undefined,
-    log: () => undefined,
-    warn: () => undefined,
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   const service = new CustomersService(
-    { customer } as unknown as PrismaService,
+    asPrismaService({ customer }),
     logger,
     cacheService,
   );

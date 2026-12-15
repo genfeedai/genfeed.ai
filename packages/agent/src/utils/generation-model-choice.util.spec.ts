@@ -1,0 +1,102 @@
+import type { GenerationModel } from '@genfeedai/agent/services/agent-api.service';
+import {
+  findSavedGenerationModel,
+  resolveGenerationModelStart,
+} from '@genfeedai/agent/utils/generation-model-choice.util';
+import { describe, expect, it } from 'vitest';
+
+const models = ['brand-model', 'org-model', 'animate-model'].map(
+  (key) => ({ key }) as GenerationModel,
+);
+const noPreference = {
+  hasModelPreference: false,
+  model: '',
+  outputs: null,
+  priority: null,
+};
+
+describe('findSavedGenerationModel', () => {
+  it('reads the brand, then the organization, and skips models not offered', () => {
+    const find = (brandModel: string | null) =>
+      findSavedGenerationModel({
+        brand: { defaultImageModel: brandModel ?? undefined },
+        generationType: 'image',
+        hasStartFrame: false,
+        models,
+        organization: { defaultImageModel: 'org-model' },
+      });
+    expect(find('brand-model')).toEqual({
+      modelKey: 'brand-model',
+      source: 'brand',
+    });
+    expect(find(null)).toEqual({
+      modelKey: 'org-model',
+      source: 'organization',
+    });
+    expect(find('retired-model')?.modelKey).toBe('org-model');
+  });
+
+  it('uses the image-to-video default only with a start frame', () => {
+    const find = (hasStartFrame: boolean) =>
+      findSavedGenerationModel({
+        brand: {
+          defaultImageToVideoModel: 'animate-model',
+          defaultVideoModel: 'brand-model',
+        },
+        generationType: 'video',
+        hasStartFrame,
+        models,
+        organization: null,
+      });
+    expect(find(true)?.modelKey).toBe('animate-model');
+    expect(find(false)?.modelKey).toBe('brand-model');
+  });
+
+  it.each([
+    ['image-edit', 'defaultImageEditModel'],
+    ['music', 'defaultMusicModel'],
+    ['voice', 'defaultVoiceModel'],
+  ] as const)('reads the %s default from its own field', (type, field) => {
+    const find = (brand: Record<string, string>) =>
+      findSavedGenerationModel({
+        brand,
+        generationType: type,
+        hasStartFrame: false,
+        models,
+        organization: null,
+      });
+    expect(find({ [field]: 'brand-model' })?.modelKey).toBe('brand-model');
+    expect(find({ defaultImageModel: 'brand-model' })).toBeUndefined();
+  });
+
+  it('trusts the default while the offered models are still loading', () => {
+    expect(
+      findSavedGenerationModel({
+        brand: { defaultImageModel: 'not-loaded-yet' },
+        generationType: 'image',
+        hasStartFrame: false,
+        models: undefined,
+        organization: null,
+      })?.modelKey,
+    ).toBe('not-loaded-yet');
+  });
+});
+
+describe('resolveGenerationModelStart', () => {
+  it('leaves room for the saved default only when nobody chose', () => {
+    expect(resolveGenerationModelStart(noPreference, undefined)).toEqual({
+      isAutoMode: true,
+      isUnchosen: true,
+      modelKey: '',
+    });
+    expect(
+      resolveGenerationModelStart(noPreference, 'asked-model'),
+    ).toMatchObject({ isAutoMode: false, isUnchosen: false });
+    expect(
+      resolveGenerationModelStart(
+        { ...noPreference, hasModelPreference: true },
+        'asked-model',
+      ),
+    ).toEqual({ isAutoMode: true, isUnchosen: false, modelKey: '' });
+  });
+});

@@ -1,5 +1,5 @@
 import { listPostContentMentions } from '@api/collections/posts/services/post-content-mentions.read';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('canonical post content mentions', () => {
@@ -22,7 +22,7 @@ describe('canonical post content mentions', () => {
     const findMany = vi.fn().mockResolvedValue(rows);
     return {
       findMany,
-      prisma: { post: { findMany } } as unknown as PrismaService,
+      prisma: asPrismaService({ post: { findMany } }),
     };
   }
   it('uses exact scoped selection and the existing default 50', async () => {

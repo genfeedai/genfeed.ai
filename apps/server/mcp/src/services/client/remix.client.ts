@@ -15,6 +15,10 @@ export class RemixClient {
     );
   }
 
+  importResearchAd({ brandId, adId }: RemixToolInput<'import_research_ad'>) {
+    return this.send('post', '/ads/research/import', { adId, brandId });
+  }
+
   createRemixConcept({
     brandId,
     sourcePostId,

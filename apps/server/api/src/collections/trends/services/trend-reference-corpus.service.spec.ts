@@ -2,8 +2,8 @@ import type { TrendSourceItem } from '@api/collections/trends/interfaces/trend.i
 import { TrendCorpusFreshnessService } from '@api/collections/trends/services/modules/trend-corpus-freshness.service';
 import { TrendReferenceSyncService } from '@api/collections/trends/services/modules/trend-reference-sync.service';
 import { TrendReferenceCorpusService } from '@api/collections/trends/services/trend-reference-corpus.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type ReferenceRow = {
   authorHandle: string | null;
@@ -428,12 +428,7 @@ describe('TrendReferenceCorpusService', () => {
     },
   };
 
-  const loggerService = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const loggerService = createMockLogger();
   const trendCorpusFreshnessService = {
     getCorpusFreshnessHealth: vi.fn(),
   };
@@ -463,13 +458,10 @@ describe('TrendReferenceCorpusService', () => {
       },
     });
     service = new TrendReferenceCorpusService(
-      prisma as unknown as PrismaService,
-      loggerService as unknown as LoggerService,
+      asPrismaService(prisma),
+      loggerService,
       trendCorpusFreshnessService as unknown as TrendCorpusFreshnessService,
-      new TrendReferenceSyncService(
-        prisma as unknown as PrismaService,
-        loggerService as unknown as LoggerService,
-      ),
+      new TrendReferenceSyncService(asPrismaService(prisma), loggerService),
     );
   });
 

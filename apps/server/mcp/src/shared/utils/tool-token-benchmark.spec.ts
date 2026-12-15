@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { getToolsForSurface, toMcpTools } from '@genfeedai/actions';
-import { dataToolResult } from '@mcp/shared/utils/tool-result-text.util';
+import { dataToolResult } from '@mcp/ui/card-text';
 
 /** Same fixtures run on both revisions; no provider calls or production data. */
 it('exports deterministic MCP token benchmark payloads when requested', () => {

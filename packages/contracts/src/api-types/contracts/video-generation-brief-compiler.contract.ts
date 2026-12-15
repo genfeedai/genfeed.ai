@@ -246,6 +246,7 @@ export const RUNWAY_VIDEO_COMPILER_ID = 'runway-video-compiler';
 export const LUMA_VIDEO_COMPILER_ID = 'luma-video-compiler';
 export const FAL_STABLE_VIDEO_COMPILER_ID = 'fal-stable-video-compiler';
 export const GEMINI_OMNI_VIDEO_COMPILER_ID = 'gemini-omni-video-compiler';
+export const KLING_V4_5_VIDEO_COMPILER_ID = 'kling-v4-5-video-compiler';
 export const H3_MAX_VIDEO_COMPILER_ID = 'h3-max-video-compiler';
 /** Replicate MiniMax H3 Lite and H3 Highspeed (H3 itself has its own compiler). */
 export const MINIMAX_H3_VARIANT_VIDEO_COMPILER_ID =

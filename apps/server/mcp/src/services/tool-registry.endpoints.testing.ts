@@ -7,6 +7,7 @@ import type { LoggerService } from '@libs/logger/logger.service';
 import type { ClientService } from '@mcp/services/client.service';
 import type { CardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
+import type { CardDirectAnswers } from '@mcp/shared/interfaces/mcp-card-direct-answer.interface';
 
 /**
  * Two registries over one client, the way production serves them: the
@@ -20,6 +21,7 @@ export function createEndpointRegistries(
   logger: LoggerService,
   role: McpRole,
   cardApprovalProofs?: CardApprovalProofs,
+  cardDirectAnswers?: CardDirectAnswers,
 ) {
   const standard = new ToolRegistryService(
     client,
@@ -29,6 +31,8 @@ export function createEndpointRegistries(
     'standard',
     false,
     cardApprovalProofs,
+    undefined,
+    cardDirectAnswers,
   );
   const admin = new ToolRegistryService(
     client,
@@ -38,6 +42,8 @@ export function createEndpointRegistries(
     'admin',
     false,
     cardApprovalProofs,
+    undefined,
+    cardDirectAnswers,
   );
   const isAdminCall = (params: {
     name: string;

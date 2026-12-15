@@ -5,6 +5,8 @@ import { AgentStrategiesService } from '@api/collections/agent-strategies/servic
 import {
   strategyId as getStrategyId,
   strategyOrganizationId as getStrategyOrganizationId,
+  resolveCreditShare,
+  selectPlannedFormats,
 } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.helpers';
 import type {
   AgentStrategyPerformanceSnapshot,
@@ -19,6 +21,7 @@ import {
   getCadenceDemand,
   resolveCadencePolicy,
   resolveEffectivePostsPerWeek,
+  resolveVideosPerDay,
 } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
 import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strategies/services/agent-strategy-opportunities.service';
 import { AgentStrategyWorkflowRunService } from '@api/collections/agent-strategies/services/agent-strategy-workflow-run.service';
@@ -132,9 +135,9 @@ export class AgentStrategyAutopilotService {
       );
 
     await this.opportunitiesService.expireStaleOpportunities(strategy);
-    const discovered = await this.planningService.refreshOpportunities(
+    const discovered = selectPlannedFormats(
       strategy,
-      true,
+      await this.planningService.refreshOpportunities(strategy, true),
     );
     const opportunities = cadencePolicy.separate
       ? this.quoteCadenceOpportunities(discovered)
@@ -163,7 +166,7 @@ export class AgentStrategyAutopilotService {
 
     let generatedCount = 0;
     let creditsUsed = 0;
-    for (const opportunity of selected) {
+    for (const [index, opportunity] of selected.entries()) {
       const executable = cadencePolicy.separate
         ? {
             ...opportunity,
@@ -174,13 +177,15 @@ export class AgentStrategyAutopilotService {
             },
           }
         : opportunity;
+      const runBudget = this.remainingRunBudget(pacing, creditsUsed);
       const result = await this.executionService.executeOpportunity(
         strategy,
         executable,
         input.userId,
         input.defaultModel,
         input.draftGenerator,
-        this.remainingRunBudget(pacing, creditsUsed),
+        runBudget,
+        resolveCreditShare(runBudget, selected.slice(index)),
       );
       generatedCount += result.contentGenerated;
       creditsUsed += result.creditsUsed;
@@ -273,6 +278,10 @@ export class AgentStrategyAutopilotService {
     opportunityCount: number,
   ): Promise<{ remainingSlots: number; postingDemand: number }> {
     const policy = resolveCadencePolicy(strategy);
+    if (resolveVideosPerDay(strategy) > 0) {
+      const slots = await this.performanceService.getDailyVideoSlots(strategy);
+      return { remainingSlots: slots, postingDemand: slots };
+    }
     if (policy.separate) {
       const status = await this.performanceService.getCadenceStatus(strategy);
       const demand = getCadenceDemand(policy, status);

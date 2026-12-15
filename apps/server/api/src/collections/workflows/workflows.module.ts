@@ -14,6 +14,7 @@ import { WorkflowStoryExecutorRegistrarService } from '@api/collections/workflow
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { WebhooksMediaModule } from '@api/endpoints/webhooks/webhooks-media.module';
+import { ActivityRecordingModule } from '@api/services/activity-recording/activity-recording.module';
 import { AgentEventRunService } from '@api/services/agent-event-run/agent-event-run.service';
 import { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
 import { AgentThreadingCoreModule } from '@api/services/agent-threading/agent-threading-core.module';
@@ -69,6 +70,7 @@ import { InstagramSocialAdapter } from '@api/collections/workflows/services/adap
 import { SocialAdapterFactory } from '@api/collections/workflows/services/adapters/social-adapter.factory';
 import { TwitterSocialAdapter } from '@api/collections/workflows/services/adapters/twitter-social.adapter';
 import { YoutubeSocialAdapter } from '@api/collections/workflows/services/adapters/youtube-social.adapter';
+import { AgentAutopilotScheduleService } from '@api/collections/workflows/services/agent-autopilot-schedule.service';
 import { AgentAutopilotWorkflowService } from '@api/collections/workflows/services/agent-autopilot-workflow.service';
 import { BatchWorkflowExecutionService } from '@api/collections/workflows/services/batch-workflow-execution.service';
 import { BatchWorkflowResultsService } from '@api/collections/workflows/services/batch-workflow-results.service';
@@ -203,6 +205,7 @@ import { Module } from '@nestjs/common';
     YoutubeLongFormWorkflowService,
   ],
   imports: [
+    ActivityRecordingModule,
     BrandAccessModule,
     WebhooksMediaModule,
     OrganizationModuleAccessModule,
@@ -331,6 +334,7 @@ import { Module } from '@nestjs/common';
     // SystemWorkflowDefinitionRegistrarService registers the automation graphs in
     // this process, and the runner refuses to boot with a graph whose executors
     // are unregistered — so the services backing those actions belong here.
+    AgentAutopilotScheduleService,
     AgentAutopilotWorkflowService,
     ContentProductionWorkflowService,
     ContentLearningWorkflowService,

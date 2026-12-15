@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { resolveChannelMediaLimits } from '@genfeedai/contracts/api-types/contracts/channel-media-limits.contract';
 import { getPlatformPreviewLimit } from '@genfeedai/contracts/constants/platform-limits.constant';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type {
@@ -382,13 +383,15 @@ export default function MediaGrid({
   variant = 'grid',
 }: PlatformPreviewMediaGridProps) {
   const translate = useTranslations('ui.platformPreview');
-  const { presentation } = useContext(PreviewPresentation);
+  const { isPublished, presentation } = useContext(PreviewPresentation);
   const platform = resolvePreviewPlatform(target.platform);
   const aspect = platform
     ? getPlatformPreviewLimit(platform)?.mediaAspect
     : undefined;
   const fallbackAspect = aspect ? parseMediaAspect(aspect) : undefined;
-  const maxItems = target.capability?.media.maxItems;
+  const maxItems = target.capability
+    ? resolveChannelMediaLimits(target.capability, target.media).maxItems
+    : undefined;
   const visibleMedia = maxItems
     ? target.media.slice(0, maxItems)
     : target.media;
@@ -402,7 +405,8 @@ export default function MediaGrid({
     : animated?.consequence;
 
   if (target.media.length === 0) {
-    if ((target.capability?.media.minItems ?? 0) > 0) {
+    // A live post already had its media; only a draft can still be missing it.
+    if (!isPublished && (target.capability?.media.minItems ?? 0) > 0) {
       return (
         <div
           className={cn(

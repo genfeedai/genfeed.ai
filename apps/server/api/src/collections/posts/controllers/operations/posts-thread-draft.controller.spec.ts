@@ -5,7 +5,7 @@ import type { PostGenerationService } from '@api/collections/posts/services/post
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import type { Request } from 'express';
@@ -14,6 +14,7 @@ describe('PostsThreadDraftController', () => {
   const organizationId = testId('org');
   const postId = testId('post');
   const request = {
+    creditsConfig: { modelKey: 'openai/saved' },
     headers: {},
     originalUrl: `/api/posts/${postId}/thread-drafts`,
     query: {},
@@ -31,7 +32,7 @@ describe('PostsThreadDraftController', () => {
     platform: CredentialPlatform.TWITTER,
   };
 
-  const logger = { error: vi.fn() };
+  const logger = createMockLogger();
   const postsService = {
     count: vi.fn(),
     create: vi.fn(),
@@ -40,7 +41,7 @@ describe('PostsThreadDraftController', () => {
   };
   const postGenerationService = { draftThread: vi.fn() };
   const controller = new PostsThreadDraftController(
-    logger as unknown as LoggerService,
+    logger,
     postGenerationService as unknown as PostGenerationService,
     postsService as unknown as PostsService,
   );
@@ -73,7 +74,7 @@ describe('PostsThreadDraftController', () => {
       xPost,
       dto,
       user,
-      undefined,
+      { byokApiKey: undefined, modelKey: 'openai/saved' },
     );
     expect(postsService.create).not.toHaveBeenCalled();
     expect(postsService.patch).not.toHaveBeenCalled();

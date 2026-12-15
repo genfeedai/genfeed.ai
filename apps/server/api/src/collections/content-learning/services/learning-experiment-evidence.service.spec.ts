@@ -1,7 +1,6 @@
 import type { LearningDependencyService } from '@api/collections/content-learning/services/learning-dependency.service';
 import { LearningExperimentEvidenceService } from '@api/collections/content-learning/services/learning-experiment-evidence.service';
 import { learningHash } from '@api/collections/content-learning/services/learning-operation.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { LearningDependencyKindV1 } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import type {
   ContentLearningExperimentEvent,
@@ -9,6 +8,7 @@ import type {
   LlmVendorCost,
   Prisma,
 } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/shared/modules/prisma/prisma.service', () => ({
@@ -127,7 +127,7 @@ function fixture() {
       ),
   };
   const service = new LearningExperimentEvidenceService(
-    root as unknown as PrismaService,
+    asPrismaService(root),
     dependencies as unknown as LearningDependencyService,
   );
   function assertEntry(

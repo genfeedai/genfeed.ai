@@ -5,7 +5,7 @@ import type { StripePaymentWebhookHandler } from '@api/endpoints/webhooks/stripe
 import type { StripeSubscriptionWebhookHandler } from '@api/endpoints/webhooks/stripe/handlers/stripe-subscription-webhook.handler';
 import { StripeWebhookService } from '@api/endpoints/webhooks/stripe/webhooks.stripe.service';
 import type { EventFulfilmentService } from '@api/events/event-fulfilment.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 interface Routed {
@@ -39,13 +39,11 @@ describe('StripeWebhookService', () => {
     logs = [];
 
     service = new StripeWebhookService(
-      {
-        error: () => {},
+      createMockLogger({
         log: (message: string) => {
           logs.push(message);
         },
-        warn: () => {},
-      } as unknown as LoggerService,
+      }),
       handler<StripeSubscriptionWebhookHandler>('subscription', [
         'handleSubscriptionCreated',
         'handleSubscriptionDeleted',

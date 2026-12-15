@@ -4,11 +4,16 @@ import { AdPerformanceService } from '@api/collections/ad-performance/services/a
 import { toWorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { AdsDiscoveryService } from '@api/endpoints/ads-research/ads-discovery.service';
+import { AdsLiveSearchService } from '@api/endpoints/ads-research/ads-live-search.service';
 import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
+import { AdsResearchImportService } from '@api/endpoints/ads-research/ads-research-import.service';
 import {
   AdsResearchActionDto,
+  AdsResearchImportDto,
   AdsResearchLaunchPrepDto,
 } from '@api/endpoints/ads-research/dto/ads-research-action.dto';
+import { AdsResearchSearchDto } from '@api/endpoints/ads-research/dto/ads-research-search.dto';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -29,11 +34,12 @@ import {
   RateLimit,
   RateLimitPresets,
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
-import { ApiKeyScope } from '@genfeedai/contracts';
+import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import {
   AdsPlatform,
   type AdWatchlistPlatform,
 } from '@genfeedai/contracts/interfaces';
+import type { AdsLiveSearchResponse } from '@genfeedai/contracts/interfaces/integrations/ads-discovery.interface';
 import type {
   AdsChannel,
   AdsResearchMetric,
@@ -64,8 +70,10 @@ export class AdsResearchController {
     private readonly adPerformanceService: AdPerformanceService,
     private readonly paidCreativeProviderRegistry: PaidCreativeProviderRegistry,
     private readonly adsDiscoveryService: AdsDiscoveryService,
+    private readonly adsLiveSearchService: AdsLiveSearchService,
     private readonly paidCreativeResearchIngestionService: PaidCreativeResearchIngestionService,
     private readonly brandAccess: BrandAccessService,
+    private readonly adsResearchImportService: AdsResearchImportService,
   ) {}
 
   /**
@@ -100,6 +108,37 @@ export class AdsResearchController {
         limit: limit === undefined ? undefined : Number(limit),
       }),
     );
+  }
+
+  /**
+   * Run a gated live keyword search against a public transparency ad archive
+   * (Meta Ad Library or TikTok Ads Library), persist the ads into the tenant's
+   * public research corpus, and return them with stable public IDs that
+   * `GET /ads/research/public/:id` resolves.
+   */
+  @RateLimit(RateLimitPresets.external)
+  @Post('search')
+  @OrganizationModule('discovery', 'read')
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
+  @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN)
+  async searchAds(
+    @CurrentUser() user: User,
+    @Body() body: AdsResearchSearchDto,
+  ): Promise<AdsLiveSearchResponse> {
+    const brandId = await this.authorizeBodyBrand(user, body.brandId);
+    return this.adsLiveSearchService.search(user.organizationId, {
+      brandId,
+      countries: body.countries,
+      keyword: body.keyword,
+      limit: body.limit,
+      mediaType: body.mediaType,
+      platform: body.platform,
+    });
   }
 
   @Get('watchlist-readiness')
@@ -244,6 +283,29 @@ export class AdsResearchController {
       ...body,
       brandId,
       organizationId: user.organizationId,
+      userId: user.userId ?? user.id,
+    });
+  }
+
+  /**
+   * Copies a public ad's media into the brand's Library, labelled with the
+   * ad it came from, so it can be reversed into an original storyboard.
+   */
+  @RateLimit(RateLimitPresets.generationStart)
+  @Post('import')
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
+  @OrganizationModule('discovery', 'read')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  async importPublicAd(
+    @CurrentUser() user: User,
+    @Body() body: AdsResearchImportDto,
+  ) {
+    const brandId = await this.authorizeBodyBrand(user, body.brandId);
+    if (!brandId)
+      throw new BadRequestException('brandId is required to import an ad');
+    return this.adsResearchImportService.importPublicAd(user.organizationId, {
+      adId: body.adId,
+      brandId,
       userId: user.userId ?? user.id,
     });
   }

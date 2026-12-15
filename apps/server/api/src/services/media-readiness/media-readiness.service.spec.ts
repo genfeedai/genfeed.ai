@@ -2,8 +2,8 @@ import type { FilesClientService } from '@api/services/files-microservice/client
 import { MediaReadinessService } from '@api/services/media-readiness/media-readiness.service';
 import { CredentialPlatform, IngredientCategory } from '@genfeedai/contracts';
 import type { MediaProbe } from '@genfeedai/contracts/api-types/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const PROBED_AT = '2026-09-19T10:00:00.000Z';
 
@@ -30,11 +30,11 @@ function makeHarness(
   const findMany = vi.fn().mockResolvedValue(rows);
   const updateMany = vi.fn().mockResolvedValue({ count: 1 });
   const probeMediaFromUrl = vi.fn().mockResolvedValue(probeResult);
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new MediaReadinessService(
-    { ingredient: { findMany, updateMany } } as unknown as PrismaService,
+    asPrismaService({ ingredient: { findMany, updateMany } }),
     { probeMediaFromUrl } as unknown as FilesClientService,
-    logger as unknown as LoggerService,
+    logger,
   );
   return { findMany, logger, probeMediaFromUrl, service, updateMany };
 }
@@ -174,9 +174,9 @@ describe('MediaReadinessService', () => {
   });
 
   it('degrades to a spec-severity probe diagnostic when probing fails', async () => {
-    const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+    const logger = createMockLogger();
     const service = new MediaReadinessService(
-      {
+      asPrismaService({
         ingredient: {
           findMany: vi.fn().mockResolvedValue([
             {
@@ -189,11 +189,11 @@ describe('MediaReadinessService', () => {
           ]),
           updateMany: vi.fn(),
         },
-      } as unknown as PrismaService,
+      }),
       {
         probeMediaFromUrl: vi.fn().mockRejectedValue(new Error('files down')),
       } as unknown as FilesClientService,
-      logger as unknown as LoggerService,
+      logger,
     );
 
     const report = await service.evaluatePublishReadiness({
@@ -272,9 +272,9 @@ describe('MediaReadinessService', () => {
   });
 
   it('keeps a successful probe when the cache write fails', async () => {
-    const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+    const logger = createMockLogger();
     const service = new MediaReadinessService(
-      {
+      asPrismaService({
         ingredient: {
           findMany: vi.fn().mockResolvedValue([
             {
@@ -287,13 +287,13 @@ describe('MediaReadinessService', () => {
           ]),
           updateMany: vi.fn().mockRejectedValue(new Error('write conflict')),
         },
-      } as unknown as PrismaService,
+      }),
       {
         probeMediaFromUrl: vi
           .fn()
           .mockResolvedValue(videoProbe({ durationSeconds: 1200 })),
       } as unknown as FilesClientService,
-      logger as unknown as LoggerService,
+      logger,
     );
 
     const report = await service.evaluatePublishReadiness({

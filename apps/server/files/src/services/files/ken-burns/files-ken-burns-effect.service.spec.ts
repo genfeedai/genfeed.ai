@@ -6,7 +6,7 @@ import type {
   SlideText,
   Word,
 } from '@files/shared/interfaces/caption.interface';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** The working directory on disk: path → file contents. */
@@ -117,10 +117,7 @@ describe('FilesKenBurnsEffectService', () => {
     };
 
     service = new FilesKenBurnsEffectService(
-      {
-        error: () => undefined,
-        log: () => undefined,
-      } as unknown as LoggerService,
+      createMockLogger(),
       ffmpeg as unknown as FFmpegService,
       files as unknown as FilesService,
       captions as unknown as FilesCaptionsService,

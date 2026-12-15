@@ -11,6 +11,7 @@ import type {
 import { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { Inject, Injectable } from '@nestjs/common';
+import { RECONNECT_RESOLVED_FAILURE_CODES } from '../analytics-collection-credential';
 import {
   computeAnalyticsNextCollectAt,
   computeAnalyticsRetryCollectAt,
@@ -20,6 +21,14 @@ export interface MarkAnalyticsCollectionPendingInput {
   attemptKey: string;
   requestedAt: Date;
   targets: AnalyticsCollectionTargetRef[];
+}
+
+export interface ResumeAnalyticsAfterReconnectInput {
+  brandId: string;
+  credentialId: string;
+  organizationId: string;
+  platform: string;
+  reconnectedAt: Date;
 }
 
 @Traced()
@@ -44,6 +53,32 @@ export class PostAnalyticsCollectionStateService
       where: scopedWhere(organizationId, { id: { in: ids } }),
     });
     return new Map(rows.map((row) => [row.id, row.publishedAt]));
+  }
+
+  /** Collect again, now, the posts that stopped because the account was unusable. */
+  async resumeAfterReconnect(
+    input: ResumeAnalyticsAfterReconnectInput,
+  ): Promise<void> {
+    await this.prisma.post.updateMany({
+      data: { analyticsNextCollectAt: input.reconnectedAt },
+      where: scopedWhere(input.organizationId, {
+        AND: [
+          {
+            OR: [{ credentialId: input.credentialId }, { credentialId: null }],
+          },
+          {
+            OR: RECONNECT_RESOLVED_FAILURE_CODES.map((code) => ({
+              analyticsCollectionError: { equals: code, path: ['code'] },
+            })),
+          },
+        ],
+        analyticsCollectionState: TargetAnalyticsCollectionState.FAILED,
+        brandId: input.brandId,
+        isAnalyticsEnabled: true,
+        parentId: null,
+        platform: input.platform,
+      }),
+    });
   }
 
   async markPending(input: MarkAnalyticsCollectionPendingInput): Promise<void> {

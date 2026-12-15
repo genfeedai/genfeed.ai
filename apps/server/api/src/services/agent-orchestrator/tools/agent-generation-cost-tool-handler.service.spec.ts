@@ -5,6 +5,7 @@ import {
 import { AgentGenerationCostToolHandler } from '@api/services/agent-orchestrator/tools/agent-generation-cost-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { ModelCategory } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
@@ -67,6 +68,7 @@ function setup(options?: {
     logger as never,
     testModelCreditQuote({ findOne: async () => row } as never),
     { buildPrompt: vi.fn() } as never,
+    testMediaTaskModel(),
   );
   return {
     creditsUtilsService,
@@ -337,10 +339,10 @@ describe('AgentGenerationCostToolHandler', () => {
       }));
       const { handler } = setup({ estimateSpeech });
       const result = await handler.execute(voiceParams, ctx);
-      expect(estimateSpeech).toHaveBeenCalledWith('org-1', {
-        text: 'Hello there',
-        voiceId: 'v-1',
-      });
+      expect(estimateSpeech).toHaveBeenCalledWith(
+        { brandId: 'brand-1', organizationId: 'org-1' },
+        { text: 'Hello there', voiceId: 'v-1' },
+      );
       expect(result.data).toEqual({
         balance: 42,
         estimate: {

@@ -1,7 +1,7 @@
 import { TrendPreferencesService } from '@api/collections/trends/services/trend-preferences.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('TrendPreferencesService', () => {
   let service: TrendPreferencesService;
@@ -12,12 +12,7 @@ describe('TrendPreferencesService', () => {
       update: ReturnType<typeof vi.fn>;
     };
   };
-  let loggerService: {
-    debug: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let loggerService: MockLogger;
   const organizationId = testId('org');
   const brandId = testId('brand');
 
@@ -29,15 +24,10 @@ describe('TrendPreferencesService', () => {
         update: vi.fn(),
       },
     };
-    loggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    loggerService = createMockLogger();
     service = new TrendPreferencesService(
-      prisma as unknown as PrismaService,
-      loggerService as unknown as LoggerService,
+      asPrismaService(prisma),
+      loggerService,
     );
     vi.clearAllMocks();
   });

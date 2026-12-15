@@ -20,6 +20,7 @@ import { DevtoController } from '@api/services/integrations/devto/controllers/de
 import { DevtoService } from '@api/services/integrations/devto/services/devto.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import {
@@ -47,11 +48,7 @@ describe('DevtoController', () => {
     updateExternalProfile: ReturnType<typeof vi.fn>;
   };
 
-  const loggerMock = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerMock = createMockLogger();
 
   const mockUser = {
     organizationId: devtoOrganizationId,

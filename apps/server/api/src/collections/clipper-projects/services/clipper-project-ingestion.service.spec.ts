@@ -10,7 +10,7 @@ import type { IngredientsService } from '@api/collections/ingredients/services/i
 import type { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import type { AgentClipperRunIdentity } from '@genfeedai/contracts/interfaces';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import type { HttpService } from '@nestjs/axios';
 import {
   BadRequestException,
@@ -145,7 +145,7 @@ describe('ClipperProjectIngestionService', () => {
       ingredientsService as unknown as IngredientsService,
       presignedUploadService as unknown as PresignedUploadService,
       http as unknown as HttpService,
-      { cdnUrl: 'https://cdn.test' } as unknown as ConfigService,
+      asConfigService({ cdnUrl: 'https://cdn.test' }),
     );
   });
 

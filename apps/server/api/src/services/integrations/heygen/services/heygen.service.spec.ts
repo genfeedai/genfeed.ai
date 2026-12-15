@@ -4,6 +4,7 @@ import { ByokService } from '@api/services/byok/byok.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import { BadRequestException, ConflictException } from '@nestjs/common';
@@ -14,10 +15,7 @@ import { of, throwError } from 'rxjs';
 describe('HeyGenService', () => {
   let service: HeyGenService;
 
-  const loggerMock = {
-    error: vi.fn(),
-    log: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerMock = createMockLogger();
 
   const apiKeyHelperMock = {
     getApiKey: vi.fn().mockReturnValue('test-api-key'),

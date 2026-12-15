@@ -113,6 +113,10 @@ export interface IOrganizationSetting extends IBaseEntity {
   defaultImageModel?: string | null;
   defaultImageToVideoModel?: string | null;
   defaultMusicModel?: string | null;
+  defaultCopywritingModel?: string | null;
+  defaultRewritingModel?: string | null;
+  defaultImageEditModel?: string | null;
+  defaultVoiceModel?: string | null;
 
   isByokEnabled?: boolean;
   byokOpenrouterApiKey?: string;

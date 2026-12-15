@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MCP_CATALOG_TOOLS } from '../../mcp-catalog/catalog';
 import { MCP_SCHEDULER_TOOLS } from './scheduler.tools';
 
 const toolsByName = new Map(
@@ -6,6 +7,18 @@ const toolsByName = new Map(
 );
 
 describe('MCP_SCHEDULER_TOOLS', () => {
+  it('explains how to link an unpublished X target at both levels of discovery', () => {
+    const scheduler = MCP_CATALOG_TOOLS.find(
+      (tool) => tool.name === 'schedule_release',
+    );
+    const followUp = toolsByName.get('manage_post_follow_up');
+    for (const description of [scheduler?.description, followUp?.description]) {
+      expect(description).toMatch(/source target post ID/i);
+      expect(description).toMatch(/authorized brand.*same organization/i);
+      expect(description).toMatch(/delayMinutes.*(publication|publishes)/i);
+    }
+  });
+
   it('exposes lifecycle tools plus read-only capability discovery', () => {
     expect(MCP_SCHEDULER_TOOLS.map((tool) => tool.name).sort()).toEqual([
       'control_scheduled_release',

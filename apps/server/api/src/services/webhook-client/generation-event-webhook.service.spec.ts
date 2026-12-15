@@ -1,9 +1,9 @@
 import type { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
 import { GenerationEventWebhookService } from '@api/services/webhook-client/generation-event-webhook.service';
 import type { WebhookDispatchService } from '@api/services/webhook-client/webhook-dispatch.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 type Row = Record<string, unknown>;
@@ -57,15 +57,14 @@ describe('GenerationEventWebhookService', () => {
       },
     };
     return new GenerationEventWebhookService(
-      {
+      createMockLogger({
         error: (message: string, context: Record<string, unknown>) => {
           errors.push([message, context]);
         },
-        log: () => undefined,
         warn: (message: string, context: Record<string, unknown>) => {
           warnings.push([message, context]);
         },
-      } as unknown as LoggerService,
+      }),
       {
         dispatch: async (
           organizationId: string,
@@ -77,7 +76,7 @@ describe('GenerationEventWebhookService', () => {
           return null;
         },
       } as unknown as WebhookDispatchService,
-      hasFunnel ? ({ ingredient } as unknown as PrismaService) : undefined,
+      hasFunnel ? asPrismaService({ ingredient }) : undefined,
       hasFunnel
         ? ({
             capture: async (event: Record<string, unknown>) => {

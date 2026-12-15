@@ -1,6 +1,6 @@
 import { BillingAccountMigrationService } from '@api/collections/billing-accounts/services/billing-account-migration.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   isCrossOrgUnsafe,
   runWithTenantContext,
@@ -22,10 +22,10 @@ describe('BillingAccountMigrationService', () => {
     },
     subscription: { updateMany: vi.fn() },
   };
-  const logger = { log: vi.fn() };
+  const logger = createMockLogger();
   const service = new BillingAccountMigrationService(
-    prisma as unknown as PrismaService,
-    logger as unknown as LoggerService,
+    asPrismaService(prisma),
+    logger,
   );
 
   beforeEach(() => {

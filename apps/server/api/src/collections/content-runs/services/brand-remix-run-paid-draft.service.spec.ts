@@ -1,6 +1,5 @@
 import { BrandRemixRunPaidDraftService } from '@api/collections/content-runs/services/brand-remix-run-paid-draft.service';
 import { assembleBrandRemixRunsGraph } from '@api/collections/content-runs/services/brand-remix-runs.factory';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import {
   ContentRunStatus,
@@ -8,6 +7,7 @@ import {
   PersistedReviewDecision,
 } from '@genfeedai/contracts';
 import { brandRemixRunConfigSchema } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -37,7 +37,7 @@ describe('BrandRemixRunPaidDraftService', () => {
     providerDrafts: [] as { platform: 'meta' | 'x'; input: unknown }[],
     run: null as Record<string, unknown> | null,
   };
-  const prisma = {
+  const prisma = asPrismaService({
     contentRun: {
       findFirst: async () => state.run,
       // Another writer always commits first: the exact-config claim loses.
@@ -57,7 +57,7 @@ describe('BrandRemixRunPaidDraftService', () => {
         { id: 'post-1', reviewDecision: PersistedReviewDecision.APPROVED },
       ],
     },
-  } as unknown as PrismaService;
+  });
   const pausedMetaCampaignDraftService = {
     prepare: async (input: unknown) => {
       state.providerDrafts.push({ input, platform: 'meta' });

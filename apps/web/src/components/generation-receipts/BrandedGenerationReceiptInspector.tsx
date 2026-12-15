@@ -423,17 +423,7 @@ export default function BrandedGenerationReceiptInspector(
   );
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{t('details')}</h2>
-        <Button
-          size={ButtonSize.SM}
-          variant={ButtonVariant.SECONDARY}
-          onClick={state.refresh}
-          disabled={state.isLoading}
-        >
-          {t('refresh')}
-        </Button>
-      </div>
+      <h2 className="text-base font-semibold">{t('details')}</h2>
       {state.isLoading ? (
         <p role="status" className="text-sm">
           {t('loading')}

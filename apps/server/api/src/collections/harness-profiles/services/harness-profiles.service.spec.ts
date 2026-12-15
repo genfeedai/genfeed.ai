@@ -20,7 +20,7 @@ import {
   ContentHarnessRegistry,
   composeContentHarnessBrief,
 } from '@genfeedai/harness';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 const SCORE: IExpertPositioningScore = {
   dimensions: [
@@ -101,12 +101,7 @@ function storedProfile(
 }
 
 describe('HarnessProfilesService', () => {
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   let store: ReturnType<typeof createHarnessProfileStore>;
   let service: HarnessProfilesService;
 
@@ -254,12 +249,7 @@ describe('HarnessProfilesService', () => {
 });
 
 describe('HarnessProfilesService revisions', () => {
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   let store: ReturnType<typeof createHarnessProfileStore>;
   let service: HarnessProfilesService;
 
@@ -426,12 +416,7 @@ describe('HarnessProfilesService revisions', () => {
 });
 
 describe('HarnessProfilesService pack seeds', () => {
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   let store: ReturnType<typeof createHarnessProfileStore>;
   let service: HarnessProfilesService;
 

@@ -1,4 +1,9 @@
-import type { FilmRecipient } from '@genfeedai/contracts/constants';
+// next.config loads this file, where workspace packages resolve as types only.
+import type {
+  ChristmasRecipient,
+  EventSlug,
+  FilmRecipient,
+} from '@genfeedai/contracts/constants';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 
 const phrases = {
@@ -14,6 +19,13 @@ const phrases = {
     'mit euch in den Hauptrollen',
     'avec vous dans le premier rôle',
     'contigo en el papel protagonista',
+  ],
+  /** Shown with the offer once the event's order date has passed. */
+  notGuaranteed: [
+    'We still make your film, but we can’t guarantee it arrives in time for the day itself.',
+    'Wir machen euren Film trotzdem, können aber nicht garantieren, dass er rechtzeitig zum Fest ankommt.',
+    'Nous réalisons toujours votre film, mais nous ne pouvons pas garantir qu’il arrive à temps pour le jour J.',
+    'Seguimos haciendo tu película, pero no podemos garantizar que llegue a tiempo para el día señalado.',
   ],
   intro: [
     'Give someone the moment they recognise your story. The first train you missed together. The name of a favourite bear. We turn those little details into a narrated, animated film where the people you love are the stars.',
@@ -34,11 +46,45 @@ const phrases = {
     'Vista previa del cartel gratis, sin datos de pago',
   ],
   deadline: [
-    'Order by 23 December, 12:00 CET, for Christmas Eve',
-    'Bis 23. Dezember, 12:00 Uhr MEZ, bestellen und an Heiligabend verschenken',
-    'Commandez avant le 23 décembre à 12 h (CET) pour le réveillon',
-    'Haz tu pedido antes del 23 de diciembre a las 12:00 (CET) para Nochebuena',
+    'Order by 24 December, 10:00 CET, for Christmas Eve',
+    'Bis 24. Dezember, 10:00 Uhr MEZ, bestellen und an Heiligabend verschenken',
+    'Commandez avant le 24 décembre à 10 h (CET) pour le réveillon',
+    'Haz tu pedido antes del 24 de diciembre a las 10:00 (CET) para Nochebuena',
   ],
+  countdownOrder: [
+    'Order in time for Christmas Eve',
+    'Rechtzeitig für Heiligabend bestellen',
+    'Commandez à temps pour le réveillon',
+    'Pide a tiempo para Nochebuena',
+  ],
+  countdownLate: [
+    'Christmas is in',
+    'Weihnachten ist in',
+    'Noël est dans',
+    'Navidad llega en',
+  ],
+  countdownNext: [
+    'Christmas {year} is in',
+    'Weihnachten {year} ist in',
+    'Noël {year} est dans',
+    'Navidad {year} llega en',
+  ],
+  countdownLastCall: [
+    'Last chance',
+    'Letzte Chance',
+    'Dernière chance',
+    'Última oportunidad',
+  ],
+  countdownDaysLeft: [
+    'Only {n} days left',
+    'Nur noch {n} Tage',
+    'Plus que {n} jours',
+    'Solo quedan {n} días',
+  ],
+  countdownDays: ['Days', 'Tage', 'Jours', 'Días'],
+  countdownHours: ['Hours', 'Std.', 'Heures', 'Horas'],
+  countdownMinutes: ['Min', 'Min.', 'Min', 'Min'],
+  countdownSeconds: ['Sec', 'Sek.', 'Sec', 'Seg'],
   late: [
     'A printable poster to give while we finish your film',
     'Ein Plakat zum Ausdrucken, während dein Film entsteht',
@@ -175,10 +221,10 @@ const phrases = {
     '¿Cuándo podemos verla?',
   ],
   timeA: [
-    'Look for your story within an hour. You have 12 hours to edit it before automatic approval; late orders get a shorter edit window. Within 24 hours of approval we’ll email your MP4 for mobile and TV.',
-    'Deine Geschichte ist in etwa einer Stunde fertig. Du hast 12 Stunden Zeit, sie anzupassen, danach wird sie automatisch freigegeben; bei späten Bestellungen ist die Frist kürzer. Innerhalb von 24 Stunden nach Freigabe schicken wir dir den MP4-Link für Handy und TV per E-Mail.',
-    'Votre histoire arrive en une heure environ. Vous avez 12 heures pour la modifier avant validation automatique ; les commandes tardives ont un délai plus court. Sous 24 heures après validation, vous recevrez le lien du MP4 pour mobile et télévision.',
-    'Recibirás tu historia en aproximadamente una hora. Tienes 12 horas para editarla antes de la aprobación automática; los pedidos de última hora tienen un plazo más corto. En las 24 horas siguientes te enviaremos el enlace al MP4 para móvil y televisión.',
+    'Look for your story within an hour. You have 12 hours to edit it before automatic approval; late orders get a shorter edit window. Within a few hours of approval we’ll email your MP4 for mobile and TV.',
+    'Deine Geschichte ist in etwa einer Stunde fertig. Du hast 12 Stunden Zeit, sie anzupassen, danach wird sie automatisch freigegeben; bei späten Bestellungen ist die Frist kürzer. Wenige Stunden nach Freigabe schicken wir dir den MP4-Link für Handy und TV per E-Mail.',
+    'Votre histoire arrive en une heure environ. Vous avez 12 heures pour la modifier avant validation automatique ; les commandes tardives ont un délai plus court. Quelques heures après validation, vous recevrez le lien du MP4 pour mobile et télévision.',
+    'Recibirás tu historia en aproximadamente una hora. Tienes 12 horas para editarla antes de la aprobación automática; los pedidos de última hora tienen un plazo más corto. Pocas horas después te enviaremos el enlace al MP4 para móvil y televisión.',
   ],
   freeQ: [
     'Is the poster really free?',
@@ -296,10 +342,10 @@ const phrases = {
     'Disfrutadla juntos',
   ],
   step4Body: [
-    'Your film arrives as an MP4 within 24 hours of approval, ready for the phone or the TV on Christmas Eve.',
-    'Dein Film kommt innerhalb von 24 Stunden nach Freigabe als MP4, bereit für Handy oder Fernseher an Heiligabend.',
-    'Votre film arrive en MP4 sous 24 heures après validation, prêt pour le mobile ou la télévision le soir du réveillon.',
-    'Tu película llega en MP4 en las 24 horas siguientes a la aprobación, lista para el móvil o la tele en Nochebuena.',
+    'Your film arrives as an MP4 within a few hours of approval, ready for the phone or the TV on Christmas Eve.',
+    'Dein Film kommt wenige Stunden nach Freigabe als MP4, bereit für Handy oder Fernseher an Heiligabend.',
+    'Votre film arrive en MP4 quelques heures après validation, prêt pour le mobile ou la télévision le soir du réveillon.',
+    'Tu película llega en MP4 pocas horas después de la aprobación, lista para el móvil o la tele en Nochebuena.',
   ],
   example: ['Example', 'Beispiel', 'Exemple', 'Ejemplo'],
   scenesTitle: [
@@ -491,10 +537,10 @@ const phrases = {
     'Aprobar y crear mi película',
   ],
   render: [
-    'Your film is in production. Look for an email within 24 hours.',
-    'Dein Film entsteht. Du erhältst innerhalb von 24 Stunden eine E-Mail.',
-    'Votre film est en cours de création. Vous recevrez un e-mail sous 24 heures.',
-    'Estamos creando tu película. Recibirás un correo en 24 horas.',
+    'Your film is in production. Look for an email within a few hours.',
+    'Dein Film entsteht. Du erhältst in wenigen Stunden eine E-Mail.',
+    'Votre film est en cours de création. Vous recevrez un e-mail d’ici quelques heures.',
+    'Estamos creando tu película. Recibirás un correo en unas horas.',
   ],
   failed: [
     'We couldn’t complete the story. Contact support with your order email.',
@@ -611,11 +657,162 @@ const examples = {
     'Regala el recuerdo de un paseo por la nieve y una broma que solo entendéis.',
   ],
 } as const;
-export function filmCopy(locale: MarketingLocale) {
+type FilmText = {
+  film: Record<keyof typeof phrases, string>;
+  recipients: Record<ChristmasRecipient, { title: string; example: string }>;
+};
+
+export function fallbackFilmText(locale: MarketingLocale): FilmText {
   const i = { en: 0, de: 1, fr: 2, es: 3 }[locale];
   return {
-    t: (key: keyof typeof phrases) => phrases[key][i],
-    gift: (key: FilmRecipient) => gifts[key][i],
-    example: (key: FilmRecipient) => examples[key][i],
+    film: Object.fromEntries(
+      Object.entries(phrases).map(([key, values]) => [key, values[i]]),
+    ) as FilmText['film'],
+    recipients: Object.fromEntries(
+      Object.entries(gifts).map(([key, values]) => [
+        key,
+        {
+          title: values[i],
+          example: examples[key as ChristmasRecipient][i],
+        },
+      ]),
+    ) as FilmText['recipients'],
+  };
+}
+
+const VALENTINES_TITLE = [
+  'Your own Valentine’s film, starring you',
+  'Euer eigener Valentinsfilm mit euch in den Hauptrollen',
+  'Votre film de Saint-Valentin, avec vous dans le premier rôle',
+  'Tu película de San Valentín, contigo en el papel protagonista',
+] as const;
+
+const OCCASION_TITLE = [
+  'Your own film, starring you',
+  'Euer eigener Film mit euch in den Hauptrollen',
+  'Votre propre film, avec vous dans le premier rôle',
+  'Tu propia película, contigo en el papel protagonista',
+] as const;
+
+/** The email notice of an event without an order date, which sends no deadline email. */
+const UNDATED_NOTICE = [
+  'We’ll email your private preview link and up to three reminders. Unsubscribe at any time. Unpurchased previews are deleted after 12 months.',
+  'Du erhältst deinen privaten Vorschaulink und bis zu drei Erinnerungen. Jederzeit abbestellbar. Ungekaufte Vorschauen werden nach 12 Monaten gelöscht.',
+  'Vous recevrez votre lien privé et jusqu’à trois rappels. Désabonnement à tout moment. Les aperçus sans achat sont effacés après 12 mois.',
+  'Te enviaremos el enlace privado y hasta tres recordatorios. Puedes darte de baja cuando quieras. Las vistas previas sin compra se eliminan a los 12 meses.',
+] as const;
+
+/** The recipients of every event but Christmas, which has its own. */
+const recipientLabels: Record<
+  Exclude<FilmRecipient, 'everything'>,
+  readonly string[]
+> = {
+  partner: [
+    'For your partner',
+    'Für deine große Liebe',
+    'Pour votre moitié',
+    'Para tu pareja',
+  ],
+  friends: [
+    'For your best friend',
+    'Für deine beste Freundin oder deinen besten Freund',
+    'Pour votre meilleur ami ou meilleure amie',
+    'Para tu mejor amigo o amiga',
+  ],
+  abroad: [
+    'For someone you love who lives far away',
+    'Für einen lieben Menschen, der weit weg wohnt',
+    'Pour un proche qui vit loin de vous',
+    'Para alguien a quien quieres y que vive lejos',
+  ],
+  kids: [
+    'For your children',
+    'Für deine Kinder',
+    'Pour vos enfants',
+    'Para tus hijos',
+  ],
+  parents: [
+    'For your parents',
+    'Für deine Eltern',
+    'Pour vos parents',
+    'Para tus padres',
+  ],
+  grandparents: [
+    'For your grandparents',
+    'Für deine Großeltern',
+    'Pour vos grands-parents',
+    'Para tus abuelos',
+  ],
+  siblings: [
+    'For your brother or sister',
+    'Für deinen Bruder oder deine Schwester',
+    'Pour votre frère ou votre sœur',
+    'Para tu hermano o hermana',
+  ],
+  family: [
+    'For the whole family',
+    'Für die ganze Familie',
+    'Pour toute la famille',
+    'Para toda la familia',
+  ],
+  host: [
+    'For your host',
+    'Für deine Gastgeber',
+    'Pour vos hôtes',
+    'Para tus anfitriones',
+  ],
+  mum: ['For your mother', 'Für Mama', 'Pour maman', 'Para mamá'],
+  dad: ['For your father', 'Für Papa', 'Pour papa', 'Para papá'],
+  couple: [
+    'For the newlyweds',
+    'Für das Brautpaar',
+    'Pour les jeunes mariés',
+    'Para los recién casados',
+  ],
+  colleague: [
+    'For a colleague',
+    'Für eine Kollegin oder einen Kollegen',
+    'Pour un ou une collègue',
+    'Para un compañero o compañera de trabajo',
+  ],
+};
+
+declare const __CHRISTMAS_FILM_TEXT__: string;
+const imported: Record<MarketingLocale, FilmText> | undefined =
+  typeof __CHRISTMAS_FILM_TEXT__ === 'string'
+    ? JSON.parse(__CHRISTMAS_FILM_TEXT__)
+    : undefined;
+
+/**
+ * The order flow's words are the same for every event: only its title and its
+ * recipients name one. `gift` and `example` belong to the Christmas page.
+ */
+export function filmCopy(
+  locale: MarketingLocale,
+  slug: EventSlug = 'christmas',
+) {
+  const i = { en: 0, de: 1, fr: 2, es: 3 }[locale];
+  const copy = imported?.[locale];
+  const gift = (key: ChristmasRecipient) =>
+    copy?.recipients[key].title ?? gifts[key][i];
+  const isChristmas = slug === 'christmas';
+  const labels: Partial<Record<FilmRecipient, readonly string[]>> = isChristmas
+    ? gifts
+    : recipientLabels;
+  const own: Partial<Record<keyof typeof phrases, string>> = isChristmas
+    ? {}
+    : slug === 'valentines-day'
+      ? { title: VALENTINES_TITLE[i] }
+      : { title: OCCASION_TITLE[i], notice: UNDATED_NOTICE[i] };
+  return {
+    t: (key: keyof typeof phrases) =>
+      own[key] ?? copy?.film[key] ?? phrases[key][i],
+    gift,
+    /** The questionnaire's option for one of the event's recipients. */
+    recipient: (key: FilmRecipient) =>
+      (isChristmas && copy?.recipients[key as ChristmasRecipient]?.title) ||
+      (labels[key]?.[i] ?? key),
+    example: (key: ChristmasRecipient) =>
+      copy?.recipients[key].example ?? examples[key][i],
   };
 }

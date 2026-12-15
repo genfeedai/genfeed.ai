@@ -9,7 +9,7 @@ import {
 } from '@api/analytics/analytics-collection-authorization';
 import {
   attributionFailureFor,
-  isAnalyticsAttributionFailure,
+  isAnalyticsAccountFailure,
   resolveAnalyticsCollectionCredential,
 } from '@api/analytics/analytics-collection-credential';
 import { classifyAnalyticsCollectionError } from '@api/analytics/analytics-collection-state';
@@ -338,10 +338,7 @@ export class AnalyticsProviderCollectionService {
         `Failed to collect ${platformLabel} analytics for post ${post.id}`,
         error,
       );
-      if (
-        !failure.isRetryable &&
-        !isAnalyticsAttributionFailure(failure.code)
-      ) {
+      if (!failure.isRetryable && !isAnalyticsAccountFailure(failure.code)) {
         await this.disableAnalytics(post.id, authorization);
       }
       throw error;

@@ -19,7 +19,7 @@ import {
   AnalyticsOrgLeaderboardSerializer,
   AnalyticsOrgStatsSerializer,
 } from '@genfeedai/serializers';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ForbiddenException } from '@nestjs/common';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -150,7 +150,7 @@ describe('AnalyticsAdminController', () => {
           limit,
         ),
     } as unknown as EntityLeaderboardService;
-    const logger = { log: () => undefined } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     controller = new AnalyticsAdminController(
       logger,

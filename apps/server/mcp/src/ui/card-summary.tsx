@@ -13,15 +13,17 @@ import type {
   PreviewBridge,
   SummaryCardProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
+import { WORKFLOW_REVIEW_PREFIX } from '@mcp/ui/card-approval-proof';
 import { BriefComposer } from '@mcp/ui/card-composer';
 import {
   FactValue,
   FollowUpFeedback,
   followUpLabel,
+  isFollowUpLocked,
   MetricList,
   StatusText,
 } from '@mcp/ui/card-parts';
-import { record, safeUrl, trustedAvatarUrl } from '@mcp/ui/card-urls';
+import { record, safeUrl, trustedImageUrl } from '@mcp/ui/card-urls';
 import Card from '@ui/card/Card';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
@@ -140,7 +142,7 @@ function SummaryIdentity({
 }) {
   const account = item.account && {
     ...item.account,
-    avatarUrl: trustedAvatarUrl(item.account.avatarUrl, bridge.origins),
+    avatarUrl: trustedImageUrl(item.account.avatarUrl, bridge.origins),
   };
   const handle = item.facts?.find((fact) => fact.label === 'Handle')?.value;
   if (account)
@@ -163,7 +165,7 @@ function SummaryIdentity({
           name={item.title}
           onLoadingStatusChange={() => bridge.resize()}
           size="lg"
-          src={trustedAvatarUrl(item.avatarUrl, bridge.origins)}
+          src={trustedImageUrl(item.avatarUrl, bridge.origins)}
         />
         <span className="min-w-0 leading-tight">
           <Heading as="h2" size="sm" className="truncate">
@@ -203,13 +205,14 @@ function withTrustedAvatars(
       ...item,
       account: item.account && {
         ...item.account,
-        avatarUrl: trustedAvatarUrl(item.account.avatarUrl, origins),
+        avatarUrl: trustedImageUrl(item.account.avatarUrl, origins),
       },
-      avatarUrl: trustedAvatarUrl(item.avatarUrl, origins),
+      avatarUrl: trustedImageUrl(item.avatarUrl, origins),
     })),
   };
 }
 export function SummaryCard({
+  renderMedia,
   item,
   bridge,
   isActionPending,
@@ -229,12 +232,13 @@ export function SummaryCard({
     (fact) => !hasIdentity || fact.label !== 'Handle',
   );
   const metrics = item.metrics ?? [];
-  // A scheduling review card offers Request changes, and says Rejected.
+  // Scheduling and workflow reviews both use Reject.
   const isReview = Boolean(
     item.actions?.some(
       (action) =>
         action.kind === 'resolve_approval' &&
-        action.decision === 'request_changes',
+        (action.decision === 'request_changes' ||
+          action.approvalId.startsWith(WORKFLOW_REVIEW_PREFIX)),
     ),
   );
   const statusNode = resolvedDecision ? (
@@ -290,6 +294,26 @@ export function SummaryCard({
         </div>
         {item.description && (
           <Description content={item.description} bridge={bridge} />
+        )}
+        {item.media?.map(
+          ({ id, kind, url }, index) =>
+            url && (
+              <div key={id} className="flex flex-col gap-1">
+                {renderMedia({
+                  ...item,
+                  kind,
+                  url,
+                  title: `Reference ${index + 1}`,
+                })}
+                <Button
+                  variant={ButtonVariant.GHOST}
+                  withWrapper={false}
+                  onClick={() => openExternal(bridge, url)}
+                >
+                  Open reference {index + 1}
+                </Button>
+              </div>
+            ),
         )}
         {item.composer && !resolvedDecision ? (
           <BriefComposer
@@ -372,7 +396,11 @@ export function SummaryCard({
                   isDisabled={
                     (isBrand && isSelected) ||
                     isActionPending ||
-                    Boolean(followUpState && followUpState.status !== 'failed')
+                    (action.kind === 'follow_up'
+                      ? isFollowUpLocked(action, followUpState)
+                      : Boolean(
+                          followUpState && followUpState.status !== 'failed',
+                        ))
                   }
                   aria-pressed={
                     action.kind === 'follow_up'

@@ -3,67 +3,22 @@ import {
   isCinematicPromptCategory,
   loadCinematicLexiconGuidance,
   resolveEnhancePromptSystemPrompt,
-  translateNaiveCinematicLanguage,
 } from '@api/endpoints/ai-actions/prompts/cinematic-enhancement';
-import { CINEMATIC_LEXICON } from '@api/endpoints/ai-actions/prompts/cinematic-lexicon';
 import { PromptCategory } from '@genfeedai/contracts';
-
-const NAIVE_PROMPT_BENCHMARK: ReadonlyArray<{
-  prompt: string;
-  subject: string;
-}> = [
-  {
-    prompt: 'shot from above looking down on a red jacket survivor, moody',
-    subject: 'red jacket survivor',
-  },
-  {
-    prompt: 'make it look dramatic from above, a desert tower',
-    subject: 'desert tower',
-  },
-  {
-    prompt: 'close on her face in the dark',
-    subject: 'her face',
-  },
-  {
-    prompt: 'camera moves toward him slowly',
-    subject: 'him',
-  },
-  {
-    prompt: 'two people talking, wide',
-    subject: 'two people',
-  },
-  {
-    prompt: 'sunset light on Anna',
-    subject: 'Anna',
-  },
-  {
-    prompt: 'spin around the car',
-    subject: 'the car',
-  },
-  {
-    prompt: 'make it feel like a dream, blurry background, a lighthouse',
-    subject: 'lighthouse',
-  },
-  {
-    prompt: 'cut quickly between shots of the city',
-    subject: 'the city',
-  },
-  {
-    prompt: 'hero walks toward camera in slow motion',
-    subject: 'hero',
-  },
-];
+import { PRODUCTION_VOCABULARY } from '@genfeedai/contracts/constants/production-vocabulary.constant';
 
 describe('cinematic enhancement', () => {
   it('ships at least 100 named techniques across every lexicon category', () => {
-    expect(CINEMATIC_LEXICON.length).toBeGreaterThanOrEqual(100);
+    expect(PRODUCTION_VOCABULARY.length).toBeGreaterThanOrEqual(100);
 
     const categories = new Set(
-      CINEMATIC_LEXICON.map((entry) => entry.category),
+      PRODUCTION_VOCABULARY.map((entry) => entry.category),
     );
     expect(categories).toEqual(
       new Set([
+        'art-style',
         'camera-movement',
+        'film-genre',
         'color-grade',
         'editing-transitions',
         'framing-composition',
@@ -73,7 +28,7 @@ describe('cinematic enhancement', () => {
       ]),
     );
 
-    for (const entry of CINEMATIC_LEXICON) {
+    for (const entry of PRODUCTION_VOCABULARY) {
       expect(entry.name.trim().length).toBeGreaterThan(0);
       expect(entry.definition.trim().length).toBeGreaterThan(0);
       expect(entry.whenToUse.trim().length).toBeGreaterThan(0);
@@ -129,17 +84,8 @@ describe('cinematic enhancement', () => {
     expect(imagePrompt).toContain('Color and grade');
     expect(imagePrompt).toContain('lifted blacks');
     expect(imagePrompt).toContain('three-quarter light');
-  });
-
-  it('rewrites naive lens and color phrases into lexicon terms', () => {
-    expect(
-      translateNaiveCinematicLanguage(
-        'portrait of Mia with compressed background',
-      ),
-    ).toBe('portrait of Mia with telephoto compression');
-    expect(translateNaiveCinematicLanguage('Mia in muted colors')).toBe(
-      'Mia in desaturated palette',
-    );
+    expect(imagePrompt).toContain('film noir');
+    expect(imagePrompt).toMatch(/high-angle shot: .* Plain words: from above/);
   });
 
   it('omits lexicon guidance for text-only enhancement system prompts', () => {
@@ -156,25 +102,11 @@ describe('cinematic enhancement', () => {
   });
 
   it('keeps subject pronouns out of lexicon aliases', () => {
-    for (const technique of CINEMATIC_LEXICON) {
+    for (const technique of PRODUCTION_VOCABULARY) {
       for (const alias of technique.aliases) {
         expect(alias.toLowerCase()).not.toMatch(/\bhim\b/);
         expect(alias.toLowerCase()).not.toMatch(/\bher\b/);
       }
-    }
-  });
-
-  it('rewrites 10 naive prompts with at least one lexicon term and preserved subject', () => {
-    const names = new Set(CINEMATIC_LEXICON.map((entry) => entry.name));
-
-    for (const { prompt, subject } of NAIVE_PROMPT_BENCHMARK) {
-      const enhanced = translateNaiveCinematicLanguage(prompt);
-      const usedTerms = [...names].filter((name) =>
-        enhanced.toLowerCase().includes(name.toLowerCase()),
-      );
-
-      expect(enhanced.toLowerCase()).toContain(subject.toLowerCase());
-      expect(usedTerms.length).toBeGreaterThanOrEqual(1);
     }
   });
 

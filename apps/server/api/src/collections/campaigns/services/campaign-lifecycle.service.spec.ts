@@ -1,7 +1,6 @@
 import { CampaignLifecycleService } from '@api/collections/campaigns/services/campaign-lifecycle.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PostLifecycleService } from '@api/index';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ContentCampaignItemOutcomeStatus,
   ContentCampaignLifecycleAction,
@@ -9,6 +8,7 @@ import {
   ReviewDecision,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -57,10 +57,10 @@ function asMock(fn: unknown) {
 }
 
 describe('CampaignLifecycleService', () => {
-  const prisma = {
+  const prisma = asPrismaService({
     campaign: { findFirst: vi.fn(), update: vi.fn() },
     post: { findMany: vi.fn() },
-  } as unknown as PrismaService;
+  });
   const postLifecycleService = {
     transition: vi.fn(),
   };

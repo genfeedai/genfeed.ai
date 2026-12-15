@@ -1,5 +1,5 @@
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it } from 'vitest';
 import { AssetGateService } from './asset-gate.service';
 import type { OrganizationSettingsService } from './organization-settings.service';
@@ -45,11 +45,11 @@ function gateOver(rows: SettingsRow[], options: { isDown?: boolean } = {}) {
         invalidated.push(organizationId);
       },
     } as unknown as AccessBootstrapCacheService,
-    {
+    createMockLogger({
       warn: (message: string) => {
         warnings.push(message);
       },
-    } as unknown as LoggerService,
+    }),
   );
   return { invalidated, service, table, warnings };
 }

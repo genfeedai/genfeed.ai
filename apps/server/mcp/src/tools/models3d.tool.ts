@@ -1,6 +1,6 @@
 import type { ClientService } from '@mcp/services/client.service';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
 import { models3dToolSchemas } from '@mcp/tools/models3d.schemas';
+import { toolDataText } from '@mcp/ui/card-text';
 
 export const MODELS3D_TOOL_NAMES = new Set(Object.keys(models3dToolSchemas));
 
@@ -25,6 +25,6 @@ export async function handleModels3dTool(
   }
   return {
     structuredContent: { data: result },
-    content: [{ type: 'text' as const, text: formatToolData(result) }],
+    content: [{ type: 'text' as const, text: toolDataText(result, name) }],
   };
 }

@@ -8,7 +8,7 @@ import { TurboContentService } from '@api/services/turbo-content/turbo-content.s
 import { TURBO_CONTENT_ACTION_IDS } from '@api/services/turbo-content/turbo-content-workflow-definition';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('TurboContentService', () => {
   const request: TurboContentRequest = {
@@ -43,7 +43,7 @@ describe('TurboContentService', () => {
     brands as unknown as BrandsService,
     workflowRunner as unknown as SystemWorkflowRunnerService,
     workflowQueue as unknown as WorkflowExecutionQueueService,
-    { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     harness as unknown as HarnessGenerationService,
   );
 

@@ -261,7 +261,9 @@ export class ReplyCandidatePrefilterService {
         : undefined,
       candidate.metrics
         ? `Engagement: ${[
-            `likes ${candidate.metrics.likes}`,
+            typeof candidate.metrics.likes === 'number'
+              ? `likes ${candidate.metrics.likes}`
+              : undefined,
             typeof candidate.metrics.comments === 'number'
               ? `comments ${candidate.metrics.comments}`
               : undefined,

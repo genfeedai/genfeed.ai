@@ -43,7 +43,7 @@ rules:
   adhoc-packages:
     ignore:
       # The Vercel CLI is installed at an exact version (vercel@65.9.0).
-      - _deploy-hosted-saas-vercel-promote.yml:68
+      - _deploy-hosted-saas-vercel-promote.yml:77
 
   superfluous-actions:
     ignore:

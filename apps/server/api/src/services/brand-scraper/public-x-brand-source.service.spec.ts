@@ -1,5 +1,5 @@
 import type { CacheService } from '@api/services/cache/cache.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PublicXBrandSourceService } from './public-x-brand-source.service';
 import { publicXHandle } from './public-x-handle.util';
@@ -15,7 +15,7 @@ function setup(bearer: string | undefined = 'test-app-token') {
     ),
   };
   const service = new PublicXBrandSourceService(
-    { get: () => bearer } as unknown as ConfigService,
+    asConfigService({ get: () => bearer }),
     cache as unknown as CacheService,
   );
   const fetcher = vi.fn<typeof fetch>();

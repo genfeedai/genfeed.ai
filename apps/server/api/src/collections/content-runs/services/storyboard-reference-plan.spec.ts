@@ -74,6 +74,7 @@ const videoAnalysis: ReferenceVideoAnalysis = {
       overlays: [
         {
           text: 'Day 1',
+          rewrite: 'Your first class',
           startSeconds: 0.4,
           endSeconds: 3,
           position: 'top center',
@@ -104,6 +105,7 @@ const imageAnalysis: ReferenceImageAnalysis = {
   overlays: [
     {
       text: 'NEW',
+      rewrite: 'Fresh drop',
       startSeconds: null,
       endSeconds: null,
       position: 'top right',
@@ -153,10 +155,27 @@ describe('assembleReversedVideoPlan', () => {
       'Close-up push in on legs as the carriage slides out.',
     );
     expect(slide.notes).toBe(
-      'On-screen text: "Day 1" 0.4-3.0 s, top center, word by word\nNeeds: character_face Shayla',
+      'On-screen text: "Your first class" 0.4-3.0 s, top center, word by word\nNeeds: character_face Shayla',
     );
     expect(plan.shots[0].cuts).toBeUndefined();
     expect(plan.shots[0].notes).toBeUndefined();
+    expect(plan.logline).toBe('A first session on the reformer.');
+    expect(JSON.stringify(plan.shots)).not.toContain('Day 1');
+  });
+
+  it('says where an imported reference came from in the logline', () => {
+    const plan = assembleReversedVideoPlan(
+      {
+        current: emptyPlan,
+        model,
+        provenance: 'Meta ad by Acme (123)',
+        runtimeBudgetSeconds: 30,
+      },
+      videoAnalysis,
+    );
+    expect(plan.logline).toBe(
+      'Structure from Meta ad by Acme (123). A first session on the reformer.',
+    );
   });
 
   it('keeps the cast and style references of the plan', () => {
@@ -206,6 +225,7 @@ describe('shot notes', () => {
   it('keep inside the shot limit', () => {
     const overlays = Array.from({ length: 6 }, (_, index) => ({
       text: `${index} ${'x'.repeat(190)}`,
+      rewrite: `${index} ${'y'.repeat(190)}`,
       startSeconds: null,
       endSeconds: null,
       position: '',
@@ -260,8 +280,19 @@ describe('assembleReversedImagePlan', () => {
       durationSeconds: 4,
       stillAssetId: 'seed-image',
       notes:
-        'Composition: Subject on the left third, shallow depth, eye-level.\nOn-screen text: "NEW", top right\nNeeds: environment Rooftop',
+        'Composition: Subject on the left third, shallow depth, eye-level.\nOn-screen text: "Fresh drop", top right\nNeeds: environment Rooftop',
     });
+  });
+
+  it('notes where an imported image came from and keeps its words out', () => {
+    const plan = assembleReversedImagePlan(
+      { current: emptyPlan, model, provenance: 'Meta ad by Acme (123)' },
+      'reference-image',
+      imageAnalysis,
+    );
+    const notes = plan.shots[0].notes ?? '';
+    expect(notes.split('\n')[0]).toBe('Structure from Meta ad by Acme (123).');
+    expect(notes).not.toContain('NEW');
   });
 
   it('adds one shot after the written ones', () => {

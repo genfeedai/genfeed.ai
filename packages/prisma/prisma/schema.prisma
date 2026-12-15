@@ -1242,6 +1242,14 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   defaultImageModel        String?
   defaultImageToVideoModel String?
   defaultMusicModel        String?
+  /// Writes new text. Empty inherits the organization.
+  defaultCopywritingModel  String?
+  /// Rewrites existing text. Empty inherits the organization.
+  defaultRewritingModel    String?
+  /// Changes an existing image. Empty inherits the organization.
+  defaultImageEditModel    String?
+  /// Speaks text. Empty inherits the organization.
+  defaultVoiceModel        String?
   agentConfig              Json         @default("{}")
   createdAt                DateTime     @default(now())
   updatedAt                DateTime     @updatedAt
@@ -2047,6 +2055,14 @@ model OrganizationSetting {
   defaultVideoModel              String?
   defaultImageToVideoModel       String?
   defaultMusicModel              String?
+  /// Writes new text. Empty uses the system default.
+  defaultCopywritingModel        String?
+  /// Rewrites existing text. Empty uses the system default.
+  defaultRewritingModel          String?
+  /// Changes an existing image. Empty uses the system default.
+  defaultImageEditModel          String?
+  /// Speaks text. Empty uses the system default.
+  defaultVoiceModel              String?
   agentPolicy                    Json              @default("{}")
   moduleOverrides                Json              @default("{}")
   // #5502 founder release preview. Only platform admins set it; on cloud,
@@ -9789,6 +9805,8 @@ model OutlierCreator {
   externalId     String
   handle         String
   displayName    String?
+  /// The platform's own link to the profile picture, never a re-hosted copy.
+  avatarUrl      String?
   followersCount Int?
   nicheTags      String[]      @default([])
   /// Where nicheTags came from: seed (the hand list) | rules (hashtags) | model.
@@ -9841,7 +9859,8 @@ model OutlierReadBudget {
 
 /// A listed post of a tracked creator: it beat that creator's typical post by
 /// the outlier threshold or more (#11641). Numbers, a link and short text
-/// only: never a video file or a re-hosted thumbnail.
+/// only: never a video file or a re-hosted thumbnail. `coverUrl` is the
+/// platform's own link to the cover and can expire between reads.
 model OutlierPost {
   id             String         @id @default(cuid())
   creatorId      String
@@ -9853,6 +9872,9 @@ model OutlierPost {
   views          Float
   likes          Float?
   comments       Float?
+  shares         Float?
+  saves          Float?
+  coverUrl       String?
   /// When the counts above were read; they are refreshed at least every 30 days.
   countsReadAt   DateTime
   medianViews    Float
@@ -9936,8 +9958,9 @@ model PostFollowUp {
   sourcePostId String
   sourcePost Post @relation(fields: [sourcePostId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Cascade, map: "post_follow_ups_source_post_scope_fkey")
   /// The connected account that publishes the follow-up.
+  destinationBrandId String
   destinationCredentialId String
-  destinationCredential Credential @relation(fields: [destinationCredentialId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Cascade, map: "post_follow_ups_credential_scope_fkey")
+  destinationCredential Credential @relation(fields: [destinationCredentialId, organizationId, destinationBrandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Restrict, map: "post_follow_ups_credential_scope_fkey")
   /// PostFollowUpAction; the post_follow_ups_action_check CHECK pins it.
   action String
   commentary String @default("")

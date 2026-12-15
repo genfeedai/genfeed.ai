@@ -1,3 +1,5 @@
+import { giftPath } from '@data/gift-paths';
+import { publicGifts } from '@data/gifts.server';
 import HomeAgents from '@web-components/home/_agents';
 import HomeAsks from '@web-components/home/_asks';
 import HomeCTA from '@web-components/home/_cta';
@@ -29,6 +31,7 @@ export default function HomeContent({
   locale = DEFAULT_MARKETING_LOCALE,
   proof,
 }: HomeContentProps) {
+  const hub = publicGifts.get(giftPath(locale, 'gifts'));
   const campaign = locale === 'en' ? HOME_CAMPAIGN_EN : undefined;
   return (
     <HomeReveal>
@@ -44,7 +47,10 @@ export default function HomeContent({
       <HomePricing locale={locale} />
       <HomeFaq locale={locale} />
       <HomeCTA locale={locale} />
-      <HomeFooter locale={locale} />
+      <HomeFooter
+        locale={locale}
+        giftHub={hub ? { href: hub.path, label: hub.title } : undefined}
+      />
     </HomeReveal>
   );
 }

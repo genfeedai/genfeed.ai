@@ -9,13 +9,13 @@ import type { AccessBootstrapCacheService } from '@api/common/services/access-bo
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   CreditTransactionCategory,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -49,12 +49,7 @@ describe.skipIf(!connectionString)(
       if (!prisma) throw new Error('A test database URL is required');
       return prisma;
     };
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
     let suffix: string;
     let reader: Workspace;
     let creator: Workspace;
@@ -130,7 +125,7 @@ describe.skipIf(!connectionString)(
       suffix = randomUUID();
       reader = workspace('reader');
       creator = workspace('creator');
-      const prismaService = database() as unknown as PrismaService;
+      const prismaService = asPrismaService(database());
       const transaction = new TransactionUtil(prismaService, logger);
       const balance = new CreditBalanceService(prismaService, logger);
       const ledger = new CreditTransactionsService(

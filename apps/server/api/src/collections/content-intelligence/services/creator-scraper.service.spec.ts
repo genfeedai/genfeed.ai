@@ -9,7 +9,7 @@ import {
   ContentIntelligencePlatform,
   CreatorAnalysisStatus,
 } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockApifyService = {
@@ -27,18 +27,14 @@ const mockContentIntelligenceService = {
   updateStatus: vi.fn(),
 };
 
-const mockLogger = {
-  error: vi.fn(),
-  log: vi.fn(),
-  warn: vi.fn(),
-};
+const mockLogger = createMockLogger();
 
 function makeService() {
   return new CreatorScraperService(
     mockApifyService as unknown as ApifyService,
     mockTwitterService as unknown as TwitterService,
     mockContentIntelligenceService as unknown as ContentIntelligenceService,
-    mockLogger as unknown as LoggerService,
+    mockLogger,
   );
 }
 

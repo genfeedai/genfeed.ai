@@ -95,6 +95,28 @@ describe('structured-media-prompt-output.util', () => {
     expect(parsed?.prompt).toContain('Ambient audio of tires on wet asphalt.');
   });
 
+  it('keeps reported translations apart from the prompt and drops malformed ones', () => {
+    const parsed = parseStructuredMediaPromptResponse(
+      JSON.stringify({
+        assetType: 'video',
+        camera: 'high-angle shot',
+        subject: 'a diner',
+        vocabulary: [
+          { heard: 'from above', term: 'high-angle shot' },
+          { heard: 4, term: 'close-up' },
+          'close-up',
+        ],
+      }),
+      'video',
+    );
+
+    expect(parsed?.vocabulary).toEqual([
+      { heard: 'from above', term: 'high-angle shot' },
+    ]);
+    expect(parsed?.structuredPrompt).not.toHaveProperty('vocabulary');
+    expect(parsed?.prompt).not.toContain('from above');
+  });
+
   it('returns null for plain prose replies so callers can fall back gracefully', () => {
     expect(
       parseStructuredMediaPromptResponse(

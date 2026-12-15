@@ -1,5 +1,6 @@
 import { PromptParser } from '@api/helpers/utils/prompt-parser/prompt-parser.util';
 import { PromptCategory } from '@genfeedai/contracts';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 
 describe('PromptParser', () => {
@@ -8,9 +9,9 @@ describe('PromptParser', () => {
 
   beforeEach(() => {
     configServiceGetMock = vi.fn();
-    configService = {
+    configService = asConfigService({
       get: configServiceGetMock,
-    } as unknown as ConfigService;
+    });
   });
 
   describe('parsePrompt', () => {

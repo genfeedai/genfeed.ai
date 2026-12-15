@@ -662,3 +662,23 @@ Contributions are welcome! Please see the monorepo [CONTRIBUTING.md](https://git
 ## License
 
 MIT
+
+### Edit in the Desktop terminal
+
+Run these commands from the workspace folder. Inputs and outputs stay inside
+that folder. Each command prints the job and its receipt as JSON. It never
+uploads the result or replaces an existing output.
+
+```sh
+gf edit trim source.mov clip.mp4 --start 2.5 --duration 6
+gf edit render scene.tsx animation.mp4 --width 1080 --height 1920 --frames 150
+```
+
+Install FFmpeg and ffprobe locally. Trimming uses H.264 and keeps the first
+audio track if present. For custom Remotion and Three.js code, run the
+[isolated coordinator](../../scripts/visual-code/README.md) on local Linux
+or in a local Linux VM with authenticated loopback forwarding to port 8789.
+Set the matching `VISUAL_CODE_RENDERER_TOKEN` in the terminal. Use a
+self-contained VisualComposition with no staged assets. Rendering uses 30 fps
+for up to 30 seconds. An unavailable sandbox stops the command. No source
+runs in the terminal process. Local outputs are limited to 64 MiB.

@@ -1,21 +1,14 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { InProcessRedisService } from '@libs/redis/in-process-redis.service';
 import { RedisModule } from '@libs/redis/redis.module';
 import { RedisService } from '@libs/redis/redis.service';
 import type { FactoryProvider } from '@nestjs/common';
-import { describe, expect, it, type Mocked, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 class TestConfigModule {}
 class TestConfigService {}
 
-const mockLoggerService: Mocked<
-  Pick<LoggerService, 'debug' | 'error' | 'log' | 'warn'>
-> = {
-  debug: vi.fn(),
-  error: vi.fn(),
-  log: vi.fn(),
-  warn: vi.fn(),
-};
+const mockLoggerService: MockLogger = createMockLogger();
 
 function getRedisFactory(): FactoryProvider<RedisService> {
   const dynamicModule = RedisModule.forRoot({
@@ -57,10 +50,7 @@ describe('RedisModule.forRoot', () => {
       get: vi.fn<(key: string) => string | undefined>(() => undefined),
     };
 
-    const service = factory.useFactory(
-      configService,
-      mockLoggerService as unknown as LoggerService,
-    );
+    const service = factory.useFactory(configService, mockLoggerService);
 
     expect(service).toBeInstanceOf(RedisService);
     expect(service).not.toBeInstanceOf(InProcessRedisService);
@@ -74,10 +64,7 @@ describe('RedisModule.forRoot', () => {
       ),
     };
 
-    const service = factory.useFactory(
-      configService,
-      mockLoggerService as unknown as LoggerService,
-    );
+    const service = factory.useFactory(configService, mockLoggerService);
 
     expect(service).toBeInstanceOf(InProcessRedisService);
   });

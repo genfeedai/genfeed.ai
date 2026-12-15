@@ -204,6 +204,12 @@ describe('MCP approval selected-model pricing', () => {
 
   it('names the input to change when a quote is unavailable', async () => {
     const { service, estimate, context } = build();
+    estimate.mockResolvedValue({
+      credits: null,
+      isAvailable: false,
+      modelKey: null,
+      unavailableReason: 'INSUFFICIENT_INPUT',
+    });
     await expect(
       service.prepare('generate', { type: 'image' }, context),
     ).rejects.toThrow(/Pass model with a key from get_generation_options/);
@@ -242,9 +248,24 @@ describe('MCP approval selected-model pricing', () => {
     expect(request).not.toHaveProperty('modelKey');
   });
 
+  it('quotes the saved model for the brand, and the router only for Auto', async () => {
+    const { service, estimate, context } = build();
+    const brandContext = { ...context, brandId: 'brand-1' };
+    await service.quote('generate', { type: 'image' }, brandContext);
+    await service.quote(
+      'generate',
+      { type: 'image', brandId: 'brand-2', model: 'Auto', prompt: 'A car' },
+      brandContext,
+    );
+    const [unset, auto] = estimate.mock.calls.map(([request]) => request);
+    expect(unset).toMatchObject({ brandId: 'brand-1' });
+    expect(unset).not.toHaveProperty('autoSelectModel');
+    expect(unset).not.toHaveProperty('modelKey');
+    expect(auto).toMatchObject({ autoSelectModel: true, brandId: 'brand-2' });
+    expect(auto).not.toHaveProperty('modelKey');
+  });
+
   it.each([
-    { type: 'image' },
-    { type: 'image', model: 'Auto' },
     { type: 'voice', model: 'voice' },
     { type: 'video', model: 'model', imageUrl: 'https://example.com/a' },
     { type: 'video', model: 'model', characterHandles: ['vincent'] },

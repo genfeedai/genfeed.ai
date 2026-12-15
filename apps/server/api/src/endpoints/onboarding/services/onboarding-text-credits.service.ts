@@ -6,8 +6,8 @@ import {
   resolveTextModelMinimumCredits,
 } from '@api/helpers/utils/credits/organization-credits-gate.util';
 import { CreditDeductionQueueService } from '@api/queues/credit-deduction/credit-deduction-queue.service';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { ActivitySource } from '@genfeedai/contracts';
-import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -30,17 +30,23 @@ export class OnboardingTextCreditsService {
     private readonly creditsUtilsService: CreditsUtilsService,
     private readonly creditDeductionQueueService: CreditDeductionQueueService,
     private readonly modelsService: ModelsService,
+    private readonly textTaskModel: TextTaskModelService,
   ) {}
 
   /** Refuses the draft before the model is called when the wallet is short. */
-  async assertAvailable(identity: TextCreditIdentity): Promise<void> {
+  async assertAvailable(
+    identity: TextCreditIdentity,
+    platform: string,
+  ): Promise<void> {
+    const model = await this.textTaskModel.resolve('copywriting', {
+      brandId: identity.brandId,
+      organizationId: identity.organizationId,
+      platform,
+    });
     await assertOrganizationCreditsAvailable(
       this.creditsUtilsService,
       identity.organizationId,
-      await resolveTextModelMinimumCredits(
-        this.modelsService,
-        LLM_DEFAULTS.contentWriting,
-      ),
+      await resolveTextModelMinimumCredits(this.modelsService, model),
     );
   }
 

@@ -1,5 +1,4 @@
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelLifecycle, ModelProvider } from '@genfeedai/contracts';
 import {
   AGENT_CHAT_MODEL_KEYS,
@@ -9,7 +8,8 @@ import {
   calculateAgentProviderCostUsd,
   REASONING_FEATURE,
 } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const row = (overrides: Record<string, unknown>) => ({
   cost: 4,
@@ -46,8 +46,8 @@ describe('AgentChatModelRegistryService', () => {
       },
     };
     const service = new AgentChatModelRegistryService(
-      prisma as unknown as PrismaService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger(),
     );
     await service.refresh();
 
@@ -87,8 +87,8 @@ describe('AgentChatModelRegistryService', () => {
       },
     };
     const service = new AgentChatModelRegistryService(
-      prisma as unknown as PrismaService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger(),
     );
     await service.refresh();
 
@@ -113,8 +113,8 @@ describe('AgentChatModelRegistryService', () => {
       },
     };
     const service = new AgentChatModelRegistryService(
-      prisma as unknown as PrismaService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger(),
     );
     await service.refresh();
 
@@ -151,8 +151,8 @@ describe('AgentChatModelRegistryService', () => {
       },
     };
     const service = new AgentChatModelRegistryService(
-      prisma as unknown as PrismaService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger(),
     );
     await service.refresh();
 
@@ -185,8 +185,8 @@ describe('AgentChatModelRegistryService', () => {
       },
     };
     const service = new AgentChatModelRegistryService(
-      prisma as unknown as PrismaService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger(),
     );
     await service.refresh();
 
@@ -225,8 +225,8 @@ describe('AgentChatModelRegistryService', () => {
       },
     };
     const service = new AgentChatModelRegistryService(
-      prisma as unknown as PrismaService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger(),
     );
     await service.refresh();
 
@@ -236,8 +236,8 @@ describe('AgentChatModelRegistryService', () => {
   it('uses a caller-supplied fallback key only when no active row is available', async () => {
     const prisma = { model: { findMany: vi.fn().mockResolvedValue([]) } };
     const service = new AgentChatModelRegistryService(
-      prisma as unknown as PrismaService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger(),
     );
     await service.refresh();
 
@@ -263,8 +263,8 @@ describe('AgentChatModelRegistryService', () => {
       },
     };
     const service = new AgentChatModelRegistryService(
-      prisma as unknown as PrismaService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger(),
     );
     await service.refresh();
 
@@ -277,8 +277,8 @@ describe('AgentChatModelRegistryService', () => {
     const warn = vi.fn();
     const prisma = { model: { findMany: vi.fn().mockResolvedValue([]) } };
     const service = new AgentChatModelRegistryService(
-      prisma as unknown as PrismaService,
-      { warn } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger({ warn }),
     );
 
     await service.getDefaultModelKey('google/gemini-3.8-flash');
@@ -303,8 +303,8 @@ describe('AgentChatModelRegistryService', () => {
       },
     };
     const service = new AgentChatModelRegistryService(
-      prisma as unknown as PrismaService,
-      { warn } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger({ warn }),
     );
     await service.refresh();
 
@@ -323,8 +323,8 @@ describe('AgentChatModelRegistryService.resolveOverrideModelKey', () => {
       model: { findMany: vi.fn().mockResolvedValue(rows) },
     };
     return new AgentChatModelRegistryService(
-      prisma as unknown as PrismaService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger(),
     );
   };
 
@@ -398,7 +398,7 @@ describe('AgentChatModelRegistryService.resolveOverrideModelKey', () => {
   it('falls back to the platform default and warns when an override resolves to an inactive model', async () => {
     const warn = vi.fn();
     const service = new AgentChatModelRegistryService(
-      {
+      asPrismaService({
         model: {
           findMany: vi.fn().mockResolvedValue([
             row({
@@ -409,8 +409,8 @@ describe('AgentChatModelRegistryService.resolveOverrideModelKey', () => {
             row({ key: 'recommended', lifecycle: ModelLifecycle.RECOMMENDED }),
           ]),
         },
-      } as unknown as PrismaService,
-      { warn } as unknown as LoggerService,
+      }),
+      createMockLogger({ warn }),
     );
 
     await expect(
@@ -434,8 +434,8 @@ describe('AgentChatModelRegistryService.resolveOverrideModelKey', () => {
       },
     };
     const service = new AgentChatModelRegistryService(
-      prisma as unknown as PrismaService,
-      { warn } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger({ warn }),
     );
 
     await expect(
@@ -452,7 +452,7 @@ describe('AgentChatModelRegistryService.resolveOverrideModelKey', () => {
   it('returns the platform default for an empty or missing override, without warning', async () => {
     const warn = vi.fn();
     const service = new AgentChatModelRegistryService(
-      {
+      asPrismaService({
         model: {
           findMany: vi.fn().mockResolvedValue([
             row({
@@ -461,8 +461,8 @@ describe('AgentChatModelRegistryService.resolveOverrideModelKey', () => {
             }),
           ]),
         },
-      } as unknown as PrismaService,
-      { warn } as unknown as LoggerService,
+      }),
+      createMockLogger({ warn }),
     );
 
     await expect(service.resolveOverrideModelKey(null)).resolves.toBe(
@@ -490,10 +490,10 @@ describe('AgentChatModelRegistryService round pricing', () => {
 
   const createService = async (rows = catalogRows()) => {
     const service = new AgentChatModelRegistryService(
-      {
+      asPrismaService({
         model: { findMany: vi.fn().mockResolvedValue(rows) },
-      } as unknown as PrismaService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      }),
+      createMockLogger(),
     );
     await service.refresh();
     return service;

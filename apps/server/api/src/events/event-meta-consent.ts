@@ -1,10 +1,13 @@
 import { isIP } from 'node:net';
+import { EVENT_SLUGS } from '@genfeedai/contracts/constants';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 
 const FBP = /^fb\.\d\.\d{13}\.\d{1,20}$/;
 const FBC = /^fb\.\d\.\d{13}\.[\w-]{1,500}$/;
-const PRIVATE_VALUE =
-  /session_id|cs_(?:test|live)_|\/\/|christmas\/|(?:^|[^\w-])[\w-]{43}(?:$|[^\w-])/i;
+const PRIVATE_VALUE = new RegExp(
+  String.raw`session_id|cs_(?:test|live)_|\/\/|(?:${EVENT_SLUGS.join('|')})\/|(?:^|[^\w-])[\w-]{43}(?:$|[^\w-])`,
+  'i',
+);
 
 function safeSignal(value: unknown): string | undefined {
   return typeof value === 'string' &&

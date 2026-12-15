@@ -373,6 +373,72 @@ describe('FalVideoGenerationProviderAdapter reviewed contracts', () => {
     },
   );
 
+  it.each([
+    {
+      name: 'text only',
+      promptParams: { aspect_ratio: '21:9', duration: 45, resolution: '480p' },
+      endpoint: 'kling/v4.5-preview/text-to-video',
+      frames: { aspect_ratio: '21:9' },
+      duration: 45,
+      resolution: '480p',
+    },
+    {
+      name: 'unsupported aspect ratio and resolution',
+      promptParams: { aspect_ratio: '2:3', resolution: '4k' },
+      endpoint: 'kling/v4.5-preview/text-to-video',
+      frames: { aspect_ratio: '16:9' },
+      duration: 10,
+      resolution: '1080p',
+    },
+    {
+      name: 'start and end frames',
+      promptParams: {
+        aspect_ratio: '16:9',
+        end_image_url: 'https://example.com/end.png',
+        image_url: 'https://example.com/start.png',
+      },
+      endpoint: 'kling/v4.5-preview/image-to-video',
+      frames: {
+        end_image_url: 'https://example.com/end.png',
+        start_image_url: 'https://example.com/start.png',
+      },
+      duration: 10,
+      resolution: '1080p',
+    },
+    {
+      name: 'end frame only',
+      promptParams: { end_image_url: 'https://example.com/end.png' },
+      endpoint: 'kling/v4.5-preview/image-to-video',
+      frames: { end_image_url: 'https://example.com/end.png' },
+      duration: 10,
+      resolution: '1080p',
+    },
+  ])(
+    'prepares Kling 4.5 Preview for $name',
+    ({ duration, endpoint, frames, promptParams, resolution }) => {
+      expect(
+        prepareFalVideoDispatch({
+          duration: 10,
+          height: 1080,
+          model: MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
+          modelEndpoint: 'kling/v4.5-preview/text-to-video',
+          prompt: 'a man walks through frozen rain',
+          promptParams,
+          width: 1920,
+        }),
+      ).toEqual({
+        endpoint,
+        input: {
+          ...frames,
+          duration,
+          enable_safety_checker: true,
+          prompt: 'a man walks through frozen rain',
+          resolution,
+        },
+      });
+    },
+  );
+
   it.each(['2K', '1080p', '4k', undefined])(
     'falls back MiniMax H3 Max unsupported resolution %s to the published 768P default',
     async (resolution) => {

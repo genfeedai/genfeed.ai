@@ -1,12 +1,12 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import type { ConfigService } from '@files/config/config.service';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
 import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import { UploadService } from '@files/services/upload/upload.service';
 import type { StorageProvider } from '@genfeedai/storage';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import {
   afterAll,
@@ -74,12 +74,12 @@ describe('remote upload destination guard with real HTTP', () => {
       {
         get: async () => ({ imageCompressionQuality: 50 }),
       } as unknown as FileRuntimeSettingsService,
-      {
+      asConfigService({
         get: (key: string) =>
           key === 'GENFEEDAI_CDN_URL' ? cdnUrl : undefined,
-      } as unknown as ConfigService,
+      }),
       {} as FFmpegService,
-      { log: vi.fn(), error: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       {
         upload,
         uploadFromFile,

@@ -11,9 +11,12 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isSelfHostedDeployment } from '@genfeedai/config';
 import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
 import { PRISMA_MODEL_METADATA } from '@genfeedai/prisma';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { tenantModelsFromMetadata } from '@libs/prisma/discover-tenant-models';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { type ExecutionContext, type INestApplication } from '@nestjs/common';
@@ -93,9 +96,7 @@ function buildHarness() {
     }),
     invalidateRotationCaches: vi.fn().mockResolvedValue(undefined),
   } as unknown as ApiKeysService;
-  const logger = {
-    error: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   const client: OAuthClientRecord = {
     clientId,
     clientName: 'Claude',
@@ -108,14 +109,14 @@ function buildHarness() {
   const clientService = {
     requireClient: vi.fn().mockResolvedValue(client),
   } as unknown as OAuthClientService;
-  const configService = {
+  const configService = asConfigService({
     get: vi.fn((key: string) => {
       if (key === 'GENFEEDAI_API_PUBLIC_URL') return 'https://api.genfeed.ai';
       if (key === 'GENFEEDAI_APP_URL') return 'https://app.genfeed.ai';
       if (key === 'GENFEEDAI_MCP_PUBLIC_URL') return resource;
       return undefined;
     }),
-  } as unknown as ConfigService;
+  });
   const organizations = [makeOrganization('org-1')];
   const users = [
     {
@@ -154,7 +155,7 @@ function buildHarness() {
       throw error;
     }
   };
-  const prisma = {
+  const prisma = asPrismaService({
     $transaction: vi.fn(runTransaction),
     brand: {
       findFirst: vi.fn(
@@ -274,7 +275,7 @@ function buildHarness() {
         },
       ),
     },
-  } as unknown as PrismaService;
+  });
 
   const refreshTokenService = {
     issue: vi

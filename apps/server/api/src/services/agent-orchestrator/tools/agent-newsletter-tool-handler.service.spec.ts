@@ -2,6 +2,7 @@ import { NewslettersService } from '@api/collections/newsletters/services/newsle
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AgentNewsletterToolHandler } from '@api/services/agent-orchestrator/tools/agent-newsletter-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -203,6 +204,7 @@ describe('AgentNewsletterToolHandler', () => {
         {} as never,
         {} as never,
         {} as never,
+        testTextTaskModel(),
       );
       const handler = new AgentNewsletterToolHandler(
         h.moduleAccess as never,

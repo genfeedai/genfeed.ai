@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import { WorkerHost } from '@nestjs/bullmq';
 import type { DiscoveryService } from '@nestjs/core';
@@ -25,7 +25,7 @@ class TestProcessor extends WorkerHost {
 }
 
 describe('WorkerDiagnosticsService', () => {
-  const logger = { log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const transaction = {
     exec: vi.fn(),
     expire: vi.fn().mockReturnThis(),
@@ -73,7 +73,7 @@ describe('WorkerDiagnosticsService', () => {
       } as unknown as DiscoveryService,
       { isProduction: true } as ConfigService,
       redis as unknown as RedisService,
-      logger as unknown as LoggerService,
+      logger,
     );
     service.onApplicationBootstrap();
   });
@@ -245,7 +245,7 @@ describe('WorkerDiagnosticsService', () => {
       discovery as unknown as DiscoveryService,
       { isProduction: false } as ConfigService,
       redis as unknown as RedisService,
-      logger as unknown as LoggerService,
+      logger,
     );
     const writes = transaction.exec.mock.calls.length;
     disabled.onApplicationBootstrap();
@@ -264,7 +264,7 @@ describe('WorkerDiagnosticsService', () => {
       } as unknown as DiscoveryService,
       { isProduction: true } as ConfigService,
       redis as unknown as RedisService,
-      logger as unknown as LoggerService,
+      logger,
     );
     expect(() => deferred.onApplicationBootstrap()).not.toThrow();
     expect(logger.warn).toHaveBeenCalledWith(

@@ -97,9 +97,15 @@ export function mapTwitterTimeline(
       ...(tweet.lang ? { language: tweet.lang } : {}),
       metrics: tweet.public_metrics
         ? {
-            comments: tweet.public_metrics.reply_count ?? 0,
-            likes: tweet.public_metrics.like_count ?? 0,
-            shares: tweet.public_metrics.retweet_count ?? 0,
+            ...(typeof tweet.public_metrics.reply_count === 'number'
+              ? { comments: tweet.public_metrics.reply_count }
+              : {}),
+            ...(typeof tweet.public_metrics.like_count === 'number'
+              ? { likes: tweet.public_metrics.like_count }
+              : {}),
+            ...(typeof tweet.public_metrics.retweet_count === 'number'
+              ? { shares: tweet.public_metrics.retweet_count }
+              : {}),
             ...(typeof tweet.public_metrics.impression_count === 'number'
               ? { views: tweet.public_metrics.impression_count }
               : {}),

@@ -1,4 +1,5 @@
 import { OnboardingTextCreditsService } from '@api/endpoints/onboarding/services/onboarding-text-credits.service';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { ActivitySource } from '@genfeedai/contracts';
 
 describe('OnboardingTextCreditsService', () => {
@@ -24,6 +25,7 @@ describe('OnboardingTextCreditsService', () => {
       credits as never,
       queue as never,
       models as never,
+      testTextTaskModel(),
     );
   });
 
@@ -76,12 +78,16 @@ describe('OnboardingTextCreditsService', () => {
   it('refuses a draft when the wallet is empty', async () => {
     credits.checkOrganizationCreditsAvailable.mockResolvedValue(false);
 
-    await expect(service.assertAvailable(identity)).rejects.toMatchObject({
+    await expect(
+      service.assertAvailable(identity, 'linkedin'),
+    ).rejects.toMatchObject({
       status: 402,
     });
   });
 
   it('lets a draft through when the wallet can pay', async () => {
-    await expect(service.assertAvailable(identity)).resolves.toBeUndefined();
+    await expect(
+      service.assertAvailable(identity, 'linkedin'),
+    ).resolves.toBeUndefined();
   });
 });

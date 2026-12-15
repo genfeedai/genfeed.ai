@@ -1,6 +1,6 @@
 import type { ClientService } from '@mcp/services/client.service';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
 import { remixToolSchemas } from '@mcp/tools/remix.schemas';
+import { toolDataText } from '@mcp/ui/card-text';
 
 export const REMIX_TOOL_NAMES = new Set(Object.keys(remixToolSchemas));
 
@@ -15,6 +15,11 @@ export async function handleRemixTool(
     case 'import_source_post':
       result = await client.importSourcePost(
         remixToolSchemas.import_source_post.parse(args),
+      );
+      break;
+    case 'import_research_ad':
+      result = await client.remix.importResearchAd(
+        remixToolSchemas.import_research_ad.parse(args),
       );
       break;
     case 'create_remix_concept':
@@ -57,6 +62,6 @@ export async function handleRemixTool(
   }
   return {
     structuredContent: { data: result },
-    content: [{ type: 'text' as const, text: formatToolData(result) }],
+    content: [{ type: 'text' as const, text: toolDataText(result, name) }],
   };
 }

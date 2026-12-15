@@ -1,6 +1,7 @@
 import type { IScheduledReleaseBatchItemError } from '@genfeedai/contracts/interfaces';
 import {
   ApprovalAlreadyRunError,
+  ApprovalCardExpiredError,
   attachApprovalResultSafely,
   claimRedeemableApproval,
   pendingApprovalResult,
@@ -23,6 +24,7 @@ import {
   batchPendingFor,
   settledBatchText,
 } from '@mcp/services/mcp-scheduled-batch.util';
+import { answerWorkflowReview } from '@mcp/services/mcp-workflow-review.util';
 import { namesYoutubeTarget } from '@mcp/services/mcp-youtube-approval.util';
 import type {
   McpApprovalAnswer,
@@ -37,7 +39,9 @@ import {
 } from '@mcp/tools/mcp-tool-error';
 import {
   CARD_APPROVAL_PROOF_META_KEY,
+  CARD_DIRECT_ANSWER_META_KEY,
   SCHEDULE_REVIEW_DIGEST_META_KEY,
+  WORKFLOW_REVIEW_PREFIX,
 } from '@mcp/ui/card-approval-proof';
 import { withApprovalCard } from '@mcp/ui/card-data';
 
@@ -96,9 +100,19 @@ export class McpApprovalRunner {
    * the person's answer. The API still accepts it only from the member who
    * asked for the action, as an owner or admin.
    */
-  answerFromCard(args: Record<string, unknown>) {
-    const answer = readCardApprovalAnswer(this.deps.cardApprovalProofs, args);
-    return this.answer(answer, undefined, undefined);
+  async answerFromCard(args: Record<string, unknown>) {
+    let answer: McpApprovalAnswer;
+    try {
+      answer = readCardApprovalAnswer(this.deps.cardApprovalProofs, args);
+    } catch (error: unknown) {
+      if (!(error instanceof ApprovalCardExpiredError)) throw error;
+      return mcpToolErrorResult({
+        approvalId: error.approvalId,
+        code: 'approval_card_expired',
+        message: error.message,
+      });
+    }
+    return await this.answer(answer, undefined, undefined);
   }
 
   /** Settle a requester's answer, then run, re-queue or report it. */
@@ -107,6 +121,24 @@ export class McpApprovalRunner {
     toolName: string | undefined,
     args: Record<string, unknown> | undefined,
   ) {
+    if (answer.approvalId.startsWith(WORKFLOW_REVIEW_PREFIX)) {
+      if (
+        !this.deps.listsTool('answer_approval') ||
+        (toolName !== undefined &&
+          toolName !== 'get_workflow_run' &&
+          toolName !== 'execute_workflow')
+      ) {
+        return mcpToolErrorResult({
+          code: 'approval_not_run',
+          message: 'This connection cannot answer this workflow review.',
+        });
+      }
+      return answerWorkflowReview(
+        this.deps.client.workflows,
+        answer,
+        toolName === 'get_workflow_run' ? args?.runId : undefined,
+      );
+    }
     const settled = await settleApprovalAnswer(
       this.deps.client,
       this.deps.logger,
@@ -278,10 +310,14 @@ export class McpApprovalRunner {
       this.deps.logger,
     );
     // The card answers through `answer_approval`, which this connection must
-    // list; a connection without it keeps the review-inbox link.
-    const proof = this.deps.listsTool('answer_approval')
-      ? this.deps.cardApprovalProofs?.mint(approval.id)
-      : undefined;
+    // list; a connection without it keeps the review-inbox link. A scheduling
+    // review whose posts could not be read gets no proof: an approve signs no
+    // digest and would always fail as stale, so the inbox answers it instead.
+    const proof =
+      this.deps.listsTool('answer_approval') &&
+      !isScheduleReviewCall(approval.toolName, approval.arguments)
+        ? this.deps.cardApprovalProofs?.mint(approval.id)
+        : undefined;
     const result = withApprovalCard(
       pendingApprovalResult(
         approval,
@@ -294,7 +330,13 @@ export class McpApprovalRunner {
     // `_meta` reaches the card view and stays out of the model's context.
     return proof === undefined
       ? result
-      : { ...result, _meta: { [CARD_APPROVAL_PROOF_META_KEY]: proof } };
+      : {
+          ...result,
+          _meta: {
+            [CARD_APPROVAL_PROOF_META_KEY]: proof,
+            ...this.directAnswerMeta(approval.id),
+          },
+        };
   }
 
   /**
@@ -341,8 +383,18 @@ export class McpApprovalRunner {
       _meta: {
         [CARD_APPROVAL_PROOF_META_KEY]: proof,
         [SCHEDULE_REVIEW_DIGEST_META_KEY]: review.digest,
+        ...this.directAnswerMeta(approval.id, review.digest),
       },
     };
+  }
+
+  /**
+   * The ticket the card answers with over HTTPS instead of a host tool call
+   * (#13248), beside the proof; nothing when this session has none.
+   */
+  private directAnswerMeta(approvalId: string, reviewDigest?: string) {
+    const ticket = this.deps.cardDirectAnswers?.mint(approvalId, reviewDigest);
+    return ticket ? { [CARD_DIRECT_ANSWER_META_KEY]: ticket } : {};
   }
 
   /** Whether this connection draws approval cards the person can answer. */

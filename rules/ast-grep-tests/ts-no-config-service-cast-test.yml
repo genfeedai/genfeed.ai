@@ -1,0 +1,9 @@
+id: ts-no-config-service-cast
+valid:
+  - "const config = asConfigService({ get });"
+  - const service = new Service(asConfigService(config), logger);
+  - const config = moduleRef.get(ConfigService) as ConfigService;
+invalid:
+  - "const config = { get } as unknown as ConfigService;"
+  - const service = new Service(config as unknown as ConfigService);
+  - const service = new Service(config as never as ConfigService);

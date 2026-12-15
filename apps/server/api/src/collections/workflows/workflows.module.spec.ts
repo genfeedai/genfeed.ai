@@ -55,4 +55,13 @@ describe('WorkflowsModule optional executor imports', () => {
       /providers:\s*\[[\s\S]*PaidCreativeResearchWorkflowService[\s\S]*\]/,
     );
   });
+
+  it('#13044: imports ActivityRecordingModule so the agent autopilot can tell the owner about a low-credit pause', () => {
+    expect(source).toContain(
+      "from '@api/services/activity-recording/activity-recording.module'",
+    );
+    expect(source).toMatch(
+      /imports:\s*\[[\s\S]*ActivityRecordingModule[\s\S]*\]/,
+    );
+  });
 });

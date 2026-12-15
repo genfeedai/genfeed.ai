@@ -2,11 +2,11 @@ import type { LearningDecisionService } from '@api/collections/content-learning/
 import type { GenerateAccountPostDto } from '@api/collections/posts/dto/generate-account-post.dto';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import { PostAccountLearningService } from '@api/collections/posts/services/post-account-learning.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentLearningArm, ContentLearningMode } from '@genfeedai/contracts';
 import { learningGenerationReceiptSchema } from '@genfeedai/contracts/api-types/contracts/content-learning-generation.contract';
 import { learningContribution } from '@genfeedai/harness';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const gate = vi.hoisted(() => ({ hasEnrollment: vi.fn() }));
@@ -63,7 +63,7 @@ describe('PostAccountLearningService', () => {
     resolveBatchForGeneration: vi.fn(),
     bindArtifact: vi.fn(),
   };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const prisma = {};
   let service: PostAccountLearningService;
   beforeEach(() => {
@@ -77,8 +77,8 @@ describe('PostAccountLearningService', () => {
     decisions.bindArtifact.mockResolvedValue('hash');
     service = new PostAccountLearningService(
       decisions as unknown as LearningDecisionService,
-      logger as unknown as LoggerService,
-      prisma as unknown as PrismaService,
+      logger,
+      asPrismaService(prisma),
     );
   });
   it('resolves one candidate per saved draft with the exact request identity', async () => {

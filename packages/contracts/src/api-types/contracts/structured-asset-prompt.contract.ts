@@ -172,6 +172,26 @@ const NULLABLE_STRING_ARRAY_PROPERTY = {
   type: ['array', 'null'],
 } as const;
 
+/** A professional term the enhancer used and the user words it translates. */
+export interface ReportedVocabularyTerm {
+  heard: string;
+  term: string;
+}
+
+/**
+ * Enhancer output only. It explains the rewrite and is not a prompt slot, so
+ * it is read apart from the canonical prompt and never compiled.
+ */
+const VOCABULARY_PROPERTY = {
+  items: {
+    additionalProperties: false,
+    properties: { heard: STRING_PROPERTY, term: STRING_PROPERTY },
+    required: ['heard', 'term'],
+    type: 'object',
+  },
+  type: ['array', 'null'],
+} as const;
+
 function buildStrictObjectSchema(
   name: string,
   assetType: StructuredPromptAssetType,
@@ -218,6 +238,7 @@ export const STRUCTURED_PROMPT_JSON_SCHEMAS: Readonly<
     subject: STRING_PROPERTY,
     theme: NULLABLE_STRING_PROPERTY,
     visibleText: NULLABLE_STRING_PROPERTY,
+    vocabulary: VOCABULARY_PROPERTY,
   }),
   music: buildStrictObjectSchema('structured_music_prompt', 'music', {
     avoid: NULLABLE_STRING_ARRAY_PROPERTY,
@@ -249,6 +270,7 @@ export const STRUCTURED_PROMPT_JSON_SCHEMAS: Readonly<
     style: NULLABLE_STRING_PROPERTY,
     subject: STRING_PROPERTY,
     theme: NULLABLE_STRING_PROPERTY,
+    vocabulary: VOCABULARY_PROPERTY,
   }),
   voice: buildStrictObjectSchema('structured_voice_prompt', 'voice', {
     delivery: NULLABLE_STRING_PROPERTY,

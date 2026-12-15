@@ -44,6 +44,7 @@ describe('RouterController', () => {
       },
     ],
     analysis: createMockAnalysis(),
+    autoModel: { prioritize: 'quality', reasons: ['priority'] },
     modelDetails: {
       category: ModelCategory.IMAGE,
       cost: 5,

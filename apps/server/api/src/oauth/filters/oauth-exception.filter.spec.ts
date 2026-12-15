@@ -4,7 +4,8 @@ import {
   OAuthExceptionFilter,
   OAuthRegistrationExceptionFilter,
 } from '@api/oauth/filters/oauth-exception.filter';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
 import {
   type ArgumentsHost,
@@ -43,10 +44,10 @@ describe('OAuthExceptionFilter', () => {
   let host: ArgumentsHost;
   let logger: LoggerService;
 
-  const config = {
+  const config = asConfigService({
     get: (key: string) =>
       key === 'SENTRY_ENVIRONMENT' ? 'production' : undefined,
-  } as unknown as ConfigService;
+  });
 
   const handle = (exception: unknown) => {
     new OAuthExceptionFilter(logger, config).catch(exception, host);
@@ -61,14 +62,14 @@ describe('OAuthExceptionFilter', () => {
     sentry.reported = [];
     written = { headers: {} };
     logged = [];
-    logger = {
+    logger = createMockLogger({
       error: (message: string) => {
         logged.push({ level: 'error', message });
       },
       warn: (message: string) => {
         logged.push({ level: 'warn', message });
       },
-    } as unknown as LoggerService;
+    });
     // An Express response that records what the filter wrote.
     const response = {
       json: (body: unknown) => {

@@ -12,7 +12,8 @@ import { FilmStart } from './film-start';
 
 const draft: FilmDraft = {
   answers: { recipient: 'mum' },
-  cast: [{ id: 'lead', name: 'Mia', age: '33', role: 'mum', description: '' }],
+  asksRecipient: false,
+  cast: [{ id: 'lead', name: 'Mia', age: '33', role: 'mum', looks: {} }],
   email: '',
   extras: [],
   narrator: 'voice',
@@ -70,15 +71,25 @@ describe('starting the Christmas film', () => {
     expect(window.localStorage.getItem('test')).toBeNull();
   });
 
+  it('sends a Valentine’s visitor to the Valentine’s questionnaire', () => {
+    render(<FilmStart locale="fr" recipient="partner" slug="valentines-day" />);
+    expect(screen.getByRole('link').getAttribute('href')).toBe(
+      '/fr/valentines-day/start?recipient=partner',
+    );
+    expect(filmDraftKey('valentines-day', 'partner')).not.toBe(
+      filmDraftKey('christmas', 'partner'),
+    );
+  });
+
   it('keeps answers per gift and per photos order, never storing the order link', () => {
     const keys = [
-      filmDraftKey('partner'),
-      filmDraftKey('kids'),
-      filmDraftKey('partner', 'secret-a'),
-      filmDraftKey('partner', 'secret-b'),
+      filmDraftKey('christmas', 'partner'),
+      filmDraftKey('christmas', 'kids'),
+      filmDraftKey('christmas', 'partner', 'secret-a'),
+      filmDraftKey('christmas', 'partner', 'secret-b'),
     ];
     expect(new Set(keys).size).toBe(4);
     expect(keys.join()).not.toContain('secret');
-    expect(filmDraftKey('kids', 'secret-a')).toBe(keys[2]);
+    expect(filmDraftKey('christmas', 'kids', 'secret-a')).toBe(keys[2]);
   });
 });

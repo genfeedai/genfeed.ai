@@ -12,8 +12,8 @@ import type {
   IMediaPerception,
   TypedDecisionMode,
 } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const JOB = { ingredientId: 'asset-1', organizationId: 'org-1' };
 const ASSET_HASH = 'd'.repeat(64);
@@ -155,7 +155,7 @@ function makeHarness(
   };
   const silent = () => undefined;
   const service = new MediaVisionEvaluationService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     {
       getForAsset: async () => perception,
     } as unknown as MediaPerceptionService,
@@ -166,7 +166,7 @@ function makeHarness(
         mediaGateVisionMode: options.mode ?? 'live',
       }),
     } as unknown as PlatformSettingsService,
-    { log: silent, warn: silent } as unknown as LoggerService,
+    createMockLogger({ log: silent, warn: silent }),
   );
   return { evaluations, perceptions, scored, service };
 }

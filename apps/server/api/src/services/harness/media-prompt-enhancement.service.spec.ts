@@ -790,6 +790,89 @@ describe('MediaPromptEnhancementService', () => {
     });
   });
 
+  describe('production vocabulary', () => {
+    it('explains which terms replaced the words the user wrote', async () => {
+      const { service, promptEnhancement } = setup();
+      promptEnhancement.enhance.mockResolvedValue({
+        isByok: false,
+        result: 'A diner at night, high-angle shot.',
+        slotProvenance: { camera: 'enhanced', subject: 'enhanced' },
+        structuredPrompt: {
+          assetType: 'image',
+          camera: 'high-angle shot',
+          subject: 'a diner at night',
+        },
+        tokensUsed: 10,
+        vocabulary: [{ heard: 'seen from above', term: 'high-angle shot' }],
+      });
+
+      const receipt = await service.enhance({
+        ...input,
+        prompt: 'a diner at night seen from above',
+      });
+
+      expect(receipt.vocabulary).toEqual([
+        {
+          category: 'framing-composition',
+          heard: 'seen from above',
+          source: 'enhanced',
+          term: 'high-angle shot',
+          termId: 'high-angle-shot',
+        },
+      ]);
+    });
+
+    it.each([
+      ['raw mode', { brandMode: 'raw' as const }],
+      ['enhancement turned off', { harness: false }],
+      ['kept wording', { keepWording: true }],
+    ])(
+      'explains typed terms and keeps the prompt as written with %s',
+      async (_label, options) => {
+        const { service, promptEnhancement } = setup();
+        const prompt = 'a diner from above, film noir';
+        const receipt = await service.enhance({ ...input, ...options, prompt });
+
+        expect(promptEnhancement.enhance).not.toHaveBeenCalled();
+        expect(receipt.enhancedPrompt.startsWith(prompt)).toBe(true);
+        expect(receipt.vocabulary).toEqual([
+          {
+            category: 'film-genre',
+            source: 'user',
+            term: 'film noir',
+            termId: 'film-noir',
+          },
+        ]);
+      },
+    );
+
+    it('still explains typed terms when the enhancer fails', async () => {
+      const { service, promptEnhancement } = setup();
+      promptEnhancement.enhance.mockRejectedValue(
+        new PromptEnhancementResponseError(),
+      );
+      const prompt = 'a diner, film noir';
+      const receipt = await service.enhance({ ...input, prompt });
+
+      expect(receipt.isEnhancementFailed).toBe(true);
+      expect(receipt.enhancedPrompt).toBe(prompt);
+      expect(receipt.vocabulary?.map(({ termId }) => termId)).toEqual([
+        'film-noir',
+      ]);
+    });
+
+    it('reads no visual terms from a voice script', async () => {
+      const { service } = setup(false);
+      const receipt = await service.enhance({
+        ...input,
+        contentType: 'voice',
+        prompt: 'I love film noir.',
+      });
+
+      expect(receipt).not.toHaveProperty('vocabulary');
+    });
+  });
+
   it('supports music and voice structured enhancement without appending brand text onto spoken TTS scripts', async () => {
     const { service, harness, promptEnhancement } = setup(true);
     harness.resolveBrief.mockResolvedValue({

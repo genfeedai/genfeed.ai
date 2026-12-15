@@ -5,13 +5,13 @@ import type { BrandValidationReceiptService } from '@api/services/brand-validati
 import type { BrandIdentitySnapshotService } from '@api/services/branded-generation-receipts/brand-identity-snapshot.service';
 import type { BrandedGenerationArtifactMaterialService } from '@api/services/branded-generation-receipts/branded-generation-artifact-material.service';
 import type { BrandedGenerationReceiptsService } from '@api/services/branded-generation-receipts/branded-generation-receipts.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory } from '@genfeedai/contracts';
 import type {
   BrandedGenerationReceiptV1,
   BrandIdentitySnapshotV1,
 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   ConflictException,
   ForbiddenException,
@@ -113,14 +113,14 @@ function setup(
       replayed: false,
     })),
   };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new BreakoutVisualBrandReceiptService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     receipts as unknown as BrandedGenerationReceiptsService,
     material as unknown as BrandedGenerationArtifactMaterialService,
     snapshots as unknown as BrandIdentitySnapshotService,
     validation as unknown as BrandValidationReceiptService,
-    logger as unknown as LoggerService,
+    logger,
   );
   return { logger, material, prisma, receipts, service, snapshots, validation };
 }

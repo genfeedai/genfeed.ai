@@ -1610,7 +1610,8 @@
     "agent": {
       "input_requested": "El agente espera tu respuesta",
       "review_changed": "Revisión del agente actualizada",
-      "review_expired": "Revisión del agente caducada"
+      "review_expired": "Revisión del agente caducada",
+      "paused_low_credits": "Agente en pausa: no hay créditos suficientes"
     },
     "social": {
       "replies": "Nuevas respuestas a tus publicaciones"
@@ -2486,8 +2487,10 @@
       "status": {
         "lastRunFailed": "Falló la última ejecución",
         "paused": "En pausa",
-        "pausedAfterFailures": "En pausa tras {count, plural, one {# ejecución fallida} other {# ejecuciones fallidas}}"
-      }
+        "pausedAfterFailures": "En pausa tras {count, plural, one {# ejecución fallida} other {# ejecuciones fallidas}}",
+        "pausedLowCredits": "En pausa: créditos insuficientes (necesita {threshold})"
+      },
+      "topUp": "Añadir créditos"
     },
     "scheduled": {
       "title": "Programado",
@@ -2581,6 +2584,24 @@
       }
     },
     "agentDetail": {
+      "dailyVideos": {
+        "budget": "Presupuesto diario",
+        "count": "Vídeos al día",
+        "countOff": "Desactivado",
+        "off": "Activa los vídeos diarios para recibir cada día vídeos nuevos que aprobar, basados en tu marca, las noticias y las tendencias.",
+        "on": "Cada vídeo espera tu aprobación. El presupuesto cubre todo lo que crea este agente, así que uno pequeño da menos vídeos ese día.",
+        "saveError": "No se pudo guardar el plan de vídeos diarios",
+        "saved": "Plan de vídeos diarios guardado",
+        "style": "Estilo",
+        "styles": {
+          "cinematic": "Cinematográfico",
+          "news_explainer": "Noticia explicada",
+          "none": "Decide el agente",
+          "product_demo": "Demostración de producto",
+          "ugc": "Contenido de usuario (UGC)"
+        },
+        "title": "Vídeos diarios"
+      },
       "activate": "Activar",
       "activityDailyReport": "Informe diario",
       "activityExecution": "Ejecución — {status}",
@@ -2615,6 +2636,9 @@
       "loadingContent": "Cargando el contenido del agente…",
       "loadingReport": "Cargando el último informe…",
       "needsYouFailures": "{count, plural, one {# ejecución consecutiva falló} other {# ejecuciones consecutivas fallaron}}.",
+      "needsYouLowCredits": "En pausa hasta que tu organización tenga al menos {threshold} créditos. El agente se reanuda solo en su próxima ejecución después de añadir créditos.",
+      "pausedLowCredits": "En pausa: créditos insuficientes",
+      "topUp": "Añadir créditos",
       "needsYouPendingReview": "{count, plural, one {# publicación está} other {# publicaciones están}} pendiente de revisión.",
       "needsYouTitle": "Te necesita",
       "noRecommendations": "Aún no hay recomendaciones de asignación.",

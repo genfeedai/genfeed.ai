@@ -11,9 +11,11 @@ import {
   buildOnBrandLine,
   buildResultFollowUps,
   buildVersionsMorePrompt,
+  buildWhatWorkedAnalyzePrompt,
   buildWhatWorkedReferencePrompt,
   isBriefId,
   VERSIONS_MORE_LABEL,
+  WHAT_WORKED_ANALYZE_LABEL,
   WHAT_WORKED_CONTINUE_WITHOUT_LABEL,
   WHAT_WORKED_CONTINUE_WITHOUT_PROMPT,
   WHAT_WORKED_REFERENCE_LABEL,
@@ -27,20 +29,25 @@ import type {
   AgentUiActionCta,
   AgentVersionsCardAction,
   AgentWhatWorkedCardAction,
+  AgentWhatWorkedItem,
 } from '@genfeedai/contracts/interfaces';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
+import { workflowReview } from '@mcp/services/mcp-workflow-review.util';
 import type {
   McpCard,
   McpCardFact,
+  McpCardMedia,
   McpCardMetric,
   McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import {
+  approvalButtons,
   channelLabel,
   fact,
   formatAmount,
   record,
   safeCardUrl,
+  single,
   summaryCard,
   text,
   words,
@@ -50,23 +57,29 @@ import {
  * The in-app agent answers with `AgentUiAction` cards; MCP answers with
  * `McpCardView`. These builders read the card the API already built for the
  * app and show it as the MCP card, so a tool shows the same content in both
- * places. A tool the API gave no card for shows no card.
+ * places. A result the API gave no card for shows the plain view of its data.
  */
 
 /** Tools whose MCP card is the in-app card of the same call. */
 const ACTION_CARD_TOOLS: ReadonlySet<string> = new Set([
   'analyze_performance',
+  'cancel_visual_code_project',
   'connect_social_account',
+  'export_visual_code_project',
+  'generate_visual_code',
   'get_analytics',
   'get_clip_context',
   'get_editor_project',
   'get_news',
   'get_review_queue',
   'get_trends',
+  'get_visual_code_project',
   'get_what_worked',
   'initiate_oauth_connect',
   'open_in_editor',
   'propose_brief',
+  'retry_visual_code_project',
+  'revise_visual_code_project',
   'run_clipper',
   'show_versions',
   'start_editor_render',
@@ -134,16 +147,6 @@ function appLink(href: string | undefined): string | undefined {
 function linkOf(cta: AgentUiActionCta | undefined): Partial<McpCard> {
   const url = appLink(cta?.href);
   return url ? { linkLabel: cta?.label, url } : {};
-}
-
-function single(title: string, card: McpCard): McpCardView {
-  return {
-    cards: [card],
-    isCountHidden: true,
-    layout: 'cards',
-    title,
-    total: 1,
-  };
 }
 
 const PROJECT_APP_LABELS = {
@@ -280,9 +283,36 @@ function oauthCards(action: AgentOAuthConnectCardAction): McpCard[] {
   ];
 }
 
+/** A count the platform did not report says so; it is never shown as zero. */
+function reportedMetric(label: string, value: number | undefined) {
+  return {
+    label,
+    value: value === undefined ? 'Unavailable' : formatAmount(value),
+  };
+}
+
+/** The post's own Library file, or the platform's cover picture of it. */
+function whatWorkedMedia(item: AgentWhatWorkedItem): McpCardMedia[] {
+  if (item.media) {
+    const url = safeCardUrl(item.media.url ?? '');
+    return [
+      {
+        id: item.media.ingredientId,
+        kind: item.media.kind,
+        ...(url ? { url } : {}),
+      },
+    ];
+  }
+  const coverUrl = safeCardUrl(item.coverUrl ?? '');
+  return coverUrl
+    ? [{ id: `${item.id}-cover`, kind: 'image', url: coverUrl }]
+    : [];
+}
+
 /**
- * What worked: one card per post, each with its numbers and a "Use as
- * reference" button that sends the same prompt the app's card sends. With
+ * What worked: one card per post, showing the post itself with its media,
+ * author and numbers. "Use as reference" and "Analyze" send the same prompts the
+ * app's card sends. With
  * nothing to show, one card says so and offers to carry on without one.
  */
 function whatWorkedCards(action: AgentWhatWorkedCardAction): McpCard[] {
@@ -302,44 +332,77 @@ function whatWorkedCards(action: AgentWhatWorkedCardAction): McpCard[] {
     ];
   }
   return action.items.map((item) => {
-    const prompt = buildWhatWorkedReferencePrompt({
-      id: item.id,
-      source: item.source,
-    });
+    const pick = { id: item.id, source: item.source };
     const url = safeCardUrl(item.url ?? '');
-    return summaryCard(
-      item.title,
-      [
-        ...fact('Source', item.source === 'own' ? 'Your post' : 'Outlier post'),
-        ...fact('Views', formatAmount(item.views)),
-        ...(item.averageWatchSeconds === undefined
-          ? []
-          : fact('Avg. watch time', `${item.averageWatchSeconds}s`)),
-        ...(item.saves === undefined
-          ? []
-          : fact('Saves', formatAmount(item.saves))),
-        ...(item.multiple === undefined
-          ? []
-          : fact('Vs. typical post', `${formatAmount(item.multiple)}×`)),
-      ],
+    const media = whatWorkedMedia(item);
+    const actions = [
       {
-        ...(prompt
-          ? {
-              actions: [
-                {
-                  kind: 'follow_up' as const,
-                  label: WHAT_WORKED_REFERENCE_LABEL,
-                  prompt,
-                },
-              ],
-            }
-          : {}),
-        date: item.postedAt ?? '',
-        id: `${action.id}-${item.source}-${item.id}`,
-        platform: item.platform,
-        ...(url ? { linkLabel: 'Open post', url } : {}),
+        label: WHAT_WORKED_REFERENCE_LABEL,
+        prompt: buildWhatWorkedReferencePrompt(pick),
       },
+      {
+        label: WHAT_WORKED_ANALYZE_LABEL,
+        prompt: buildWhatWorkedAnalyzePrompt(pick),
+      },
+    ].flatMap(({ label, prompt }) =>
+      prompt
+        ? [
+            {
+              isIndependent: true as const,
+              kind: 'follow_up' as const,
+              label,
+              prompt,
+            },
+          ]
+        : [],
     );
+    const authorName = item.author?.name || item.author?.handle;
+    return {
+      ...(actions.length ? { actions } : {}),
+      ...(item.author
+        ? {
+            author: {
+              ...(item.author.avatarUrl
+                ? { avatarUrl: item.author.avatarUrl }
+                : {}),
+              ...(item.author.handle ? { handle: item.author.handle } : {}),
+              // A creator known only by handle is still that creator.
+              ...(authorName ? { name: authorName } : {}),
+            },
+          }
+        : {}),
+      date: item.postedAt ?? '',
+      description: item.title,
+      id: `${action.id}-${item.source}-${item.id}`,
+      kind: 'post' as const,
+      ...(media.length ? { media } : {}),
+      metrics: [
+        { ...reportedMetric('Views', item.views), isPrimary: true },
+        reportedMetric('Likes', item.likes),
+        reportedMetric('Comments', item.comments),
+        reportedMetric('Reposts', item.shares),
+        reportedMetric('Saves', item.saves),
+        ...(item.multiple !== undefined
+          ? [
+              {
+                label: 'Vs. typical post',
+                value: `${formatAmount(item.multiple)}×`,
+              },
+            ]
+          : item.averageWatchSeconds !== undefined
+            ? [
+                {
+                  label: 'Avg. watch time',
+                  value: `${item.averageWatchSeconds}s`,
+                },
+              ]
+            : []),
+      ],
+      platform: item.platform,
+      status: 'published',
+      title: item.source === 'own' ? 'Your post' : 'Outlier',
+      ...(url ? { linkLabel: 'Open post', url } : {}),
+    };
   });
 }
 
@@ -365,6 +428,7 @@ function briefComposer(action: AgentBriefCardAction): McpCard['composer'] {
       action.kitRevision === undefined
         ? 'No approved brand kit yet'
         : `Brand kit revision ${action.kitRevision}`,
+      ...(action.style ? [`Style: ${action.style}`] : []),
     ].join(' · '),
     format: action.format,
     ...(action.lengthSeconds === undefined
@@ -607,8 +671,10 @@ const VIEW_TITLES: Readonly<Record<string, string>> = {
 };
 
 /** Runs of a workflow, read from the run the API returned. */
-function buildWorkflowRunView(
+export function buildWorkflowRunView(
   data: Record<string, unknown>,
+  review = workflowReview(record(data.run).id ? data.run : data),
+  canAnswer = false,
 ): McpCardView | undefined {
   const run = record(data.run).id ? record(data.run) : data;
   const id = text(run, 'id', 'executionId', 'runId');
@@ -633,6 +699,10 @@ function buildWorkflowRunView(
     summaryCard(
       'Workflow run',
       [
+        ...(review?.facts ?? []),
+        ...(review
+          ? fact('Approval', 'Resumes this run and may spend credits.')
+          : []),
         ...fact('Trigger', words(text(run, 'trigger'))),
         ...(progress === undefined ? [] : fact('Progress', `${progress}%`)),
         ...(durationMs === undefined
@@ -645,6 +715,21 @@ function buildWorkflowRunView(
         description: text(run, 'error').slice(0, 4000),
         id,
         status: words(status),
+        ...(review
+          ? {
+              title: 'Review workflow run',
+              status: 'Needs review',
+              description: review.caption,
+              media: review.media,
+              ...approvalButtons(
+                review.approvalId,
+                canAnswer,
+                false,
+                'Approve',
+                'Reject',
+              ),
+            }
+          : {}),
         ...(url ? { linkLabel: 'Open workflow', url } : {}),
       },
     ),

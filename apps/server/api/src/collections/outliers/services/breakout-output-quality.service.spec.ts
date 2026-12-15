@@ -6,9 +6,9 @@ import { readBreakoutLiveCapacity } from '@api/collections/outliers/services/bre
 import { BreakoutOutputQualityService } from '@api/collections/outliers/services/breakout-output-quality.service';
 import { readBreakoutOutputRecovery } from '@api/collections/outliers/services/breakout-output-recovery.util';
 import type { BreakoutVisualQualityService } from '@api/collections/outliers/services/breakout-visual-quality.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CreditReservationStatus, Platform } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock(
@@ -200,7 +200,7 @@ function fixture(thread = false) {
     ),
   };
   const service = new BreakoutOutputQualityService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     strategies as unknown as AgentStrategiesService,
     optimizers as unknown as OptimizersService,
     credits as unknown as CreditsUtilsService,

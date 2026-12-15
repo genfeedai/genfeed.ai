@@ -1,8 +1,8 @@
 import type { AdPerformance } from '@api/collections/ad-performance/schemas/ad-performance.schema';
 import { AdPerformanceService } from '@api/collections/ad-performance/services/ad-performance.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { PAID_CREATIVE_RESEARCH_SOURCES } from '@genfeedai/integrations/ads';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type MockAdPerformanceDelegate = {
@@ -98,11 +98,13 @@ describe('AdPerformanceService', () => {
         }) => Promise<unknown>,
       ) => callback({ adPerformance, adWatchedAdvertiser }),
     );
-    service = new AdPerformanceService({
-      $transaction: transaction,
-      adPerformance,
-      adWatchedAdvertiser,
-    } as unknown as PrismaService);
+    service = new AdPerformanceService(
+      asPrismaService({
+        $transaction: transaction,
+        adPerformance,
+        adWatchedAdvertiser,
+      }),
+    );
   });
 
   describe('saved Discovery sources', () => {
@@ -139,6 +141,17 @@ describe('AdPerformanceService', () => {
                     },
                   },
                 ],
+              },
+              {
+                OR: expect.arrayContaining([
+                  {
+                    data: {
+                      mode: 'insensitive',
+                      path: ['discoveryQuery'],
+                      string_contains: 'coffee',
+                    },
+                  },
+                ]),
               },
             ]),
           }),

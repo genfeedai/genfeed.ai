@@ -4,7 +4,7 @@ import {
   LearningPromptSlotOutcomeService,
   type LearningSlotOutcomePostRow,
 } from '@api/collections/content-learning/services/learning-prompt-slot-outcome.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type PromptRow = NonNullable<
   LearningSlotOutcomePostRow['ingredientLinks'][number]['ingredient']['prompt']
@@ -177,9 +177,11 @@ describe('buildLearningPromptSlotOutcomeReport', () => {
 describe('LearningPromptSlotOutcomeService', () => {
   function build(rows: LearningSlotOutcomePostRow[]) {
     const findMany = vi.fn().mockResolvedValue(rows);
-    const service = new LearningPromptSlotOutcomeService({
-      post: { findMany },
-    } as unknown as PrismaService);
+    const service = new LearningPromptSlotOutcomeService(
+      asPrismaService({
+        post: { findMany },
+      }),
+    );
     return { findMany, service };
   }
 
@@ -229,9 +231,11 @@ describe('LearningPromptSlotOutcomeService', () => {
       .fn()
       .mockResolvedValueOnce([post('a-1'), post('a-2')])
       .mockResolvedValueOnce([post('b-1')]);
-    const service = new LearningPromptSlotOutcomeService({
-      post: { findMany },
-    } as unknown as PrismaService);
+    const service = new LearningPromptSlotOutcomeService(
+      asPrismaService({
+        post: { findMany },
+      }),
+    );
 
     const report = await service.report({
       organizationIds: ['org-a', 'org-b'],
@@ -262,9 +266,11 @@ describe('LearningPromptSlotOutcomeService', () => {
           post(`b-${i}`),
         ),
       );
-    const service = new LearningPromptSlotOutcomeService({
-      post: { findMany },
-    } as unknown as PrismaService);
+    const service = new LearningPromptSlotOutcomeService(
+      asPrismaService({
+        post: { findMany },
+      }),
+    );
 
     const report = await service.report({ organizationIds: ['a', 'b'] });
 

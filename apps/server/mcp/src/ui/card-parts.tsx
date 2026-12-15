@@ -1,6 +1,9 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { buildGenerationEtaSnapshot } from '@helpers/generation-eta.helper';
-import type { McpCardAction } from '@mcp/shared/interfaces/mcp-app.interface';
+import type {
+  McpCard,
+  McpCardAction,
+} from '@mcp/shared/interfaces/mcp-app.interface';
 import type {
   FactValueProps,
   FollowUpState,
@@ -157,6 +160,19 @@ const QUIET_FOLLOW_UP_LABELS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Whether a button can no longer be sent. One answer settles a card, except
+ * for independent buttons: those wait for a reply, then only the sent one locks.
+ */
+export function isFollowUpLocked(
+  action: Extract<McpCardAction, { kind: 'follow_up' }>,
+  state?: FollowUpState,
+): boolean {
+  if (!state || state.status === 'failed') return false;
+  if (!action.isIndependent || state.status !== 'accepted') return true;
+  return state.prompt === action.prompt;
+}
+
+/**
  * The buttons that continue the work from a finished result: the first is the
  * one pick, the rest share equal-width rows, and the paid one is a quiet link.
  */
@@ -196,7 +212,7 @@ export function FollowUpButtons({
       size={ButtonSize.SM}
       className={className}
       withWrapper={false}
-      isDisabled={isDisabled || Boolean(state && state.status !== 'failed')}
+      isDisabled={isDisabled || isFollowUpLocked(action, state)}
       aria-pressed={state?.prompt === action.prompt}
       ariaLabel={`${action.label} ${title}`}
       onClick={() => onAction(action)}
@@ -277,6 +293,23 @@ export function presentStatus(status: string): {
   };
 }
 
+/** "2 Published", "1 Scheduled": what the loaded posts really are. */
+export function countByStatus(posts: readonly McpCard[]) {
+  const counts = new Map<string, { count: number; status: string }>();
+  for (const { status } of posts) {
+    const label = status ? presentStatus(status).label : '';
+    const entry = counts.get(label);
+    if (entry) entry.count += 1;
+    else counts.set(label, { count: 1, status });
+  }
+  return [...counts].map(([label, { count, status }]) => ({
+    label: label
+      ? `${count} ${label.toLowerCase()}`
+      : `${count} ${count === 1 ? 'post' : 'posts'}`,
+    status,
+  }));
+}
+
 /**
  * Every status on every card, the way the app shows one inside a row: a
  * dot in the status colour and the label in plain full-contrast text. No fill, no
@@ -346,7 +379,7 @@ export function FactValue({ fact }: FactValueProps) {
       </div>
     );
   }
-  return <span className="break-words">{fact.value}</span>;
+  return <span className="whitespace-pre-line break-words">{fact.value}</span>;
 }
 
 const TREND_ICONS = { down: TrendingDown, flat: Minus, up: TrendingUp };

@@ -11,6 +11,28 @@ vi.mock('next-intl', async () => {
   return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
+// The shared thumbnail fetches a real grant; here it only shows the item.
+vi.mock('@ui/layouts/lightbox/LightboxMedia', () => ({
+  LightboxThumbnail: ({ item }: { item: { id: string } }) => (
+    <span data-ingredient={item.id} />
+  ),
+}));
+
+const styleOptions = [
+  {
+    media: { ingredientId: 'ing_1', kind: 'video' as const },
+    platform: 'instagram',
+    terms: ['film noir', 'low-key lighting'],
+    title: 'Night shift',
+  },
+  {
+    media: { ingredientId: 'ing_2', kind: 'image' as const },
+    platform: 'instagram',
+    terms: [],
+    title: 'Still life',
+  },
+];
+
 function card(
   overrides: Partial<AgentUiActionOf<'brief_card'>> = {},
 ): AgentUiActionOf<'brief_card'> {
@@ -40,6 +62,44 @@ function card(
 }
 
 describe('BriefCard', () => {
+  it('sends the look the person picked, with its terms', () => {
+    const onUiAction = vi.fn();
+    render(
+      <BriefCard action={card({ styleOptions })} onUiAction={onUiAction} />,
+    );
+
+    const look = screen.getByRole('radio', { name: /film noir/ });
+    fireEvent.click(look);
+    expect(look).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Generate one' }));
+
+    const { prompt } = onUiAction.mock.calls[0][1];
+    expect(prompt).toContain('ing_1 (film noir, low-key lighting)');
+    expect(prompt).not.toContain('Night shift');
+  });
+
+  it('generates without a look when none is picked or the pick is cleared', () => {
+    const onUiAction = vi.fn();
+    render(
+      <BriefCard action={card({ styleOptions })} onUiAction={onUiAction} />,
+    );
+
+    const look = screen.getByRole('radio', { name: /Still life/ });
+    fireEvent.click(look);
+    fireEvent.click(look);
+    fireEvent.click(screen.getByRole('button', { name: 'Generate one' }));
+
+    expect(onUiAction.mock.calls[0][1].prompt).not.toContain('Use the look');
+  });
+
+  it('shows a chosen look and offers no others', () => {
+    render(<BriefCard action={card({ style: 'film noir' })} />);
+    expect(screen.getByTestId('brief-style').textContent).toContain(
+      'film noir',
+    );
+    expect(screen.queryByTestId('brief-style-options')).toBeNull();
+  });
+
   it('shows the hook, the scenes with timing, the reference and the kit', () => {
     render(<BriefCard action={card()} />);
 

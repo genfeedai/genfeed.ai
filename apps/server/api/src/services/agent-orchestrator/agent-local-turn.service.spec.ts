@@ -8,9 +8,9 @@ import {
   AgentLocalTurnService,
 } from '@api/services/agent-orchestrator/agent-local-turn.service';
 import type { AgentStreamPublisherService } from '@api/services/agent-orchestrator/agent-stream-publisher.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 
 const card = (id: string) =>
@@ -55,7 +55,7 @@ const threads: ThreadRow[] = [
 function build(options: { keyBrandIds?: string[] } = {}) {
   // The real access service over a store that answers like Prisma does: the
   // organization is part of the lookup, so a thread of another one is not found.
-  const prisma = {
+  const prisma = asPrismaService({
     agentThread: {
       findFirst: vi.fn(
         async ({ where }: { where: { id: string; organizationId: string } }) =>
@@ -66,7 +66,7 @@ function build(options: { keyBrandIds?: string[] } = {}) {
           ) ?? null,
       ),
     },
-  } as unknown as PrismaService;
+  });
   const brandAccess = {
     resolve: vi.fn(async () => ({
       brandIds: options.keyBrandIds,
@@ -76,7 +76,7 @@ function build(options: { keyBrandIds?: string[] } = {}) {
   const access = new AgentThreadAccessService(prisma, brandAccess);
   const cards = new AgentLocalTurnCardsService(
     { getPublisher: () => null } as unknown as RedisService,
-    { error: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
   const publisher = {
     projectMediaPayload: vi.fn(

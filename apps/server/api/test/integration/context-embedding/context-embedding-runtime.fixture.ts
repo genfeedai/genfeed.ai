@@ -36,7 +36,9 @@ import {
   type ContextEmbeddingJobData,
   NOTIFICATION_DELIVERY_QUEUE,
 } from '@genfeedai/contracts/queue';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
 import { HttpService } from '@nestjs/axios';
@@ -273,14 +275,14 @@ export class ContextEmbeddingRuntime {
   readonly prefix = 'context-embedding-acceptance-' + randomUUID();
   readonly transport = new LoopbackEmbeddings();
   readonly events: Array<{ message: string; fields: unknown }> = [];
-  readonly logger = {
+  readonly logger = createMockLogger({
     log: (message: string, fields?: unknown) => {
       this.events.push({ message, fields });
     },
     debug: (_message: string, _fields?: unknown) => {},
     warn: (_message: string, _fields?: unknown) => {},
     error: (_message: string, _fields?: unknown) => {},
-  } as unknown as LoggerService;
+  });
   readonly redisUrl: URL;
   readonly redis: Redis;
   readonly db: PrismaService;
@@ -328,10 +330,10 @@ export class ContextEmbeddingRuntime {
       REDIS_HOST: this.redisUrl.hostname,
       REDIS_PORT: this.redisUrl.port || '6379',
     };
-    this.config = {
+    this.config = asConfigService({
       get: (key: string) => values[key],
       mediaUrlConfig: { cdnUrl: 'https://fixture.test' },
-    } as unknown as ConfigService;
+    });
     this.db = new PrismaService(this.config);
     this.redis = new Redis(redisUrl, {
       maxRetriesPerRequest: 1,

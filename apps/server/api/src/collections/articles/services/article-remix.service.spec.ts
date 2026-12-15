@@ -4,12 +4,12 @@ import {
   ArticleScope,
   ArticleStatus,
 } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('ArticleRemixService', () => {
   it('copies normalized article fields into a scoped draft remix', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(1_234);
-    const logger = { log: vi.fn() } as unknown as LoggerService;
+    const logger = createMockLogger();
     const service = new ArticleRemixService(logger);
     const findArticle = vi.fn().mockResolvedValue({
       category: ArticleCategory.POST,

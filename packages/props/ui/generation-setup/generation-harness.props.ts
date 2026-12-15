@@ -2,6 +2,7 @@ import type {
   CanonicalStructuredPrompt,
   StructuredPromptSlotProvenance,
 } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
+import type { GenerationAutoModelChoice } from '@genfeedai/contracts/interfaces/content/auto-model-choice.interface';
 import type {
   GenerationBrandMode,
   GenerationBrandPaletteReceipt,
@@ -10,6 +11,7 @@ import type {
   GenerationHarnessSettings,
   UpdateGenerationHarnessSettings,
 } from '@genfeedai/contracts/interfaces/content/generation-harness.interface';
+import type { ProductionVocabularyReceiptEntry } from '@genfeedai/contracts/interfaces/content/production-vocabulary.interface';
 import type { ReactNode } from 'react';
 
 export interface GenerationHarnessSettingsCardProps {
@@ -43,6 +45,11 @@ export interface StructuredPromptBlocksProps {
   className?: string;
 }
 
+export interface ProductionVocabularyListProps {
+  vocabulary: readonly ProductionVocabularyReceiptEntry[];
+  className?: string;
+}
+
 export interface StructuredPromptDiffProps {
   before: CanonicalStructuredPrompt;
   after: CanonicalStructuredPrompt;
@@ -53,6 +60,10 @@ export interface StructuredPromptDiffProps {
 
 export interface GenerationBrandPaletteProofProps {
   palette: GenerationBrandPaletteReceipt;
+}
+
+export interface AutoModelNoteProps {
+  choice: GenerationAutoModelChoice;
 }
 
 export interface GenerationBrandReferencesNoteProps {

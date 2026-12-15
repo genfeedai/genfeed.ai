@@ -20,5 +20,8 @@ describe('content-team-presets', () => {
     expect(strategy.topics).toEqual(['AI creator growth']);
     expect(strategy.preferredWorkflowTemplateId).toBe('founder-x-post');
     expect(strategy.skillSlugs).toEqual(['content-writing']);
+    expect(strategy.weeklyCreditBudget).toBe(
+      (strategy.dailyCreditBudget ?? 0) * 7,
+    );
   });
 });

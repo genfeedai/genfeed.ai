@@ -7,7 +7,7 @@ import type { AgentThreadsService } from '@api/collections/agent-threads/service
 import type { UsersService } from '@api/collections/users/services/users.service';
 import { RATE_LIMIT_KEY } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { AGENT_EXTERNAL_RUNTIME_KEYS } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
@@ -76,7 +76,7 @@ describe('AgentThreadTurnsController external turns', () => {
       {} as never,
       {} as AgentMessagesService,
       {} as UsersService,
-      { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       {
         clear: clearCards,
         list: keptCards,

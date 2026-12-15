@@ -588,7 +588,7 @@
     },
     "approval": {
       "title": "Veröffentlichungsfreigabe",
-      "description": "Die Freigabe legt Version, Ziel, Zeitpunkt und Richtlinie fest – der Chat autorisiert eine Veröffentlichung nie allein.",
+      "description": "Die Freigabe gilt für diese Version, dieses Ziel, diesen Zeitpunkt und diese Richtlinie. Ein verbundener Agent kann auch veröffentlichen, nachdem er deine Zustimmung gemeldet hat; das steht dann unten.",
       "version": "Version",
       "destination": "Ziel",
       "timing": "Zeitpunkt",
@@ -599,6 +599,34 @@
       "publishNow": "Jetzt veröffentlichen",
       "requiresConfirmation": "Veröffentlichungsbestätigung erforderlich",
       "awaitingTypedApproval": "Wartet auf eingetippte Freigabe"
+    },
+    "approvalMethod": {
+      "app": "In Genfeed freigegeben",
+      "card": "Auf einer Karte freigegeben",
+      "agent_reported": "Zustimmung von einem Agenten gemeldet",
+      "agent": "Von einem Agenten gesendet, keine Zustimmung erfasst",
+      "workflow": "Von einem Workflow gesendet",
+      "api": "Mit einem API-Schlüssel gesendet",
+      "unknown": "Nicht erfasst"
+    },
+    "approvalStatus": {
+      "approved": "Freigegeben",
+      "queued": "In Warteschlange",
+      "executing": "Wird veröffentlicht",
+      "published": "Veröffentlicht",
+      "failed": "Fehlgeschlagen",
+      "cancelled": "Abgebrochen",
+      "invalidated": "Nicht mehr gültig"
+    },
+    "approvalHistory": {
+      "title": "Kürzlich freigegeben",
+      "description": "Die letzten zur Veröffentlichung freigegebenen Beiträge und wie die Zustimmung jeweils gegeben wurde.",
+      "loadFailed": "Die letzten Freigaben konnten nicht geladen werden.",
+      "post": "Beitrag",
+      "method": "Art der Freigabe",
+      "account": "Konto",
+      "approvedAt": "Freigegeben am",
+      "scheduledAt": "Geht raus"
     },
     "gate": {
       "title": "Veröffentlichungs-Gate",

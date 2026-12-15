@@ -17,7 +17,7 @@ import {
   type Scenario,
   type Simulation,
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import type { Request } from 'express';
 import { describe, expect, it, vi } from 'vitest';
@@ -202,9 +202,9 @@ function realController(
   handler: () => Promise<void>,
 ) {
   const publisher = redisDouble(sim, world);
-  const quiet = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const quiet = createMockLogger();
   const controller = new StripeWebhookController(
-    quiet as unknown as LoggerService,
+    quiet,
     { getPublisher: () => publisher } as unknown as RedisService,
     {
       constructWebhookEvent: async () => EVENT,

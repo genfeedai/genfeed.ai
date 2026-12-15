@@ -6,7 +6,6 @@ import {
 } from '@api/collections/content-learning/services/learning-operation.service';
 import { validLearningCheckpointPublicationV1 } from '@api/collections/content-learning/services/learning-publication-source.helper';
 import { LearningRewardService } from '@api/collections/content-learning/services/learning-reward.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { LearningDependencyKindV1 } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import {
   computeLearningReward,
@@ -14,6 +13,7 @@ import {
   learningRegisteredProfiles,
 } from '@genfeedai/harness';
 import type { ContentLearningReward, Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/shared/modules/prisma/prisma.service', () => ({
@@ -189,7 +189,7 @@ function fixture() {
       ),
   };
   const service = new LearningRewardService(
-    root as unknown as PrismaService,
+    asPrismaService(root),
     dependencies as unknown as LearningDependencyService,
   );
   function assertNoWrites() {

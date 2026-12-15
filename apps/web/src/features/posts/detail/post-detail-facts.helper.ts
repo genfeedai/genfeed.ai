@@ -1,3 +1,4 @@
+import { TargetExecutionState } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import type { RecordFact } from '@genfeedai/props/ui/record-detail/record-fact-line.props';
@@ -35,6 +36,7 @@ export function buildPostDetailFacts(
   isPublished: boolean,
   inboxDeliveryLabel?: string,
 ): RecordFact[] {
+  const paused = post.targetExecutionState === TargetExecutionState.PAUSED;
   const scheduledOrPublishedAt = isPublished
     ? post.publicationDate
     : post.scheduledDate;
@@ -51,11 +53,15 @@ export function buildPostDetailFacts(
       label: 'Status',
       value:
         inboxDeliveryLabel ??
-        (post.status ? formatPostStatus(post.status) : undefined),
+        (paused
+          ? 'Paused'
+          : post.status
+            ? formatPostStatus(post.status)
+            : undefined),
     },
     {
       id: 'when',
-      label: isPublished ? 'Published' : 'Scheduled',
+      label: isPublished ? 'Published' : paused ? 'Planned' : 'Scheduled',
       value: scheduledOrPublishedAt
         ? formatShortDate(scheduledOrPublishedAt, { timeZone })
         : undefined,

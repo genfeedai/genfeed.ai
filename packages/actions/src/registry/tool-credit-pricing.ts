@@ -208,6 +208,12 @@ export function estimateToolCreditCost(
   if (name === MEDIA_TRANSFORM_TOOL_NAME) {
     const operation = getMediaTransformOperation(name, args);
     if (!operation) return null;
+    if (
+      isFalTransform(operation) &&
+      operation !== 'transform_status' &&
+      args.maximumCredits !== undefined
+    )
+      return quoteAmount(args);
     if (isFalTransform(operation) || isFreeMediaTransformOperation(operation))
       return 0;
     // A video upscale is billed per second of the stored source at the target

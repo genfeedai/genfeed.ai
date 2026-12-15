@@ -1,25 +1,14 @@
-type MediaModel = {
-  id: string;
-  key: string;
-  label: string;
-};
+import type { IModel } from '@genfeedai/contracts/interfaces';
+import type { MediaDefaultField } from '@/features/settings/props/organization-generation-defaults-card.props';
 
 export type MediaSectionProps = {
-  imageModels: MediaModel[];
-  videoModels: MediaModel[];
-  musicModels: MediaModel[];
-  defaultImageModel: string;
-  defaultVideoModel: string;
-  defaultImageToVideoModel: string;
-  defaultMusicModel: string;
-  mixedFields?: ReadonlySet<
-    | 'defaultImageModel'
-    | 'defaultVideoModel'
-    | 'defaultImageToVideoModel'
-    | 'defaultMusicModel'
+  models: Readonly<
+    Record<
+      MediaDefaultField,
+      ReadonlyArray<Pick<IModel, 'id' | 'key' | 'label'>>
+    >
   >;
-  onDefaultImageModelChange: (value: string) => void;
-  onDefaultVideoModelChange: (value: string) => void;
-  onDefaultImageToVideoModelChange: (value: string) => void;
-  onDefaultMusicModelChange: (value: string) => void;
+  values: Readonly<Record<MediaDefaultField, string>>;
+  mixedFields?: ReadonlySet<MediaDefaultField>;
+  onChange: (field: MediaDefaultField, value: string) => void;
 };

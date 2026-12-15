@@ -11,10 +11,13 @@ import {
 import type { AgentStrategyPerformanceSnapshot } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.types';
 import {
   cadencePublicationDate,
+  getCadenceDayStart,
   getCadenceDemand,
   getCadenceWeek,
+  getDailyVideoSlots,
   isReadyCadenceDraft,
   resolveCadencePolicy,
+  resolveVideosPerDay,
 } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
 import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strategies/services/agent-strategy-opportunities.service';
 import { AgentStrategyReportsService } from '@api/collections/agent-strategies/services/agent-strategy-reports.service';
@@ -28,7 +31,15 @@ import {
 } from '@api/collections/schedules/utils/posting-time-recommendation.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
-import { TargetExecutionState } from '@genfeedai/contracts';
+import {
+  PersistedReviewDecision,
+  PostCategory,
+  TargetExecutionState,
+} from '@genfeedai/contracts';
+import {
+  resolveMonthlyCreditBudget,
+  resolveWeeklyCreditBudget,
+} from '@genfeedai/contracts/constants';
 import type { AgentStrategyCadenceStatus } from '@genfeedai/contracts/interfaces';
 import { computePostingWindows } from '@genfeedai/helpers';
 import { Traced } from '@libs/tracing/traced';
@@ -38,6 +49,11 @@ import { Injectable } from '@nestjs/common';
 const POSTING_WINDOW_LOOKBACK_DAYS = 90;
 const POSTING_WINDOW_SAMPLE_LIMIT = 500;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A post sent to several channels is one piece of content. */
+function countContentGroups(posts: readonly PostDocument[]): number {
+  return new Set(posts.map((post) => post.groupId || post.id)).size;
+}
 
 interface SnapshotSources {
   posts: PostDocument[];
@@ -368,6 +384,8 @@ export class AgentStrategyAutopilotPerformanceService {
     return [
       ...new Set(
         performance
+          // A post nobody saw is not a winner, however few posts there are.
+          .filter((item) => (item.performanceScore ?? 0) > 0)
           .sort((a, b) => b.performanceScore - a.performanceScore)
           .map((item) => item.hookUsed)
           .filter((hook): hook is string => Boolean(hook)),
@@ -474,11 +492,57 @@ export class AgentStrategyAutopilotPerformanceService {
     return { today: today.size, week: week.size };
   }
 
+  /** Videos the daily plan may still create now; see `getDailyVideoSlots`. */
+  async getDailyVideoSlots(strategy: AgentStrategyDocument): Promise<number> {
+    const videosPerDay = resolveVideosPerDay(strategy);
+    if (videosPerDay === 0) return 0;
+    const scope = {
+      agentStrategyId: getStrategyId(strategy),
+      brandId: getStrategyBrandId(strategy) ?? '',
+      category: PostCategory.VIDEO,
+      parentId: null,
+    };
+    const organizationId = getStrategyOrganizationId(strategy);
+    const [today, drafts] = await Promise.all([
+      this.postsService.findAll(
+        {
+          where: scopedWhere(organizationId, {
+            ...scope,
+            createdAt: { gte: getCadenceDayStart(strategy.timezone || 'UTC') },
+          }),
+        },
+        { page: 1, limit: 201, pagination: true },
+        false,
+      ),
+      this.postsService.findAll(
+        {
+          where: scopedWhere(organizationId, {
+            ...scope,
+            scheduledDate: null,
+            targetExecutionState: TargetExecutionState.DRAFT,
+          }),
+        },
+        { page: 1, limit: 201, pagination: true },
+        false,
+      ),
+    ]);
+    if (today.hasNextPage || drafts.hasNextPage) return 0;
+    return getDailyVideoSlots(videosPerDay, {
+      createdToday: countContentGroups(today.docs),
+      waitingForReview: countContentGroups(
+        drafts.docs.filter(
+          (post) => post.reviewDecision !== PersistedReviewDecision.REJECTED,
+        ),
+      ),
+    });
+  }
+
   async getCadenceStatus(
     strategy: AgentStrategyDocument,
   ): Promise<AgentStrategyCadenceStatus> {
     const policy = resolveCadencePolicy(strategy);
-    const { start, end } = getCadenceWeek(strategy.timezone || 'UTC');
+    const now = new Date();
+    const { start, end } = getCadenceWeek(strategy.timezone || 'UTC', now);
     const scope = {
       agentStrategyId: getStrategyId(strategy),
       brandId: getStrategyBrandId(strategy) ?? '',
@@ -583,10 +647,15 @@ export class AgentStrategyAutopilotPerformanceService {
         if (item.decisionReason) reasons.push(item.decisionReason);
       const creditsRemaining = Math.min(
         (strategy.dailyCreditBudget ?? 0) - (strategy.dailyCreditsUsed ?? 0),
-        (strategy.weeklyCreditBudget ?? 0) -
-          (strategy.creditsUsedThisWeek ?? 0),
-        (strategy.budgetPolicy?.monthlyCreditBudget ?? 500) -
-          (strategy.monthToDateCreditsUsed ?? 0),
+        resolveWeeklyCreditBudget(
+          strategy.dailyCreditBudget,
+          strategy.weeklyCreditBudget,
+        ) - (strategy.creditsUsedThisWeek ?? 0),
+        resolveMonthlyCreditBudget(
+          strategy.dailyCreditBudget,
+          strategy.budgetPolicy?.monthlyCreditBudget,
+          now,
+        ) - (strategy.monthToDateCreditsUsed ?? 0),
       );
       if (creditsRemaining <= 0)
         reasons.push(

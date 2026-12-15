@@ -12,7 +12,7 @@ import {
 import { readDraftsReadyPayload } from '@api/services/notifications/inbox/inbox-drafts-ready.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import { MemberRole } from '@genfeedai/contracts';
+import { ActivityKey, MemberRole } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createLibraryAssetRoute,
@@ -747,20 +747,26 @@ export class NotificationInboxService {
       const isVisibleWorkflow =
         Boolean(source?.workflow.brand) &&
         !hasSystemWorkflowMetadata(source?.workflow.metadata ?? null);
-      const path = strategy
-        ? `${APP_ROUTES.AUTOMATION.AGENTS}/${encodeURIComponent(strategy.id)}`
-        : ingredient
-          ? createLibraryAssetRoute(ingredient.category, ingredient.id)
-          : thread
-            ? `${APP_ROUTES.AGENT.ROOT}/${encodeURIComponent(thread.id)}`
-            : isVisibleWorkflow && source
-              ? `${APP_ROUTES.AUTOMATION.WORKFLOWS}/${encodeURIComponent(source.workflowId)}?execution=${encodeURIComponent(source.id)}`
-              : APP_ROUTES.WORKSPACE.ACTIVITY;
-      const brandSlug = strategy
-        ? strategy.brand?.slug
-        : (ingredient?.brand?.slug ??
-          thread?.brand?.slug ??
-          source?.workflow.brand?.slug);
+      const isCreditPause =
+        row.event.eventKey === ActivityKey.AGENT_PAUSED_LOW_CREDITS;
+      const path = isCreditPause
+        ? APP_ROUTES.SETTINGS.CREDITS
+        : strategy
+          ? `${APP_ROUTES.AUTOMATION.AGENTS}/${encodeURIComponent(strategy.id)}`
+          : ingredient
+            ? createLibraryAssetRoute(ingredient.category, ingredient.id)
+            : thread
+              ? `${APP_ROUTES.AGENT.ROOT}/${encodeURIComponent(thread.id)}`
+              : isVisibleWorkflow && source
+                ? `${APP_ROUTES.AUTOMATION.WORKFLOWS}/${encodeURIComponent(source.workflowId)}?execution=${encodeURIComponent(source.id)}`
+                : APP_ROUTES.WORKSPACE.ACTIVITY;
+      const brandSlug = isCreditPause
+        ? undefined
+        : strategy
+          ? strategy.brand?.slug
+          : (ingredient?.brand?.slug ??
+            thread?.brand?.slug ??
+            source?.workflow.brand?.slug);
       return {
         id: row.id,
         topic: row.topic,

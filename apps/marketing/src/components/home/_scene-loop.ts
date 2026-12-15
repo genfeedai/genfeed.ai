@@ -31,8 +31,11 @@ function createSceneStore(
 ) {
   const stepCount = durations.length;
   const resting: SceneSnapshot = { isPlaying: false, step: restingStep };
+  /** A one-shot scene opens on its first step and ends on the resting one. */
+  const opening: SceneSnapshot =
+    playback === 'once' ? { isPlaying: false, step: 0 } : resting;
   const listeners = new Set<() => void>();
-  let snapshot = resting;
+  let snapshot = opening;
   let started = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -89,7 +92,7 @@ function createSceneStore(
         if (playback === 'once' && started) snapshot = resting;
       };
     },
-    getServerSnapshot: (): SceneSnapshot => resting,
+    getServerSnapshot: (): SceneSnapshot => opening,
     getSnapshot: (): SceneSnapshot => snapshot,
     goTo(next: number): void {
       const step = ((next % stepCount) + stepCount) % stepCount;
@@ -104,13 +107,14 @@ function createSceneStore(
 }
 
 /**
- * Loops while visible by default. A one-shot scene runs through to its
- * resting step on first entry, even if the visitor scrolls away.
+ * Loops while visible by default. A one-shot scene shows its first step until
+ * it enters the screen, then runs through to its resting step and stays there,
+ * even if the visitor scrolls away.
  *
- * Before the page runs any script, for anyone who asks for less motion, and
- * once the scene leaves the screen, it shows `restingStep`: the finished
- * picture, so the crawler and the reduced-motion reader still see the whole
- * story. A visitor can still step through it with the scene's own button,
+ * Before the page runs any script and for anyone who asks for less motion, a
+ * one-shot scene holds its first step. A looping scene shows `restingStep`
+ * then, and whenever it leaves the screen: the finished picture, so the crawler
+ * and the reduced-motion reader still see the whole story. A visitor can still step through it with the scene's own button,
  * which calls `goTo`; the timer restarts from the step they moved to.
  */
 export function useSceneLoop(

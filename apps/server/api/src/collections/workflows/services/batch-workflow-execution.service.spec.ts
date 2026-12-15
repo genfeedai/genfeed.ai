@@ -6,8 +6,8 @@ import type { WorkflowsService } from '@api/collections/workflows/services/workf
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 
 type Ingredient = { id: string; isDeleted: boolean; organizationId: string };
@@ -100,7 +100,7 @@ function setup() {
     },
   };
   const service = new BatchWorkflowExecutionService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     workflows as unknown as WorkflowsService,
     runner as unknown as SystemWorkflowRunnerService,
     resolver as unknown as WorkflowInputAssetResolverService,

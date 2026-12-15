@@ -3,6 +3,7 @@ import {
   ReviewInboxBatchDecisionDto,
   ReviewInboxDecisionDto,
 } from '@api/collections/review-inbox/dto/review-inbox-decision.dto';
+import { PublishApprovalHistoryService } from '@api/collections/review-inbox/services/publish-approval-history.service';
 import { ReviewInboxService } from '@api/collections/review-inbox/services/review-inbox.service';
 import { ReviewInboxDecisionService } from '@api/collections/review-inbox/services/review-inbox-decision.service';
 import { ScheduledReleaseBatchApprovalService } from '@api/collections/review-inbox/services/scheduled-release-batch-approval.service';
@@ -24,6 +25,7 @@ import type {
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
 import {
+  PublishApprovalHistorySerializer,
   ReviewInboxDecisionSerializer,
   ReviewInboxItemSerializer,
 } from '@genfeedai/serializers';
@@ -56,6 +58,7 @@ export class ReviewInboxController {
     private readonly reviewInbox: ReviewInboxService,
     private readonly decisions: ReviewInboxDecisionService,
     private readonly scheduledBatches: ScheduledReleaseBatchApprovalService,
+    private readonly approvalHistory: PublishApprovalHistoryService,
   ) {}
 
   @TenantReadPolicy('selected')
@@ -86,6 +89,33 @@ export class ReviewInboxController {
   }
 
   @TenantReadPolicy('selected')
+  @Get('history')
+  @ApiOperation({
+    summary: 'List the latest publish approvals and how each was given',
+  })
+  async listHistory(
+    @Req() req: Request,
+    @CurrentUser() user: User,
+  ): Promise<JsonApiCollectionResponse> {
+    const scope = resolveTenantReadScope(user);
+    const access = await this.reviewInbox.resolveViewerAccess(
+      Object.assign(req, { user }),
+      scope,
+    );
+    const items = await this.approvalHistory.listRecent(
+      {
+        brandId: scope.brandId,
+        organizationId: scope.organizationId,
+      },
+      access,
+    );
+    return serializeCollection(req, PublishApprovalHistorySerializer, {
+      docs: items,
+      total: items.length,
+    });
+  }
+
+  @TenantReadPolicy('selected')
   @Get('batches/:approvalId')
   @ApiOperation({
     summary:
@@ -108,6 +138,7 @@ export class ReviewInboxController {
     }
     const review = await this.scheduledBatches.getReview(
       scope.organizationId,
+      user.userId ?? user.id,
       approvalId,
       access.brandIds,
     );
@@ -123,6 +154,7 @@ export class ReviewInboxController {
     return resumed
       ? this.scheduledBatches.getReview(
           scope.organizationId,
+          user.userId ?? user.id,
           approvalId,
           access.brandIds,
         )

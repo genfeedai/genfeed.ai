@@ -246,6 +246,31 @@ export const HOME_COPY_EN: HomeCopy = {
       destination: 'Instagram, Pinterest, your store',
       label: 'Images',
     },
+    opening: {
+      adHeadline: 'Sun care. One swipe.',
+      alts: {
+        image: 'A sun stick lying on warm sand',
+        presenter: 'A presenter drinking coffee in a bright café',
+        video: 'A hand holding a sun stick in a car at sunset',
+      },
+      articles: {
+        dek: 'Most people put it on once. The afternoon is what they miss.',
+        headline: 'The sunscreen step everyone forgets',
+        readTime: '4 min read',
+      },
+      newsletters: {
+        body: 'Hi Anna, the Dune Sun Stick ships Monday. It fits in your pocket.',
+        cta: 'Shop the stick',
+        preview: 'One swipe, no mess.',
+        subject: 'Sun care for your pocket',
+      },
+      posts: {
+        professionalText:
+          'The Dune Sun Stick is out Monday. Sun care that fits in a pocket.',
+        text: 'One swipe and out the door. The sun stick lands Monday.',
+      },
+      request: 'Launch the sun stick for summer.',
+    },
     newsletters: {
       body: 'Hi Anna, the Dune Hydra Serum ships Friday. Here is what is inside.',
       cta: 'Shop the serum',
@@ -301,5 +326,15 @@ export const HOME_CAMPAIGN_EN = {
     newsletters: 'Email my list about Friday’s launch.',
     ads: 'Adapt the launch ad to three sizes.',
     voice: 'Read the launch script in a calm voice.',
+  },
+  openingPrompts: {
+    video: 'Cut a reel of the sun stick on a drive at sunset.',
+    posts: 'Write a Monday launch post for X and LinkedIn.',
+    images: 'Frame the sun stick on warm sand for Instagram.',
+    presenter: 'Have a presenter introduce it from a café.',
+    articles: 'Explain why sunscreen needs a second round.',
+    newsletters: 'Email my list about Monday’s launch.',
+    ads: 'Adapt the sun stick ad to three sizes.',
+    voice: 'Read the summer script in a bright voice.',
   },
 };

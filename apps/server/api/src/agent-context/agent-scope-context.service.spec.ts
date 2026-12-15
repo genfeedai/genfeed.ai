@@ -1,9 +1,9 @@
 import { organizationIssuerLookup } from '@api/authorization/brand-access/actor-api-key.fixture';
 import type { ServerLogger, ServerPrisma } from '@api/server.dependencies';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { MemberRole } from '@genfeedai/contracts';
 import type { ValidatedAgentScope } from '@genfeedai/contracts/interfaces';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   BadRequestException,
   ConflictException,
@@ -1171,7 +1171,7 @@ describe('Cloud actor authorization across persisted thread reuse', () => {
     const service = new AgentScopeContextService(
       prisma as never,
       undefined,
-      brandAccessFixture(prisma as unknown as PrismaService),
+      brandAccessFixture(asPrismaService(prisma)),
     );
     return {
       service,

@@ -3,7 +3,7 @@ import type { VotesService } from '@api/collections/votes/services/votes.service
 import { AgentQualityToolHandler } from '@api/services/agent-orchestrator/tools/agent-quality-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { VoteEntityModel } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 interface StoredVote {
@@ -19,10 +19,7 @@ describe('AgentQualityToolHandler.rateIngredient', () => {
     organizationId: 'org-1',
     userId: 'user-1',
   };
-  const logger = {
-    error: () => undefined,
-    log: () => undefined,
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   let ingredientLookups: number;
   let ingredientRows: Array<{

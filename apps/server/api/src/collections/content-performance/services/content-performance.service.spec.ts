@@ -9,8 +9,8 @@ import type { CreateContentPerformanceDto } from '@api/collections/content-perfo
 import type { ManualInputDto } from '@api/collections/content-performance/dto/manual-input.dto';
 import { PerformanceSource } from '@api/collections/content-performance/schemas/content-performance.schema';
 import { ContentPerformanceService } from '@api/collections/content-performance/services/content-performance.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('ContentPerformanceService persistence boundary', () => {
   const create = vi.fn();
@@ -33,17 +33,12 @@ describe('ContentPerformanceService persistence boundary', () => {
     brandFindFirst.mockResolvedValue({ id: 'brand-1' });
 
     service = new ContentPerformanceService(
-      {
+      asPrismaService({
         brand: { findFirst: brandFindFirst },
         contentPerformance: { create, findMany },
         post: { findMany: vi.fn(), findFirst: vi.fn() },
-      } as unknown as PrismaService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      }),
+      createMockLogger(),
     );
   });
 

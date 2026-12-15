@@ -9,13 +9,13 @@ import { CreditGrantBillingAccountMismatchException } from '@api/exceptions/busi
 import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { ActivitySource } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('CreditsUtilsService', () => {
-  const loggerService = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const loggerService = createMockLogger();
   const prisma = {
     brand: { findFirst: vi.fn() },
     creditTransaction: { findFirst: vi.fn() },
@@ -72,8 +72,8 @@ describe('CreditsUtilsService', () => {
 
   function buildService(): CreditsUtilsService {
     return new CreditsUtilsService(
-      loggerService as unknown as LoggerService,
-      prisma as unknown as PrismaService,
+      loggerService,
+      asPrismaService(prisma),
       billingAccountsService as unknown as BillingAccountsService,
       creditBalanceService as unknown as CreditBalanceService,
       creditReservationService as unknown as CreditReservationService,

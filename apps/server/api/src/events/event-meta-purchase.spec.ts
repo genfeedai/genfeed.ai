@@ -56,6 +56,19 @@ describe('Christmas purchase matching', () => {
     ).toEqual(checkout.metaConsent);
   });
 
+  it.each(['valentines-day', 'mothers-day', 'thanksgiving-ca'])(
+    'drops a signal that carries a private %s link',
+    (slug) => {
+      const consent = checkoutMetaConsent(
+        { genfeed_consent: 'granted', _fbp: fbp, _fbc: fbc },
+        '192.0.2.1',
+        `${slug}/film/order-1`,
+      );
+      expect(consent?.userAgent).toBeUndefined();
+      expect(consent?.fbp).toBe(fbp);
+    },
+  );
+
   it('fails closed for missing consent, an unpaid checkout or another event', () => {
     expect(
       buildMetaPurchase({ ...checkout, metaConsent: null }, 399),
@@ -97,6 +110,21 @@ describe('Christmas purchase matching', () => {
       },
     });
     expect(buildMetaPurchase(checkout, 399)).toEqual(event);
+  });
+
+  it("reports a Valentine's film under its own page", () => {
+    const event = buildMetaPurchase(
+      {
+        ...checkout,
+        filmTier: 'classic',
+        order: { ...checkout.order, slug: 'valentines-day' },
+      },
+      5490,
+    );
+    expect(event?.event_source_url).toBe(
+      'https://genfeed.ai/de/valentines-day',
+    );
+    expect(event?.custom_data.content_name).toBe('valentines-day');
   });
 
   it('keeps bearer credentials out of every field, including malformed visitor signals', () => {

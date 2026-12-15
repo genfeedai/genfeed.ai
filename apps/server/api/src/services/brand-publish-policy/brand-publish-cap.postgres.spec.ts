@@ -3,13 +3,13 @@ import {
   type BrandPolicyDraftFacts,
   BrandPublishPolicyService,
 } from '@api/services/brand-publish-policy/brand-publish-policy.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import {
   createDefaultBrandPublishPolicy,
   evaluateBrandPublishPolicyRules,
 } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -62,9 +62,7 @@ describe.skipIf(!connectionString)(
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
       });
-      service = new BrandPublishPolicyService(
-        prisma as unknown as PrismaService,
-      );
+      service = new BrandPublishPolicyService(asPrismaService(prisma));
     });
 
     afterAll(async () => {

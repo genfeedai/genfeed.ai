@@ -5,7 +5,7 @@ import type {
 } from '@api/collections/workflows/system-workflow-runner.service';
 import { SocialTimelineService } from '@api/services/social-timeline/social-timeline.service';
 import type { SocialTimelineProviderService } from '@api/services/social-timeline/social-timeline-provider.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 type Row = Record<string, unknown>;
@@ -332,7 +332,7 @@ describe('connected timeline isolation and action delivery', () => {
       },
     };
     service = new SocialTimelineService(
-      createPrisma(tables, hooks) as unknown as PrismaService,
+      asPrismaService(createPrisma(tables, hooks)),
       provider as unknown as SocialTimelineProviderService,
       workflows as unknown as SystemWorkflowRunnerService,
     );

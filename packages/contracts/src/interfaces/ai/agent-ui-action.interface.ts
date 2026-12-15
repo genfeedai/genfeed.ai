@@ -853,23 +853,48 @@ export interface AgentStudioProjectCardAction
   projectState: AgentStudioProjectState;
 }
 
-/** One post on a `what_worked_card`: the brand's own, or an outlier in its niche. */
+/**
+ * Finished media of one of the brand's own posts. `url` is there for a client
+ * that plays media itself, such as an MCP card: the API replaces it with a
+ * short-lived preview grant on the way out.
+ */
+export interface AgentWhatWorkedMedia extends AgentStudioProjectPreviewMedia {
+  url?: string | null;
+}
+
+export interface AgentWhatWorkedAuthor {
+  avatarUrl?: string;
+  handle?: string;
+  name?: string;
+}
+
+/**
+ * One post on a `what_worked_card`: the brand's own, or an outlier in its
+ * niche. A number the platform did not report is absent, never zero.
+ */
 export interface AgentWhatWorkedItem {
+  author?: AgentWhatWorkedAuthor;
   /** Whole-number average watch time. Absent when the platform gave none. */
   averageWatchSeconds?: number;
+  comments?: number;
+  /** The platform's own link to the post's cover, never a copy. It can expire. */
+  coverUrl?: string;
   id: string;
+  likes?: number;
   /** Finished media of the brand's own post; the card asks for a preview grant. */
-  media?: AgentStudioProjectPreviewMedia;
+  media?: AgentWhatWorkedMedia;
   /** How many times its creator's typical post; outliers only. */
   multiple?: number;
   platform: string;
   postedAt?: string;
   saves?: number;
+  /** Shares, reposts or sends, as the platform counts them. */
+  shares?: number;
   source: 'own' | 'outlier';
   title: string;
   /** Link to the post on its platform. */
   url?: string;
-  views: number;
+  views?: number;
 }
 
 /**
@@ -901,6 +926,18 @@ export interface AgentBriefScene {
 }
 
 /**
+ * A look the person can pick on a brief: one of the brand's own posts, shown as
+ * it really is, with the professional terms its generation used.
+ */
+export interface AgentBriefStyleOption {
+  media: AgentStudioProjectPreviewMedia;
+  platform: string;
+  /** Names from the production vocabulary. Empty only for an image. */
+  terms: string[];
+  title: string;
+}
+
+/**
  * The brief shown before anything generates: the hook, the scenes with their
  * timing, the length, the format, the reference if there is one and the rules
  * the brand kit sets. Its three buttons send prompts back to the thread:
@@ -918,6 +955,10 @@ export interface AgentBriefCardAction extends AgentUiActionBase<'brief_card'> {
   lengthSeconds?: number;
   reference?: { id: string; source: 'own' | 'outlier'; title?: string };
   scenes: AgentBriefScene[];
+  /** The look already chosen, in words. */
+  style?: string;
+  /** Looks to choose from, when the request names none. Choosing is optional. */
+  styleOptions?: AgentBriefStyleOption[];
   versionCount: number;
 }
 

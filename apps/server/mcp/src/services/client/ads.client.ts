@@ -1,7 +1,12 @@
 import { redactTokenShapes } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 import type { BaseApiClient } from './base-api-client';
-import type { AdsGatewayInsightsParams, ApiError } from './client.types';
+import type {
+  AdsDiscoverParams,
+  AdsGatewayInsightsParams,
+  AdsLiveSearchParams,
+  ApiError,
+} from './client.types';
 
 const CLIENT_OR_SERVER_ERROR_STATUS_PATTERN = /^[45]\d\d$/;
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
@@ -546,6 +551,52 @@ export class AdsClient {
           ),
         ),
       this.base.failWith('Failed to get ad insights'),
+    );
+  }
+
+  // ── Public ads research (discovery corpus + live archive search) ──
+
+  discoverAds(params: AdsDiscoverParams): Promise<unknown> {
+    return this.base.request(
+      'discovering saved public ads',
+      async (http) =>
+        this.base.unwrapAttributes(
+          await http.get('/ads/research/discover', {
+            params: {
+              brandId: params.brandId,
+              countries: params.countries?.length
+                ? params.countries.join(',')
+                : undefined,
+              keyword: params.keyword,
+              limit: params.limit,
+              mediaType: params.mediaType,
+              platform: params.platform,
+            },
+          }),
+        ),
+      this.base.failWithDetail('Failed to discover saved public ads'),
+    );
+  }
+
+  searchAds(params: AdsLiveSearchParams): Promise<unknown> {
+    return this.base.request(
+      'searching live public ad library',
+      async (http) =>
+        this.base.unwrapData(
+          await http.post(
+            '/ads/research/search',
+            {
+              brandId: params.brandId,
+              countries: params.countries,
+              keyword: params.keyword,
+              limit: params.limit,
+              mediaType: params.mediaType,
+              platform: params.platform,
+            },
+            { timeout: 55_000 },
+          ),
+        ),
+      this.base.failWithDetail('Failed to search public ad library'),
     );
   }
 

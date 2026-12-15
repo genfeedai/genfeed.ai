@@ -13,7 +13,7 @@ import {
   PaidCreativeResearchIngestionService,
 } from '@api/services/paid-creative-research/services/paid-creative-research-ingestion.service';
 import type { NormalizedPaidCreativeRecord } from '@genfeedai/integrations/ads';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, ServiceUnavailableException } from '@nestjs/common';
 
 const READY: PaidCreativeReadiness = {
@@ -126,12 +126,7 @@ function buildHarness(
     service: new PaidCreativeResearchIngestionService(
       adPerformanceService as unknown as AdPerformanceService,
       adWatchedAdvertisersService as unknown as AdWatchedAdvertisersService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
       providerRegistry as unknown as PaidCreativeProviderRegistry,
       access as never,
       autonomousProducerInstallService as unknown as AutonomousProducerInstallService,

@@ -10,7 +10,7 @@ import {
 } from '@api/analytics/analytics-collection-authorization';
 import {
   attributionFailureFor,
-  isAnalyticsAttributionFailure,
+  isAnalyticsAccountFailure,
   resolveAnalyticsCollectionCredential,
 } from '@api/analytics/analytics-collection-credential';
 import { classifyAnalyticsCollectionError } from '@api/analytics/analytics-collection-state';
@@ -107,10 +107,7 @@ export class AnalyticsSocialCollectionService {
         this.target(data.attemptKey, post),
         failure,
       );
-      if (
-        !failure.isRetryable &&
-        !isAnalyticsAttributionFailure(failure.code)
-      ) {
+      if (!failure.isRetryable && !isAnalyticsAccountFailure(failure.code)) {
         await admitAnalyticsCollection(authorization);
         await this.postsService.patch(post.id, { isAnalyticsEnabled: false });
       }

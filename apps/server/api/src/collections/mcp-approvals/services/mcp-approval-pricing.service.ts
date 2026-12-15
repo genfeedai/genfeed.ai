@@ -117,13 +117,10 @@ export class McpApprovalPricingService {
       this.string(args.prompt) ??
       this.string(args.description) ??
       this.string(args.text);
-    // An automatic route is frozen here: the router picks the model now, the
+    // A request that names no model is frozen here: the saved default or the
+    // router's pick is resolved now, the
     // snapshot records it, and the approved execution is pinned to that model
     // rather than routing again.
-    if (isRouted && !prompt)
-      return this.unavailable(
-        'No model was selected and there is no prompt to route from. Pass model with a key from get_generation_options, or a prompt.',
-      );
     const aspectRatio =
       context.generationSettings?.aspectRatio ||
       this.string(args.aspectRatio) ||
@@ -168,11 +165,14 @@ export class McpApprovalPricingService {
         'videoReferences, audioUrl and endFrame apply to video only; remove them from an image request.',
       );
     }
-    return this.estimate.estimateWithSnapshot({
+    const quote = await this.estimate.estimateWithSnapshot({
+      // Execution resolves the brand the same way: an explicit brandId wins.
+      brandId: this.string(args.brandId) ?? context.brandId,
       organizationId: context.organizationId,
       category: args.type,
       ...(isRouted
         ? {
+            ...(requested ? { autoSelectModel: true } : {}),
             prioritize: context.generationPriority || RouterPriority.QUALITY,
             prompt,
           }
@@ -190,6 +190,14 @@ export class McpApprovalPricingService {
         : (context.generationSettings?.resolution ??
           this.string(args.resolution)),
     });
+    return isRouted &&
+      !prompt &&
+      quote.unavailableReason ===
+        AgentGenerationQuoteUnavailableReason.INSUFFICIENT_INPUT
+      ? this.unavailable(
+          'No model was selected and there is no prompt to route from. Pass model with a key from get_generation_options, or a prompt.',
+        )
+      : quote;
   }
 
   /** Prices an edit of an owned Library video; the edit's own media sets the billable quantities. */

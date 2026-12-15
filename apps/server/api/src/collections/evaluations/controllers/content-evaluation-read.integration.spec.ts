@@ -33,7 +33,9 @@ import {
 import type { IEvaluationScores } from '@genfeedai/contracts/interfaces';
 import { getDeserializer } from '@genfeedai/helpers';
 import type { Prisma } from '@genfeedai/prisma';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -118,12 +120,7 @@ describe.skipIf(!databaseUrl || !redisUrl)(
     };
     const ownCacheKeys = new Set<string>();
     const fixtures: Record<string, unknown> = {};
-    const logger = {
-      debug: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-    };
+    const logger = createMockLogger();
     const evaluator = vi.fn(
       async (): Promise<FixtureEvaluatorResult> => aiResult,
     );
@@ -157,13 +154,13 @@ describe.skipIf(!databaseUrl || !redisUrl)(
         redis.once('ready', resolve);
         redis.once('error', reject);
       });
-      const config = {
+      const config = asConfigService({
         get: (key: string) =>
           key === 'DATABASE_URL' ? databaseUrl : undefined,
         mediaUrlConfig: { cdnUrl: 'https://fixture.test' },
         cdnUrl: 'https://fixture.test',
         ingredientsEndpoint: 'https://fixture.test',
-      } as unknown as ConfigService;
+      });
       prisma = new PrismaService(config);
       const cacheClient = {
         instance: redis,
@@ -171,15 +168,8 @@ describe.skipIf(!databaseUrl || !redisUrl)(
           return redis.status === 'ready';
         },
       } as unknown as CacheClientService;
-      const tags = new CacheTagsService(
-        cacheClient,
-        logger as unknown as LoggerService,
-      );
-      cache = new CacheService(
-        cacheClient,
-        tags,
-        logger as unknown as LoggerService,
-      );
+      const tags = new CacheTagsService(cacheClient, logger);
+      cache = new CacheService(cacheClient, tags, logger);
       const setTags = tags.setTags.bind(tags);
       vi.spyOn(tags, 'setTags').mockImplementation(async (key, names) => {
         ownCacheKeys.add(key);
@@ -189,21 +179,16 @@ describe.skipIf(!databaseUrl || !redisUrl)(
       const ingredients = new FixtureReadService(
         prisma,
         'ingredient',
-        logger as unknown as LoggerService,
+        logger,
         config,
       );
       const articles = new FixtureReadService(
         prisma,
         'article',
-        logger as unknown as LoggerService,
+        logger,
         config,
       );
-      const posts = new FixtureReadService(
-        prisma,
-        'post',
-        logger as unknown as LoggerService,
-        config,
-      );
+      const posts = new FixtureReadService(prisma, 'post', logger, config);
       const postReads = {
         findOne: posts.findOne.bind(posts),
         findAll: posts.findAll.bind(posts),
@@ -214,7 +199,7 @@ describe.skipIf(!databaseUrl || !redisUrl)(
       };
       evaluations = new EvaluationsService(
         prisma,
-        logger as unknown as LoggerService,
+        logger,
         operations as never,
         credits as never,
         websocket as never,

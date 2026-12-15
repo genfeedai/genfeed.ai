@@ -14,7 +14,7 @@ import {
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { getActionDefinition } from '@genfeedai/actions';
 import { compileActionContract } from '@genfeedai/workflows/engine';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import { resolveSafeDestination } from '@libs/security/destination-guard';
 import {
@@ -111,9 +111,9 @@ function createHarness(cache = createSharedClaims()) {
     findForBrand: vi.fn().mockResolvedValue([]),
     create: vi.fn(),
   };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new SignupPrefillService(
-    logger as unknown as LoggerService,
+    logger,
     brands as unknown as BrandsService,
     scraper as unknown as BrandScraperService,
     mapper as unknown as BrandDataMapper,

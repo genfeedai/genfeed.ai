@@ -40,8 +40,8 @@ vi.mock('twitter-api-v2', () => ({
   },
 }));
 
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { XAdsOAuthService } from './x-ads-oauth.service';
 
@@ -57,8 +57,8 @@ function buildService(overrides: Record<string, string | undefined> = {}) {
     ...overrides,
   };
   return new XAdsOAuthService(
-    { get: (key: string) => values[key] } as unknown as ConfigService,
-    { error: () => undefined } as unknown as LoggerService,
+    asConfigService({ get: (key: string) => values[key] }),
+    createMockLogger(),
   );
 }
 

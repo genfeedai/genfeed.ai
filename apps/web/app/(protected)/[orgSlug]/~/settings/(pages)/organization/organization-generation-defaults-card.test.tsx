@@ -1,5 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OrganizationGenerationDefaultsCard from './organization-generation-defaults-card';
@@ -14,14 +20,18 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   retiredKeys: {} as Record<string, string>,
   settings: {
+    defaultCopywritingModel: 'gpt-4o',
+    defaultImageEditModel: 'flux-edit',
     defaultImageModel: 'flux',
     defaultImageToVideoModel: 'kling',
     defaultModel: 'gpt-4o',
     defaultModelReview: 'claude-3-5',
     defaultModelUpdate: 'gpt-4o-mini',
     defaultMusicModel: 'suno',
+    defaultRewritingModel: 'claude-3-5',
     defaultVideoModel: 'runway',
-    enabledModelIds: ['gpt-4o', 'gpt-4o-mini', 'claude-3-5'],
+    defaultVoiceModel: 'elevenlabs/eleven_v4',
+    enabledModelIds: ['text-1', 'text-2', 'text-3'],
   } as Record<string, unknown>,
 }));
 
@@ -40,6 +50,19 @@ vi.mock('@/features/models/hooks/useRetiredModels', () => ({
   }),
 }));
 
+vi.mock('@/features/workflows/hooks/useWorkflowModelCatalog', () => ({
+  useWorkflowModelCatalog: () => ({
+    hasError: false,
+    isLoading: false,
+    models: [
+      { category: 'text', id: 'text-1', key: 'gpt-4o', label: 'GPT-4o' },
+      { category: 'text', id: 'text-2', key: 'gpt-4o-mini', label: 'Mini' },
+      { category: 'text', id: 'text-3', key: 'claude-3-5', label: 'Claude' },
+      { category: 'text', id: 'text-4', key: 'disabled', label: 'Disabled' },
+    ],
+  }),
+}));
+
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
     organizationId: mocks.organizationId,
@@ -52,6 +75,10 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
 
 vi.mock('@hooks/data/elements/use-elements/use-elements', () => ({
   useElements: () => ({
+    imageEditModels: [
+      { id: 'edit-1', key: 'flux-edit', label: 'Flux Edit' },
+      { id: 'edit-2', key: 'seedream-edit', label: 'Seedream Edit' },
+    ],
     imageModels: [
       { id: 'image-1', key: 'flux', label: 'Flux' },
       { id: 'image-2', key: 'seedream', label: 'Seedream' },
@@ -63,6 +90,10 @@ vi.mock('@hooks/data/elements/use-elements/use-elements', () => ({
     videoModels: [
       { id: 'video-1', key: 'runway', label: 'Runway' },
       { id: 'video-2', key: 'kling', label: 'Kling' },
+    ],
+    voiceModels: [
+      { id: 'voice-1', key: 'elevenlabs/eleven_v4', label: 'ElevenLabs' },
+      { id: 'voice-2', key: 'heygen/avatar', label: 'Avatar' },
     ],
   }),
 }));
@@ -166,14 +197,18 @@ describe('OrganizationGenerationDefaultsCard', () => {
     mocks.retiredKeys = {};
     mocks.organizationId = 'org-1';
     mocks.settings = {
+      defaultCopywritingModel: 'gpt-4o',
+      defaultImageEditModel: 'flux-edit',
       defaultImageModel: 'flux',
       defaultImageToVideoModel: 'kling',
       defaultModel: 'gpt-4o',
       defaultModelReview: 'claude-3-5',
       defaultModelUpdate: 'gpt-4o-mini',
       defaultMusicModel: 'suno',
+      defaultRewritingModel: 'claude-3-5',
       defaultVideoModel: 'runway',
-      enabledModelIds: ['gpt-4o', 'gpt-4o-mini', 'claude-3-5'],
+      defaultVoiceModel: 'elevenlabs/eleven_v4',
+      enabledModelIds: ['text-1', 'text-2', 'text-3'],
     };
     mocks.getOrganizationsService.mockResolvedValue({
       patchSettings: mocks.patchSettings,
@@ -192,24 +227,32 @@ describe('OrganizationGenerationDefaultsCard', () => {
     const selects = screen.getAllByRole('combobox');
     expect(selects[0]).toHaveValue('gpt-4o');
     expect(selects[1]).toHaveValue('claude-3-5');
-    expect(selects[2]).toHaveValue('gpt-4o-mini');
-    expect(selects[3]).toHaveValue('flux');
-    expect(selects[4]).toHaveValue('runway');
-    expect(selects[5]).toHaveValue('kling');
-    expect(selects[6]).toHaveValue('suno');
+    expect(selects[2]).toHaveValue('gpt-4o');
+    expect(selects[3]).toHaveValue('claude-3-5');
+    expect(selects[4]).toHaveValue('gpt-4o-mini');
+    expect(selects[5]).toHaveValue('flux');
+    expect(selects[6]).toHaveValue('flux-edit');
+    expect(selects[7]).toHaveValue('runway');
+    expect(selects[8]).toHaveValue('kling');
+    expect(selects[9]).toHaveValue('elevenlabs/eleven_v4');
+    expect(selects[10]).toHaveValue('suno');
   });
 
   it('saves selected defaults and converts auto selections to null', async () => {
     render(<OrganizationGenerationDefaultsCard />);
 
     const selects = screen.getAllByRole('combobox');
-    fireEvent.change(selects[0], { target: { value: 'none' } });
-    fireEvent.change(selects[1], { target: { value: 'gpt-4o-mini' } });
-    fireEvent.change(selects[2], { target: { value: 'claude-3-5' } });
-    fireEvent.change(selects[3], { target: { value: 'seedream' } });
-    fireEvent.change(selects[4], { target: { value: 'kling' } });
-    fireEvent.change(selects[5], { target: { value: 'runway' } });
-    fireEvent.change(selects[6], { target: { value: 'udio' } });
+    fireEvent.change(selects[0], { target: { value: 'claude-3-5' } });
+    fireEvent.change(selects[1], { target: { value: 'none' } });
+    fireEvent.change(selects[2], { target: { value: 'none' } });
+    fireEvent.change(selects[3], { target: { value: 'gpt-4o-mini' } });
+    fireEvent.change(selects[4], { target: { value: 'claude-3-5' } });
+    fireEvent.change(selects[5], { target: { value: 'seedream' } });
+    fireEvent.change(selects[6], { target: { value: 'seedream-edit' } });
+    fireEvent.change(selects[7], { target: { value: 'kling' } });
+    fireEvent.change(selects[8], { target: { value: 'runway' } });
+    fireEvent.change(selects[9], { target: { value: 'none' } });
+    fireEvent.change(selects[10], { target: { value: 'udio' } });
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Save Generation Defaults' }),
@@ -217,19 +260,47 @@ describe('OrganizationGenerationDefaultsCard', () => {
 
     await waitFor(() => {
       expect(mocks.patchSettings).toHaveBeenCalledWith('org-1', {
+        defaultCopywritingModel: 'claude-3-5',
+        defaultImageEditModel: 'seedream-edit',
         defaultImageModel: 'seedream',
         defaultImageToVideoModel: 'runway',
         defaultModel: null,
         defaultModelReview: 'gpt-4o-mini',
         defaultModelUpdate: 'claude-3-5',
         defaultMusicModel: 'udio',
+        defaultRewritingModel: null,
         defaultVideoModel: 'kling',
+        defaultVoiceModel: null,
       });
       expect(mocks.refresh).toHaveBeenCalled();
       expect(mocks.notificationsSuccess).toHaveBeenCalledWith(
         'Organization generation defaults saved',
       );
     });
+  });
+
+  it('names the enabled text models instead of showing their record ids', () => {
+    render(<OrganizationGenerationDefaultsCard />);
+
+    const [writing] = screen.getAllByRole('combobox');
+    expect(
+      within(writing)
+        .getAllByRole('option')
+        .slice(1)
+        .map((option) => option.textContent),
+    ).toEqual(['Claude', 'GPT-4o', 'Mini']);
+  });
+
+  it('keeps a saved model that is no longer enabled selected', () => {
+    mocks.settings = {
+      ...mocks.settings,
+      defaultCopywritingModel: 'vendor/gone',
+    };
+
+    render(<OrganizationGenerationDefaultsCard />);
+
+    const [writing] = screen.getAllByRole('combobox');
+    expect(writing).toHaveValue('vendor/gone');
   });
 
   it('reports missing organization context and save failures', async () => {

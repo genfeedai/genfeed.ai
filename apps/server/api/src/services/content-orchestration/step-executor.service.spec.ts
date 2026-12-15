@@ -17,8 +17,8 @@ import {
   VideoTaskModel,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import type { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 
 describe('StepExecutorService', () => {
@@ -31,9 +31,14 @@ describe('StepExecutorService', () => {
     string,
     ReturnType<typeof vi.fn>
   >;
-  let mockConfigService: Record<string, unknown>;
+  let mockConfigService: {
+    apiUrl: string;
+    cdnUrl: string;
+    ingredientsEndpoint: string;
+    isAuthorizedMediaDeliveryEnabled: boolean;
+  };
   let mockIssueExecutionUrls: ReturnType<typeof vi.fn>;
-  let mockLoggerService: Record<string, ReturnType<typeof vi.fn>>;
+  let mockLoggerService: MockLogger;
   let mockReplicateService: Record<string, ReturnType<typeof vi.fn>>;
   let mockMusicGenerationService: Record<string, ReturnType<typeof vi.fn>>;
   let mockMusicProviderRegistry: Record<string, ReturnType<typeof vi.fn>>;
@@ -73,7 +78,7 @@ describe('StepExecutorService', () => {
       generate: vi.fn(),
       providerFor: vi.fn(),
     };
-    mockLoggerService = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+    mockLoggerService = createMockLogger();
     mockConfigService = {
       apiUrl: 'https://api.example.com',
       cdnUrl: 'https://cdn.example.com',
@@ -83,7 +88,7 @@ describe('StepExecutorService', () => {
     mockIssueExecutionUrls = vi.fn();
 
     service = new StepExecutorService(
-      mockLoggerService as unknown as LoggerService,
+      mockLoggerService,
       mockByokService as unknown as ByokService,
       mockFalService as unknown as FalService,
       mockHiggsFieldService as unknown as HiggsFieldService,
@@ -92,7 +97,7 @@ describe('StepExecutorService', () => {
       mockMusicGenerationService as unknown as MusicGenerationService,
       mockMusicProviderRegistry as unknown as MusicGenerationProviderRegistryService,
       mockReplicateService as unknown as ReplicateService,
-      mockConfigService as unknown as ConfigService,
+      asConfigService(mockConfigService),
       {
         issueExecutionUrls: mockIssueExecutionUrls,
       } as unknown as AuthorizedMediaUrlService,

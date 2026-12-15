@@ -23,6 +23,7 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { BrandsService } from '@services/social/brands.service';
 import { useTranslations } from 'next-intl';
 import { useCallback, useRef, useState } from 'react';
+import { useEnabledTextModelOptions } from '@/features/models/hooks/useEnabledTextModelOptions';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import {
   enqueueBrandAgentConfigSave,
@@ -479,7 +480,9 @@ export function useBrandWritingProfile({
     setForm(nextForm);
   }
 
-  const enabledModelIds = settings?.enabledModelIds ?? [];
+  const textModelOptions = useEnabledTextModelOptions(
+    settings?.enabledModelIds,
+  );
 
   const enqueueFormSave = useCallback(
     (
@@ -694,7 +697,6 @@ export function useBrandWritingProfile({
 
   return {
     AUTO_MODEL_SELECT_VALUE,
-    enabledModelIds,
     form,
     handleCanonicalSourceChange,
     handleDefaultModelChange,
@@ -705,6 +707,7 @@ export function useBrandWritingProfile({
     handlePromptingSave,
     isGenerating,
     PLATFORM_OPTIONS,
+    textModelOptions,
     voiceCorpus,
   };
 }

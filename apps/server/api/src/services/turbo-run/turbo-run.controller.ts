@@ -252,12 +252,16 @@ export class TurboRunController {
     try {
       const itemCount = new Set(dto.itemIds).size;
       const creditsConfig = req.creditsConfig;
+      if (!creditsConfig?.modelKey) {
+        throw new Error('Turbo rewrite reached its route without a price');
+      }
       return await this.rewriteService.enqueue({
         turboRunId: id,
         credits: {
-          amountPerItem: (creditsConfig?.amount ?? 0) / itemCount,
-          description: creditsConfig?.description ?? 'Turbo rewrite',
-          source: creditsConfig?.source ?? ActivitySource.POST_ENHANCEMENT,
+          amountPerItem: creditsConfig.amount / itemCount,
+          description: creditsConfig.description ?? 'Turbo rewrite',
+          modelKey: creditsConfig.modelKey,
+          source: creditsConfig.source ?? ActivitySource.POST_ENHANCEMENT,
         },
         itemIds: dto.itemIds,
         organizationId: user.organizationId,

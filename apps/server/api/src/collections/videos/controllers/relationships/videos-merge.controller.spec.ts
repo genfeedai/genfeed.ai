@@ -9,7 +9,7 @@ import type { VideoMergeOrchestrationService } from '@api/collections/videos/ser
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { IngredientCategory } from '@genfeedai/contracts';
 import { IngredientSerializer } from '@genfeedai/serializers';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Request } from 'express';
 
 describe('VideosMergeController', () => {
@@ -23,10 +23,7 @@ describe('VideosMergeController', () => {
     category: IngredientCategory.VIDEO,
     ids: ['video-1', 'video-2'],
   } as CreateMergedVideoDto;
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerService = createMockLogger();
   const videoMergeOrchestrationService = {
     mergeVideos: vi.fn(),
   } as unknown as VideoMergeOrchestrationService;

@@ -3,6 +3,7 @@ import { resolveIdeaGenerationParams } from '@api/collections/turbo-projects/ser
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { EstimateGenerationCreditsDto } from '@api/services/router/dto/estimate-generation-credits.dto';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { ModelCategory } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
@@ -30,6 +31,7 @@ describe('AgentGenerationEstimateService', () => {
       findOne: async () => validateModelForOrg(),
     } as never),
     { buildPrompt: vi.fn() } as never,
+    testMediaTaskModel(),
   );
   const input = {
     category: ModelCategory.IMAGE as const,
@@ -303,6 +305,69 @@ describe('AgentGenerationEstimateService', () => {
       expect.objectContaining({ excludedModelKeys: ['unpriced/model'] }),
     );
   });
+  describe('with a credit limit', () => {
+    function rank(costs: Record<string, number>) {
+      selectModel.mockImplementation(
+        async ({
+          excludedModelKeys = [],
+        }: {
+          excludedModelKeys?: string[];
+        }) => {
+          const key = Object.keys(costs).find(
+            (candidate) => !excludedModelKeys.includes(candidate),
+          );
+          if (!key) throw new ForbiddenException('No models enabled');
+          return { modelDetails: { key } };
+        },
+      );
+      let validated = model.key;
+      validateModelForOrg.mockImplementation(async (key?: string) => {
+        validated = key ?? validated;
+        return { ...model, key: validated, cost: costs[validated] };
+      });
+    }
+
+    it('moves Auto to the next ranked model that fits', async () => {
+      rank({ 'a/premium': 480, 'b/unpriced': 0, 'c/fits': 84, 'd/less': 20 });
+      expect(await service.estimate(input, { maxCredits: 99 })).toEqual({
+        credits: 84,
+        isAvailable: true,
+        modelKey: 'c/fits',
+      });
+    });
+
+    it('returns the cheapest price found when no model fits', async () => {
+      rank({ 'a/premium': 480, 'b/cheapest': 84, 'c/middle': 200 });
+      expect(await service.estimate(input, { maxCredits: 10 })).toEqual({
+        credits: 84,
+        isAvailable: true,
+        modelKey: 'b/cheapest',
+      });
+    });
+
+    it('finds a fitting model ranked below many expensive ones', async () => {
+      rank({
+        ...Object.fromEntries(
+          Array.from({ length: 12 }, (_, index) => [`a/${index}`, 400]),
+        ),
+        'z/fits': 50,
+      });
+      expect(await service.estimate(input, { maxCredits: 99 })).toMatchObject({
+        credits: 50,
+        modelKey: 'z/fits',
+      });
+    });
+
+    it('never swaps a model the caller named', async () => {
+      rank({ 'a/premium': 480, 'b/fits': 84 });
+      expect(
+        await service.estimate(
+          { ...input, modelKey: 'a/premium' },
+          { maxCredits: 99 },
+        ),
+      ).toMatchObject({ credits: 480, modelKey: 'a/premium' });
+    });
+  });
   it('reports the first unpriceable model when Auto runs out of models to try', async () => {
     selectModel
       .mockResolvedValueOnce({ modelDetails: { key: 'unpriced/first' } })
@@ -443,15 +508,18 @@ describe('AgentGenerationEstimateService', () => {
       modelKey: model.key,
     });
     expect(await validate(dto)).toEqual([]);
-    expect(
-      (
-        await validate(
-          Object.assign(new EstimateGenerationCreditsDto(), {
-            category: 'image',
-          }),
-        )
-      ).some((error) => error.property === 'prompt'),
-    ).toBe(true);
+    const withoutPrompt = (autoSelectModel?: boolean) =>
+      validate(
+        Object.assign(new EstimateGenerationCreditsDto(), {
+          autoSelectModel,
+          category: 'image',
+        }),
+      );
+    // Auto ranks on the prompt; a saved default needs none.
+    expect((await withoutPrompt(true)).map((error) => error.property)).toEqual([
+      'prompt',
+    ]);
+    expect(await withoutPrompt()).toEqual([]);
   });
   it('resolves an Auto image edit through the edit default and quotes the admission quality selector', async () => {
     resolveModelKey.mockResolvedValue({ key: 'ideogram-ai/ideogram-4-5' });

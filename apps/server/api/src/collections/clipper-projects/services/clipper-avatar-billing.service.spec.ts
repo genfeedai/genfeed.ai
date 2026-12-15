@@ -14,7 +14,7 @@ import type { HeyGenService } from '@api/services/integrations/heygen/services/h
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivitySource, ByokProvider } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -126,7 +126,7 @@ describe('ClipperAvatarBillingService', () => {
         Object.assign(output, { settlement, status: 'settled' });
       },
     } as unknown as GenerationBillingService;
-    const logger = { error: () => undefined } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     service = new ClipperAvatarBillingService(
       new AvatarVideoBillingService(

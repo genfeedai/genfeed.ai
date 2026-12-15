@@ -148,6 +148,7 @@ export class PostGroupsController {
     );
     const { posts } = await this.postGroupBatchService.describe(
       user.organizationId,
+      user.userId ?? user.id,
       body.releases,
     );
     return { posts };

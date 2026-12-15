@@ -1,7 +1,5 @@
 import {
   accountToolText,
-  dataToolResult,
-  formatToolData,
   harnessReceiptText,
 } from '@mcp/shared/utils/tool-result-text.util';
 
@@ -149,151 +147,24 @@ describe('MCP readable tool results', () => {
     ).toContain('Credits used in the last 7 days: 12');
   });
 
-  it('keeps names, metrics, and follow-up data while hiding technical fields', () => {
-    const data = {
-      brands: [
-        {
-          id: 'brand-private',
-          name: 'Genfeed',
-          organizationId: 'org-private',
-          isActive: true,
-          credentials: [{ accessToken: 'secret' }],
-        },
-      ],
-      nextCursor: 'cursor-private',
-    };
-    const result = dataToolResult(data, 'Brands');
-    expect(result.structuredContent.data).toBe(data);
-    expect(result.content[0].text).toContain('Genfeed');
-    expect(result.content[0].text).not.toMatch(/private|secret|\{|\}/);
-    expect(formatToolData({ brands: [] })).toBe('Brands: None found.');
-  });
-
-  it('preserves short content, bounds lists, and does not invent success', () => {
-    expect(
-      formatToolData({ status: 'FAILED', message: 'Try again.' }),
-    ).toContain('Status: Failed');
-    expect(formatToolData({ content: 'A {literal} code example' })).toContain(
-      'A {literal} code example',
-    );
-    expect(
-      formatToolData({ cost: { credits: null }, isAvailable: false }),
-    ).toContain('Credits: Unavailable');
-    expect(
-      formatToolData(
-        Array.from({ length: 30 }, (_, i) => ({ name: `Item ${i}` })),
-      ),
-    ).toContain('25 more');
-  });
-
-  it('reads a TikTok Inbox receipt as delivered, not published', () => {
-    const inbox = formatToolData({
-      isInboxDelivery: true,
-      label: 'Launch clip',
-      state: 'published',
-      status: 'public',
+  it('lists spend by source as readable lines and leaves chart series out', () => {
+    const text = accountToolText({
+      usage: {
+        breakdown: [
+          { amount: 12, count: 3, source: 'image-generation' },
+          { amount: 4, count: 1, source: 'caption' },
+        ],
+        dailySeries: [{ amount: 12, date: '2026-01-02' }],
+        usage30Days: 16,
+      },
     });
-    expect(inbox).toContain('State: Delivered to TikTok Inbox');
-    expect(inbox).toContain('Status: Delivered to TikTok Inbox');
-    expect(inbox).not.toMatch(/Published|Public/);
 
-    expect(
-      formatToolData({ label: 'Live clip', state: 'published' }),
-    ).toContain('State: Published');
-  });
-
-  it('keeps validation and token health metrics visible, while omitting auth material', () => {
-    const text = formatToolData({
-      isValid: false,
-      tokenFreshness: 'pass',
-      accessToken: 'secret',
-      authToken: 'secret',
-      external_id: 'opaque',
-      result: { organizationId: 'private', name: 'Example' },
-    });
-    expect(text).toContain('Is Valid: No');
-    expect(text).toContain('Token Freshness: pass');
-    expect(text).not.toMatch(/secret|opaque|private/);
-  });
-  it('keeps connection links usable without displaying URL identifiers as text', () => {
-    const data = {
-      authorizationUrl: 'https://example.com/oauth?state=private',
-      userID: 'private',
-      id: 'private',
-      isValid: true,
-    };
-    const result = dataToolResult(data);
-    expect(result.content[0].text).toContain(
-      '[Open authorization](https://example.com/oauth?state=private)',
-    );
-    expect(result.content[0].text.replace(/\]\([^)]*\)/g, ']')).not.toContain(
-      'private',
-    );
-    expect(result.structuredContent.data).toBe(data);
-  });
-
-  it('bounds deep, wide and long summaries while retaining full machine data', () => {
-    const data = {
-      status: 'FAILED',
-      message: 'Reconnect first.',
-      rows: Array.from({ length: 30 }, (_, i) => ({
-        name: `Row ${i}`,
-        content: 'Long paragraph '.repeat(1000),
-        nested: { a: { b: { c: 'deep' } } },
-      })),
-    };
-    const result = dataToolResult(data);
-    expect(result.structuredContent.data).toBe(data);
-    const text = result.content[0].text;
-    expect(text.length).toBeLessThanOrEqual(2400);
-    expect(text).toContain('Status: Failed');
-    expect(text).toContain('Reconnect first.');
-    expect(text).toContain('structured result');
-    expect(text).not.toContain('Row 5');
-  });
-
-  it('keeps usable links atomic and preserves omitted fields in structured data', () => {
-    const data = {
-      name: 'Example',
-      ...Object.fromEntries(
-        Array.from({ length: 40 }, (_, i) => [
-          `field${i}`,
-          'Details '.repeat(50),
-        ]),
-      ),
-      authorizationUrl: `https://example.com/auth?state=${'x'.repeat(4000)}`,
-    };
-    const result = dataToolResult(data);
-    expect(result.structuredContent.data).toBe(data);
-    const text = result.content[0].text;
-    expect(text.length).toBeLessThanOrEqual(
-      2400 + data.authorizationUrl.length + 30,
-    );
-    expect(text).toContain('Example');
-    expect(text).not.toMatch(/\[[^\]]*$/);
-    expect(text).toContain(`](${data.authorizationUrl})`);
-    expect(formatToolData([{ authorizationUrl: data.authorizationUrl }])).toBe(
-      `- [Open authorization](${data.authorizationUrl})`,
-    );
-    expect(formatToolData({ authorizationUrl: data.authorizationUrl })).toBe(
-      `[Open authorization](${data.authorizationUrl})`,
-    );
-    expect(text).toContain('structured result');
-  });
-
-  it('keeps unicode previews valid and prioritizes errors after many details', () => {
-    const result = formatToolData({
-      ...Object.fromEntries(
-        Array.from({ length: 20 }, (_, i) => [`field${i}`, 'detail']),
-      ),
-      message: 'Correct the input.',
-      status: 'FAILED',
-      name: '😀'.repeat(300),
-    });
-    expect(result).toContain('Correct the input.');
-    expect(result).toContain('Status: Failed');
-    expect(result).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/u);
-    expect(result).toContain('structured result');
+    expect(text.split('\n')).toEqual([
+      'Credits used in the last 30 days: 16',
+      'Credits used by source in the last 30 days:',
+      '- Image generation: 12',
+      '- Caption: 4',
+    ]);
   });
 
   describe('generation harness receipt', () => {
@@ -346,6 +217,44 @@ describe('MCP readable tool results', () => {
           'portrait',
         ].join('\n'),
       );
+    });
+
+    it('says why Auto chose the model, and nothing when the reason is unreadable', () => {
+      const textFor = (autoModel: unknown) =>
+        harnessReceiptText({ generationHarness: { ...applied, autoModel } });
+
+      expect(
+        textFor({
+          prioritize: 'balanced',
+          reasons: ['prompt_strength', 'retired_reason', 'past_results'],
+          strengths: ['portrait'],
+        }),
+      ).toContain(
+        'Why Auto chose this model: strong at portrait; better recent results',
+      );
+      expect(textFor(undefined)).not.toContain('Why Auto');
+      expect(textFor({ prioritize: 'x', reasons: ['tie'] })).not.toContain(
+        'Why Auto',
+      );
+    });
+
+    it('explains the production terms next to the words the user wrote', () => {
+      const text = harnessReceiptText({
+        generationHarness: {
+          ...applied,
+          vocabulary: [
+            { heard: 'from above', termId: 'high-angle-shot' },
+            { termId: 'film-noir' },
+            { termId: 'retired-term' },
+            null,
+          ],
+        },
+      });
+
+      expect(text).toMatch(
+        /Production terms in the prompt:\n"from above" → high-angle shot: .+\nfilm noir: .+\nApplied packs/,
+      );
+      expect(text).not.toContain('retired-term');
     });
 
     it('stays silent when there is no usable receipt', () => {
@@ -402,22 +311,6 @@ describe('MCP readable tool results', () => {
       expect(text).toContain('MODE\nVerbatim');
       expect(text).toContain('SCRIPT\nWelcome to Genfeed.');
       expect(text).toContain('DELIVERY\nWarm, confident');
-    });
-
-    it('appends the receipt to a data result next to the summary', () => {
-      const result = dataToolResult(
-        { generationHarness: applied, status: 'PROCESSING' },
-        'Generate',
-      );
-
-      expect(result.content[0].text).toContain('Status: Processing');
-      expect(result.content[0].text).toContain(
-        'Prompt sent to the model:\nA calm studio portrait, soft light',
-      );
-      expect(result.content[0].text).not.toMatch(/private/);
-      expect(result.structuredContent.data).toMatchObject({
-        generationHarness: { enhancedPrompt: applied.enhancedPrompt },
-      });
     });
   });
 });

@@ -1,6 +1,6 @@
 import { PostLinkShortenerService } from '@api/collections/tracked-links/services/post-link-shortener.service';
 import { TrackedLinksService } from '@api/collections/tracked-links/services/tracked-links.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('PostLinkShortenerService', () => {
   const caption =
@@ -14,9 +14,7 @@ describe('PostLinkShortenerService', () => {
         findFirst: vi.fn().mockResolvedValue(null),
       },
     };
-    const trackedLinks = new TrackedLinksService(
-      prisma as unknown as PrismaService,
-    );
+    const trackedLinks = new TrackedLinksService(asPrismaService(prisma));
 
     return { prisma, service: new PostLinkShortenerService(trackedLinks) };
   };

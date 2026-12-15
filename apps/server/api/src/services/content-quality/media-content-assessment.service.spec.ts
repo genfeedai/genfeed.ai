@@ -7,13 +7,16 @@ vi.mock('./media-assessment-bytes.util', () => ({
   readAssessmentMedia: vi.fn(),
 }));
 
-function setup(status: 'pass' | 'not_assessed' = 'pass') {
+function setup(
+  status: 'pass' | 'not_assessed' = 'pass',
+  mimeType = 'audio/wav',
+) {
   vi.mocked(readAssessmentMedia).mockResolvedValue({
     bytes: Buffer.from('audio bytes'),
-    mimeType: 'audio/wav',
+    mimeType,
   });
   const asset = {
-    category: 'AUDIO',
+    category: mimeType.startsWith('video/') ? 'VIDEO' : 'AUDIO',
     cdnUrl: 'https://cdn.example/asset.wav',
     brandId: 'brand',
   };
@@ -71,6 +74,18 @@ describe('native media assessment', () => {
       isDecisionGrade: false,
     });
     expect(result.evidence.artifactDigest).toMatch(/^sha256:[a-f0-9]{64}$/);
+  });
+  it.each([
+    ['video', 'video/mp4', 'openai/gpt-6.3-astra'],
+    ['video', 'video/webm', 'google/gemini-4-hydrogen'],
+    ['audio', 'audio/wav', 'google/gemini-4-hydrogen'],
+  ] as const)('judges %s in %s with %s', async (kind, mimeType, model) => {
+    const { service, dispatcher } = setup('pass', mimeType);
+    const result = await service.assess({ ...input, kind });
+    expect(dispatcher.completeMediaStructured.mock.calls[0][0].model).toBe(
+      model,
+    );
+    expect(result.evidence.judgeModel).toBe(model);
   });
   it('does not retain an overall score when nothing was assessed', async () => {
     const { service } = setup('not_assessed');

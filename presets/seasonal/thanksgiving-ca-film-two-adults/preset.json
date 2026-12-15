@@ -1,0 +1,27 @@
+{
+  "key": "thanksgiving-ca-film-two-adults",
+  "label": "Canadian Thanksgiving film · Two adults",
+  "type": "video",
+  "description": "A narrated Canadian Thanksgiving story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/thanksgiving-ca-film-two-adults.webp",
+  "prompt": "In a contemporary Canadian kitchen, follow early autumn light from a familiar object to the person who brings everyone together. Thank them in the family’s words. Avoid US imagery. Show the stated bond through two viewpoints, including chosen family or friends. Assume no romance. Preserve supplied clothing and head coverings. Never infer beliefs, customs, ancestry or relationships. No invented rites, blessings, sacred text or religious figures. No colonial myths, Pilgrim costumes, Indigenous caricatures, ceremonial dress or invented symbols. Include foods, prayer and customs only if supplied.",
+  "values": {
+    "filmType": "two-adults",
+    "questionsKey": "story-film-questions-two-adults",
+    "scenesKey": "story-film-scenes-two-adults",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "A Thanksgiving film for {{names}}",
+      "de": "Ein Thanksgiving-Film für {{names}}",
+      "fr": "Un film d’Action de grâce pour {{names}}",
+      "es": "Una película de Acción de Gracias para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: early autumn light fell on a favourite recipe.",
+      "de": "Für {{names}}: Frühes Herbstlicht fiel auf ein Lieblingsrezept.",
+      "fr": "Pour {{names}} : la lumière du début de l’automne éclairait une recette de famille.",
+      "es": "Para {{names}}: la luz del inicio del otoño iluminó una receta favorita."
+    }
+  }
+}

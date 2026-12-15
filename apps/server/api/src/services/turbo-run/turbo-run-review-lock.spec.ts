@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { TurboRunReviewLockService } from '@api/services/turbo-run/turbo-run-review-lock';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ConflictException } from '@nestjs/common';
 import { Pool } from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -30,13 +30,13 @@ function createServiceWithClient(client: FakePgClient) {
     .mockResolvedValue(client as never);
   const endSpy = vi.spyOn(Pool.prototype, 'end').mockResolvedValue(undefined);
   const service = new TurboRunReviewLockService(
-    {
+    asConfigService({
       get: (key: string) =>
         key === 'DATABASE_URL'
           ? 'postgresql://user:pass@localhost:5432/genfeed'
           : undefined,
-    } as unknown as ConfigService,
-    { warn: vi.fn() } as unknown as LoggerService,
+    }),
+    createMockLogger(),
   );
   return { connectSpy, endSpy, service };
 }

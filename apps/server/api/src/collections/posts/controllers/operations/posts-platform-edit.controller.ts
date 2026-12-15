@@ -24,7 +24,8 @@ export class PostsPlatformEditController {
   /**
    * Edit a published post on its social network, then store the same text in
    * Genfeed. Refused with a 400 on a network that offers no edit call, and
-   * nothing changes when the network refuses.
+   * nothing changes when the network refuses. When `localOnly` is true, updates
+   * only Genfeed's stored copy so it matches a manual edit made on the network.
    */
   @Post(':postId/platform-edits')
   @RequiredScopes(ApiKeyScope.POSTS_SCHEDULE)
@@ -36,8 +37,10 @@ export class PostsPlatformEditController {
   ): Promise<PostPlatformEditResult> {
     assertApiKeyPublishingScope(user, 'schedule');
     return this.postPlatformEditService.editPost({
+      brandId: dto.brandId,
       description: dto.description,
       label: dto.label,
+      localOnly: dto.localOnly === true,
       organizationId: user.organizationId.toString(),
       postId,
     });

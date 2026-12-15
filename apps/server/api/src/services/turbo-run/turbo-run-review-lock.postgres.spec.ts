@@ -1,5 +1,5 @@
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { Pool } from 'pg';
 import { afterAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { TurboRunReviewLockService } from './turbo-run-review-lock';
@@ -16,11 +16,11 @@ const connectionString = process.env.BILLING_ACCOUNT_SCOPE_TEST_DATABASE_URL;
 describe.skipIf(!connectionString)(
   'TurboRunReviewLockService PostgreSQL advisory locks',
   () => {
-    const config = {
+    const config = asConfigService({
       get: (key: string) =>
         key === 'DATABASE_URL' ? connectionString : undefined,
-    } as unknown as ConfigService;
-    const logger = { warn: () => undefined } as unknown as LoggerService;
+    });
+    const logger = createMockLogger();
     const services: TurboRunReviewLockService[] = [];
     const observer = connectionString
       ? new Pool({ connectionString, max: 1 })

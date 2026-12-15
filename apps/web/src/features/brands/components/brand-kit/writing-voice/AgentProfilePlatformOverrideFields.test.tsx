@@ -4,6 +4,7 @@ import type {
 } from '@props/pages/brand-detail.props';
 import { render, screen, waitFor } from '@testing-library/react';
 import AgentProfilePlatformOverrideFields from '@/features/brands/components/brand-kit/writing-voice/AgentProfilePlatformOverrideFields';
+import AgentProfilePlatformOverride from './AgentProfilePlatformOverride';
 import '@testing-library/jest-dom/vitest';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,7 +44,10 @@ function renderFields(
   overrides: Partial<AgentProfilePlatformOverrideFieldsProps> = {},
 ): void {
   const props: AgentProfilePlatformOverrideFieldsProps = {
-    enabledModelIds: ['openai/gpt-5.6-luna', 'anthropic/claude-opus-5'],
+    textModelOptions: [
+      { label: 'Luna', value: 'openai/gpt-5.6-luna' },
+      { label: 'Opus', value: 'anthropic/claude-opus-5' },
+    ],
     onSave,
     onSelectChange,
     override,
@@ -150,14 +154,12 @@ describe('AgentProfilePlatformOverrideFields', () => {
     );
   });
 
-  it('lists the enabled model ids as model override options', async () => {
+  it('shows model names and saves the key of the picked one', async () => {
     const user = userEvent.setup();
     renderFields();
 
     await user.click(screen.getByRole('combobox', { name: /model override/i }));
-    await user.click(
-      screen.getByRole('option', { name: 'anthropic/claude-opus-5' }),
-    );
+    await user.click(screen.getByRole('option', { name: 'Opus' }));
 
     await waitFor(() =>
       expect(onSelectChange).toHaveBeenCalledWith(
@@ -166,6 +168,26 @@ describe('AgentProfilePlatformOverrideFields', () => {
         'anthropic/claude-opus-5',
       ),
     );
+  });
+
+  it('offers the text models it is given inside the platform override', async () => {
+    const user = userEvent.setup();
+    render(
+      <AgentProfilePlatformOverride
+        label="X"
+        onSave={onSave}
+        onSelectChange={onSelectChange}
+        override={override}
+        platformValue="twitter"
+        textModelOptions={[{ label: 'Opus', value: 'anthropic/claude-opus-5' }]}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox', { name: /model override/i }));
+
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['Auto', 'Opus']);
   });
 
   it('disables the override controls when isDisabled is set', () => {

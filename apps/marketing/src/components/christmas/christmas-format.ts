@@ -1,9 +1,11 @@
 import {
   CHRISTMAS_FILM,
   type EventCurrency,
+  type EventFilmConfig,
   type EventLook,
   type EventPack,
   type EventPageConfig,
+  FILM_TIERS,
   type FilmTier,
   findEventPack,
   getEventCurrency,
@@ -31,6 +33,18 @@ export function formatPrice(cents: number, locale: MarketingLocale): string {
     currency: getEventCurrency(locale),
     style: 'currency',
   }).format(cents / 100);
+}
+
+/** What an event's shortest film costs: the price an offer opens with. */
+export function filmFromPrice(
+  { tiers }: Pick<EventFilmConfig, 'tiers'>,
+  locale: MarketingLocale,
+): string {
+  const currency = getEventCurrency(locale);
+  return formatPrice(
+    Math.min(...FILM_TIERS.map((key) => tiers[key].prices[currency])),
+    locale,
+  );
 }
 
 /** The pack most buyers are pointed to: it carries the "most popular" tag and is chosen first. */

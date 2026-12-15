@@ -18,7 +18,8 @@ import {
   type Scenario,
   type Simulation,
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 import type { PreparedPostDelivery } from '@workers/services/scheduled-post-delivery.types';
 import { PREPARED_UPLOAD_LEASE_MS } from '@workers/services/scheduled-post-prepared-upload.util';
@@ -211,7 +212,7 @@ function table(sim: Simulation, world: World, rows: () => Row[], name: string) {
 }
 
 function database(sim: Simulation, world: World): PrismaService {
-  return {
+  return asPrismaService({
     postPreparedUpload: table(sim, world, () => world.uploads, 'upload'),
     postProviderPublishReceipt: table(
       sim,
@@ -219,7 +220,7 @@ function database(sim: Simulation, world: World): PrismaService {
       () => world.receipts,
       'receipt',
     ),
-  } as unknown as PrismaService;
+  });
 }
 
 function lost(): PublishError {
@@ -310,11 +311,7 @@ function actors(
   world: World,
   brokenTake: ((uploads: ScheduledPostPreparedUploads) => Take) | null,
 ): Actors {
-  const logger = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   const prisma = database(sim, world);
   const uploads = new ScheduledPostPreparedUploads(
     prisma,

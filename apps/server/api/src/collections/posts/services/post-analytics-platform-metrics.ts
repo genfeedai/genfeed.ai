@@ -347,10 +347,38 @@ export function mapMastodonPostMetrics(
     totalComments: analytics.comments,
     totalLikes: analytics.likes,
     totalShares: analytics.boosts,
-    metricAvailability: { views: 'unavailable' },
+    metricAvailability: {
+      comments: 'observed',
+      likes: 'observed',
+      shares: 'observed',
+      views: 'unavailable',
+    },
     totalViews: 0, // Mastodon does not expose view counts
   };
 }
+const COUNT_TOTALS = [
+  ['comments', 'totalComments'],
+  ['likes', 'totalLikes'],
+  ['saves', 'totalSaves'],
+  ['shares', 'totalShares'],
+] as const;
+
+/**
+ * The totals store 0 for a count the platform did not return. A 0 is a real
+ * zero only when the raw payload carried the count.
+ */
+function readCountAvailability(metrics: UpdateTodayAnalyticsMetrics) {
+  return Object.fromEntries(
+    COUNT_TOTALS.map(([key, total]) => [
+      key,
+      (metrics[total] ?? 0) > 0 ||
+      metrics.learningMetrics?.metrics[key]?.availability === 'observed'
+        ? 'observed'
+        : 'unavailable',
+    ]),
+  );
+}
+
 /** Daily rows exclude the separate immutable learning and breakout evidence payloads. */
 export function mapDailyPostMetrics(
   metrics: UpdateTodayAnalyticsMetrics,
@@ -369,6 +397,7 @@ export function mapDailyPostMetrics(
         Number.isSafeInteger(metrics.totalViews) && metrics.totalViews >= 0
           ? 'observed'
           : 'unavailable',
+      ...readCountAvailability(metrics),
       ...metrics.metricAvailability,
     },
   };

@@ -169,13 +169,6 @@ export default function CreditHoldsPanel({
           )}
         </Card>
       )}
-      <Button
-        variant={ButtonVariant.SECONDARY}
-        disabled={report.isFetching || mutation.isPending}
-        onClick={() => report.refetch()}
-      >
-        {t('refresh')}
-      </Button>
       {report.data?.nextCursor && (
         <Button
           variant={ButtonVariant.SECONDARY}

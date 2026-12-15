@@ -1,6 +1,10 @@
 import { filmPets } from '@api/events/event-film-pets';
 import { EditorTrackType, IngredientFormat } from '@genfeedai/contracts';
-import { CHRISTMAS_FILM, filmTier } from '@genfeedai/contracts/constants';
+import {
+  FILM_TIER_DETAILS,
+  filmSceneCount,
+  filmTier,
+} from '@genfeedai/contracts/constants';
 import {
   EDITOR_RENDERER_VERSION,
   type IEditorClip,
@@ -72,7 +76,7 @@ export function filmEdition(addons: readonly string[]) {
 }
 
 function filmTimeline(film: RenderStory) {
-  const tier = CHRISTMAS_FILM.tiers[filmTier(film.tier)];
+  const tier = FILM_TIER_DETAILS[filmTier(film.tier)];
   const voices = film.items
     .filter((i) => i.kind === 'speech')
     .sort((a, b) => a.position - b.position);
@@ -180,7 +184,7 @@ export function filmRender(
       cursor,
       Math.min(frames, Math.ceil(((voice.durationMs ?? 0) * FPS) / 1000) + 4),
     );
-    if (index === CHRISTMAS_FILM.tiers[filmTier(film.tier)].scenes) {
+    if (index === filmSceneCount(film.tier)) {
       card('letter', film.letter ?? '', cursor, frames, tv ? 40 : 44);
     } else {
       const clip = film.items.find(

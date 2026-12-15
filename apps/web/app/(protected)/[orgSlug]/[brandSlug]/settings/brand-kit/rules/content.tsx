@@ -13,6 +13,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useQueryClient } from '@tanstack/react-query';
 import Card from '@ui/card/Card';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import Loading from '@ui/loading/default/Loading';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -372,43 +373,60 @@ export default function BrandContentRulesPage() {
   return (
     <Container
       fullWidth
+      label={translate('title')}
       headerTabs={{
         activeTab,
         onTabChange: (tab) => setActiveTab(tab as ContentRulesTabId),
         tabs,
       }}
       right={
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href={href('/settings/agent/receipts')} className="text-sm">
-            {receiptTranslate('open')}
-          </Link>
-          <Badge variant="outline">
-            {translate('badges.scopePrefix', {
-              scope: draft.scope ?? 'brand',
-            })}
-          </Badge>
-          <Badge variant={draft.status === 'active' ? 'success' : 'warning'}>
-            {draft.status ?? 'active'}
-          </Badge>
-          <Button
-            disabled={isPromoting || isSaving}
-            onClick={handlePromoteWinners}
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-          >
-            {isPromoting ? translate('promoting') : translate('promote')}
-          </Button>
-          <Button
-            disabled={isSaving}
-            onClick={handleSave}
-            size={ButtonSize.SM}
-            variant={ButtonVariant.DEFAULT}
-          >
-            {isSaving ? translate('saving') : translate('save')}
-          </Button>
-        </div>
+        <SubbarControls
+          secondaryActions={
+            <>
+              <Button
+                asChild
+                size={ButtonSize.SM}
+                variant={ButtonVariant.SECONDARY}
+                withWrapper={false}
+              >
+                <Link href={href('/settings/agent/receipts')}>
+                  {receiptTranslate('open')}
+                </Link>
+              </Button>
+              <Button
+                disabled={isPromoting || isSaving}
+                onClick={handlePromoteWinners}
+                size={ButtonSize.SM}
+                variant={ButtonVariant.SECONDARY}
+              >
+                {isPromoting ? translate('promoting') : translate('promote')}
+              </Button>
+            </>
+          }
+          primaryAction={
+            <Button
+              disabled={isSaving}
+              onClick={handleSave}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.DEFAULT}
+            >
+              {isSaving ? translate('saving') : translate('save')}
+            </Button>
+          }
+        />
       }
     >
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Badge variant="outline">
+          {translate('badges.scopePrefix', {
+            scope: draft.scope ?? 'brand',
+          })}
+        </Badge>
+        <Badge variant={draft.status === 'active' ? 'success' : 'warning'}>
+          {draft.status ?? 'active'}
+        </Badge>
+      </div>
+
       {draft.positioning ? (
         <ContentRulesPositioningScorecard
           interviewHref={href('/settings/brand-kit/setup')}

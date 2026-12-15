@@ -18,7 +18,7 @@ import { CacheService } from '@api/services/cache/cache.service';
 import { TagBulkAction } from '@genfeedai/contracts';
 import type { IBulkTagResult } from '@genfeedai/contracts/interfaces';
 import { testId, testIds } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ModuleRef } from '@nestjs/core';
 import type { Request } from 'express';
 
@@ -107,11 +107,11 @@ describe('IngredientsTagsController', () => {
       return 1;
     },
   };
-  const logger = {
+  const logger = createMockLogger({
     warn: (message: string) => {
       warnings.push(message);
     },
-  };
+  });
   const moduleRef = {
     get: (token: unknown) =>
       token === CacheService ? cacheService : undefined,
@@ -120,7 +120,7 @@ describe('IngredientsTagsController', () => {
   const controller = new IngredientsTagsController(
     ingredientsService as unknown as IngredientsService,
     ingredientTagsService as unknown as IngredientTagsService,
-    logger as unknown as LoggerService,
+    logger,
     moduleRef as unknown as ModuleRef,
   );
 

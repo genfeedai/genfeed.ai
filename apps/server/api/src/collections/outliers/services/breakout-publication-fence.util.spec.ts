@@ -23,7 +23,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ForbiddenException } from '@nestjs/common';
 
 const runtime = vi.hoisted(() => ({ cloud: true }));
@@ -149,12 +149,12 @@ function harness(options: { actor?: Record<string, unknown> } = {}) {
     brand: { findFirst: findBrand },
     organization: { findFirst: organizationIssuerLookup(findKey, 'org-a') },
   } as unknown as Prisma.TransactionClient;
-  const prisma = {
+  const prisma = asPrismaService({
     $transaction: vi.fn(
       async (run: (client: Prisma.TransactionClient) => Promise<unknown>) =>
         run(tx),
     ),
-  } as unknown as PrismaService;
+  });
   return {
     tx,
     prisma,

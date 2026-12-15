@@ -12,6 +12,14 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // The session key must be an MCP session of the named member, and the
+      // approval is looked up for that member and checked against the
+      // organizations the session may act in: another member's key or an
+      // approval of another organization is refused and no key is minted.
+      fields: ['CreateMcpApprovalCardSessionDto.apiKeyId'],
+      spec: 'collections/mcp-approvals/services/mcp-approval-card-sessions.service.spec.ts',
+    },
+    {
       // The source post and the account that posts the follow-up are looked up
       // inside the caller's organization and brand: one from another
       // organization is refused and no follow-up is stored.
@@ -28,6 +36,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       // so the request is refused and no character is stored.
       fields: ['CreatePersonaFromSheetDto.brandId'],
       spec: 'collections/personas/services/personas.service.spec.ts',
+    },
+    {
+      // An estimate stores nothing. The brand is looked up inside the caller's
+      // organization: one of another organization is not found, so its saved
+      // default models are never read or quoted.
+      fields: ['EstimateGenerationCreditsDto.brandId'],
+      spec: 'services/router/media-task-model.service.spec.ts',
     },
     {
       fields: ['CreateVideoDto.sourceVideoId'],
@@ -125,11 +140,14 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'collections/agent-memories/services/agent-memories.service.spec.ts',
     },
     {
-      // A brand of another organization in an ad pack, remix or launch-prep
-      // body is refused before anything is generated, stored or prepared.
+      // A brand of another organization in an ad pack, remix, import, search
+      // or launch-prep body is refused before anything is generated, stored or
+      // prepared.
       fields: [
         'AdsResearchActionDto.brandId',
+        'AdsResearchImportDto.brandId',
         'AdsResearchLaunchPrepDto.brandId',
+        'AdsResearchSearchDto.brandId',
       ],
       spec: 'endpoints/ads-research/ads-research.controller.spec.ts',
     },
@@ -234,6 +252,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       // for the caller's own, and no draft is stored or queued.
       fields: ['CreateNewsDraftDto.brandId'],
       spec: 'collections/news-radar/services/news-draft.service.spec.ts',
+    },
+    {
+      // The post is looked up inside the caller's organization and optional
+      // brandId: a brand of another organization or another brand matches no
+      // post, so the edit is refused with 404 and nothing is changed.
+      fields: ['EditPostOnPlatformDto.brandId'],
+      spec: 'collections/posts/services/post-platform-edit.service.spec.ts',
     },
   ];
 

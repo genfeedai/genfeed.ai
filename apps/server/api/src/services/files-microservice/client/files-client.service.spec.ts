@@ -1,8 +1,8 @@
 import { Readable } from 'node:stream';
 import { FILES_REQUEST_TIMEOUT_MS } from '@api/services/files-microservice/client/files-request-retry.util';
 import { FileInputType } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import FormData from 'form-data';
 import { of, throwError } from 'rxjs';
@@ -23,7 +23,7 @@ function createHarness(
   isIssuerEnabled = true,
   apiKey?: string,
 ) {
-  const configService = {
+  const configService = asConfigService({
     isAuthorizedMediaDeliveryEnabled: isIssuerEnabled,
     get: vi.fn((key: string) =>
       key === 'GENFEEDAI_MICROSERVICES_FILES_URL'
@@ -32,12 +32,8 @@ function createHarness(
           ? apiKey
           : undefined,
     ),
-  } as unknown as ConfigService;
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  });
+  const loggerService = createMockLogger();
   const get = vi.fn();
   const post = vi.fn();
   const put = vi.fn();

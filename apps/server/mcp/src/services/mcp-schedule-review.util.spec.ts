@@ -23,9 +23,9 @@ const post = (
   index: 0,
   isRemoved: false,
   media: [
-    { kind: 'image', order: 0, url: 'https://cdn.genfeed.ai/1.png' },
-    { kind: 'image', order: 1, url: 'https://cdn.genfeed.ai/2.png' },
-  ] as IScheduledReleaseBatchPost['media'],
+    { assetId: 'a1', kind: 'image', order: 0, url: null },
+    { assetId: 'a2', kind: 'image', order: 1, url: null },
+  ],
   platform: 'instagram',
   releaseId: null,
   scheduledAt: '2026-12-20T10:00:00.000Z',
@@ -41,6 +41,22 @@ describe('the scheduling review (#13003)', () => {
       expect(reviewDigest([post()])).toBe(reviewDigest([post()]));
     });
 
+    it('is the same when only the signed media link is renewed (#13296)', () => {
+      const signed = (signature: string) =>
+        post({
+          media: [
+            {
+              assetId: 'a1',
+              kind: 'image',
+              order: 0,
+              url: `https://cdn.genfeed.ai/1.png?Signature=${signature}`,
+            },
+          ],
+        });
+
+      expect(reviewDigest([signed('one')])).toBe(reviewDigest([signed('two')]));
+    });
+
     it.each([
       ['the caption', { text: 'Edited caption' }],
       ['the time', { scheduledAt: '2026-12-21T10:00:00.000Z' }],
@@ -50,9 +66,9 @@ describe('the scheduling review (#13003)', () => {
         'the media order',
         {
           media: [
-            { kind: 'image', order: 0, url: 'https://cdn.genfeed.ai/2.png' },
-            { kind: 'image', order: 1, url: 'https://cdn.genfeed.ai/1.png' },
-          ] as IScheduledReleaseBatchPost['media'],
+            { assetId: 'a2', kind: 'image', order: 0, url: null },
+            { assetId: 'a1', kind: 'image', order: 1, url: null },
+          ] satisfies IScheduledReleaseBatchPost['media'],
         },
       ],
       [

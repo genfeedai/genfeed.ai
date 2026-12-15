@@ -1,8 +1,10 @@
 import type { AgentStrategyDocument } from '@api/collections/agent-strategies/schemas/agent-strategy.schema';
 import type { AgentStrategyOpportunityDocument } from '@api/collections/agent-strategies/schemas/agent-strategy-opportunity.schema';
 import {
+  resolveFormatsForStrategy,
   resolveOpportunityFormat,
   scoreTextPublishGate,
+  selectPlannedFormats,
   shouldAutoPublish,
   strategySkillSlugs,
 } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.helpers';
@@ -218,5 +220,40 @@ describe('resolveOpportunityFormat', () => {
     expect(
       resolveOpportunityFormat(strategy, opportunity('a'), 'twitter', false),
     ).toBe('text');
+  });
+});
+
+describe('daily video plan formats', () => {
+  const item = (id: string, format: string) =>
+    ({
+      formatCandidates: [format],
+      id,
+    }) as unknown as AgentStrategyOpportunityDocument;
+  const queued = [item('clip', 'video'), item('post', 'text')];
+  const planned = (strategy: object) =>
+    selectPlannedFormats(strategy as AgentStrategyDocument, queued).map(
+      ({ id }) => id,
+    );
+
+  it('plans only videos, whatever the agent type is', () => {
+    expect(
+      resolveFormatsForStrategy({
+        agentType: 'general',
+        videosPerDay: 2,
+      } as unknown as AgentStrategyDocument),
+    ).toEqual(['video']);
+  });
+
+  it('leaves the other plan behind when the daily plan is switched', () => {
+    expect(planned({ agentType: 'general', videosPerDay: 2 })).toEqual([
+      'clip',
+    ]);
+    expect(planned({ agentType: 'general', videosPerDay: 0 })).toEqual([
+      'post',
+    ]);
+  });
+
+  it('keeps every queued item for an agent that never had a daily plan', () => {
+    expect(planned({ agentType: 'general' })).toEqual(['clip', 'post']);
   });
 });

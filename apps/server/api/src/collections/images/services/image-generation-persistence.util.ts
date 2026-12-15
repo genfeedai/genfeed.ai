@@ -25,6 +25,7 @@ import type { ImageGenerationBriefDispatch } from '@api/services/generation-brie
 import { buildFlux3ImageInput } from '@api/services/prompt-builder/builders/replicate/flux-3-image.builder';
 import { buildIdeogramImageEditInput } from '@api/services/prompt-builder/builders/replicate/ideogram-image-edit.builder';
 import type { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
+import { alignVocabularyWithSubmission } from '@api/services/prompt-enhancement/production-vocabulary.util';
 import type { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   IngredientCategory,
@@ -263,6 +264,7 @@ export async function persistImageDocuments(
     generationHarness.enhancedPrompt = compiledPrompt;
   }
   if (providerInput) providerInput.prompt = generationHarness.enhancedPrompt;
+  alignVocabularyWithSubmission(generationHarness);
 
   // Keep the text the model was sent next to the slots it was rendered from,
   // syncing enhanced + user-locked canonical slots onto the Prompt row (#12590).

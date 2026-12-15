@@ -10,6 +10,8 @@ export interface NewsRadarInput {
   brandId: string;
   organizationId: string;
   timeframe?: NewsTimeframe;
+  /** Extra terms to search and match, such as the topics of one agent. */
+  topics?: string[];
 }
 
 export interface GeneratedNewsArticle {

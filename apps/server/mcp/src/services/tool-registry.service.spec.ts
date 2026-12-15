@@ -2,6 +2,7 @@ import {
   MCP_CATALOG_TOOL_NAMES,
   MEDIA_GENERATION_CREDIT_FLOORS,
 } from '@genfeedai/actions';
+import { type MockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { McpAuthGuard } from '@mcp/guards/mcp-auth.guard';
 import {
@@ -249,11 +250,7 @@ describe('ToolRegistryService', () => {
     setBearerToken: ReturnType<typeof vi.fn>;
     updateSocialTags: ReturnType<typeof vi.fn>;
   };
-  let logger: {
-    debug: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -459,7 +456,7 @@ describe('ToolRegistryService', () => {
       service = withMergedToolCalls(
         new ToolRegistryService(
           clientService as unknown as ClientService,
-          logger as unknown as LoggerService,
+          logger,
           'user',
           undefined,
           'standard',
@@ -513,7 +510,7 @@ describe('ToolRegistryService', () => {
       service = withMergedToolCalls(
         new ToolRegistryService(
           clientService as unknown as ClientService,
-          logger as unknown as LoggerService,
+          logger,
           'user',
           undefined,
           'standard',
@@ -1025,7 +1022,7 @@ describe('ToolRegistryService', () => {
     expect(clientService.executeAgentTool).not.toHaveBeenCalled();
     expect(
       (result as { content: { text: string }[] }).content[0].text,
-    ).toContain('Views: 1000');
+    ).toContain('Views: 1,000');
   });
 
   it('handleToolCall get_content_analytics article proxies to the agent executor', async () => {
@@ -1106,7 +1103,7 @@ describe('ToolRegistryService', () => {
         content: [
           {
             type: 'text',
-            text: `Found 1 ${noun}${qualifier}:\n\n- Title: Result`,
+            text: `Found 1 ${noun}${qualifier}:\n\n- Result`,
           },
         ],
       });
@@ -1368,7 +1365,7 @@ describe('ToolRegistryService', () => {
     it('invokes the role gate with the request role for a role-gated tool', async () => {
       const adminScoped = new ToolRegistryService(
         clientService as unknown as ClientService,
-        logger as unknown as LoggerService,
+        logger,
         'admin',
       );
 

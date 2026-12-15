@@ -6,8 +6,8 @@ import {
   type Scenario,
   type Simulation,
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
-import type { LoggerService } from '@libs/logger/logger.service';
-import { describe, expect, it, vi } from 'vitest';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { describe, expect, it } from 'vitest';
 
 /**
  * Two processes run the same job under one lock, and the lock may expire at
@@ -125,10 +125,7 @@ function lockScenario(
   };
 }
 
-const logger = {
-  debug: vi.fn(),
-  error: vi.fn(),
-} as unknown as LoggerService;
+const logger = createMockLogger();
 
 describe('CacheLocks model', () => {
   it('never lets a holder release a lock another holder owns', async () => {

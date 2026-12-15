@@ -1,5 +1,5 @@
 import type { ResearchCollectionRunner } from '@api/services/research-access/research-collection-runner.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { ApifyAdsService } from './apify-ads.service';
@@ -20,14 +20,13 @@ const PASSTHROUGH_COLLECTION_ERROR_CODES = [
 describe('public archive transports', () => {
   function setup(rows: unknown[] = []) {
     const run = vi.fn().mockResolvedValue(rows);
-    const logger = { error: vi.fn() };
+    const logger = createMockLogger();
     return {
       logger,
       run,
-      service: new ApifyAdsService(
-        logger as unknown as LoggerService,
-        { run } as unknown as ResearchCollectionRunner,
-      ),
+      service: new ApifyAdsService(logger, {
+        run,
+      } as unknown as ResearchCollectionRunner),
     };
   }
   it('queries every country with bounded totals and Meta advertiser page mode', async () => {
@@ -155,11 +154,10 @@ describe('public archive transports', () => {
       const run = vi
         .fn()
         .mockRejectedValue(new ServiceUnavailableException(code));
-      const logger = { error: vi.fn() };
-      const service = new ApifyAdsService(
-        logger as unknown as LoggerService,
-        { run } as unknown as ResearchCollectionRunner,
-      );
+      const logger = createMockLogger();
+      const service = new ApifyAdsService(logger, {
+        run,
+      } as unknown as ResearchCollectionRunner);
 
       await expect(
         service.fetchMetaAdLibraryCreatives({

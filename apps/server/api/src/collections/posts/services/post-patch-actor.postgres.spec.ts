@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { AgentArtifactReferenceService } from '@api/agent-artifacts/agent-artifact-reference.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { PublishApprovalsService } from '@api/publish-approvals/publish-approvals.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   MemberRole,
   PostCategory,
@@ -10,6 +9,7 @@ import {
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMediaUrlExtension } from '@libs/prisma/media-url.extension';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -46,7 +46,7 @@ describe.skipIf(!connectionString)(
       log: vi.fn(),
       warn: vi.fn(),
     };
-    const asPrisma = prisma as unknown as PrismaService;
+    const asPrisma = asPrismaService(prisma);
     const approvals = new PublishApprovalsService(
       asPrisma as never,
       new AgentArtifactReferenceService(asPrisma as never, logger as never),

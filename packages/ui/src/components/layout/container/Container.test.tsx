@@ -1,5 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import Container from '@ui/layout/container/Container';
+import { PageHeaderSlotContext } from '@ui/primitives/page-header-slot.context';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 
@@ -76,6 +77,39 @@ describe('Container', () => {
     expect(
       screen.getAllByTestId('container')[1].lastElementChild,
     ).not.toHaveClass('sm:py-6');
+  });
+
+  it("sends a nested section's Refresh to the page header's icon buttons, with no row of its own", () => {
+    const icons = document.createElement('div');
+    const slot = document.createElement('div');
+    document.body.append(icons, slot);
+    render(
+      <PageHeaderSlotContext.Provider
+        value={{
+          controlsElement: slot,
+          iconActionsElement: icons,
+          primaryElement: slot,
+          secondaryElement: slot,
+          titleElement: slot,
+          toolsElement: slot,
+        }}
+      >
+        <Container label="Agent settings">
+          <Container refresh={<button type="button">Reload</button>}>
+            Receipts
+          </Container>
+        </Container>
+      </PageHeaderSlotContext.Provider>,
+    );
+
+    expect(
+      within(icons).getByRole('button', { name: 'Reload' }),
+    ).toBeInTheDocument();
+    const nested = screen.getAllByTestId('container')[1];
+    expect(within(nested).queryByRole('button')).toBeNull();
+    expect(within(nested).queryByRole('heading')).toBeNull();
+    icons.remove();
+    slot.remove();
   });
 
   it('renders children', () => {

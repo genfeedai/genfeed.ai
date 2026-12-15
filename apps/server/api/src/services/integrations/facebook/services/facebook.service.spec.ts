@@ -5,7 +5,9 @@ import {
   type ServerCredentialStore,
 } from '@api/server.dependencies';
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
@@ -46,12 +48,7 @@ describe('FacebookService', () => {
       (mockCredentialsService.findOne as Mock)(options),
   );
 
-  const mockLoggerService = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const mockLoggerService = createMockLogger();
 
   const mockHttpService = {
     get: vi.fn(),
@@ -310,9 +307,9 @@ describe('FacebookService', () => {
     it('uses v26.0 when no API version is configured', () => {
       mockConfigService.get.mockImplementationOnce(() => '');
       const defaultService = new FacebookService(
-        mockConfigService as unknown as ConfigService,
+        asConfigService(mockConfigService),
         mockCredentialsService,
-        mockLoggerService as unknown as LoggerService,
+        mockLoggerService,
         mockHttpService as unknown as HttpService,
       );
 
