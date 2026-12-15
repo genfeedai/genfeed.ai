@@ -146,6 +146,25 @@ describe('compareProductRouteInventories', () => {
     ]);
   });
 
+  it('requires protected registrations for routes served by a nested catch-all', () => {
+    const campaigns = '/org/publishing/campaigns/*segments?';
+    const detail = '/org/publishing/campaigns/:id';
+    expect(
+      compareProductRouteInventories({
+        ...VALID_INVENTORY_INPUTS,
+        appCatchAllPages: [campaigns],
+        catchAllExpansions: [
+          ...VALID_INVENTORY_INPUTS.catchAllExpansions,
+          detail,
+        ],
+        discoveredProtectedRoutes: [
+          ...VALID_INVENTORY_INPUTS.discoveredProtectedRoutes,
+          campaigns,
+        ],
+      }),
+    ).toEqual([`Missing protected registration: ${detail}`]);
+  });
+
   it('fails closed when the organization catch-all page is missing', () => {
     const issues = compareProductRouteInventories({
       ...VALID_INVENTORY_INPUTS,
@@ -261,7 +280,7 @@ describe('runCheckProductRouteInventory', () => {
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
-      protectedPageCount: 248,
+      protectedPageCount: 249,
       protectedRouteCount: 277,
       publicRouteCount: 155,
       websitePublicRouteCount: 130,

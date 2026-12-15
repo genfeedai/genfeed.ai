@@ -88,6 +88,7 @@ export const ORGANIZATION_CATCH_ALL_PAGE = '/:orgSlug/~/:orgRootApp/*segments?';
 export const ORGANIZATION_APP_CATCH_ALL_PAGES = Object.freeze([
   '/:orgSlug/~/library/*segments?',
   '/:orgSlug/~/publishing/*segments?',
+  '/:orgSlug/~/publishing/campaigns/*segments?',
   '/:orgSlug/~/newsletter/*segments?',
 ] as const);
 
