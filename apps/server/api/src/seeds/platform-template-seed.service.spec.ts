@@ -1,8 +1,8 @@
 import { PLATFORM_TEMPLATES } from '@api/seeds/platform-template-catalog';
 import { PlatformTemplateSeedService } from '@api/seeds/platform-template-seed.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentTemplateKey, PromptTemplateKey } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import Handlebars from 'handlebars';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -17,10 +17,7 @@ function fixture() {
   return {
     logger,
     prisma,
-    service: new PlatformTemplateSeedService(
-      prisma as unknown as PrismaService,
-      logger,
-    ),
+    service: new PlatformTemplateSeedService(asPrismaService(prisma), logger),
   };
 }
 

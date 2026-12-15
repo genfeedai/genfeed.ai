@@ -12,8 +12,8 @@ vi.mock('@genfeedai/prisma', async () => {
 import { ContextsService } from '@api/collections/contexts/services/contexts.service';
 import type { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import type { RouterService } from '@api/services/router/router.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('ContextsService.autoCreateFromAccount', () => {
   it('chunks imported posts and admits every chunk through the durable writer', async () => {
@@ -81,7 +81,7 @@ describe('ContextsService.autoCreateFromAccount', () => {
       },
     };
     const service = new ContextsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       createMockLogger(),
       new ContextEmbeddingProviderService(
         {

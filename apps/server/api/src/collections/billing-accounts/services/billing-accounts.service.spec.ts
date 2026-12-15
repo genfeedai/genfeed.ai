@@ -1,7 +1,6 @@
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { PlanLimitExceededException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   BillingAccountBudgetPolicy,
   BillingAccountMemberRole,
@@ -20,6 +19,7 @@ import {
   billingAccountModelNamesFromMetadata,
   tenantModelsFromMetadata,
 } from '@libs/prisma/discover-tenant-models';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
@@ -250,7 +250,7 @@ function world() {
   };
 
   const service = new BillingAccountsService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     createMockLogger(),
   );
 

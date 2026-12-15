@@ -10,8 +10,8 @@ import {
 } from '@api/collections/workflows/system-workflow.contract';
 import { assertReservedSystemActionAdmission } from '@api/collections/workflows/utils/reserved-system-action-admission.util';
 import { buildWorkflowVersionDefinition } from '@api/collections/workflows/workflow-version-definition';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ExecutionContext } from '@genfeedai/workflows/engine';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function fixture() {
@@ -62,7 +62,7 @@ function fixture() {
     input,
     run: () =>
       assertReservedSystemActionAdmission(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         definitions,
         input,
       ),

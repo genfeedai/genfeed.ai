@@ -2,7 +2,6 @@ import { InvalidChannelTargetScheduleException } from '@api/collections/posts/se
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import type { CacheService } from '@api/services/cache/cache.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
 import {
   CredentialPlatform,
@@ -14,6 +13,7 @@ import {
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { BadRequestException } from '@nestjs/common';
 
@@ -155,7 +155,7 @@ describe('PostsService batchSchedule', () => {
       postPublishQueueService,
       publishApprovalsService,
       service: new PostsService(
-        {
+        asPrismaService({
           $transaction,
           brand,
           campaign,
@@ -165,7 +165,7 @@ describe('PostsService batchSchedule', () => {
           persona,
           post,
           tag,
-        } as unknown as PrismaService,
+        }),
         logger,
         { completeMissions: vi.fn().mockResolvedValue([]) } as never,
         cacheService as unknown as CacheService,

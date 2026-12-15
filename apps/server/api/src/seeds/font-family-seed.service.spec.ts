@@ -2,9 +2,9 @@ import {
   FontFamilySeedService,
   fontFamilyId,
 } from '@api/seeds/font-family-seed.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { FONT_FAMILY_METADATA } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function fixture() {
@@ -16,7 +16,7 @@ function fixture() {
     findFirst,
     logger,
     service: new FontFamilySeedService(
-      { fontFamilyRecord: { create, findFirst } } as unknown as PrismaService,
+      asPrismaService({ fontFamilyRecord: { create, findFirst } }),
       logger,
     ),
   };

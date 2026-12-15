@@ -12,7 +12,6 @@ import type { AccessBootstrapCacheService } from '@api/common/services/access-bo
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   CreditTransactionCategory,
@@ -23,6 +22,7 @@ import {
   discoverBillingAccountModelNames,
   discoverTenantModels,
 } from '@libs/prisma/discover-tenant-models';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { createTenantGuardExtension } from '@libs/prisma/tenant-guard.extension';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -146,15 +146,17 @@ describe.skipIf(!connectionString)(
       reader = workspace('reader');
       creator = workspace('creator');
       handle = `tip-creator-${suffix}`;
-      const prisma = database().$extends(
-        createTenantGuardExtension({
-          billingAccountModelNames: discoverBillingAccountModelNames(schema),
-          isCloud: true,
-          tenantModelNames: new Set(
-            discoverTenantModels(schema).map(({ model }) => model),
-          ),
-        }),
-      ) as unknown as PrismaService;
+      const prisma = asPrismaService(
+        database().$extends(
+          createTenantGuardExtension({
+            billingAccountModelNames: discoverBillingAccountModelNames(schema),
+            isCloud: true,
+            tenantModelNames: new Set(
+              discoverTenantModels(schema).map(({ model }) => model),
+            ),
+          }),
+        ),
+      );
       const balance = new CreditBalanceService(prisma, logger);
       const ledger = new CreditTransactionsService(prisma, logger, balance, {
         invalidate: vi.fn().mockResolvedValue(undefined),

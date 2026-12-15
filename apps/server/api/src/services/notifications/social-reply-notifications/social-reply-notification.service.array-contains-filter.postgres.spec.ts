@@ -1,7 +1,7 @@
 import { SocialReplyNotificationService } from '@api/services/notifications/social-reply-notifications/social-reply-notification.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
@@ -37,7 +37,7 @@ describe('SocialReplyNotificationService.findUnreadInboxItemsCoveringConversatio
   });
   const logger = createMockLogger();
   const service = new SocialReplyNotificationService(
-    client as unknown as PrismaService,
+    asPrismaService(client),
     {} as never,
     logger,
   );

@@ -1,11 +1,11 @@
 import { ContentIntelligenceService } from '@api/collections/content-intelligence/services/content-intelligence.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ContentIntelligencePlatform,
   CreatorAnalysisStatus,
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
   assertTenantScopedQuery,
@@ -85,7 +85,7 @@ function setup(rows: CreatorRow[] = []) {
   };
   const logger = createMockLogger();
   const service = new ContentIntelligenceService(
-    { creatorAnalysis } as unknown as PrismaService,
+    asPrismaService({ creatorAnalysis }),
     logger,
   );
   const inTenant = <T>(work: () => Promise<T>, tenant = organizationId) =>

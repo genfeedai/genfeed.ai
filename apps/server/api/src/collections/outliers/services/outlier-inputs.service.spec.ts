@@ -3,7 +3,7 @@ import {
   OutlierInputsService,
   readOutlierFlag,
 } from '@api/collections/outliers/services/outlier-inputs.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('Outlier inputs', () => {
   it.each([
@@ -26,10 +26,12 @@ describe('Outlier inputs', () => {
   });
   it('rejects a deleted or cross-tenant account before history reads', async () => {
     const credential = { findFirst: vi.fn().mockResolvedValue(null) };
-    const service = new OutlierInputsService({
-      brand: { findFirst: vi.fn().mockResolvedValue({ id: 'brand' }) },
-      credential,
-    } as unknown as PrismaService);
+    const service = new OutlierInputsService(
+      asPrismaService({
+        brand: { findFirst: vi.fn().mockResolvedValue({ id: 'brand' }) },
+        credential,
+      }),
+    );
     await expect(
       service.authorize({
         organizationId: 'org',
@@ -70,12 +72,14 @@ function inputHarness() {
     sourcePost,
     postAnalytics,
     socialSource,
-    service: new OutlierInputsService({
-      sourcePost,
-      postAnalytics,
-      socialSource,
-      $queryRaw: queryRaw,
-    } as unknown as PrismaService),
+    service: new OutlierInputsService(
+      asPrismaService({
+        sourcePost,
+        postAnalytics,
+        socialSource,
+        $queryRaw: queryRaw,
+      }),
+    ),
   };
 }
 describe('outlier account history adapters', () => {
@@ -304,10 +308,12 @@ describe('outlier account history adapters', () => {
 describe('outlier account authorization', () => {
   it('rejects missing, deleted and cross-organization brands before reading account history', async () => {
     const credential = { findFirst: vi.fn() };
-    const service = new OutlierInputsService({
-      brand: { findFirst: vi.fn().mockResolvedValue(null) },
-      credential,
-    } as unknown as PrismaService);
+    const service = new OutlierInputsService(
+      asPrismaService({
+        brand: { findFirst: vi.fn().mockResolvedValue(null) },
+        credential,
+      }),
+    );
     await expect(service.authorize(account)).rejects.toThrow('not found');
     expect(credential.findFirst).not.toHaveBeenCalled();
   });
@@ -322,11 +328,13 @@ describe('outlier account authorization', () => {
         credentialId: 'linked',
       }),
     };
-    const service = new OutlierInputsService({
-      brand: { findFirst: vi.fn().mockResolvedValue({ id: 'brand' }) },
-      credential,
-      socialSource,
-    } as unknown as PrismaService);
+    const service = new OutlierInputsService(
+      asPrismaService({
+        brand: { findFirst: vi.fn().mockResolvedValue({ id: 'brand' }) },
+        credential,
+        socialSource,
+      }),
+    );
     expect(
       await service.authorize({ ...account, accountType: 'social_source' }),
     ).toMatchObject({ accountType: 'credential', accountId: 'linked' });
@@ -342,14 +350,16 @@ describe('outlier account authorization', () => {
     );
   });
   it('rejects isolated post containers', async () => {
-    const service = new OutlierInputsService({
-      brand: { findFirst: vi.fn().mockResolvedValue({ id: 'brand' }) },
-      socialSource: {
-        findFirst: vi
-          .fn()
-          .mockResolvedValue({ platform: 'twitter', sourceType: 'post' }),
-      },
-    } as unknown as PrismaService);
+    const service = new OutlierInputsService(
+      asPrismaService({
+        brand: { findFirst: vi.fn().mockResolvedValue({ id: 'brand' }) },
+        socialSource: {
+          findFirst: vi
+            .fn()
+            .mockResolvedValue({ platform: 'twitter', sourceType: 'post' }),
+        },
+      }),
+    );
     await expect(
       service.authorize({ ...account, accountType: 'social_source' }),
     ).rejects.toThrow('not found');

@@ -15,13 +15,13 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { ModelsService } from '@api/collections/models/services/models.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ModelCategory,
   ModelLifecycle,
   ModelProvider,
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type MockModelDelegate = {
   count: ReturnType<typeof vi.fn>;
@@ -89,7 +89,7 @@ describe('ModelsService', () => {
     };
 
     service = new ModelsService(
-      {
+      asPrismaService({
         $transaction: vi.fn(
           (callback: (client: typeof transaction) => unknown) =>
             callback(transaction),
@@ -102,7 +102,7 @@ describe('ModelsService', () => {
             slug: 'acme-corp',
           }),
         },
-      } as unknown as PrismaService,
+      }),
       createMockLogger(),
     );
   });

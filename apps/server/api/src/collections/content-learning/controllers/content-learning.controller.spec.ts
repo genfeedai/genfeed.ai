@@ -3,7 +3,7 @@ import { ContentLearningController } from '@api/collections/content-learning/con
 import type { LearningAccountService } from '@api/collections/content-learning/services/learning-account.service';
 import type { LearningOperationService } from '@api/collections/content-learning/services/learning-operation.service';
 import { LearningReadService } from '@api/collections/content-learning/services/learning-read.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { Request } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -118,7 +118,7 @@ function buildController(data: Tables) {
     accounts as unknown as LearningAccountService,
     operations as unknown as LearningOperationService,
     new LearningReadService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       accounts as unknown as LearningAccountService,
     ),
     {} as never,

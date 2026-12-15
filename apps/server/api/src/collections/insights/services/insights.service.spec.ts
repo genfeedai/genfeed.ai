@@ -3,9 +3,9 @@ import { InsightsService } from '@api/collections/insights/services/insights.ser
 import type { ModelsService } from '@api/collections/models/services/models.service';
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Timeframe } from '@genfeedai/contracts';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type MockInsightDelegate = {
   count: ReturnType<typeof vi.fn>;
@@ -91,10 +91,10 @@ describe('InsightsService', () => {
     };
 
     service = new InsightsService(
-      {
+      asPrismaService({
         forecast: forecastDelegate,
         insight: delegate,
-      } as unknown as PrismaService,
+      }),
       logger,
       modelsService as unknown as ModelsService,
       llmDispatcherService as unknown as LlmDispatcherService,

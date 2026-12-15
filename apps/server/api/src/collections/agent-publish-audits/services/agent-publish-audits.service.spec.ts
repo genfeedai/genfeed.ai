@@ -7,8 +7,8 @@ vi.mock('@genfeedai/prisma', async () => {
 
 import { AgentPublishAuditsService } from '@api/collections/agent-publish-audits/services/agent-publish-audits.service';
 import { scopedWhere } from '@api/index';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AgentPublishDecision } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 function makeRow(overrides: Record<string, unknown> = {}) {
@@ -49,7 +49,7 @@ describe('AgentPublishAuditsService', () => {
     );
     agentPublishAudit.findMany.mockResolvedValue([makeRow()]);
     agentPublishAudit.count.mockResolvedValue(1);
-    service = new AgentPublishAuditsService(prisma as unknown as PrismaService);
+    service = new AgentPublishAuditsService(asPrismaService(prisma));
   });
 
   it('writes an org-scoped audit row', async () => {

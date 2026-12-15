@@ -2,11 +2,11 @@ import {
   LIBRARY_TAG_LIST_LIMIT,
   TagsService,
 } from '@api/collections/tags/services/tags.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { TagScope } from '@genfeedai/contracts';
 import { pickTagColor } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('TagsService', () => {
   const organizationId = testId('org');
@@ -27,7 +27,7 @@ describe('TagsService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new TagsService(prisma as unknown as PrismaService, logger);
+    service = new TagsService(asPrismaService(prisma), logger);
   });
 
   describe('listLibraryTags', () => {

@@ -11,9 +11,9 @@ import { PersonaGrantReadService } from '@api/collections/personas/services/pers
 import { WorkflowExecutorDocumentService } from '@api/collections/workflows/services/workflow-executor-document.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
 import { type Prisma, PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -68,7 +68,7 @@ describe.skipIf(!connectionString)(
       warn: vi.fn(),
     };
     const service = new BrandRelocationService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       logger as never,
       {
         invalidate: vi.fn().mockResolvedValue(undefined),
@@ -298,7 +298,7 @@ describe.skipIf(!connectionString)(
 
     it('reopens and saves the relocated Video draft exclusively in its new organization', async () => {
       const s = await seed(prisma);
-      const db = prisma as unknown as PrismaService;
+      const db = asPrismaService(prisma);
       const revisions = new BrandOsRevisionsService(
         db,
         {
@@ -397,7 +397,7 @@ describe.skipIf(!connectionString)(
       // A pinned load needs the version, the workflow and the caller to agree
       // on one organization; before the version moved it failed on a mismatch.
       const documents = new WorkflowExecutorDocumentService(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
       );
       await expect(
         documents.findPinnedWorkflow(
@@ -534,9 +534,7 @@ describe.skipIf(!connectionString)(
         },
       });
       await expect(
-        new PersonaGrantReadService(
-          prisma as unknown as PrismaService,
-        ).findForBrand({
+        new PersonaGrantReadService(asPrismaService(prisma)).findForBrand({
           brandId: s.recipientBrand,
           organizationId: s.recipient,
           personaId: s.persona,
@@ -633,7 +631,7 @@ describe.skipIf(!connectionString)(
         },
       });
       const aborting = new BrandRelocationService(
-        abortingPrisma as unknown as PrismaService,
+        asPrismaService(abortingPrisma),
         logger as never,
         {
           invalidate: vi.fn().mockResolvedValue(undefined),
@@ -831,7 +829,7 @@ describe.skipIf(!connectionString)(
       const queue = { add: vi.fn().mockResolvedValue({}), getJob: vi.fn() };
       const recorder = { record: vi.fn().mockResolvedValue({}) };
       const jobs = new BrandRelocationJobsService(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         queue as unknown as Queue,
         service,
         recorder as unknown as ActivityRecorderService,

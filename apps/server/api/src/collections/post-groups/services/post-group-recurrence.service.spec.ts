@@ -1,9 +1,9 @@
 import type { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { PostGroupRecurrenceService } from '@api/collections/post-groups/services/post-group-recurrence.service';
 import type { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PostFrequency, TargetExecutionState } from '@genfeedai/contracts';
 import { deriveReleaseStatusProjectionFromTargets } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -109,7 +109,7 @@ describe('PostGroupRecurrenceService', () => {
     const byScheduleThenCreation = (a: Group, b: Group) =>
       (a.scheduledAt?.getTime() ?? 0) - (b.scheduledAt?.getTime() ?? 0) ||
       a.createdAt.getTime() - b.createdAt.getTime();
-    const prisma = {
+    const prisma = asPrismaService({
       $transaction: (operations: Promise<unknown>[]) => Promise.all(operations),
       post: {
         findMany: async ({
@@ -145,7 +145,7 @@ describe('PostGroupRecurrenceService', () => {
           return { count: rows.length };
         },
       },
-    } as unknown as PrismaService;
+    });
     const contract = {
       asRecord: (value: unknown) =>
         value && typeof value === 'object' ? value : {},

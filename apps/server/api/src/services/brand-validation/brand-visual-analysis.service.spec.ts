@@ -2,12 +2,12 @@ import type { PlatformSettingsService } from '@api/collections/platform-settings
 import type { BrandReplicateVisionProvider } from '@api/services/brand-validation/brand-replicate-vision.provider';
 import { BrandVisualAnalysisService } from '@api/services/brand-validation/brand-visual-analysis.service';
 import type { BrandDetectedRegion } from '@api/services/brand-validation/brand-visual-analysis.types';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   DEFAULT_PLATFORM_FEATURE_SETTINGS,
   parsePlatformFeatureSettings,
 } from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const request = {
@@ -42,7 +42,7 @@ function setup(isEnabled: boolean, isOrganizationEnabled = true) {
     settings as unknown as PlatformSettingsService,
     provider as unknown as BrandReplicateVisionProvider,
     logger,
-    { organizationSetting } as unknown as PrismaService,
+    asPrismaService({ organizationSetting }),
   );
   return { logger, organizationSetting, provider, service, settings };
 }

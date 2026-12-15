@@ -4,13 +4,13 @@ import type { VisualProjectRendererClientService } from '@api/collections/visual
 import type { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import type { AgentModelAccessService } from '@api/services/agent-orchestrator/agent-model-access.service';
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type {
   IVisualCodeQuoteSnapshot,
   IVisualCodeReceipt,
   IVisualCodeSettings,
 } from '@genfeedai/contracts/interfaces';
 import type { VisualRevision } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 type Row = Record<string, unknown>;
@@ -205,7 +205,7 @@ describe('VisualProjectBillingService', () => {
       toRoundCredits: (usd: number) => Math.ceil(usd),
     };
     service = new VisualProjectBillingService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       credits as unknown as CreditsUtilsService,
       registry as unknown as AgentChatModelRegistryService,
       {

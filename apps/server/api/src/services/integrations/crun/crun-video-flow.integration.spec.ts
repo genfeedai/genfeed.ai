@@ -37,7 +37,6 @@ import { CrunTaskService } from '@api/services/integrations/crun/crun-task.servi
 import { CrunTaskFinalizationService } from '@api/services/integrations/crun/crun-task-finalization.service';
 import { MediaVendorCostLedgerService } from '@api/services/media-vendor-cost/media-vendor-cost-ledger.service';
 import { CrunPromptBuilder } from '@api/services/prompt-builder/builders/crun-prompt.builder';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { mediaGenerationReceiptsStub } from '@api/shared/testing/media-generation-receipts.stub';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import {
@@ -50,6 +49,7 @@ import {
 import { quoteModelBillableCompletion } from '@genfeedai/pricing';
 import { Prisma, PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import Redis from 'ioredis';
 import { Pool } from 'pg';
@@ -406,7 +406,7 @@ describe('Crun video quote through durable owned output and accounting', () => {
             CRUN_API_KEY: key,
           })[name],
       };
-      const client = prisma as unknown as PrismaService;
+      const client = asPrismaService(prisma);
       const balance = new CreditBalanceService(client, logger as never);
       const transactions = new CreditTransactionsService(
         client,

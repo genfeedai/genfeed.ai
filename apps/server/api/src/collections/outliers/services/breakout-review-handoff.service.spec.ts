@@ -4,8 +4,8 @@ import {
   breakoutReviewItemFormat,
 } from '@api/collections/outliers/services/breakout-review-handoff.service';
 import type { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function fixture(
@@ -44,7 +44,7 @@ function fixture(
   );
   const createManualReviewTurboRun = vi.fn(async () => ({ id: 'run-a' }));
   const service = new BreakoutReviewHandoffService(
-    { post: { findFirst } } as unknown as PrismaService,
+    asPrismaService({ post: { findFirst } }),
     { createManualReviewTurboRun } as unknown as TurboRunService,
   );
   return { admission, findFirst, createManualReviewTurboRun, service };

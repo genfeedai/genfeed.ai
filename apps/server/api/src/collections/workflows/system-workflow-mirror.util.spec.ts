@@ -10,6 +10,7 @@ import { SystemWorkflowRetention } from '@api/collections/workflows/workflow-exe
 import { buildWorkflowVersionDefinition } from '@api/collections/workflows/workflow-version-definition';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createGenfeedActionNode } from '@genfeedai/actions';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 const definition: SystemWorkflowGraphDefinition = {
@@ -95,7 +96,7 @@ describe('ensureHiddenSystemWorkflowMirror', () => {
         },
       },
     };
-    prisma = {
+    prisma = asPrismaService({
       $transaction: async (
         callback: (tx: typeof transaction) => unknown,
         options: { isolationLevel: string },
@@ -109,7 +110,7 @@ describe('ensureHiddenSystemWorkflowMirror', () => {
         return callback(transaction);
       },
       workflow: { findFirst },
-    } as unknown as PrismaService;
+    });
   });
 
   it('writes the definition fields onto a stale mirror once', async () => {

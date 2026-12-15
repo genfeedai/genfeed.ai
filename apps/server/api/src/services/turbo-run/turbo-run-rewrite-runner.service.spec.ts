@@ -7,7 +7,6 @@ import type { NotificationsPublisherService } from '@api/services/notifications/
 import type { TurboRewriteJob } from '@api/services/turbo-run/turbo-rewrite-job.util';
 import type { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
 import { TurboRunRewriteRunnerService } from '@api/services/turbo-run/turbo-run-rewrite-runner.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivityKey,
   ActivitySource,
@@ -22,6 +21,7 @@ import type {
   TurboRewriteJobResult,
 } from '@genfeedai/contracts/queue';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -114,7 +114,7 @@ function setup(progress: unknown = 0) {
   const logger = createMockLogger();
   const runner = new TurboRunRewriteRunnerService(
     queue as unknown as Queue<TurboRewriteJobData, TurboRewriteJobResult>,
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     generation as unknown as PostGenerationService,
     review as unknown as TurboRunReviewService,
     activities as unknown as ActivityRecorderService,

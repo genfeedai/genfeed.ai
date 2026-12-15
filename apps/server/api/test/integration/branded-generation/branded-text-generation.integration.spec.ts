@@ -14,7 +14,6 @@ import { BrandedGenerationReceiptsService } from '@api/services/branded-generati
 import { BrandedTextGenerationService } from '@api/services/branded-text-generation/branded-text-generation.service';
 import type { BrandedTextGenerationRequestV1 } from '@api/services/branded-text-generation/branded-text-generation.types';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type {
   BrandedGenerationInputV1,
   BrandGenerationRulesV1,
@@ -26,6 +25,7 @@ import {
   toPrismaJson,
 } from '@genfeedai/prisma';
 import { createMediaUrlExtension } from '@libs/prisma/media-url.extension';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -106,10 +106,10 @@ describe('Branded text generation seam (real Postgres)', () => {
       createMediaUrlExtension({ cdnUrl: 'https://cdn.example.test' }),
     ) as unknown as PrismaClient;
     const access = new BrandedGenerationReceiptAccessService(
-      new BrandAccessService(prisma as unknown as PrismaService),
+      new BrandAccessService(asPrismaService(prisma)),
     );
     receipts = new BrandedGenerationReceiptsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       access,
       new BrandedGenerationPromptStoreService(access),
     );
@@ -218,9 +218,9 @@ describe('Branded text generation seam (real Postgres)', () => {
       }),
     };
     const access = new BrandedGenerationReceiptAccessService(
-      new BrandAccessService(prisma as unknown as PrismaService),
+      new BrandAccessService(asPrismaService(prisma)),
     );
-    const db = prisma as unknown as PrismaService;
+    const db = asPrismaService(prisma);
     const material = () =>
       new BrandedGenerationArtifactMaterialService(db, access, receipts);
     const seam = new BrandedTextGenerationService(

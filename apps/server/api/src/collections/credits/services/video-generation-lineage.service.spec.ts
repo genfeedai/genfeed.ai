@@ -1,5 +1,5 @@
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -95,7 +95,7 @@ describe('VideoGenerationLineageService', () => {
 
   function buildService(): VideoGenerationLineageService {
     return new VideoGenerationLineageService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       loggerService,
     );
   }

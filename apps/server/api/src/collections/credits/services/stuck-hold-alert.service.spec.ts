@@ -3,9 +3,9 @@ import {
   StuckHoldAlertService,
 } from '@api/collections/credits/services/stuck-hold-alert.service';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const NOW = new Date('2026-12-09T20:00:00.000Z');
 
@@ -36,11 +36,11 @@ function createHarness(
   const dispatch = vi.fn().mockResolvedValue(undefined);
   const logger = createMockLogger();
   const service = new StuckHoldAlertService(
-    {
+    asPrismaService({
       creditReservation: { findMany: findHolds },
       organization: { findMany: findOrganizations },
       user: { findMany: findAdmins },
-    } as unknown as PrismaService,
+    }),
     { dispatch } as unknown as ActivityRecorderService,
     logger,
     {

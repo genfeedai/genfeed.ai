@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildResearchCollectionRequestKey,
@@ -11,9 +11,9 @@ describe('ResearchCollectionJobService', () => {
   const findFirst = vi.fn();
   const create = vi.fn();
   const updateMany = vi.fn().mockResolvedValue({ count: 1 });
-  const prisma = {
+  const prisma = asPrismaService({
     researchCollectionJob: { create, findFirst, updateMany },
-  } as unknown as PrismaService;
+  });
   const service = new ResearchCollectionJobService(prisma);
   const row = {
     actualCostMicroUsd: null,

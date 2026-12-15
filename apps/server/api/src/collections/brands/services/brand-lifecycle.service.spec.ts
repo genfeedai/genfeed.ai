@@ -17,11 +17,11 @@ import type { AccessBootstrapCacheService } from '@api/common/services/access-bo
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import type { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
 import type { CacheService } from '@api/services/cache/cache.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PersonaAvailabilityMode } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 
 // Tagged-template calls pass a strings array; Prisma.sql passes an object.
@@ -115,11 +115,11 @@ describe('BrandLifecycleService', () => {
       async (callback: (tx: typeof txClient) => Promise<unknown>) =>
         callback(txClient),
     );
-    const prisma = {
+    const prisma = asPrismaService({
       $transaction: transactionMock,
       brand: delegate,
       member: memberDelegate,
-    } as unknown as PrismaService;
+    });
 
     service = new BrandLifecycleService(
       prisma,

@@ -1,8 +1,8 @@
 import { SocialInboxSuggestedReplyService } from '@api/collections/social-inbox/services/social-inbox-suggested-reply.service';
 import type { ReplyGenerationService } from '@api/services/reply-bot/reply-generation.service';
 import { CONVERSATION_MESSAGE_MAX_CHARS } from '@api/services/reply-bot/reply-generation.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SocialConversationType } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function setup(platform = 'instagram', conversationType = 'dm') {
@@ -30,7 +30,7 @@ function setup(platform = 'instagram', conversationType = 'dm') {
     prisma,
     generation,
     service: new SocialInboxSuggestedReplyService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       generation as unknown as ReplyGenerationService,
     ),
   };

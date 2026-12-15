@@ -1,7 +1,7 @@
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BillingAccountOrganizationStatus } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   isCrossOrgUnsafe,
   runWithTenantContext,
@@ -36,10 +36,7 @@ describe('CreditBalanceService', () => {
     },
   };
   const logger = createMockLogger();
-  const service = new CreditBalanceService(
-    prisma as unknown as PrismaService,
-    logger,
-  );
+  const service = new CreditBalanceService(asPrismaService(prisma), logger);
 
   beforeEach(() => {
     vi.clearAllMocks();

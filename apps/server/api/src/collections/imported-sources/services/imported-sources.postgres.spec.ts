@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { ImportedSourcesService } from '@api/collections/imported-sources/services/imported-sources.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -88,7 +88,7 @@ describe.skipIf(!connectionString)(
           userId: user.userId,
         },
       });
-      service = new ImportedSourcesService(db as unknown as PrismaService);
+      service = new ImportedSourcesService(asPrismaService(db));
     });
     afterEach(async () => {
       if (!user) return;

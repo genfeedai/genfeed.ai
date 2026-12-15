@@ -3,9 +3,9 @@ import {
   AutonomousProducerInstallService,
 } from '@api/collections/workflows/autonomous-producers/autonomous-producer-install.service';
 import { SYSTEM_WORKFLOW_CATALOG } from '@api/collections/workflows/workflows.tokens';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { ModuleRef } from '@nestjs/core';
 import { describe, expect, it } from 'vitest';
 
@@ -52,7 +52,7 @@ function setup(
   const workflows: WorkflowRow[] = options.workflows ?? [];
   const errors: string[] = [];
 
-  const prisma = {
+  const prisma = asPrismaService({
     member: {
       findFirst: async ({ where }: { where: Record<string, unknown> }) => {
         const member = members.find((row) => matches(row, where));
@@ -65,7 +65,7 @@ function setup(
         return workflow ? { id: workflow.id } : null;
       },
     },
-  } as unknown as PrismaService;
+  });
 
   const catalog = {
     install: async (input: { canonicalId: string; organizationId: string }) => {

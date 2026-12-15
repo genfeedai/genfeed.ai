@@ -11,11 +11,11 @@ vi.mock('@genfeedai/prisma', async () => {
 import { PostingSetsService } from '@api/collections/posting-sets/services/posting-sets.service';
 import type { PostingSignaturesService } from '@api/collections/posting-sets/services/posting-signatures.service';
 import { scopedWhere } from '@api/index';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CredentialPlatform,
   TargetValidationState,
 } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const context = {
@@ -103,7 +103,7 @@ describe('PostingSetsService', () => {
       },
     ]);
     service = new PostingSetsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       postingSignaturesService as unknown as PostingSignaturesService,
     );
   });

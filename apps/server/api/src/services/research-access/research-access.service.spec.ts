@@ -1,5 +1,5 @@
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SubscriptionStatus, SubscriptionTier } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResearchAccessService } from './research-access.service';
 import { runWithResearchScanGrant } from './research-scan.context';
@@ -18,10 +18,10 @@ import { isSaaS } from '@genfeedai/config';
 describe('ResearchAccessService', () => {
   const findMany = vi.fn();
   const findFirst = vi.fn();
-  const prisma = {
+  const prisma = asPrismaService({
     organizationSetting: { findFirst },
     subscription: { findMany },
-  } as unknown as PrismaService;
+  });
   const service = new ResearchAccessService(prisma);
 
   beforeEach(() => {

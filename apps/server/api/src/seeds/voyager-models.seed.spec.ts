@@ -1,4 +1,4 @@
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 import { seedVoyagerModels, voyagerVideoModels } from './voyager-models.seed';
 
@@ -14,7 +14,7 @@ function prismaWith(existingKeys: string[] = [], isExistingFree = true) {
       update,
     },
   };
-  return { create, prisma: prisma as unknown as PrismaService, update };
+  return { create, prisma: asPrismaService(prisma), update };
 }
 
 describe('seedVoyagerModels', () => {

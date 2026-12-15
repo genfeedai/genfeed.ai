@@ -2,7 +2,7 @@ import type { ActivityRecorderService } from '@api/services/activity-recording/a
 import type { RecordActivityInput } from '@api/services/activity-recording/activity-recording.types';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { CronManualPostRemindersService } from '@workers/crons/posts/cron.manual-post-reminders.service';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -42,7 +42,7 @@ async function sweep(
   });
   const service = new CronManualPostRemindersService(
     createMockLogger(),
-    { post: { findMany } } as never as PrismaService,
+    asPrismaService({ post: { findMany } }),
     {
       record: vi.fn((activity: RecordActivityInput) => {
         if (activity.entityId === failFor) {

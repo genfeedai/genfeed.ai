@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandOsExportService } from '@api/services/brand-os-export/brand-os-export.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -76,7 +76,7 @@ describe.skipIf(!databaseUrl)('Brand OS export with real PostgreSQL', () => {
     await scoped.query(migration);
     prisma = new PrismaClient({ adapter: new PrismaPg(scoped, { schema }) });
     service = new BrandOsExportService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       {
         apiUrl: 'https://api.public.example.com',
         get: () => 'http://api.internal.example.com:3010',

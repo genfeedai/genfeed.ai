@@ -15,10 +15,10 @@ import type { ExpertCorpusService } from '@api/services/expert-path/services/exp
 import { ExpertFirstSystemService } from '@api/services/expert-path/services/expert-first-system.service';
 import { formatHarnessBrief } from '@api/services/harness/harness-brief.util';
 import type { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentPlanItemStatus } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import type { ModuleRef } from '@nestjs/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -137,10 +137,10 @@ describe('ExpertFirstSystemService', () => {
     logger = createMockLogger();
 
     service = new ExpertFirstSystemService(
-      {
+      asPrismaService({
         brand: brandDelegate,
         credential: credentialDelegate,
-      } as unknown as PrismaService,
+      }),
       brandMemoryService as unknown as BrandMemoryService,
       contentPlanItemsService as unknown as ContentPlanItemsService,
       contentPlannerService as unknown as ContentPlannerService,

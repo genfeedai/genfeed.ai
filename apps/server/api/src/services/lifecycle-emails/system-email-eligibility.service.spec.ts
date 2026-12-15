@@ -1,5 +1,5 @@
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientStatus } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 import { SystemEmailEligibilityService } from './system-email-eligibility.service';
 
@@ -26,9 +26,7 @@ function fixture() {
   };
   return {
     prisma,
-    service: new SystemEmailEligibilityService(
-      prisma as unknown as PrismaService,
-    ),
+    service: new SystemEmailEligibilityService(asPrismaService(prisma)),
   };
 }
 

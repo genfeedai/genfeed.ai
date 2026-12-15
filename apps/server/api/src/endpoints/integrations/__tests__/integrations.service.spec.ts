@@ -2,10 +2,10 @@ import { CredentialCryptoService } from '@api/collections/credentials/services/c
 import { CreateIntegrationDto } from '@api/endpoints/integrations/dto/create-integration.dto';
 import { UpdateIntegrationDto } from '@api/endpoints/integrations/dto/update-integration.dto';
 import { IntegrationsService } from '@api/endpoints/integrations/integrations.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
 import { IntegrationPlatform, IntegrationStatus } from '@genfeedai/contracts';
 import { REDIS_EVENTS } from '@genfeedai/integrations';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { RedisService } from '@libs/redis/redis.service';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
@@ -50,7 +50,7 @@ describe('IntegrationsService', () => {
 
   function buildService(): IntegrationsService {
     return new IntegrationsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       eventEmitter as unknown as EventEmitter2,
       cryptoService as unknown as CredentialCryptoService,
       redisService as unknown as RedisService,

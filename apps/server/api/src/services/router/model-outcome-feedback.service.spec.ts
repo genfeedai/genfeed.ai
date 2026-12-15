@@ -1,7 +1,7 @@
 import { ModelOutcomeFeedbackService } from '@api/services/router/model-outcome-feedback.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelCategory } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('ModelOutcomeFeedbackService', () => {
   let queryRaw: ReturnType<typeof vi.fn>;
@@ -15,7 +15,7 @@ describe('ModelOutcomeFeedbackService', () => {
 
   function build(): ModelOutcomeFeedbackService {
     return new ModelOutcomeFeedbackService(
-      { $queryRaw: queryRaw } as unknown as PrismaService,
+      asPrismaService({ $queryRaw: queryRaw }),
       logger,
     );
   }

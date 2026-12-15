@@ -5,9 +5,9 @@ import type { NewslettersService } from '@api/collections/newsletters/services/n
 import type { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import type { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ArticleStatus, ReleaseStatus } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 
 const ctx = {
@@ -98,7 +98,7 @@ describe('LongFormDeliveriesService', () => {
       publishScoped: vi.fn().mockResolvedValue({}),
     };
     service = new LongFormDeliveriesService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       postGroupsService as unknown as PostGroupsService,
       postGroupPersistenceService as unknown as PostGroupPersistenceService,
       articlesService as unknown as ArticlesService,

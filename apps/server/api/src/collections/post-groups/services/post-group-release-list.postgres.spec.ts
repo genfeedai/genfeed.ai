@@ -12,7 +12,6 @@ import {
   postRollupExecutionStateFilter,
   TIKTOK_INBOX_DELIVERY_WHERE,
 } from '@api/collections/posts/services/post-inbox-delivery.filter';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CredentialPlatform,
   PostCategory,
@@ -25,6 +24,7 @@ import {
   isTikTokInboxDelivered,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { Prisma, PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
@@ -595,7 +595,7 @@ describe.skipIf(!connectionString)(
         await insertPost(tx, { description: '<p>Legacy</p>', id: 'legacy' });
 
         const service = new PostGroupPersistenceService(
-          tx as unknown as PrismaService,
+          asPrismaService(tx),
           new PostGroupContractService(),
           {} as never,
         );
@@ -696,7 +696,7 @@ describe.skipIf(!connectionString)(
           });
 
           const service = new PostGroupPersistenceService(
-            tx as unknown as PrismaService,
+            asPrismaService(tx),
             new PostGroupContractService(),
             {} as never,
           );

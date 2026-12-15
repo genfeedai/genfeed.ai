@@ -23,7 +23,6 @@ import { BrandedGenerationPromptStoreService } from '@api/services/branded-gener
 import { BrandedGenerationReceiptAccessService } from '@api/services/branded-generation-receipts/branded-generation-receipt-access.service';
 import { BrandedGenerationReceiptsModule } from '@api/services/branded-generation-receipts/branded-generation-receipts.module';
 import { BrandedGenerationReceiptsService } from '@api/services/branded-generation-receipts/branded-generation-receipts.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   IngredientCategory,
   Platform,
@@ -42,6 +41,7 @@ import {
 } from '@genfeedai/storage';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerModule } from '@libs/logger/logger.module';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BullModule } from '@nestjs/bullmq';
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -322,12 +322,12 @@ function fixture(description = 'Example Co offers a plan.') {
       ),
   };
   const receipts = new BrandedGenerationReceiptsService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     access,
     prompts,
   );
   const material = new BrandedGenerationArtifactMaterialService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     access,
     receipts,
   );

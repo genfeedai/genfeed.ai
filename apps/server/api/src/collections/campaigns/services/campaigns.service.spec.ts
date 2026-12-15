@@ -6,6 +6,7 @@ import {
   ContentCampaignLifecycleAction,
   ContentCampaignStatus,
 } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -41,7 +42,7 @@ function asMock(fn: unknown) {
 }
 
 describe('CampaignsService', () => {
-  const prisma = {
+  const prisma = asPrismaService({
     $transaction: vi.fn(),
     brand: { findFirst: vi.fn() },
     ingredient: { findMany: vi.fn() },
@@ -54,7 +55,7 @@ describe('CampaignsService', () => {
     },
     post: { findMany: vi.fn(), updateMany: vi.fn() },
     postGroup: { updateMany: vi.fn() },
-  } as unknown as PrismaService;
+  });
   let service: CampaignsService;
 
   beforeEach(() => {

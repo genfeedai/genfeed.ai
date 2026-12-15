@@ -14,6 +14,7 @@ import { ContentSkillCategory, SkillSurface } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { SkillSerializer } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import type { ExecutionContext } from '@nestjs/common';
 import { ForbiddenException, RequestMethod } from '@nestjs/common';
@@ -820,9 +821,7 @@ describe('selected skill list actual controller and capability boundary', () => 
           ),
         },
       };
-      const library = new SkillLibraryService(
-        prisma as unknown as PrismaService,
-      );
+      const library = new SkillLibraryService(asPrismaService(prisma));
       const present = vi.spyOn(library, 'present');
       const service = { listAllForOrg: vi.fn(async () => documents) };
       const controller = new SkillsController(

@@ -2,10 +2,10 @@ import { PUBLISHING_PROVIDER_ENV_DESCRIPTORS } from '@api/collections/publishing
 import { PublishingProviderSetupService } from '@api/collections/publishing-setup/services/publishing-provider-setup.service';
 import { PublishingSetupService } from '@api/collections/publishing-setup/services/publishing-setup.service';
 import type { MicroservicesService } from '@api/services/microservices/microservices.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { IPublishingSetupCheck } from '@genfeedai/contracts/interfaces';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const AUTH_SECRET_VALUE = 'better-auth-secret-value';
 const REDIS_URL_VALUE = 'redis://cache.example.com:6379';
@@ -62,7 +62,7 @@ describe('PublishingSetupService', () => {
       configService,
       logger,
       microservices as unknown as MicroservicesService,
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       new PublishingProviderSetupService(configService),
     );
   }

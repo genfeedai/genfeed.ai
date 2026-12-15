@@ -2,8 +2,8 @@ import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { ExecutionContext } from '@nestjs/common';
 import { ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -73,7 +73,7 @@ function build(users: FakeUser[]) {
     ip as unknown as IpWhitelistGuard,
     superAdmin as unknown as SuperAdminGuard,
     new Reflector(),
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     logger,
   );
   return { guard, ip, logger, superAdmin };

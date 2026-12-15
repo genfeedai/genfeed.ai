@@ -6,10 +6,10 @@ import type {
   RolesGuard,
   RolesGuardRequest,
 } from '@api/helpers/guards/roles/roles.guard';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -75,7 +75,7 @@ describe('ReviewInboxService', () => {
     prisma.mcpApproval.updateMany.mockResolvedValue({ count: 0 });
     prisma.workflowExecution.findMany.mockResolvedValue([]);
     service = new ReviewInboxService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       brandAccess as unknown as BrandAccessService,
       rolesGuard as unknown as RolesGuard,
       { cdnUrl: 'https://cdn.example.com/' } as unknown as ConfigService,

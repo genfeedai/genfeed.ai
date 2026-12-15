@@ -49,6 +49,7 @@ import type {
   Post,
   Prisma,
 } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -184,7 +185,7 @@ function fixture(
     client: tx as unknown as Prisma.TransactionClient,
     prisma,
     row,
-    service: new LearningDependencyService(prisma as unknown as PrismaService),
+    service: new LearningDependencyService(asPrismaService(prisma)),
     assertSuppliedClientOnly() {
       expect(tx.$transaction).not.toHaveBeenCalled();
       expect(tx.$queryRaw).not.toHaveBeenCalled();

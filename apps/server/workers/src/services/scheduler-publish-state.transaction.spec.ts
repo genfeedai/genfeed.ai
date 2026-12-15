@@ -1,7 +1,7 @@
 import type { PostLifecycleService } from '@api/index';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { SchedulerPublishStateService } from '@workers/services/scheduler-publish-state.service';
 import { describe, expect, it } from 'vitest';
 
@@ -34,7 +34,7 @@ function writerFailing(...failures: unknown[]) {
     },
   };
   const service = new SchedulerPublishStateService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     createMockLogger({
       warn: (_message: string, detail: unknown) => {
         warnings.push(detail);

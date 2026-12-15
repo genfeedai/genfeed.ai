@@ -1,8 +1,8 @@
 import type { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { WaitlistService } from '@api/collections/waitlist/services/waitlist.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { WaitlistStatus } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -80,7 +80,7 @@ function createFakePrisma() {
     },
   };
 
-  return { prisma: { waitlistEntry } as unknown as PrismaService, rows };
+  return { prisma: asPrismaService({ waitlistEntry }), rows };
 }
 
 describe('WaitlistService', () => {

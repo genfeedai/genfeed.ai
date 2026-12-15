@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { AgentStrategyReportsService } from '@api/collections/agent-strategies/services/agent-strategy-reports.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -35,7 +35,7 @@ describe.skipIf(!connectionString)(
     const otherOrganizationId = `reports-other-org-${suffix}`;
     const strategyId = `reports-strategy-${suffix}`;
     const service = new AgentStrategyReportsService(
-      (prisma ?? {}) as unknown as PrismaService,
+      asPrismaService(prisma ?? {}),
       createMockLogger(),
     );
 

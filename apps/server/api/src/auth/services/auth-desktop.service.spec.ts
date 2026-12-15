@@ -5,6 +5,7 @@ import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockGetIsSuperAdmin } = vi.hoisted(() => ({
@@ -152,7 +153,7 @@ function buildService(options: BuildServiceOptions = {}) {
       throw error;
     }
   };
-  const prisma = {
+  const prisma = asPrismaService({
     $transaction: vi.fn(runTransaction),
     desktopAuthCode: {
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
@@ -201,7 +202,7 @@ function buildService(options: BuildServiceOptions = {}) {
         },
       ),
     },
-  } as unknown as PrismaService;
+  });
 
   return {
     apiKeysService,

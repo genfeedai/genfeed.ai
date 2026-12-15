@@ -11,8 +11,8 @@ import {
   ListeningTopicCollectionWorkflowService,
 } from '@api/collections/listening-topics/services/listening-topic-collection-workflow.service';
 import { LISTENING_TOPIC_COLLECTION_ACTION_IDS } from '@api/collections/listening-topics/services/listening-topic-collection-workflow-definition';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const now = new Date('2026-12-14T04:50:00.000Z');
 
@@ -39,7 +39,7 @@ describe('ListeningTopicCollectionWorkflowService', () => {
     vi.clearAllMocks();
     queue.queueSystemWorkflow.mockResolvedValue('job-1');
     service = new ListeningTopicCollectionWorkflowService(
-      { listeningTopicSource } as unknown as PrismaService,
+      asPrismaService({ listeningTopicSource }),
       collector as never,
       queue as never,
       runner as never,

@@ -4,8 +4,8 @@ import {
 } from '@api/collections/posts/services/post-platform-deletion.service';
 import type { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
 import type { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadGatewayException, BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -58,7 +58,7 @@ function build(
     },
   };
   const service = new PostPlatformDeletionService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     twitter as unknown as TwitterService,
     mastodon as unknown as MastodonService,
     createMockLogger(),

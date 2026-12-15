@@ -15,7 +15,7 @@ import { DEFAULT_PLATFORM_FEATURE_SETTINGS } from '@genfeedai/contracts/constant
 import { MEDIA_PERCEPTION_MAX_ATTEMPTS } from '@genfeedai/contracts/queue';
 import { Prisma } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const HASH = 'a'.repeat(64);
 const CREATED_AT = new Date('2026-09-26T10:00:00.000Z');
@@ -129,7 +129,7 @@ function makeHarness(
 
   const mediaIssuer = { isEnabled: false, issueServerPublish: vi.fn() };
   const service = new MediaPerceptionService(
-    {
+    asPrismaService({
       ingredient: {
         findFirst: ingredientFindFirst,
         findMany: ingredientFindMany,
@@ -140,7 +140,7 @@ function makeHarness(
         updateMany,
         upsert,
       },
-    } as unknown as PrismaService,
+    }),
     {
       extractPerceptionArtefacts,
       fingerprintMedia,

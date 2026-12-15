@@ -1,6 +1,6 @@
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { EngagementRuleState } from '@genfeedai/prisma';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { CronEngagementTriggersService } from '@workers/crons/engagement/cron.engagement-triggers.service';
 
 type Constructor = ConstructorParameters<typeof CronEngagementTriggersService>;
@@ -65,7 +65,7 @@ function cronWith(rules: RuleRow[], discovery: Record<string, boolean>) {
   };
   const service = new CronEngagementTriggersService(
     {} as LoggerService,
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     {} as Constructor[2],
     {} as Constructor[3],
     {} as Constructor[4],

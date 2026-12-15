@@ -1,5 +1,4 @@
 import { StudioPresetSeedService } from '@api/seeds/studio-preset-seed.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AD_PRESETS } from '@genfeedai/contracts/constants/ad-presets.constant';
 import { B2B_PLAYBOOKS } from '@genfeedai/contracts/constants/b2b-playbooks.constant';
 import { CINEMATIC_SHORTS } from '@genfeedai/contracts/constants/cinematic-shorts.constant';
@@ -8,6 +7,7 @@ import {
   studioSystemPresetId,
 } from '@genfeedai/contracts/constants/studio-system-presets.constant';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 
 type PresetRow = {
@@ -59,10 +59,7 @@ function fixture(options: { racedIds?: string[]; rows?: PresetRow[] } = {}) {
   return {
     errors,
     rows,
-    service: new StudioPresetSeedService(
-      prisma as unknown as PrismaService,
-      logger,
-    ),
+    service: new StudioPresetSeedService(asPrismaService(prisma), logger),
   };
 }
 

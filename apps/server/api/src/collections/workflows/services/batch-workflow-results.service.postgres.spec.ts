@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { batchChildExecutionKey } from '@api/collections/turbo-projects/services/turbo-project-workflow-output.util';
 import { BatchWorkflowResultsService } from '@api/collections/workflows/services/batch-workflow-results.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -36,9 +36,7 @@ describe.skipIf(!connectionString)(
     const prisma = new PrismaClient({
       adapter: new PrismaPg({ connectionString: connectionString ?? '' }),
     });
-    const service = new BatchWorkflowResultsService(
-      prisma as unknown as PrismaService,
-    );
+    const service = new BatchWorkflowResultsService(asPrismaService(prisma));
     const childId = (index: number) => `batch-child-${index}-${suffix}`;
 
     async function insertExecution(input: {

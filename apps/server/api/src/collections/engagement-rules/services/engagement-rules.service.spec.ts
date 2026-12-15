@@ -10,13 +10,13 @@ vi.mock('@genfeedai/prisma', async () => {
 
 import { EngagementRulesService } from '@api/collections/engagement-rules/services/engagement-rules.service';
 import { scopedWhere } from '@api/index';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   EngagementMetric,
   EngagementRuleAction,
   EngagementRuleMode,
   EngagementRuleState,
 } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const context = {
@@ -80,7 +80,7 @@ describe('EngagementRulesService', () => {
     engagementRule.count.mockResolvedValue(1);
     engagementRule.update.mockImplementation(async ({ data }) => makeRow(data));
     post.findFirst.mockResolvedValue({ id: 'target-1' });
-    service = new EngagementRulesService(prisma as unknown as PrismaService);
+    service = new EngagementRulesService(asPrismaService(prisma));
   });
 
   it('creates an armed tenant-scoped engagement rule', async () => {

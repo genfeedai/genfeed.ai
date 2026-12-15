@@ -9,9 +9,9 @@ import {
   SourcePostMediaPendingError,
 } from '@api/collections/source-posts/services/source-post-library.service';
 import type { CacheService } from '@api/services/cache/cache.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform, PostRepurposeMode } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 
 interface PostRow {
@@ -122,7 +122,7 @@ function harness(
   const warnings: { context: Record<string, unknown>; message: string }[] = [];
   const state = { saveError: options.saveError };
 
-  const prisma = {
+  const prisma = asPrismaService({
     credential: {
       findMany: async ({
         orderBy,
@@ -172,7 +172,7 @@ function harness(
           )
           .slice(0, take),
     },
-  } as unknown as PrismaService;
+  });
 
   const locks = new Set<string>();
   const cache = {

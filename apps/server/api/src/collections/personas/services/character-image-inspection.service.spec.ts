@@ -2,8 +2,8 @@ import { CharacterImageInspectionService } from '@api/collections/personas/servi
 import { ValidationException } from '@api/exceptions/validation.exception';
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 interface Image {
@@ -97,7 +97,7 @@ describe('CharacterImageInspectionService', () => {
       [IMAGE_URL, '{"hasFace":true,"isCharacter":true}'],
     ]);
 
-    const prisma = {
+    const prisma = asPrismaService({
       ingredient: {
         findFirst: async ({ where }: { where: Record<string, unknown> }) =>
           images.find((row) =>
@@ -119,7 +119,7 @@ describe('CharacterImageInspectionService', () => {
               ) && OR.some((match) => matchesPersona(row, match)),
           ) ?? null,
       },
-    } as unknown as PrismaService;
+    });
     const cacheService = {
       getOrSetWithLock: async (key: string, load: () => Promise<unknown>) => {
         if (!cache.has(key)) {

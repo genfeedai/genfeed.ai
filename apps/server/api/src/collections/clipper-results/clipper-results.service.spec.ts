@@ -1,5 +1,5 @@
 // This spec constructs ClipperResultsService directly with a hand-built
-// `_runtimeDataModel`/delegate fake (see createPrisma() below) rather than
+// delegate fake (see createPrisma() below) rather than
 // going through BaseService's getModelMeta() normalization path, so the
 // real, schema-derived getModelMeta/PRISMA_MODEL_METADATA.ClipperResult this
 // swap provides is never read by these assertions — only PrismaClient is.
@@ -12,37 +12,15 @@ vi.mock('@genfeedai/prisma', async () => {
 
 import { ClipperResultsService } from '@api/collections/clipper-results/clipper-results.service';
 import type { CreateClipperResultDto } from '@api/collections/clipper-results/dto/create-clipper-result.dto';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ClipperReferenceProvenance } from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 function createPrisma() {
   return {
-    _runtimeDataModel: {
-      models: {
-        ClipperResult: {
-          fields: [
-            { name: 'id' },
-            { name: 'organizationId' },
-            { name: 'projectId' },
-            { name: 'ingredientId' },
-            { name: 'userId' },
-            { name: 'providerJobId' },
-            { name: 'viralityScore' },
-            { name: 'status' },
-            { name: 'mode' },
-            { name: 'isSelected' },
-            { name: 'readiness' },
-            { name: 'terminalAt' },
-            { name: 'data' },
-            { name: 'isDeleted' },
-          ],
-        },
-      },
-    },
     clipperProject: {
       findFirst: vi.fn(),
     },
@@ -64,7 +42,7 @@ describe('ClipperResultsService', () => {
   beforeEach(() => {
     prisma = createPrisma();
     service = new ClipperResultsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       createMockLogger(),
     );
   });

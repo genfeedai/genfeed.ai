@@ -21,7 +21,6 @@ import {
   learningPublicationDependencyRefsV1,
   resolveLearningPublicationSourceV1,
 } from '@api/collections/content-learning/services/learning-publication-source.helper';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   assertControllerOwnedMigrationConnection,
   assertControllerOwnedMigrationInventory,
@@ -30,6 +29,7 @@ import {
 import { formatMigrationDeployDiagnostic } from '@api-test/helpers/migration-deploy-diagnostics';
 import { isLearningGlobalDependencyKind } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import { CredentialPlatform, Prisma, PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import {
@@ -565,8 +565,8 @@ describe.skipIf(!explicitUrl)(
         },
       };
       service = new LearningDatasetService(
-        instrumented as unknown as PrismaService,
-        new LearningDependencyService(prisma as unknown as PrismaService),
+        asPrismaService(instrumented),
+        new LearningDependencyService(asPrismaService(prisma)),
       );
       expect(
         (
@@ -1194,9 +1194,7 @@ describe.skipIf(!explicitUrl)(
       expect(baseline.count).toBe(20);
       expect(baseline.contributorCheckpointIds).toContain(checkpoint.id);
       const graph = new LearningDatasetGraph(prisma);
-      const scalar = new LearningDependencyService(
-        prisma as unknown as PrismaService,
-      );
+      const scalar = new LearningDependencyService(asPrismaService(prisma));
       for (const ref of publication.refs) {
         expect(
           (await graph.pins(ref.kind, [ref.id], ref.organizationId)).get(
@@ -1258,7 +1256,7 @@ describe.skipIf(!explicitUrl)(
         isDeleted: false,
       };
       const dependencies = new LearningDependencyService(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
       );
       await prisma.contentLearningDependency.deleteMany({ where });
 
@@ -1946,7 +1944,7 @@ describe.skipIf(!explicitUrl)(
         replacement = prisma.$transaction(async (tx) => {
           await tx.contentLearningReward.create({ data: replacementData });
           await new LearningDependencyService(
-            prisma as unknown as PrismaService,
+            asPrismaService(prisma),
           ).invalidate('reward', 'reward-0000000', tx, 'org-0');
         });
         await expect
@@ -2003,7 +2001,7 @@ describe.skipIf(!explicitUrl)(
             data: { revokedAt: new Date() },
           });
           await new LearningDependencyService(
-            prisma as unknown as PrismaService,
+            asPrismaService(prisma),
           ).invalidate('consent', 'consent-0', tx, 'org-0');
         });
         await expect

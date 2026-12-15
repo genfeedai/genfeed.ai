@@ -1,7 +1,7 @@
 import { ContentPlansService } from '@api/collections/content-plans/services/content-plans.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentPlanStatus } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
   assertTenantScopedQuery,
@@ -16,7 +16,7 @@ describe('ContentPlansService.patch', () => {
   const findFirst = vi.fn();
   const update = vi.fn();
   const service = new ContentPlansService(
-    { contentPlan: { findFirst, update } } as unknown as PrismaService,
+    asPrismaService({ contentPlan: { findFirst, update } }),
     createMockLogger(),
   );
 
@@ -99,7 +99,7 @@ describe('ContentPlansService.recordProvenance', () => {
   const findFirst = vi.fn();
   const update = vi.fn();
   const service = new ContentPlansService(
-    { contentPlan: { findFirst, update } } as unknown as PrismaService,
+    asPrismaService({ contentPlan: { findFirst, update } }),
     createMockLogger(),
   );
 
@@ -168,7 +168,7 @@ describe('ContentPlansService CLOUD tenant guard', () => {
   const findFirst = vi.fn();
   const update = vi.fn();
   const service = new ContentPlansService(
-    { contentPlan: { findFirst, update } } as unknown as PrismaService,
+    asPrismaService({ contentPlan: { findFirst, update } }),
     createMockLogger(),
   );
 
@@ -258,7 +258,7 @@ describe('ContentPlansService.listByBrand', () => {
     ]);
     const count = vi.fn().mockResolvedValue(31);
     const service = new ContentPlansService(
-      { contentPlan: { count, findMany } } as unknown as PrismaService,
+      asPrismaService({ contentPlan: { count, findMany } }),
       createMockLogger(),
     );
 

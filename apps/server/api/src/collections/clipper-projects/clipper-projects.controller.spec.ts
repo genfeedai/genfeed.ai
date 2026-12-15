@@ -23,7 +23,6 @@ import type {
 import { ClipperProjectClientSourceService } from '@api/collections/clipper-projects/services/clipper-project-client-source.service';
 import type { HookClipApprovalService } from '@api/collections/clipper-projects/services/hook-clipper-approval.service';
 import type { ClipperResultsService } from '@api/collections/clipper-results/clipper-results.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import type {
   AgentClipperRunIdentity,
@@ -32,6 +31,7 @@ import type {
 import { testId } from '@helpers/testing/test-id.helper';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import type { Request } from 'express';
@@ -250,7 +250,7 @@ describe('ClipperProjectsController', () => {
       clipperIdentityResolutionService as ClipperIdentityResolutionService,
       hookClipApprovalService as unknown as HookClipApprovalService,
       new ClipperProjectClientSourceService(
-        { ingredient: sourceIngredient } as unknown as PrismaService,
+        asPrismaService({ ingredient: sourceIngredient }),
         { cdnUrl: 'https://cdn.example.com' } as ConfigService,
       ),
     );

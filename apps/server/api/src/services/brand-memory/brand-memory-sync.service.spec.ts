@@ -7,8 +7,8 @@ vi.mock('@genfeedai/prisma', async () => {
 
 import type { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
 import { BrandMemorySyncService } from '@api/services/brand-memory/brand-memory-sync.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface Measurement {
@@ -159,7 +159,7 @@ describe('BrandMemorySyncService measured performance', () => {
     };
 
     service = new BrandMemorySyncService(
-      { contentPerformance } as unknown as PrismaService,
+      asPrismaService({ contentPerformance }),
       memory as unknown as BrandMemoryService,
       createMockLogger(),
     );

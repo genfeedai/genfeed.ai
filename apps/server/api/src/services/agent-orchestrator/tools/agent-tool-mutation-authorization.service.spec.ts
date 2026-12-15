@@ -10,11 +10,11 @@ import {
 import { AgentRouteRewriteService } from '@api/services/agent-orchestrator/tools/agent-route-rewrite.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentToolMutationAuthorizationService } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-authorization.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { buildLogicalWriteKey } from '@genfeedai/actions/server';
 import { ActionOrigin, AgentAutonomyMode } from '@genfeedai/contracts';
 import { type Prisma, WorkflowExecutionStatus } from '@genfeedai/prisma';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('AgentToolMutationAuthorizationService content agent auto-publish', () => {
@@ -388,7 +388,7 @@ function proactiveAuthorizationFixture() {
     } as unknown as ConstructorParameters<
       typeof AgentToolMutationAuthorizationService
     >[2],
-    { $transaction: transaction } as unknown as PrismaService,
+    asPrismaService({ $transaction: transaction }),
   );
   const routeRewriteService = new AgentRouteRewriteService(
     {} as LoggerService,

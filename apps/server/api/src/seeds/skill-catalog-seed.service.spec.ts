@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import type { FirstPartySkillDefinition } from '@api/collections/skills/catalog/first-party-skill.types';
 import * as firstPartySkillLoader from '@api/collections/skills/catalog/first-party-skill-loader';
 import { ORIGINAL_BUILT_IN_SKILL_CATALOG } from '@api/collections/skills/constants/skill-catalog-identity';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -70,10 +70,7 @@ describe('SkillCatalogSeedService', () => {
       (fn: (tx: typeof prisma) => unknown) => fn(prisma),
     );
     logger = createMockLogger();
-    service = new SkillCatalogSeedService(
-      prisma as unknown as PrismaService,
-      logger,
-    );
+    service = new SkillCatalogSeedService(asPrismaService(prisma), logger);
   });
 
   it.each(['missing-lock', 'corrupt-lock', 'undeclared-file'])(

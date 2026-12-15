@@ -1,7 +1,6 @@
 import type { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { IngredientCategory } from '@genfeedai/contracts';
 import {
@@ -9,6 +8,7 @@ import {
   type ExecutionContext,
 } from '@genfeedai/workflows/engine';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { hashProviderContract } from '@libs/utils/provider-contract.util';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -117,10 +117,10 @@ function fixture() {
       frameRate: 24,
     }),
   };
-  const prisma = {
+  const prisma = asPrismaService({
     model: { findFirst },
     ingredient: { findFirst: findStoredVideo },
-  } as unknown as PrismaService;
+  });
   const service = new WorkflowMediaProviderPlanService(
     helper,
     createMockLogger(),

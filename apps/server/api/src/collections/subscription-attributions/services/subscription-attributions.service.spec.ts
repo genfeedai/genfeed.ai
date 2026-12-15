@@ -1,7 +1,7 @@
 import type { TrackSubscriptionDto } from '@api/collections/subscription-attributions/dto/track-subscription.dto';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Timeframe } from '@genfeedai/contracts';
 import type { SubscriptionAttribution } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SubscriptionAttributionsService } from './subscription-attributions.service';
 
@@ -78,10 +78,12 @@ describe('SubscriptionAttributionsService', () => {
       update: vi.fn(),
     };
     queryRaw = vi.fn().mockResolvedValue([]);
-    service = new SubscriptionAttributionsService({
-      $queryRaw: queryRaw,
-      subscriptionAttribution: delegate,
-    } as unknown as PrismaService);
+    service = new SubscriptionAttributionsService(
+      asPrismaService({
+        $queryRaw: queryRaw,
+        subscriptionAttribution: delegate,
+      }),
+    );
     // Silence the Nest logger this service constructs internally.
     Object.defineProperty(service, 'logger', {
       configurable: true,

@@ -18,6 +18,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { VoiceProvider } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   BadRequestException,
   ServiceUnavailableException,
@@ -37,7 +38,7 @@ describe('AvatarVideoBillingService.fundLipSync', () => {
     {} as AvatarVideoModelService,
     {} as ByokService,
     {} as HeyGenService,
-    { ingredient: { findFirst } } as unknown as PrismaService,
+    asPrismaService({ ingredient: { findFirst } }),
     { probeMediaFromUrl } as unknown as FilesClientService,
   );
 
@@ -447,7 +448,7 @@ describe('AvatarVideoBillingService.resolveFunding', () => {
     } as unknown as AvatarVideoModelService,
     { lookupApiKey } as unknown as ByokService,
     { resolveOrganizationConnection } as unknown as HeyGenService,
-    { ingredient: { findFirst } } as unknown as PrismaService,
+    asPrismaService({ ingredient: { findFirst } }),
     { probeMediaFromUrl } as unknown as FilesClientService,
   );
   const connection = (kind: 'byok' | 'platform') => ({
