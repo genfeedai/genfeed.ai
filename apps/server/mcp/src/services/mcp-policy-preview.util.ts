@@ -15,7 +15,7 @@ type PreviewClient = {
 type PreviewContext = { client: PreviewClient; logger: PreviewLogger };
 
 type ConversationConfirmation = {
-  args: Record<string, unknown> | undefined;
+  args: Record<string, unknown>;
   isConversationConfirmed: boolean;
   isMemberApprovalCall: boolean;
   /** Set when the call stops here and the agent must ask the person first. */
@@ -127,7 +127,7 @@ export async function readConversationConfirmation(
   const isConfirmed = confirmed === true;
   if (!isConfirmed && call.isCardReview) {
     return {
-      args,
+      args: args ?? {},
       isConversationConfirmed: false,
       isMemberApprovalCall: false,
     };
