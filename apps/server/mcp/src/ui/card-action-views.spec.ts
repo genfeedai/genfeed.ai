@@ -1,4 +1,5 @@
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
+import { takeCardActions, withCardActions } from '@mcp/ui/card-action-views';
 import { buildCardView } from '@mcp/ui/card-data';
 import { describe, expect, it } from 'vitest';
 
@@ -51,6 +52,44 @@ describe('cards the app already builds, shown over MCP', () => {
         value: '2',
       },
     ]);
+  });
+
+  it.each([
+    'cancel_visual_code_project',
+    'export_visual_code_project',
+    'generate_visual_code',
+    'get_visual_code_project',
+    'retry_visual_code_project',
+    'revise_visual_code_project',
+  ])('shows the Motion project the API built for %s', (name) => {
+    const { actions } = takeCardActions(
+      withCardActions({ content: [] }, name, [
+        {
+          app: 'motion',
+          ctas: [],
+          facts: ['Revision 2', '0:12'],
+          id: 'studio-project-motion-m1',
+          openHref: '/motion/m1',
+          progress: 35,
+          projectId: 'm1',
+          projectState: 'running',
+          title: 'Launch teaser',
+          type: 'studio_project_card',
+        },
+      ]),
+    );
+    const view = buildCardView(name, { id: 'm1', revisions: [] }, actions);
+
+    expect(view?.cards).toHaveLength(1);
+    expect(view?.cards[0]).toMatchObject({
+      facts: [
+        { label: 'Contains', value: 'Revision 2 · 0:12' },
+        { label: 'Progress', value: '35%' },
+      ],
+      linkLabel: 'Open in Motion',
+      status: 'Running',
+      title: 'Launch teaser',
+    });
   });
 
   it('shows the result of a storyboard call the app shows no card for', () => {
