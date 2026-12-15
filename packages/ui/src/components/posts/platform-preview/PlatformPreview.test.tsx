@@ -552,6 +552,31 @@ describe('PlatformPreview', () => {
     expect(screen.getByText('+1 more not shown')).toBeInTheDocument();
   });
 
+  it('shows every image of a LinkedIn post, up to its photo limit (#13296)', () => {
+    const capability = requireCapability(CredentialPlatform.LINKEDIN);
+    const renderImages = (count: number) =>
+      render(
+        <PlatformPreview
+          target={{
+            capability,
+            caption: 'Carousel launch',
+            media: Array.from({ length: count }, (_, index) => ({
+              id: `media-${index}`,
+              kind: 'image',
+            })),
+            platform: CredentialPlatform.LINKEDIN,
+          }}
+        />,
+      );
+
+    const { unmount } = renderImages(6);
+    expect(screen.queryByText(/more not shown/)).not.toBeInTheDocument();
+    unmount();
+
+    renderImages((capability.media.images?.maxItems ?? 0) + 1);
+    expect(screen.getByText('+1 more not shown')).toBeInTheDocument();
+  });
+
   it('flags the affected media item with the platform animation consequence', () => {
     const capability = requireCapability(CredentialPlatform.INSTAGRAM);
     const consequence = capability.media.animated.consequence;

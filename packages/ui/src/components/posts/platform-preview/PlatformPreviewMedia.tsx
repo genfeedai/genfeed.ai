@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { resolveChannelMediaLimits } from '@genfeedai/contracts/api-types/contracts/channel-media-limits.contract';
 import { getPlatformPreviewLimit } from '@genfeedai/contracts/constants/platform-limits.constant';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type {
@@ -388,7 +389,9 @@ export default function MediaGrid({
     ? getPlatformPreviewLimit(platform)?.mediaAspect
     : undefined;
   const fallbackAspect = aspect ? parseMediaAspect(aspect) : undefined;
-  const maxItems = target.capability?.media.maxItems;
+  const maxItems = target.capability
+    ? resolveChannelMediaLimits(target.capability, target.media).maxItems
+    : undefined;
   const visibleMedia = maxItems
     ? target.media.slice(0, maxItems)
     : target.media;

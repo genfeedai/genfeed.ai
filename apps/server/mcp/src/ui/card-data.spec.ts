@@ -1106,8 +1106,13 @@ describe('MCP Apps card contract', () => {
     expect(view.cards[0]).toMatchObject({
       description: 'Carousel 1',
       platform: 'instagram',
-      status: 'pending_approval',
     });
+    expect(view.cards.map((card) => card.status || null)).toEqual([
+      null,
+      null,
+      null,
+      'pending_approval',
+    ]);
     expect(view.cards[0].media?.map((item) => item.url)).toEqual([
       'https://cdn.genfeed.ai/0-a.png',
       'https://cdn.genfeed.ai/0-b.png',

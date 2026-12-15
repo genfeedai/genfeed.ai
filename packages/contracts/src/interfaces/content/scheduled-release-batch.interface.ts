@@ -47,9 +47,12 @@ export interface IScheduledReleaseBatchResult {
 }
 
 export interface IScheduledReleaseBatchMedia {
+  /** Library asset of the slide; unlike `url`, it never changes. */
+  assetId: string;
   kind: 'image' | 'video' | 'audio';
   /** Slide order, from 0. */
   order: number;
+  /** Null when the reviewer may not open the asset. Signed links rotate. */
   url: string | null;
 }
 
