@@ -29,6 +29,7 @@ import {
 import {
   buildAssetMoveView,
   buildAssetRemovalView,
+  buildPostEditView,
   buildPostRemovalView,
 } from '@mcp/ui/card-removal-views';
 import {
@@ -592,6 +593,8 @@ export function buildToolView(
       return buildUploadRequestView(data);
     case 'complete_media_upload':
       return buildUploadCompleteView(data);
+    case 'edit_published_post':
+      return buildPostEditView(data);
     case 'delete_post':
       return buildPostRemovalView(data);
     case 'delete_asset':

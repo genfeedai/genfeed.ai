@@ -59,6 +59,14 @@ function inputFor(schema: unknown, key = ''): unknown {
 function build() {
   let approval: Record<string, unknown> = {};
   const content = {
+    editPost: vi.fn().mockResolvedValue({
+      description: 'Example content',
+      editedOnPlatform: true,
+      label: null,
+      platform: 'linkedin',
+      postId: 'input-private',
+      publishedUrl: 'https://example.com/result',
+    }),
     moveAssets: vi.fn().mockResolvedValue({
       moved: [
         {
@@ -195,6 +203,7 @@ function argsFor(tool: CanonicalToolDefinition): Record<string, unknown> {
   const args = inputFor(tool.parameters) as Record<string, unknown>;
   if (tool.name === 'get_articles') args.query = 'AI';
   if (tool.name === 'update_article_draft') args.label = 'Example';
+  if (tool.name === 'edit_published_post') args.description = 'Example';
   if (tool.name === 'save_character') args.handle = 'example';
   if (tool.name === 'update_remix_concept')
     args.edits = { output: { count: 2 } };

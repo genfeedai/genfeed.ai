@@ -55,6 +55,38 @@ function reasonFacts(
   );
 }
 
+/** `edit_published_post`: whether the live network copy changed or only Genfeed's stored copy. */
+export function buildPostEditView(data: Record<string, unknown>): McpCardView {
+  const platform = text(data, 'platform');
+  const channel = platform ? channelLabel(platform) : 'the network';
+  const isPlatformEdited = data.editedOnPlatform === true;
+  const publishedUrl = text(data, 'publishedUrl');
+  const url = safeCardUrl(publishedUrl);
+  const title = isPlatformEdited ? 'Post edited' : 'Genfeed copy updated';
+  return single(
+    title,
+    summaryCard(
+      title,
+      [
+        ...fact('Channel', platform ? channel : ''),
+        ...fact(
+          `On ${channel}`,
+          isPlatformEdited ? 'Edited there too' : 'Not changed (Genfeed only)',
+        ),
+        ...fact('Title', text(data, 'label')),
+      ],
+      {
+        description: isPlatformEdited
+          ? `The live post on ${channel} and its Genfeed record now hold the updated text.`
+          : `Only Genfeed's stored copy was updated. The copy on ${channel} was not changed by Genfeed.`,
+        id: text(data, 'postId'),
+        status: 'completed',
+        ...(url ? { linkLabel: `Open on ${channel}`, url } : {}),
+      },
+    ),
+  );
+}
+
 /** `delete_post`: what is gone, and whether a copy is still on the network. */
 export function buildPostRemovalView(
   data: Record<string, unknown>,

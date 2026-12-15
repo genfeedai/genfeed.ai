@@ -37,10 +37,14 @@ import {
 } from '@nestjs/common';
 
 export interface PostEditParams {
+  /** Optional brand the post must belong to. */
+  brandId?: string;
   /** The new body. Omitted keeps the stored one. */
   description?: string;
-  /** The new title, on networks that keep one. Omitted keeps the stored one. */
+  /** The new title, on networks that keep one (or when `localOnly` is true). Omitted keeps the stored one. */
   label?: string;
+  /** When true, update only Genfeed's stored copy without calling the network. */
+  localOnly?: boolean;
   organizationId: string;
   postId: string;
 }
@@ -112,7 +116,7 @@ export class PostPlatformEditService {
   ) {}
 
   async editPost(params: PostEditParams): Promise<PostPlatformEditResult> {
-    const { organizationId, postId } = params;
+    const { brandId, localOnly = false, organizationId, postId } = params;
     const post = await this.prisma.post.findFirst({
       select: {
         _count: { select: { ingredientLinks: true } },
@@ -127,7 +131,10 @@ export class PostPlatformEditService {
         targetSettings: true,
         url: true,
       },
-      where: scopedWhere(organizationId, { id: postId }),
+      where: scopedWhere(organizationId, {
+        ...(brandId ? { brandId } : {}),
+        id: postId,
+      }),
     });
     if (!post) {
       throw new NotFoundException('Post', postId);
@@ -138,48 +145,51 @@ export class PostPlatformEditService {
       );
     }
 
-    const capability = getPostEditCapability(post.platform);
-    if (!capability) {
-      throw new BadRequestException(
-        `Editing a published post on ${post.platform ?? 'this network'} is not supported: the network offers no edit call. Edit it in the network app, or delete and publish again.`,
-      );
+    const capability = localOnly ? null : getPostEditCapability(post.platform);
+    if (!localOnly) {
+      if (!capability) {
+        throw new BadRequestException(
+          `Editing a published post on ${post.platform ?? 'this network'} is not supported: the network offers no edit call. Edit it in the network app, or delete and publish again.`,
+        );
+      }
+
+      // A Reddit post with media is a link post, and the description sits in a
+      // comment Genfeed does not keep the id of: there is no text body to change.
+      if (
+        String(post.platform).toLowerCase() === CredentialPlatform.REDDIT &&
+        post._count.ingredientLinks > 0
+      ) {
+        throw new BadRequestException(
+          'A Reddit post with an image or video is a link post, so there is no text to change. Edit it in Reddit, or delete and publish again.',
+        );
+      }
     }
 
-    // A Reddit post with media is a link post, and the description sits in a
-    // comment Genfeed does not keep the id of: there is no text body to change.
-    if (
-      String(post.platform).toLowerCase() === CredentialPlatform.REDDIT &&
-      post._count.ingredientLinks > 0
-    ) {
-      throw new BadRequestException(
-        'A Reddit post with an image or video is a link post, so there is no text to change. Edit it in Reddit, or delete and publish again.',
-      );
-    }
-
+    const canEditTitle = localOnly || Boolean(capability?.title);
     const content: PostEditContent = {
       description: params.description ?? post.description,
-      label: capability.title
-        ? (params.label ?? post.label)
-        : (post.label ?? null),
+      label: canEditTitle ? (params.label ?? post.label) : (post.label ?? null),
     };
     if (!htmlToText(content.description).trim()) {
       throw new BadRequestException('The post needs some text.');
     }
     this.assertFitsCaption(post.platform, content.description);
 
-    // The network copy changes first: when the provider refuses, this throws
-    // and Genfeed still holds what the network shows.
-    await this.editOnPlatform(organizationId, {
-      ...post,
-      ...content,
-      hasMedia: post._count.ingredientLinks > 0,
-    });
+    if (!localOnly) {
+      // The network copy changes first: when the provider refuses, this throws
+      // and Genfeed still holds what the network shows.
+      await this.editOnPlatform(organizationId, {
+        ...post,
+        ...content,
+        hasMedia: post._count.ingredientLinks > 0,
+      });
+    }
 
     const patch: { description?: string; label?: string } = {};
     if (content.description !== post.description) {
       patch.description = content.description;
     }
-    if (capability.title && content.label && content.label !== post.label) {
+    if (canEditTitle && content.label && content.label !== post.label) {
       patch.label = content.label;
     }
     if (Object.keys(patch).length > 0) {
@@ -188,6 +198,7 @@ export class PostPlatformEditService {
 
     return {
       description: content.description,
+      editedOnPlatform: !localOnly,
       label: content.label,
       platform: String(post.platform),
       postId: post.id,

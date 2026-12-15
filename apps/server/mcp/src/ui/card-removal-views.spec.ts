@@ -139,4 +139,46 @@ describe('receipts for deleting and moving content', () => {
       buildCardView('move_library_assets', { moved: [], refused: [] })?.title,
     ).toBe('No Library files were moved');
   });
+
+  it('reports when a published post was edited on the social network too', () => {
+    const card = buildCardView('edit_published_post', {
+      description: 'Updated LinkedIn copy',
+      editedOnPlatform: true,
+      label: null,
+      platform: 'linkedin',
+      postId: 'post-1',
+      publishedUrl: 'https://www.linkedin.com/feed/update/urn:li:ugcPost:12345',
+    })?.cards[0];
+
+    expect(card).toMatchObject({
+      facts: [
+        { label: 'Channel', value: 'LinkedIn' },
+        { label: 'On LinkedIn', value: 'Edited there too' },
+      ],
+      linkLabel: 'Open on LinkedIn',
+      status: 'completed',
+      title: 'Post edited',
+      url: 'https://www.linkedin.com/feed/update/urn:li:ugcPost:12345',
+    });
+  });
+
+  it('reports when only Genfeed’s stored copy changed (localOnly)', () => {
+    const card = buildCardView('edit_published_post', {
+      description: 'Updated X copy',
+      editedOnPlatform: false,
+      label: null,
+      platform: 'twitter',
+      postId: 'post-2',
+      publishedUrl: 'https://x.com/a/status/123456789',
+    })?.cards[0];
+
+    expect(card).toMatchObject({
+      facts: [
+        { label: 'Channel', value: 'X' },
+        { label: 'On X', value: 'Not changed (Genfeed only)' },
+      ],
+      status: 'completed',
+      title: 'Genfeed copy updated',
+    });
+  });
 });

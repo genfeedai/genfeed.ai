@@ -577,6 +577,17 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'clipper',
   },
   {
+    annotationHint: 'destructive',
+    category: 'content',
+    isMcpAgentConfirmed: true,
+    isOpenWorld: true,
+    mcpApproval: 'posting',
+    mutationPolicy: 'approval-required',
+    name: 'edit_published_post',
+    surfaces: ['mcp'],
+    toolset: 'content',
+  },
+  {
     annotationHint: 'non-destructive-write',
     category: 'generation',
     isOpenWorld: true,
