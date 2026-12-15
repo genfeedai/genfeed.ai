@@ -1,5 +1,12 @@
 {
   "organicSearch": {
+    "aiSearch": "Vistas creadas con IA y Modo IA de Google",
+    "archive": "Descargar historial diario (CSV)",
+    "noArchive": "El historial aparecerá tras la primera sincronización con datos.",
+    "citations": "Citas y menciones de IA",
+    "importHint": "Abre un CSV de Bing o Clarity, o prepara los datos de ChatGPT Business Hub con las columnas Date, Mentions y Website Clicks. El archivo permanece en esta pestaña.",
+    "invalidCsv": "CSV de hasta 2 MB con fecha, página, tema o consulta y cantidades enteras de citas, menciones o clics. Encabezados en inglés.",
+    "topRows": "Primeras {count} de {total} filas según la primera métrica",
     "title": "Búsqueda orgánica",
     "briefs": "Oportunidades de búsqueda",
     "property": "Elige una propiedad",
@@ -836,6 +843,11 @@
         "description": "Deja que una respuesta que supere todas las comprobaciones se programe sola. Eso incluye las reglas de tu marca, el control de calidad y la verificación de datos. Desactivado, cada respuesta queda como borrador para revisar.",
         "confirm": "Permite que una respuesta se programe sola sin tu revisión",
         "requiresResponses": "Activa primero las respuestas a breakouts."
+      },
+      "breakoutDrafts": {
+        "label": "Borradores de breakouts",
+        "description": "Cuando una de tus publicaciones despega, guárdala como borrador para cada uno de tus otros canales conectados. No gasta créditos. Los borradores nunca se programan ni se publican.",
+        "confirm": "Guarda un borrador para cada otro canal conectado cuando una publicación despega"
       },
       "brandVision": {
         "label": "Comprobaciones visuales de marca",
@@ -3483,8 +3495,8 @@
       "overviewDescription": "Temas de marca, fuentes seguidas y referencias guardadas. Ordenados por los recuentos disponibles desde la publicación, sin crecimiento medido.",
       "browseMarket": "Ver tendencias del mercado",
       "editContext": "Editar contexto de marca",
-      "sourceFailureTitle": "No se pudieron sincronizar algunas fuentes seguidas",
-      "sourceFailureDescription": "{sources}. Abre Fuentes para consultar el último intento. Las observaciones disponibles siguen visibles.",
+      "sourceFailureTitle": "{count, plural, one {No se pudo sincronizar # fuente seguida} other {No se pudieron sincronizar # fuentes seguidas}}",
+      "sourceFailureDescription": "{sources}. Sus publicaciones anteriores siguen en el feed; vuelve a conectarlas desde Fuentes.",
       "readiness": {
         "coverage": "Cobertura de fuentes",
         "locked": "Fuentes bloqueadas",

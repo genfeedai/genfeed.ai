@@ -31,15 +31,24 @@ describe('createCardApprovalProofs', () => {
     expect(proofs?.verify('apr-1', other?.mint('apr-1'))).toBeNull();
   });
 
-  it('refuses a proof after ten minutes', () => {
+  it('reads a genuine proof as expired after ten minutes', () => {
     let now = 1_000_000;
     const proofs = createCardApprovalProofs('key', member, () => now);
     const proof = proofs?.mint('apr-1');
 
     now += 10 * 60 * 1000;
-    expect(proofs?.verify('apr-1', proof)).not.toBeNull();
+    expect(proofs?.verify('apr-1', proof)).toEqual({ reviewDigest: '' });
     now += 1;
-    expect(proofs?.verify('apr-1', proof)).toBeNull();
+    expect(proofs?.verify('apr-1', proof)).toBe('expired');
+  });
+
+  it('refuses an expired proof for another approval, not reads it as expired', () => {
+    let now = 1_000_000;
+    const proofs = createCardApprovalProofs('key', member, () => now);
+    const proof = proofs?.mint('apr-1');
+
+    now += 60 * 60 * 1000;
+    expect(proofs?.verify('apr-2', proof)).toBeNull();
   });
 
   it('refuses a proof whose expiry was pushed out', () => {

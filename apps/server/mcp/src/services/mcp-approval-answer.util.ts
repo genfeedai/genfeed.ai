@@ -38,6 +38,19 @@ export class ApprovalAlreadyRunError extends Error {
   }
 }
 
+/**
+ * A card answer whose proof was genuine but expired: the card was shown too
+ * long ago, so nothing ran and the card says so instead of a refusal.
+ */
+export class ApprovalCardExpiredError extends Error {
+  constructor(readonly approvalId: string) {
+    super(
+      'This approval card expired, so nothing was run. Show the action again to answer it, or review it in Genfeed.',
+    );
+    this.name = 'ApprovalCardExpiredError';
+  }
+}
+
 const NOTHING_RUN =
   'Nothing was run; the action is waiting in the Genfeed review inbox.';
 
@@ -277,6 +290,7 @@ export function readCardApprovalAnswer(
     );
   }
   const claim = proofs?.verify(approvalId, args[CARD_APPROVAL_PROOF_ARGUMENT]);
+  if (claim === 'expired') throw new ApprovalCardExpiredError(approvalId);
   if (!claim) {
     throw new McpToolInputError(
       'Only the buttons on the approval card can answer this. Nothing was run; review the action in Genfeed.',

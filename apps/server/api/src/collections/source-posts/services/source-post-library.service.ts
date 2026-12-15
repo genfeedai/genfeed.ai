@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import { replacePostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
-import { recordExternalPublicationWrite } from '@api/collections/posts/services/post-publication-capture.write';
+import { normalizeExtensionPublication } from '@api/collections/posts/services/post-publication-capture.util';
+import {
+  publicationIdentities,
+  recordExternalPublicationWrite,
+} from '@api/collections/posts/services/post-publication-capture.write';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { AgentSourceImportPendingError } from '@api/services/agent-source-ingest/agent-source-download.service';
@@ -9,7 +13,7 @@ import { CacheService } from '@api/services/cache/cache.service';
 import type { SourcePostMediaSet } from '@api/services/source-collector/source-collector.types';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { buildWriteCacheTags } from '@api/shared/services/base/base-cache-tags.util';
-import { SocialSourceType } from '@genfeedai/contracts';
+import { SocialSourceType, TargetExecutionState } from '@genfeedai/contracts';
 import type { SourcePostSaveResult } from '@genfeedai/contracts/interfaces';
 import type { ExtensionPublicationPlatform } from '@genfeedai/contracts/interfaces/content/extension-publication.interface';
 import { classifySourcePostPublication } from '@genfeedai/helpers';
@@ -100,11 +104,53 @@ export class SourcePostLibraryService {
     return sourcePost?.brandId ?? null;
   }
 
+  /** Automatic collection must never undo a member's edits or deletion. */
+  async resolveBreakoutPost(
+    sourcePostId: string,
+    context: { organizationId: string; brandId: string; userId: string },
+  ): Promise<string | null> {
+    const source = await this.findOwnPost(sourcePostId, context);
+    if (classifySourcePostPublication(source) !== 'post') return null;
+    const platform = source.platform as ExtensionPublicationPlatform;
+    if (source.sourceUrl && SAVABLE_PLATFORMS.has(platform)) {
+      const normalized = normalizeExtensionPublication({
+        platform,
+        publicationKind: 'post',
+        externalId: source.externalId,
+        url: source.sourceUrl,
+      });
+      const saved = await this.prisma.post.findFirst({
+        where: scopedWhere(context.organizationId, {
+          brandId: context.brandId,
+          platform,
+          isDeleted: undefined,
+          OR: publicationIdentities(platform, normalized),
+        }),
+        orderBy: [{ isDeleted: 'asc' }, { createdAt: 'asc' }],
+        select: { id: true, isDeleted: true, targetExecutionState: true },
+      });
+      if (saved)
+        return saved.isDeleted ||
+          saved.targetExecutionState !== TargetExecutionState.PUBLISHED
+          ? null
+          : saved.id;
+    }
+    return (await this.saveSource(source, context, true)).postId;
+  }
+
   async saveAsPost(
     sourcePostId: string,
     context: { organizationId: string; brandId: string; userId: string },
   ): Promise<SourcePostSaveResult> {
     const sourcePost = await this.findOwnPost(sourcePostId, context);
+    return this.saveSource(sourcePost, context, false);
+  }
+
+  private async saveSource(
+    sourcePost: Awaited<ReturnType<SourcePostLibraryService['findOwnPost']>>,
+    context: { organizationId: string; brandId: string; userId: string },
+    automatic: boolean,
+  ): Promise<SourcePostSaveResult> {
     // Replies are comments, not posts: the Library holds posts only.
     const publication = classifySourcePostPublication(sourcePost);
     if (publication === 'reply')
@@ -162,7 +208,8 @@ export class SourcePostLibraryService {
       context,
       { origin: 'source-post' },
     );
-    await this.attachMedia(capture.postId, ingredientIds, context);
+    if (!automatic || capture.created)
+      await this.attachMedia(capture.postId, ingredientIds, context);
     // The post list caches per organization: without this a post saved here
     // (new, or one that just got its media) stays hidden behind a cached page.
     await this.cacheService?.invalidateByTags(

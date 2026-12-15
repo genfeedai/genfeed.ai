@@ -397,6 +397,11 @@ export function trendDigestItemKey(
   return `${item.platform.toLowerCase()}:${identity}`;
 }
 
+/**
+ * One score gate applies to every type. Sounds used to be gated on a raw
+ * `usageCount >= 10000`, which the ingest can never satisfy: it counts how
+ * many videos in a single scraped batch share a sound.
+ */
 function rankDigestItems(
   sources: TrendDigestSources,
   options: TrendDigestSourceOptions,
@@ -447,19 +452,4 @@ export function assembleTrendDigest(
     ...rankDigestItems(sources, options),
     sourceTopicCount: countSourceTopics(sources),
   };
-}
-
-/**
- * Build the ranked digest items for a set of stored trend documents.
- *
- * One score gate applies to every type. Sounds used to be gated on a raw
- * `usageCount >= 10000`, which the ingest can never satisfy — it counts how
- * many videos in a single scraped batch share a sound, so the value tops out
- * in the dozens and the "Trending Sounds" section could never render.
- */
-export function buildTrendDigestItems(
-  sources: TrendDigestSources,
-  options: TrendDigestSourceOptions,
-): TrendDigestItem[] {
-  return assembleTrendDigest(sources, options).items;
 }

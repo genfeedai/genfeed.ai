@@ -222,6 +222,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/founder-content',
     '/gemini',
     '/gemini/:channel',
+    '/gift-pages/:language/:occasion/*path?',
     '/hermes',
     '/hermes/:channel',
     '/grok',

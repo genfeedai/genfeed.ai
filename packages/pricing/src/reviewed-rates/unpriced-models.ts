@@ -157,6 +157,17 @@ export const UNPRICED_MODELS: Readonly<Record<string, string>> = {
   'x-ai/grok-4.1-fast': IDENTITY_404,
 };
 
+// Higgsfield and fal can expose the same endpoint under different registry keys.
+export function unpricedReason(
+  provider: string,
+  key: string,
+): string | undefined {
+  const reason = Object.getOwnPropertyDescriptor(UNPRICED_MODELS, key)?.value;
+  if (reason === HIGGSFIELD_ESTIMATE_PENDING && provider !== 'higgsfield')
+    return undefined;
+  return reason;
+}
+
 /**
  * Registry rows whose provider says nothing can be refreshed because the
  * provider no longer serves the endpoint (404 or gone). The scanner stays

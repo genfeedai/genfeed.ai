@@ -29,13 +29,13 @@ import {
   partitionEditableAssetIds,
   type ScopedLibraryAssetIds,
 } from '@api/collections/ingredients/utils/library-asset-listing.util';
+import { updateIngredientTarget } from '@api/collections/ingredients/utils/update-ingredient-target.util';
 import { AssetGateService } from '@api/collections/organization-settings/services/asset-gate.service';
 import { PersonaReferencesService } from '@api/collections/personas/services/persona-references.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
 import { CategoryPrismaUtil } from '@api/helpers/utils/category-prisma/category-prisma.util';
 import { persistQuoteGroupDisposition } from '@api/helpers/utils/credits/persist-quote-group-completion.util';
-import { persistSubmissionFailure } from '@api/helpers/utils/credits/persist-submission-failure.util';
 import { IngredientFilterUtil } from '@api/helpers/utils/ingredient-filter/ingredient-filter.util';
 import { LibraryShelfUtil } from '@api/helpers/utils/library-shelf/library-shelf.util';
 import { scopedWhere } from '@api/index';
@@ -508,7 +508,8 @@ export class IngredientsService extends BaseService<
   async patchAll(
     filter: Record<string, unknown>,
     update: Record<string, unknown>,
-  ): Promise<{ modifiedCount: number }> {
+    options?: { returnIds: boolean },
+  ): Promise<{ modifiedCount: number; modifiedIds?: string[] }> {
     try {
       this.logger.debug(`${this.constructorName} patchAll`, { filter, update });
 
@@ -551,6 +552,9 @@ export class IngredientsService extends BaseService<
       const targetOrganizationIds = [
         ...new Set(targets.map((target) => target.organizationId)),
       ];
+      const modifiedIds: string[] | undefined = options?.returnIds
+        ? []
+        : undefined;
       let modifiedCount = 0;
       for (const target of targets) {
         const { organizationId } = target;
@@ -563,50 +567,25 @@ export class IngredientsService extends BaseService<
               ) as Prisma.InputJsonValue,
             }
           : data;
-        const ownedWhere = {
-          ...where,
-          ...(target.id ? { AND: [where], id: target.id } : {}),
+        const result = await updateIngredientTarget(this.prisma, {
+          where,
           organizationId,
-          isDeleted: where.isDeleted ?? false,
-        };
-        const completed =
-          (await persistQuoteGroupDisposition(
-            this.prisma,
-            ownedWhere,
-            targetData,
-            update.isGenerationFailureConfirmed === true,
-          )) ??
-          (await persistSubmissionFailure(
-            this.prisma,
-            ownedWhere,
-            targetData,
-            update.isGenerationFailureConfirmed === true,
-          ));
-        const result =
-          completed ??
-          (await this.prisma.ingredient.updateMany({
-            where: {
-              AND: [where],
-              ...(target.id ? { id: target.id } : {}),
-              organizationId,
-              isDeleted: where.isDeleted ?? false,
-            },
-            data: targetData,
-          }));
+          id: target.id,
+          data: targetData,
+          isFailureConfirmed: update.isGenerationFailureConfirmed === true,
+          returnIds: options?.returnIds,
+        });
         modifiedCount += result.count;
+        if (modifiedIds) modifiedIds.push(...result.ids);
       }
-      const result = { count: modifiedCount };
-
       this.logger.debug(`${this.constructorName} patchAll success`, {
         filter,
-        modifiedCount: result.count,
+        modifiedCount,
       });
-
-      if (isGeneratedTransition && result.count > 0) {
+      if (isGeneratedTransition && modifiedCount > 0) {
         await this.fireAssetGateForOrganizations(targetOrganizationIds);
       }
-
-      return { modifiedCount: result.count };
+      return modifiedIds ? { modifiedCount, modifiedIds } : { modifiedCount };
     } catch (error: unknown) {
       this.logger.error(`${this.constructorName} patchAll failed`, {
         error,

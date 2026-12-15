@@ -14,14 +14,12 @@ export function useStudioGalleryLayout() {
   // however tall the composer currently is (it grows with attachments, notices
   // and context rows).
   const { height: composerHeight, ref: composerDockRef } = useElementHeight();
-  const galleryPositionRef = useRef(0);
   const focusReturnRef = useRef<HTMLElement | null>(null);
   return {
     composerDockRef,
     composerHeight,
     focusReturnRef,
     focusedScope,
-    galleryPositionRef,
     galleryScrollRef,
     setFocusedScope,
   };

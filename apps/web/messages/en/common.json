@@ -1,5 +1,12 @@
 {
   "organicSearch": {
+    "aiSearch": "Google AI Overviews and AI Mode",
+    "archive": "Download daily history (CSV)",
+    "noArchive": "History will appear after the first daily sync with data.",
+    "citations": "AI citations and mentions",
+    "importHint": "Open a Bing or Clarity CSV, or prepare ChatGPT Business Hub data with Date, Mentions and Website Clicks columns. Files stay in this tab.",
+    "invalidCsv": "Use a CSV up to 2 MB with a date, page, topic or query and whole citation, mention or click counts. Use English headers.",
+    "topRows": "Top {count} of {total} rows by the first metric",
     "title": "Organic search",
     "briefs": "Search opportunities",
     "property": "Choose a property",
@@ -1491,6 +1498,11 @@
         "description": "Let a response that passes every check schedule itself. That includes your brand rules, the quality gate and the fact check. Off keeps every response as a draft for review.",
         "confirm": "Lets a response schedule itself without your review",
         "requiresResponses": "Turn on breakout responses first."
+      },
+      "breakoutDrafts": {
+        "label": "Breakout drafts",
+        "description": "When one of your posts takes off, save it as a draft for each of your other connected channels. Spends no credits. Drafts are never scheduled or published.",
+        "confirm": "Saves a draft for every other connected channel when a post takes off"
       },
       "brandVision": {
         "label": "Brand vision checks",
@@ -3015,8 +3027,8 @@
       "overviewDescription": "Brand topics, followed sources and saved references. Ranked by available counts since publication, not measured growth.",
       "browseMarket": "Browse market trends",
       "editContext": "Edit brand context",
-      "sourceFailureTitle": "Some followed sources couldn’t sync",
-      "sourceFailureDescription": "{sources}. Open Sources to inspect the last attempt. Available observations remain visible.",
+      "sourceFailureTitle": "{count, plural, one {# followed source couldn’t sync} other {# followed sources couldn’t sync}}",
+      "sourceFailureDescription": "{sources}. Their earlier posts stay in the feed; reconnect them from Sources.",
       "readiness": {
         "coverage": "Source coverage",
         "locked": "Locked sources",

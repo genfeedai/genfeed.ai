@@ -6,6 +6,7 @@
 export const INTERNAL_CALLERS = [
   'discord',
   'files',
+  'mcp',
   'notifications',
   'slack',
   'telegram',
@@ -16,6 +17,7 @@ export type InternalCaller = (typeof INTERNAL_CALLERS)[number];
 export type InternalCallerKeyName =
   | 'GENFEEDAI_API_KEY_DISCORD'
   | 'GENFEEDAI_API_KEY_FILES'
+  | 'GENFEEDAI_API_KEY_MCP'
   | 'GENFEEDAI_API_KEY_NOTIFICATIONS'
   | 'GENFEEDAI_API_KEY_SLACK'
   | 'GENFEEDAI_API_KEY_TELEGRAM';
@@ -28,6 +30,7 @@ const INTERNAL_CALLER_KEY_NAMES: Record<InternalCaller, InternalCallerKeyName> =
   {
     discord: 'GENFEEDAI_API_KEY_DISCORD',
     files: 'GENFEEDAI_API_KEY_FILES',
+    mcp: 'GENFEEDAI_API_KEY_MCP',
     notifications: 'GENFEEDAI_API_KEY_NOTIFICATIONS',
     slack: 'GENFEEDAI_API_KEY_SLACK',
     telegram: 'GENFEEDAI_API_KEY_TELEGRAM',

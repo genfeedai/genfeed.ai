@@ -1,4 +1,6 @@
+import { AgentFailureReason } from '@genfeedai/contracts';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
+import { MCP_TOOL_ERROR_CODES } from '@mcp/tools/mcp-tool-error';
 
 /**
  * What the request's wide event records about the JSON-RPC call inside a
@@ -53,4 +55,17 @@ export function describeToolArguments(args: unknown): {
   argumentKeys: string[];
 } {
   return { argumentKeys: isRecord(args) ? Object.keys(args).slice(0, 50) : [] };
+}
+
+/** Never copy arbitrary provider codes, messages, arguments or result content. */
+export function describeMcpToolFailure(content: unknown) {
+  const data = isRecord(content) ? content : {};
+  const reason = isRecord(data.failure) ? data.failure.reason : undefined;
+  const code =
+    MCP_TOOL_ERROR_CODES.find((value) => value === data.code) ??
+    Object.values(AgentFailureReason)
+      .find((value) => value === reason)
+      ?.toLowerCase() ??
+    'unknown';
+  return { mcp: { is_error: true, error_code: code } };
 }

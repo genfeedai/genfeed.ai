@@ -9,7 +9,7 @@ import type {
   McpApprovalDecision,
   McpApprovalResource,
 } from '@mcp/shared/interfaces/approval.interface';
-import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
+import { McpGenerationTimeoutError } from '@mcp/tools/mcp-tool-error';
 import type { BaseApiClient } from './base-api-client';
 
 /**
@@ -41,8 +41,20 @@ export class AgentClient {
       },
       (error) => {
         const recovery = agentToolTimeoutRecovery(name);
-        if (recovery && this.base.isTimeout(error))
-          throw new McpUpstreamError(recovery, {});
+        if (
+          recovery &&
+          (this.base.isTimeout(error) || error.response?.status === 408)
+        ) {
+          const isStatusRead =
+            name === 'transform_media' &&
+            parameters.operation === 'transform_status';
+          throw new McpGenerationTimeoutError(
+            isStatusRead
+              ? 'The status check timed out. Repeat check_job with the same job ID. Do not start a new transform.'
+              : recovery,
+            isStatusRead,
+          );
+        }
         return this.base.failWithDetail(`Failed to execute ${name}`)(error);
       },
     );

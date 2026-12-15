@@ -454,6 +454,7 @@ const EXPECTED_SYSTEM_WORKFLOW_IDS: readonly string[] = [
   'tiktok.status.reconcile',
   'tiktok.status.sweep',
   'trends.maintenance.dataset-task',
+  'trends.maintenance.niche-refresh',
   'trends.maintenance.refresh',
   'trends.maintenance.scoped-refresh',
   'trends.maintenance.scoped-task',

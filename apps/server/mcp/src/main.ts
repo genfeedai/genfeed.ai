@@ -30,7 +30,10 @@ import {
 import { registerWellKnownRoutes } from '@mcp/mcp/well-known-routes';
 import { AuthService } from '@mcp/services/auth.service';
 import { RateLimitService } from '@mcp/services/rate-limit.service';
-import { StreamableHttpService } from '@mcp/services/streamable-http.service';
+import {
+  CARD_DIRECT_ANSWER_PATH,
+  StreamableHttpService,
+} from '@mcp/services/streamable-http.service';
 import { mcpAccessModeMiddleware } from '@mcp/shared/middleware/mcp-access-mode.middleware';
 import { createMcpAuthMiddleware } from '@mcp/shared/middleware/mcp-auth.middleware';
 import { Logger } from '@nestjs/common';
@@ -155,6 +158,30 @@ async function main(): Promise<void> {
           res.status(500).json({ error: 'Internal server error' });
         }
       });
+    },
+  );
+
+  // The approval card answers here instead of through a host tool call
+  // (#13248). The card's sandbox has an origin no allowlist names, so the
+  // capability in the body is the authorization and any origin may POST it.
+  // A text body keeps the request simple: the browser sends no preflight.
+  expressApp.post(
+    CARD_DIRECT_ANSWER_PATH,
+    express.text({ limit: '16kb', type: '*/*' }),
+    (req: Request, res: Response) => {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Cache-Control', 'no-store');
+      streamableHttpService
+        .handleCardAnswer(req.body)
+        .then(({ body, status }) => {
+          res.status(status).json(body);
+        })
+        .catch((err) => {
+          logger.error('Failed to handle an approval card answer', err);
+          if (!res.headersSent) {
+            res.status(500).json({ error: 'Internal server error' });
+          }
+        });
     },
   );
 

@@ -50,7 +50,7 @@ describe('CreatorHeader', () => {
 
     expect(screen.queryByRole('link', { name: /join genfeed/i })).toBeNull();
     expect(screen.getByRole('button', { name: 'Subscribe' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Copy link' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Share profile' })).toBeVisible();
   });
 
   it('gives Subscribe and Support the same full-width pill size', () => {

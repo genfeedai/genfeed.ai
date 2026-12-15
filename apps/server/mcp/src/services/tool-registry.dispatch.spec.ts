@@ -116,6 +116,8 @@ describe('ToolRegistryService.classify', () => {
     // per-platform prefixes are checked first so they cannot be captured here.
     ['get_ads_adset_insights', 'ads-gateway'],
     ['get_ads_ad_insights', 'ads-gateway'],
+    ['get_ads_discover', 'ads-gateway'],
+    ['get_ads_search', 'ads-gateway'],
     ['get_account_info', 'unknown'],
     // Hard rename: the retired list_ names have no alias.
     ['list_brands', 'unknown'],
@@ -136,6 +138,7 @@ describe('ToolRegistryService.classify', () => {
     ['render_3d', 'models3d'],
     ['get_model3d', 'models3d'],
     ['import_source_post', 'remix'],
+    ['import_research_ad', 'remix'],
     ['create_remix_concept', 'remix'],
     ['get_remix_run', 'remix'],
     ['open_in_editor', 'agent-executor'],

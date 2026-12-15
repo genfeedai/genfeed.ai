@@ -588,13 +588,11 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_READ_HASHTAGS,
-      (node, inputs) =>
-        service.readTrendSummaryHashtags(actionInputs(node.config, inputs)),
+      async () => service.readNothingToPostAbout(),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_READ_SOUNDS,
-      (node, inputs) =>
-        service.readTrendSummarySounds(actionInputs(node.config, inputs)),
+      async () => service.readNothingToPostAbout(),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_RENDER,

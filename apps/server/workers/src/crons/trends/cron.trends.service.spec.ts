@@ -1,5 +1,6 @@
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import {
+  NICHE_REFRESH_START_DELAY_MS,
   SCOPED_REFRESH_START_DELAY_MS,
   TRENDS_MAINTENANCE_ACTION_IDS,
   TRENDS_MAINTENANCE_WORKFLOW_IDS,
@@ -46,6 +47,7 @@ describe('CronTrendsService', () => {
       trendPreferences: { findMany: vi.fn().mockResolvedValue([]) },
     };
     trends = {
+      claimBrandNicheRefresh: vi.fn().mockResolvedValue(true),
       fetchAndCacheHashtags: vi.fn().mockResolvedValue(0),
       fetchAndCacheBrandNicheVideos: vi.fn().mockResolvedValue(0),
       fetchAndCachePlatformTrends: vi.fn().mockResolvedValue([]),
@@ -123,10 +125,33 @@ describe('CronTrendsService', () => {
     expect(trends.fetchAndCacheTrends).not.toHaveBeenCalled();
   });
 
-  it('queues nothing on the two days between refreshes', async () => {
+  it('queues only the brand niche refresh on the two days between refreshes', async () => {
     await service.refreshGlobalTrends(new Date('2026-08-30T00:15:00.000Z'));
     await service.refreshGlobalTrends(new Date('2026-08-31T00:15:00.000Z'));
-    expect(queue.queueSystemWorkflow).not.toHaveBeenCalled();
+    expect(queue.queueSystemWorkflow.mock.calls).toEqual(
+      ['2026-08-30', '2026-08-31'].map((day) => [
+        expect.objectContaining({
+          canonicalId: TRENDS_MAINTENANCE_WORKFLOW_IDS.NICHE_REFRESH,
+          trigger: WorkflowExecutionTrigger.SCHEDULED,
+        }),
+        `trends-niche-refresh-${day}`,
+        {
+          attempts: 3,
+          delayMs: NICHE_REFRESH_START_DELAY_MS,
+          dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
+        },
+      ]),
+    );
+  });
+
+  it('keeps one niche refresh job per UTC day when the schedule fires twice', async () => {
+    await service.refreshGlobalTrends(new Date('2026-08-30T00:15:00.000Z'));
+    await service.refreshGlobalTrends(new Date('2026-08-30T23:59:00.000Z'));
+    expect(
+      new Set(
+        queue.queueSystemWorkflow.mock.calls.map((call: unknown[]) => call[1]),
+      ),
+    ).toEqual(new Set(['trends-niche-refresh-2026-08-30']));
   });
 
   it('runs again exactly three days later across a month end', async () => {
@@ -136,8 +161,10 @@ describe('CronTrendsService', () => {
       (call: unknown[]) => call[1],
     );
     expect(keys).toEqual([
+      'trends-niche-refresh-2026-08-29',
       'trends-refresh-6898',
       'trends-scoped-refresh-6898',
+      'trends-niche-refresh-2026-09-01',
       'trends-refresh-6899',
       'trends-scoped-refresh-6899',
     ]);
@@ -161,6 +188,7 @@ describe('CronTrendsService', () => {
       TRENDS_MAINTENANCE_WORKFLOW_IDS.REFRESH,
       TRENDS_MAINTENANCE_WORKFLOW_IDS.SCOPED_TASK,
       TRENDS_MAINTENANCE_WORKFLOW_IDS.SCOPED_REFRESH,
+      TRENDS_MAINTENANCE_WORKFLOW_IDS.NICHE_REFRESH,
     ]);
     expect(actions.has(TRENDS_MAINTENANCE_ACTION_IDS.FETCH_GLOBAL)).toBe(true);
   });
@@ -182,17 +210,16 @@ describe('CronTrendsService', () => {
           organizationId: 'org-1',
           platform: 'tiktok',
         },
-        {
-          brandId: 'brand-1',
-          dataset: 'niche-videos',
-          organizationId: 'org-1',
-          platform: 'tiktok',
-        },
       ],
     });
+    expect(prisma.trendPreferences.findMany).not.toHaveBeenCalled();
   });
 
-  it('schedules one niche video search per brand that set niche keywords', async () => {
+  it('schedules one niche video search per brand with niche keywords or a TikTok account', async () => {
+    prisma.credential.findMany.mockResolvedValue([
+      { brandId: 'brand-1', organizationId: 'org-1', platform: 'TIKTOK' },
+      { brandId: 'brand-2', organizationId: 'org-2', platform: 'TIKTOK' },
+    ]);
     prisma.trendPreferences.findMany.mockResolvedValue([
       {
         brandId: 'brand-2',
@@ -203,8 +230,16 @@ describe('CronTrendsService', () => {
     ]);
     const action = actions.get(TRENDS_MAINTENANCE_ACTION_IDS.DISCOVER_SCOPED);
 
-    await expect(action?.({ input: {} })).resolves.toEqual({
+    await expect(
+      action?.({ input: { dataset: 'niche-videos' } }),
+    ).resolves.toEqual({
       items: [
+        {
+          brandId: 'brand-1',
+          dataset: 'niche-videos',
+          organizationId: 'org-1',
+          platform: 'tiktok',
+        },
         {
           brandId: 'brand-2',
           dataset: 'niche-videos',
@@ -213,6 +248,15 @@ describe('CronTrendsService', () => {
         },
       ],
     });
+    expect(prisma.credential.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          isConnected: true,
+          isDeleted: false,
+          platform: { in: ['TIKTOK'] },
+        }),
+      }),
+    );
   });
 
   it('schedules no niche video search for a brand that did not read its trends this week', async () => {
@@ -236,9 +280,10 @@ describe('CronTrendsService', () => {
     );
     const action = actions.get(TRENDS_MAINTENANCE_ACTION_IDS.DISCOVER_SCOPED);
 
-    await expect(action?.({ input: {} })).resolves.toEqual({
+    await expect(
+      action?.({ input: { dataset: 'niche-videos' } }),
+    ).resolves.toEqual({
       items: [
-        { brandId: 'brand-1', organizationId: 'org-1', platform: 'tiktok' },
         {
           brandId: 'brand-4',
           dataset: 'niche-videos',
@@ -269,6 +314,29 @@ describe('CronTrendsService', () => {
       'brand-1',
     );
     expect(trends.fetchAndCachePlatformTrends).not.toHaveBeenCalled();
+  });
+
+  it('buys no second niche search for a brand whose search is already claimed', async () => {
+    trends.claimBrandNicheRefresh.mockResolvedValue(false);
+    const action = actions.get(TRENDS_MAINTENANCE_ACTION_IDS.FETCH_SCOPED);
+    await expect(
+      action?.({
+        input: {
+          task: {
+            brandId: 'brand-1',
+            dataset: 'niche-videos',
+            organizationId: 'org-1',
+            platform: 'tiktok',
+          },
+        },
+      }),
+    ).resolves.toEqual({ count: 0, platform: 'tiktok' });
+
+    expect(trends.claimBrandNicheRefresh).toHaveBeenCalledWith(
+      'org-1',
+      'brand-1',
+    );
+    expect(trends.fetchAndCacheBrandNicheVideos).not.toHaveBeenCalled();
   });
 
   it('refreshes a connected scope through native providers without Apify fallback', async () => {

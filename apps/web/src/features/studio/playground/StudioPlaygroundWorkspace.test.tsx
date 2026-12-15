@@ -717,7 +717,7 @@ vi.mock(
     }: StudioPlaygroundFocusedPreviewProps) => (
       <div data-testid="studio-focused-preview">
         <button type="button" onClick={onClose}>
-          Back to gallery
+          Close preview
         </button>
         <button
           type="button"
@@ -1878,7 +1878,7 @@ describe('StudioPlaygroundWorkspace', () => {
     expect(mocks.applyTypeSettings).toHaveBeenCalledTimes(2);
   });
 
-  it('opens and navigates one focused inspector without replacing the draft, then restores gallery focus and scroll', async () => {
+  it('opens one focused inspector over the gallery without replacing the draft, then returns focus', async () => {
     const jobs: StudioPlaygroundJob[] = ['image-9', 'image-10'].map((id) => ({
       createdAt: 1,
       id,
@@ -1904,17 +1904,13 @@ describe('StudioPlaygroundWorkspace', () => {
       mocks.composer.mock.calls.at(-1)?.[0].onPromptChange('Keep this draft'),
     );
     act(() => mocks.results.mock.calls.at(-1)?.[0].onSelect(jobs[0]));
-    const scrollContainer = screen
-      .getByTestId('studio-results')
-      .closest('[tabindex="-1"]') as HTMLDivElement;
-    scrollContainer.scrollTop = 180;
-    scrollContainer.scrollTo = vi.fn();
     const openButton = screen.getByRole('button', { name: 'Open preview' });
     openButton.focus();
     fireEvent.click(openButton);
-    expect(screen.queryByTestId('studio-results')).not.toBeInTheDocument();
+    // A modal over the gallery: the results stay mounted underneath.
+    expect(screen.getByTestId('studio-focused-preview')).toBeVisible();
+    expect(screen.getByTestId('studio-results')).toBeInTheDocument();
     expect(screen.getAllByTestId('studio-inspector')).toHaveLength(1);
-    expect(scrollContainer.scrollTo).toHaveBeenLastCalledWith({ top: 0 });
     fireEvent.click(screen.getByRole('button', { name: 'Next focused asset' }));
     expect(screen.getByText('Prompt for image-10')).toBeVisible();
     expect(mocks.composer.mock.calls.at(-1)?.[0].prompt).toBe(
@@ -1922,14 +1918,38 @@ describe('StudioPlaygroundWorkspace', () => {
     );
     expect(mocks.applyTypeSettings).not.toHaveBeenCalled();
     expect(mocks.clearAttachments).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to gallery' }));
-    expect(screen.getByTestId('studio-results')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close preview' }));
+    expect(
+      screen.queryByTestId('studio-focused-preview'),
+    ).not.toBeInTheDocument();
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: 'Open preview' }),
       ).toHaveFocus(),
     );
-    expect(scrollContainer.scrollTo).toHaveBeenLastCalledWith({ top: 180 });
+  });
+
+  it('closes the focused preview when an action loads the composer', () => {
+    const job: StudioPlaygroundJob = {
+      id: 'selected',
+      createdAt: 1,
+      prompt: 'Selected asset',
+      type: 'image',
+      status: IngredientStatus.GENERATED,
+    };
+    mocks.gallery.mockReturnValue({
+      isLoadingGallery: false,
+      refresh: vi.fn(),
+      storedJobs: [job],
+    });
+    render(<StudioPlaygroundWorkspace />, { wrapper: ContextSidebarHost });
+    act(() => mocks.results.mock.calls.at(-1)?.[0].onSelect(job));
+    fireEvent.click(screen.getByRole('button', { name: 'Open preview' }));
+    expect(screen.getByTestId('studio-focused-preview')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Vary' }));
+    expect(
+      screen.queryByTestId('studio-focused-preview'),
+    ).not.toBeInTheDocument();
   });
 
   it('keeps the focused preview open while the prompt is edited', () => {
@@ -1947,10 +1967,6 @@ describe('StudioPlaygroundWorkspace', () => {
     });
     render(<StudioPlaygroundWorkspace />, { wrapper: ContextSidebarHost });
     act(() => mocks.results.mock.calls.at(-1)?.[0].onSelect(job));
-    const scrollContainer = screen
-      .getByTestId('studio-results')
-      .closest('[tabindex="-1"]') as HTMLDivElement;
-    scrollContainer.scrollTo = vi.fn();
     fireEvent.click(screen.getByRole('button', { name: 'Open preview' }));
     expect(screen.getByTestId('studio-focused-preview')).toBeVisible();
 
@@ -1981,10 +1997,6 @@ describe('StudioPlaygroundWorkspace', () => {
         wrapper: ContextSidebarHost,
       });
       act(() => mocks.results.mock.calls.at(-1)?.[0].onSelect(job));
-      const scrollContainer = screen
-        .getByTestId('studio-results')
-        .closest('[tabindex="-1"]') as HTMLDivElement;
-      scrollContainer.scrollTo = vi.fn();
       fireEvent.click(screen.getByRole('button', { name: 'Open preview' }));
       expect(screen.getByTestId('studio-focused-preview')).toBeVisible();
       const scopedValue =

@@ -839,9 +839,16 @@ export class TrendsService {
     return this.trendBrandReadService.hasReadRecently(organizationId, brandId);
   }
 
+  claimBrandNicheRefresh(organizationId: string, brandId: string) {
+    return this.trendBrandReadService.claimNicheRefresh(
+      organizationId,
+      brandId,
+    );
+  }
+
   /**
    * Refresh the niche videos for one brand from its keywords, hashtags and
-   * categories. Runs from the scheduled scoped refresh for brands that read
+   * categories. Runs from the daily niche refresh for brands that read
    * their trends, and once from the first read of a brand with none.
    */
   async fetchAndCacheBrandNicheVideos(

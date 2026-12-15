@@ -296,11 +296,22 @@ export class ServicesService extends BaseService<CredentialOAuth | Credential> {
   }
 
   async searchReport(
-    params: { brandId: string; days: number; siteUrl?: string },
+    params: {
+      brandId: string;
+      days: number;
+      siteUrl?: string;
+      archive?: boolean;
+      propertiesOnly?: boolean;
+    },
     signal?: AbortSignal,
   ): Promise<OrganicSearchResult> {
-    return (
-      await this.instance.get<OrganicSearchResult>('report', { params, signal })
-    ).data;
+    // The panel handles reporting outages inline so the archive stays accessible.
+    const options: AxiosRequestConfig & IHttpRequestOptions = {
+      params,
+      signal,
+      handledErrorStatuses: [408, 429, 500, 502, 503, 504],
+    };
+    return (await this.instance.get<OrganicSearchResult>('report', options))
+      .data;
   }
 }

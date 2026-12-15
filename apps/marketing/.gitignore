@@ -5,3 +5,7 @@
 
 # Generated at build time
 public/llms.txt
+
+# Optional build input. Only rendered pages are public.
+/content/gifts.json
+/content/.gift-import-*/

@@ -1,5 +1,12 @@
 {
   "organicSearch": {
+    "aiSearch": "Aperçus IA et Mode IA de Google",
+    "archive": "Télécharger l’historique quotidien (CSV)",
+    "noArchive": "L’historique apparaîtra après la première synchronisation contenant des données.",
+    "citations": "Citations et mentions IA",
+    "importHint": "Ouvrez un CSV Bing ou Clarity, ou préparez les données ChatGPT Business Hub avec les colonnes Date, Mentions et Website Clicks. Le fichier reste dans cet onglet.",
+    "invalidCsv": "CSV de 2 Mo maximum avec date, page, sujet ou requête et nombres entiers de citations, mentions ou clics. En-têtes en anglais.",
+    "topRows": "{count} premières lignes sur {total} selon le premier indicateur",
     "title": "Recherche naturelle",
     "briefs": "Opportunités de recherche",
     "property": "Choisir une propriété",
@@ -836,6 +843,11 @@
         "description": "Laissez une réponse qui passe tous les contrôles se planifier d'elle-même. Cela inclut vos règles de marque, le contrôle qualité et la vérification des faits. Désactivé, chaque réponse reste un brouillon à examiner.",
         "confirm": "Permet à une réponse de se planifier sans votre examen",
         "requiresResponses": "Activez d'abord les réponses aux breakouts."
+      },
+      "breakoutDrafts": {
+        "label": "Brouillons de breakouts",
+        "description": "Quand l'une de vos publications décolle, enregistrez-la en brouillon pour chacun de vos autres canaux connectés. Ne consomme aucun crédit. Les brouillons ne sont jamais planifiés ni publiés.",
+        "confirm": "Enregistre un brouillon pour chaque autre canal connecté quand une publication décolle"
       },
       "brandVision": {
         "label": "Vérifications visuelles de la marque",
@@ -3483,8 +3495,8 @@
       "overviewDescription": "Sujets de marque, sources suivies et références enregistrées. Classement selon les compteurs disponibles depuis la publication, sans mesure de croissance.",
       "browseMarket": "Voir les tendances du marché",
       "editContext": "Modifier le contexte de marque",
-      "sourceFailureTitle": "Certaines sources suivies n’ont pas pu se synchroniser",
-      "sourceFailureDescription": "{sources}. Ouvrez Sources pour consulter la dernière tentative. Les observations disponibles restent visibles.",
+      "sourceFailureTitle": "{count, plural, one {# source suivie n’a pas pu se synchroniser} other {# sources suivies n’ont pas pu se synchroniser}}",
+      "sourceFailureDescription": "{sources}. Leurs publications précédentes restent dans le fil ; reconnectez-les depuis Sources.",
       "readiness": {
         "coverage": "Couverture des sources",
         "locked": "Sources verrouillées",

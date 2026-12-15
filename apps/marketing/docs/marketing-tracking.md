@@ -102,3 +102,15 @@ trimmed, lowercased buyer email, the product, paid amount and currency.
 Set `META_CAPI_PIXEL_ID` and `META_CAPI_ACCESS_TOKEN` on the workers service.
 Reporting stays off if either is missing. For a test purchase, set the optional
 `META_CAPI_TEST_EVENT_CODE` from Events Manager and clear it before live traffic.
+
+## AI referrals
+
+Filter public PostHog pageviews and signup CTA events by
+`acquisition_channel = AI Assistant` and break them down by `ai_assistant`.
+The first landing page's explicit UTM source takes precedence over the external
+referrer. The label lasts for that document, including client-side navigation.
+A missing source stays unclassified. Ordinary Google referrals cannot identify
+AI Overviews. Use Search Console for those impressions and clicks.
+
+The label adds no tracker or storage. A signup CTA measures intent. Completed
+signups retain their original first-touch attribution in the app.

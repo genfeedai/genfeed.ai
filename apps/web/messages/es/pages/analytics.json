@@ -263,14 +263,14 @@
       "trendingTopics": "Temas en tendencia",
       "trendingHashtags": "Hashtags en tendencia",
       "trendingSounds": "Sonidos en tendencia",
-      "subtitle": "Temas, vídeos, hashtags y sonidos públicos en tendencia en todas las plataformas"
-    },
-    "header": {
-      "latestObserved": "Última fuente observada {date}",
-      "tracking": "Siguiendo {videoCount} vídeos destacados en {platformCount} plataformas",
-      "highestVolume": "Término con más volumen:",
-      "mentions": "({count} menciones)",
-      "keywords": "{count} palabras clave activas supervisadas"
+      "subtitle": "Temas, vídeos, hashtags y sonidos públicos en tendencia en todas las plataformas",
+      "sharedFallback": {
+        "title": "Mostrando tendencias compartidas del mercado",
+        "description": "Aún no hay tendencias que coincidan con esta marca. Mostrando las tendencias compartidas del mercado hasta que se escanee tu nicho.",
+        "limitReachedDescription": "Aún no hay tendencias que coincidan con esta marca. Mostrando las tendencias compartidas del mercado hasta que se abra tu próximo escaneo de nicho.",
+        "noKeywordsDescription": "Esta marca aún no tiene palabras clave de nicho. Mostrando las tendencias compartidas del mercado hasta que las configures.",
+        "setKeywordsAction": "Configurar palabras clave"
+      }
     },
     "columns": {
       "platform": "Plataforma",

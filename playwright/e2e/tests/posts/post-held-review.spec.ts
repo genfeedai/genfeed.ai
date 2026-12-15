@@ -96,6 +96,34 @@ test.describe('Post detail: a post a publish hold paused', () => {
     await expect(row).toHaveCount(0);
   });
 
+  test('offers approval for an edited X post without a policy violation', async ({
+    authenticatedPage,
+  }) => {
+    const message =
+      'Scheduling paused. Approve your changes to resume this post.';
+    const post = generateMockPost({
+      id: 'post-edited-x',
+      description: 'Edited X post',
+      platform: 'twitter',
+      policyViolations: [],
+      scheduledDate: '2099-01-01T10:00:00Z',
+      status: PostStatus.SCHEDULED,
+      targetExecutionState: TargetExecutionState.PAUSED,
+      targetError: {
+        code: 'publish_reapproval_required',
+        isRetryable: false,
+        message,
+      },
+    });
+    await mockHeldPost(authenticatedPage, post);
+    await new PostsPage(authenticatedPage).gotoPostDetail(String(post.id));
+    const row = authenticatedPage.getByTestId('post-needs-you-row-held');
+    await expect(row.getByText(message)).toBeVisible({ timeout: 15000 });
+    await row.getByRole('button', { name: 'Approve and schedule' }).click();
+    await expect(authenticatedPage.getByText('Post approved')).toBeVisible();
+    await expect(row).toHaveCount(0);
+  });
+
   test('says why the post is still held when the channel refuses it', async ({
     authenticatedPage,
   }) => {

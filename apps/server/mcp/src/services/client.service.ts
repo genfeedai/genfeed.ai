@@ -150,10 +150,11 @@ export class ClientService {
   private readonly campaigns: CampaignClient;
   private readonly presets: PresetsClient;
   private readonly models3d: Models3dClient;
-  private readonly remix: RemixClient;
+  /** The remix proxy; the ad import (#13240) calls it directly. */
+  readonly remix: RemixClient;
   private readonly workflows: WorkflowClient;
   private readonly workspace: WorkspaceClient;
-  private readonly ads: AdsClient;
+  readonly ads: AdsClient;
   private readonly socialMessages: SocialMessagesClient;
   private readonly skillsPro: SkillsProClient;
   // False positive below: the 14-char type name "LinkedInClient" next to the

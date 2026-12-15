@@ -8,6 +8,8 @@ import type { Request } from 'express';
  */
 export interface McpAuthContext {
   accessMode?: McpAccessMode;
+  /** The API key behind the token, when the caller authenticated with one. */
+  apiKeyId?: string;
   canSwitchOrganizations?: boolean;
   hasBrandKitEditAccess?: boolean;
   token?: string;

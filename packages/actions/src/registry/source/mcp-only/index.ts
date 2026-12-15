@@ -1,6 +1,7 @@
 import type { SourceTool } from '../../../interfaces/source-tool.interface';
 import { MCP_ADMIN_TOOLS } from './admin.tools';
 import { MCP_ADS_TOOLS } from './ads.tools';
+import { MCP_ADS_RESEARCH_TOOLS } from './ads-research.tools';
 import { MCP_AGENT_CONTROL_TOOLS } from './agent-control.tools';
 import { MCP_ANALYTICS_TOOLS } from './analytics.tools';
 import { MCP_BRAND_KIT_TOOLS } from './brand-kit.tools';
@@ -41,6 +42,7 @@ export const MCP_ONLY_TOOLS: SourceTool[] = [
   ...MCP_OPERATOR_TOOLS,
   ...MCP_AGENT_CONTROL_TOOLS,
   ...MCP_ADS_TOOLS,
+  ...MCP_ADS_RESEARCH_TOOLS,
   ...MCP_CAMPAIGN_TOOLS,
   ...MCP_CLIP_TOOLS,
   ...MCP_EDITOR_TOOLS,

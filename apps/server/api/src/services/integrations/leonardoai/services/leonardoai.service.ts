@@ -3,14 +3,16 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Injectable } from '@nestjs/common';
-import apiFactory from 'api';
+import type apiFactory from 'api';
+
+const LEONARDO_SPEC = '@leonardoai/v1.0#4ulvmzgnmb4k0che';
 
 @Traced()
 @Injectable()
 export class LeonardoAIService {
   private readonly constructorName: string = String(this.constructor.name);
 
-  protected sdk = apiFactory('@leonardoai/v1.0#4ulvmzgnmb4k0che');
+  private sdk?: ReturnType<typeof apiFactory>;
 
   private readonly dimensions = {
     '1024:1024': {
@@ -30,16 +32,22 @@ export class LeonardoAIService {
   constructor(
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
-  ) {
-    this.sdk.auth(this.configService.get('LEONARDO_KEY'));
-  }
+  ) {}
 
-  private getSdkForRequest(apiKeyOverride?: string) {
+  private async getSdkForRequest(apiKeyOverride?: string) {
+    // Keep the OpenAPI client generator out of the API and worker boot graphs.
+    const { default: createClient } = await import('api');
+    if (!this.sdk) {
+      const managed = createClient(LEONARDO_SPEC);
+      managed.auth(this.configService.get('LEONARDO_KEY'));
+      this.sdk = managed;
+    }
+
     if (!apiKeyOverride) {
       return this.sdk;
     }
 
-    const sdk = apiFactory('@leonardoai/v1.0#4ulvmzgnmb4k0che');
+    const sdk = createClient(LEONARDO_SPEC);
     sdk.auth(apiKeyOverride);
     return sdk;
   }
@@ -84,7 +92,7 @@ export class LeonardoAIService {
     try {
       this.loggerService.log(`${url} started`);
 
-      const sdk = this.getSdkForRequest(apiKeyOverride);
+      const sdk = await this.getSdkForRequest(apiKeyOverride);
 
       const generationData = {
         height,
@@ -120,7 +128,7 @@ export class LeonardoAIService {
     try {
       this.loggerService.log(`${url} started for ${generationId}`);
 
-      const sdk = this.getSdkForRequest(apiKeyOverride);
+      const sdk = await this.getSdkForRequest(apiKeyOverride);
 
       if (!generationId) {
         throw new Error('Generation ID is required');
@@ -148,7 +156,7 @@ export class LeonardoAIService {
     try {
       this.loggerService.log(`${url} started`);
 
-      const sdk = this.getSdkForRequest(apiKeyOverride);
+      const sdk = await this.getSdkForRequest(apiKeyOverride);
 
       const res = await sdk.createVideoGeneration({ prompt });
 
@@ -168,7 +176,7 @@ export class LeonardoAIService {
     try {
       this.loggerService.log(`${url} started for ${imageId}`);
 
-      const sdk = this.getSdkForRequest(apiKeyOverride);
+      const sdk = await this.getSdkForRequest(apiKeyOverride);
 
       const res = await sdk.createReworkGeneration({
         imageId,

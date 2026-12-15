@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { getModelMeta, PRISMA_MODEL_METADATA } from '../src/enum-field-map';
 
 describe('getModelMeta', () => {
+  it('recognizes the source and destination brands as separate follow-up fields', () => {
+    expect(getModelMeta('postFollowUp')?.allFields).toEqual(
+      expect.arrayContaining([
+        'brandId',
+        'destinationBrandId',
+        'destinationCredentialId',
+      ]),
+    );
+  });
+
   it('resolves PascalCase model names', () => {
     const meta = getModelMeta('Account');
 

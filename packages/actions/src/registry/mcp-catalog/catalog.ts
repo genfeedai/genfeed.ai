@@ -208,7 +208,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_ads',
     description:
-      'Read ad accounts, campaigns, ad groups, creatives, insights and top performers for Meta, Google and TikTok, and public ad research. Read-only.',
+      'Read ad accounts, campaigns, ad groups, creatives, insights and top performers for Meta, Google and TikTok, plus saved public ad discovery and live Meta/TikTok Ad Library keyword search. Read-only.',
     operations: [
       { action: 'ads_ad_insights', executes: 'get_ads_ad_insights' },
       { action: 'ads_adset_insights', executes: 'get_ads_adset_insights' },
@@ -255,6 +255,8 @@ export const MCP_CATALOG_TOOLS = [
       },
       { action: 'research', executes: 'get_ads_research' },
       { action: 'research_detail', executes: 'get_ad_research_detail' },
+      { action: 'discover', executes: 'get_ads_discover' },
+      { action: 'search', executes: 'get_ads_search' },
     ],
   },
   {
@@ -341,7 +343,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'schedule_release',
     description:
-      'Create or update a multi-channel release from prepared text and media. Run check_channel(action=validate) for each channel first. create takes input={release:{...}} for one release or input={releases:[...]} for a batch, never the release fields at the top of input, and saves a draft by default; a scheduled status or date requests future or recurring publishing. When the release is made from a draft you saved earlier with save_post, pass the id of that draft as release.draftPostId: the draft is retired and replaced by the release, so no second copy is left in the library. Without it the draft stays. update changes content, media, recurrence, timing or one target. Scheduling or changing a release never waits in the web approvals queue: the first call changes nothing and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true in the input. Drafts need no confirmation. follow_up manages delayed quotes, reposts, reshares and Story promotions. List and review the plan before approving with its reviewFingerprint and confirmed true.',
+      'Create or update a multi-channel release from prepared text and media. Run check_channel(action=validate) for each channel first. create takes input={release:{...}} for one release or input={releases:[...]} for a batch, never the release fields at the top of input, and saves a draft by default; a scheduled status or date requests future or recurring publishing. When the release is made from a draft you saved earlier with save_post, pass the id of that draft as release.draftPostId: the draft is retired and replaced by the release, so no second copy is left in the library. Without it the draft stays. update changes content, media, recurrence, timing or one target. Scheduling or changing a release never waits in the web approvals queue: the first call changes nothing and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true in the input. Drafts need no confirmation. follow_up manages delayed quotes, reposts, reshares and Story promotions. Plan X quotes before publication with the source target post ID and a connected X credential from any authorized brand in the same organization. delayMinutes counts from actual publication. List and review the plan before approving with its reviewFingerprint and confirmed true.',
     claudeActions: ['create', 'update'],
     operations: [
       { action: 'create', executes: 'create_scheduled_release' },
@@ -486,9 +488,10 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'save_remix',
     description:
-      'Prepare a remix without generating anything. import_source imports a public X, Instagram or TikTok post as a source and needs approval; concept saves a remix concept from an imported source; concept_update edits it at the expected revision; attach_source picks the Library video to analyze; storyboard_remix saves a storyboard remix.',
+      'Prepare a remix without generating anything. import_source imports a public X, Instagram or TikTok post as a source and needs approval; import_ad copies a public ad from get_ads research into the Library to reverse into a storyboard, and needs approval; concept saves a remix concept from an imported source; concept_update edits it at the expected revision; attach_source picks the Library video to analyze; storyboard_remix saves a storyboard remix.',
     operations: [
       { action: 'import_source', executes: 'import_source_post' },
+      { action: 'import_ad', executes: 'import_research_ad' },
       { action: 'concept', executes: 'create_remix_concept' },
       { action: 'concept_update', executes: 'update_remix_concept' },
       { action: 'attach_source', executes: 'attach_remix_analysis_source' },

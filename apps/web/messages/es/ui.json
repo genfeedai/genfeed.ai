@@ -84,8 +84,6 @@
       "stale_source_preview": "Las vistas previas de fuentes están desactualizadas.",
       "refresh_failed": "Falló la recopilación."
     },
-    "brandDescription": "Temas y vídeos asociados a esta marca, con los hashtags y sonidos observados en esos vídeos. Las pruebas que faltan o han caducado se quedan vacías.",
-    "marketDescription": "Tendencias globales del mercado en todas las marcas. Los hashtags y sonidos se observan en vídeos del período seleccionado.",
     "noScopedHashtags": "No se observaron hashtags con estos filtros. Prueba con otra plataforma, otro período o el Mercado.",
     "noScopedSounds": "No se observaron sonidos de TikTok con estos filtros. Prueba con otra plataforma, otro período o el Mercado.",
     "platformFilter": "Plataforma de la tendencia",
@@ -95,8 +93,6 @@
     "playbackUpgrade": "Reproducir vídeos de TikTok e Instagram en Genfeed está disponible en los planes de pago.",
     "viewPlans": "Ver planes",
     "playbackUnavailable": "Este vídeo no se puede reproducir aquí. Ábrelo en la plataforma.",
-    "popularNow": "Popular ahora · {window}. La cobertura varía; el crecimiento requiere un historial medido.",
-    "coverage": "{fresh} de {total} segmentos de fuentes actualizados.",
     "news": {
       "title": "Noticias",
       "description": "Noticias de tus fuentes RSS y de una búsqueda, ordenadas según el nicho de esta marca. El borrador espera en Aprobaciones; desde aquí no se publica nada.",

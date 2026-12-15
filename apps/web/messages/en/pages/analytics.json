@@ -263,14 +263,14 @@
       "trendingTopics": "Trending Topics",
       "trendingHashtags": "Trending Hashtags",
       "trendingSounds": "Trending Sounds",
-      "subtitle": "Public topics, videos, hashtags and sounds trending across platforms"
-    },
-    "header": {
-      "latestObserved": "Latest observed source {date}",
-      "tracking": "Tracking {videoCount} standout videos across {platformCount} platforms",
-      "highestVolume": "Highest term volume:",
-      "mentions": "({count} mentions)",
-      "keywords": "{count} active keywords monitored"
+      "subtitle": "Public topics, videos, hashtags and sounds trending across platforms",
+      "sharedFallback": {
+        "title": "Showing shared market trends",
+        "description": "No trends match this brand yet. Showing the shared market feed until your niche is scanned.",
+        "limitReachedDescription": "No trends match this brand yet. Showing the shared market feed until your next niche scan opens.",
+        "noKeywordsDescription": "This brand has no niche keywords yet. Showing the shared market feed until you set them.",
+        "setKeywordsAction": "Set niche keywords"
+      }
     },
     "columns": {
       "platform": "Platform",

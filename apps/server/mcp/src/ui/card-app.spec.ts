@@ -1541,6 +1541,14 @@ it('lists only origins a browser iframe can load in the card CSP', () => {
   expect(domains).not.toContain('http://media.example');
 });
 
+it('lets the card reach only the origins it is given, none by default', () => {
+  expect(cardResource()._meta.ui.csp.connectDomains).toEqual([]);
+  expect(
+    cardResource([], undefined, ['https://mcp.genfeed.ai'])._meta.ui.csp
+      .connectDomains,
+  ).toEqual(['https://mcp.genfeed.ai']);
+});
+
 describe('organization switcher', () => {
   const organizations = [
     { id: 'org-a', isActive: true, label: 'Acme' },
@@ -1992,6 +2000,94 @@ describe('approval card', () => {
       expect(document.body.textContent).not.toContain('Approved');
       expect(buttonNamed('Approve')).toBeDefined();
       expect(document.body.textContent).toContain('still waiting in Genfeed');
+    });
+
+    it('shows the answer, not live buttons, after the widget reloads when the host persists state', async () => {
+      let widgetState: unknown = { unrelated: 'keep' };
+      vi.stubGlobal('openai', {
+        get widgetState() {
+          return widgetState;
+        },
+        setWidgetState(value: unknown) {
+          widgetState = value;
+        },
+      });
+      showApprovable();
+      buttonNamed('Approve')?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      reply(toolCall()?.id, {
+        content: [{ text: 'Scheduled.', type: 'text' }],
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      message('ui/resource-teardown', {});
+      const script = cardResource().text.match(
+        /<script>([\s\S]*?)<\/script>/,
+      )?.[1];
+      if (!script) throw new Error('Missing widget script');
+      new Function(script)();
+      showApprovable();
+
+      expect(document.body.textContent).toContain('Approved');
+      expect(buttonNamed('Approve')).toBeUndefined();
+      expect(widgetState).toMatchObject({
+        genfeedResolvedApprovals: { 'apr-1': 'approve' },
+        unrelated: 'keep',
+      });
+    });
+
+    it('waits past ten seconds while the host holds the call on its own confirm', async () => {
+      showApprovable();
+      buttonNamed('Approve')?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      const call = toolCall();
+
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(document.body.textContent).not.toContain('Genfeed did not');
+
+      reply(call?.id, { content: [{ text: 'Scheduled.', type: 'text' }] });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(document.body.textContent).toContain('Approved');
+    });
+
+    it('says the outcome is unknown, not refused, when the host fails the call', async () => {
+      showApprovable();
+      buttonNamed('Approve')?.click();
+      await vi.advanceTimersByTimeAsync(0);
+
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          source: window.parent,
+          data: {
+            jsonrpc: '2.0',
+            id: toolCall()?.id,
+            error: { code: -32000, message: 'User denied' },
+          },
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(document.body.textContent).toContain(
+        'Check the review in Genfeed before answering again',
+      );
+      expect(document.body.textContent).not.toContain('Only the member');
+    });
+
+    it('says the card expired when its proof ran out', async () => {
+      showApprovable();
+      buttonNamed('Approve')?.click();
+      await vi.advanceTimersByTimeAsync(0);
+
+      reply(toolCall()?.id, {
+        content: [{ text: 'This approval card expired.', type: 'text' }],
+        isError: true,
+        structuredContent: { code: 'approval_card_expired' },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(document.body.textContent).toContain('This card expired');
+      expect(buttonNamed('Approve')).toBeDefined();
     });
   });
 

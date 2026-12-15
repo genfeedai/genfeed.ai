@@ -263,14 +263,14 @@
       "trendingTopics": "Trendthemen",
       "trendingHashtags": "Trend-Hashtags",
       "trendingSounds": "Trend-Sounds",
-      "subtitle": "Öffentliche Themen, Videos, Hashtags und Sounds, die plattformübergreifend im Trend liegen"
-    },
-    "header": {
-      "latestObserved": "Zuletzt beobachtete Quelle {date}",
-      "tracking": "Verfolgt {videoCount} herausragende Videos auf {platformCount} Plattformen",
-      "highestVolume": "Höchstes Termvolumen:",
-      "mentions": "({count} Erwähnungen)",
-      "keywords": "{count} aktive Keywords überwacht"
+      "subtitle": "Öffentliche Themen, Videos, Hashtags und Sounds, die plattformübergreifend im Trend liegen",
+      "sharedFallback": {
+        "title": "Geteilte Markttrends werden angezeigt",
+        "description": "Noch keine Trends passen zu dieser Marke. Der geteilte Markt-Feed wird angezeigt, bis Ihre Nische gescannt wird.",
+        "limitReachedDescription": "Noch keine Trends passen zu dieser Marke. Der geteilte Markt-Feed wird angezeigt, bis Ihr nächster Nischen-Scan verfügbar ist.",
+        "noKeywordsDescription": "Diese Marke hat noch keine Nischen-Keywords. Der geteilte Markt-Feed wird angezeigt, bis Sie diese festlegen.",
+        "setKeywordsAction": "Nischen-Keywords festlegen"
+      }
     },
     "columns": {
       "platform": "Plattform",

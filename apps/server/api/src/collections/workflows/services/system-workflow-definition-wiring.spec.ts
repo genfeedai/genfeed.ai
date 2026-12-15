@@ -210,6 +210,7 @@ describe('system workflow definition wiring against action contracts', () => {
     expect(definitions.length).toBeGreaterThan(30);
     expect(canonicalIds).toContain('trends.maintenance.refresh');
     expect(canonicalIds).toContain('trends.maintenance.scoped-refresh');
+    expect(canonicalIds).toContain('trends.maintenance.niche-refresh');
     expect(canonicalIds).toContain(ARTICLE_GENERATION_CHILD_WORKFLOW_ID);
     expect(canonicalIds).toContain(ARTICLE_REVIEW_WORKFLOW_ID);
     expect(canonicalIds).toContain(YOUTUBE_LONG_FORM_WORKFLOW_ID);

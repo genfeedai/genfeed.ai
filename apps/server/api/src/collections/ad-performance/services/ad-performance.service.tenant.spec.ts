@@ -140,6 +140,17 @@ describe('AdPerformanceService', () => {
                   },
                 ],
               },
+              {
+                OR: expect.arrayContaining([
+                  {
+                    data: {
+                      mode: 'insensitive',
+                      path: ['discoveryQuery'],
+                      string_contains: 'coffee',
+                    },
+                  },
+                ]),
+              },
             ]),
           }),
         }),

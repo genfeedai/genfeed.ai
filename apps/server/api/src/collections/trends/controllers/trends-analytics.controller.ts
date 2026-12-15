@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { TrendCoverService } from '@api/collections/trends/services/modules/trend-cover.service';
 import { TrendPlaybackService } from '@api/collections/trends/services/modules/trend-playback.service';
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
@@ -37,6 +38,7 @@ export class TrendsAnalyticsController {
   constructor(
     private readonly trendsService: TrendsService,
     private readonly trendPlaybackService: TrendPlaybackService,
+    private readonly trendCoverService: TrendCoverService,
   ) {}
 
   @TenantReadPolicy('selected')
@@ -129,6 +131,45 @@ export class TrendsAnalyticsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.trendPlaybackService.getSourcePostPlayback(id, user);
+  }
+
+  @Post('videos/:id/cover')
+  @ApiKeyReadAccess()
+  @HttpCode(HttpStatus.OK)
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  @ApiOperation({
+    operationId: 'TrendsController.getVideoCover',
+    summary: 'getVideoCover',
+  })
+  getVideoCover(@Param('id') id: string) {
+    return this.trendCoverService.getVideoCover(id);
+  }
+
+  @Post('references/:id/cover')
+  @ApiKeyReadAccess()
+  @HttpCode(HttpStatus.OK)
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  @ApiOperation({
+    operationId: 'TrendsController.getReferenceCover',
+    summary: 'getReferenceCover',
+  })
+  getReferenceCover(@Param('id') id: string) {
+    return this.trendCoverService.getReferenceCover(id);
+  }
+
+  @Post('source-posts/:id/cover')
+  @ApiKeyReadAccess()
+  @HttpCode(HttpStatus.OK)
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  @ApiOperation({
+    operationId: 'TrendsController.getSourcePostCover',
+    summary: 'getSourcePostCover',
+  })
+  getSourcePostCover(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.trendCoverService.getSourcePostCover(id, user);
   }
 
   @Get('leaderboard')

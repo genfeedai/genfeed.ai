@@ -1,5 +1,12 @@
 {
   "organicSearch": {
+    "aiSearch": "Google Übersichten mit KI und KI-Modus",
+    "archive": "Tagesverlauf herunterladen (CSV)",
+    "noArchive": "Der Verlauf erscheint nach der ersten Synchronisierung mit Daten.",
+    "citations": "KI-Zitate und Erwähnungen",
+    "importHint": "Öffne eine CSV von Bing oder Clarity oder bereite ChatGPT Business Hub-Daten mit den Spalten Date, Mentions und Website Clicks vor. Die Datei bleibt in diesem Tab.",
+    "invalidCsv": "CSV bis 2 MB mit Datum, Seite, Thema oder Anfrage und ganzzahligen Zitaten, Erwähnungen oder Klicks. Englische Spaltennamen verwenden.",
+    "topRows": "Erste {count} von {total} Zeilen nach der ersten Kennzahl",
     "title": "Organische Suche",
     "briefs": "Suchpotenzial",
     "property": "Property auswählen",
@@ -836,6 +843,11 @@
         "description": "Lassen Sie eine Antwort, die alle Prüfungen besteht, sich selbst planen. Dazu gehören Ihre Markenregeln, das Qualitätstor und der Faktencheck. Bei „Aus“ bleibt jede Antwort ein Entwurf zur Prüfung.",
         "confirm": "Lässt eine Antwort sich ohne Ihre Prüfung selbst planen",
         "requiresResponses": "Aktivieren Sie zuerst die Breakout-Antworten."
+      },
+      "breakoutDrafts": {
+        "label": "Breakout-Entwürfe",
+        "description": "Wenn einer Ihrer Beiträge abhebt, speichern Sie ihn als Entwurf für jeden Ihrer anderen verbundenen Kanäle. Verbraucht keine Credits. Entwürfe werden nie geplant oder veröffentlicht.",
+        "confirm": "Speichert einen Entwurf für jeden anderen verbundenen Kanal, wenn ein Beitrag abhebt"
       },
       "brandVision": {
         "label": "Marken-Bildprüfungen",
@@ -3483,8 +3495,8 @@
       "overviewDescription": "Markenthemen, gefolgte Quellen und gespeicherte Referenzen. Nach verfügbaren Zählerständen seit Veröffentlichung sortiert, ohne gemessenes Wachstum.",
       "browseMarket": "Markttrends ansehen",
       "editContext": "Markenkontext bearbeiten",
-      "sourceFailureTitle": "Einige gefolgte Quellen konnten nicht synchronisiert werden",
-      "sourceFailureDescription": "{sources}. Unter Quellen finden Sie den letzten Versuch. Verfügbare Beobachtungen bleiben sichtbar.",
+      "sourceFailureTitle": "{count, plural, one {# gefolgte Quelle konnte nicht synchronisiert werden} other {# gefolgte Quellen konnten nicht synchronisiert werden}}",
+      "sourceFailureDescription": "{sources}. Frühere Beiträge bleiben im Feed; verbinden Sie sie unter Quellen neu.",
       "readiness": {
         "coverage": "Quellenabdeckung",
         "locked": "Gesperrte Quellen",

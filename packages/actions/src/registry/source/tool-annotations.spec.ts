@@ -304,7 +304,7 @@ const FROZEN_MCP_PRESENTATIONS = [
     false,
   ],
   ['analyze_performance', 'Analyze Performance', true, false, true, false],
-  ['answer_approval', 'Answer Approval', false, true, false, false],
+  ['answer_approval', 'Answer Approval', false, true, false, true],
   ['approve_social_draft', 'Approve Social Draft', false, true, false, true],
   [
     'archive_knowledge_source',
@@ -463,6 +463,8 @@ const FROZEN_MCP_PRESENTATIONS = [
   ['get_ad_research_detail', 'Get Ad Research Detail', true, false, true, true],
   ['get_ads_ad_insights', 'Get Ads Ad Insights', true, false, true, true],
   ['get_ads_adset_insights', 'Get Ads Adset Insights', true, false, true, true],
+  ['get_ads_discover', 'Get Ads Discover', true, false, true, false],
+  ['get_ads_search', 'Get Ads Search', true, false, true, true],
   ['get_analytics', 'Get Analytics', true, false, true, false],
   ['get_article_preview', 'Get Article Preview', true, false, true, false],
   ['get_articles', 'Get Articles', true, false, true, true],
@@ -642,6 +644,7 @@ const FROZEN_MCP_PRESENTATIONS = [
   ['get_workflow_status', 'Get Workflow Status', true, false, true, false],
   ['fetch_x_posts', 'Fetch X Posts', false, false, false, true],
   ['import_source_post', 'Import Source Post', false, false, false, true],
+  ['import_research_ad', 'Import Research Ad', false, false, false, true],
   [
     'initiate_oauth_connect',
     'Initiate Oauth Connect',
@@ -794,7 +797,7 @@ const FROZEN_MCP_PRESENTATIONS = [
   ],
   ['repurpose_post', 'Repurpose Post', false, true, false, false],
   ['request_media_upload', 'Request Media Upload', false, false, false, true],
-  ['resolve_approval', 'Resolve Approval', false, true, false, false],
+  ['resolve_approval', 'Resolve Approval', false, true, false, true],
   [
     'retry_knowledge_ingestion',
     'Retry Knowledge Ingestion',
@@ -1078,6 +1081,7 @@ describe('MCP tool annotations', () => {
       if (
         tool.name === 'create_post' ||
         tool.name === 'import_source_post' ||
+        tool.name === 'import_research_ad' ||
         tool.name === 'fetch_x_posts' ||
         tool.name === 'fetch_x_account_activity' ||
         tool.name === 'transform_media'
@@ -1178,10 +1182,12 @@ describe('MCP tool annotations', () => {
       name === 'fetch_x_account_activity' ||
       name === 'get_ads_ad_insights' ||
       name === 'get_ads_adset_insights' ||
+      name === 'get_ads_search' ||
       name === 'generate' ||
       name.startsWith('generate_') ||
       name === 'transform_media' ||
       name === 'import_source_post' ||
+      name === 'import_research_ad' ||
       name === 'capture_knowledge' ||
       name === 'request_media_upload' ||
       name === 'complete_media_upload' ||
@@ -1195,6 +1201,9 @@ describe('MCP tool annotations', () => {
       name === 'start_storyboard_long_form' ||
       name === 'start_storyboard_slideshow' ||
       name === 'start_storyboard_video' ||
+      // Approving runs the queued write, which can publish.
+      name === 'answer_approval' ||
+      name === 'resolve_approval' ||
       publishing.has(name);
 
     for (const tool of getToolsForSurface('mcp')) {
@@ -1243,16 +1252,19 @@ describe('MCP tool annotations', () => {
     expect(getToolByName('create_post')?.title).toBe('Create Post');
   });
 
-  it('marks source import as a non-destructive external write', () => {
-    const tool = getToolByName('import_source_post');
-    expect(tool?.annotations).toMatchObject({
-      destructiveHint: false,
-      idempotentHint: false,
-      openWorldHint: true,
-      readOnlyHint: false,
-    });
-    expect(tool?.mutationPolicy).toBe('approval-required');
-  });
+  it.each(['import_source_post', 'import_research_ad'])(
+    'marks %s as a non-destructive external write',
+    (name) => {
+      const tool = getToolByName(name);
+      expect(tool?.annotations).toMatchObject({
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+        readOnlyHint: false,
+      });
+      expect(tool?.mutationPolicy).toBe('approval-required');
+    },
+  );
 
   it('marks Open in Editor as a non-destructive draft create', () => {
     const tool = getToolByName('open_in_editor');

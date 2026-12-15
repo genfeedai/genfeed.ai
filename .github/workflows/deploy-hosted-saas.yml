@@ -67,6 +67,16 @@ on:
         default: false
         type: boolean
     secrets:
+      MARKETING_CONTENT_REPOSITORY:
+        required: false
+      MARKETING_CONTENT_COMMIT:
+        required: false
+      MARKETING_CONTENT_DIGEST:
+        required: false
+      GENFEED_BOT_CLIENT_ID:
+        required: false
+      GENFEED_BOT_PRIVATE_KEY:
+        required: false
       VERCEL_TOKEN:
         required: true
       NEXT_PUBLIC_POSTHOG_KEY:
@@ -148,6 +158,11 @@ jobs:
       allow_rollback: ${{ inputs.allow_rollback }}
       dry_run: ${{ inputs.dry_run }}
     secrets:
+      MARKETING_CONTENT_REPOSITORY: ${{ secrets.MARKETING_CONTENT_REPOSITORY }}
+      MARKETING_CONTENT_COMMIT: ${{ secrets.MARKETING_CONTENT_COMMIT }}
+      MARKETING_CONTENT_DIGEST: ${{ secrets.MARKETING_CONTENT_DIGEST }}
+      GENFEED_BOT_CLIENT_ID: ${{ secrets.GENFEED_BOT_CLIENT_ID }}
+      GENFEED_BOT_PRIVATE_KEY: ${{ secrets.GENFEED_BOT_PRIVATE_KEY }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       NEXT_PUBLIC_POSTHOG_KEY: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}

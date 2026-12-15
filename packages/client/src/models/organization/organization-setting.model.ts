@@ -28,6 +28,7 @@ export class OrganizationSetting
   declare public isAutoEvaluateEnabled: boolean;
   declare public isBreakoutResponsesEnabled?: boolean;
   declare public isBreakoutAutoPublishEnabled?: boolean;
+  declare public isBreakoutRepurposeDraftsEnabled?: boolean;
   declare public isBrandVisionChecksEnabled?: boolean;
   declare public isMcpApprovalRequired?: boolean;
   declare public isFleetNsfwVisible: boolean;

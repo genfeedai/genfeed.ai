@@ -16,6 +16,7 @@
       ]
     },
     "build": {
+      "inputs": ["$TURBO_EXTENDS$", "content/gifts.json"],
       // Strict env mode drops undeclared variables; the Sentry build plugin
       // needs its token to upload source maps. Pass-through keeps the secret
       // out of the task hash.

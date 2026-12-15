@@ -7,8 +7,10 @@ import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import {
   getDeskMediaAspectRatio,
+  getDeskMediaRow,
   getDeskMediaSource,
 } from '@/features/trends/desk/desk-media-source';
+import { useTrendCoverRepair } from '@/features/trends/hooks/use-trend-cover-repair/use-trend-cover-repair';
 import type { DeskMediaPreviewProps } from '@/features/trends/props/discovery-desk.props';
 
 export default function DeskMediaPreview({
@@ -19,7 +21,18 @@ export default function DeskMediaPreview({
   mediaClassName,
   onThumbnailError,
 }: DeskMediaPreviewProps) {
-  const { directUrl, embedUrl, thumbnail } = getDeskMediaSource(item);
+  const {
+    directUrl,
+    embedUrl,
+    thumbnail: sourceThumbnail,
+  } = getDeskMediaSource(item);
+  const mediaRow = getDeskMediaRow(item);
+  const { cover: thumbnail, repairCover } = useTrendCoverRepair({
+    id: mediaRow?.id,
+    kind: mediaRow?.kind ?? 'video',
+    platform: item.platform,
+    thumbnail: sourceThumbnail,
+  });
   const containerRef = useRef<HTMLDivElement>(null);
   const [isReady, setIsReady] = useState(false);
   const [isInViewport, setIsInViewport] = useState(true);
@@ -95,6 +108,7 @@ export default function DeskMediaPreview({
           unoptimized
           onError={() => {
             setFailedThumbnail(thumbnail);
+            repairCover();
             onThumbnailError?.();
           }}
           onLoad={(event) => {

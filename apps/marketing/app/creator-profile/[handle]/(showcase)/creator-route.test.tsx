@@ -497,7 +497,7 @@ describe('CreatorProfile', () => {
       '/@acme/posts/p1',
       '/@acme/articles/launch-week',
     ]);
-    expect(screen.getByRole('button', { name: 'Copy link' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Share profile' })).toBeVisible();
   });
 
   it('puts the top posts first and sends the rest to /posts and /articles', async () => {

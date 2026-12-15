@@ -1,5 +1,6 @@
 import { RequestTimeout } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import { TimeoutInterceptor } from '@api/interceptors/timeout.interceptor';
+import { AgentToolsController } from '@api/services/agent-orchestrator/agent-tools.controller';
 import {
   CallHandler,
   ExecutionContext,
@@ -68,6 +69,34 @@ describe('TimeoutInterceptor', () => {
     await expect(promise).resolves.toBe('preview');
     vi.useRealTimers();
   });
+
+  it.each([
+    ['generate', 40_000, true],
+    ['generate_content', 40_000, true],
+    ['transform_media', 40_000, true],
+    ['generate', 50_001, false],
+    ['get_brands', 30_001, false],
+    ['constructor', 30_001, false],
+  ] as const)(
+    'bounds %s at the API (%i ms)',
+    async (name, latency, finishes) => {
+      vi.useFakeTimers();
+      vi.mocked(mockExecutionContext.getHandler).mockReturnValue(
+        AgentToolsController.prototype.execute,
+      );
+      mockExecutionContext.switchToHttp = () =>
+        ({
+          getRequest: () => ({ params: { name } }),
+        }) as ReturnType<ExecutionContext['switchToHttp']>;
+      mockCallHandler.handle = () => of('done').pipe(delay(latency));
+      const result = firstValueFrom(
+        interceptor.intercept(mockExecutionContext, mockCallHandler),
+      );
+      vi.advanceTimersByTime(latency);
+      if (finishes) await expect(result).resolves.toBe('done');
+      else await expect(result).rejects.toBeInstanceOf(RequestTimeoutException);
+    },
+  );
 
   it('should be defined', () => {
     expect(interceptor).toBeDefined();

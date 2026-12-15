@@ -29,6 +29,7 @@ function createFollowUp(overrides: Record<string, unknown> = {}): FollowUpRow {
     createdAt: new Date('2026-12-12T08:00:00.000Z'),
     createdByUserId: 'user-1',
     delayMinutes: null as number | null,
+    destinationBrandId: 'brand-1',
     destinationCredentialId: 'cred-1',
     dueAt: minutes(-1) as Date | null,
     externalId: null,
@@ -243,6 +244,41 @@ describe('PostFollowUpDeliveryService', () => {
     expect(publishFollowUp).not.toHaveBeenCalled();
     expect(followUp.status).toBe(PostFollowUpStatus.SCHEDULED);
     expect(followUp.dueAt).toEqual(minutes(90));
+  });
+
+  it('quotes the eventual X id from the destination brand five minutes after publication', async () => {
+    const source = createSource({
+      externalId: null,
+      publishedAt: null,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    });
+    const { service, publishFollowUp, xBilling } = setup({
+      source,
+      entitlement: true,
+      followUp: createFollowUp({
+        action: PostFollowUpAction.QUOTE,
+        commentary: 'My take',
+        destinationBrandId: 'brand-2',
+        delayMinutes: 5,
+        dueAt: null,
+        scheduledAt: null,
+      }),
+    });
+    await service.deliverDueFollowUps();
+    expect(publishFollowUp).not.toHaveBeenCalled();
+    Object.assign(
+      source,
+      createSource({ externalId: 'actual-x-id', publishedAt: minutes(-5) }),
+    );
+    await service.deliverDueFollowUps();
+    expect(publishFollowUp.mock.calls[0]?.[0]).toMatchObject({
+      action: PostFollowUpAction.QUOTE,
+      brandId: 'brand-2',
+      source: { externalId: 'actual-x-id' },
+    });
+    expect(xBilling.chargePublished).toHaveBeenCalledWith(
+      expect.objectContaining({ brandId: 'brand-2' }),
+    );
   });
 
   it('publishes an approved repost of a live source with the source’s own id', async () => {

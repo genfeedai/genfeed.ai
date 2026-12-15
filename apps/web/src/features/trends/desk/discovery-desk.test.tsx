@@ -581,6 +581,22 @@ describe('DiscoveryDesk', () => {
     expect(screen.getByTestId('scan-limit')).toBeInTheDocument();
   });
 
+  it('names each failed source by handle in one warning alert', () => {
+    mocks.useDiscoveryDeskItems.mockReturnValue({
+      ...mocks.useDiscoveryDeskItems(),
+      sources: [
+        { handle: '@nasa', lastSyncStatus: 'failed', platform: 'tiktok' },
+        { handle: 'spacex', lastSyncStatus: 'failed', platform: 'instagram' },
+        { handle: 'esa', lastSyncStatus: 'ok', platform: 'twitter' },
+      ],
+    });
+    render(<DiscoveryDesk />);
+    expect(
+      screen.getByText('2 followed sources couldn’t sync'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/^@nasa, @spacex\./)).toBeInTheDocument();
+  });
+
   it('keeps observed findings visible when another query fails', () => {
     mocks.useDiscoveryDeskItems.mockReturnValue({
       ...mocks.useDiscoveryDeskItems(),

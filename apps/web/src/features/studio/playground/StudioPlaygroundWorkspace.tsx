@@ -153,7 +153,6 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     composerHeight,
     focusReturnRef,
     focusedScope,
-    galleryPositionRef,
     galleryScrollRef,
     setFocusedScope,
   } = useStudioGalleryLayout();
@@ -627,7 +626,6 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
   } = useStudioPreviewNavigation({
     focusReturnRef,
     focusedScopeKey,
-    galleryPositionRef,
     galleryScrollRef,
     handleAttachGeneratedReference,
     revealInspector,

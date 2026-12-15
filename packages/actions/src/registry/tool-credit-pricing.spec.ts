@@ -112,6 +112,7 @@ describe('tool credit pricing', () => {
     'generate_content',
     'repurpose_post',
     'import_source_post',
+    'import_research_ad',
     'start_brand_interview',
   ])('runs %s without an MCP approval', (name) => {
     expect(requiresMcpApproval(getToolByName(name))).toBe(false);

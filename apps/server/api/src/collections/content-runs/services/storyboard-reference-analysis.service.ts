@@ -1,7 +1,8 @@
 import { storyboardMaxShots } from '@api/collections/content-runs/services/storyboard-plan-draft';
 import {
+  buildReferenceImageSystemPrompt,
   buildReferenceVideoSystemPrompt,
-  REFERENCE_IMAGE_SYSTEM_PROMPT,
+  type ReferenceBrandContext,
   referenceRuntimeBudgetSeconds,
 } from '@api/collections/content-runs/services/storyboard-reference-plan';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -41,6 +42,8 @@ const FRAME_WIDTH_PIXELS = 512;
 /** Transcript text sent to the model; the rest adds cost, not signal. */
 const MAX_TRANSCRIPT_CHARACTERS = 4_000;
 const MAX_OUTPUT_TOKENS = 8_192;
+/** Brand kit text the rewrite is written against; enough for products and voice. */
+const MAX_BRAND_ABOUT_CHARACTERS = 2_000;
 
 export interface ReferenceAnalysisRequest {
   assetId: string;
@@ -52,18 +55,23 @@ export interface ReferenceAnalysisRequest {
   supportedDurationsSeconds: readonly number[];
 }
 
-export type ReferenceAnalysis =
+export type ReferenceAnalysis = (
   | {
       analysis: ReferenceVideoAnalysis;
       kind: 'video';
       /** The reference's own length, or the plan's when that is longer. */
       runtimeBudgetSeconds: number;
     }
-  | { analysis: ReferenceImageAnalysis; kind: 'image' };
+  | { analysis: ReferenceImageAnalysis; kind: 'image' }
+) & {
+  /** The imported reference's label, kept on the plan; null for own media. */
+  provenance: string | null;
+};
 
 interface ReferenceSource {
   durationSeconds: number | null;
   kind: 'image' | 'video';
+  provenance: string | null;
   url: string;
 }
 
@@ -94,6 +102,8 @@ export class StoryboardReferenceAnalysisService {
 
   async analyse(request: ReferenceAnalysisRequest): Promise<ReferenceAnalysis> {
     const source = await this.resolveSource(request);
+    const brand = await this.resolveBrand(request);
+    const { provenance } = source;
     try {
       const stored = await this.perception.getForAsset(
         request.organizationId,
@@ -109,11 +119,15 @@ export class StoryboardReferenceAnalysisService {
       if (source.kind === 'image')
         return {
           kind: 'image',
+          provenance,
           analysis: await this.llm.completeStructured(
             {
               max_tokens: MAX_OUTPUT_TOKENS,
               messages: [
-                { content: REFERENCE_IMAGE_SYSTEM_PROMPT, role: 'system' },
+                {
+                  content: buildReferenceImageSystemPrompt({ brand }),
+                  role: 'system',
+                },
                 { content, role: 'user' },
               ],
               model: LLM_DEFAULTS.background,
@@ -127,6 +141,7 @@ export class StoryboardReferenceAnalysisService {
         };
       return {
         kind: 'video',
+        provenance,
         runtimeBudgetSeconds,
         analysis: await this.llm.completeStructured(
           {
@@ -134,6 +149,7 @@ export class StoryboardReferenceAnalysisService {
             messages: [
               {
                 content: buildReferenceVideoSystemPrompt({
+                  brand,
                   maxShots: storyboardMaxShots(
                     request.supportedDurationsSeconds,
                     runtimeBudgetSeconds,
@@ -163,6 +179,29 @@ export class StoryboardReferenceAnalysisService {
     }
   }
 
+  /**
+   * The brand the reference is rewritten for (#13240): its name, what it
+   * sells and its voice. The analysis never runs without it, so a reference's
+   * product and words have nothing to fall back to.
+   */
+  private async resolveBrand(
+    request: ReferenceAnalysisRequest,
+  ): Promise<ReferenceBrandContext> {
+    const brand = await this.prisma.brand.findFirst({
+      where: scopedWhere(request.organizationId, { id: request.brandId }),
+      select: { description: true, label: true, text: true },
+    });
+    if (!brand) throw new NotFoundException('Brand', request.brandId);
+    return {
+      name: brand.label,
+      about: [brand.description, brand.text]
+        .map((value) => value?.trim())
+        .filter(Boolean)
+        .join('\n')
+        .slice(0, MAX_BRAND_ABOUT_CHARACTERS),
+    };
+  }
+
   /** A video or image of this brand's Library, with a length the analysis reads. */
   private async resolveSource(
     request: ReferenceAnalysisRequest,
@@ -177,6 +216,7 @@ export class StoryboardReferenceAnalysisService {
           in: ['UPLOADED' as const, 'GENERATED' as const, 'VALIDATED' as const],
         },
       }),
+      include: { metadata: { select: { label: true } } },
     });
     if (!asset || asset.sourceActionId?.startsWith('remix-source:'))
       throw new NotFoundException('Storyboard reference', request.assetId);
@@ -185,8 +225,13 @@ export class StoryboardReferenceAnalysisService {
       (asset.s3Key ? this.mediaUrls.buildUrl(asset.s3Key) : undefined);
     if (!url)
       throw new ConflictException('The reference has no accessible media.');
+    // Imported media (an ad, a post) is someone else's; the plan says so.
+    const provenance =
+      asset.origin === 'IMPORTED'
+        ? asset.metadata?.label?.trim() || 'an imported reference'
+        : null;
     if (asset.category === 'IMAGE')
-      return { kind: 'image', url, durationSeconds: null };
+      return { kind: 'image', provenance, url, durationSeconds: null };
     const probe = await this.files.probeMediaFromUrl(url, 'video');
     if (
       !probe.durationSeconds ||
@@ -197,7 +242,12 @@ export class StoryboardReferenceAnalysisService {
       throw new BadRequestException(
         'A reference video must be at most 60 seconds and 100 MiB, with a known duration and size.',
       );
-    return { kind: 'video', url, durationSeconds: probe.durationSeconds };
+    return {
+      kind: 'video',
+      provenance,
+      url,
+      durationSeconds: probe.durationSeconds,
+    };
   }
 
   /**

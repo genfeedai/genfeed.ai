@@ -142,6 +142,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     annotationHint: 'destructive',
     category: 'proactive',
+    isOpenWorld: true,
     isReadOnly: true,
     name: 'answer_approval',
     surfaces: ['mcp'],
@@ -805,9 +806,23 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'ads',
+    name: 'get_ads_discover',
+    surfaces: ['mcp'],
+    toolset: 'ads',
+  },
+  {
+    category: 'ads',
     dataSource: 'provider',
     name: 'get_ads_research',
     surfaces: ['agent', 'mcp'],
+    toolset: 'ads',
+  },
+  {
+    category: 'ads',
+    dataSource: 'provider',
+    isOpenWorld: true,
+    name: 'get_ads_search',
+    surfaces: ['mcp'],
     toolset: 'ads',
   },
   {
@@ -1446,6 +1461,15 @@ export const CURATED_ACTION_CATALOG = [
     category: 'content',
     isOpenWorld: true,
     mutationPolicy: 'approval-required',
+    name: 'import_research_ad',
+    surfaces: ['mcp'],
+    toolset: 'inspiration',
+  },
+  {
+    annotationHint: 'non-destructive-write',
+    category: 'content',
+    isOpenWorld: true,
+    mutationPolicy: 'approval-required',
     name: 'import_source_post',
     surfaces: ['mcp'],
     toolset: 'inspiration',
@@ -1910,6 +1934,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     annotationHint: 'destructive',
     category: 'proactive',
+    isOpenWorld: true,
     isReadOnly: true,
     name: 'resolve_approval',
     surfaces: ['mcp'],
