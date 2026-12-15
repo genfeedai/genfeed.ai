@@ -43,3 +43,14 @@ export function trustedImageUrl(
     ? url.href
     : undefined;
 }
+/** A picture on the platform's own CDN rather than on a Genfeed media origin. */
+export function isPlatformCover(
+  media: { kind: string; url?: string },
+  origins: readonly string[],
+): boolean {
+  return (
+    media.kind === 'image' &&
+    !mediaUrl(media.url, origins) &&
+    Boolean(trustedImageUrl(media.url, origins))
+  );
+}

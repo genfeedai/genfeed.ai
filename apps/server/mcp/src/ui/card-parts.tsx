@@ -1,6 +1,9 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { buildGenerationEtaSnapshot } from '@helpers/generation-eta.helper';
-import type { McpCardAction } from '@mcp/shared/interfaces/mcp-app.interface';
+import type {
+  McpCard,
+  McpCardAction,
+} from '@mcp/shared/interfaces/mcp-app.interface';
 import type {
   FactValueProps,
   FollowUpState,
@@ -288,6 +291,23 @@ export function presentStatus(status: string): {
     label: alias?.label ?? sentenceCase(status),
     variant: DOT_TONES.find((tone) => tone === variant) ?? 'secondary',
   };
+}
+
+/** "2 Published", "1 Scheduled": what the loaded posts really are. */
+export function countByStatus(posts: readonly McpCard[]) {
+  const counts = new Map<string, { count: number; status: string }>();
+  for (const { status } of posts) {
+    const label = status ? presentStatus(status).label : '';
+    const entry = counts.get(label);
+    if (entry) entry.count += 1;
+    else counts.set(label, { count: 1, status });
+  }
+  return [...counts].map(([label, { count, status }]) => ({
+    label: label
+      ? `${count} ${label.toLowerCase()}`
+      : `${count} ${count === 1 ? 'post' : 'posts'}`,
+    status,
+  }));
 }
 
 /**
