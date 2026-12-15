@@ -11,7 +11,7 @@ import {
   DEFAULT_MARKETING_LOCALE,
   type MarketingLocale,
 } from '@website-src/i18n/locale-codes';
-import { HOME_AD_RATIOS, HOME_TREND_ADS } from './_assets';
+import { HOME_TREND_ADS } from './_assets';
 import HomePublishScene from './_publish-scene';
 
 /** Rail geometry for the loop strip, in viewBox units. */
@@ -192,7 +192,7 @@ export default function HomeLoop({
         <HomePublishScene
           avatar={HOME_TREND_ADS[0] ?? ''}
           copy={copy.loop.scene}
-          image={HOME_AD_RATIOS.landscape}
+          image={HOME_TREND_ADS[0] ?? ''}
           post={copy.product.posts}
         />
       </div>

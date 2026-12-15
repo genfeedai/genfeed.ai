@@ -115,36 +115,40 @@ export default function HomePublishScene({
         }
       >
         {/* The post, written on the brand. */}
-        <div className="flex flex-col gap-4 p-1">
-          <div className="flex items-center gap-3">
-            <ConnectedAccountAvatar
-              account={{
-                avatarUrl: avatar,
-                handle: post.handle,
-                name: post.name,
-                platform: CHANNELS[0].platform,
-              }}
-              hasBadge={false}
-              isDecorative
-            />
-            <span className="flex min-w-0 flex-col">
-              <Text as="span" size="sm" weight="semibold">
-                {post.name}
-              </Text>
-              <Text as="span" color="muted" size="xs">
-                {post.handle}
-              </Text>
-            </span>
+        <div className="grid gap-4 p-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-6">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <ConnectedAccountAvatar
+                account={{
+                  avatarUrl: avatar,
+                  handle: post.handle,
+                  name: post.name,
+                  platform: CHANNELS[0].platform,
+                }}
+                hasBadge={false}
+                isDecorative
+              />
+              <span className="flex min-w-0 flex-col">
+                <Text as="span" size="sm" weight="semibold">
+                  {post.name}
+                </Text>
+                <Text as="span" color="muted" size="xs">
+                  {post.handle}
+                </Text>
+              </span>
+            </div>
+            <Text as="p" className="text-pretty text-lg leading-7">
+              {post.text}
+            </Text>
           </div>
-          <Text as="p" className="text-pretty text-lg leading-7">
-            {post.text}
-          </Text>
-          <div className="relative aspect-[16/9] max-h-56 overflow-hidden rounded-md bg-tertiary outline-media">
+          {/* Shown whole, in the 4:5 it was made in. */}
+          <div className="relative aspect-[4/5] w-full overflow-hidden rounded-md bg-tertiary outline-media sm:w-64 lg:w-60 xl:w-72">
             <Image
               alt=""
               className="object-cover"
+              data-testid="home-publish-image"
               fill
-              sizes="(min-width: 1024px) 40vw, 90vw"
+              sizes="(min-width: 640px) 288px, 90vw"
               src={image}
             />
           </div>

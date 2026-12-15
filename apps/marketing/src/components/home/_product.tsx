@@ -6,7 +6,6 @@ import type {
   HomeBoardTextProps,
   HomeOutputAsset,
 } from '@props/website/home.props';
-import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import { Badge } from '@ui/primitives/badge';
 import { buttonVariants } from '@ui/primitives/button.variants';
 import {
@@ -14,22 +13,30 @@ import {
   GridFrameCell,
   GridFrameRow,
 } from '@ui/primitives/grid-frame';
+import Spinner from '@ui/primitives/spinner';
 import { Heading } from '@ui/typography/heading';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import {
   HOME_AD_RATIOS,
+  HOME_OPENING_CAMPAIGN,
   localizeOutputAssets,
 } from '@web-components/home/_assets';
 import { getHomeCopy } from '@website-src/i18n/copy/home';
 import type { HOME_CAMPAIGN_EN } from '@website-src/i18n/copy/home.en';
-import type { HomeCopy } from '@website-src/i18n/copy/home-types';
 import {
   DEFAULT_MARKETING_LOCALE,
   type MarketingLocale,
 } from '@website-src/i18n/locale-codes';
-import { Play } from 'lucide-react';
+import { ArrowUp, Play } from 'lucide-react';
 import Image from 'next/image';
+import {
+  AdsDraft,
+  ArticleDraft,
+  NewsletterDraft,
+  PostsDraft,
+  VoiceDraft,
+} from './_board-drafts';
 import HomeBriefScene from './_brief-scene';
 import DraftPreview from './_draft-preview';
 import HomePriceLine from './_price-line';
@@ -45,26 +52,12 @@ function assetFor(
   return asset;
 }
 
-const WAVEFORM: readonly number[] = [
-  30, 55, 80, 45, 95, 60, 35, 70, 100, 50, 75, 40, 90, 65, 30, 85, 55, 95, 45,
-  70, 35, 60, 80, 50, 100, 40, 65, 30, 75, 55, 90, 45,
-];
-
-/** Horizontal step between waveform bars, in viewBox units. */
-const WAVEFORM_STEP = 10;
-const WAVEFORM_HEIGHT = 80;
-const WAVEFORM_MID = WAVEFORM_HEIGHT / 2;
-
 /**
- * While the brief plays, each tile's content is hidden until its draft comes
- * back, one after another in reading order. At rest every tile shows.
+ * Each tile stacks both campaigns. While the second is made, its draft fades in
+ * over the first, one tile after another in reading order, and the first goes
+ * only once it is covered, so no tile is ever empty.
  */
-const TILE_REVEAL_CLASS = [
-  '[&>li>*]:transition-opacity [&>li>*]:duration-500',
-  'group-data-[phase=out]/brief:[&>li>*]:opacity-0 group-data-[phase=out]/brief:[&>li>*]:duration-300',
-  'group-data-[phase=blank]/brief:[&>li>*]:opacity-0',
-  'group-data-[phase=ask]/brief:[&>li>*]:opacity-0',
-  'group-data-[phase=make]/brief:[&>li>*]:delay-[var(--draft-delay,0ms)]',
+const STAGGER_CLASS = [
   '[&>li:nth-child(2)]:[--draft-delay:150ms]',
   '[&>li:nth-child(3)]:[--draft-delay:300ms]',
   '[&>li:nth-child(4)]:[--draft-delay:450ms]',
@@ -73,13 +66,39 @@ const TILE_REVEAL_CLASS = [
   '[&>li:nth-child(7)]:[--draft-delay:900ms]',
   '[&>li:nth-child(8)]:[--draft-delay:1050ms]',
 ].join(' ');
+const FIRST_DRAFT_CLASS = [
+  'group-data-[phase=make]/brief:invisible group-data-[phase=done]/brief:invisible',
+  'group-data-[phase=make]/brief:[transition:visibility_0s_calc(var(--draft-delay,0ms)+500ms)]',
+].join(' ');
+const NEXT_DRAFT_CLASS = [
+  'invisible opacity-0',
+  'group-data-[phase=make]/brief:visible group-data-[phase=make]/brief:opacity-100',
+  'group-data-[phase=done]/brief:visible group-data-[phase=done]/brief:opacity-100',
+  'group-data-[phase=make]/brief:[transition:opacity_500ms_ease-out_var(--draft-delay,0ms),visibility_0s_var(--draft-delay,0ms)]',
+].join(' ');
 
-/** "Ready for review" shows once every draft is back. */
-const BADGE_REVEAL_CLASS =
-  'transition-opacity duration-300 group-data-[phase=out]/brief:opacity-0 group-data-[phase=blank]/brief:opacity-0 group-data-[phase=ask]/brief:opacity-0 group-data-[phase=make]/brief:opacity-0';
+/**
+ * The old request goes at once; the new one is typed in its place. A phone is
+ * too narrow for one line, so there it appears whole and wraps.
+ */
+const FIRST_REQUEST_CLASS =
+  'group-data-[phase=ask]/brief:invisible group-data-[phase=send]/brief:invisible group-data-[phase=make]/brief:invisible group-data-[phase=done]/brief:invisible';
+const NEXT_REQUEST_CLASS =
+  'group-data-[phase=first]/brief:invisible sm:max-w-[60ch] sm:overflow-hidden sm:whitespace-nowrap sm:transition-[max-width] sm:duration-1000 sm:ease-linear sm:group-data-[phase=first]/brief:max-w-0';
+
+/** "Ready for review" makes way for the send button while a request is open. */
+const READY_CLASS =
+  'transition-opacity duration-300 group-data-[phase=ask]/brief:opacity-0 group-data-[phase=send]/brief:opacity-0 group-data-[phase=make]/brief:opacity-0';
+const SEND_CLASS =
+  'opacity-0 transition-[opacity,scale] duration-200 group-data-[phase=ask]/brief:opacity-100 group-data-[phase=send]/brief:scale-90 group-data-[phase=send]/brief:opacity-100';
+const WORKING_CLASS =
+  'opacity-0 transition-opacity duration-200 group-data-[phase=make]/brief:opacity-100';
 
 /** One bento tile: a flat cell of the frame, never a card inside a card. */
 const TILE = 'relative overflow-hidden';
+
+/** The example prompt behind a tile, for each campaign. */
+type DraftPrompts = { finished: string; opening: string };
 
 function PieceCaption({
   destination,
@@ -121,164 +140,58 @@ function PieceCaption({
   );
 }
 
-/** One draft post as the editor shows it: who writes it, where it goes, the words. */
-function PostDraft({
-  className,
-  handle,
-  name,
-  platform,
-  text,
+/** The opening campaign's draft with the finished one on top of it. */
+function DraftStack({
+  children,
+  opening,
 }: {
-  className?: string;
-  handle: string;
-  name: string;
-  platform: string;
-  text: string;
+  children: React.ReactNode;
+  opening: React.ReactNode;
 }): React.ReactElement {
+  const layer = 'flex min-w-0 flex-col gap-2.5 [grid-area:1/1]';
+
   return (
-    <div
-      className={cn(
-        'grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2.5 gap-y-0.5',
-        className,
-      )}
-    >
-      <span className="row-span-2">
-        <ConnectedAccountAvatar
-          account={{ handle, name, platform }}
-          isDecorative
-          size="sm"
-        />
-      </span>
-      <span className="flex min-w-0 items-baseline gap-1.5">
-        <Text as="span" className="truncate" size="xs" weight="semibold">
-          {name}
-        </Text>
-        {/* A phone tile is too narrow for both: the name wins. */}
-        <Text
-          as="span"
-          className="hidden truncate sm:inline"
-          color="muted"
-          size="xs"
-        >
-          {handle}
-        </Text>
-      </span>
-      <Text as="p" className="line-clamp-3 leading-5 lg:line-clamp-2" size="sm">
-        {text}
-      </Text>
+    <div className="grid min-h-0 grid-cols-1">
+      <div className={cn(layer, FIRST_DRAFT_CLASS)} data-draft="first">
+        {opening}
+      </div>
+      <div
+        className={cn(layer, 'bg-background', NEXT_DRAFT_CLASS)}
+        data-draft="next"
+      >
+        {children}
+      </div>
     </div>
   );
 }
 
-/**
- * The ad in the three ratios an ad account takes, side by side. Each frame
- * is as wide as its ratio needs at one shared height, so the three read as
- * one ad cut three ways. The headline sits on the two that are big enough to
- * hold it.
- */
-function AdsPiece({
-  prompt,
-  copy,
-}: {
-  prompt?: string;
-  copy: HomeCopy['product']['ads'];
-}): React.ReactElement {
-  const frame = 'relative overflow-hidden rounded-md bg-tertiary outline-media';
-  const headline = (
-    <>
-      <div
-        className={
-          'pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/80 to-transparent' /* design-system-allow-content-color -- legibility scrim over image */
-        }
-      />
-      <Text
-        as="p"
-        className={
-          'absolute inset-x-2 bottom-2 line-clamp-2 text-xs font-semibold leading-tight text-white' /* design-system-allow-content-color -- headline over ad image */
-        }
-      >
-        {copy.headline}
-      </Text>
-    </>
-  );
-
-  return (
-    <GridFrameCell
-      as="li"
-      className={cn(TILE, 'col-span-2 flex flex-col justify-between gap-4')}
-      data-reveal="scale"
-      padding="sm"
-    >
-      <span className="absolute right-3 top-3 z-10">
-        <Badge isMono variant="outline">
-          <MetaLine isInline items={['9:16', '1:1', '16:9']} />
-        </Badge>
-      </span>
-      <div className="flex items-end gap-2 pt-7">
-        <div className={cn(frame, 'aspect-[9/16] h-24 sm:h-28 lg:h-36')}>
-          <Image
-            alt=""
-            className="object-cover"
-            fill
-            sizes="80px"
-            src={HOME_AD_RATIOS.portrait}
-          />
-        </div>
-        <div className={cn(frame, 'aspect-square h-24 sm:h-28 lg:h-36')}>
-          <Image
-            alt=""
-            className="object-cover"
-            fill
-            sizes="160px"
-            src={HOME_AD_RATIOS.square}
-          />
-          {headline}
-        </div>
-        <div className={cn(frame, 'hidden aspect-video h-28 sm:block lg:h-32')}>
-          <Image
-            alt=""
-            className="object-cover"
-            fill
-            sizes="280px"
-            src={HOME_AD_RATIOS.landscape}
-          />
-          {headline}
-          <span className="absolute right-2 top-2">
-            <Badge casing="normal" variant="overlay">
-              {copy.cta}
-            </Badge>
-          </span>
-        </div>
-      </div>
-      <PieceCaption
-        destination={copy.destination}
-        isOverMedia={false}
-        label={copy.label}
-      />
-      {prompt && <DraftPreview label={copy.label} prompt={prompt} />}
-    </GridFrameCell>
-  );
-}
-
 function MediaPiece({
-  prompt,
+  opening,
+  prompts,
   asset,
   className = '',
   destination,
   detail,
   isPlayable = false,
   label,
-}: HomeBoardMediaProps & { prompt?: string }): React.ReactElement {
+}: HomeBoardMediaProps & {
+  opening: { alt: string; className?: string; src: string };
+  prompts?: DraftPrompts;
+}): React.ReactElement {
   return (
-    <GridFrameCell
-      as="li"
-      className={cn(TILE, className)}
-      data-reveal="scale"
-      padding="none"
-    >
+    <GridFrameCell as="li" className={cn(TILE, className)} padding="none">
+      <Image
+        alt={opening.alt}
+        className={cn('object-cover', opening.className, FIRST_DRAFT_CLASS)}
+        data-draft="first"
+        fill
+        sizes="(max-width: 1024px) 50vw, 560px"
+        src={opening.src}
+      />
       <Image
         alt={asset.alt}
-        className="object-cover"
+        className={cn('object-cover', NEXT_DRAFT_CLASS)}
+        data-draft="next"
         fill
         sizes="(max-width: 1024px) 50vw, 560px"
         src={asset.poster}
@@ -311,11 +224,12 @@ function MediaPiece({
       <div className="absolute inset-x-0 bottom-0 p-4">
         <PieceCaption destination={destination} isOverMedia label={label} />
       </div>
-      {prompt && (
+      {prompts && (
         <DraftPreview
           label={label}
+          openingPrompt={prompts.opening}
+          prompt={prompts.finished}
           video={isPlayable ? asset.mp4 : undefined}
-          prompt={prompt}
         />
       )}
     </GridFrameCell>
@@ -323,75 +237,39 @@ function MediaPiece({
 }
 
 function TextPiece({
-  prompt,
+  badge,
   children,
   className = '',
   destination,
   label,
-}: HomeBoardTextProps & { prompt?: string }): React.ReactElement {
+  opening,
+  prompts,
+}: HomeBoardTextProps & {
+  badge?: React.ReactNode;
+  opening: React.ReactNode;
+  prompts?: DraftPrompts;
+}): React.ReactElement {
   return (
     <GridFrameCell
       as="li"
       className={cn(TILE, 'flex flex-col justify-between gap-4', className)}
-      data-reveal="scale"
       padding="sm"
     >
-      <div className="flex min-h-0 flex-col gap-2.5">{children}</div>
+      {badge && <span className="absolute right-3 top-3 z-10">{badge}</span>}
+      <DraftStack opening={opening}>{children}</DraftStack>
       <PieceCaption
         destination={destination}
         isOverMedia={false}
         label={label}
       />
-      {prompt && <DraftPreview label={label} prompt={prompt} />}
+      {prompts && (
+        <DraftPreview
+          label={label}
+          openingPrompt={prompts.opening}
+          prompt={prompts.finished}
+        />
+      )}
     </GridFrameCell>
-  );
-}
-
-/**
- * The voice piece drawn as a 1px trace on a centre baseline, the way an audio
- * editor shows a take, rather than as a row of filled bars.
- */
-function Waveform(): React.ReactElement {
-  const width = WAVEFORM.length * WAVEFORM_STEP;
-
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-20 w-full"
-      fill="none"
-      focusable="false"
-      preserveAspectRatio="none"
-      viewBox={`0 0 ${width} ${WAVEFORM_HEIGHT}`}
-    >
-      <line
-        className="stroke-border-strong"
-        strokeWidth={1}
-        vectorEffect="non-scaling-stroke"
-        x1={0}
-        x2={width}
-        y1={WAVEFORM_MID}
-        y2={WAVEFORM_MID}
-      />
-      {WAVEFORM.map((height, index) => {
-        const x = index * WAVEFORM_STEP + WAVEFORM_STEP / 2;
-        const reach = (height / 100) * (WAVEFORM_MID - 4);
-
-        return (
-          <line
-            className="stroke-foreground"
-            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed decorative waveform
-            key={index}
-            strokeLinecap="round"
-            strokeWidth={1}
-            vectorEffect="non-scaling-stroke"
-            x1={x}
-            x2={x}
-            y1={WAVEFORM_MID - reach}
-            y2={WAVEFORM_MID + reach}
-          />
-        );
-      })}
-    </svg>
   );
 }
 
@@ -411,7 +289,14 @@ export default function HomeProduct({
 }): React.ReactElement {
   const { hero, product, outputs } = getHomeCopy(locale);
   const assets = localizeOutputAssets(outputs);
-  const prompts = campaign?.prompts;
+  const { opening } = product;
+  const promptsFor = (
+    piece: keyof (typeof HOME_CAMPAIGN_EN)['prompts'],
+  ): DraftPrompts | undefined =>
+    campaign && {
+      finished: campaign.prompts[piece],
+      opening: campaign.openingPrompts[piece],
+    };
 
   return (
     <section
@@ -462,10 +347,9 @@ export default function HomeProduct({
           </div>
         )}
 
-        <HomeBriefScene playOnce={Boolean(campaign)}>
+        <HomeBriefScene>
           <GridFrame
             className="mt-14"
-            data-reveal="up"
             data-testid="home-product-workspace"
             showCrosshairs
           >
@@ -481,20 +365,48 @@ export default function HomeProduct({
                   <Text as="p" variant="eyebrow" color="gray-800">
                     {product.youAsked}
                   </Text>
-                  {/* Typed in while the brief plays. */}
-                  <Text
-                    as="p"
-                    className="max-w-[48ch] overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-[600ms] ease-linear group-data-[phase=out]/brief:opacity-0 group-data-[phase=out]/brief:duration-300 group-data-[phase=blank]/brief:max-w-0 group-data-[phase=blank]/brief:opacity-0 group-data-[phase=blank]/brief:duration-0"
-                    size="sm"
-                  >
-                    &ldquo;{product.request}&rdquo;
-                  </Text>
+                  <div className="grid [&>*]:[grid-area:1/1]">
+                    <Text
+                      as="p"
+                      className={FIRST_REQUEST_CLASS}
+                      data-draft="first"
+                      size="sm"
+                    >
+                      &ldquo;{opening.request}&rdquo;
+                    </Text>
+                    <Text
+                      as="p"
+                      className={NEXT_REQUEST_CLASS}
+                      data-draft="next"
+                      size="sm"
+                    >
+                      &ldquo;{product.request}&rdquo;
+                    </Text>
+                  </div>
                 </div>
-                <span className={BADGE_REVEAL_CLASS}>
-                  <Badge casing="normal" variant="success">
-                    {product.badge}
-                  </Badge>
-                </span>
+                <div className="grid items-center justify-items-start sm:justify-items-end [&>*]:[grid-area:1/1]">
+                  <span className={READY_CLASS}>
+                    <Badge casing="normal" variant="success">
+                      {product.badge}
+                    </Badge>
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={buttonVariants({
+                      className: cn(
+                        'pointer-events-none size-8 rounded-full',
+                        SEND_CLASS,
+                      ),
+                      size: ButtonSize.ICON,
+                      variant: ButtonVariant.DEFAULT,
+                    })}
+                  >
+                    <ArrowUp className="size-4" />
+                  </span>
+                  <span aria-hidden="true" className={WORKING_CLASS}>
+                    <Spinner tone="muted" />
+                  </span>
+                </div>
               </GridFrameCell>
             </GridFrameRow>
 
@@ -502,13 +414,17 @@ export default function HomeProduct({
               as="ul"
               className={cn(
                 'grid-flow-dense auto-rows-[15rem] grid-cols-2 lg:auto-rows-[17rem] lg:grid-cols-4',
-                TILE_REVEAL_CLASS,
+                STAGGER_CLASS,
               )}
             >
               <MediaPiece
                 asset={assetFor(assets, 'Short-form video')}
                 className="row-span-2"
-                prompt={prompts?.video}
+                opening={{
+                  alt: opening.alts.video,
+                  src: HOME_OPENING_CAMPAIGN.video,
+                }}
+                prompts={promptsFor('video')}
                 destination={product.video.destination}
                 detail="0:24"
                 isPlayable
@@ -516,28 +432,21 @@ export default function HomeProduct({
               />
 
               <TextPiece
-                prompt={prompts?.posts}
+                opening={<PostsDraft {...product.posts} {...opening.posts} />}
+                prompts={promptsFor('posts')}
                 destination={product.posts.destination}
                 label={product.posts.label}
               >
-                <PostDraft
-                  handle={product.posts.handle}
-                  name={product.posts.name}
-                  platform="twitter"
-                  text={product.posts.text}
-                />
-                <PostDraft
-                  className="hidden lg:grid"
-                  handle={product.posts.handle}
-                  name={product.posts.name}
-                  platform="linkedin"
-                  text={product.posts.professionalText}
-                />
+                <PostsDraft {...product.posts} />
               </TextPiece>
 
               <MediaPiece
                 asset={assetFor(assets, 'Images')}
-                prompt={prompts?.images}
+                opening={{
+                  alt: opening.alts.image,
+                  src: HOME_OPENING_CAMPAIGN.image,
+                }}
+                prompts={promptsFor('images')}
                 destination={product.images.destination}
                 detail="4:5"
                 label={product.images.label}
@@ -546,7 +455,12 @@ export default function HomeProduct({
               <MediaPiece
                 asset={assetFor(assets, 'Presenter video')}
                 className="row-span-2"
-                prompt={prompts?.presenter}
+                opening={{
+                  alt: opening.alts.presenter,
+                  className: 'object-right',
+                  src: HOME_OPENING_CAMPAIGN.presenter,
+                }}
+                prompts={promptsFor('presenter')}
                 destination={product.presenter.destination}
                 detail="0:38"
                 isPlayable
@@ -554,77 +468,61 @@ export default function HomeProduct({
               />
 
               <TextPiece
-                prompt={prompts?.articles}
+                opening={<ArticleDraft {...opening.articles} />}
+                prompts={promptsFor('articles')}
                 destination={product.articles.destination}
                 label={product.articles.label}
               >
-                <Text
-                  as="p"
-                  className="line-clamp-3 leading-snug lg:line-clamp-2 lg:text-lg"
-                  size="base"
-                  weight="semibold"
-                >
-                  {product.articles.headline}
-                </Text>
-                <Text
-                  as="p"
-                  className="line-clamp-2 leading-5"
-                  color="muted"
-                  size="sm"
-                >
-                  {product.articles.dek}
-                </Text>
-                <Text as="p" variant="meta">
-                  {product.articles.readTime}
-                </Text>
+                <ArticleDraft {...product.articles} />
               </TextPiece>
 
               <TextPiece
-                prompt={prompts?.newsletters}
+                opening={
+                  <NewsletterDraft
+                    {...product.newsletters}
+                    {...opening.newsletters}
+                  />
+                }
+                prompts={promptsFor('newsletters')}
                 destination={product.newsletters.destination}
                 label={product.newsletters.label}
               >
-                <div className="flex flex-col gap-0.5 border-b border-border pb-2">
-                  <Text as="p" variant="eyebrow" color="gray-800">
-                    {product.newsletters.subjectLabel}
-                  </Text>
-                  <Text as="p" size="base" weight="semibold">
-                    {product.newsletters.subject}
-                  </Text>
-                  <Text as="p" color="muted" size="xs">
-                    {product.newsletters.preview}
-                  </Text>
-                </div>
-                <Text
-                  as="p"
-                  className="line-clamp-2 leading-5 max-sm:hidden"
-                  size="sm"
-                >
-                  {product.newsletters.body}
-                </Text>
-                <span
-                  className={buttonVariants({
-                    className: 'pointer-events-none self-start',
-                    size: ButtonSize.SM,
-                    variant: ButtonVariant.DEFAULT,
-                  })}
-                >
-                  {product.newsletters.cta}
-                </span>
+                <NewsletterDraft {...product.newsletters} />
               </TextPiece>
 
-              <AdsPiece copy={product.ads} prompt={prompts?.ads} />
+              <TextPiece
+                badge={
+                  <Badge isMono variant="outline">
+                    <MetaLine isInline items={['9:16', '1:1', '16:9']} />
+                  </Badge>
+                }
+                className="col-span-2 pt-11"
+                destination={product.ads.destination}
+                label={product.ads.label}
+                opening={
+                  <AdsDraft
+                    cta={product.ads.cta}
+                    headline={opening.adHeadline}
+                    images={HOME_OPENING_CAMPAIGN.ads}
+                  />
+                }
+                prompts={promptsFor('ads')}
+              >
+                <AdsDraft
+                  cta={product.ads.cta}
+                  headline={product.ads.headline}
+                  images={HOME_AD_RATIOS}
+                />
+              </TextPiece>
 
               <TextPiece
                 className="col-span-2"
-                prompt={prompts?.voice}
+                opening={<VoiceDraft isOpening />}
+                prompts={promptsFor('voice')}
                 destination={product.voice.destination}
                 label={product.voice.label}
               >
-                <Badge className="self-start" isMono variant="outline">
-                  0:52
-                </Badge>
-                <Waveform />
+                <VoiceDraft />
               </TextPiece>
             </GridFrameRow>
           </GridFrame>

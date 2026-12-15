@@ -167,6 +167,21 @@ export const HOME_AD_RATIOS = {
   square: home('ads/cream.webp'),
 } as const;
 
+/**
+ * The campaign the board opens on, a sun stick: the same brand's pictures
+ * from the trend wall, so nothing is made for it.
+ */
+export const HOME_OPENING_CAMPAIGN = {
+  ads: {
+    landscape: trendImage('car'),
+    portrait: trendImage('car'),
+    square: trendImage('stick'),
+  },
+  image: trendImage('stick'),
+  presenter: trendImage('cafe'),
+  video: trendImage('car'),
+} as const;
+
 /** The rail's cards with their words in the page's language; the clips are the same. */
 export function localizeOutputAssets(
   outputs: HomeCopy['outputs'],

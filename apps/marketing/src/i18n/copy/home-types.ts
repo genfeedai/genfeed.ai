@@ -57,6 +57,23 @@ export interface HomeAskCopy {
   result: string;
 }
 
+export interface HomeOpeningNewsletterCopy {
+  body: string;
+  cta: string;
+  preview: string;
+  subject: string;
+}
+
+/** The finished campaign the homepage board opens on. */
+export interface HomeOpeningCopy {
+  adHeadline: string;
+  alts: { image: string; presenter: string; video: string };
+  articles: { dek: string; headline: string; readTime: string };
+  newsletters: HomeOpeningNewsletterCopy;
+  posts: { professionalText: string; text: string };
+  request: string;
+}
+
 /**
  * Every word of the home page in one language, apart from what the pricing
  * package and the model catalog supply. The builders are plain data and a few
@@ -188,6 +205,8 @@ export interface HomeCopy {
     body: string;
     eyebrow: string;
     images: HomeBoardPieceCopy;
+    /** The campaign the board opens on, before the request below is sent. */
+    opening: HomeOpeningCopy;
     newsletters: HomeBoardPieceCopy & {
       body: string;
       cta: string;
