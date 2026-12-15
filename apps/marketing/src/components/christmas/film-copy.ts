@@ -34,10 +34,10 @@ const phrases = {
     'Vista previa del cartel gratis, sin datos de pago',
   ],
   deadline: [
-    'Order by 23 December, 12:00 CET, for Christmas Eve',
-    'Bis 23. Dezember, 12:00 Uhr MEZ, bestellen und an Heiligabend verschenken',
-    'Commandez avant le 23 décembre à 12 h (CET) pour le réveillon',
-    'Haz tu pedido antes del 23 de diciembre a las 12:00 (CET) para Nochebuena',
+    'Order by 24 December, 10:00 CET, for Christmas Eve',
+    'Bis 24. Dezember, 10:00 Uhr MEZ, bestellen und an Heiligabend verschenken',
+    'Commandez avant le 24 décembre à 10 h (CET) pour le réveillon',
+    'Haz tu pedido antes del 24 de diciembre a las 10:00 (CET) para Nochebuena',
   ],
   countdownOrder: [
     'Order in time for Christmas Eve',
@@ -209,10 +209,10 @@ const phrases = {
     '¿Cuándo podemos verla?',
   ],
   timeA: [
-    'Look for your story within an hour. You have 12 hours to edit it before automatic approval; late orders get a shorter edit window. Within 24 hours of approval we’ll email your MP4 for mobile and TV.',
-    'Deine Geschichte ist in etwa einer Stunde fertig. Du hast 12 Stunden Zeit, sie anzupassen, danach wird sie automatisch freigegeben; bei späten Bestellungen ist die Frist kürzer. Innerhalb von 24 Stunden nach Freigabe schicken wir dir den MP4-Link für Handy und TV per E-Mail.',
-    'Votre histoire arrive en une heure environ. Vous avez 12 heures pour la modifier avant validation automatique ; les commandes tardives ont un délai plus court. Sous 24 heures après validation, vous recevrez le lien du MP4 pour mobile et télévision.',
-    'Recibirás tu historia en aproximadamente una hora. Tienes 12 horas para editarla antes de la aprobación automática; los pedidos de última hora tienen un plazo más corto. En las 24 horas siguientes te enviaremos el enlace al MP4 para móvil y televisión.',
+    'Look for your story within an hour. You have 12 hours to edit it before automatic approval; late orders get a shorter edit window. Within a few hours of approval we’ll email your MP4 for mobile and TV.',
+    'Deine Geschichte ist in etwa einer Stunde fertig. Du hast 12 Stunden Zeit, sie anzupassen, danach wird sie automatisch freigegeben; bei späten Bestellungen ist die Frist kürzer. Wenige Stunden nach Freigabe schicken wir dir den MP4-Link für Handy und TV per E-Mail.',
+    'Votre histoire arrive en une heure environ. Vous avez 12 heures pour la modifier avant validation automatique ; les commandes tardives ont un délai plus court. Quelques heures après validation, vous recevrez le lien du MP4 pour mobile et télévision.',
+    'Recibirás tu historia en aproximadamente una hora. Tienes 12 horas para editarla antes de la aprobación automática; los pedidos de última hora tienen un plazo más corto. Pocas horas después te enviaremos el enlace al MP4 para móvil y televisión.',
   ],
   freeQ: [
     'Is the poster really free?',
@@ -330,10 +330,10 @@ const phrases = {
     'Disfrutadla juntos',
   ],
   step4Body: [
-    'Your film arrives as an MP4 within 24 hours of approval, ready for the phone or the TV on Christmas Eve.',
-    'Dein Film kommt innerhalb von 24 Stunden nach Freigabe als MP4, bereit für Handy oder Fernseher an Heiligabend.',
-    'Votre film arrive en MP4 sous 24 heures après validation, prêt pour le mobile ou la télévision le soir du réveillon.',
-    'Tu película llega en MP4 en las 24 horas siguientes a la aprobación, lista para el móvil o la tele en Nochebuena.',
+    'Your film arrives as an MP4 within a few hours of approval, ready for the phone or the TV on Christmas Eve.',
+    'Dein Film kommt wenige Stunden nach Freigabe als MP4, bereit für Handy oder Fernseher an Heiligabend.',
+    'Votre film arrive en MP4 quelques heures après validation, prêt pour le mobile ou la télévision le soir du réveillon.',
+    'Tu película llega en MP4 pocas horas después de la aprobación, lista para el móvil o la tele en Nochebuena.',
   ],
   example: ['Example', 'Beispiel', 'Exemple', 'Ejemplo'],
   scenesTitle: [
@@ -525,10 +525,10 @@ const phrases = {
     'Aprobar y crear mi película',
   ],
   render: [
-    'Your film is in production. Look for an email within 24 hours.',
-    'Dein Film entsteht. Du erhältst innerhalb von 24 Stunden eine E-Mail.',
-    'Votre film est en cours de création. Vous recevrez un e-mail sous 24 heures.',
-    'Estamos creando tu película. Recibirás un correo en 24 horas.',
+    'Your film is in production. Look for an email within a few hours.',
+    'Dein Film entsteht. Du erhältst in wenigen Stunden eine E-Mail.',
+    'Votre film est en cours de création. Vous recevrez un e-mail d’ici quelques heures.',
+    'Estamos creando tu película. Recibirás un correo en unas horas.',
   ],
   failed: [
     'We couldn’t complete the story. Contact support with your order email.',
