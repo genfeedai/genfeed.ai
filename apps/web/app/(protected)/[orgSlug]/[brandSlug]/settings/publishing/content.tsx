@@ -60,22 +60,11 @@ function valuesFromConfig(
   config: PublishingConfig | undefined,
 ): PublishingFormValues {
   return {
-    confidenceThreshold:
-      config?.autoPublish?.confidenceThreshold?.toString() ?? '0.8',
     cronExpression: config?.schedule?.cronExpression ?? '',
     isAutoPublishEnabled: Boolean(config?.autoPublish?.enabled),
     isScheduleEnabled: Boolean(config?.schedule?.enabled),
     timezone: config?.schedule?.timezone ?? 'UTC',
   };
-}
-
-function isValidThreshold(value: string): boolean {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return true;
-  }
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1;
 }
 
 function SettingsToggleRow({
@@ -128,7 +117,6 @@ function PublishingForm({ brandId, config, onSaved }: PublishingFormProps) {
   const [pending, setPending] = useState<Partial<PublishingFormValues>>({});
   // Text typed but not yet saved (saved on blur).
   const [cronDraft, setCronDraft] = useState<string | undefined>();
-  const [thresholdDraft, setThresholdDraft] = useState<string | undefined>();
   const [hasChosenCustom, setHasChosenCustom] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -137,7 +125,6 @@ function PublishingForm({ brandId, config, onSaved }: PublishingFormProps) {
     [pending, stored],
   );
   const cronExpression = cronDraft ?? values.cronExpression;
-  const confidenceThreshold = thresholdDraft ?? values.confidenceThreshold;
   const isCustomSchedule =
     hasChosenCustom ||
     resolveSchedulePresetValue(values.cronExpression) === CUSTOM_SCHEDULE_VALUE;
@@ -158,10 +145,6 @@ function PublishingForm({ brandId, config, onSaved }: PublishingFormProps) {
         const service = await getBrandsService();
         await service.updateAgentConfig(brandId, {
           autoPublish: {
-            confidenceThreshold:
-              next.confidenceThreshold.trim().length > 0
-                ? Number(next.confidenceThreshold)
-                : undefined,
             enabled: next.isAutoPublishEnabled,
             // Enabling auto-publish always turns the approval gate off. This
             // never sends `true`; re-enabling the gate happens elsewhere.
@@ -182,7 +165,6 @@ function PublishingForm({ brandId, config, onSaved }: PublishingFormProps) {
         // Saved or not, the stored config is the truth again.
         setPending({});
         setCronDraft(undefined);
-        setThresholdDraft(undefined);
         setIsSaving(false);
       }
     },
@@ -199,28 +181,6 @@ function PublishingForm({ brandId, config, onSaved }: PublishingFormProps) {
     }
     void save({ cronExpression: cronDraft });
   }, [cronDraft, save, values.cronExpression]);
-
-  const handleThresholdBlur = useCallback(() => {
-    if (thresholdDraft === undefined) {
-      return;
-    }
-    if (thresholdDraft.trim() === values.confidenceThreshold.trim()) {
-      setThresholdDraft(undefined);
-      return;
-    }
-    if (!isValidThreshold(thresholdDraft)) {
-      notifications.error(translateText('invalidConfidenceThreshold'));
-      setThresholdDraft(undefined);
-      return;
-    }
-    void save({ confidenceThreshold: thresholdDraft.trim() });
-  }, [
-    notifications,
-    save,
-    thresholdDraft,
-    translateText,
-    values.confidenceThreshold,
-  ]);
 
   const scheduleSelectValue = isCustomSchedule
     ? CUSTOM_SCHEDULE_VALUE
@@ -337,7 +297,7 @@ function PublishingForm({ brandId, config, onSaved }: PublishingFormProps) {
 
         <SettingsToggleRow
           agentConfirm="Lets approved posts publish without your review"
-          description={translateText('publishApprovedOutputsAutomaticallyWhen')}
+          description={translateText('publishApprovedOutputsAutomatically')}
           isChecked={values.isAutoPublishEnabled}
           isDisabled={isSaving}
           label={translateText('autoPublish')}
@@ -358,23 +318,6 @@ function PublishingForm({ brandId, config, onSaved }: PublishingFormProps) {
             </AlertDescription>
           </Alert>
         ) : null}
-
-        <SettingsRow
-          description={translateText('n01ScaleHigherMeans')}
-          htmlFor="confidence-threshold"
-          label={translateText('confidenceThreshold')}
-        >
-          <Input
-            aria-label={translateText('confidenceThreshold')}
-            disabled={isSaving || !values.isAutoPublishEnabled}
-            id="confidence-threshold"
-            inputMode="decimal"
-            placeholder="0.8"
-            value={confidenceThreshold}
-            onBlur={handleThresholdBlur}
-            onChange={(event) => setThresholdDraft(event.target.value)}
-          />
-        </SettingsRow>
       </SettingsSection>
     </div>
   );

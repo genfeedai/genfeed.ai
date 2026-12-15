@@ -3363,7 +3363,6 @@ export async function mockAutomationData(page: Page): Promise<void> {
               attributes: {
                 agentType: 'content',
                 autonomyMode: 'autopilot',
-                autoPublishConfidenceThreshold: 82,
                 consecutiveFailures: 0,
                 createdAt: twoDaysAgoIso,
                 creditsUsedThisWeek: 140,

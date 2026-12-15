@@ -184,7 +184,7 @@ describe('PATCH /brands/:id/agent-config (HTTP pipeline)', () => {
     await request(app.getHttpServer())
       .patch(`/brands/${brandId}/agent-config`)
       .send({
-        autoPublish: { confidenceThreshold: 0.8, enabled: true },
+        autoPublish: { enabled: true },
         schedule: {
           cronExpression: '0 9 * * *',
           enabled: true,

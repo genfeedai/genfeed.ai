@@ -42,7 +42,6 @@ export const agentStrategyAttributes = createEntityAttributes([
   'videoPreset',
   'videosPerDay',
   'preferredPostingTimes',
-  'autoPublishConfidenceThreshold',
   'budgetPolicy',
   'publishPolicy',
   'rankingPolicy',

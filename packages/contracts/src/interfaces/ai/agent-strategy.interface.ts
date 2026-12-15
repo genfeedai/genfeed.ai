@@ -31,7 +31,6 @@ export interface IAgentStrategy {
   creditsUsedToday: number;
   dailyCreditsUsed?: number;
   creditsUsedThisWeek: number;
-  autoPublishConfidenceThreshold?: number;
   requiresManualReactivation?: boolean;
   /** Set by the scheduler; cleared when the agent runs again. */
   pauseReason?: AgentStrategyPauseReason | null;
@@ -62,7 +61,6 @@ export interface ICreateAgentStrategyDto {
   minCreditThreshold?: number;
   model?: string;
   qualityTier?: 'budget' | 'balanced' | 'high_quality';
-  autoPublishConfidenceThreshold?: number;
   isActive?: boolean;
 }
 
