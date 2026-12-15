@@ -5,6 +5,7 @@ import type {
 import { resolveAllowedBrandIds } from '@api/collections/review-inbox/utils/review-inbox-brand-scope.util';
 import { PublishApprovalContractCodec } from '@api/publish-approvals/publish-approval-contract.codec';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import { readPublishApprovalMethod } from '@genfeedai/contracts';
 import type { IPublishApprovalHistoryItem } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
@@ -43,8 +44,8 @@ export class PublishApprovalHistoryService {
       take: PUBLISH_APPROVAL_HISTORY_LIMIT,
       where: {
         organizationId: input.organizationId,
-        ...(brandIds ? { brandId: { in: brandIds } } : {}),
-        post: { isDeleted: false },
+        brandId: brandIds ? { in: brandIds } : undefined,
+        post: { is: scopedWhere(input.organizationId) },
       },
     });
 

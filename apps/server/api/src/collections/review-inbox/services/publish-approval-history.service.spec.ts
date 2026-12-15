@@ -144,7 +144,7 @@ describe('PublishApprovalHistoryService', () => {
     expect(where).toEqual({
       ...(expected ? { brandId: expected } : {}),
       organizationId: 'org-1',
-      post: { isDeleted: false },
+      post: { is: { isDeleted: false, organizationId: 'org-1' } },
     });
   });
 });
