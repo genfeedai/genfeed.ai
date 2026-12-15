@@ -87,8 +87,11 @@ export const SITE_DIRECTORY: readonly DirectorySection[] = [
       ...Array.from(publicGifts.values())
         .filter((page) => page.locale === 'en')
         .map((page) => ({ href: page.path, label: page.title })),
-      { href: '/christmas', label: 'Christmas films' },
-      { href: '/christmas/photos', label: 'Christmas photos' },
+      { href: '/christmas', label: LOCALIZED_PAGES['/christmas'].title },
+      {
+        href: '/christmas/photos',
+        label: LOCALIZED_PAGES['/christmas/photos'].title,
+      },
       { href: '/tools', label: 'Free tools' },
       { href: '/tools/ai-model-selector', label: 'Free AI model selector' },
       { href: '/tools/youtube-outliers', label: 'Free YouTube outlier finder' },

@@ -34,6 +34,7 @@ import {
   ChristmasGalleryProvider,
   ChristmasLookTile,
 } from './christmas-gallery';
+import { christmasMedia } from './christmas-media';
 import { CHRISTMAS_PATH } from './christmas-page-data';
 import ChristmasPageShell from './christmas-page-shell';
 import ChristmasPageViewed from './christmas-page-viewed';
@@ -48,7 +49,7 @@ export interface ChristmasPhotoLandingProps {
 }
 
 /** The ordinary, natural "before" photo the Christmas looks are compared with. */
-const BEFORE_PHOTO_URL = cdnAsset('/assets/events/christmas-before.webp');
+const BEFORE_PHOTO_URL = cdnAsset(christmasMedia.beforePhoto);
 
 const SECTION = 'container mx-auto px-6 pb-16 md:pb-24';
 

@@ -302,7 +302,15 @@ test('only the protected marketing reader consumes optional display inputs', () 
     ...pins,
     GH_TOKEN: `\${{ steps.display-token.outputs.token }}`,
   });
-  assert.equal(verify.run, 'bun apps/marketing/scripts/import-gift-content.ts');
+  assert.deepEqual(verify.run.trim().split('\n'), [
+    'set -euo pipefail',
+    '# A rollback to a single-file reader still verifies its own digest.',
+    'if [[ "$CONTENT_DIGEST" == v1:* && ! -f apps/marketing/src/data/christmas-content.ts ]]; then',
+    `  single="\${CONTENT_DIGEST#v1:}"`,
+    `  export CONTENT_DIGEST="\${single%%:*}"`,
+    'fi',
+    'bun apps/marketing/scripts/import-gift-content.ts',
+  ]);
   delete check.env;
   delete mint.with;
   delete verify.env;
@@ -369,6 +377,34 @@ test('direct verification is master-only with no deploy credentials, staging or 
   }
 });
 
+test('a rollback reader gets only its verified gift digest', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'display-reader-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const script = parseYaml(publicDeployVercel).jobs.deploy.steps.find(
+    (step) => step.name === 'Verify pinned display input',
+  ).run;
+  const gift = 'b'.repeat(64);
+  const pair = `v1:${gift}:${'c'.repeat(64)}`;
+  function read(digest, cwd) {
+    const result = spawnSync(
+      'bash',
+      ['-c', `bun() { echo "$CONTENT_DIGEST"; }\n${script}`],
+      {
+        cwd,
+        encoding: 'utf8',
+        env: { CONTENT_DIGEST: digest },
+      },
+    );
+    assert.equal(result.status, 0);
+    return result.stdout.trim();
+  }
+  const current = fileURLToPath(new URL('../..', import.meta.url));
+  assert.equal(read(pair, current), pair);
+  assert.equal(read(pair, dir), gift);
+  assert.equal(read(gift, current), gift);
+  assert.equal(read(gift, dir), gift);
+});
+
 test('display configuration skips absent pins and rejects incomplete or untrusted input', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'display-config-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -417,8 +453,16 @@ test('display configuration skips absent pins and rejects incomplete or untruste
     { CONTENT_REPOSITORY: 'org/example' },
     { CONTENT_COMMIT: 'master' },
     { CONTENT_DIGEST: 'bad' },
+    { CONTENT_DIGEST: `v1:${pins.CONTENT_DIGEST}:` },
+    { CONTENT_DIGEST: `v2:${pins.CONTENT_DIGEST}:${pins.CONTENT_DIGEST}` },
   ])
     assert.deepEqual(check(invalid), [1, '']);
+  assert.deepEqual(
+    check({
+      CONTENT_DIGEST: `v1:${pins.CONTENT_DIGEST}:${pins.CONTENT_DIGEST}`,
+    }),
+    check({}),
+  );
   assert.deepEqual(check({}), [
     0,
     'enabled=true\nTURBO_CACHE=local:rw\nTURBO_TOKEN=\n',
