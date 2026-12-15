@@ -201,7 +201,9 @@ export function splitStudioSettingsPatch(
     ) {
       continue;
     }
-    if (bridgedKeys.includes(key)) {
+    if (key === 'modelKey' && typeof value === 'string') {
+      bridged.modelKey = toGenerationSetupModelKey(value);
+    } else if (bridgedKeys.includes(key)) {
       (bridged as Record<string, unknown>)[key] = value;
     } else {
       (residual as Record<string, unknown>)[key] = value;

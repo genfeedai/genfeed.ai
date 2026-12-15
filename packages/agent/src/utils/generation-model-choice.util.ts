@@ -1,4 +1,3 @@
-import type { GenerationModel } from '@genfeedai/agent/services/agent-api.service';
 import type { RouterPriority } from '@genfeedai/contracts';
 import type { GenerationSetupValues } from '@genfeedai/contracts/interfaces/studio/generation-setup.interface';
 import { getGenerationSetup } from '@ui/dropdowns/generation-setup/generation-setup.store';
@@ -30,12 +29,31 @@ export const NO_MODEL_CHOICE: GenerationModelChoice = {
   isAutoMode: false,
 };
 
-type SavedMediaModels = Partial<
-  Record<
-    'defaultImageModel' | 'defaultImageToVideoModel' | 'defaultVideoModel',
-    string | null
-  >
+type SavedMediaModelField =
+  | 'defaultImageEditModel'
+  | 'defaultImageModel'
+  | 'defaultImageToVideoModel'
+  | 'defaultMusicModel'
+  | 'defaultVideoModel'
+  | 'defaultVoiceModel';
+
+/** The saved default models a brand or an organization can carry. */
+export type SavedMediaModels = Partial<
+  Record<SavedMediaModelField, string | null>
 >;
+
+export interface SavedGenerationModel {
+  modelKey: string;
+  source: 'brand' | 'organization';
+}
+
+const SAVED_MODEL_FIELDS = {
+  image: 'defaultImageModel',
+  'image-edit': 'defaultImageEditModel',
+  music: 'defaultMusicModel',
+  video: 'defaultVideoModel',
+  voice: 'defaultVoiceModel',
+} as const satisfies Record<string, SavedMediaModelField>;
 
 /**
  * Reads the shared generation-setup scope's model/priority/outputs prefs,
@@ -72,8 +90,9 @@ export function resolveGenerationModelStart(
 }
 
 /**
- * The saved default a card starts on when nobody chose a model: the brand's,
- * then the organization's. A default outside the offered models is skipped.
+ * The saved default that applies when nobody chose a model: the brand's, then
+ * the organization's. A default outside the offered models is skipped; leave
+ * `models` out while the offer is still unknown.
  */
 export function findSavedGenerationModel({
   brand,
@@ -83,19 +102,23 @@ export function findSavedGenerationModel({
   organization,
 }: {
   brand: SavedMediaModels | null | undefined;
-  generationType: 'image' | 'video';
+  generationType: keyof typeof SAVED_MODEL_FIELDS;
   hasStartFrame: boolean;
-  models: readonly GenerationModel[];
+  models: readonly { key: string }[] | undefined;
   organization: SavedMediaModels | null | undefined;
-}): string | undefined {
+}): SavedGenerationModel | undefined {
   const field =
-    generationType === 'image'
-      ? 'defaultImageModel'
-      : hasStartFrame
-        ? 'defaultImageToVideoModel'
-        : 'defaultVideoModel';
-  return [brand?.[field], organization?.[field]].find(
-    (saved): saved is string =>
-      Boolean(saved) && models.some((model) => model.key === saved),
-  );
+    generationType === 'video' && hasStartFrame
+      ? 'defaultImageToVideoModel'
+      : SAVED_MODEL_FIELDS[generationType];
+  for (const source of ['brand', 'organization'] as const) {
+    const modelKey = (source === 'brand' ? brand : organization)?.[field];
+    if (
+      modelKey &&
+      (!models || models.some((model) => model.key === modelKey))
+    ) {
+      return { modelKey, source };
+    }
+  }
+  return undefined;
 }

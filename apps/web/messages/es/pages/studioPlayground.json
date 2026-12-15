@@ -113,6 +113,10 @@
     "availableCredits": "{credits} disponibles",
     "balanceLoading": "Cargando el saldo…",
     "balanceUnavailable": "Saldo no disponible",
+    "savedModel": {
+      "brand": "{model} · Definido por tu marca",
+      "organization": "{model} · Definido por tu organización"
+    },
     "estimateAfterSelection": "Estimación disponible tras elegir el modelo",
     "estimateLoading": "Cargando la estimación…",
     "estimateUnavailable": "Estimación no disponible",

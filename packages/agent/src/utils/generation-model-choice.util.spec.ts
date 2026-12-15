@@ -25,9 +25,15 @@ describe('findSavedGenerationModel', () => {
         models,
         organization: { defaultImageModel: 'org-model' },
       });
-    expect(find('brand-model')).toBe('brand-model');
-    expect(find(null)).toBe('org-model');
-    expect(find('retired-model')).toBe('org-model');
+    expect(find('brand-model')).toEqual({
+      modelKey: 'brand-model',
+      source: 'brand',
+    });
+    expect(find(null)).toEqual({
+      modelKey: 'org-model',
+      source: 'organization',
+    });
+    expect(find('retired-model')?.modelKey).toBe('org-model');
   });
 
   it('uses the image-to-video default only with a start frame', () => {
@@ -42,8 +48,37 @@ describe('findSavedGenerationModel', () => {
         models,
         organization: null,
       });
-    expect(find(true)).toBe('animate-model');
-    expect(find(false)).toBe('brand-model');
+    expect(find(true)?.modelKey).toBe('animate-model');
+    expect(find(false)?.modelKey).toBe('brand-model');
+  });
+
+  it.each([
+    ['image-edit', 'defaultImageEditModel'],
+    ['music', 'defaultMusicModel'],
+    ['voice', 'defaultVoiceModel'],
+  ] as const)('reads the %s default from its own field', (type, field) => {
+    const find = (brand: Record<string, string>) =>
+      findSavedGenerationModel({
+        brand,
+        generationType: type,
+        hasStartFrame: false,
+        models,
+        organization: null,
+      });
+    expect(find({ [field]: 'brand-model' })?.modelKey).toBe('brand-model');
+    expect(find({ defaultImageModel: 'brand-model' })).toBeUndefined();
+  });
+
+  it('trusts the default while the offered models are still loading', () => {
+    expect(
+      findSavedGenerationModel({
+        brand: { defaultImageModel: 'not-loaded-yet' },
+        generationType: 'image',
+        hasStartFrame: false,
+        models: undefined,
+        organization: null,
+      })?.modelKey,
+    ).toBe('not-loaded-yet');
   });
 });
 

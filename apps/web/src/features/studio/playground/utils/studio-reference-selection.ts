@@ -4,6 +4,7 @@ import type {
   StudioPlaygroundReferenceRole,
   StudioPlaygroundType,
 } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
+import type { StudioWorkspaceScope } from '@/features/studio/props/studio-playground-workspace.props';
 
 export function getStudioReferenceKind(
   contentType: string,
@@ -38,6 +39,38 @@ export function resolveStudioUploadReferenceRole(
   if (type === 'video')
     return kind === 'video' ? 'videoReference' : 'startFrame';
   return type === 'image-edit' ? 'editSource' : 'reference';
+}
+
+const IMAGE_INPUT_ROLES: readonly (
+  | StudioPlaygroundReferenceRole
+  | undefined
+)[] = ['reference', 'startFrame', 'endFrame'];
+
+/**
+ * Whether the request carries an image, the server's own test for choosing
+ * the image-to-video default.
+ */
+export function hasStudioImageInput({
+  attachments,
+  contentReferences,
+  getAttachmentRole,
+  type,
+}: Pick<
+  StudioWorkspaceScope,
+  'attachments' | 'contentReferences' | 'getAttachmentRole' | 'type'
+>): boolean {
+  return (
+    contentReferences.some(({ role }) => IMAGE_INPUT_ROLES.includes(role)) ||
+    attachments.some((attachment) =>
+      IMAGE_INPUT_ROLES.includes(
+        resolveStudioUploadReferenceRole(
+          attachment.kind,
+          type,
+          getAttachmentRole(attachment),
+        ),
+      ),
+    )
+  );
 }
 
 export function studioAudioReferenceIds(
