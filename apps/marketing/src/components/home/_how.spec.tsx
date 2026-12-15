@@ -33,6 +33,12 @@ function stubObserver(): void {
   );
 }
 
+/** A faded-out class anywhere in the scene is a blank a visitor would see. */
+function expectNothingHidden(): void {
+  const scene = screen.getByTestId('home-how-scene');
+  expect(scene.querySelectorAll('.opacity-0, [data-reveal]')).toHaveLength(0);
+}
+
 describe('HomeHow', () => {
   it('renders the section heading', () => {
     render(<HomeHow />);
@@ -73,16 +79,15 @@ describe('HomeHow', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
-  it('rests on the finished picture: connected, answered, and the work moved on', () => {
+  it('opens with every card filled in, before anything has run', () => {
     render(<HomeHow />);
 
     expect(screen.getByTestId('home-how-scene')).toHaveAttribute(
       'data-phase',
-      'done',
+      'start',
     );
-    expect(screen.getByText('Connected')).toBeInTheDocument();
-    expect(screen.getByText('Scheduled')).toBeInTheDocument();
-    expect(screen.getByText('Published')).toBeInTheDocument();
+    expect(screen.getAllByText('Needs review')).toHaveLength(4);
+    expectNothingHidden();
   });
 
   describe('when it plays', () => {
@@ -117,6 +122,27 @@ describe('HomeHow', () => {
 
       act(() => vi.advanceTimersByTime(1500));
       expect(screen.getByText('Published')).toBeInTheDocument();
+    });
+
+    it('keeps every card filled at each step, then stays finished', () => {
+      render(<HomeHow />);
+
+      act(() => notify(true));
+      for (const ms of [900, 1500, 1400, 1700, 1500]) {
+        expectNothingHidden();
+        act(() => vi.advanceTimersByTime(ms));
+      }
+
+      act(() => notify(false));
+      act(() => notify(true));
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(screen.getByTestId('home-how-scene')).toHaveAttribute(
+        'data-phase',
+        'done',
+      );
+      expect(screen.getByText('Connected')).toBeInTheDocument();
+      expect(screen.getByText('Scheduled')).toBeInTheDocument();
+      expectNothingHidden();
     });
   });
 });
