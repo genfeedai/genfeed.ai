@@ -33,7 +33,7 @@ import type {
   ExecutableNode,
   ExecutionContext,
 } from '@genfeedai/workflows/engine';
-import { getExecutableNodeOperationId } from '@genfeedai/workflows/engine';
+import { unwrapExecutableActionNode } from '@genfeedai/workflows/engine';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -253,7 +253,8 @@ export class WorkflowMediaBillingPlanService {
           args.node.id,
           frozen.actionId,
         ) ||
-      getExecutableNodeOperationId(args.node) !== frozen.actionId
+      // The engine hands its executors the node already unwrapped.
+      unwrapExecutableActionNode(args.node).type !== frozen.actionId
     )
       unavailable('Workflow operation differs from its frozen execution');
     const prepared = await this.preparation.prepareNode(

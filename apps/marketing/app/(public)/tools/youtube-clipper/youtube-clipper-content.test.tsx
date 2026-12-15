@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { hydrateAfterTyping } from '@web-hooks/ui/use-early-input/hydrate-after-typing.testing';
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import YoutubeClipperContent from './youtube-clipper-content';
@@ -166,5 +167,20 @@ describe('YoutubeClipperContent', () => {
     expect(
       screen.queryByRole('link', { name: 'Create workspace and continue' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('can be submitted with text typed before the page finished loading', async () => {
+    await hydrateAfterTyping(
+      <YoutubeClipperContent />,
+      'YouTube URL',
+      'https://www.youtube.com/watch?v=abc12345',
+    );
+
+    expect(screen.getByLabelText('YouTube URL')).toHaveValue(
+      'https://www.youtube.com/watch?v=abc12345',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Analyze YouTube video' }),
+    ).toBeEnabled();
   });
 });

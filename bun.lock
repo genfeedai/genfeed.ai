@@ -1405,6 +1405,7 @@
     },
   },
   "patchedDependencies": {
+    "next@16.4.6": "patches/next@16.4.6.patch",
     "nextra-theme-docs@4.6.1": "patches/nextra-theme-docs@4.6.1.patch",
   },
   "overrides": {

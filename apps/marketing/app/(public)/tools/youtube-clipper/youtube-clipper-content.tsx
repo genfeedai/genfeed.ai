@@ -20,6 +20,7 @@ import { Progress } from '@ui/primitives/progress';
 import { Heading } from '@ui/typography/heading';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
+import { useEarlyInput } from '@web-hooks/ui/use-early-input';
 import {
   WEBSITE_ANALYTICS_EVENTS,
   type WebsiteAnalyticsEventProperties,
@@ -122,6 +123,7 @@ function RecommendationCard({
 
 export default function YoutubeClipperContent(): React.ReactElement {
   const [youtubeUrl, setYoutubeUrl] = useState('');
+  const urlRef = useEarlyInput(setYoutubeUrl);
   const [session, setSession] =
     useState<IPublicYoutubeClipperToolSession | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -296,6 +298,7 @@ export default function YoutubeClipperContent(): React.ReactElement {
             label="YouTube URL"
           >
             <Input
+              ref={urlRef}
               autoComplete="url"
               maxLength={2048}
               onChange={(event) => setYoutubeUrl(event.target.value)}
