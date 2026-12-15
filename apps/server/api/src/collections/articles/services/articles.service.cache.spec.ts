@@ -1,3 +1,4 @@
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { describe, expect, it, vi } from 'vitest';
 
 // `@genfeedai/prisma` re-exports the generated PrismaClient (packages/prisma/
@@ -120,6 +121,7 @@ describe('ArticlesService cache invalidation', () => {
       new ArticleVersionService(logger),
       new ArticleInsightsService(logger, configService),
       new ArticleRemixService(logger),
+      testTextTaskModel(),
       undefined, // notificationsService
       undefined, // organizationSettingsService
       undefined, // articlesContentService

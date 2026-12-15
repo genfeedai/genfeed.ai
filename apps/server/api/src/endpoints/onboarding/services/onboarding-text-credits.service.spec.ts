@@ -1,4 +1,5 @@
 import { OnboardingTextCreditsService } from '@api/endpoints/onboarding/services/onboarding-text-credits.service';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { ActivitySource } from '@genfeedai/contracts';
 
 describe('OnboardingTextCreditsService', () => {
@@ -24,6 +25,7 @@ describe('OnboardingTextCreditsService', () => {
       credits as never,
       queue as never,
       models as never,
+      testTextTaskModel(),
     );
   });
 

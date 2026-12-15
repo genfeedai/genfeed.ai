@@ -47,6 +47,7 @@ import { NotificationsModule } from '@api/services/notifications/notifications.m
 import { PromptBuilderModule } from '@api/services/prompt-builder/prompt-builder.module';
 import { RouterModule } from '@api/services/router/router.module';
 import { SeoModule } from '@api/services/seo/seo.module';
+import { TextTaskModelModule } from '@api/services/text-task-model/text-task-model.module';
 import { ConfigModule } from '@libs/config/config.module';
 import { Module } from '@nestjs/common';
 
@@ -68,6 +69,7 @@ import { Module } from '@nestjs/common';
     ArticlesService,
   ],
   imports: [
+    TextTaskModelModule,
     PlatformSettingsModule,
     EvaluationReadModule,
     ActivitiesModule,

@@ -195,4 +195,24 @@ export class CreateBrandDto {
     required: false,
   })
   readonly defaultMusicModel?: string;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Text model that writes new copy for the brand',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultCopywritingModel?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Text model that rewrites existing copy for the brand',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultRewritingModel?: string | null;
 }

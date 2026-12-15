@@ -12,7 +12,6 @@ import {
 } from '@api/helpers/utils/credits/organization-credits-gate.util';
 import type { TextByokDispatch } from '@api/services/byok/text-dispatch-byok.util';
 import { TextGenerationCreditsService } from '@api/services/byok/text-generation-credits.service';
-import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import type { Request } from 'express';
@@ -37,15 +36,17 @@ export class ArticleGenerationCreditsService {
   async admitGeneration(
     request: Request,
     organizationId: string,
+    brandId: string | undefined,
     dto: GenerateArticlesDto,
   ): Promise<TextByokDispatch | undefined> {
     const modelConfig =
       await this.articlesService.resolveArticleCycleModelConfig(
         organizationId,
+        brandId,
         dto.model,
       );
     const billedModels = [
-      modelConfig.generationModel || LLM_DEFAULTS.contentWriting,
+      modelConfig.generationModel,
       modelConfig.reviewModel || DEFAULT_MINI_TEXT_MODEL,
       modelConfig.updateModel || DEFAULT_MINI_TEXT_MODEL,
     ];

@@ -1,14 +1,12 @@
 import { BrandRemixGenerationService } from '@api/collections/content-runs/services/brand-remix-generation.service';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { ContentRunStatus, ModelCategory } from '@genfeedai/contracts';
 import {
   type BrandRemixRunConfig,
   brandRemixRunConfigSchema,
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
-import {
-  LLM_DEFAULTS,
-  sourcePostVariationCredits,
-} from '@genfeedai/contracts/constants';
+import { sourcePostVariationCredits } from '@genfeedai/contracts/constants';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const instant = '2026-09-24T12:00:00.000Z';
@@ -98,6 +96,7 @@ describe('BrandRemixGenerationService exact quotes', () => {
   };
   const runtime = { now: () => now, randomId: vi.fn() };
   let service: BrandRemixGenerationService;
+  const textTaskModel = testTextTaskModel({ copywriting: 'openai/saved' });
   const quote = () =>
     service.quote('org-1', 'run-1', user as never, {
       expectedRevision: 1,
@@ -160,6 +159,7 @@ describe('BrandRemixGenerationService exact quotes', () => {
       imageCredits as never,
       models as never,
       prisma as never,
+      textTaskModel,
       runtime,
     );
   });
@@ -209,14 +209,14 @@ describe('BrandRemixGenerationService exact quotes', () => {
     );
   });
 
-  it('quotes copy with canonical model and credits and rejects arbitrary copy models', async () => {
+  it('quotes copy on the saved copywriting model and credits and rejects arbitrary copy models', async () => {
     config.draft.output = { kind: 'copy', count: 3 };
-    await expect(quote()).rejects.toThrow('canonical content-writing model');
+    await expect(quote()).rejects.toThrow('saved copywriting model');
     await service.quote('org-1', 'run-1', user as never, {
       expectedRevision: 1,
     });
     expect(config.generationQuote).toMatchObject({
-      model: LLM_DEFAULTS.contentWriting,
+      model: 'openai/saved',
       billingMode: 'credits',
       unitCredits: sourcePostVariationCredits(1),
       total: 3 * sourcePostVariationCredits(1),

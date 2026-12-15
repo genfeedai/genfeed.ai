@@ -3,9 +3,11 @@ import { z } from 'zod';
 
 export const brandSchema = z.object({
   backgroundColor: z.string().optional(),
+  defaultCopywritingModel: z.string().nullable().optional(),
   defaultImageModel: z.string().nullable().optional(),
   defaultImageToVideoModel: z.string().nullable().optional(),
   defaultMusicModel: z.string().nullable().optional(),
+  defaultRewritingModel: z.string().nullable().optional(),
   defaultVideoModel: z.string().nullable().optional(),
   description: z.string().optional(),
   fontFamily: z.string().optional(),

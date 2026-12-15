@@ -198,6 +198,7 @@ import { ScriptGenerationService } from '@api/services/script-generation/script-
 import { SeoModule } from '@api/services/seo/seo.module';
 import { SignupPrefillModule } from '@api/services/signup-prefill/signup-prefill.module';
 import { SkillRuntimeModule } from '@api/services/skill-runtime/skill-runtime.module';
+import { TextTaskModelModule } from '@api/services/text-task-model/text-task-model.module';
 import { TurboRunModule } from '@api/services/turbo-run/turbo-run.module';
 import { TypedDecisionsModule } from '@api/services/typed-decisions/typed-decisions.module';
 import { UploadsModule } from '@api/services/uploads/uploads.module';
@@ -222,6 +223,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentWorkObjectService,
   ],
   imports: [
+    TextTaskModelModule,
     BrandCopyCheckModule,
     BrandAccessModule,
     FilesClientModule,

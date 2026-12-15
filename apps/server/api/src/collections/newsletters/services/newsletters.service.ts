@@ -20,6 +20,7 @@ import { AgentArtifactReferenceService, scopedWhere } from '@api/index';
 import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
@@ -205,6 +206,7 @@ export class NewslettersService
     private readonly brandsService: BrandsService,
     private readonly agentArtifactReferenceService: AgentArtifactReferenceService,
     private readonly harnessGenerationService: HarnessGenerationService,
+    private readonly textTaskModel: TextTaskModelService,
     @Optional() private readonly moduleRef?: ModuleRef,
   ) {
     super(prisma, 'newsletter', logger);
@@ -709,7 +711,10 @@ export class NewslettersService
           },
           { content: prompt, role: 'user' },
         ],
-        model: LLM_DEFAULTS.contentWriting,
+        model: await this.textTaskModel.resolve('copywriting', {
+          brandId: state.ctx.brandId,
+          organizationId: state.ctx.organizationId,
+        }),
         temperature: 0.55,
       });
       generatedContent = completion.choices?.[0]?.message?.content?.trim();

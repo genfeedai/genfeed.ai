@@ -192,7 +192,7 @@ describe('BrandWritingVoiceEditor', () => {
     );
     expect(
       screen.getByRole('combobox', {
-        name: 'Brand Content Generation Model Override',
+        name: 'Brand agent text model override',
       }),
     ).toBeInTheDocument();
     expect(
@@ -218,7 +218,7 @@ describe('BrandWritingVoiceEditor', () => {
     );
 
     const modelPicker = screen.getByRole('combobox', {
-      name: 'Brand Content Generation Model Override',
+      name: 'Brand agent text model override',
     });
     await waitFor(() => expect(modelPicker).toHaveTextContent(/^Luna$/));
   });

@@ -4,20 +4,19 @@ import {
   generationFailureMessage,
   isOwnedPost,
   isTwitterPlatform,
-  resolveByokApiKeyOverride,
+  resolveTextDispatch,
   threadExpansionBlockReason,
 } from '@api/collections/posts/controllers/operations/posts-generation.helpers';
 import { ExpandToThreadDto } from '@api/collections/posts/dto/expand-thread.dto';
 import { PostGenerationService } from '@api/collections/posts/services/post-generation.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
-import { DEFAULT_MINI_TEXT_MODEL } from '@api/constants/default-mini-text-model.constant';
 import { Credits } from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
-import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
+import { UseTextTaskCredits } from '@api/helpers/guards/credits/text-task-credits.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { API_KEY_POST_DRAFTING_SCOPES } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
@@ -56,11 +55,10 @@ export class PostsThreadDraftController {
   @Credits({
     allowByokBypass: true,
     description: 'Thread draft (text model)',
-    modelKey: DEFAULT_MINI_TEXT_MODEL,
     provider: ByokProvider.OPENROUTER,
     source: ActivitySource.POST_ENHANCEMENT,
   })
-  @UseGuards(CreditsGuard)
+  @UseTextTaskCredits('copywriting')
   @UseInterceptors(CreditsInterceptor)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async draftThread(
@@ -97,7 +95,7 @@ export class PostsThreadDraftController {
         originalPost,
         dto,
         user,
-        resolveByokApiKeyOverride(request),
+        resolveTextDispatch(request),
       );
       return drafted;
     } catch (error: unknown) {

@@ -12,28 +12,54 @@ import TextModelSelectItems from '@/features/models/components/models/TextModelS
 import MixedBadge from '@/features/settings/modal/MixedBadge';
 import type { TextSectionProps } from '@/features/settings/props/organization-generation-defaults-text-section.props';
 
+const TEXT_ROWS = [
+  {
+    description: 'copywritingDescription',
+    field: 'defaultCopywritingModel',
+    id: 'org-default-copywriting-model',
+    label: 'copywritingModel',
+    placeholder: 'selectATextModel',
+  },
+  {
+    description: 'rewritingDescription',
+    field: 'defaultRewritingModel',
+    id: 'org-default-rewriting-model',
+    label: 'rewritingModel',
+    placeholder: 'selectATextModel',
+  },
+  {
+    description: 'agentTextDescription',
+    field: 'defaultModel',
+    id: 'org-default-content-model',
+    label: 'agentTextModel',
+    placeholder: 'selectATextModel',
+  },
+  {
+    description: null,
+    field: 'defaultModelReview',
+    id: 'org-default-content-review-model',
+    label: 'contentReviewModel',
+    placeholder: 'selectAReviewModel',
+  },
+  {
+    description: null,
+    field: 'defaultModelUpdate',
+    id: 'org-default-content-revision-model',
+    label: 'contentRevisionModel',
+    placeholder: 'selectARevisionModel',
+  },
+] as const;
+
 export default function OrganizationGenerationDefaultsTextSection({
   textModelOptions,
-  defaultModel,
-  defaultModelReview,
-  defaultModelUpdate,
+  values,
   mixedFields,
-  onDefaultModelChange,
-  onDefaultModelReviewChange,
-  onDefaultModelUpdateChange,
+  onChange,
 }: TextSectionProps) {
   const translate = useTranslations(
     'pages.organizationSettings.generationDefaults',
   );
   const translateMultiOrg = useTranslations('common.settings.multiOrg');
-
-  const isDefaultModelMixed = Boolean(mixedFields?.has('defaultModel'));
-  const isDefaultModelReviewMixed = Boolean(
-    mixedFields?.has('defaultModelReview'),
-  );
-  const isDefaultModelUpdateMixed = Boolean(
-    mixedFields?.has('defaultModelUpdate'),
-  );
 
   return (
     <SettingsSection
@@ -41,119 +67,47 @@ export default function OrganizationGenerationDefaultsTextSection({
       description={translate('controlsTheBaselineModelsUsed')}
       title={translate('textContent')}
     >
-      <SettingsRow
-        badge={
-          isDefaultModelMixed ? (
-            <MixedBadge testId="mixed-badge-defaultModel" />
-          ) : null
-        }
-        htmlFor="org-default-content-model"
-        label={translate('contentGenerationModel')}
-      >
-        <Select
-          onValueChange={(value) =>
-            onDefaultModelChange(value === 'none' ? '' : value)
-          }
-          value={isDefaultModelMixed ? '' : defaultModel || 'none'}
-        >
-          <SelectTrigger id="org-default-content-model" className="w-full">
-            <SelectValue
-              placeholder={
-                isDefaultModelMixed
-                  ? translateMultiOrg('mixed')
-                  : translate('selectATextModel')
-              }
-            />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">
-              {translate('useSystemDefault')}
-            </SelectItem>
-            <TextModelSelectItems
-              options={textModelOptions}
-              savedKey={defaultModel}
-            />
-          </SelectContent>
-        </Select>
-      </SettingsRow>
+      {TEXT_ROWS.map(({ description, field, id, label, placeholder }) => {
+        const isMixed = Boolean(mixedFields?.has(field));
 
-      <SettingsRow
-        badge={
-          isDefaultModelReviewMixed ? (
-            <MixedBadge testId="mixed-badge-defaultModelReview" />
-          ) : null
-        }
-        htmlFor="org-default-content-review-model"
-        label={translate('contentReviewModel')}
-      >
-        <Select
-          onValueChange={(value) =>
-            onDefaultModelReviewChange(value === 'none' ? '' : value)
-          }
-          value={isDefaultModelReviewMixed ? '' : defaultModelReview || 'none'}
-        >
-          <SelectTrigger
-            id="org-default-content-review-model"
-            className="w-full"
+        return (
+          <SettingsRow
+            key={field}
+            badge={
+              isMixed ? <MixedBadge testId={`mixed-badge-${field}`} /> : null
+            }
+            description={description ? translate(description) : undefined}
+            htmlFor={id}
+            label={translate(label)}
           >
-            <SelectValue
-              placeholder={
-                isDefaultModelReviewMixed
-                  ? translateMultiOrg('mixed')
-                  : translate('selectAReviewModel')
+            <Select
+              onValueChange={(value) =>
+                onChange(field, value === 'none' ? '' : value)
               }
-            />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">
-              {translate('useSystemDefault')}
-            </SelectItem>
-            <TextModelSelectItems
-              options={textModelOptions}
-              savedKey={defaultModelReview}
-            />
-          </SelectContent>
-        </Select>
-      </SettingsRow>
-
-      <SettingsRow
-        badge={
-          isDefaultModelUpdateMixed ? (
-            <MixedBadge testId="mixed-badge-defaultModelUpdate" />
-          ) : null
-        }
-        htmlFor="org-default-content-revision-model"
-        label={translate('contentRevisionModel')}
-      >
-        <Select
-          onValueChange={(value) =>
-            onDefaultModelUpdateChange(value === 'none' ? '' : value)
-          }
-          value={isDefaultModelUpdateMixed ? '' : defaultModelUpdate || 'none'}
-        >
-          <SelectTrigger
-            id="org-default-content-revision-model"
-            className="w-full"
-          >
-            <SelectValue
-              placeholder={
-                isDefaultModelUpdateMixed
-                  ? translateMultiOrg('mixed')
-                  : translate('selectARevisionModel')
-              }
-            />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">
-              {translate('useSystemDefault')}
-            </SelectItem>
-            <TextModelSelectItems
-              options={textModelOptions}
-              savedKey={defaultModelUpdate}
-            />
-          </SelectContent>
-        </Select>
-      </SettingsRow>
+              value={isMixed ? '' : values[field] || 'none'}
+            >
+              <SelectTrigger id={id} className="w-full">
+                <SelectValue
+                  placeholder={
+                    isMixed
+                      ? translateMultiOrg('mixed')
+                      : translate(placeholder)
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">
+                  {translate('useSystemDefault')}
+                </SelectItem>
+                <TextModelSelectItems
+                  options={textModelOptions}
+                  savedKey={values[field]}
+                />
+              </SelectContent>
+            </Select>
+          </SettingsRow>
+        );
+      })}
 
       <p className="text-xs text-muted-foreground">
         {translate('autoKeepsTheSystemSelected')}

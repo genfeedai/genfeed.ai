@@ -2,6 +2,8 @@ import { ContentGeneratorService } from '@api/collections/content-intelligence/s
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { ContentWritingHandler } from '@api/services/skill-executor/handlers/content-writing.handler';
 import { SkillBrandBriefService } from '@api/services/skill-executor/skill-brand-brief.service';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -42,6 +44,7 @@ describe('ContentWritingHandler', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ContentWritingHandler,
+        { provide: TextTaskModelService, useValue: testTextTaskModel() },
         {
           provide: ContentGeneratorService,
           useValue: mockContentGeneratorService,

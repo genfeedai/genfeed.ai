@@ -5,12 +5,14 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 
 /** Saved default-model fields of organizations and brands, by what they run. */
 const DEFAULT_MODEL_FIELD_CATEGORIES = {
+  defaultCopywritingModel: ModelCategory.TEXT,
   defaultImageModel: ModelCategory.IMAGE,
   defaultImageToVideoModel: ModelCategory.VIDEO,
   defaultModel: ModelCategory.TEXT,
   defaultModelReview: ModelCategory.TEXT,
   defaultModelUpdate: ModelCategory.TEXT,
   defaultMusicModel: ModelCategory.MUSIC,
+  defaultRewritingModel: ModelCategory.TEXT,
   defaultVideoModel: ModelCategory.VIDEO,
 } as const satisfies Record<string, ModelCategory>;
 

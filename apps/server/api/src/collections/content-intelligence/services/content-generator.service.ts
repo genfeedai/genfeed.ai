@@ -21,6 +21,7 @@ import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { collectKnowledgeReceipts } from '@api/services/harness/harness-context-sources.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { createGenfeedActionNode } from '@genfeedai/actions';
 import {
   ContentIntelligencePlatform,
@@ -32,7 +33,6 @@ import {
   contentIntelligencePostSchema,
   contentIntelligenceVariationsSchema,
 } from '@genfeedai/contracts/api-types/contracts';
-import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import type { KnowledgeReceipt } from '@genfeedai/contracts/interfaces';
 import { describePlatformTextLimit } from '@genfeedai/helpers/content/platform-text-length.helper';
 import { extractHashtags } from '@genfeedai/utils/server';
@@ -307,7 +307,6 @@ const BRAND_CONTEXT_UNAVAILABLE =
 @Injectable()
 export class ContentGeneratorService implements OnModuleInit {
   private readonly constructorName = this.constructor.name;
-  private readonly defaultModel: string;
 
   constructor(
     private readonly contextAssemblyService: AgentContextAssemblyService,
@@ -315,15 +314,14 @@ export class ContentGeneratorService implements OnModuleInit {
     private readonly llmDispatcherService: LlmDispatcherService,
     private readonly patternStoreService: PatternStoreService,
     private readonly playbookBuilderService: PlaybookBuilderService,
+    private readonly textTaskModel: TextTaskModelService,
     @Optional()
     private readonly topPerformerPromptContextService?: TopPerformerPromptContextService,
     @Optional() private readonly personasService?: PersonasService,
     @Optional()
     private readonly harnessGenerationService?: HarnessGenerationService,
     @Optional() private readonly moduleRef?: ModuleRef,
-  ) {
-    this.defaultModel = LLM_DEFAULTS.contentWriting;
-  }
+  ) {}
 
   onModuleInit(): void {
     const runner = this.requireWorkflowRunner();
@@ -728,6 +726,7 @@ export class ContentGeneratorService implements OnModuleInit {
 
     try {
       const parsed = await this.callStructuredLLM(
+        dto,
         prompt,
         contentIntelligencePostSchema,
         CONTENT_INTELLIGENCE_POST_SCHEMA_NAME,
@@ -763,6 +762,7 @@ export class ContentGeneratorService implements OnModuleInit {
 
     try {
       const parsed = await this.callStructuredLLM(
+        dto,
         prompt,
         contentIntelligenceVariationsSchema,
         CONTENT_INTELLIGENCE_VARIATIONS_SCHEMA_NAME,
@@ -886,6 +886,7 @@ Return one variation per post.`;
   }
 
   private async callStructuredLLM<TResult>(
+    dto: GenerateContentDto,
     prompt: string,
     schema: ZodType<TResult>,
     schemaName: string,
@@ -901,7 +902,11 @@ Return one variation per post.`;
             : []),
           { content: prompt, role: 'user' as const },
         ],
-        model: this.defaultModel,
+        model: await this.textTaskModel.resolve('copywriting', {
+          brandId: dto.brandId,
+          organizationId,
+          platform: dto.platform,
+        }),
         schema,
         schemaName,
         temperature: 0.8,

@@ -9,6 +9,7 @@ import {
   isTwitterPlatform,
   postAccessBlockReason,
   resolveByokApiKeyOverride,
+  resolveTextDispatch,
   threadExpansionBlockReason,
 } from '@api/collections/posts/controllers/operations/posts-generation.helpers';
 import { EnhancePostDto } from '@api/collections/posts/dto/enhance-post.dto';
@@ -37,6 +38,7 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
+import { UseTextTaskCredits } from '@api/helpers/guards/credits/text-task-credits.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { API_KEY_POST_DRAFTING_SCOPES } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
@@ -269,11 +271,10 @@ export class PostsGenerationController {
   @Credits({
     allowByokBypass: true,
     description: 'Thread expansion (text model)',
-    modelKey: DEFAULT_MINI_TEXT_MODEL,
     provider: ByokProvider.OPENROUTER,
     source: ActivitySource.POST_ENHANCEMENT,
   })
-  @UseGuards(CreditsGuard)
+  @UseTextTaskCredits('copywriting')
   @UseInterceptors(CreditsInterceptor)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async expandToThread(
@@ -338,7 +339,7 @@ export class PostsGenerationController {
         createdPosts.slice(1),
         dto,
         user,
-        resolveByokApiKeyOverride(request),
+        resolveTextDispatch(request),
       )
       .catch((error) => {
         this.logger.error('Failed to expand thread asynchronously', error);
@@ -355,11 +356,10 @@ export class PostsGenerationController {
   @Credits({
     allowByokBypass: true,
     description: 'Post content enhancement (text model)',
-    modelKey: DEFAULT_MINI_TEXT_MODEL,
     provider: ByokProvider.OPENROUTER,
     source: ActivitySource.POST_ENHANCEMENT,
   })
-  @UseGuards(CreditsGuard)
+  @UseTextTaskCredits('rewriting')
   @UseInterceptors(CreditsInterceptor)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async enhancePost(
@@ -394,7 +394,7 @@ export class PostsGenerationController {
         post,
         dto,
         user,
-        resolveByokApiKeyOverride(request),
+        resolveTextDispatch(request),
       );
 
       return serializeSingle(request, this.serializer, resultPost);

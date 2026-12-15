@@ -53,7 +53,7 @@ export interface XArticleContentMetadata {
 }
 
 export interface ArticleCycleModelConfig {
-  generationModel?: string;
+  generationModel: string;
   reviewModel?: string;
   updateModel?: string;
 }

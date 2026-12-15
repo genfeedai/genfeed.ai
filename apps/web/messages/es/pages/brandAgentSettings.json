@@ -15,5 +15,15 @@
     "imageToVideo": "Imagen a vídeo",
     "music": "Música",
     "defaultModels": "Modelos predeterminados"
+  },
+  "writingModels": {
+    "title": "Modelos de escritura",
+    "description": "Elige los modelos con los que esta marca escribe y edita. Heredar usa el valor predeterminado de la organización.",
+    "copywriting": "Redacción",
+    "copywritingDescription": "Publicaciones, descripciones, artículos, guiones, hilos y ganchos.",
+    "rewriting": "Reescritura y edición",
+    "rewritingDescription": "Acorta, corrige o cambia un texto existente.",
+    "inherit": "Heredar",
+    "saveError": "No se pudo guardar el modelo"
   }
 }

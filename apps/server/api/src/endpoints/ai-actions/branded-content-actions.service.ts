@@ -158,6 +158,7 @@ export class BrandedContentActionsService {
       label: input.label,
       platform: input.platform,
       requestKey: input.request.requestKey,
+      task: 'copywriting',
     });
     if (outcome.kind === 'rejected') {
       return {

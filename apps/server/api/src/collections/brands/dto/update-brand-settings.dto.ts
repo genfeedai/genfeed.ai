@@ -8,9 +8,11 @@ import { PickType } from '@nestjs/swagger';
  * and the organization move have their own routes. Anything else is refused.
  */
 export class UpdateBrandSettingsDto extends PickType(UpdateBrandDto, [
+  'defaultCopywritingModel',
   'defaultImageModel',
   'defaultImageToVideoModel',
   'defaultMusicModel',
+  'defaultRewritingModel',
   'defaultVideoModel',
   'description',
   'isActive',

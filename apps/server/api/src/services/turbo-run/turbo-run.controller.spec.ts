@@ -392,6 +392,7 @@ describe('TurboRunController', () => {
       const req = {
         creditsConfig: {
           amount: 4,
+          modelKey: 'openai/saved',
           description: 'Turbo rewrite (text model)',
           source: ActivitySource.POST_ENHANCEMENT,
         },
@@ -409,6 +410,7 @@ describe('TurboRunController', () => {
         turboRunId: 'run-1',
         credits: {
           amountPerItem: 2,
+          modelKey: 'openai/saved',
           description: 'Turbo rewrite (text model)',
           source: ActivitySource.POST_ENHANCEMENT,
         },

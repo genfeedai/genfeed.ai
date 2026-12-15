@@ -1,3 +1,4 @@
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { describe, expect, it, vi } from 'vitest';
 
 // See articles.service.cache.spec.ts: the generated Prisma client is heavy, so
@@ -120,6 +121,7 @@ describe('ArticlesService public slug uniqueness', () => {
       new ArticleVersionService(logger),
       new ArticleInsightsService(logger, configService),
       new ArticleRemixService(logger),
+      testTextTaskModel(),
     );
 
     const stored = (id: string) => table.find((row) => row.id === id);

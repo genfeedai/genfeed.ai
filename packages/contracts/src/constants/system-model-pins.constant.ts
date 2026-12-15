@@ -105,7 +105,7 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     route: 'OpenRouter',
     status: SystemModelPinStatus.CURRENT,
     usedBy:
-      'Articles, newsletters, post drafts, captions, scripts, brand remix, AI influencer captions',
+      'Articles, newsletters, post drafts, threads, hooks, captions, scripts, brand remix, AI influencer captions',
   },
   {
     area: 'Text',

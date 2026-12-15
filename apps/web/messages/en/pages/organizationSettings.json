@@ -31,15 +31,20 @@
     "selectAnImageToVideo": "Select an image-to-video model",
     "defaultMusicModel": "Default Music Model",
     "selectAMusicModel": "Select a music model",
-    "controlsTheBaselineModelsUsed": "Controls the baseline models used for content writing, review, and revision workflows. Brand-level content model overrides can replace the generation step for a specific brand.",
+    "controlsTheBaselineModelsUsed": "Controls the models used for writing, editing, agent text, and article review and revision. Everyone in the organization starts from these, and a brand can override them.",
     "textContent": "Text Content",
-    "contentGenerationModel": "Content Generation Model",
     "selectATextModel": "Select a text model",
     "contentReviewModel": "Content Review Model",
     "selectAReviewModel": "Select a review model",
     "contentRevisionModel": "Content Revision Model",
     "selectARevisionModel": "Select a revision model",
-    "autoKeepsTheSystemSelected": "Auto keeps the system-selected defaults for each text stage. Use these only when you want a workspace-wide override for content writing flows."
+    "autoKeepsTheSystemSelected": "Auto keeps the system-selected defaults for each text stage. Use these only when you want a workspace-wide override for content writing flows.",
+    "copywritingModel": "Copywriting",
+    "copywritingDescription": "Posts, captions, articles, scripts, threads and hooks.",
+    "rewritingModel": "Rewriting and edits",
+    "rewritingDescription": "Shortens, fixes or changes existing text.",
+    "agentTextModel": "Agent text model",
+    "agentTextDescription": "The model agents use for other text work."
   },
   "policy": {
     "autonomousAgentPolicy": "Autonomous Agent Policy",

@@ -20,12 +20,14 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   retiredKeys: {} as Record<string, string>,
   settings: {
+    defaultCopywritingModel: 'gpt-4o',
     defaultImageModel: 'flux',
     defaultImageToVideoModel: 'kling',
     defaultModel: 'gpt-4o',
     defaultModelReview: 'claude-3-5',
     defaultModelUpdate: 'gpt-4o-mini',
     defaultMusicModel: 'suno',
+    defaultRewritingModel: 'claude-3-5',
     defaultVideoModel: 'runway',
     enabledModelIds: ['text-1', 'text-2', 'text-3'],
   } as Record<string, unknown>,
@@ -185,12 +187,14 @@ describe('OrganizationGenerationDefaultsCard', () => {
     mocks.retiredKeys = {};
     mocks.organizationId = 'org-1';
     mocks.settings = {
+      defaultCopywritingModel: 'gpt-4o',
       defaultImageModel: 'flux',
       defaultImageToVideoModel: 'kling',
       defaultModel: 'gpt-4o',
       defaultModelReview: 'claude-3-5',
       defaultModelUpdate: 'gpt-4o-mini',
       defaultMusicModel: 'suno',
+      defaultRewritingModel: 'claude-3-5',
       defaultVideoModel: 'runway',
       enabledModelIds: ['text-1', 'text-2', 'text-3'],
     };
@@ -211,24 +215,28 @@ describe('OrganizationGenerationDefaultsCard', () => {
     const selects = screen.getAllByRole('combobox');
     expect(selects[0]).toHaveValue('gpt-4o');
     expect(selects[1]).toHaveValue('claude-3-5');
-    expect(selects[2]).toHaveValue('gpt-4o-mini');
-    expect(selects[3]).toHaveValue('flux');
-    expect(selects[4]).toHaveValue('runway');
-    expect(selects[5]).toHaveValue('kling');
-    expect(selects[6]).toHaveValue('suno');
+    expect(selects[2]).toHaveValue('gpt-4o');
+    expect(selects[3]).toHaveValue('claude-3-5');
+    expect(selects[4]).toHaveValue('gpt-4o-mini');
+    expect(selects[5]).toHaveValue('flux');
+    expect(selects[6]).toHaveValue('runway');
+    expect(selects[7]).toHaveValue('kling');
+    expect(selects[8]).toHaveValue('suno');
   });
 
   it('saves selected defaults and converts auto selections to null', async () => {
     render(<OrganizationGenerationDefaultsCard />);
 
     const selects = screen.getAllByRole('combobox');
-    fireEvent.change(selects[0], { target: { value: 'none' } });
-    fireEvent.change(selects[1], { target: { value: 'gpt-4o-mini' } });
-    fireEvent.change(selects[2], { target: { value: 'claude-3-5' } });
-    fireEvent.change(selects[3], { target: { value: 'seedream' } });
-    fireEvent.change(selects[4], { target: { value: 'kling' } });
-    fireEvent.change(selects[5], { target: { value: 'runway' } });
-    fireEvent.change(selects[6], { target: { value: 'udio' } });
+    fireEvent.change(selects[0], { target: { value: 'claude-3-5' } });
+    fireEvent.change(selects[1], { target: { value: 'none' } });
+    fireEvent.change(selects[2], { target: { value: 'none' } });
+    fireEvent.change(selects[3], { target: { value: 'gpt-4o-mini' } });
+    fireEvent.change(selects[4], { target: { value: 'claude-3-5' } });
+    fireEvent.change(selects[5], { target: { value: 'seedream' } });
+    fireEvent.change(selects[6], { target: { value: 'kling' } });
+    fireEvent.change(selects[7], { target: { value: 'runway' } });
+    fireEvent.change(selects[8], { target: { value: 'udio' } });
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Save Generation Defaults' }),
@@ -236,12 +244,14 @@ describe('OrganizationGenerationDefaultsCard', () => {
 
     await waitFor(() => {
       expect(mocks.patchSettings).toHaveBeenCalledWith('org-1', {
+        defaultCopywritingModel: 'claude-3-5',
         defaultImageModel: 'seedream',
         defaultImageToVideoModel: 'runway',
         defaultModel: null,
         defaultModelReview: 'gpt-4o-mini',
         defaultModelUpdate: 'claude-3-5',
         defaultMusicModel: 'udio',
+        defaultRewritingModel: null,
         defaultVideoModel: 'kling',
       });
       expect(mocks.refresh).toHaveBeenCalled();
@@ -264,7 +274,10 @@ describe('OrganizationGenerationDefaultsCard', () => {
   });
 
   it('keeps a saved model that is no longer enabled selected', () => {
-    mocks.settings = { ...mocks.settings, defaultModel: 'vendor/gone' };
+    mocks.settings = {
+      ...mocks.settings,
+      defaultCopywritingModel: 'vendor/gone',
+    };
 
     render(<OrganizationGenerationDefaultsCard />);
 

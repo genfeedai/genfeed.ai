@@ -1,3 +1,5 @@
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+
 vi.mock('@api/collections/templates/services/templates.service', () => ({
   TemplatesService: class {},
 }));
@@ -68,7 +70,7 @@ describe('PostAccountGenerationService', () => {
   let nextId: number;
   const accountContext = { resolve: vi.fn() };
   const activityRecorder = { record: vi.fn(), update: vi.fn() };
-  const writingModel = { resolveModelKey: vi.fn() };
+  const textTaskModel = testTextTaskModel();
   const billing = {
     assertBatchSize: vi.fn(),
     queuedApiKey: vi.fn(),
@@ -177,7 +179,7 @@ describe('PostAccountGenerationService', () => {
     accountContext.resolve.mockResolvedValue(context);
     activityRecorder.record.mockResolvedValue({ id: 'activity-1' });
     activityRecorder.update.mockResolvedValue(undefined);
-    writingModel.resolveModelKey.mockResolvedValue('openai/gpt-5-mini');
+    textTaskModel.resolve.mockResolvedValue('openai/gpt-5-mini');
     modeResolver.resolve.mockResolvedValue({ mode: 'approved_brand' });
     billing.reserveRun.mockResolvedValue(funding());
     billing.bindDispatch.mockImplementation(
@@ -255,7 +257,7 @@ describe('PostAccountGenerationService', () => {
     service = new PostAccountGenerationService(
       accountContext as never,
       activityRecorder as never,
-      writingModel as never,
+      textTaskModel,
       billing as never,
       modeResolver as never,
       seam as never,
@@ -487,12 +489,8 @@ describe('PostAccountGenerationService', () => {
 
     it('bills and runs the model saved for the account platform', async () => {
       seam.generate.mockImplementation(seamAnswers(async () => 'ok'));
-      writingModel.resolveModelKey.mockImplementation(
-        async (params: {
-          brandId: string;
-          organizationId: string;
-          platform: string;
-        }) =>
+      textTaskModel.resolve.mockImplementation(
+        async (_task, params) =>
           `openai/${params.organizationId}-${params.brandId}-${params.platform}`,
       );
 
@@ -532,9 +530,7 @@ describe('PostAccountGenerationService', () => {
     });
 
     it('refuses a model that cannot dispatch through the seam, with nothing held', async () => {
-      writingModel.resolveModelKey.mockResolvedValueOnce(
-        'replicate/some-model',
-      );
+      textTaskModel.resolve.mockResolvedValueOnce('replicate/some-model');
 
       await expect(service.start(dto, identity)).rejects.toMatchObject({
         status: HttpStatus.UNPROCESSABLE_ENTITY,

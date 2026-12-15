@@ -11,6 +11,8 @@ import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { ReplyGenerationService } from '@api/services/reply-bot/reply-generation.service';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { TurboRewriteCreditsGuard } from '@api/services/turbo-run/turbo-rewrite-credits.guard';
 import { TurboRunController } from '@api/services/turbo-run/turbo-run.controller';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
@@ -56,10 +58,16 @@ describe('Manual actions HTTP routes', () => {
   };
   const approveItems = vi.fn().mockResolvedValue({ id: 'run-1', items: [] });
   const credits = {
-    admit: vi.fn(async () => {
-      if (!hasCredits) throw new HttpException('Insufficient credits', 402);
-      return true;
-    }),
+    admit: vi.fn(
+      async (
+        admission: { creditsConfig?: unknown },
+        config: Record<string, unknown>,
+      ) => {
+        if (!hasCredits) throw new HttpException('Insufficient credits', 402);
+        admission.creditsConfig = { ...config, amount: 2 };
+        return true;
+      },
+    ),
     canActivate: vi.fn(async () => {
       if (!hasCredits) throw new HttpException('Insufficient credits', 402);
       return true;
@@ -155,6 +163,7 @@ describe('Manual actions HTTP routes', () => {
         { provide: SocialInboxSyncWorkflowService, useValue: {} },
         { provide: PrismaService, useValue: db },
         { provide: CreditsGuard, useValue: credits },
+        { provide: TextTaskModelService, useValue: testTextTaskModel() },
         { provide: LoggerService, useValue: { error: vi.fn(), log: vi.fn() } },
       ],
     })

@@ -1,4 +1,5 @@
 import { ScriptGenerationService } from '@api/services/script-generation/script-generation.service';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -11,7 +12,10 @@ const request = {
   userId: 'user-1',
 };
 
-function createService(brief: { text: string } | null = { text: 'BRIEF' }) {
+function createService(
+  brief: { text: string } | null = { text: 'BRIEF' },
+  textTaskModel = testTextTaskModel(),
+) {
   const harness = {
     formatBrief: vi.fn((value: { text: string } | null) => value?.text ?? ''),
     resolveTextBrief: vi.fn().mockResolvedValue(brief),
@@ -26,16 +30,19 @@ function createService(brief: { text: string } | null = { text: 'BRIEF' }) {
     harness as never,
     llm as never,
     logger as never,
+    textTaskModel,
   );
   return { harness, llm, service };
 }
 
 describe('ScriptGenerationService', () => {
   it('writes the script against the composed script brief', async () => {
-    const { harness, llm, service } = createService();
+    const textTaskModel = testTextTaskModel({ copywriting: 'openai/saved' });
+    const { harness, llm, service } = createService(undefined, textTaskModel);
 
     await expect(service.generate(request)).resolves.toEqual({
       content: 'Hook line.\nBeat one.',
+      model: 'openai/saved',
     });
 
     expect(harness.resolveTextBrief).toHaveBeenCalledWith(
@@ -48,6 +55,11 @@ describe('ScriptGenerationService', () => {
     );
     const [params, organizationId] = llm.chatCompletion.mock.calls[0];
     expect(organizationId).toBe('org-1');
+    expect(params.model).toBe('openai/saved');
+    expect(textTaskModel.resolve).toHaveBeenCalledWith(
+      'copywriting',
+      expect.objectContaining({ brandId: 'brand-1', organizationId: 'org-1' }),
+    );
     expect(params.messages[0].content).toContain('BRIEF');
     expect(params.messages[1].content).toContain('Launch day');
     expect(params.messages[1].content).toContain('about 30 seconds');

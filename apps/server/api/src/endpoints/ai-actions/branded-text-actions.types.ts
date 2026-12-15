@@ -1,4 +1,5 @@
 import type { BrandAccessActor } from '@api/authorization/brand-access/brand-access.service';
+import type { TextTask } from '@api/services/text-task-model/text-task-model.service';
 import type { CredentialPlatform } from '@genfeedai/contracts';
 import type {
   ReplyVariantsResult,
@@ -141,6 +142,8 @@ export interface BrandedTextRunSpecV1 {
   /** The text the learning receipt is resolved against. */
   sourceText: string;
   requestKey: string;
+  /** New copy, or a change to text that exists: each has its own default model. */
+  task: TextTask;
 }
 
 export type BrandedTextRunOutcomeV1 =

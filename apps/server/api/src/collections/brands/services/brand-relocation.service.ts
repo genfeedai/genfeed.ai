@@ -201,6 +201,8 @@ export class BrandRelocationService {
     'defaultImageModel',
     'defaultImageToVideoModel',
     'defaultMusicModel',
+    'defaultCopywritingModel',
+    'defaultRewritingModel',
   ];
 
   /**

@@ -155,6 +155,7 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
     const byok = await this.articleGenerationCreditsService.admitGeneration(
       request,
       user.organizationId,
+      brandId,
       dto,
     );
 

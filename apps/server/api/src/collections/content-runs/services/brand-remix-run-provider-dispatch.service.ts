@@ -7,6 +7,7 @@ import {
 } from '@api/collections/content-runs/services/brand-remix-run-helpers';
 import { BrandRemixRunStateService } from '@api/collections/content-runs/services/brand-remix-run-state.service';
 import type { RemixCreditsRequest } from '@api/collections/content-runs/services/brand-remix-runs.types';
+import { toContentIntelligencePlatform } from '@api/collections/content-runs/utils/brand-remix-platform.util';
 import { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
 import { ImageGenerationService } from '@api/collections/images/services/image-generation.service';
 import { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
@@ -17,14 +18,9 @@ import type {
   GenerationPlaceholderScope,
 } from '@api/common/interfaces/generation-placeholder-lifecycle.interface';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
+import { ContentRunStatus } from '@genfeedai/contracts';
 import {
-  ContentIntelligencePlatform,
-  ContentRunStatus,
-} from '@genfeedai/contracts';
-import {
-  type BrandRemixDraft,
   type BrandRemixExecution,
-  BrandRemixOrganicPlatform,
   type BrandRemixRunConfig,
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
 import type { ImageGenerationBriefReference } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
@@ -297,7 +293,7 @@ export class BrandRemixRunProviderDispatchService {
             'Create original brand-owned copy. Never quote, name, or closely paraphrase the source.',
           ],
           brandId: params.brandId,
-          platform: this.contentIntelligencePlatform(
+          platform: toContentIntelligencePlatform(
             params.config.draft.target.platform,
           ),
           topic: this.compileProviderPrompt(params.config),
@@ -350,17 +346,5 @@ export class BrandRemixRunProviderDispatchService {
       );
     }
     return id;
-  }
-
-  private contentIntelligencePlatform(
-    platform: BrandRemixDraft['target']['platform'],
-  ): ContentIntelligencePlatform {
-    if (platform === BrandRemixOrganicPlatform.TIKTOK) {
-      return ContentIntelligencePlatform.TIKTOK;
-    }
-    if (platform === BrandRemixOrganicPlatform.X) {
-      return ContentIntelligencePlatform.TWITTER;
-    }
-    return ContentIntelligencePlatform.INSTAGRAM;
   }
 }
