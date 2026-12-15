@@ -10,6 +10,14 @@ export interface AuthFormActionsProps {
   children: ReactNode;
 }
 
-export interface AuthCheckEmailProps {
-  backHref: string;
-}
+export type AuthCheckEmailProps =
+  | {
+      backHref: string;
+      backLabel?: string;
+      onBack?: undefined;
+    }
+  | {
+      backHref?: undefined;
+      backLabel?: string;
+      onBack: () => void;
+    };
