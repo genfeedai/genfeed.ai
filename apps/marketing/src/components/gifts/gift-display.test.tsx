@@ -177,6 +177,30 @@ describe('event page', () => {
     );
   });
 
+  it('never leaves one person alone on the last row', () => {
+    const everyone = [
+      'parents',
+      'grandparents',
+      'kids',
+      'partner',
+      'siblings',
+      'family',
+      'abroad',
+    ];
+    const html = render('/eid-al-fitr', [
+      occasion('eid-al-fitr', [], {
+        ...minimal,
+        recipients: Object.fromEntries(
+          everyone.map((id) => [id, { title: id, prompt: 'A question' }]),
+        ),
+      }),
+    ]);
+    const people = html.slice(html.indexOf('id="recipients"'));
+    const widths = people.match(/<li class="[^"]*lg:w-\[calc\(25%/g) ?? [];
+    // Four to a row: seven people make a row of four and a row of three.
+    expect(widths).toHaveLength(everyone.length);
+  });
+
   it('shows the picture an example became', () => {
     const html = render('/valentines-day', [
       occasion('valentines-day', [], {
