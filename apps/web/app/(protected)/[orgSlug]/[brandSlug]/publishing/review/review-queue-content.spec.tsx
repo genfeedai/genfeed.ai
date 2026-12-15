@@ -59,6 +59,11 @@ type ConfirmConfig = {
   onConfirm: () => void | Promise<void>;
 };
 
+vi.mock('./usePublishApprovalHistory', () => {
+  const history = { error: null, items: [], refresh: async () => undefined };
+  return { usePublishApprovalHistory: () => history };
+});
+
 vi.mock('./useReviewInboxApprovals', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./useReviewInboxApprovals')>()),
   useReviewInboxApprovals: () => mocks.approvals,
