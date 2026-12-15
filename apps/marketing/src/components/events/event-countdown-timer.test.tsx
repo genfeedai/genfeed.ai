@@ -1,7 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CHRISTMAS_EVENT } from './event-countdown';
+import { CHRISTMAS_EVENT, type DatedEvent } from './event-countdown';
 import { EventCountdownTimer } from './event-countdown-timer';
+
+// A fixed cutoff, so moving the real order deadline does not change these cases.
+const EVENT: DatedEvent = {
+  ...CHRISTMAS_EVENT,
+  cutoff: '2026-12-23T11:00:00Z',
+};
 
 const labels = {
   daysLeft: 'Only {n} days left',
@@ -14,9 +20,7 @@ const labels = {
 
 const renderTimerAt = (iso: string) => {
   vi.setSystemTime(new Date(iso));
-  return render(
-    <EventCountdownTimer event={CHRISTMAS_EVENT} labels={labels} />,
-  );
+  return render(<EventCountdownTimer event={EVENT} labels={labels} />);
 };
 
 describe('EventCountdownTimer', () => {

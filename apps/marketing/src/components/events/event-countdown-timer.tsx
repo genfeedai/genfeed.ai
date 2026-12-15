@@ -1,7 +1,9 @@
 'use client';
 
 import { cn } from '@genfeedai/helpers';
+import MetricCard from '@ui/card/metric-card/MetricCard';
 import { Badge } from '@ui/primitives/badge';
+import { StatusDot } from '@ui/primitives/status-dot';
 import { Text } from '@ui/typography/text';
 import { useNow } from './countdown-clock';
 import {
@@ -77,7 +79,11 @@ export function EventCountdownTimer({
         </Text>
         {badge ? (
           <Badge
-            className={cn(isLastCall && 'motion-safe:animate-pulse')}
+            icon={
+              isLastCall ? (
+                <StatusDot isPulsing size="xs" tone="current" />
+              ) : undefined
+            }
             shape="pill"
             variant={isLastCall ? 'destructive' : 'warning'}
           >
@@ -87,24 +93,20 @@ export function EventCountdownTimer({
       </div>
       <ol className="flex gap-2">
         {UNITS.map((unit) => (
-          <li
-            className={cn(
-              'flex min-w-16 flex-col items-center rounded-xl border bg-card/60 px-3 py-2 backdrop-blur-sm',
-              isLastCall ? 'border-destructive/50' : 'border-border',
-            )}
-            key={unit}
-          >
-            <span
-              className={cn(
-                'font-mono text-3xl font-semibold tabular-nums leading-none',
-                isLastCall && 'text-destructive',
-              )}
-            >
-              {parts ? String(parts[unit]).padStart(2, '0') : '--'}
-            </span>
-            <span className="mt-1.5 text-2xs uppercase tracking-label text-muted-foreground">
-              {labels.units[unit]}
-            </span>
+          <li key={unit}>
+            <MetricCard
+              align="center"
+              className="min-w-16"
+              label={labels.units[unit]}
+              size="sm"
+              tone={isLastCall ? 'destructive' : 'default'}
+              // An element, not a string: MetricCard counts strings up from 0.
+              value={
+                <span>
+                  {parts ? String(parts[unit]).padStart(2, '0') : '--'}
+                </span>
+              }
+            />
           </li>
         ))}
       </ol>
