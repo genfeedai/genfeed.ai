@@ -274,10 +274,15 @@ export class EventFulfilmentService {
         throw new Error(`Event order ${orderId} has an unknown event`);
       }
 
+      const paidCents = session.amount_total ?? checkout.amountCents;
       if (checkout.filmTier) {
+        // The quote is the price before any discount Stripe applied.
+        const quotedCents =
+          paidCents + (session.total_details?.amount_discount ?? 0);
         if (
           order.isDeleted ||
-          session.amount_total !== checkout.amountCents ||
+          session.amount_total === null ||
+          quotedCents !== checkout.amountCents ||
           session.currency !== order.currency
         )
           throw new Error('Film payment mismatch');
@@ -288,13 +293,13 @@ export class EventFulfilmentService {
         if (!intent) throw new Error('Missing film payment intent');
         await tx.eventOrderCheckout.update({
           where: { id: checkout.id },
-          data: { paymentIntentId: intent },
+          data: { amountCents: paidCents, paymentIntentId: intent },
         });
         // tenant-scope-ignore: a paid event order belongs to no organization.
         await tx.eventOrder.update({
           where: { id: orderId, isDeleted: false },
           data: {
-            amountCents: { increment: checkout.amountCents },
+            amountCents: { increment: paidCents },
             status: 'generating',
             expiresAt: new Date(now.getTime() + config.linkTtlDays * DAY_MS),
             deliveryEmailSentAt: null,
@@ -321,7 +326,6 @@ export class EventFulfilmentService {
       const added = checkout.lookKeys.filter(
         (key) => !order.lookKeys.includes(key),
       );
-      const paidCents = session.amount_total ?? checkout.amountCents;
       await tx.eventOrder.update({
         data: {
           amountCents: { increment: paidCents },

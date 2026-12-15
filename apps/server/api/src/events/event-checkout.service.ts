@@ -382,8 +382,15 @@ export class EventCheckoutService {
         ]
       : [{ sku: 'photos', cents: input.amountCents, quantity: 1 }];
     const customerId = await this.resolveCustomerId(input.email);
+    const promotionId =
+      film && customerId
+        ? await this.findFilmPromotionId(config.slug, customerId)
+        : undefined;
     const session = await this.stripeService.stripe.checkout.sessions.create({
-      allow_promotion_codes: !film,
+      // Stripe rejects a session that sets both fields.
+      ...(promotionId
+        ? { discounts: [{ promotion_code: promotionId }] }
+        : { allow_promotion_codes: !film }),
       cancel_url: input.cancelUrl,
       // One customer per buyer, so every purchase of an address sits on one
       // record. Without one, Stripe makes a new guest customer each time.
@@ -493,6 +500,31 @@ export class EventCheckoutService {
       return created.id;
     } catch (error: unknown) {
       this.loggerService.warn('Event buyer customer lookup failed', {
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return undefined;
+    }
+  }
+
+  /**
+   * A film discount issued to this one customer, applied for them. Film
+   * checkout has no code box, so public codes never reach it. The code must
+   * name the event in its metadata: a customer's other codes are not for films.
+   * A failed lookup leaves the film at full price.
+   */
+  private async findFilmPromotionId(
+    slug: EventSlug,
+    customerId: string,
+  ): Promise<string | undefined> {
+    try {
+      const codes = await this.stripeService.stripe.promotionCodes.list({
+        active: true,
+        customer: customerId,
+        limit: 100,
+      });
+      return codes.data.find((code) => code.metadata?.filmEvent === slug)?.id;
+    } catch (error: unknown) {
+      this.loggerService.warn('Event film promotion lookup failed', {
         message: error instanceof Error ? error.message : String(error),
       });
       return undefined;
