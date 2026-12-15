@@ -3,7 +3,10 @@ import {
   CHRISTMAS_FILM,
   FILM_ADDONS,
   FILM_TIERS,
+  FILM_TYPES,
+  filmOffered,
   getEventCurrency,
+  VALENTINES_FILM,
 } from './event-pages.constant';
 
 it('takes Christmas Eve film orders until 24 December, 10:00 CET', () => {
@@ -26,4 +29,20 @@ it('quotes the published story lengths and add-ons in local cents', () => {
         : [490, 990, 1290, 1490, 2390],
     );
   }
+});
+
+it('sells Valentine’s films at the Christmas prices, without the kids’ film', () => {
+  expect(VALENTINES_FILM.tiers).toEqual(CHRISTMAS_FILM.tiers);
+  expect(VALENTINES_FILM.addons).toEqual(CHRISTMAS_FILM.addons);
+  expect(VALENTINES_FILM.cutoff).toBe('2027-02-13T11:00:00Z');
+  expect(
+    FILM_TYPES.filter((type) => filmOffered(VALENTINES_FILM, type, 'partner')),
+  ).toEqual(['couple', 'two-adults']);
+});
+
+it('offers each event only its own recipients', () => {
+  expect(filmOffered(VALENTINES_FILM, 'couple', 'abroad')).toBe(true);
+  expect(filmOffered(VALENTINES_FILM, 'couple', 'kids')).toBe(false);
+  expect(filmOffered(CHRISTMAS_FILM, 'couple', 'abroad')).toBe(false);
+  expect(filmOffered(CHRISTMAS_FILM, 'kids', 'kids')).toBe(true);
 });

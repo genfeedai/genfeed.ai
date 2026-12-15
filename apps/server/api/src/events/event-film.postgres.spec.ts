@@ -79,6 +79,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     { start: vi.fn() } as never,
   );
   const dto = {
+    slug: 'christmas',
     email,
     names: ['Lou'],
     locale: 'de',
@@ -120,6 +121,37 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         .filter((r) => r.status === 'rejected')
         .map((r) => r.reason.status),
     ).toEqual([429, 429]);
+  });
+  it("orders a Valentine's film under its own link and refuses what it does not sell", async () => {
+    const valentines = (over: object = {}) =>
+      service.preview({
+        ...dto,
+        slug: 'valentines-day',
+        email: `valentine${email}`,
+        names: ['Noa', 'Mia'],
+        filmType: 'couple',
+        recipient: 'partner',
+        answers: ['kitchen'],
+        descriptions: ['red hair', 'blue eyes'],
+        ...over,
+      });
+    for (const over of [
+      { filmType: 'kids', names: ['Noa'], descriptions: ['red hair'] },
+      { recipient: 'grandparents' },
+    ]) {
+      await expect(valentines(over)).rejects.toMatchObject({ status: 400 });
+    }
+    const { token } = await valentines();
+    expect((await service.view(token)).slug).toBe('valentines-day');
+    const order = await prisma.eventOrder.findFirstOrThrow({
+      where: { tokenHash: links.hashToken(token) },
+      include: { film: true },
+    });
+    expect(order.slug).toBe('valentines-day');
+    expect(order.film?.styleKey).toBe('story-film-style-valentines');
+    expect(links.filmUrl(order.slug, order.id, 'de')).toContain(
+      `/de/valentines-day/film/${token}`,
+    );
   });
   it('resumes a submitted clip, retries a failure and reuses the result on replay', async () => {
     const { token } = await preview(`retry${email}`);
@@ -415,7 +447,10 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       );
     await prisma.eventFilm.update({
       where: { orderId: order.id },
-      data: { phase: 'preview', reminderAt: nextFilmReminder(start, 0) },
+      data: {
+        phase: 'preview',
+        reminderAt: nextFilmReminder('christmas', start, 0),
+      },
     });
     for (const n of [1, 3, 7, 10, 11, 12]) {
       const date = new Date(start.getTime() + n * day);
@@ -434,7 +469,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     await service.unsubscribe(token);
     const next = await preview(address);
     expect((await service.view(next.token)).unsubscribed).toBe(true);
-    expect(nextFilmReminder(new Date(cutoff), 0)).toBeNull();
+    expect(nextFilmReminder('christmas', new Date(cutoff), 0)).toBeNull();
   });
   it('waits for a later deadline once the three reminders are spent', async () => {
     const { token } = await preview(`moved${email}`);

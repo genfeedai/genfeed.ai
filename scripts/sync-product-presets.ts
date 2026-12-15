@@ -210,7 +210,7 @@ function outputTypeOf(
 function listPinnedFiles(): string[] {
   const files: string[] = [];
   const walk = (relative: string): void => {
-    for (const entry of readdirSync(join(PINNED_DIRECTORY, relative)).sort()) {
+    for (const entry of readdirSync(join(PINNED_DIRECTORY, relative))) {
       const entryPath = relative ? `${relative}/${entry}` : entry;
       if (statSync(join(PINNED_DIRECTORY, entryPath)).isDirectory())
         walk(entryPath);
@@ -218,7 +218,8 @@ function listPinnedFiles(): string[] {
     }
   };
   walk('');
-  return files.filter((file) => file !== 'catalog.lock.json');
+  // Sorted as whole paths, like the expected list: "a-b/" comes before "a/".
+  return files.filter((file) => file !== 'catalog.lock.json').sort();
 }
 
 function expectedFiles(catalog: PresetCatalogFile): string[] {

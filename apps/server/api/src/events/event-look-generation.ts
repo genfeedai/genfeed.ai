@@ -54,6 +54,7 @@ export const EVENT_LOOK_GENERATION: Record<
   Record<string, EventLookGeneration>
 > = {
   christmas: buildEventLooks('christmas'),
+  'valentines-day': buildEventLooks('valentines-day'),
 };
 
 export function findEventLookGeneration(

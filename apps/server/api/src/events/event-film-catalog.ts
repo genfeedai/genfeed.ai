@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { eventEmailLocale } from '@api/events/event-email.copy';
+import { filmConfig } from '@api/events/event-film-config';
 import type { FilmOrder } from '@api/events/event-film-media.service';
 import {
   filmPets,
@@ -7,7 +8,7 @@ import {
   PET_SCRIPT_RULE,
   petCast,
 } from '@api/events/event-film-pets';
-import { CHRISTMAS_FILM, filmTier } from '@genfeedai/contracts/constants';
+import { filmSceneCount } from '@genfeedai/contracts/constants';
 import * as presets from '@genfeedai/contracts/constants/preset-catalog.generated';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { z } from 'zod';
@@ -17,17 +18,22 @@ const presetSchema = z.object({
   prompt: z.string(),
   values: z.record(z.string(), z.unknown()),
 });
-function preset(key: string) {
-  const group = key.startsWith('christmas-')
-    ? presets.SEASONAL_FILM_PRESET_DATA
-    : presets.STORY_FILM_PRESET_DATA;
+function find(group: unknown, key: string) {
   if (!Array.isArray(group)) throw new Error('Missing story catalog');
   return presetSchema.parse(group.find((entry) => entry.key === key));
 }
+const preset = (key: string) => find(presets.STORY_FILM_PRESET_DATA, key);
+
+/** The event's own film of this type: its story, look and music. */
+const eventPreset = (slug: string, filmType: string) =>
+  find(
+    presets.SEASONAL_FILM_PRESET_DATA,
+    `${filmConfig(slug).presetPrefix}-${filmType}`,
+  );
 
 /** The style a new film of this type is created with; the film keeps it for every later render. */
-export function filmStyleKey(filmType: string) {
-  return z.string().parse(preset(`christmas-film-${filmType}`).values.styleKey);
+export function filmStyleKey(slug: string, filmType: string) {
+  return z.string().parse(eventPreset(slug, filmType).values.styleKey);
 }
 
 const voicesSchema = z.tuple(
@@ -42,8 +48,8 @@ function narratorVoiceId(voices: unknown, chosen: unknown) {
 }
 
 /** Story answers by question key, without the photo and letter fields. */
-function storyAnswers(film: FilmOrder['film']): Record<string, string> {
-  const seasonal = preset(`christmas-film-${film.filmType}`);
+function storyAnswers({ film, slug }: FilmOrder): Record<string, string> {
+  const seasonal = eventPreset(slug, film.filmType);
   const questions = z
     .array(z.object({ key: z.string() }))
     .parse(preset(String(seasonal.values.questionsKey)).values.questions);
@@ -83,23 +89,24 @@ export function filmScoreCredit(film: FilmOrder['film']) {
   );
 }
 
-/** A pooled carol matching the film's chosen tone, stable for the order. */
-export function filmScore({ film, id }: FilmOrder) {
-  const tracks = scoreSchema.parse(preset('story-film-music').values.tracks);
-  const tone = storyAnswers(film).tone;
+/** A track from the event's pool matching the film's chosen tone, stable for the order. */
+export function filmScore(order: FilmOrder) {
+  const { musicKey } = eventPreset(order.slug, order.film.filmType).values;
+  const tracks = scoreSchema.parse(
+    preset(z.string().parse(musicKey)).values.tracks,
+  );
+  const { tone } = storyAnswers(order);
   const fitting = tracks.filter((track) => track.mood === tone);
   const pool = fitting.length ? fitting : tracks;
   return pool[
-    createHash('sha256').update(id).digest().readUInt32BE(0) % pool.length
+    createHash('sha256').update(order.id).digest().readUInt32BE(0) % pool.length
   ];
 }
 
-export function filmInputs(
-  { film, locale: language }: FilmOrder,
-  referenceImage?: string,
-) {
+export function filmInputs(order: FilmOrder, referenceImage?: string) {
+  const { film, locale: language } = order;
   const locale = eventEmailLocale(language);
-  const seasonal = preset(`christmas-film-${film.filmType}`);
+  const seasonal = eventPreset(order.slug, film.filmType);
   const narrator = preset(`story-film-narrator-${locale}`);
   const style = preset(film.styleKey);
   const title = z.string().parse(readRecord(seasonal.values.title)[locale]);
@@ -108,7 +115,7 @@ export function filmInputs(
   const withPetRule = (prompt: string, rule: string) =>
     pets.length ? `${prompt} ${rule}` : prompt;
   const answers: Record<string, unknown> = {
-    ...storyAnswers(film),
+    ...storyAnswers(order),
     // Typed pets are the answer to the catalog's `pets` question; older orders keep their text.
     ...(pets.length ? { pets: petCast(pets) } : {}),
   };
@@ -126,7 +133,7 @@ export function filmInputs(
     names,
     filmType: film.filmType,
     title: title.replace('{{names}}', () => names),
-    sceneCount: CHRISTMAS_FILM.tiers[filmTier(film.tier)].scenes,
+    sceneCount: filmSceneCount(film.tier),
     answersJson: JSON.stringify({
       ...answers,
       names: film.names,

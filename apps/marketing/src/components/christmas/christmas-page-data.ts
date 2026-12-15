@@ -1,4 +1,4 @@
-import type { FilmRecipient } from '@genfeedai/contracts/constants';
+import type { ChristmasRecipient } from '@genfeedai/contracts/constants';
 import { createPageMetadataWithCanonical } from '@web-components/og/marketing-metadata';
 import { getChristmasCopy } from '@website-src/i18n/copy/christmas';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
@@ -25,7 +25,7 @@ export const CHRISTMAS_PHOTOS_PATH = '/christmas/photos';
 /** Title, description, canonical URL and language links of /christmas in one language. */
 export function buildChristmasMetadata(
   locale: MarketingLocale,
-  recipient?: FilmRecipient,
+  recipient?: ChristmasRecipient,
 ) {
   const { t, gift, example } = filmCopy(locale);
   return buildLocalizedMetadata(

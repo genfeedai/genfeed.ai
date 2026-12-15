@@ -224,6 +224,8 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/gemini',
     '/gemini/:channel',
     '/gift-pages/:language/:occasion/*path?',
+    '/gift-pages/:language/:occasion/film/:token',
+    '/gift-pages/:language/:occasion/start',
     '/hermes',
     '/hermes/:channel',
     '/grok',

@@ -37,7 +37,9 @@
       "christmas-winter-walk",
       "christmas-film-couple",
       "christmas-film-two-adults",
-      "christmas-film-kids"
+      "christmas-film-kids",
+      "valentines-film-couple",
+      "valentines-film-two-adults"
     ],
     "story-film": [
       "story-film-style-watercolor",
@@ -53,7 +55,9 @@
       "story-film-narrator-de",
       "story-film-narrator-fr",
       "story-film-narrator-es",
-      "story-film-music"
+      "story-film-music",
+      "story-film-style-valentines",
+      "story-film-music-valentines"
     ]
   }
 }

@@ -1,4 +1,4 @@
-import type { FilmRecipient } from '@genfeedai/contracts/constants';
+import type { ChristmasRecipient } from '@genfeedai/contracts/constants';
 export type Scene =
   | 'couple-market'
   | 'couple-window'
@@ -24,7 +24,7 @@ const CLIPS = ['couple-window', 'kid-forest'] as const;
 /** An example photo beside the character drawn from it. */
 const CAST = ['couple', 'grandparents', 'family'] as const;
 
-const RECIPIENT_SCENES: Record<FilmRecipient, Scene> = {
+const RECIPIENT_SCENES: Record<ChristmasRecipient, Scene> = {
   everything: 'couple-window',
   grandparents: 'grand-ornament',
   kids: 'kid-moon',

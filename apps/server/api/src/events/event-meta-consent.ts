@@ -4,7 +4,7 @@ import { isRecord } from '@genfeedai/utils/data/extract.util';
 const FBP = /^fb\.\d\.\d{13}\.\d{1,20}$/;
 const FBC = /^fb\.\d\.\d{13}\.[\w-]{1,500}$/;
 const PRIVATE_VALUE =
-  /session_id|cs_(?:test|live)_|\/\/|christmas\/|(?:^|[^\w-])[\w-]{43}(?:$|[^\w-])/i;
+  /session_id|cs_(?:test|live)_|\/\/|(?:christmas|valentines-day)\/|(?:^|[^\w-])[\w-]{43}(?:$|[^\w-])/i;
 
 function safeSignal(value: unknown): string | undefined {
   return typeof value === 'string' &&

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 const order = (id: string, tone: string) =>
   ({
     id,
+    slug: 'christmas',
     locale: 'en',
     film: {
       names: ['Noa'],

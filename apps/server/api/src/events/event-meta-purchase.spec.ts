@@ -99,6 +99,21 @@ describe('Christmas purchase matching', () => {
     expect(buildMetaPurchase(checkout, 399)).toEqual(event);
   });
 
+  it("reports a Valentine's film under its own page", () => {
+    const event = buildMetaPurchase(
+      {
+        ...checkout,
+        filmTier: 'classic',
+        order: { ...checkout.order, slug: 'valentines-day' },
+      },
+      5490,
+    );
+    expect(event?.event_source_url).toBe(
+      'https://genfeed.ai/de/valentines-day',
+    );
+    expect(event?.custom_data.content_name).toBe('valentines-day');
+  });
+
   it('keeps bearer credentials out of every field, including malformed visitor signals', () => {
     const event = buildMetaPurchase(
       {

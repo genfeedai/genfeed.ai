@@ -1,5 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+it.each([
+  ['/christmas/start', true],
+  ['/fr/valentines-day/start', true],
+  ['/valentines-day/start?previewToken=secret', false],
+  ['/valentines-day/film/secret', false],
+  ['/wedding/start', false],
+])('treats %s as a public film start: %s', async (path, expected) => {
+  const { isPublicFilmStart } = await import('./film-funnel');
+  window.history.replaceState({}, '', path);
+  expect(isPublicFilmStart()).toBe(expected);
+  window.history.replaceState({}, '', '/');
+});
+
 describe('public film analytics without a consent cookie', () => {
   afterEach(() => {
     window.history.replaceState({}, '', '/');

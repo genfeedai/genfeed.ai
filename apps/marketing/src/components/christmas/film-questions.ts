@@ -1,4 +1,8 @@
-import type { FilmType } from '@genfeedai/contracts/constants';
+import {
+  EVENT_PAGES,
+  type EventSlug,
+  type FilmType,
+} from '@genfeedai/contracts/constants';
 import {
   SEASONAL_FILM_PRESET_DATA,
   STORY_FILM_PRESET_DATA,
@@ -33,12 +37,15 @@ export function narrators(locale: MarketingLocale) {
   return preset.values.voices;
 }
 export function sample(
+  slug: EventSlug,
   type: FilmType,
   locale: MarketingLocale,
   names: string[],
 ) {
   const item = SEASONAL_FILM_PRESET_DATA.find(
-    (p) => p.values.filmType === type,
+    (p) =>
+      p.values.filmType === type &&
+      p.key.startsWith(`${EVENT_PAGES[slug].film?.presetPrefix}-`),
   );
   return item?.values.sample[locale].replace('{{names}}', () =>
     names.join(' & '),
