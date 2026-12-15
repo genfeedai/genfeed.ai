@@ -55,6 +55,14 @@ const LABELS: Readonly<Record<string, string>> = {
   usage30Days: 'Credits used in the last 30 days',
 };
 
+/** Whether a person may read a field: no identifier, credential or page cursor. */
+export function isDisplayField(key: string): boolean {
+  return (
+    !ID_FIELD.test(key.replace(CAMEL_CASE_BOUNDARY_PATTERN, '$1_$2')) &&
+    !PRIVATE_FIELD.test(key)
+  );
+}
+
 export function readableLabel(key: string): string {
   const label =
     LABELS[key] ??
@@ -95,12 +103,7 @@ function fields(value: unknown, depth: number): string {
   // A TikTok Inbox receipt reads `published` but is not a live post.
   const isInboxDelivery = value.isInboxDelivery === true;
   const entries = Object.entries(value)
-    .filter(
-      ([key, item]) =>
-        !ID_FIELD.test(key.replace(CAMEL_CASE_BOUNDARY_PATTERN, '$1_$2')) &&
-        !PRIVATE_FIELD.test(key) &&
-        item !== undefined,
-    )
+    .filter(([key, item]) => isDisplayField(key) && item !== undefined)
     .sort(
       ([left], [right]) =>
         Number(PRIORITY_FIELD.test(right)) - Number(PRIORITY_FIELD.test(left)),

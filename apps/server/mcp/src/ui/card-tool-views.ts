@@ -11,16 +11,29 @@ import type {
 import {
   accountOf,
   channelLabel,
+  chips,
   fact,
   formatAmount,
+  list,
   metric,
   record,
   rows,
   safeCardUrl,
+  single,
+  size,
   summaryCard,
   text,
   words,
 } from '@mcp/ui/card-fields';
+import {
+  buildVisualCodeCatalogView,
+  buildVisualCodeQuoteView,
+} from '@mcp/ui/card-visual-code-views';
+import {
+  buildActivityView,
+  buildBrandCompletenessView,
+  buildBrandContextView,
+} from '@mcp/ui/card-workspace-views';
 
 /**
  * Card views for the tools that answer with settings, plans or receipts
@@ -29,39 +42,6 @@ import {
  * discovery. Every builder reads the tool's own payload and shows it the way
  * a person reads it; identifiers stay in the structured data for the agent.
  */
-
-function single(title: string, card: McpCard): McpCardView {
-  return {
-    cards: [card],
-    isCountHidden: true,
-    layout: 'cards',
-    title,
-    total: 1,
-  };
-}
-
-function list(value: unknown): string[] {
-  return (Array.isArray(value) ? value : []).filter(
-    (item): item is string => typeof item === 'string' && Boolean(item.trim()),
-  );
-}
-
-/** A list of short strings as chips, e.g. model names or answered fields. */
-function chips(label: string, values: string[], limit = 12): McpCardFact[] {
-  if (!values.length) return [];
-  const shown = values.slice(0, limit);
-  const more = values.length - shown.length;
-  return [
-    {
-      items: [
-        ...shown.map((value) => ({ label: value })),
-        ...(more > 0 ? [{ label: `+${more} more` }] : []),
-      ],
-      label,
-      value: values.join(', '),
-    },
-  ];
-}
 
 function percent(value: unknown): string {
   return typeof value === 'number' && Number.isFinite(value)
@@ -452,15 +432,6 @@ function buildOnboardingView(data: Record<string, unknown>): McpCardView {
   );
 }
 
-function size(bytes: unknown): string {
-  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) {
-    return '';
-  }
-  return bytes >= 1024 * 1024 * 1024
-    ? `${formatAmount(bytes / (1024 * 1024 * 1024))} GB`
-    : `${formatAmount(bytes / (1024 * 1024))} MB`;
-}
-
 /** `upload_media` (request): the upload slot the agent is about to fill. */
 function buildUploadRequestView(data: Record<string, unknown>): McpCardView {
   const constraints = record(data.constraints);
@@ -614,6 +585,16 @@ export function buildToolView(
       return buildUploadRequestView(data);
     case 'complete_media_upload':
       return buildUploadCompleteView(data);
+    case 'get_visual_code_catalog':
+      return buildVisualCodeCatalogView(data);
+    case 'quote_visual_code_generation':
+      return buildVisualCodeQuoteView(data);
+    case 'get_brand_completeness':
+      return buildBrandCompletenessView(data);
+    case 'get_brand_context':
+      return buildBrandContextView(data);
+    case 'get_activity':
+      return buildActivityView(payload);
     default:
       return undefined;
   }

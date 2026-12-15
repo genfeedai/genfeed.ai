@@ -69,3 +69,16 @@ export function getMcpCardKind(name: string): ToolMcpCardKind | undefined {
     )
     .find((kind) => kind !== undefined);
 }
+
+/**
+ * Whether an operation runs behind a merged tool that shows a card. The host
+ * opens the card for every call of such a tool, so each of its operations
+ * needs a view, also one with no card kind of its own.
+ */
+export function isMcpCardedOperation(name: string): boolean {
+  return MCP_CATALOG_TOOLS.some(
+    (tool) =>
+      tool.operations.some((operation) => operation.executes === name) &&
+      getMcpCardKind(tool.name) !== undefined,
+  );
+}

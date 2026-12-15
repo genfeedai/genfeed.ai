@@ -86,6 +86,7 @@ export {
   getMcpCardKind,
   isActionOnSurface,
   isCuratedActionName,
+  isMcpCardedOperation,
   isPublishingApprovalRequired,
 } from './registry/curated-action-catalog';
 export {
