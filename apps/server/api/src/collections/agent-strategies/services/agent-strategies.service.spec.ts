@@ -162,7 +162,7 @@ describe('AgentStrategiesService', () => {
       { agentStrategy: { create } } as never,
     );
 
-    const { config } = create.mock.calls[0]?.[0].data;
+    const config = create.mock.calls[0]?.[0].data.config;
     expect(config).toMatchObject({ model: 'gpt-5' });
     expect(config).not.toHaveProperty('autoPublishConfidenceThreshold');
   });
