@@ -43,6 +43,24 @@ describe('analytics collection failure classification', () => {
     );
   });
 
+  // Meta reports an expired login and a missing permission as HTTP 400.
+  it.each([
+    [190, 'analytics.authentication_failed'],
+    [10, 'analytics.authentication_failed'],
+    [200, 'analytics.authentication_failed'],
+    [100, 'analytics.collection_failed'],
+  ])('classifies Meta error code %i as %s', (metaCode, code) => {
+    const error = {
+      response: {
+        data: { error: { code: metaCode, type: 'OAuthException' } },
+        status: 400,
+      },
+    };
+    expect(classifyAnalyticsCollectionError(error, 'Instagram')).toEqual(
+      expect.objectContaining({ code, isRetryable: false }),
+    );
+  });
+
   it('preserves exact-account attribution failures', () => {
     expect(
       classifyAnalyticsCollectionError(
