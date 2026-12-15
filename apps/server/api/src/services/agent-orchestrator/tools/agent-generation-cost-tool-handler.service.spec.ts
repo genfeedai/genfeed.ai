@@ -44,6 +44,7 @@ function configuredProviderRow(overrides: Record<string, unknown> = {}) {
 function setup(options?: {
   balance?: number | Error;
   estimateSpeech?: ReturnType<typeof vi.fn>;
+  personal?: Parameters<typeof testMediaTaskModel>[1];
   resolveModelKey?: ReturnType<typeof vi.fn>;
   row?: unknown;
   selectModel?: ReturnType<typeof vi.fn>;
@@ -77,6 +78,7 @@ function setup(options?: {
       creditsUtilsService as never,
       estimateService,
       { estimateSpeech } as never,
+      testMediaTaskModel({}, options?.personal),
     ),
     estimateSpeech,
     logger,
@@ -353,6 +355,28 @@ describe('AgentGenerationCostToolHandler', () => {
           status: 'estimated',
         },
       });
+    });
+
+    it("quotes the member's own saved voice model", async () => {
+      const estimateSpeech = vi.fn(async () => ({
+        billingMode: 'platform',
+        characters: 11,
+        credits: 3,
+        modelKey: 'elevenlabs/eleven_v4',
+      }));
+      const { handler } = setup({
+        estimateSpeech,
+        personal: { voice: 'elevenlabs/eleven_v4' },
+      });
+      await handler.execute(voiceParams, ctx);
+      expect(estimateSpeech).toHaveBeenCalledWith(
+        { brandId: 'brand-1', organizationId: 'org-1' },
+        {
+          model: 'elevenlabs/eleven_v4',
+          text: 'Hello there',
+          voiceId: 'v-1',
+        },
+      );
     });
 
     it('reports zero credits when the organization own provider key pays', async () => {

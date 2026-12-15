@@ -5,6 +5,7 @@ import {
   formatAgentRuntimeStateLabel,
   resolveAgentRuntimeState,
 } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 
 export interface AgentRunListItem {
   decisionHref: string;
@@ -40,7 +41,7 @@ export function projectThreadToRun(
     : '';
 
   return {
-    decisionHref: `/agent/${thread.id}${search}`,
+    decisionHref: `${APP_ROUTES.AGENT.ROOT}/${thread.id}${search}`,
     id: thread.id,
     isProjectionStale: options?.isProjectionStale === true,
     runtimeState,

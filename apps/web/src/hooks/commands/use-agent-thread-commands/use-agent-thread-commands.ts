@@ -1,5 +1,6 @@
 'use client';
 
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { ICommand } from '@genfeedai/contracts/interfaces/ui/command-palette.interface';
 import { MessageSquare } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
@@ -42,7 +43,7 @@ export function useAgentThreadCommands({
         const titleWords = title.toLowerCase().split(WHITESPACE_RUN_PATTERN);
 
         return {
-          action: () => onNavigate(`/agent/${thread.id}`),
+          action: () => onNavigate(`${APP_ROUTES.AGENT.ROOT}/${thread.id}`),
           category: 'navigation' as const,
           description: thread.lastMessage,
           icon: MessageSquare,

@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { MembersService } from '@api/collections/members/services/members.service';
+import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { UpdateSettingDto } from '@api/collections/settings/dto/update-setting.dto';
 import { SettingEntity } from '@api/collections/settings/entities/setting.entity';
@@ -71,6 +72,7 @@ export class UsersRelationshipsController {
     private readonly membersService: MembersService,
     private readonly userAccessCacheService: UserAccessCacheService,
     private readonly notificationPreferenceService: NotificationPreferenceService,
+    private readonly defaultModelFields: DefaultModelFieldsService,
   ) {}
 
   @Get('me/notification-preferences/workflow-status/email')
@@ -288,14 +290,9 @@ export class UsersRelationshipsController {
       return returnNotFound('Settings', user.userId ?? user.id);
     }
 
-    const settingsId = getCanonicalId(settings);
-    if (!settingsId) {
-      return returnNotFound('Settings', user.userId ?? user.id);
-    }
-
     return this.patchSettingsForCaller(
       request,
-      settingsId,
+      settings,
       updateSettingDto,
       user,
       user.userId ?? user.id,
@@ -424,14 +421,9 @@ export class UsersRelationshipsController {
       return returnNotFound(this.constructorName, userId);
     }
 
-    const settingsId = getCanonicalId(settings);
-    if (!settingsId) {
-      return returnNotFound(this.constructorName, userId);
-    }
-
     return this.patchSettingsForCaller(
       request,
-      settingsId,
+      settings,
       updateSettingDto,
       currentUser,
       userId,
@@ -446,11 +438,22 @@ export class UsersRelationshipsController {
    */
   private async patchSettingsForCaller(
     request: Request,
-    settingsId: string,
+    settings: object,
     updateSettingDto: UpdateSettingDto,
     caller: User,
     targetUserId: string,
   ) {
+    const settingsId = getCanonicalId(settings);
+    if (!settingsId) {
+      return returnNotFound('Settings', targetUserId);
+    }
+
+    await this.defaultModelFields.validate({
+      changes: updateSettingDto,
+      organizationId: caller.organizationId,
+      stored: settings,
+    });
+
     // `null` passes the optional DTO validator; the service rejects it.
     const data =
       updateSettingDto.favoriteWorkflowIds === undefined
@@ -491,8 +494,6 @@ export class UsersRelationshipsController {
       return null;
     }
 
-    return this.settingsService.findOne({
-      userId,
-    });
+    return this.settingsService.findOne({ userId });
   }
 }

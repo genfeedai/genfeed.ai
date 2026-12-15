@@ -1,4 +1,7 @@
-import { createPublishingBatchRoute } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  createPublishingBatchRoute,
+} from '@genfeedai/contracts/constants';
 import {
   type IReviewInboxItem,
   parseReviewInboxItemId,
@@ -182,7 +185,7 @@ export default function ReviewInboxApprovalsTable({
         isVisible: (item) => item.question !== null,
         onClick: (item) => {
           if (item.question) {
-            push(href(`/agent/${item.question.threadId}`));
+            push(href(`${APP_ROUTES.AGENT.ROOT}/${item.question.threadId}`));
           }
         },
         tooltip: () => translate('openThread'),

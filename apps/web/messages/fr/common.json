@@ -70,6 +70,24 @@
         "label": "Barre latérale",
         "reset": "Rétablir la barre latérale par défaut"
       },
+      "defaultModels": {
+        "title": "Modèles par défaut",
+        "description": "Pour vous uniquement. Chaque tâche démarre avec le modèle choisi ici, dans toutes les marques. Les tâches programmées gardent les modèles de la marque.",
+        "inherit": "Utiliser la valeur de la marque ou de l’organisation",
+        "retired": "Retiré",
+        "retiredHelp": "Ce modèle n’est plus disponible. Choisissez-en un autre.",
+        "saveError": "Impossible d’enregistrer le modèle",
+        "copywriting": "Rédaction",
+        "copywritingDescription": "Posts, légendes, articles, scripts, fils et accroches.",
+        "rewriting": "Réécriture et modifications",
+        "rewritingDescription": "Raccourcit, corrige ou modifie un texte existant.",
+        "image": "Image",
+        "imageEdit": "Retouche d’image",
+        "video": "Vidéo",
+        "imageToVideo": "Image vers vidéo",
+        "voice": "Voix",
+        "music": "Musique"
+      },
       "mcpApproval": {
         "cardTitle": "Approbations MCP",
         "label": "Exiger une approbation pour les demandes MCP",
@@ -2903,6 +2921,9 @@
       "title": "Exécuter le workflow"
     },
     "workflows": {
+      "bot": {
+        "backToAutomation": "Retour à l'automatisation"
+      },
       "actions": {
         "archive": "Archiver",
         "delete": "Supprimer",

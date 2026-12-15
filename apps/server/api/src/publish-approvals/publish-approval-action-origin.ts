@@ -148,3 +148,17 @@ export function restoreApprovalProvenance(
     origin: normalizeActionOrigin(provenance.origin),
   });
 }
+
+/** Whether a person approved this themselves, in the app or on a card. */
+export function isProvenanceMemberApproval(provenance: unknown): boolean {
+  const method = readPublishApprovalMethod(provenance);
+  return (
+    method === PublishApprovalMethod.APP ||
+    method === PublishApprovalMethod.CARD
+  );
+}
+
+/** {@link isProvenanceMemberApproval} for the request being served. */
+export function isCurrentMemberApproval(): boolean {
+  return isProvenanceMemberApproval(getActionOriginContext());
+}

@@ -158,7 +158,7 @@ export default function OnboardingProvider({
   const handleBack = useCallback(() => {
     if (currentStepIndex > 0) {
       const prevStep = steps[currentStepIndex - 1];
-      router.push(`/onboarding/${prevStep}`);
+      router.push(`${APP_ROUTES.ONBOARDING.ROOT}/${prevStep}`);
     }
   }, [currentStepIndex, router, steps]);
 

@@ -239,6 +239,10 @@ describe('Motion project view', () => {
       'href',
       '/retained.png',
     );
+    expect(screen.getByRole('link', { name: 'openLibrary' })).toHaveAttribute(
+      'href',
+      '/library/assets?type=image&asset=asset',
+    );
     expect(
       screen.queryByRole('button', { name: 'quoteExport' }),
     ).not.toBeInTheDocument();

@@ -34,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import SettingsDefaultModelsCard from './settings-default-models-card';
 import SettingsHomeAppCard from './settings-home-app-card';
 import SettingsMcpApprovalCard from './settings-mcp-approval-card';
 import SettingsProfileNameField from './settings-profile-name-field';
@@ -248,6 +249,20 @@ export default function SettingsProfilePage() {
 
         <SettingsRailCard />
       </SettingsSection>
+
+      <SettingsDefaultModelsCard
+        isSaving={isSaving}
+        onChange={(patch) => {
+          void patchSettings(patch).then((isSaved) => {
+            if (!isSaved) {
+              notifications.error(
+                translate('settings.profile.defaultModels.saveError'),
+              );
+            }
+          });
+        }}
+        settings={currentUser?.settings}
+      />
 
       <SettingsSection title={translate('settings.profile.sections.agent')}>
         <SettingsRow

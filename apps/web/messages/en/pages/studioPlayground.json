@@ -115,7 +115,8 @@
     "balanceUnavailable": "Balance unavailable",
     "savedModel": {
       "brand": "{model} · Set by your brand",
-      "organization": "{model} · Set by your organization"
+      "organization": "{model} · Set by your organization",
+      "personal": "{model} · Your own choice"
     },
     "estimateAfterSelection": "Estimate available after model selection",
     "estimateLoading": "Loading estimate…",

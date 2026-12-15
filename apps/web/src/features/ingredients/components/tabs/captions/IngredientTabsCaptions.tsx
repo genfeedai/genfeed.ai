@@ -1,6 +1,12 @@
 'use client';
 
-import { ButtonSize, ButtonVariant, CaptionFormat } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CaptionFormat,
+  IngredientCategory,
+} from '@genfeedai/contracts';
+import { createLibraryAssetRoute } from '@genfeedai/contracts/constants';
 import type {
   ICaption,
   IFieldOption,
@@ -131,8 +137,7 @@ export default function IngredientTabsCaptions({
 
       logger.info('Video generated', data);
 
-      // Redirect to videos page
-      push(href(`/videos/${data.id}`));
+      push(href(createLibraryAssetRoute(IngredientCategory.VIDEO, data.id)));
     } catch (error) {
       logger.error('Failed to generate video with captions', error);
       notificationsService.error('Failed to generate video with captions');

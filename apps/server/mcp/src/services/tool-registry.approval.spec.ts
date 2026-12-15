@@ -597,19 +597,26 @@ describe('ToolRegistryService — approval queue', () => {
       expect(client.controlScheduledRelease).not.toHaveBeenCalled();
     });
 
-    it('does not preview a call that publishes nothing, or one already confirmed', async () => {
+    it('does not preview a call that publishes nothing', async () => {
       const { client, registry } = build();
 
       await registry.handleToolCall({
         arguments: { action: 'pause', releaseId: 'release-9' },
         name: 'control_scheduled_release',
       });
+
+      expect(client.scheduler.previewReleasePolicyHolds).not.toHaveBeenCalled();
+    });
+
+    it('runs a confirmed call whose other holds the confirmation clears', async () => {
+      const { client, registry } = build();
+
       await registry.handleToolCall({
         arguments: { confirmed: true, release },
         name: 'create_scheduled_release',
       });
 
-      expect(client.scheduler.previewReleasePolicyHolds).not.toHaveBeenCalled();
+      expect(client.createApproval).not.toHaveBeenCalled();
       expect(client.createScheduledRelease).toHaveBeenCalledOnce();
     });
   });
@@ -758,36 +765,39 @@ describe('ToolRegistryService — approval queue', () => {
       expect(proofScopes).toEqual(['apr-yt']);
     });
 
-    it('queues a call the API refused for YouTube, when the call did not name it', async () => {
-      const { client, registry } = build();
-      client.controlScheduledRelease.mockRejectedValue(
-        new McpUpstreamError('A member must approve this YouTube upload', {
-          body: { code: 'youtube_member_approval_required' },
-          status: 409,
-        }),
-      );
-      client.createApproval.mockResolvedValue({
-        arguments: { action: 'publish-now', releaseId: 'release-1' },
-        id: 'apr-late',
-        status: McpApprovalStatus.PENDING,
-        toolName: 'control_scheduled_release',
-      });
+    it.each(['youtube_member_approval_required', 'member_approval_required'])(
+      'queues a call on a release the API refused with %s',
+      async (code) => {
+        const { client, registry } = build();
+        client.controlScheduledRelease.mockRejectedValue(
+          new McpUpstreamError('A member must approve this YouTube upload', {
+            body: { code },
+            status: 409,
+          }),
+        );
+        client.createApproval.mockResolvedValue({
+          arguments: { action: 'publish-now', releaseId: 'release-1' },
+          id: 'apr-late',
+          status: McpApprovalStatus.PENDING,
+          toolName: 'control_scheduled_release',
+        });
 
-      const result = (await registry.handleToolCall({
-        arguments: {
-          action: 'publish-now',
-          confirmed: true,
-          releaseId: 'release-1',
-        },
-        name: 'control_scheduled_release',
-      })) as { structuredContent?: { code?: string } };
+        const result = (await registry.handleToolCall({
+          arguments: {
+            action: 'publish-now',
+            confirmed: true,
+            releaseId: 'release-1',
+          },
+          name: 'control_scheduled_release',
+        })) as { structuredContent?: { code?: string } };
 
-      expect(result.structuredContent?.code).toBe('approval_pending');
-      expect(client.createApproval).toHaveBeenCalledWith(
-        'control_scheduled_release',
-        { action: 'publish-now', releaseId: 'release-1' },
-      );
-    });
+        expect(result.structuredContent?.code).toBe('approval_pending');
+        expect(client.createApproval).toHaveBeenCalledWith(
+          'control_scheduled_release',
+          { action: 'publish-now', releaseId: 'release-1' },
+        );
+      },
+    );
 
     it('still schedules a release for another platform on the agent confirmation', async () => {
       const { client, registry } = build();

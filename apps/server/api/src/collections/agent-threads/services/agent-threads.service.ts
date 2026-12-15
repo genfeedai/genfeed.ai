@@ -28,7 +28,10 @@ import {
   IngredientCategory,
   resolveAgentRuntimeState,
 } from '@genfeedai/contracts';
-import { AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE } from '@genfeedai/contracts/constants';
+import {
+  AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE,
+  APP_ROUTES,
+} from '@genfeedai/contracts/constants';
 import type {
   AgentThreadRunState,
   AgentThreadRunStatus,
@@ -619,7 +622,8 @@ export class AgentThreadsService extends BaseService<
         runs.push({
           brandId: thread.brandId ?? null,
           brandLabel: null,
-          decisionHref: thread.decisionHref ?? `/agent/${thread.id}`,
+          decisionHref:
+            thread.decisionHref ?? `${APP_ROUTES.AGENT.ROOT}/${thread.id}`,
           id: thread.runId ?? `thread-run:${thread.id}`,
           inputRequestId: this.readInputRequestIdFromHref(thread.decisionHref),
           isProjectionStale: false,
@@ -683,7 +687,7 @@ export class AgentThreadsService extends BaseService<
       return {
         attentionState:
           runtimeState === AgentRuntimeState.RUNNING ? 'running' : null,
-        decisionHref: `/agent/${threadId}`,
+        decisionHref: `${APP_ROUTES.AGENT.ROOT}/${threadId}`,
         lastActivityAt: latestExecution?.createdAt?.toISOString(),
         lastGeneratedAssetUrl: lastGeneratedAsset?.url,
         pendingInputCount,
@@ -963,7 +967,9 @@ export class AgentThreadsService extends BaseService<
       search.set('decision', 'confirmation');
     }
     const query = search.toString();
-    return query ? `/agent/${threadId}?${query}` : `/agent/${threadId}`;
+    return query
+      ? `${APP_ROUTES.AGENT.ROOT}/${threadId}?${query}`
+      : `${APP_ROUTES.AGENT.ROOT}/${threadId}`;
   }
 
   private readInputRequestIdFromHref(href?: string): string | null {

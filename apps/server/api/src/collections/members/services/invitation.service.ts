@@ -7,6 +7,7 @@ import { scopedWhere } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { InvitationStatus } from '@genfeedai/contracts/interfaces';
 import {
   buildSystemEmailHtml,
@@ -485,7 +486,7 @@ export class InvitationService {
   }
 
   private buildWarmupRedirect(destination: string): string {
-    const url = new URL('/login', this.getAppBaseUrl());
+    const url = new URL(APP_ROUTES.LOGIN, this.getAppBaseUrl());
     url.searchParams.set('invitation', 'accepted');
     url.searchParams.set('callbackUrl', destination);
     return url.toString();
@@ -505,7 +506,7 @@ export class InvitationService {
     outcome: InvitationAcceptanceOutcome,
     organizationId?: string,
   ): string {
-    const url = new URL('/login', this.getAppBaseUrl());
+    const url = new URL(APP_ROUTES.LOGIN, this.getAppBaseUrl());
     url.searchParams.set('invitation', outcome);
     if (organizationId) {
       url.searchParams.set('org', organizationId);

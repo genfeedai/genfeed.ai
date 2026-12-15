@@ -8,6 +8,7 @@ import { fenceUntrustedContent } from '@api/services/agent-orchestrator/utils/ag
 import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { buildBrandVideoFinishing } from '@genfeedai/contracts/api-types/contracts/brand-video-finishing.contract';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   AgentToolResult,
   IAgentBrandContextLayers,
@@ -46,7 +47,7 @@ const BRAND_VIDEO_FINISHING_SCOPE = {
     note: 'The watermark is not burned into generated videos. Do not hold back a render or ad because a watermark is set.',
   },
 } as const;
-const AGENT_CONTEXT_SETTINGS_PATH = '/settings/agent/context';
+const AGENT_CONTEXT_SETTINGS_PATH = APP_ROUTES.SETTINGS.AGENT_CONTEXT;
 
 /**
  * Copy kinds a connected agent writes itself. Media kinds (image, video,

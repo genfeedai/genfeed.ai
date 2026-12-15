@@ -1,3 +1,4 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   ResolvedWorkspaceShellRoute,
   ResolveWorkspaceSurfaceLaunchParams,
@@ -111,7 +112,7 @@ function applyConversationLaunch(
   retainedThreadId: string | null,
 ): void {
   stripAllShellParams(url);
-  if (retainedThreadId && route.canonicalUrl.endsWith('/agent')) {
+  if (retainedThreadId && route.canonicalUrl.endsWith(APP_ROUTES.AGENT.ROOT)) {
     url.pathname = `${url.pathname.replace(TRAILING_SLASH_PATTERN, '')}/${encodeURIComponent(retainedThreadId)}`;
   }
 }

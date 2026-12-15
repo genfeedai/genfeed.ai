@@ -30,6 +30,7 @@ function makePolicy(input: {
   format?: BrandPolicyDraftFacts['format'];
   /** Whether the brand has caps, so the lock is taken. */
   isLocked?: boolean;
+  isMemberApprovalRequired?: boolean;
   judgeViolations?: IBrandPolicyViolation[];
 }) {
   const withPostCapLock = vi.fn(
@@ -39,6 +40,7 @@ function makePolicy(input: {
     ) => work(input.isLocked ?? false),
   );
   return {
+    clearMemberApprovalViolation: vi.fn().mockResolvedValue(undefined),
     buildEvaluation: vi.fn(
       async (
         facts: BrandPolicyDraftFacts,
@@ -52,11 +54,19 @@ function makePolicy(input: {
         },
         judgeViolations: input.judgeViolations ?? [],
         passedChecks: [],
-        policy: createDefaultBrandPublishPolicy(),
+        policy: {
+          ...createDefaultBrandPublishPolicy(),
+          ...(input.isMemberApprovalRequired
+            ? { isMemberApprovalRequired: true }
+            : {}),
+        },
         usage: { postsInDay: 0, postsInWeek: 0 },
       }),
     ),
     describePost: vi.fn().mockResolvedValue(FACTS),
+    findMemberApprovalBrandId: vi
+      .fn()
+      .mockResolvedValue(input.isMemberApprovalRequired ? 'brand-1' : null),
     recordViolations: vi.fn().mockResolvedValue(undefined),
     withPostCapLock: withPostCapLock as typeof withPostCapLock &
       BrandPublishPolicyService['withPostCapLock'],
@@ -346,7 +356,7 @@ describe('BrandedPublishHoldService', () => {
       });
       expect(policy.buildEvaluation).toHaveBeenCalledWith(
         FACTS,
-        { isJudgeEnabled: true },
+        { isConversationConfirmed: false, isJudgeEnabled: true },
         undefined,
       );
       expect(policy.recordViolations).toHaveBeenCalledWith(
@@ -397,7 +407,7 @@ describe('BrandedPublishHoldService', () => {
       );
       expect(policy.buildEvaluation).toHaveBeenCalledWith(
         FACTS,
-        { isJudgeEnabled: true },
+        { isConversationConfirmed: false, isJudgeEnabled: true },
         transaction,
       );
       expect(policy.recordViolations).toHaveBeenCalledWith(
@@ -753,6 +763,106 @@ describe('BrandedPublishHoldService', () => {
           service.previewViolationsForPost('org-1', 'post-1'),
         ).resolves.toEqual([]);
       });
+    });
+  });
+
+  describe('a brand that requires a person to approve every post', () => {
+    type Request = Parameters<
+      BrandedPublishHoldService['assertPostPublishable']
+    >[0];
+
+    async function holdOf(
+      request: Partial<Request>,
+      judgeViolations: IBrandPolicyViolation[] = [],
+      format: BrandPolicyDraftFacts['format'] = 'text',
+    ) {
+      const { service } = makeService({
+        policy: makePolicy({
+          format,
+          isMemberApprovalRequired: true,
+          judgeViolations,
+        }),
+      });
+      const error = await service
+        .assertPostPublishable({
+          ...scope,
+          isHumanApproval: false,
+          isPolicyBound: false,
+          ...request,
+        })
+        .catch((caught: unknown) => caught);
+      return error instanceof BrandedPublishHoldException
+        ? error.getResponse()
+        : error;
+    }
+
+    it.each<[string, Partial<Request>]>([
+      ['an API key, the CLI or an agent', {}],
+      ['a workflow', { isPolicyBound: true }],
+      [
+        'a yes the agent only reported',
+        { isConfirmedInConversation: true, isPolicyBound: true },
+      ],
+    ])('holds %s', async (_name, request) => {
+      await expect(holdOf(request)).resolves.toMatchObject({
+        code: 'member_approval_required',
+        title: 'A person must approve this post',
+      });
+    });
+
+    it.each<[string, Partial<Request>]>([
+      ['in the app', { isHumanApproval: true, isMemberApproved: true }],
+      ['on a card', { isMemberApproved: true, isPolicyBound: true }],
+      ['in the Genfeed agent thread', { isMemberApproved: true }],
+    ])('publishes what the person approved %s', async (_name, request) => {
+      await expect(holdOf(request, [], 'video')).resolves.toBeUndefined();
+    });
+
+    it.each<[string, Partial<Request>, boolean]>([
+      [
+        'a person approves it in the app',
+        { isHumanApproval: true, isMemberApproved: true },
+        true,
+      ],
+      ['a person approves it on a card', { isMemberApproved: true }, true],
+      ['the brand drops the rule', {}, false],
+    ])(
+      'takes the stale reason off the post once %s',
+      async (_name, request, isMemberApprovalRequired) => {
+        const policy = makePolicy({ isMemberApprovalRequired });
+        let reasons = ['member_approval_required', 'format_review'];
+        policy.clearMemberApprovalViolation.mockImplementation(async () => {
+          reasons = reasons.filter(
+            (rule) => rule !== 'member_approval_required',
+          );
+        });
+        const { service } = makeService({ policy });
+
+        await service.assertPostPublishable({
+          ...scope,
+          isHumanApproval: false,
+          isPolicyBound: false,
+          ...request,
+        });
+
+        expect(reasons).toEqual(['format_review']);
+      },
+    );
+
+    it('still holds a banned topic the person approved on a card', async () => {
+      await expect(
+        holdOf({ isMemberApproved: true, isPolicyBound: true }, [
+          { detail: 'Mentions a banned topic.', rule: 'banned_topic' },
+        ]),
+      ).resolves.toMatchObject({ code: 'brand_policy_held' });
+    });
+
+    it('does not promise that a card releases a post another rule keeps held', async () => {
+      await expect(
+        holdOf({ isPolicyBound: true }, [
+          { detail: 'Mentions a banned topic.', rule: 'banned_topic' },
+        ]),
+      ).resolves.toMatchObject({ code: 'brand_policy_held' });
     });
   });
 });

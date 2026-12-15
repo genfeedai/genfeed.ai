@@ -404,7 +404,7 @@ function WorkspacePageContentContent({
           reviewInbox={initialReviewInbox}
           executions={recentExecutions}
           stats={executionStats}
-          trendsHref={href('/discovery/feed')}
+          trendsHref={href(APP_ROUTES.DISCOVERY.FEED)}
           trendItems={trendItems}
           workspaceTasks={workspaceTasks}
         />

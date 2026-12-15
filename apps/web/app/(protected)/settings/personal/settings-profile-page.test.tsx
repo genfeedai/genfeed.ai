@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SettingsDefaultModelsCardProps } from '@/features/settings/props/settings-default-models-card.props';
 import SettingsProfilePage from './settings-profile-page';
 import '@testing-library/jest-dom/vitest';
 
@@ -64,6 +65,16 @@ vi.mock('@contexts/user/user-context/user-context', () => ({
 vi.mock('./settings-home-app-card', () => ({ default: () => null }));
 vi.mock('./settings-rail-card', () => ({ default: () => null }));
 vi.mock('./settings-mcp-approval-card', () => ({ default: () => null }));
+vi.mock('./settings-default-models-card', () => ({
+  default: ({ onChange }: SettingsDefaultModelsCardProps) => (
+    <button
+      onClick={() => onChange({ defaultImageModel: 'my-model' })}
+      type="button"
+    >
+      Pick my image model
+    </button>
+  ),
+}));
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: vi.fn(() => mocks.getUsersService),
@@ -120,6 +131,27 @@ describe('SettingsProfilePage', () => {
     expect(container.firstChild).toBeInTheDocument();
     expect(screen.getByText('Language')).toBeInTheDocument();
     expect(screen.queryByText('Email Notifications')).not.toBeInTheDocument();
+  });
+
+  it('saves a personal default model and says so when it cannot', async () => {
+    render(<SettingsProfilePage />);
+    const pick = screen.getByRole('button', { name: 'Pick my image model' });
+
+    await userEvent.click(pick);
+    expect(mocks.patchSettings).toHaveBeenCalledWith({
+      defaultImageModel: 'my-model',
+    });
+    expect(mocks.mutateUser.mock.lastCall?.[0].settings).toMatchObject({
+      defaultImageModel: 'my-model',
+    });
+
+    mocks.patchSettings.mockRejectedValueOnce(new Error('offline'));
+    await userEvent.click(pick);
+    await waitFor(() =>
+      expect(mocks.errorNotification).toHaveBeenCalledWith(
+        'Could not save the model',
+      ),
+    );
   });
 
   it('offers a language picker for the app interface', () => {

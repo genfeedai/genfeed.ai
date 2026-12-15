@@ -1,10 +1,7 @@
 'use client';
 
 import { ButtonVariant, CardEmptySize } from '@genfeedai/contracts';
-import {
-  APP_ROUTES,
-  createPublishingCampaignRoute,
-} from '@genfeedai/contracts/constants';
+import { createPublishingCampaignRoute } from '@genfeedai/contracts/constants';
 import { toConnectedAccount } from '@helpers/publisher/connected-account.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -33,13 +30,15 @@ import { useRef, useState } from 'react';
 import { summarizeCampaignLifecycleItems } from '@/features/campaigns/campaigns-status';
 import { useCampaignAccounts } from '@/features/campaigns/hooks/use-campaign-accounts';
 import type { CampaignGenerateDialogProps } from '@/features/campaigns/props/campaign-setup.props';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 
 export default function CampaignGenerateDialog({
   campaign,
   onClose,
 }: CampaignGenerateDialogProps) {
   const t = useTranslations('pages.publishing.campaigns');
-  const { href, activeHref } = useOrgUrl();
+  const { href } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
   const queryClient = useQueryClient();
   const { eligibleAccounts, isPending, isError, refetch } = useCampaignAccounts(
     campaign.brandId,
@@ -155,9 +154,7 @@ export default function CampaignGenerateDialog({
             <EmptyState size={CardEmptySize.SM} title={t('accounts.empty')} />
           )}
           <Button asChild variant={ButtonVariant.LINK}>
-            <Link href={activeHref(APP_ROUTES.SETTINGS.PROFILE)}>
-              {t('accounts.manage')}
-            </Link>
+            <Link href={connectorsHref('socials')}>{t('accounts.manage')}</Link>
           </Button>
           {error ? (
             <Alert variant="destructive">

@@ -4,6 +4,7 @@ import {
   SubscriptionTier,
 } from '@genfeedai/contracts';
 import {
+  APP_ROUTES,
   parseClaimHandle,
   parseReferralCode,
 } from '@genfeedai/contracts/constants';
@@ -271,7 +272,7 @@ export function buildGenfeedCloudSignupUrl(input?: {
   brandName?: string | null;
   source?: string | null;
 }): string {
-  const url = new URL('/sign-up', EnvironmentService.apps.app);
+  const url = new URL(APP_ROUTES.SIGN_UP, EnvironmentService.apps.app);
   const brandDomain = extractBrandDomain(input?.brandDomain);
   const brandName = input?.brandName?.trim();
   const accessMode =

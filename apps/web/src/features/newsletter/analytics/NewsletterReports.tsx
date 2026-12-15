@@ -9,6 +9,7 @@ import {
   useAnalyticsContext,
 } from '@contexts/analytics/analytics-context';
 import { Timeframe } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { formatApiDate } from '@helpers/utils/date-range.util';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Container from '@ui/layout/container/Container';
@@ -51,7 +52,7 @@ export default function NewsletterReports() {
   const router = useRouter();
   const pathname = usePathname();
   const restored = restoreAnalyticsSurfaceState({
-    pathname: '/analytics/newsletter',
+    pathname: APP_ROUTES.ANALYTICS.NEWSLETTER,
     searchParams: new URLSearchParams(search.toString()),
   });
   return (

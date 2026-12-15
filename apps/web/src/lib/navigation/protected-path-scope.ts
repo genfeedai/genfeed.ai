@@ -1,5 +1,6 @@
 import {
   APP_ROUTE_PREFIXES,
+  APP_ROUTES,
   isPersonalSettingsPath,
   STUDIO_APP_ROUTE_PREFIXES,
 } from '@genfeedai/contracts/constants';
@@ -47,7 +48,7 @@ export function isBareProtectedPath(pathname: string): boolean {
 export function isSeededWorkspaceEntrypoint(pathname: string): boolean {
   return (
     pathname === '/' ||
-    pathname === '/settings' ||
+    pathname === APP_ROUTES.SETTINGS.ROOT ||
     isBareProtectedPath(pathname)
   );
 }

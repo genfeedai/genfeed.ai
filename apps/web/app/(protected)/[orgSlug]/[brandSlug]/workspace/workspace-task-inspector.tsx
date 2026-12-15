@@ -45,7 +45,7 @@ export function WorkspaceTaskDetail({
       ? `${APP_ROUTES.AGENT.ROOT}/${linkedExecutionSummary.reportThreadId}`
       : task
         ? getAdvancedToolHref(task)
-        : '/automation/runs',
+        : APP_ROUTES.AUTOMATION.RUNS,
   );
   const taskToolLabel = linkedExecutionSummary.reportThreadId
     ? translate('openReport')

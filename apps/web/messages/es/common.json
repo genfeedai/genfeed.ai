@@ -70,6 +70,24 @@
         "label": "Barra lateral",
         "reset": "Restablecer la barra lateral"
       },
+      "defaultModels": {
+        "title": "Modelos predeterminados",
+        "description": "Solo para ti. Cada tarea empieza con el modelo que elijas aquí, en todas las marcas. El trabajo programado mantiene los modelos de la marca.",
+        "inherit": "Usar el valor de la marca o la organización",
+        "retired": "Retirado",
+        "retiredHelp": "Este modelo ya no está disponible. Elige otro.",
+        "saveError": "No se pudo guardar el modelo",
+        "copywriting": "Redacción",
+        "copywritingDescription": "Publicaciones, descripciones, artículos, guiones, hilos y ganchos.",
+        "rewriting": "Reescritura y edición",
+        "rewritingDescription": "Acorta, corrige o cambia un texto existente.",
+        "image": "Imagen",
+        "imageEdit": "Edición de imagen",
+        "video": "Vídeo",
+        "imageToVideo": "Imagen a vídeo",
+        "voice": "Voz",
+        "music": "Música"
+      },
       "mcpApproval": {
         "cardTitle": "Aprobaciones de MCP",
         "label": "Exigir aprobación para las solicitudes MCP",
@@ -2903,6 +2921,9 @@
       "title": "Ejecutar flujo de trabajo"
     },
     "workflows": {
+      "bot": {
+        "backToAutomation": "Volver a Automatización"
+      },
       "actions": {
         "archive": "Archivar",
         "delete": "Eliminar",

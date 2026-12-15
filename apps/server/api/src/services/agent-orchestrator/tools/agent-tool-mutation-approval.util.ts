@@ -80,3 +80,17 @@ export function hasTrustedMutationApproval(
   }
   return context.confirmationOrigin === 'thread-ui-action';
 }
+
+/** Whether a signed-in person, not an API key, pressed the card's button. */
+export function isMemberConfirmedInThread(
+  context: Pick<
+    ToolExecutionContext,
+    'apiKeyContext' | 'confirmationOrigin' | 'initiatingPrincipal'
+  >,
+): boolean {
+  return (
+    context.confirmationOrigin === 'thread-ui-action' &&
+    !context.apiKeyContext?.isApiKey &&
+    !context.initiatingPrincipal?.isApiKey
+  );
+}

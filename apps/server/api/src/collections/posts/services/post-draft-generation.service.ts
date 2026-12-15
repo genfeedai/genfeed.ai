@@ -202,6 +202,7 @@ export class PostDraftGenerationService {
         brandId: dto.brandId,
         organizationId: identity.organizationId,
         platform: dto.platform,
+        userId: identity.userId,
       }),
       this.resolveReferencePost(dto, identity),
       this.resolveRecentPosts(dto, identity, context.brand.id),

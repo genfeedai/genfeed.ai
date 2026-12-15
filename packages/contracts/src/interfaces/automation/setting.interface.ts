@@ -52,6 +52,18 @@ export interface ISetting extends IBaseEntity {
    * organization default, then Workspace.
    */
   homeAppId?: string | null;
+  /**
+   * The member's own default model per content task. Null or unset falls back
+   * to the brand, then the organization, then the platform.
+   */
+  defaultImageModel?: string | null;
+  defaultImageEditModel?: string | null;
+  defaultVideoModel?: string | null;
+  defaultImageToVideoModel?: string | null;
+  defaultMusicModel?: string | null;
+  defaultVoiceModel?: string | null;
+  defaultCopywritingModel?: string | null;
+  defaultRewritingModel?: string | null;
   isAgentAssetsPanelOpen?: boolean;
   generationPriority?: GenerationPriority;
   dashboardPreferences?: DashboardPreferences;

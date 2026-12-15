@@ -28,6 +28,10 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ credentials: credentialsMock.current }),
 }));
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
     href: (path: string) => `/acme/studio${path}`,
@@ -237,7 +241,7 @@ describe('ArticleDeliveryCard', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Connect Account' }),
-    ).toHaveAttribute('href', '/acme/brand/settings/profile');
+    ).toHaveAttribute('href', '?connectors=socials');
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy HTML' }));
     expect(copyToClipboardMock).toHaveBeenCalledWith('<p>Body</p>');

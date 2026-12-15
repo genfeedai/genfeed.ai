@@ -159,10 +159,6 @@ vi.mock('@genfeedai/contracts/constants', async (importOriginal) => {
       publishing: 'Publishing',
       workspace: 'Workspace',
     },
-    APP_ROUTES: {
-      STUDIO: actual.APP_ROUTES.STUDIO,
-      ADMIN: actual.APP_ROUTES.ADMIN,
-    },
     APP_RAIL_FEATURE_FLAGS: {
       agent: 'agent',
       messages: 'messages',

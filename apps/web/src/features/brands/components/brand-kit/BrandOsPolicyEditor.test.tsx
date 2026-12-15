@@ -1,6 +1,6 @@
 import { createDefaultBrandPublishPolicy } from '@genfeedai/contracts/api-types/contracts';
 import type { IBrandPublishPolicy } from '@genfeedai/contracts/interfaces';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import BrandOsPolicyEditor from './BrandOsPolicyEditor';
 
@@ -132,6 +132,20 @@ describe('BrandOsPolicyEditor', () => {
     expect(onChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ requiredChecks: ['moderation'] }),
     );
+  });
+
+  it('turns a required person approval on, and back to unset', () => {
+    const label = 'A person must approve every post';
+    const turnOn = renderEditor(policy());
+    fireEvent.click(screen.getByLabelText(label));
+    expect(turnOn.mock.lastCall?.[0]).toMatchObject({
+      isMemberApprovalRequired: true,
+    });
+    cleanup();
+
+    const turnOff = renderEditor(policy({ isMemberApprovalRequired: true }));
+    fireEvent.click(screen.getByLabelText(label));
+    expect(turnOff.mock.lastCall?.[0].isMemberApprovalRequired).toBeUndefined();
   });
 
   it('flags a Policy the server would refuse', () => {

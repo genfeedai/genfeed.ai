@@ -159,7 +159,7 @@ function OrganizationMetricStrip({
 }
 
 export default function AnalyticsOrganizationOverview({
-  basePath = '/analytics',
+  basePath = APP_ROUTES.ANALYTICS.ROOT,
   organizationId: organizationIdProp,
 }: AnalyticsOrganizationOverviewProps) {
   const translate = useTranslations('pages.analytics.organizationOverview');

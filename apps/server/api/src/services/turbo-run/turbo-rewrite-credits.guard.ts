@@ -48,6 +48,7 @@ export class TurboRewriteCreditsGuard implements CanActivate {
     const modelKey = await this.textTaskModel.resolve('rewriting', {
       brandId: turboRun?.brandId,
       organizationId,
+      userId: request.user?.userId ?? request.user?.id,
     });
     const admission = {
       ...request,

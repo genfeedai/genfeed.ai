@@ -9,6 +9,7 @@ import { OrganizationModule } from '@api/common/organization-modules/organizatio
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import type { JsonApiCollectionResponse } from '@genfeedai/contracts/interfaces';
@@ -26,6 +27,7 @@ export class GenerateController {
     private readonly apiKeysService: ApiKeysService,
     private readonly brandsService: BrandsService,
     private readonly membersService: MembersService,
+    private readonly textTaskModel: TextTaskModelService,
     readonly _logger: LoggerService,
   ) {}
 
@@ -40,10 +42,15 @@ export class GenerateController {
     const organizationId = user.organizationId;
     const brandId = await this.resolveBrandId(dto, user);
 
+    const model = await this.textTaskModel.personalDefault('copywriting', {
+      organizationId,
+      userId: user.userId ?? user.id,
+    });
+
     const results = await this.contentGeneratorService.generateContentWorkflow(
       user.userId ?? user.id,
       organizationId,
-      { ...dto, brandId },
+      { ...dto, brandId, model },
     );
 
     return GeneratedContentSerializer.serializeCollection(results);

@@ -8,8 +8,10 @@ import { resolveGenerationBrand } from '@api/collections/brands/utils/resolve-ge
 import { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
 import { KnowledgeSelectionService } from '@api/collections/contexts/services/knowledge-selection.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { GenerateNewsletterDraftDto } from '@api/collections/newsletters/dto/generate-newsletter-draft.dto';
-import { NewslettersService } from '@api/collections/newsletters/services/newsletters.service';
+import {
+  type NewsletterDraftRequest,
+  NewslettersService,
+} from '@api/collections/newsletters/services/newsletters.service';
 import {
   type AiActionResult,
   AiActionsService,
@@ -36,6 +38,7 @@ import {
   readArticleResource,
   toMediaResponseRecord,
 } from '@api/services/agent-orchestrator/tools/agent-media-generation-response-readers';
+import { interactiveUserId } from '@api/services/agent-orchestrator/tools/agent-media-model.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import { resolveToolSchedulePrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
@@ -53,6 +56,7 @@ import {
   KnowledgeSourcePurpose,
 } from '@genfeedai/contracts';
 import {
+  APP_ROUTES,
   ARTIFACT_EDITOR_ROUTES,
   GENERATE_CONTENT_TEXT_CREDITS,
 } from '@genfeedai/contracts/constants';
@@ -240,6 +244,19 @@ export class AgentMediaTextGenerationService {
     @Optional() private readonly logger?: LoggerService,
   ) {}
 
+  /** The model picked for this run, else the member's own writing default. */
+  private async pickedModel(
+    ctx: ToolExecutionContext,
+  ): Promise<string | undefined> {
+    return (
+      ctx.generationModelOverride ??
+      (await this.textTaskModel.personalDefault('copywriting', {
+        organizationId: ctx.organizationId,
+        userId: interactiveUserId(ctx),
+      }))
+    );
+  }
+
   /** The receipt every text result carries; it never fails the generation. */
   private buildReceipt(
     ctx: ToolExecutionContext,
@@ -382,6 +399,7 @@ export class AgentMediaTextGenerationService {
         this.brandedTextActions.run({
           actor,
           brandId,
+          defaultsUserId: interactiveUserId(ctx),
           mode: parsed.value.mode,
           platform: parsed.value.platform,
           requestKey: parsed.value.requestKey,
@@ -408,6 +426,7 @@ export class AgentMediaTextGenerationService {
         this.brandedTextActions.draftReplyVariants({
           actor,
           brandId,
+          defaultsUserId: interactiveUserId(ctx),
           platform: parsed.value.platform,
           postAuthor: parsed.value.postAuthor,
           postContent: parsed.value.postContent,
@@ -539,7 +558,7 @@ export class AgentMediaTextGenerationService {
           ? Math.round(durationSeconds)
           : undefined,
       instructions: readOptionalString(params.instructions),
-      model: ctx.generationModelOverride ?? undefined,
+      model: await this.pickedModel(ctx),
       organizationId: ctx.organizationId,
       platform: readOptionalString(params.platform),
       topic,
@@ -586,9 +605,10 @@ export class AgentMediaTextGenerationService {
     if (!(await this.hasTextGenerationCredits(ctx))) {
       return INSUFFICIENT_TEXT_CREDITS_RESULT;
     }
-    const dto: GenerateNewsletterDraftDto = {
+    const dto: NewsletterDraftRequest = {
       angle: readOptionalString(params.angle),
       instructions: readOptionalString(params.instructions),
+      model: await this.pickedModel(ctx),
       topic:
         readOptionalString(params.topic) ??
         readOptionalString(params.prompt) ??
@@ -636,7 +656,7 @@ export class AgentMediaTextGenerationService {
               contentFormat: 'newsletter',
               ctas: [
                 {
-                  href: `/publishing/posts/${newsletterId}`,
+                  href: `${APP_ROUTES.PUBLISHING.POSTS}/${newsletterId}`,
                   label: 'Open newsletter',
                 },
               ],
@@ -670,9 +690,10 @@ export class AgentMediaTextGenerationService {
         success: false,
       };
     }
+    const picked = await this.pickedModel(ctx);
     const model = await this.textTaskModel.resolve('copywriting', {
       brandId,
-      explicit: ctx.generationModelOverride,
+      explicit: picked,
       organizationId: ctx.organizationId,
     });
     const response = toMediaResponseRecord(
@@ -686,9 +707,7 @@ export class AgentMediaTextGenerationService {
           keywords: Array.isArray(params.keywords)
             ? (params.keywords as string[])
             : undefined,
-          ...(ctx.generationModelOverride
-            ? { model: ctx.generationModelOverride }
-            : {}),
+          ...(picked ? { model: picked } : {}),
           prompt: buildArticlePrompt(params),
           targetWordCount:
             articleType === 'x-article'
@@ -835,6 +854,7 @@ export class AgentMediaTextGenerationService {
           ...observations,
         ],
         brandId,
+        defaultsUserId: interactiveUserId(ctx),
         isThread,
         knowledgeSourceIds,
         knowledgeSpaceIds: knowledge?.purposes?.length
@@ -845,20 +865,12 @@ export class AgentMediaTextGenerationService {
         topic,
         variants: variationsCount,
       });
+    const chargeLabel = `Agent tool: generate_content (${normalizedType})`;
     if (outcome.kind === 'failed') {
-      return this.chargeStoppedText(
-        ctx,
-        brandId,
-        `Agent tool: generate_content (${normalizedType})`,
-        outcome,
-      );
+      return this.chargeStoppedText(ctx, brandId, chargeLabel, outcome);
     }
     if (outcome.hasNewDispatch) {
-      await this.chargeTextGeneration(
-        ctx,
-        brandId,
-        `Agent tool: generate_content (${normalizedType})`,
-      );
+      await this.chargeTextGeneration(ctx, brandId, chargeLabel);
     }
     const { posts, postId, receiptId, receiptState } = outcome.result;
     const content = isThread ? posts.join('\n\n') : posts[0];

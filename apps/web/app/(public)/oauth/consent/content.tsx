@@ -9,6 +9,7 @@ import {
 } from '@genfeedai/contracts';
 import {
   API_KEY_SCOPE_PRESETS,
+  APP_ROUTES,
   createOrganizationAppRoute,
   getConnectorsLandingPath,
   MCP_CLAUDE_SCOPE_CEILING,
@@ -294,7 +295,7 @@ export default function OAuthConsentContent() {
     null,
   );
 
-  const callbackPath = `/oauth/consent?${searchParams.toString()}`;
+  const callbackPath = `${APP_ROUTES.OAUTH_CONSENT}?${searchParams.toString()}`;
   const clientName =
     searchParams.get('client_name') || translate('clientName.fallback');
   const redirectUri = searchParams.get('redirect_uri');

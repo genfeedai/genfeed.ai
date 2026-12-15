@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonVariant, CardGap, CardPadding } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   BrandCompletenessGroup,
   BrandForCompleteness,
@@ -185,7 +186,7 @@ export default function BrandCompletenessCard({
             variant={ButtonVariant.UNSTYLED}
             withWrapper={false}
           >
-            <Link href={href('/settings/brand-kit/setup')}>
+            <Link href={href(APP_ROUTES.SETTINGS.BRAND_KIT_SETUP)}>
               {translate('interviewCta')}
             </Link>
           </Button>

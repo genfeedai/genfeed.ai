@@ -18,6 +18,7 @@ import { SystemWorkflowRetention } from '@api/collections/workflows/workflow-exe
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { createGenfeedActionNode } from '@genfeedai/actions';
 import { EditorTrackType, IngredientFormat } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { ClipperReadyAction } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -291,7 +292,7 @@ export class ClipperHandoffWorkflowService implements OnModuleInit {
     return {
       clipperProjectId: input.projectId,
       clipperResultId: String(clipperResult.id),
-      editorPath: `/editor/${editorProjectId}`,
+      editorPath: `${APP_ROUTES.STUDIO.EDITOR}/${editorProjectId}`,
       editorProjectId,
       videoUrl,
     };

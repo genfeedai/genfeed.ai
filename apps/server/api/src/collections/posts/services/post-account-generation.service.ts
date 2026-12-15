@@ -448,6 +448,7 @@ export class PostAccountGenerationService {
       brandId: identity.brandId,
       organizationId: identity.organizationId,
       platform: context.account.platform,
+      userId: identity.userId,
     });
     if (!isOpenRouterTextModel(model))
       throw new UnprocessableEntityException('provider_capability_unsupported');

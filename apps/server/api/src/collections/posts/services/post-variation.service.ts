@@ -15,6 +15,7 @@ import { TrendReferenceCorpusService } from '@api/collections/trends/services/tr
 import { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { buildWriteCacheTags } from '@api/shared/services/base/base-cache-tags.util';
@@ -49,6 +50,7 @@ export class PostVariationService {
     private readonly postsService: PostsService,
     private readonly trendReferenceCorpusService: TrendReferenceCorpusService,
     private readonly cacheInvalidationService: CacheInvalidationService,
+    private readonly textTaskModel: TextTaskModelService,
   ) {}
 
   async generate(
@@ -68,6 +70,10 @@ export class PostVariationService {
       {
         additionalContext: this.buildSourceContext(params.source.text),
         brandId: params.brandId,
+        model: await this.textTaskModel.personalDefault('copywriting', {
+          organizationId: params.organizationId,
+          userId: params.userId,
+        }),
         platform: params.platform,
         topic: prompt,
         variationsCount: params.count,
