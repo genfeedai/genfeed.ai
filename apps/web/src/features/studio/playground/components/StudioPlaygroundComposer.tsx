@@ -87,6 +87,7 @@ export default function StudioPlaygroundComposer({
   onSubmit,
   onTypeChange,
   prompt,
+  savedModelSource,
   settings,
   isVoiceInputAvailable,
   type,
@@ -204,6 +205,7 @@ export default function StudioPlaygroundComposer({
     modelKey: settings.modelKey,
     models,
     prompt,
+    resolution: settings.resolution,
     type,
   });
   const {
@@ -462,15 +464,18 @@ export default function StudioPlaygroundComposer({
                   }
                   // Music Auto is one catalog default with a tariff, and an
                   // avatar quote resolves its Auto engine on the server, so
-                  // both stay visible. Image and video Auto hide it.
+                  // both stay visible. Image and video Auto hide it, unless a
+                  // saved default names the model.
                   isEstimateHidden={
                     !isDraftActive &&
                     isAutoView &&
+                    !savedModelSource &&
                     type !== 'music' &&
                     type !== 'avatar'
                   }
                   model={selectedModel}
                   onOpen={pricing.refreshRetryCreditBack}
+                  savedModelSource={savedModelSource}
                   retryCreditBackCredits={pricing.retryCreditBackCredits}
                   type={type}
                   label={translate('generate')}

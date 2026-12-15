@@ -53,7 +53,7 @@ for (const viewport of [
         const poster = header.locator('a[href*="/christmas/start"]');
         await expect(poster).toHaveAttribute(
           'href',
-          `${path}/start?recipient=${gift || 'partner'}&utm_source=meta`,
+          `${path}/start?${gift && `recipient=${gift}&`}utm_source=meta`,
         );
         await expect(header.locator('a[href*="/sign-up"]')).toHaveCount(0);
         if (
@@ -79,25 +79,38 @@ for (const viewport of [
         .locator('[data-film-navigation]')
         .getByRole('button')
         .last();
+      const back = page
+        .locator('[data-film-navigation]')
+        .getByRole('button')
+        .first();
+      // A tapped answer moves on by itself; Continue serves an answered step.
+      const answerAndContinue = async () => {
+        const answer = page.getByRole('radiogroup').getByRole('radio').first();
+        await expectTappable(answer);
+        await answer.tap();
+        await expect(page).toHaveURL(/step=2/);
+        await expectTappable(back);
+        await back.tap();
+        await expect(page).not.toHaveURL(/step=2/);
+        await expectTappable(next);
+        await next.tap();
+        await expect(page).toHaveURL(/step=2/);
+      };
       if (
         !requestedRegion &&
         process.env.NEXT_PUBLIC_GENFEED_CLOUD !== 'true'
       ) {
         await expect(banner).toHaveCount(0);
-        await expectTappable(next);
-        await next.tap();
-        await expect(page).toHaveURL(/step=2/);
+        await answerAndContinue();
         return;
       }
       await expectTappable(choices.first());
       await expectTappable(choices.last());
-      await expectTappable(next);
-      await next.tap();
-      await expect(page).toHaveURL(/step=2/);
+      await answerAndContinue();
       await expect(banner).toBeVisible();
       await choices.nth(viewport.width === 375 ? 0 : 1).tap();
       await expect(banner).toBeHidden();
-      await expectTappable(next);
+      await expectTappable(back);
     });
   }
 }

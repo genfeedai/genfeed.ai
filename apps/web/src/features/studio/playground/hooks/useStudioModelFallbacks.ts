@@ -1,5 +1,6 @@
 'use client';
 
+import type { SavedGenerationModel } from '@genfeedai/agent/utils/generation-model-choice.util';
 import { RouterPriority } from '@genfeedai/contracts';
 import type { AgentStudioHandoffPayload } from '@genfeedai/contracts/interfaces';
 import { isAutoStudioModelKey } from '@genfeedai/pricing';
@@ -17,6 +18,8 @@ export interface UseStudioModelFallbacksParams
   capabilities: StudioPlaygroundCapabilities;
   handoffPayload: AgentStudioHandoffPayload | null;
   isModelCatalogReady: boolean;
+  /** The saved default that takes over once the stored pick is released. */
+  savedModel: SavedGenerationModel | undefined;
 }
 
 /**
@@ -30,6 +33,7 @@ export function useStudioModelFallbacks({
   isModelCatalogReady,
   models,
   notificationsService,
+  savedModel,
   settings,
   type,
   updateSettings,
@@ -88,12 +92,16 @@ export function useStudioModelFallbacks({
       type === 'image-edit'
         ? (models.find((model) => model.isDefault) ?? models[0])
         : undefined;
+    const savedRow = models.find((model) => model.key === savedModel?.modelKey);
+    const replacement = savedRow ?? fallbackEditor;
     updateSettings({
-      modelKey: fallbackEditor?.key ?? AUTO_MODEL_OPTION_VALUE,
+      modelKey: savedRow
+        ? AUTO_MODEL_OPTION_VALUE
+        : (fallbackEditor?.key ?? AUTO_MODEL_OPTION_VALUE),
     });
     notificationsService.info(
-      fallbackEditor
-        ? `Your saved model is no longer available — Studio switched to ${fallbackEditor.label}.`
+      replacement
+        ? `Your saved model is no longer available — Studio switched to ${replacement.label}.`
         : 'Your saved model is no longer available — Studio switched to Auto.',
     );
   }, [
@@ -101,6 +109,7 @@ export function useStudioModelFallbacks({
     isModelCatalogReady,
     models,
     notificationsService,
+    savedModel?.modelKey,
     settings.modelKey,
     type,
     updateSettings,

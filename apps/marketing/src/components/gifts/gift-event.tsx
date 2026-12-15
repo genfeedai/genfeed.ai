@@ -29,6 +29,7 @@ import {
   GiftSteps,
   GiftTiers,
 } from './gift-sections';
+import { GiftStartBar } from './gift-start-bar';
 import { GiftMedallion, GiftPicture, giftMedia } from './gift-visual';
 
 const UNITS: [keyof CountdownParts, string][] = [
@@ -229,6 +230,7 @@ export function GiftEvent({ now, page }: GiftEventProps) {
           <a href={giftHub(locale).path}>{labels.allGifts}</a>
         </Button>
       </div>
+      {order && <GiftStartBar {...order} />}
     </>
   );
 }

@@ -113,6 +113,10 @@
     "availableCredits": "{credits} available",
     "balanceLoading": "Loading balance…",
     "balanceUnavailable": "Balance unavailable",
+    "savedModel": {
+      "brand": "{model} · Set by your brand",
+      "organization": "{model} · Set by your organization"
+    },
     "estimateAfterSelection": "Estimate available after model selection",
     "estimateLoading": "Loading estimate…",
     "estimateUnavailable": "Estimate unavailable",
