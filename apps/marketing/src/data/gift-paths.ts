@@ -18,7 +18,7 @@ export const GIFT_ROUTES = [
   'eid-al-adha',
   'thanksgiving-ca',
   'thanksgiving',
-] as const;
+] as const satisfies readonly EventSlug[];
 export const GIFT_LANGUAGES = [
   'en',
   'fr',
@@ -34,25 +34,13 @@ export function giftPath(locale: GiftLocale, slug: string, recipient?: string) {
   return `${locale === 'en' ? '' : `/${locale}`}/${slug}${recipient ? `/${recipient}` : ''}`;
 }
 
-type OrderableGift = Extract<EventSlug, (typeof GIFT_ROUTES)[number]>;
-/**
- * Events a visitor can order. Prices and order buttons show for these only, so
- * an event joins the list together with its film in the order API.
- */
-export const ORDERABLE_GIFTS = [
-  'valentines-day',
-] as const satisfies readonly OrderableGift[];
 /** The languages the order flow is written in. */
 const ORDER_LANGUAGES = ['en', 'de', 'fr', 'es'] as const;
 
-/** The order flow of a gift page, or undefined when it has none. */
-export function giftOrder(
-  language: string,
-  occasion: string,
-  orderable: readonly OrderableGift[] = ORDERABLE_GIFTS,
-) {
+/** The order flow of a gift page, or undefined in a language it is not written in. */
+export function giftOrder(language: string, occasion: string) {
   const locale = ORDER_LANGUAGES.find((key) => key === language);
-  const slug = orderable.find((key) => key === occasion);
+  const slug = GIFT_ROUTES.find((key) => key === occasion);
   return locale && slug ? { locale, slug } : undefined;
 }
 export type GiftOrder = NonNullable<ReturnType<typeof giftOrder>>;

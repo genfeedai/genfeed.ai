@@ -1,0 +1,27 @@
+{
+  "key": "fathers-day-film-two-adults",
+  "label": "Father’s Day film · Two adults",
+  "type": "video",
+  "description": "A narrated Father’s Day story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/fathers-day-film-two-adults.webp",
+  "prompt": "Use an echo to connect a small lesson to someone passing it on. Respect the named caregiver without stereotyped hobbies or assumptions about contact. Show the stated bond through two viewpoints, including chosen family or friends. Assume no romance. Preserve supplied clothing and head coverings. Never infer beliefs, customs, ancestry or relationships. No invented rites, blessings, sacred text or religious figures.",
+  "values": {
+    "filmType": "two-adults",
+    "questionsKey": "story-film-questions-two-adults",
+    "scenesKey": "story-film-scenes-two-adults",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "A Father’s Day film for {{names}}",
+      "de": "Ein Vatertagsfilm für {{names}}",
+      "fr": "Un film de fête des Pères pour {{names}}",
+      "es": "Una película del Día del Padre para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: a familiar whistle came back as an echo.",
+      "de": "Für {{names}}: Ein vertrautes Pfeifen kam als Echo zurück.",
+      "fr": "Pour {{names}} : un sifflement familier est revenu en écho.",
+      "es": "Para {{names}}: un silbido familiar volvió como un eco."
+    }
+  }
+}

@@ -5,7 +5,7 @@ import {
   type EventFilmConfig,
   type EventSlug,
   type FilmRecipient,
-  type FilmType,
+  filmTypeFor,
   getEventCurrency,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers';
@@ -63,12 +63,6 @@ const person = (id: string): FilmPerson => ({
   role: '',
   description: '',
 });
-const suggest = (recipient: FilmRecipient): FilmType =>
-  recipient === 'partner'
-    ? 'couple'
-    : recipient === 'kids'
-      ? 'kids'
-      : 'two-adults';
 /** The event's recipient this value names, or the first it offers. */
 const recipientOf = (
   { recipients }: EventFilmConfig,
@@ -95,7 +89,7 @@ function startingDraft(
       : { ...saved, narrator: voices[0].id };
   }
   return {
-    answers: { recipient, filmType: suggest(recipient) },
+    answers: { recipient, filmType: filmTypeFor(recipient) },
     cast: [person('lead')],
     email: '',
     extras: [],
@@ -145,7 +139,8 @@ export default function FilmQuestionnaire({
     readFilmStep,
     readNoStep,
   );
-  const type = config.types.find((k) => k === answers.filmType) ?? 'couple';
+  const type =
+    config.types.find((k) => k === answers.filmType) ?? config.types[0];
   const all = questions(type);
   const visible = all.filter(
     (q) =>
@@ -224,7 +219,7 @@ export default function FilmQuestionnaire({
         [key]: next,
         ...(key === 'recipient'
           ? {
-              filmType: suggest(recipientOf(config, next)),
+              filmType: filmTypeFor(recipientOf(config, next)),
             }
           : {}),
       },

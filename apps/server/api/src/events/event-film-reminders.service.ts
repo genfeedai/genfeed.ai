@@ -14,13 +14,16 @@ const DAY = 86400_000;
 const delays = [DAY, 2 * DAY, 4 * DAY];
 
 const filmDeadline = (slug: string) => filmCutoff(slug) - DAY;
+// An event without a cutoff has no deadline email, so nothing is left to schedule.
+const reminderDate = (time: number) =>
+  Number.isFinite(time) ? new Date(time) : null;
 
 export function nextFilmReminder(slug: string, sentAt: Date, count: number) {
   const deadline = filmDeadline(slug);
   const now = sentAt.getTime();
   if (now >= deadline || count > delays.length) return null;
   const next = now + (delays[count] ?? Number.POSITIVE_INFINITY);
-  return new Date(next + DAY / 2 < deadline ? next : deadline);
+  return reminderDate(next + DAY / 2 < deadline ? next : deadline);
 }
 
 @Traced()
@@ -83,7 +86,7 @@ export class EventFilmRemindersService
         // sql-risk-audit: ignore bulk-write-tenant-review -- Claim a single due guest preview using its persisted send slot.
         const claim = await this.db.eventFilm.updateMany({
           where: { ...eligible, orderId, reminderAt, reminderCount },
-          data: { reminderAt: spent ? new Date(deadline) : lease },
+          data: { reminderAt: spent ? reminderDate(deadline) : lease },
         });
         if (!claim.count || spent) continue;
         const film = await this.db.eventFilm.findFirst({

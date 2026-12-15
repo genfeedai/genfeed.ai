@@ -5,7 +5,9 @@ it.each([
   ['/fr/valentines-day/start', true],
   ['/valentines-day/start?previewToken=secret', false],
   ['/valentines-day/film/secret', false],
-  ['/wedding/start', false],
+  ['/wedding/start', true],
+  ['/es/eid-al-fitr/start/', true],
+  ['/halloween/start', false],
 ])('treats %s as a public film start: %s', async (path, expected) => {
   const { isPublicFilmStart } = await import('./film-funnel');
   window.history.replaceState({}, '', path);

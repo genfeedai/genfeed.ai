@@ -81,10 +81,7 @@ export function giftHub(locale: GiftLocale) {
   return { path: giftPath(locale, 'gifts'), title: hubTitles[locale] };
 }
 
-export function giftPages(
-  { occasions, home }: GiftManifest,
-  orderable?: readonly GiftOrder['slug'][],
-) {
+export function giftPages({ occasions, home }: GiftManifest) {
   const pages = new Map<string, GiftPage>();
   const variants = new Map<string, Record<string, string>>();
   function add(key: string, page: Omit<GiftPage, 'languages'>) {
@@ -102,7 +99,7 @@ export function giftPages(
       const copy = locales[locale];
       if (!copy) continue;
       const path = giftPath(locale, slug);
-      const order = giftOrder(locale, slug, orderable);
+      const order = giftOrder(locale, slug);
       const dates = NEVER_DATED.includes(slug) ? [] : known;
       const children = Object.entries(copy.recipients).map(([key, r]) => {
         const link = {

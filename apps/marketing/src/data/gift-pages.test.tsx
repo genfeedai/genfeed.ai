@@ -162,14 +162,17 @@ describe('optional display content', () => {
     expect(html).toContain('2027-02-14');
     expect(html).not.toMatch(/checkout|<audio|@example|christmas/i);
   });
-  it('takes orders only for a sellable event, in a language the order flow speaks', () => {
+  it('takes orders for every gift event, only in a language the order flow speaks', () => {
     expect(giftOrder('fr', 'valentines-day')).toEqual({
       locale: 'fr',
       slug: 'valentines-day',
     });
+    expect(giftOrder('en', 'wedding')).toEqual({
+      locale: 'en',
+      slug: 'wedding',
+    });
     for (const [language, occasion] of [
       ['ar', 'valentines-day'],
-      ['en', 'wedding'],
       ['en', 'christmas'],
       ['en', 'gifts'],
     ])

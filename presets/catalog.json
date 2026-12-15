@@ -39,7 +39,39 @@
       "christmas-film-two-adults",
       "christmas-film-kids",
       "valentines-film-couple",
-      "valentines-film-two-adults"
+      "valentines-film-two-adults",
+      "anniversary-film-couple",
+      "anniversary-film-two-adults",
+      "birthday-film-couple",
+      "birthday-film-two-adults",
+      "birthday-film-kids",
+      "diwali-film-couple",
+      "diwali-film-two-adults",
+      "diwali-film-kids",
+      "easter-film-two-adults",
+      "easter-film-kids",
+      "eid-al-adha-film-couple",
+      "eid-al-adha-film-two-adults",
+      "eid-al-adha-film-kids",
+      "eid-al-fitr-film-couple",
+      "eid-al-fitr-film-two-adults",
+      "eid-al-fitr-film-kids",
+      "fathers-day-film-two-adults",
+      "hanukkah-film-couple",
+      "hanukkah-film-two-adults",
+      "hanukkah-film-kids",
+      "mothers-day-film-two-adults",
+      "new-baby-film-two-adults",
+      "pet-memorial-film-two-adults",
+      "retirement-film-two-adults",
+      "thanksgiving-film-couple",
+      "thanksgiving-film-two-adults",
+      "thanksgiving-film-kids",
+      "thanksgiving-ca-film-couple",
+      "thanksgiving-ca-film-two-adults",
+      "thanksgiving-ca-film-kids",
+      "wedding-film-couple",
+      "wedding-film-two-adults"
     ],
     "story-film": [
       "story-film-style-watercolor",
@@ -57,7 +89,9 @@
       "story-film-narrator-es",
       "story-film-music",
       "story-film-style-valentines",
-      "story-film-music-valentines"
+      "story-film-music-valentines",
+      "story-film-style-feature",
+      "story-film-music-occasions"
     ]
   }
 }

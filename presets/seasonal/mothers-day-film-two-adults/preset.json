@@ -1,0 +1,27 @@
+{
+  "key": "mothers-day-film-two-adults",
+  "label": "Mother’s Day film · Two adults",
+  "type": "video",
+  "description": "A narrated Mother’s Day story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/mothers-day-film-two-adults.webp",
+  "prompt": "Trace a folded note through a remembered act of care. Give the gesture back. Respect the named caregiver and avoid assumptions about biology or contact. Show the stated bond through two viewpoints, including chosen family or friends. Assume no romance. Preserve supplied clothing and head coverings. Never infer beliefs, customs, ancestry or relationships. No invented rites, blessings, sacred text or religious figures.",
+  "values": {
+    "filmType": "two-adults",
+    "questionsKey": "story-film-questions-two-adults",
+    "scenesKey": "story-film-scenes-two-adults",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "A Mother’s Day film for {{names}}",
+      "de": "Ein Muttertagsfilm für {{names}}",
+      "fr": "Un film de fête des Mères pour {{names}}",
+      "es": "Una película del Día de la Madre para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: a small note waited in a familiar pocket.",
+      "de": "Für {{names}}: In einer vertrauten Tasche wartete ein kleiner Zettel.",
+      "fr": "Pour {{names}} : un petit mot attendait dans une poche familière.",
+      "es": "Para {{names}}: una notita esperaba en un bolsillo conocido."
+    }
+  }
+}

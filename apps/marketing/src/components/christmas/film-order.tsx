@@ -224,7 +224,7 @@ function Offer({ data, token, locale }: OrderProps) {
           ))}
         </OptionTileGroup>
       </fieldset>
-      {!paid && Date.now() > Date.parse(config.cutoff) && (
+      {!paid && config.cutoff && Date.now() > Date.parse(config.cutoff) && (
         <InlineMessage tone="muted">{t('notGuaranteed')}</InlineMessage>
       )}
       {error && <InlineMessage tone="error">{t('error')}</InlineMessage>}

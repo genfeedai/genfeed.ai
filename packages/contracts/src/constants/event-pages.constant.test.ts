@@ -91,6 +91,7 @@ describe('EVENT_PAGES', () => {
     expect(isEventSlug('christmas')).toBe(true);
     expect(isEventSlug('valentines-day')).toBe(true);
     expect(isEventSlug('toString')).toBe(false);
-    expect(isEventSlug('easter')).toBe(false);
+    expect(isEventSlug('easter')).toBe(true);
+    expect(isEventSlug('halloween')).toBe(false);
   });
 });

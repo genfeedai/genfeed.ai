@@ -1,0 +1,27 @@
+{
+  "key": "wedding-film-two-adults",
+  "label": "Wedding film · Two adults",
+  "type": "video",
+  "description": "A narrated Wedding story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/wedding-film-two-adults.webp",
+  "prompt": "Follow two threads through preparations to a keepsake knot. Use only supplied vows, roles and customs. Do not assign genders. Show the stated bond through two viewpoints, including chosen family or friends. Assume no romance. Preserve supplied clothing and head coverings. Never infer beliefs, customs, ancestry or relationships. No invented rites, blessings, sacred text or religious figures.",
+  "values": {
+    "filmType": "two-adults",
+    "questionsKey": "story-film-questions-two-adults",
+    "scenesKey": "story-film-scenes-two-adults",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "A wedding film for {{names}}",
+      "de": "Ein Hochzeitsfilm für {{names}}",
+      "fr": "Un film de mariage pour {{names}}",
+      "es": "Una película de boda para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: two threads met in a single knot.",
+      "de": "Für {{names}}: Zwei Fäden trafen sich in einem Knoten.",
+      "fr": "Pour {{names}} : deux fils se sont rejoints en un seul nœud.",
+      "es": "Para {{names}}: dos hilos se unieron en un solo nudo."
+    }
+  }
+}

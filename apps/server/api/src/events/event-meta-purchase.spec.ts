@@ -56,6 +56,19 @@ describe('Christmas purchase matching', () => {
     ).toEqual(checkout.metaConsent);
   });
 
+  it.each(['valentines-day', 'mothers-day', 'thanksgiving-ca'])(
+    'drops a signal that carries a private %s link',
+    (slug) => {
+      const consent = checkoutMetaConsent(
+        { genfeed_consent: 'granted', _fbp: fbp, _fbc: fbc },
+        '192.0.2.1',
+        `${slug}/film/order-1`,
+      );
+      expect(consent?.userAgent).toBeUndefined();
+      expect(consent?.fbp).toBe(fbp);
+    },
+  );
+
   it('fails closed for missing consent, an unpaid checkout or another event', () => {
     expect(
       buildMetaPurchase({ ...checkout, metaConsent: null }, 399),
