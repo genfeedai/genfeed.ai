@@ -267,6 +267,7 @@ describe('TrendsOutliers', () => {
     mocks.posts = [
       post('niched', {
         creator: {
+          avatarUrl: null,
           displayName: null,
           followersCount: 12_000,
           handle: 'dogperson',
