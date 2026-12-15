@@ -10,6 +10,7 @@ import { nextFilmReminder } from '@api/events/event-film-reminders.service';
 import { filmReviewUntil } from '@api/events/event-film-review-window';
 import {
   CHRISTMAS_FILM,
+  type EventFilmConfig,
   FILM_TIERS,
   VALENTINES_FILM,
 } from '@genfeedai/contracts/constants';
@@ -41,7 +42,7 @@ const order = (id: string, filmType = 'couple') =>
 
 describe("Valentine's film", () => {
   it.each(FILM_TIERS)('costs the same as the Christmas %s film', (tier) => {
-    const quote = (config: typeof CHRISTMAS_FILM) =>
+    const quote = (config: EventFilmConfig) =>
       filmQuote(config, film, { tier, addons: [] }, 'eur', false);
     expect(quote(VALENTINES_FILM)).toEqual(quote(CHRISTMAS_FILM));
   });
