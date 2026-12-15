@@ -321,6 +321,9 @@ test('measures twenty actual pending, sibling and completion UI transitions', as
       focused.getByRole('button', { name: id, exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');
   }
+  // The preview is a modal, so the composer is reachable again once it closes.
+  await focused.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(focused).toBeHidden();
   await expect(editor).toContainText(nextPrompt);
   const receipt = {
     kind: 'deterministic-browser-fixture',
