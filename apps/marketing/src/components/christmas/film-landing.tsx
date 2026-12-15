@@ -37,6 +37,7 @@ import { christmasMedia, type Scene } from './christmas-media';
 import { AccentTitle, FilmCard } from './film-card';
 import { FilmCastCompare } from './film-cast-compare';
 import { filmCopy } from './film-copy';
+import { filmLandingCopy } from './film-landing-copy';
 import { FilmStart } from './film-start';
 
 export interface FilmLandingProps {
@@ -159,7 +160,9 @@ function HeroFilm({
   const { t } = filmCopy(locale);
   return (
     <FilmCard
-      caption={t('fromExample')}
+      caption={
+        sampleUrl ? filmLandingCopy(locale).t('sample') : t('fromExample')
+      }
       cast={{
         character: film(`characters/${HERO_CAST}.webp`),
         photo: film(`photos/${HERO_CAST}.webp`),
@@ -204,15 +207,37 @@ function HeroFilm({
   );
 }
 
+/** The way into the questionnaire, repeated as the page makes its case. */
+function FilmCta({ locale, recipient }: FilmLandingProps) {
+  return (
+    <div
+      className="mt-10 flex flex-col items-center gap-3 text-center"
+      data-film-cta
+    >
+      <FilmStart
+        className="w-full sm:w-auto"
+        locale={locale}
+        recipient={recipient}
+        size={ButtonSize.PUBLIC}
+      />
+      <Text as="p" color="subtle-70" size="sm">
+        {filmCopy(locale).t('preview')}
+      </Text>
+    </div>
+  );
+}
+
 /** The film offer above the fold: promise, free poster, price and deadline. */
 export function FilmHero({
   isStandalone = false,
   locale,
   recipient,
 }: FilmHeroProps) {
-  const { t, gift, example } = filmCopy(locale);
+  const { t, example } = filmCopy(locale);
+  const { headline, t: landing } = filmLandingCopy(locale);
   const fromPrice = filmFromPrice(CHRISTMAS_FILM, locale);
   const trust = [
+    landing('quick'),
     `${t('from')} ${fromPrice}`,
     t(isBeforeCutoff() ? 'deadline' : 'late'),
     t('guaranteeTitle'),
@@ -228,9 +253,17 @@ export function FilmHero({
         <Badge casing="normal" shape="pill" size="xl" variant="outline">
           {t('preview')}
         </Badge>
-        <Heading as="h1" className="mt-5 font-serif font-normal" size="display">
+        <Heading
+          as="h1"
+          className={cn(
+            'mt-5 font-serif font-normal',
+            // A named film is a longer line; the button stays above the fold.
+            recipient && 'sm:text-5xl lg:text-5xl xl:text-6xl',
+          )}
+          size="display"
+        >
           {recipient ? (
-            gift(recipient)
+            headline(recipient)
           ) : (
             <AccentTitle accent={t('titleAccent')} title={t('title')} />
           )}
@@ -297,7 +330,7 @@ export function FilmHero({
 }
 
 /** Frames from example films, then two moments in motion. */
-function FilmScenes({ locale }: { locale: MarketingLocale }) {
+function FilmScenes({ locale, recipient }: FilmLandingProps) {
   const { t } = filmCopy(locale);
   return (
     <section className={SECTION}>
@@ -358,13 +391,14 @@ function FilmScenes({ locale }: { locale: MarketingLocale }) {
             </li>
           ))}
         </ul>
+        <FilmCta locale={locale} recipient={recipient} />
       </div>
     </section>
   );
 }
 
 /** Where the photo comes in: an example photo beside the character drawn from it. */
-function FilmCast({ locale }: { locale: MarketingLocale }) {
+function FilmCast({ locale, recipient }: FilmLandingProps) {
   const { t } = filmCopy(locale);
   return (
     <div className="border-y border-border bg-card/40">
@@ -395,22 +429,23 @@ function FilmCast({ locale }: { locale: MarketingLocale }) {
           items={[t('dragCompare'), t('photoNote')]}
           size="sm"
         />
+        <FilmCta locale={locale} recipient={recipient} />
       </section>
     </div>
   );
 }
 
-/** The film offer below the hero: scenes, photos, steps, recipients, versions and extras. */
+/** The film offer below the hero: photos, scenes, steps, recipients, versions and extras. */
 export function FilmOffer({ locale, recipient }: FilmLandingProps) {
   const { t, gift, example } = filmCopy(locale);
   const currency = getEventCurrency(locale);
   return (
     <>
-      <FilmScenes locale={locale} />
+      <FilmCast locale={locale} recipient={recipient} />
 
-      <FilmCast locale={locale} />
+      <FilmScenes locale={locale} recipient={recipient} />
 
-      <section className={SECTION}>
+      <section className={cn(SECTION, 'pt-0 md:pt-0')}>
         <SectionHeader className="mb-10 md:mb-14" title={t('how')} />
         <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map(({ body, image, title }, index) => (
@@ -449,6 +484,7 @@ export function FilmOffer({ locale, recipient }: FilmLandingProps) {
             </Card>
           ))}
         </ol>
+        <FilmCta locale={locale} recipient={recipient} />
       </section>
 
       <section className={cn(SECTION, 'pt-0 md:pt-0')}>
@@ -583,17 +619,7 @@ export function FilmOffer({ locale, recipient }: FilmLandingProps) {
               );
             })}
           </ul>
-          <div className="mt-10 flex flex-col items-center gap-3 text-center">
-            <FilmStart
-              className="w-full sm:w-auto"
-              locale={locale}
-              recipient={recipient}
-              size={ButtonSize.PUBLIC}
-            />
-            <Text as="p" color="subtle-70" size="sm">
-              {t('preview')}
-            </Text>
-          </div>
+          <FilmCta locale={locale} recipient={recipient} />
         </section>
       </div>
 
