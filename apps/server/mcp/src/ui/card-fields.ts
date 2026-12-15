@@ -6,7 +6,10 @@ import type {
   McpCardMetric,
   McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
-import { productionVocabularyLines } from '@mcp/shared/utils/tool-result-text.util';
+import {
+  productionVocabularyLines,
+  structuredPromptSections,
+} from '@mcp/shared/utils/tool-result-text.util';
 
 const SEPARATORS_PATTERN = /[_-]/g;
 
@@ -54,6 +57,21 @@ export function fact(label: string, value: unknown): McpCardFact[] {
         ? value.trim()
         : '';
   return shown ? [{ label, value: shown }] : [];
+}
+
+/**
+ * The structured prompt the generation sent (SUBJECT, CAMERA, …), as the
+ * card's labelled rows. A failed job keeps them: they say what was asked for.
+ */
+export function structuredPromptFacts(
+  row: Record<string, unknown>,
+): McpCardFact[] {
+  return structuredPromptSections(
+    record(row.generationHarness).structuredPrompt,
+  ).map(({ label, value }) => ({
+    label: `${label.charAt(0)}${label.slice(1).toLowerCase()}`,
+    value: value.slice(0, 600),
+  }));
 }
 
 const CARD_VOCABULARY_TERMS = 4;

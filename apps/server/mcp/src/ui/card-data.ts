@@ -26,7 +26,6 @@ import type {
   McpCardView,
   McpMediaKind,
 } from '@mcp/shared/interfaces/mcp-app.interface';
-import { structuredPromptSections } from '@mcp/shared/utils/tool-result-text.util';
 import {
   buildActionCardView,
   hasActionCardView,
@@ -45,6 +44,7 @@ import {
   record,
   rows,
   safeCardUrl,
+  structuredPromptFacts,
   summaryCard,
   text,
   vocabularyFacts,
@@ -251,19 +251,6 @@ function isPromptEcho(title: string, row: Record<string, unknown>): boolean {
   const prompt = text(row, 'prompt', 'generationPrompt');
   const head = title.replace(TRAILING_ELLIPSIS_PATTERN, '').trim();
   return Boolean(prompt && head) && prompt.startsWith(head);
-}
-
-/**
- * The structured prompt the generation sent (SUBJECT, CAMERA, …), as the
- * card's labelled rows. A failed job keeps them: they say what was asked for.
- */
-function structuredPromptFacts(row: Record<string, unknown>): McpCardFact[] {
-  return structuredPromptSections(
-    record(row.generationHarness).structuredPrompt,
-  ).map(({ label, value }) => ({
-    label: `${label.charAt(0)}${label.slice(1).toLowerCase()}`,
-    value: value.slice(0, 600),
-  }));
 }
 
 function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {

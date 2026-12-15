@@ -31,6 +31,7 @@ import type {
   BrandIdentitySnapshotV1,
   GenerationBrandMode,
   GenerationHarnessReceipt,
+  GenerationHarnessSettings,
   GenerationPromptAuthor,
   KnowledgeSelection,
 } from '@genfeedai/contracts/interfaces';
@@ -188,6 +189,34 @@ function buildLockedUserReceiptFields(
   return { slotProvenance, structuredPrompt: normalized };
 }
 
+/** Whether this request enhances, and which setting decided it. */
+function resolveEnhancementSwitch(
+  input: MediaPromptEnhancementInput,
+  preferences: GenerationHarnessSettings,
+  hasKnowledge: boolean,
+): Pick<GenerationHarnessReceipt, 'source'> & {
+  isEnabled: boolean;
+  isRaw: boolean;
+} {
+  const isRaw = input.brandMode === 'raw';
+  // An explicit Knowledge pick only reaches the prompt through enhancement,
+  // so it turns enhancement on for this request unless the request itself
+  // turned it off. A raw request never enhances.
+  const isEnabled =
+    !isRaw &&
+    (input.harness ??
+      (preferences.isEnabled || hasKnowledge || Boolean(input.keepWording)));
+  const isRequestChoice =
+    isRaw ||
+    input.harness !== undefined ||
+    (hasKnowledge && !preferences.isEnabled);
+  return {
+    isEnabled,
+    isRaw,
+    source: isRequestChoice ? 'request' : preferences.source,
+  };
+}
+
 /** Receipt terms for an image or video prompt; the caller's text by default. */
 function visualVocabulary(
   input: MediaPromptEnhancementInput,
@@ -228,22 +257,11 @@ export class MediaPromptEnhancementService {
     const knowledgeSelection = hasKnowledgeSelection(input.knowledgeSelection)
       ? input.knowledgeSelection
       : undefined;
-    const isRaw = input.brandMode === 'raw';
-    // An explicit Knowledge pick only reaches the prompt through enhancement,
-    // so it turns enhancement on for this request unless the request itself
-    // turned it off. A raw request never enhances.
-    const isEnabled =
-      !isRaw &&
-      (input.harness ??
-        (preferences.isEnabled ||
-          Boolean(knowledgeSelection) ||
-          Boolean(input.keepWording)));
-    const source =
-      isRaw ||
-      input.harness !== undefined ||
-      (knowledgeSelection && !preferences.isEnabled)
-        ? 'request'
-        : preferences.source;
+    const { isEnabled, isRaw, source } = resolveEnhancementSwitch(
+      input,
+      preferences,
+      Boolean(knowledgeSelection),
+    );
     const lockedReceiptFields = buildLockedUserReceiptFields(
       input.contentType,
       input.lockedSlots,
