@@ -1,3 +1,4 @@
+import { PostMediaThumbnail } from '@genfeedai/agent/components/PostMediaThumbnail';
 import { AGENT_CONVERSATION_SURFACE_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
 import type {
   AgentUiActionHandler,
@@ -7,26 +8,18 @@ import {
   ButtonSize,
   ButtonVariant,
   formatPlatformLabel,
-  IngredientCategory,
 } from '@genfeedai/contracts';
 import {
   buildWhatWorkedAnalyzePrompt,
   buildWhatWorkedReferencePrompt,
   WHAT_WORKED_CONTINUE_WITHOUT_PROMPT,
 } from '@genfeedai/contracts/constants';
-import type {
-  AgentWhatWorkedItem,
-  IIngredient,
-} from '@genfeedai/contracts/interfaces';
-import { Metadata } from '@genfeedai/models/content/metadata.model';
-import { Image as IngredientImage } from '@genfeedai/models/ingredients/image.model';
-import { Video } from '@genfeedai/models/ingredients/video.model';
+import type { AgentWhatWorkedItem } from '@genfeedai/contracts/interfaces';
 import { cn } from '@helpers/formatting/cn/cn.util';
-import { LightboxThumbnail } from '@ui/layouts/lightbox/LightboxMedia';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { MetaLine } from '@ui/typography/meta-line';
-import { ExternalLink, Film, Image as ImageIcon } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type ReactElement, useMemo, useState } from 'react';
 
@@ -36,60 +29,6 @@ interface WhatWorkedCardProps {
 }
 
 const LEADING_AT_PATTERN = /^@/;
-
-const THUMB_CLASS =
-  'relative flex h-24 w-[3.375rem] shrink-0 items-center justify-center overflow-hidden rounded-md border border-border/60 bg-muted';
-
-/**
- * The ingredient behind a row's thumbnail. It starts from a pending preview
- * grant, so the shared thumbnail asks the API for a short-lived one scoped to
- * the viewer's organization before it shows anything.
- */
-function toThumbnailIngredient(
-  media: NonNullable<AgentWhatWorkedItem['media']>,
-  label: string,
-): IIngredient {
-  const isVideo = media.kind === 'video';
-  const ingredient = {
-    category: isVideo ? IngredientCategory.VIDEO : IngredientCategory.IMAGE,
-    id: media.ingredientId,
-    mediaDelivery: {
-      expiresAt: null,
-      id: media.ingredientId,
-      purpose: 'preview' as const,
-      state: 'PENDING' as const,
-      url: null,
-    },
-    metadata: new Metadata({ height: 16, label, width: 9 }),
-  };
-  return isVideo ? new Video(ingredient) : new IngredientImage(ingredient);
-}
-
-function Thumbnail({ item }: { item: AgentWhatWorkedItem }): ReactElement {
-  const ingredient = useMemo(
-    () =>
-      item.media ? toThumbnailIngredient(item.media, item.title) : undefined,
-    [item.media, item.title],
-  );
-  if (ingredient && item.media) {
-    return (
-      <span aria-hidden="true" className={THUMB_CLASS}>
-        <span className="absolute inset-0">
-          <LightboxThumbnail
-            isVideo={item.media.kind === 'video'}
-            item={ingredient}
-          />
-        </span>
-      </span>
-    );
-  }
-  const Icon = item.media?.kind === 'image' ? ImageIcon : Film;
-  return (
-    <span aria-hidden="true" className={THUMB_CLASS}>
-      <Icon className="size-4 text-muted-foreground" />
-    </span>
-  );
-}
 
 function ItemRow({
   chosenId,
@@ -143,7 +82,7 @@ function ItemRow({
       className="flex min-w-0 items-center gap-3 px-3 py-2.5"
       data-testid="what-worked-item"
     >
-      <Thumbnail item={item} />
+      <PostMediaThumbnail label={item.title} media={item.media} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-foreground">
           {item.title}

@@ -62,6 +62,11 @@ export const AGENT_BRIEF_TOOLS: SourceTool[] = [
           items: SCENE_SCHEMA,
           type: 'array',
         },
+        style: {
+          description:
+            'The look the person named or picked, in a few words: a Look, a preset, a genre, an art style or the style terms of the post they chose. Pass "none" when they want their own words unchanged, want one quick result, or passed over the looks already shown. Omit it only when no look was named: the card then offers looks from the brand\'s own posts. Pass it again whenever you show the brief again.',
+          type: 'string',
+        },
         versionCount: {
           default: 3,
           description:

@@ -428,6 +428,7 @@ function briefComposer(action: AgentBriefCardAction): McpCard['composer'] {
       action.kitRevision === undefined
         ? 'No approved brand kit yet'
         : `Brand kit revision ${action.kitRevision}`,
+      ...(action.style ? [`Style: ${action.style}`] : []),
     ].join(' · '),
     format: action.format,
     ...(action.lengthSeconds === undefined

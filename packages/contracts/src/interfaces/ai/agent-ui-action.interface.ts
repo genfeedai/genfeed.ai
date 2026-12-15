@@ -926,6 +926,18 @@ export interface AgentBriefScene {
 }
 
 /**
+ * A look the person can pick on a brief: one of the brand's own posts, shown as
+ * it really is, with the professional terms its generation used.
+ */
+export interface AgentBriefStyleOption {
+  media: AgentStudioProjectPreviewMedia;
+  platform: string;
+  /** Names from the production vocabulary. Empty only for an image. */
+  terms: string[];
+  title: string;
+}
+
+/**
  * The brief shown before anything generates: the hook, the scenes with their
  * timing, the length, the format, the reference if there is one and the rules
  * the brand kit sets. Its three buttons send prompts back to the thread:
@@ -943,6 +955,10 @@ export interface AgentBriefCardAction extends AgentUiActionBase<'brief_card'> {
   lengthSeconds?: number;
   reference?: { id: string; source: 'own' | 'outlier'; title?: string };
   scenes: AgentBriefScene[];
+  /** The look already chosen, in words. */
+  style?: string;
+  /** Looks to choose from, when the request names none. Choosing is optional. */
+  styleOptions?: AgentBriefStyleOption[];
   versionCount: number;
 }
 

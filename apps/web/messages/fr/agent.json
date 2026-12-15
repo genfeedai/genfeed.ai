@@ -747,6 +747,10 @@
     "generateOne": "En générer une",
     "editBrief": "Modifier le brief",
     "sentGenerate": "Génération en cours",
+    "style": "Style",
+    "styleOptions": "Quel rendu visuel voulez-vous ?",
+    "styleOptionsHint": "Tiré de vos propres publications. Le choix est facultatif.",
+    "styleOptionImage": "Utiliser le style de cette image",
     "sentEdit": "En attente de vos modifications"
   },
   "versionsCard": {

@@ -1,9 +1,12 @@
 'use client';
 
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { ProductionVocabularyListProps } from '@genfeedai/props/ui/generation-setup/generation-harness.props';
 import { SLOT_SOURCE_BADGE_VARIANT } from '@ui/ingredients/tabs/prompts/structured-prompt-blocks.util';
+import { useVocabularyDefinitions } from '@ui/ingredients/tabs/prompts/use-vocabulary-definitions';
 import { Badge } from '@ui/primitives/badge';
+import { Button } from '@ui/primitives/button';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -23,12 +26,11 @@ export default function ProductionVocabularyList({
   const translateSource = useTranslations(
     'ui.generationHarness.structuredPrompt.source',
   );
+  const definitions = useVocabularyDefinitions();
   const [isExpanded, setIsExpanded] = useState(false);
 
   // A saved receipt can name a term that was since removed.
-  const entries = vocabulary.filter(({ termId }) =>
-    translate.has(`terms.${termId}`),
-  );
+  const entries = vocabulary.filter(({ termId }) => definitions?.[termId]);
   if (entries.length === 0) return null;
 
   const hiddenCount = entries.length - COLLAPSED_TERM_COUNT;
@@ -67,17 +69,19 @@ export default function ProductionVocabularyList({
               </dd>
             ) : null}
             <dd className="text-sm leading-relaxed text-foreground">
-              {translate(`terms.${termId}`)}
+              {definitions?.[termId]}
             </dd>
           </div>
         ))}
       </dl>
       {hiddenCount > 0 ? (
-        <button
+        <Button
           aria-expanded={isExpanded}
-          className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
           onClick={() => setIsExpanded((expanded) => !expanded)}
-          type="button"
+          size={ButtonSize.INLINE}
+          textTransform="none"
+          variant={ButtonVariant.GHOST}
+          withWrapper={false}
         >
           {isExpanded ? (
             <ChevronDown aria-hidden="true" className="size-3.5" />
@@ -89,7 +93,7 @@ export default function ProductionVocabularyList({
               ? translate('showLess')
               : translate('showMore', { count: hiddenCount })}
           </span>
-        </button>
+        </Button>
       ) : null}
     </div>
   );

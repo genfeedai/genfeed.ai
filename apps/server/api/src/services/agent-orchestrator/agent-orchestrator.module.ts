@@ -172,6 +172,7 @@ import { AgentWorkflowToolInstallService } from '@api/services/agent-orchestrato
 import { AgentWorkflowToolOfficialResolverService } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-official-resolver.service';
 import { AgentWorkspaceToolHandler } from '@api/services/agent-orchestrator/tools/agent-workspace-tool-handler.service';
 import { AgentXActionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-x-actions-tool-handler.service';
+import { BriefStyleOptionsService } from '@api/services/agent-orchestrator/tools/brief-style-options.service';
 import { ReferenceSceneReadService } from '@api/services/agent-orchestrator/tools/reference-scene-read.service';
 import { AgentSourceIngestModule } from '@api/services/agent-source-ingest/agent-source-ingest.module';
 import { AgentSpawnModule } from '@api/services/agent-spawn/agent-spawn.module';
@@ -355,6 +356,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentBrandContentToolHandler,
     AgentBrandContextToolHandler,
     AgentBriefToolHandler,
+    BriefStyleOptionsService,
     ReferenceSceneReadService,
     AgentKnowledgeToolHandler,
     AgentBrandInterviewToolHandler,
