@@ -101,6 +101,6 @@ describe("Valentine's film", () => {
         (error) => error.property === 'slug',
       );
     expect(await invalid('valentines-day')).toBe(false);
-    expect(await invalid('easter')).toBe(true);
+    expect(await invalid('halloween')).toBe(true);
   });
 });

@@ -10,6 +10,8 @@ export function filmConfig(slug: string): EventFilmConfig {
   return EVENT_PAGES[slug].film;
 }
 
+/** Infinity when the event never promises an arrival date, so no order is ever late. */
 export function filmCutoff(slug: string): number {
-  return Date.parse(filmConfig(slug).cutoff);
+  const { cutoff } = filmConfig(slug);
+  return cutoff ? Date.parse(cutoff) : Number.POSITIVE_INFINITY;
 }

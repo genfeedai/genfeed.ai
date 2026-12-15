@@ -1,0 +1,27 @@
+{
+  "key": "hanukkah-film-couple",
+  "label": "Hanukkah film · Couple",
+  "type": "video",
+  "description": "A narrated Hanukkah story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/hanukkah-film-couple.webp",
+  "prompt": "Follow a first shared evening back through small moments to light in a familiar window. Give each adult partner a turn to notice something the other missed. Preserve supplied clothing and head coverings. Never infer beliefs, customs, ancestry or relationships. No invented rites, blessings, sacred text or religious figures. Keep candle lamps soft and in the background. Never show letters on a spinning top, and never name a night or a region.",
+  "values": {
+    "filmType": "couple",
+    "questionsKey": "story-film-questions-couple",
+    "scenesKey": "story-film-scenes-couple",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "A Hanukkah film for {{names}}",
+      "de": "Ein Chanukka-Film für {{names}}",
+      "fr": "Un film de Hanoucca pour {{names}}",
+      "es": "Una película de Janucá para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: a spinning top paused beside a familiar window.",
+      "de": "Für {{names}}: Ein Kreisel hielt an einem vertrauten Fenster an.",
+      "fr": "Pour {{names}} : une toupie s’est arrêtée près d’une fenêtre familière.",
+      "es": "Para {{names}}: una peonza se detuvo junto a una ventana conocida."
+    }
+  }
+}

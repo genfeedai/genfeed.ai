@@ -1,0 +1,27 @@
+{
+  "key": "hanukkah-film-kids",
+  "label": "Hanukkah film · Children",
+  "type": "video",
+  "description": "A narrated Hanukkah story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/hanukkah-film-kids.webp",
+  "prompt": "Follow a travelling spinning top from clue to clue and bring it home to light in a familiar window. Let a child solve a gentle puzzle with help from a familiar companion. Keep the adventure safe and nonromantic. Preserve supplied clothing and head coverings. Never infer beliefs, customs, ancestry or relationships. No invented rites, blessings, sacred text or religious figures. Keep candle lamps soft and in the background. Never show letters on a spinning top, and never name a night or a region.",
+  "values": {
+    "filmType": "kids",
+    "questionsKey": "story-film-questions-kids",
+    "scenesKey": "story-film-scenes-kids",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "A Hanukkah film for {{names}}",
+      "de": "Ein Chanukka-Film für {{names}}",
+      "fr": "Un film de Hanoucca pour {{names}}",
+      "es": "Una película de Janucá para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: a spinning top paused beside a familiar window.",
+      "de": "Für {{names}}: Ein Kreisel hielt an einem vertrauten Fenster an.",
+      "fr": "Pour {{names}} : une toupie s’est arrêtée près d’une fenêtre familière.",
+      "es": "Para {{names}}: una peonza se detuvo junto a una ventana conocida."
+    }
+  }
+}
